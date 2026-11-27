@@ -190,10 +190,13 @@ end
     sub  = WidgetMenu([WidgetMenuItem("Leaf")])
     item = WidgetMenuItem("File"; action = (_e) -> error("must not fire"), submenu = sub)
     iio  = print_document(proj, item)
-    # To open a popup is not an edit, so the popup comes marked as view state.
+    # The open names the item as its opener, and to open a popup is not an edit, so
+    # the popup comes marked as view state inside that.
     answer = read_intent(proj, nothing, Intent(MouseClick(:left, 2, 2, ModifierKeys(); time = 0.0)), iio).operation
-    @test answer isa ReplaceViewStateOperation
-    @test get_wrapped_operation(answer) isa OpenPopupOperation
+    @test answer isa RecordPopupOpenerOperation && answer.opener === item
+    marked = get_wrapped_operation(answer)
+    @test marked isa ReplaceViewStateOperation
+    @test get_wrapped_operation(marked) isa OpenPopupOperation
 end
 
 @testset "WidgetStatusBar renders its segments as a bottom band" begin
