@@ -284,6 +284,16 @@ function test_build_executable()
             @test jll.artifact_dir == ""
             @test isempty(jll.PATH_list) && isempty(jll.LIBPATH_list)
             @test !Base.invokelatest(jll.is_available)
+            # The init of a JLL that names it calls its `eager_mode()`, which opens
+            # the libraries of each JLL that it keeps by that JLL's own
+            # `eager_mode()`: a JLL of `LazyJLLWrappers` opens none at its import, and
+            # a library that links one of them by its soname would not load.
+            opened = Module(:StandInOpened)
+            Base.include_string(opened, "module Kept_jll; const opened = Ref(0); " *
+                                        "eager_mode() = (opened[] += 1; nothing); end")
+            Base.include_string(opened, replace(source, "import Kept_jll" => "import ..Kept_jll"))
+            @test Base.invokelatest(getfield(opened, :some_jll).eager_mode) === nothing
+            @test getfield(opened, :Kept_jll).opened[] == 1
             # The build record says what the binary does not carry.
             info = build_info(; name = "quiet", packages = [A_PACKAGE],
                                 main = :(begin 0 end),
