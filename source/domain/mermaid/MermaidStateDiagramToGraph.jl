@@ -1,19 +1,22 @@
 # Fragment of `MermaidModule`.
 #
 # MermaidStateDiagram → GraphGraph: the drawing of a state diagram as a graph,
-# which the stock graph stages lay out and draw.
+# which the graph stages lay out with `LayeredLayout` and draw.
 #
 # - Each name of a state is one vertex, in the order that the text first names it.
 #   A state that a `state "text" as name` statement declares holds that statement
 #   as its content, by identity. A state that only transitions name holds a
 #   `MermaidState` of its name that this stage makes, and a click on it selects the
 #   first transition that names it.
-# - `[*]` as a source is one start vertex, and as a target one end vertex. Each
-#   shows `[*]`, and a click on it selects the first transition that names it.
-# - Each transition is one directed edge. A transition with a text holds itself as
-#   the label of its edge, so a click on the label selects the transition.
-# - Each note is a vertex that holds the note statement, joined to its state by an
-#   edge that draws no line, so the layout puts it near the state.
+# - `[*]` as a source is one start vertex, a filled dot, and as a target one end
+#   vertex, a dot in a ring. A click on one selects the first transition that
+#   names it.
+# - Each transition is one directed edge, and a transition of a state to itself a
+#   loop. A transition with a text holds itself as the label of its edge, so a
+#   click on the label selects the transition.
+# - Each note is a vertex of the shape `:note` that holds the note statement,
+#   joined to its state by a dashed edge with no head.
+# - The graph runs from the top to the bottom, as Mermaid draws a state diagram.
 #
 # The IO map is `MermaidDiagramToGraphIoMap`, which `MermaidFlowchartToGraph` shares.
 
@@ -28,6 +31,9 @@ struct MermaidStateDiagramToGraph <: Projection end
 
 # The name of the start and of the end of a state diagram.
 const _MERMAID_TERMINAL_STATE = "[*]"
+
+# The shape of a vertex of a state, of the start, of the end and of a note.
+const _MERMAID_STATE_SHAPES = Dict(:state => :rounded, :start => :start, :end => :end, :note => :note)
 
 # The vertices and the edges of `diagram`, with the path of the statement of each.
 function _collect_mermaid_state_parts(diagram)
@@ -64,7 +70,8 @@ function _collect_mermaid_state_parts(diagram)
     for (note, path) in notes
         push!(vertex_keys, (:note, "")); push!(contents, note); push!(vertex_paths, path); push!(vertex_owned, true)
     end
-    vertices = Any[GraphVertex(content) for content in contents]
+    vertices = Any[GraphVertex(content, _MERMAID_STATE_SHAPES[key[1]])
+                   for (key, content) in zip(vertex_keys, contents)]
     edges = Any[]; edge_paths = Vector{ReferenceStep}[]; edge_labelled = Bool[]
     for (transition, path) in transitions
         labelled = !isempty(transition.text)
@@ -77,15 +84,16 @@ function _collect_mermaid_state_parts(diagram)
     for (index, (note, _)) in enumerate(notes)
         state = vertices[findfirst(==((:state, note.state)), vertex_keys)]
         push!(edges, GraphEdge(vertices[length(vertices) - length(notes) + index], state;
-                               directed = false, visible = false))
+                               directed = false, line_style = :dashed))
     end
     (; vertices, edges, vertex_paths, vertex_owned, edge_paths, edge_labelled,
-       mention_paths = Pair{Vector{ReferenceStep},Int}[])
+       mention_paths = Pair{Vector{ReferenceStep},Int}[], groups = Any[],
+       group_paths = Vector{ReferenceStep}[], group_steps = Vector{ReferenceStep}[], group_titles = Any[])
 end
 
 function print_document(p::MermaidStateDiagramToGraph, recursion,
                         diagram::MermaidStateDiagram, ctx)
-    _print_mermaid_graph(p, diagram, Cell(@computation _collect_mermaid_state_parts(diagram)))
+    _print_mermaid_graph(p, diagram, Cell(@computation _collect_mermaid_state_parts(diagram)), Cell(:tb))
 end
 
 map_reference_forward(::MermaidStateDiagramToGraph, iomap, reference) =

@@ -79,10 +79,39 @@ function test_mermaid_drawing()
     @test length(notes) == 3
     @test [get_event_label(events, i) for i in notes] == ["reads the file", "the connection stays open", ""]
     @test events.ordinals[notes[2]] == events.ordinals[notes[3]]
-    # A message to itself takes two ordinals, so its arrow arcs on its lane.
+    # Each arrow takes the head of its message.
+    @test kinds[get_arrow_kind(chart.arrows, 1)].head === :filled
+    @test kinds[get_arrow_kind(chart.arrows, 3)].head === :cross
+    @test [kind.head for kind in kinds] == [:filled, :filled, :cross, :cross, :open, :open, :none, :none]
+    # The frame reaches from the first to the last event of its statements, with a
+    # section at the first event of `else`.
+    frames = chart.frames
+    @test frames.kinds == ["alt"]
+    @test frames.labels == ["[the file exists]"]
+    @test (frames.first_events, frames.last_events) == ([4], [7])
+    @test (frames.section_frames, frames.section_events) == ([1], [6])
+    @test frames.section_labels == ["[the file is missing]"]
+    # A message to itself takes one ordinal, so its arrow draws as a loop beside its lane.
     own = parse_mermaid("sequenceDiagram\n    A->>A: think")
     own_chart = print_document(stage, own).output
-    @test own_chart.events.ordinals == [1, 2]
+    @test own_chart.events.ordinals == [1, 1]
+    @test own_chart.events.axes == [1, 1]
+    # A frame inside a frame is a frame of its own, after the outer one, and a frame
+    # that holds no message or note draws nothing.
+    nested = parse_mermaid("""
+        sequenceDiagram
+            loop every second
+                opt the queue is full
+                    A->>B: drop
+                end
+            end
+            critical nothing
+            end
+            A->>B: done
+        """)
+    nested_frames = print_document(stage, nested).output.frames
+    @test nested_frames.kinds == ["loop", "opt"]
+    @test (nested_frames.first_events, nested_frames.last_events) == ([1, 1], [2, 2])
 end
 
 @testset "a click on an arrow, a note and a lane selects its statement" begin
@@ -116,6 +145,15 @@ end
           _strip_mermaid_test_path(@reference(diagram, statements[3]))
     forward = map_reference_forward(stage_iomap.projection, stage_iomap, @reference(diagram, statements[1]))
     @test forward == get_axis_reference(stage_iomap.output, 1)
+    # A click on the tab of the frame selects the frame, and the frame maps on to its row.
+    box = only(g.frame_boxes)
+    @test _read_mermaid_test_click(projection, iomap, point(box.f0 + 4, box.c0 + 4)...) ==
+          _strip_mermaid_test_path(@reference(diagram, statements[5]))
+    forward = map_reference_forward(stage_iomap.projection, stage_iomap,
+                                    @reference(diagram, statements[5].sections[2].text{1}))
+    @test forward == get_frame_reference(stage_iomap.output, 1)
+    # The chart takes the size that it needs, and draws a box for each note.
+    @test g.body_w > 0 && length(g.notes) == 2
 end
 
 @testset "a flowchart draws as a graph" begin
@@ -131,6 +169,37 @@ end
     @test graph.edges[2].label === chart.statements[2].parts[2]
     @test graph.edges[1].label === nothing
     @test all(edge -> edge.directed, graph.edges)
+    # The graph runs in the direction of the flowchart, each box takes the shape of
+    # its node, and each edge the line of its link.
+    @test graph.direction === :tb
+    @test [vertex.shape for vertex in graph.vertices] == [:rectangle, :diamond, :rectangle, :rectangle]
+    @test [edge.line_style for edge in graph.edges] == [:solid, :solid, :solid, :dotted]
+    @test !any(edge -> edge.source_head, graph.edges)
+    # A subgraph is a group, with the subgraphs inside it; a node belongs to the
+    # first subgraph that ends after it names the node. A bare name is a
+    # rectangle, a round node a rounded box, `<-->` has two heads, and `---` none.
+    grouped = parse_mermaid("""
+        flowchart LR
+            subgraph outer["The outside"]
+                subgraph inner
+                    A("one") <--> B
+                end
+                B ==> C
+            end
+            C --- D
+        """)
+    grouped_graph = print_document(MermaidFlowchartToGraph(), grouped).output
+    @test grouped_graph.direction === :lr
+    @test [vertex.shape for vertex in grouped_graph.vertices] == [:rounded, :rectangle, :rectangle, :rectangle]
+    outer = only(collect(grouped_graph.groups))
+    @test outer.title === grouped.statements[1]
+    inner = only(collect(outer.groups))
+    @test inner.title === grouped.statements[1].statements[1]
+    @test collect(inner.vertices) == grouped_graph.vertices[1:2]
+    @test collect(outer.vertices) == grouped_graph.vertices[3:3]
+    edges = collect(grouped_graph.edges)
+    @test (edges[1].directed, edges[1].source_head) == (true, true)
+    @test (edges[2].line_style, edges[3].directed) == (:thick, false)
 end
 
 @testset "a click on a box and on a label of a flowchart selects its statement" begin
@@ -162,7 +231,14 @@ end
     @test length(graph.edges) == 5
     @test graph.edges[2].label === diagram.statements[3]
     @test graph.edges[1].label === nothing
-    @test graph.edges[5].visible == false
+    # The start is a dot, the end a dot in a ring, a state a rounded box, and the
+    # note a note joined to its state by a dashed edge with no head.
+    @test graph.direction === :tb
+    @test [vertex.shape for vertex in graph.vertices] == [:rounded, :start, :rounded, :end, :note]
+    @test (graph.edges[5].visible, graph.edges[5].directed, graph.edges[5].line_style) == (true, false, :dashed)
+    # A transition of a state to itself is a loop.
+    own = print_document(MermaidStateDiagramToGraph(), parse_mermaid("stateDiagram-v2\n    A --> A: again")).output
+    @test only(collect(own.edges)).source === only(collect(own.edges)).target
 end
 
 @testset "a click on a state and on a note selects its statement" begin
