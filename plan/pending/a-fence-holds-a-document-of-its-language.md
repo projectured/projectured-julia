@@ -57,6 +57,14 @@ fence on a rendered page, which draws as text, and asked how to make it a real d
   `y = @isdefined x ? 1 : 2`. The same faults change a `.jl` file that the editor saves on `main`.
   Asked whether this plan gets a step that fixes them, the owner answered "Yes one more step for
   Julia fixes" (step 8).
+- **An element of a list, in work:** after the first fixes of step 8, about 14 fences still
+  differ because a macro call with no parentheses stands before a comma, as
+  `f(@reference entries, g(x))`, and Julia gives it the rest of the list. A template collection
+  can not choose the printer of one element, as `project(:field; as = …)` does for one field.
+  Asked how the printer gets that choice (the kernel, a form kept in the tree, or a limit), the
+  owner answered "Option 1": the template `collection(:field)` of the kernel takes `as = …` for
+  each element, as `project` does. `source/kernel/projection/ProjectionTemplate.jl` is not
+  sealed.
 
 **2026-11-03**, recorded in [a-markdown-page-prints-back-its-text.md](a-markdown-page-prints-back-its-text.md):
 a save is the print of the tree. The tree keeps no original text and no layout. A body that the
