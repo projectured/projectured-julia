@@ -236,13 +236,55 @@ end
                                      close=TextString(")", prj.bracket_style)) ])
 
 # ── MarkdownCodeBlockToSyntaxNode (fenced; shared) ────────────────────────────
+# `fence_tick` is the character of a fence, "`" in source and "" rendered, where a
+# block shows no fence.
+
+# The count of backticks of the fence around `body`: one more than the longest run
+# of backticks in the code, and at least three, so the body holds no line that
+# closes the fence.
+_compute_fence_length(code::AbstractString) =
+    max(3, _count_longest_backtick_run(code) + 1)
+
+# The same for a document: one more than the longest run of backticks in the
+# strings that it holds and than the fence of each block inside it, as a Markdown
+# page holds code blocks and fenced documents.
+function _compute_fence_length(document::Document)
+    longest = 0
+    for part in walk_document(DocumentWalk(), document, _is_fence_length_part;
+                              limit = nothing, raw = true, maxdepth = typemax(Int))
+        found = part isa AbstractString ? _count_longest_backtick_run(part) :
+                                          _compute_fence_length(_get_fence_body(part))
+        longest = max(longest, found)
+    end
+    max(3, longest + 1)
+end
+
+_is_fence_length_part(part) =
+    part isa Union{AbstractString, MarkdownCodeBlock, MarkdownFencedDocument}
+
+# The opening and the closing fence of a block whose body is `body`, of the
+# character `tick`; no closing line for an empty `tick`.
+_make_fence(tick::String, body) = tick^_compute_fence_length(body)
+_make_closing_fence(tick::String, body) =
+    isempty(tick) ? "" : "\n" * _make_fence(tick, body)
+
+_get_fence_body(block::MarkdownCodeBlock) = block.code
+_get_fence_body(block::MarkdownFencedDocument) = block.document
+
+function _count_longest_backtick_run(text::AbstractString)
+    longest = run = 0
+    for character in text
+        run = character == '`' ? run + 1 : 0
+        longest = max(longest, run)
+    end
+    longest
+end
 
 @projection UntrackedCell struct MarkdownCodeBlockToSyntaxNode
     fence_style::StyleText = get_markdown_style(nothing, :marker_text)
     lang_style::StyleText  = get_markdown_style(nothing, :language_text)
     code_style::StyleText  = get_markdown_style(nothing, :code_text)
-    open_fence::String     = "```"     # "" rendered
-    close_fence::String    = "\n```"   # "" rendered
+    fence_tick::String     = "`"
 end
 
 @projection_template MarkdownCodeBlockToSyntaxNode MarkdownCodeBlock (prj, doc) ->
@@ -256,7 +298,32 @@ end
                            make_text_block(() -> doc.code, prj.code_style;
                                            placeholder = "code", empty_thunk = () -> isempty(doc.code)));
                      open=TextString("\n", prj.fence_style)) ];
-        open=TextString(prj.open_fence, prj.fence_style), close=TextString(prj.close_fence, prj.fence_style))
+        open=TextString(() -> _make_fence(prj.fence_tick, doc.code), prj.fence_style),
+        close=TextString(() -> _make_closing_fence(prj.fence_tick, doc.code),
+                         prj.fence_style))
+
+# ── MarkdownFencedDocumentToSyntaxNode (fenced; shared) ───────────────────────
+# The fence, its language, and the document between: the document prints through
+# the row of its own domain, which the dispatch of the recursion gives.
+
+@projection UntrackedCell struct MarkdownFencedDocumentToSyntaxNode
+    fence_style::StyleText = get_markdown_style(nothing, :marker_text)
+    lang_style::StyleText  = get_markdown_style(nothing, :language_text)
+    fence_tick::String     = "`"
+end
+
+@projection_template MarkdownFencedDocumentToSyntaxNode MarkdownFencedDocument (prj, doc) ->
+    SyntaxNode(
+        [ SyntaxLeaf(bound(:language, String,
+                           make_hinted_text(() -> doc.language;
+                                            empty_thunk = () -> isempty(doc.language),
+                                            placeholder = "lang",
+                                            style = prj.lang_style))),
+          project(:document) ];
+        open=TextString(() -> _make_fence(prj.fence_tick, doc.document), prj.fence_style),
+        sep=TextString("\n", prj.fence_style),
+        close=TextString(() -> _make_closing_fence(prj.fence_tick, doc.document),
+                         prj.fence_style))
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Rendered view (style = :rendered) — cascading inline styles via ambient context
@@ -632,9 +699,12 @@ function MarkdownToSyntax(; style::Symbol = :source, theme = nothing)
             MarkdownStrong        => MarkdownStrongToStyledNode(; theme),
             MarkdownParagraph     => MarkdownParagraphToSyntaxNode(),
             MarkdownHeading       => MarkdownHeadingToStyledNode(; theme),
-            MarkdownCodeBlock     => MarkdownCodeBlockToSyntaxNode(; open_fence="", close_fence="",
+            MarkdownCodeBlock     => MarkdownCodeBlockToSyntaxNode(; fence_tick="",
                                         fence_style = get_style(:marker_text), lang_style=marker,
                                         code_style = get_style(:code_text)),
+            MarkdownFencedDocument => MarkdownFencedDocumentToSyntaxNode(; fence_tick="",
+                                        fence_style = get_style(:marker_text),
+                                        lang_style=marker),
             MarkdownQuote         => MarkdownQuoteToSyntaxNode(; open_marker="▏ ", sep_marker="\n▏ ",
                                         marker_style=marker),
             MarkdownList          => MarkdownListToStyledNode(; marker_style = marker),
@@ -660,6 +730,9 @@ function MarkdownToSyntax(; style::Symbol = :source, theme = nothing)
         MarkdownHeading       => MarkdownHeadingToSyntaxNode(; hash_style = get_style(:heading_marker_text)),
         MarkdownCodeBlock     => MarkdownCodeBlockToSyntaxNode(; fence_style = get_style(:marker_text),
                                     lang_style = get_style(:language_text), code_style = get_style(:code_text)),
+        MarkdownFencedDocument => MarkdownFencedDocumentToSyntaxNode(;
+                                    fence_style = get_style(:marker_text),
+                                    lang_style = get_style(:language_text)),
         MarkdownQuote         => MarkdownQuoteToSyntaxNode(; marker_style_group...),
         MarkdownList          => MarkdownListToSyntaxNode(),
         MarkdownListItem      => MarkdownListItemToSyntaxNode(; bullet_style = get_style(:marker_text)),

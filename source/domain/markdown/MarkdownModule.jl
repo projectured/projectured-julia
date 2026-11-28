@@ -20,7 +20,8 @@ import ..LinkModule: is_link, get_link_target, get_link_content
 import ..SerializationModule: get_document_section, make_reference_leaf, find_reference_marker,
                               splice_named_file!, make_document_seed,
                               get_file_format_extensions, get_file_format_languages,
-                              get_file_format_domain, parse_document_string
+                              get_file_format_domain, parse_document_string,
+                              is_written_inline, make_inline_leaf
 import ..NaturalModule: make_syntax_projection, find_natural_file_format
 import ..DisplayModule: make_workload_file
 import ..DocumentModule: get_view_state_fields
@@ -35,6 +36,7 @@ export MarkdownInsertionToSyntaxLeaf, MarkdownTextToSyntaxLeaf, MarkdownCodeToSy
        MarkdownListToSyntaxNode, MarkdownListItemToSyntaxNode, MarkdownRootToSyntaxNode,
        MarkdownTableToSyntaxNode, MarkdownTableRowToSyntaxNode,
        MarkdownLinkToSyntaxNode, MarkdownImageToSyntaxNode, MarkdownCodeBlockToSyntaxNode,
+       MarkdownFencedDocumentToSyntaxNode,
        MarkdownStyledTextToSyntaxLeaf, MarkdownStyledInline, MarkdownStrongToStyledNode,
        MarkdownEmphasisToStyledNode, MarkdownHeadingToStyledNode, MarkdownLinkToStyledNode,
        MarkdownImageToStyledNode, MarkdownListToStyledNode,
@@ -42,7 +44,7 @@ export MarkdownInsertionToSyntaxLeaf, MarkdownTextToSyntaxLeaf, MarkdownCodeToSy
 export PRED_REF_LANGUAGE, MarkdownFileFormat, MarkdownFile, get_markdown_section
 export MarkdownRootToVerticalLayout
 export MarkdownView, MarkdownTextView, MarkdownParagraphView, MarkdownHeadingView, MarkdownRootView
-export MarkdownRoot, MarkdownHeading, MarkdownParagraph, MarkdownCodeBlock, MarkdownThematicBreak, MarkdownQuote, MarkdownList, MarkdownListItem, MarkdownTable, MarkdownTableRow, MarkdownText, MarkdownCode, MarkdownEmphasis, MarkdownStrong, MarkdownLink, MarkdownImage, MarkdownInsertion
+export MarkdownRoot, MarkdownHeading, MarkdownParagraph, MarkdownCodeBlock, MarkdownFencedDocument, MarkdownThematicBreak, MarkdownQuote, MarkdownList, MarkdownListItem, MarkdownTable, MarkdownTableRow, MarkdownText, MarkdownCode, MarkdownEmphasis, MarkdownStrong, MarkdownLink, MarkdownImage, MarkdownInsertion
 
 
 include("MarkdownDocument.jl")

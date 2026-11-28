@@ -43,6 +43,13 @@ make_reference_leaf(::MarkdownFileFormat, marker::AbstractString) =
     MarkdownCodeBlock(PRED_REF_LANGUAGE, make_marker_text(marker))
 find_reference_marker(node::MarkdownCodeBlock) =
     _is_marker_block(node) ? parse_marker_text(strip(_unwrap(getfield(node, :code)))) : nothing
+# A block of another domain that a natural format writes is a fence of the page,
+# which the text form of the page writes with the node as it is. The format comes
+# through `invokelatest`, so a domain of a package loaded after a window opened
+# stops no save of the window.
+is_written_inline(::MarkdownFileFormat, node) =
+    Base.invokelatest(find_natural_file_format, node) !== nothing
+make_inline_leaf(::MarkdownFile, node, path::Reference) = node
 find_natural_file_format(::MarkdownDocument) = MarkdownFileFormat()
 # A new file starts as an empty page, which takes the edits of its first block.
 make_document_seed(::Type{MarkdownDocument}) = MarkdownRoot()

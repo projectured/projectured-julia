@@ -8,8 +8,10 @@
 # - `parse_markdown_file(path)` — read and parse a `.md` file from disk
 #
 # Deliberately minimal (it is not CommonMark-conformant). Block level: ATX headings
-# (`#`…`######`), fenced code blocks (```` ``` ````), indented code blocks (4
-# columns), thematic breaks (`---`/`***`/`___`), blockquotes (`>`), Julia
+# (`#`…`######`), fenced code blocks of three or more backticks, closed by a line of
+# at least as many (a fence whose info string is one word that a natural format
+# claims, and whose code parses, is a fenced document of that format), indented
+# code blocks (4 columns), thematic breaks (`---`/`***`/`___`), blockquotes (`>`), Julia
 # admonitions (`!!! note "title"`, read as a quote), GitHub tables (`| a | b |`
 # over a `|---|:--:|` delimiter row), flat unordered/ordered lists
 # (`-`/`*`/`+`, `1.`) whose items take their continuation lines, and paragraphs
@@ -227,6 +229,30 @@ function _make_admonition_quote(m::RegexMatch, body::Vector{String})
     MarkdownQuote(elements)
 end
 
+# Whether `line` closes a fence that opened with `opening_length` backticks: a run
+# of at least as many backticks, and nothing else.
+function _is_closing_fence(line::AbstractString, opening_length::Int)
+    m = match(r"^[ \t]*(`{3,})[ \t]*$", line)
+    m !== nothing && length(m.captures[1]) >= opening_length
+end
+
+# The block of a fence: a fenced document that holds what the parser of the format
+# reads from `code`, when `language` is one word that a natural format claims and
+# the code parses; else a code block. Only the error of that parse is caught.
+function _make_fenced_block(language::String, code::String)
+    is_one_word = !isempty(language) && !occursin(r"\s", language)
+    format = is_one_word ? find_fence_file_format(language) : nothing
+    format === nothing && return MarkdownCodeBlock(language, code)
+    document = try
+        Base.invokelatest(parse_document_string, format, code)
+    catch exception
+        is_fault_exception(exception) || rethrow()
+        nothing
+    end
+    document === nothing ? MarkdownCodeBlock(language, code) :
+                           MarkdownFencedDocument(language, document)
+end
+
 function _parse_blocks(lines::Vector{String})
     blocks = MarkdownDocument[]
     n = length(lines)
@@ -244,15 +270,17 @@ function _parse_blocks(lines::Vector{String})
             push!(blocks, MarkdownHeading(length(m.captures[1]), _parse_inline(String(m.captures[2]))))
             i += 1; continue
         end
-        mf = match(r"^[ \t]*```[ \t]*([^`]*)$", line)
+        mf = match(r"^[ \t]*(`{3,})[ \t]*([^`]*)$", line)
         if mf !== nothing
+            opening_length = length(mf.captures[1])
             code_lines = String[]
             i += 1
-            while i <= n && match(r"^[ \t]*```[ \t]*$", lines[i]) === nothing
+            while i <= n && !_is_closing_fence(lines[i], opening_length)
                 push!(code_lines, lines[i]); i += 1
             end
             i <= n && (i += 1)   # consume the closing fence
-            push!(blocks, MarkdownCodeBlock(String(strip(String(mf.captures[1]))), join(code_lines, "\n")))
+            language = String(strip(String(mf.captures[2])))
+            push!(blocks, _make_fenced_block(language, join(code_lines, "\n")))
             continue
         end
         ma = _match_admonition(line)
@@ -314,8 +342,13 @@ end
 """
     parse_markdown(text) -> MarkdownRoot
 
-Parse a Markdown string into a `MarkdownRoot`. Never errors: unrecognised or
-malformed constructs degrade to plain paragraphs / literal text.
+Parse a Markdown string into a `MarkdownRoot`. Unrecognised or malformed constructs
+degrade to plain paragraphs / literal text. A fence whose info string is one word
+that a natural format claims ([`find_fence_file_format`](@ref)) is a
+`MarkdownFencedDocument` that holds the document that the format reads from its
+code; a fence of another word, of more than one word, or whose code does not parse
+is a `MarkdownCodeBlock`. It errors only when two natural formats claim the word
+of a fence.
 
 Use it to read Markdown text into a document that you can open in a pane or edit.
 

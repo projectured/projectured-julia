@@ -131,6 +131,20 @@ projection.
 end
 
 """
+A fenced block that holds a document of another domain (```` ```json ````): the
+fence of a word that a natural format claims, whose code that format reads.
+`language` is the word of the info string as the text writes it, such as `"yml"`;
+a block that code makes names the first fence name of the format of its document
+(`get_file_format_languages`). `document` is the document, such as a `JsonArray`,
+or a `MarkdownRoot` for a `markdown` fence. The text form writes the fence around
+the text form of `document`.
+"""
+@document struct MarkdownFencedDocument <: MarkdownDocument
+    language::String
+    document::Document
+end
+
+"""
 A thematic break — a horizontal rule (`---`).
 """
 @document struct MarkdownThematicBreak <: MarkdownDocument

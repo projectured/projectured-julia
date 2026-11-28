@@ -8,7 +8,7 @@ The Markdown domain, `ProjecturedMarkdown`, holds a Markdown page as a tree of b
 
 ## How it works
 
-`MarkdownRoot` holds the page in `elements`. The blocks are `MarkdownHeading`, `MarkdownParagraph`, `MarkdownCodeBlock`, `MarkdownQuote`, `MarkdownList` with `MarkdownListItem`, `MarkdownTable` with `MarkdownTableRow`, and `MarkdownThematicBreak`. The inlines are `MarkdownText`, `MarkdownCode`, `MarkdownEmphasis`, `MarkdownStrong`, `MarkdownLink` and `MarkdownImage`. A container holds its children in a `CellVector` field: `content` for inlines, `elements`, `items` or `rows` for blocks. A table holds its `header` row, its body `rows`, and one alignment for each column in `alignments` (`:default`, `:left`, `:center` or `:right`). An entry of a table row is a `MarkdownParagraph`, because an entry is a run of inlines.
+`MarkdownRoot` holds the page in `elements`. The blocks are `MarkdownHeading`, `MarkdownParagraph`, `MarkdownCodeBlock`, `MarkdownFencedDocument`, `MarkdownQuote`, `MarkdownList` with `MarkdownListItem`, `MarkdownTable` with `MarkdownTableRow`, and `MarkdownThematicBreak`. The inlines are `MarkdownText`, `MarkdownCode`, `MarkdownEmphasis`, `MarkdownStrong`, `MarkdownLink` and `MarkdownImage`. A container holds its children in a `CellVector` field: `content` for inlines, `elements`, `items` or `rows` for blocks. A table holds its `header` row, its body `rows`, and one alignment for each column in `alignments` (`:default`, `:left`, `:center` or `:right`). An entry of a table row is a `MarkdownParagraph`, because an entry is a run of inlines.
 
 Each list declares the type of its elements, and a write of another type fails at the write. The block flow, the `elements` of the root, a quote and a list item, declares `Document`, so a page holds a part of any domain, such as JSON, XML, Julia code or a widget. The inline flow, the `content` of a paragraph, a heading, an emphasis, a strong and a link, declares `MarkdownDocument`. The structural places are narrow: `items` holds `MarkdownListItem`, `rows` holds `MarkdownTableRow`, and the entries of a row are `MarkdownParagraph`. Each of them also admits `MarkdownInsertion`, the intermediate state of an edit.
 
@@ -28,6 +28,8 @@ A page has a second route to the screen. `MarkdownRootToVerticalLayout` makes th
 A table takes this route too. The layout draws it as a `WidgetTable`: the entries of the header are its column headers, the entries of each row are a row of it, the columns share the width of the page, an entry breaks its lines at the edge of its column, and each column sits where the delimiter row says (the `align` of the column, with `:default` at the left). The widget table holds the paragraphs of the table and not copies, and the maps rename only the steps between the page and an entry: `header.elements[j]` is `column_headers[j]`, `rows[k]` is `rows[k]`, and `rows[k].elements[j]` is `cells[k][j]`. A click on a header puts the caret in its entry, as a click in a cell does; a whole column, `columns[j]`, has no place in the page, so it maps to nothing. In the syntax projection, in both presentations, a table is its source: pipes between the entries, and a delimiter row made from `alignments`.
 
 This route exists for a block that is not Markdown. A page can hold any file document, for example a `JsonFile`, as an element. In one syntax tree that element would arrive as reflected text and would not take a click. In the layout it is drawn by its own projection inside an embed card that you can fold. `make_embed_card` makes the card once for each element and keeps it in an `IdDict`, so the fold state stays when a block is added above it. The layout maps only three operations into a card: `ReplaceSelectionOperation`, `InvokeActionOperation` and `ToggleCollapseOperation`.
+
+A fenced document takes this route with no card: the child of the layout is its document, which draws through the drawing row of its own domain, so a diagram draws as a diagram. The maps drop and add the one step `document`: `elements[i].document` and the path below it are `children[i]` and the same path. The whole block is the whole drawing, and the language of the fence has no place in it.
 
 ### Links
 
@@ -71,6 +73,14 @@ The stage that prints both domains to the syntax is one table in which each doma
 ## The text form
 
 `parse_markdown` reads the blocks and the inlines listed above. It reads the Markdown that the documentation tools write: a list item takes the lines below it that start no block, a run of lines indented by 4 columns is a code block with no language, a Julia admonition (`!!! note "title"` and an indented body) is a quote whose first paragraph is the title in bold, and a GitHub table is a `MarkdownTable`. A `|` escaped as `\|` is a pipe in its entry. The parser joins the lines of a paragraph with a space, so a page printed back is not always the text it was read from: a paragraph is one line, an indented code block is fenced, an admonition is a quote, and an ordered list has bullets. `MarkdownFile` is the file type, for `.md` and `.markdown`. A reference to a node in another file is a fenced code block with the language `pred-ref`, because a fence is the opaque block of Markdown.
+
+### A fence of another domain
+
+A fence opens with three or more backticks and closes at a line of at least as many. When its info string is one word that a natural format claims (`find_fence_file_format`, see [natural.md](../../platform/natural/natural.md)), and the parser of that format reads its code, the fence is a `MarkdownFencedDocument(language, document)`: `language` is the word as the text writes it, such as `yml`, and `document` is what the format reads, such as a `JsonObject` or Julia code. Only the error of that parse is caught. A fence of another word, of more than one word, or whose code does not parse is a `MarkdownCodeBlock`. A `markdown` or `md` fence is a page in the page, with no special case: its document is a `MarkdownRoot`. A block that code makes names the first fence name of the format of its document (`get_file_format_languages`).
+
+The text form writes a fenced document as a fence of its language around the text form of its document. The row of the block is a template, `project(:document)` between the two fences, so the document prints through the row of its own domain, which the dispatch of the natural chain gives: that dispatch holds the notation of each type that has one. A fence has one backtick more than the longest run of backticks in its body, and at least three. For a code block the body is its code; for a fenced document it is the strings that the document holds, and the fence of each block inside it, so a page in a page has a longer fence than each fence of the inner page. In the rendered style a fence prints no backticks, as for a code block.
+
+A save of a page writes each fenced document in its fence. The format says that it writes a document of a natural format in its own text (`is_written_inline`), and the cut gives that node as it is (`make_inline_leaf`) to the text form.
 
 `get_markdown_section(document, title)` returns the part of a page from a heading to the next heading of the same or a higher level. The result shares the cells of the page. It is the Markdown method of `get_document_section`, so the `section(file("a.md"), "Title")` marker of a multi-file project can name a section. A missing title and a title that occurs twice both raise an error.
 
@@ -124,10 +134,12 @@ page     = parse_markdown("# Title\n\nSome **bold** text.\n")
 ```
 
 - Examples: `markdown_example` (source) and `markdown_rendered_example` (rendered, with word wrap). The factories are `make_markdown_document_example`, `make_markdown_projection_example` and `make_markdown_rendered_projection_example`.
-- Test: `test_markdown()` runs the layering guard, the parser test (`test_markdown_parser()`, with excerpts of real tool answers and a parse of every guide), the page wrap test, the embed card test and the page table test (`test_markdown_page_table()`).
+- Test: `test_markdown()` runs the layering guard, the parser test (`test_markdown_parser()`, with excerpts of real tool answers, a parse of every guide, and a page in a `md` fence), the page wrap test, the embed card test and the page table test (`test_markdown_page_table()`). `test_markdown_fenced_document()` of `ProjecturedTest` reads a page with a JSON, a Julia, a SQL and a Markdown fence, and checks that the print parses to the same tree and that the save writes the print.
 
 ## Limits
 
 - No test covers the syntax projection by itself.
 - The parser reads a flat list only: an indented list item is an item of the same list. It reads no hard line break, no HTML and no math, and an `<img …>` line is a paragraph of text.
 - No structural gestures exist: you can edit the text of a block but not insert a block with a key.
+- A save writes the document of a fence as it is, so a file that the document holds is not cut into a reference.
+- A document of another domain that a page holds outside a fence, as a program can put it there, prints with no fence, so its print does not parse back to the same page.

@@ -180,6 +180,21 @@ function test_markdown_parser()
         @test _describe_markdown_tree(parse_markdown(printed)) == _describe_markdown_tree(table)
     end
 
+    @testset "a markdown fence holds a page, and a fence is longer than a run of backticks in its body" begin
+        source = "````text\n```\n````\n\n```md\n# Inner\n\nA line.\n```\n\n```markdown text\nx\n```"
+        blocks = _collect_parsed_markdown_blocks(source)
+        @test blocks[1] isa MarkdownCodeBlock && blocks[1].language == "text" && blocks[1].code == "```"
+        # The word stays as the text writes it.
+        @test blocks[2] isa MarkdownFencedDocument && blocks[2].language == "md"
+        @test blocks[2].document isa MarkdownRoot && blocks[2].document.elements[1] isa MarkdownHeading
+        # An info string of two words stays a code block.
+        @test blocks[3] isa MarkdownCodeBlock && blocks[3].language == "markdown text"
+        page = parse_markdown(source)
+        printed = print_natural_text(page)
+        @test startswith(printed, "````text\n```\n````\n\n```md\n# Inner\n\nA line.\n```\n\n```markdown text")
+        @test _describe_markdown_tree(parse_markdown(printed)) == _describe_markdown_tree(page)
+    end
+
     @testset "no guide keeps a table as a paragraph of pipes" begin
         # The guides of the kernel: `documentation/` of this repository, or the copy
         # in an installed kernel.

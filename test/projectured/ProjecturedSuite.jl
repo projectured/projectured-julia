@@ -211,6 +211,7 @@ include("projection/GestureMapTest.jl")
 include("projection/ReferenceInspectorTest.jl")
 include("projection/TextInkTest.jl")
 include("projection/MarkdownJsonViewTest.jl")
+include("projection/MarkdownFencedDocumentTest.jl")
 include("projection/SyntaxTreeSelectionTest.jl")
 include("projection/TableNavigationTest.jl")
 include("projection/TableSelectionTest.jl")
@@ -556,6 +557,9 @@ const test_integration = TestSuite("integration", [
     # A JSON part of a Markdown document, in the view of the document and at a
     # place of its own.
     test_markdown_json_view,
+    # A fence of a Markdown page that a natural format claims holds a document of
+    # that format, and the page prints back to the same tree.
+    test_markdown_fenced_document,
     # The guards of the first window and of the gestures of the binary are
     # measurements: `tool/measure-compile-ahead.jl` runs them, by hand and before
     # each release, as documentation/design/compile-ahead.md (U7) says.
@@ -733,7 +737,7 @@ export test_collapse_roundtrip
 export test_tree_navigation, test_tree_navigations, test_tree_navigations_complete, explore_tree_selections
 export test_assistant_mvp, test_assistant_stream, test_window_frame_guards, test_editor_memory_cycle, make_assistant_mvp_setup, make_assistant_mvp_projection
 export test_conversation_editor, test_conversation_serialization, test_parse_markdown_blocks
-export test_undo_round_trip, test_markdown_json_view
+export test_undo_round_trip, test_markdown_json_view, test_markdown_fenced_document
 export test_application, test_file_workloads, test_scroll_work, test_pointed_part, test_history_sweep, test_file_watch_window, test_insertion_in_tab,
        test_tool_views, test_selection_inspector, test_gesture_log_in_tab, test_message_log,
        test_file_tab, test_user_interface_file, test_evaluator_toplevel, test_evaluator_duplicate,

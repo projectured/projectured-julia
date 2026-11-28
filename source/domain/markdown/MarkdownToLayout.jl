@@ -46,6 +46,7 @@ function print_document(p::MarkdownRootToVerticalLayout, recursion, root::Markdo
     block_of(element) =
         _is_carded_block(element)  ? get!(() -> make_embed_card(element, get_filename(element)), cards, element) :
         element isa MarkdownTable ? get!(() -> _make_page_table(element), cards, element) :
+        element isa MarkdownFencedDocument ? element.document :
         element
     children = CellVector(@computation Any[block_of(element) for element in elements])
     out = VerticalLayout(children,
@@ -71,8 +72,26 @@ _is_carded_block(element) = is_file_document(element) && !(element isa MarkdownD
 _get_page_element(root::MarkdownRoot, i::Int) =
     1 <= i <= length(root.elements) ? root.elements[i] : nothing
 
-# elements[i] + rest  →  children[i] + rest, and children[i].content + rest
-# for a block in a card. The whole block is the whole card.
+# ── A fenced document draws as its document ──────────────────────────────────
+#
+# A fence holds a document of another domain, which the page draws through the
+# drawing row of its own domain, so a diagram draws as a diagram. Both maps drop
+# and add the one step `document`: the whole block is the whole document, and the
+# language of the fence has no place in the drawing.
+
+_drop_fenced_document_step(reference::EmptyReference) = reference
+function _drop_fenced_document_step(reference::ConcreteReference)
+    step = reference.head
+    step isa FieldReferenceStep && step.name == "document" ? reference.tail : nothing
+end
+_drop_fenced_document_step(::Any) = nothing
+
+_add_fenced_document_step(reference::Reference) =
+    ConcreteReference(FieldReferenceStep("document"), reference)
+
+# elements[i] + rest  →  children[i] + rest, children[i].content + rest for a
+# block in a card, and children[i] + rest for elements[i].document + rest of a
+# fenced document. The whole block is the whole card.
 function map_reference_forward(::MarkdownRootToVerticalLayout, iomap, reference)
     reference === nothing && return nothing
     reference isa EmptyReference && return EmptyReference()
@@ -89,13 +108,17 @@ function map_reference_forward(::MarkdownRootToVerticalLayout, iomap, reference)
     elseif element isa MarkdownTable
         rest = _map_table_path_forward(rest)
         rest === nothing && return nothing
+    elseif element isa MarkdownFencedDocument
+        rest = _drop_fenced_document_step(rest)
+        rest === nothing && return nothing
     end
     ConcreteReference(FieldReferenceStep("children"), ConcreteReference(t.head, rest))
 end
 
 # children[i] + rest  →  elements[i] + rest. Through a card, the body's path
 # loses the card's `content` step, and a path into the card's header — its
-# title — names the whole block.
+# title — names the whole block. A path into the drawing of a fenced document
+# gains the step `document`.
 function map_reference_backward(::MarkdownRootToVerticalLayout, iomap, reference)
     reference === nothing && return nothing
     reference isa EmptyReference && return EmptyReference()
@@ -111,6 +134,8 @@ function map_reference_backward(::MarkdownRootToVerticalLayout, iomap, reference
         rest = find_embed_card_path_inside(rest)
     elseif element isa MarkdownTable
         rest = _map_table_path_backward(rest)
+    elseif element isa MarkdownFencedDocument
+        rest = _add_fenced_document_step(rest)
     end
     rest === nothing && return nothing
     ConcreteReference(FieldReferenceStep("elements"), ConcreteReference(t.head, rest))
