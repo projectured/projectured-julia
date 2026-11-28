@@ -41,11 +41,18 @@ Facts found on 2026-11-28 with `claude` 2.1.309:
   that the session knows as its last answer. It reads the file from the end: the record that the
   session knows ends the search, and an `assistant` record before it is a new answer. A session
   that knows no answer yet takes the last answer of the file as known, as now.
-- D3 (P3). The bar shows each option of the agent that has no place of its own (Model, Effort,
-  Mode) after Mode, in the order of the agent, as `Name: Value`. An option with two values is a
-  button: a click picks the other value. An option with more values has the menu of its values,
-  as Model has. So Remote Control shows as the button `Remote Control: Off`, and a click turns it
-  on.
+- D3 (P3). The owner, 2026-11-28: "a remote control off button should use an icon, there are too
+  many things there". So Remote Control is an icon button with no word, in the row under the
+  composer, beside the button of the work page. The bar of the menus does not change.
+  - ClaudeCodeACP gives the option the category `_remote_control`. ACP leaves a category that
+    starts with `_` free for custom use, and says that a client can give an option its icon and
+    its place by the category. So the editor knows the option by its category, not by the id
+    of one agent.
+  - The icon shows the state: `broadcast_off` (Lucide `radio-off`) when Remote Control is off,
+    `broadcast` (Lucide `radio`) when it is on. `WidgetButton` has no look for a state that
+    stays, so the icon carries it. The tooltip says the state and what a click does.
+  - A click sets the other value of the option with `SetAgentOptionOperation`.
+  - The button shows only while the agent offers an option of this category.
 
 Not in this plan: a prompt `/remote-control` that turns the option on; the release of
 ClaudeCodeACP 0.1.13 and its registry entry; the live check with a real Remote Control session.
@@ -54,9 +61,10 @@ ClaudeCodeACP 0.1.13 and its registry entry; the live check with a real Remote C
 
 - [ ] 1. ClaudeCodeACP.jl: D1, with a test in `test/translation.jl`.
 - [ ] 2. ClaudeCodeACP.jl: D2, with a test in `test/agent.jl`: a local command answer, then a
-  prompt that passes.
-- [ ] 3. projectured-julia: D3, with a test in `test/platform/conversation/ExternalAgentTurnTest.jl`
-  and the paragraph of the bar in `documentation/package/platform/assistant/assistant.md`.
+  prompt that passes. The category `_remote_control` of the option, and the README.
+- [ ] 3. projectured-julia: D3, with the two icons, a test in
+  `test/platform/conversation/ExternalAgentTurnTest.jl`, and the paragraph of the row in
+  `documentation/package/platform/assistant/assistant.md`.
 - [ ] 4. The tests before a land: the whole suite of ClaudeCodeACP.jl, the run of all the parts of
   projectured-julia, and the fast parts of omnet-julia. The IDE gets the fixes with its next build.
 
