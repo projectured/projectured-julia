@@ -3,6 +3,8 @@
 # blocks. Two bodies hold a run of three backticks: a Julia string and the fence of
 # a page in the page, so their fences are longer. The page prints back, the parse
 # of the print gives the same tree, and the save of the page writes the same text.
+# A page with a Mermaid fence draws the diagram, and a click on a part of the
+# drawing selects its statement.
 
 const _MARKDOWN_FENCED_PAGE = """
 # Fences
@@ -38,6 +40,55 @@ A page in the page.
 [1]
 ```
 ````"""
+
+const _MARKDOWN_MERMAID_PAGE = """
+# A request
+
+```mermaid
+sequenceDiagram
+    participant C as client
+    participant S as server
+    C->>S: GET /index.html
+    S-->>C: 200 OK
+```"""
+
+# The point of `node` where `canvas` is drawn, or `nothing`.
+function _find_fenced_page_canvas_place(node, canvas, ox = 0, oy = 0)
+    node = node isa AbstractCell ? node[] : node
+    node === nothing && return nothing
+    x = hasproperty(node, :x) ? ox + Int(unwrap_cell(node.x)) : ox
+    y = hasproperty(node, :y) ? oy + Int(unwrap_cell(node.y)) : oy
+    node === canvas && return (x, y)
+    for field in (:elements, :content)
+        hasproperty(node, field) || continue
+        children = unwrap_cell(getproperty(node, field))
+        for child in (children isa AbstractVector ? children : (children,))
+            found = _find_fenced_page_canvas_place(child, canvas, x, y)
+            found === nothing || return found
+        end
+    end
+    nothing
+end
+
+# The IO map of type `T` in the IO map tree under `root`, or `nothing`.
+function _find_fenced_page_iomap(root, T::Type)
+    seen = Set{UInt}()
+    stack = Any[root]
+    while !isempty(stack)
+        value = unwrap_cell(pop!(stack))
+        value isa T && return value
+        if value isa IoMap
+            objectid(value) in seen && continue
+            push!(seen, objectid(value))
+            for name in fieldnames(typeof(value))
+                name in (:projection, :input, :output) || push!(stack, getfield(value, name))
+            end
+        elseif value isa Union{AbstractVector,Tuple}
+            append!(stack, value)
+        end
+    end
+    nothing
+end
 
 # A tree as a string of its types and its values, to compare two parses. A field
 # of the state of a view is left out.
@@ -87,5 +138,36 @@ function test_markdown_fenced_document()
         # The save of the page writes each fenced document in its fence.
         @test cut_file_text(MarkdownFile("page.md", page), mktempdir()) == printed * "\n"
     end
+end
+
+@testset "A mermaid fence draws its diagram on the rendered page" begin
+    page = parse_markdown(_MARKDOWN_MERMAID_PAGE)
+    block = page.elements[2]
+    @test block isa MarkdownFencedDocument && block.language == "mermaid"
+    @test block.document isa MermaidSequenceDiagram
+    # The save prints the fence back, and its parse gives the same tree.
+    printed = make_document_string(MarkdownFileFormat(), page)
+    @test occursin("\n```mermaid\nsequenceDiagram\n", printed)
+    @test _describe_fenced_page_tree(parse_markdown(printed)) == _describe_fenced_page_tree(page)
+    # The rendered page, 1250 pixels wide, draws the diagram as a sequence chart at
+    # the width that the chart needs, and a click on the first arrow selects the
+    # first message, under the document of the block.
+    renderer = NaturalToGraphics(; measure = FontFileMeasure())
+    iomap = print_document(renderer, nothing, page,
+                           PrinterContext(EmptyReference(), Cell(1250), nothing, Dict{Symbol,Any}()))
+    drawing = _find_fenced_page_iomap(iomap, SequenceChartPlotToGraphicsCanvasIoMap)
+    @test drawing !== nothing
+    @test 0 < Int(drawing.output.w) < 1000
+    g, plot = drawing.geometry, drawing.input
+    origin = _find_fenced_page_canvas_place(iomap.output, drawing.output)
+    @test origin !== nothing
+    shape = only(filter(shape -> shape.index == 1, g.shapes))
+    x = origin[1] + g.body_x + (shape.c0 + shape.c1) / 2 - plot.cross_offset
+    y = origin[2] + g.body_y + (shape.f0 + shape.f1) / 2
+    click = Intent(MouseClick(:left, round(Int, x), round(Int, y), 1, ModifierKeys(); time = 0.0))
+    operation = read_intent(renderer, nothing, click, iomap).operation
+    @test operation isa ReplaceSelectionOperation
+    @test strip_reference_types(operation.path) ==
+          strip_reference_types(@reference(page, elements[2].document.statements[3]))
 end
 end

@@ -29,7 +29,7 @@ A table takes this route too. The layout draws it as a `WidgetTable`: the entrie
 
 This route exists for a block that is not Markdown. A page can hold any file document, for example a `JsonFile`, as an element. In one syntax tree that element would arrive as reflected text and would not take a click. In the layout it is drawn by its own projection inside an embed card that you can fold. `make_embed_card` makes the card once for each element and keeps it in an `IdDict`, so the fold state stays when a block is added above it. The layout maps only three operations into a card: `ReplaceSelectionOperation`, `InvokeActionOperation` and `ToggleCollapseOperation`.
 
-A fenced document takes this route with no card: the child of the layout is its document, which draws through the drawing row of its own domain, so a diagram draws as a diagram. The maps drop and add the one step `document`: `elements[i].document` and the path below it are `children[i]` and the same path. The whole block is the whole drawing, and the language of the fence has no place in it.
+A fenced document takes this route with no card: the child of the layout is its document in a `LayoutConstraint` of the width `Content`, and the document draws through the drawing row of its own domain, so a diagram draws as a diagram, at the width that it needs, up to the width of the page. The constraint holds the document cell of the block. The maps turn the step `document` into the step `child` of the constraint and back: `elements[i].document` and the path below it are `children[i].child` and the same path. The whole block is the whole drawing, and the language of the fence has no place in it.
 
 ### Links
 
@@ -134,7 +134,7 @@ page     = parse_markdown("# Title\n\nSome **bold** text.\n")
 ```
 
 - Examples: `markdown_example` (source) and `markdown_rendered_example` (rendered, with word wrap). The factories are `make_markdown_document_example`, `make_markdown_projection_example` and `make_markdown_rendered_projection_example`.
-- Test: `test_markdown()` runs the layering guard, the parser test (`test_markdown_parser()`, with excerpts of real tool answers, a parse of every guide, and a page in a `md` fence), the page wrap test, the embed card test and the page table test (`test_markdown_page_table()`). `test_markdown_fenced_document()` of `ProjecturedTest` reads a page with a JSON, a Julia, a SQL and a Markdown fence, and checks that the print parses to the same tree and that the save writes the print.
+- Test: `test_markdown()` runs the layering guard, the parser test (`test_markdown_parser()`, with excerpts of real tool answers, a parse of every guide, and a page in a `md` fence), the page wrap test, the embed card test and the page table test (`test_markdown_page_table()`). `test_markdown_fenced_document()` of `ProjecturedTest` reads a page with a JSON, a Julia, a SQL and a Markdown fence, and checks that the print parses to the same tree and that the save writes the print. It also reads a page with a `mermaid` fence, draws it, and checks that a click on an arrow of the diagram selects its message, `elements[i].document.statements[k]`.
 
 ## Limits
 

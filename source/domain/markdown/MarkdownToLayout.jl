@@ -38,15 +38,16 @@ function print_document(p::MarkdownRootToVerticalLayout, recursion, root::Markdo
     # than at the length of its longest sentence. A block that authored a width
     # of its own keeps it: an offer is a promise about space, not a constraint.
     #
-    # An embedded file stands in a card of its own (below), and a table in a
-    # widget table (further below). Each is built once for the element and found
-    # again by it, so a fold survives a block added above.
+    # An embedded file stands in a card of its own (below), a table in a widget
+    # table (further below), and the document of a fence in a constraint that
+    # lets it draw at the width it needs. Each is built once for the element and
+    # found again by it, so a fold survives a block added above.
     elements = root.elements::CellVector
     cards = IdDict{Any,Any}()
     block_of(element) =
         _is_carded_block(element)  ? get!(() -> make_embed_card(element, get_filename(element)), cards, element) :
         element isa MarkdownTable ? get!(() -> _make_page_table(element), cards, element) :
-        element isa MarkdownFencedDocument ? element.document :
+        element isa MarkdownFencedDocument ? get!(() -> _make_fenced_drawing(element), cards, element) :
         element
     children = CellVector(@computation Any[block_of(element) for element in elements])
     out = VerticalLayout(children,
@@ -75,23 +76,43 @@ _get_page_element(root::MarkdownRoot, i::Int) =
 # ── A fenced document draws as its document ──────────────────────────────────
 #
 # A fence holds a document of another domain, which the page draws through the
-# drawing row of its own domain, so a diagram draws as a diagram. Both maps drop
-# and add the one step `document`: the whole block is the whole document, and the
-# language of the fence has no place in the drawing.
+# drawing row of its own domain, so a diagram draws as a diagram. The document
+# stands in a `LayoutConstraint` of the width `Content`, so a drawing takes the
+# width that it needs, up to the width of the page, and a page does not stretch
+# it. The constraint holds the document cell of the block, so it shows the
+# document that the block holds now. The maps turn the step `document` into the
+# step `child` of the constraint and back: the whole block is the whole drawing,
+# and the language of the fence has no place in it.
+
+function _make_fenced_drawing(element::MarkdownFencedDocument)
+    # Positional: child, min_width, preferred_width, max_width, weight_width,
+    # min_height, preferred_height, max_height, weight_height, column_span,
+    # selection.
+    LayoutConstraint(getfield(element, :document),
+                     Cell(Content.min), Cell(Content.preferred), Cell(Content.max), Cell(Content.weight),
+                     Cell(nothing), Cell(nothing), Cell(nothing), Cell(nothing), Cell(nothing), Cell(nothing))
+end
 
 _drop_fenced_document_step(reference::EmptyReference) = reference
 function _drop_fenced_document_step(reference::ConcreteReference)
     step = reference.head
-    step isa FieldReferenceStep && step.name == "document" ? reference.tail : nothing
+    step isa FieldReferenceStep && step.name == "document" ?
+        ConcreteReference(FieldReferenceStep("child"), reference.tail) : nothing
 end
 _drop_fenced_document_step(::Any) = nothing
 
-_add_fenced_document_step(reference::Reference) =
+_add_fenced_document_step(reference::EmptyReference) =
     ConcreteReference(FieldReferenceStep("document"), reference)
+function _add_fenced_document_step(reference::ConcreteReference)
+    step = reference.head
+    step isa FieldReferenceStep && step.name == "child" ?
+        ConcreteReference(FieldReferenceStep("document"), reference.tail) : nothing
+end
+_add_fenced_document_step(::Any) = nothing
 
 # elements[i] + rest  →  children[i] + rest, children[i].content + rest for a
-# block in a card, and children[i] + rest for elements[i].document + rest of a
-# fenced document. The whole block is the whole card.
+# block in a card, and children[i].child + rest for elements[i].document + rest of
+# a fenced document. The whole block is the whole card.
 function map_reference_forward(::MarkdownRootToVerticalLayout, iomap, reference)
     reference === nothing && return nothing
     reference isa EmptyReference && return EmptyReference()
