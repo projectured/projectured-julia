@@ -15,8 +15,13 @@
 #    before the sweep. The vertices of a group stay next to each other in each
 #    rank, the vertices of a group inside it too.
 # 5. It puts each vertex across its rank as near to the median of its neighbours
-#    as `node_sep` lets it. A group gets room for its box and its title.
-# 6. It routes each long edge through its dummy vertices.
+#    as `node_sep` lets it. The dummy vertices of a long edge stand on one line
+#    first, as Brandes and Köpf align the inner segments of a long edge ("Fast and
+#    Simple Horizontal Coordinate Assignment", Graph Drawing 2001), so a long edge
+#    runs straight. A group gets room for its box and its title.
+# 6. It routes each long edge through its dummy vertices. Each edge leaves the box
+#    before it at the side that faces the flow and enters the box after it at the
+#    opposite side, at a port of that side, and goes a stub straight out of it.
 # 7. It turns the result to the direction of the graph.
 #
 # The steps work in two coordinates: `across` a rank and `along` the ranks. For
@@ -40,7 +45,12 @@ The layered engine of this package: the vertices stand on ranks in the direction
 of the graph (`GraphGraph.direction`, `:tb` when it names none), each edge goes
 from a rank to a later rank, and an edge that would close a cycle goes back. A
 long edge bends where it crosses a rank. `node_sep` is the gap between two boxes
-on one rank, and `rank_sep` the gap between two ranks. The vertices of a
+on one rank, and `rank_sep` the gap between two ranks. A long edge runs straight
+past the ranks between its ends. Each edge leaves its box at the side that faces
+the flow and enters the box of its target at the opposite side: the bottom and the
+top in `:tb`, the right and the left in `:lr`. The edges of one side stand at
+ports that share the side, so two edges between two boxes take two lines; the
+edges of a `:diamond` stand at its corner. The vertices of a
 `GraphGroup` stay together, inside the box of the group, and the engine answers
 that box in `positions`, by the `objectid` of the group. The label of an edge,
 whose size `sizes` holds by the edge, gets a place between the ranks of its ends,
@@ -179,21 +189,73 @@ function layout_graph(engine::LayeredLayout, graph::GraphGraph, sizes::Dict,
         cx, cy = centres[item] .+ shift
         positions[objectid(edge)] = (round(Int, cx - w / 2), round(Int, cy - h / 2), Int(w), Int(h))
     end
+    boxes = [positions[objectid(vertices[i])] for i in 1:n]
+    ports = _compute_layered_ports(engine, state, boxes, [_get_vertex_shape(v) for v in vertices],
+                                   direction, point)
     for (j, (source, target, edge)) in enumerate(edges)
-        source_box, target_box = positions[objectid(vertices[source])], positions[objectid(vertices[target])]
         if source == target
-            routes[objectid(edge)] = _make_straight_route(source_box, target_box)
+            routes[objectid(edge)] = _make_straight_route(boxes[source], boxes[target])
             continue
         end
-        bends = Tuple{Int,Int}[point(item) for item in state.edge_items[j][2:(end - 1)]]
-        turned[j] && reverse!(bends)
-        first_point = isempty(bends) ? _get_box_centre(target_box) : bends[1]
-        last_point = isempty(bends) ? _get_box_centre(source_box) : bends[end]
-        routes[objectid(edge)] = vcat(Tuple{Int,Int}[_border_point(source_box, Float64.(first_point)...)],
-                                      bends,
-                                      Tuple{Int,Int}[_border_point(target_box, Float64.(last_point)...)])
+        # From the box of the item before the edge on its ranks to the box after it.
+        items = state.edge_items[j]
+        line = vcat(Tuple{Int,Int}[_round_point(_get_box_centre(boxes[items[1]]))], ports[j][1],
+                    Tuple{Int,Int}[point(item) for item in items[2:(end - 1)]], ports[j][2],
+                    Tuple{Int,Int}[_round_point(_get_box_centre(boxes[items[end]]))])
+        turned[j] && reverse!(line)
+        # A box of no size has its port at its centre.
+        routes[objectid(edge)] = [p for (k, p) in enumerate(line) if k == 1 || p != line[k - 1]]
     end
     (positions, routes)
+end
+
+_round_point(point) = (round(Int, point[1]), round(Int, point[2]))
+
+# The ends of each edge `j` that is no loop, as `(out, in)`: the port of the box
+# before it on its ranks and the end of the stub out of that port, and the end of
+# the stub into the box after it and the port there. The port of an edge stands on
+# the side of its box that faces the flow, and the port of its other end on the
+# opposite side. The ports of one side stand at `1/(k+1)`, …, `k/(k+1)` of it, in
+# the order of the places across of the items that the edges go to, so two edges
+# do not cross at a box, and two edges between two boxes take two lines. The ports
+# of a `:diamond` stand at its corner. A stub is a quarter of `rank_sep` long, so
+# the drawing, which cuts an edge at the outline with its padding, draws the edge
+# out of the side at a right angle.
+function _compute_layered_ports(engine::LayeredLayout, state::_LayeredState, boxes, shapes,
+                                direction::Symbol, point)
+    vertical = direction in (:tb, :bt)
+    across(p) = vertical ? p[1] : p[2]
+    # The side after a box along the flow, and the side before it.
+    outward = direction === :tb ? (0, 1) : direction === :bt ? (0, -1) : direction === :lr ? (1, 0) : (-1, 0)
+    stub = engine.rank_sep / 4
+    sides = Dict{Tuple{Int,Int},Vector{Tuple{Float64,Float64,Int}}}()    # (vertex, ±1) → ends
+    for (j, items) in enumerate(state.edge_items)
+        items[1] == items[end] && continue
+        from, to = items[1], items[end]
+        push!(get!(Vector{Tuple{Float64,Float64,Int}}, sides, (from, 1)),
+              (across(point(items[2])), across(point(to)), j))
+        push!(get!(Vector{Tuple{Float64,Float64,Int}}, sides, (to, -1)),
+              (across(point(items[end - 1])), across(point(from)), j))
+    end
+    ports = [(Tuple{Int,Int}[], Tuple{Int,Int}[]) for _ in state.edge_items]
+    for ((vertex, side), ends) in sort!(collect(sides))
+        sort!(ends)
+        x, y, w, h = boxes[vertex]
+        normal = side .* outward
+        # The side of the box: its middle, and its length across.
+        middle = (x + w / 2 + normal[1] * w / 2, y + h / 2 + normal[2] * h / 2)
+        span = vertical ? w : h
+        k = length(ends)
+        for (index, (_, _, j)) in enumerate(ends)
+            offset = shapes[vertex] === :diamond ? 0.0 : span * (index / (k + 1) - 0.5)
+            port = vertical ? (middle[1] + offset, middle[2]) : (middle[1], middle[2] + offset)
+            out = _round_point(port .+ stub .* normal)
+            port = _round_point(port)
+            ports[j] = side == 1 ? (Tuple{Int,Int}[port, out], ports[j][2]) :
+                                   (ports[j][1], Tuple{Int,Int}[out, port])
+        end
+    end
+    ports
 end
 
 # ── Steps 1 and 2: the edges, the edges turned back, the ranks ────────────────
@@ -574,6 +636,34 @@ _get_median(values::Vector{Float64}) =
     (sorted = sort(values); m = length(sorted); isodd(m) ? sorted[(m + 1) ÷ 2] :
                                                         (sorted[m ÷ 2] + sorted[m ÷ 2 + 1]) / 2)
 
+# The block of each token. The dummy vertex of a long edge joins the block of the
+# dummy vertex before it on the edge, so the chain of dummy vertices of the edge
+# keeps one place across, as Brandes and Köpf align the inner segments of long
+# edges before the other segments. A segment joins only where it crosses no
+# segment that joined before it on its two ranks, and no border of a group, so the
+# blocks keep the order of every rank. Each other token is a block of its own. A
+# block is named by its first token.
+function _align_layered_chains(state::_LayeredState, tokens)
+    item_count = _get_item_count(state)
+    block = collect(1:(item_count + 2 * _get_group_count(state)))
+    places = [Dict{Int,Int}(token => k for (k, token) in enumerate(line)) for line in tokens]
+    for r in 1:(length(tokens) - 1)
+        upper, lower = places[r], places[r + 1]
+        held = Tuple{Int,Int}[(k, lower[token]) for (k, token) in enumerate(tokens[r])
+                              if token > item_count && haskey(lower, token)]
+        for (k, item) in enumerate(tokens[r])
+            state.n < item <= item_count || continue
+            next = only(state.down[item])
+            next > state.n || continue
+            place = lower[next]
+            all((k < a) == (place < b) for (a, b) in held) || continue
+            push!(held, (k, place))
+            block[next] = block[item]
+        end
+    end
+    block
+end
+
 function _place_layered_across(engine::LayeredLayout, state::_LayeredState, tokens, vertical::Bool)
     item_count, group_count = _get_item_count(state), _get_group_count(state)
     token_count = item_count + 2group_count
@@ -588,7 +678,13 @@ function _place_layered_across(engine::LayeredLayout, state::_LayeredState, toke
     widths = [(item_count + k, item_count + group_count + k,
                vertical ? state.title_across[k] + engine.node_sep : 0.0)
               for k in 1:group_count if state.group_span[k] != (0, 0)]
-    x = _compact_layered_tokens(token_count, before, after, gap, widths, zeros(token_count))
+    block = _align_layered_chains(state, tokens)
+    chains = Dict{Int,Vector{Int}}()
+    for i in (state.n + 1):item_count
+        push!(get!(Vector{Int}, chains, block[i]), i)
+    end
+    filter!(entry -> length(entry.second) > 1, chains)
+    x = _compact_layered_tokens(tokens, block, gap, widths, zeros(token_count))
 
     # The places of the borders that follow from the places of the items: the
     # tightest box around the items of a group, and how far its sides may go.
@@ -636,19 +732,41 @@ function _place_layered_across(engine::LayeredLayout, state::_LayeredState, toke
     for (r, line) in enumerate(tokens), (k, token) in enumerate(line)
         token <= item_count && (position[token] = (r, k))
     end
+    # The room of the item `i` across its rank, between the items beside it.
+    function get_room(i)
+        line, k = tokens[state.rank[i]], position[i][2]
+        (k == 1 ? -Inf : lowest(line[k - 1]) + gap(line[k - 1], i),
+         k == length(line) ? Inf : highest(line[k + 1]) - gap(i, line[k + 1]))
+    end
     for _ in 1:_LAYERED_PLACEMENT_ROUNDS, downward in (true, false)
+        placed = Set{Int}()
         for r in (downward ? eachindex(state.ranks) : reverse(eachindex(state.ranks)))
             for i in state.ranks[r]
-                neighbours_up = Float64[x[j] for j in state.up[i]]
-                neighbours_down = Float64[x[j] for j in state.down[i]]
-                isempty(neighbours_up) && isempty(neighbours_down) && continue
-                target = isempty(neighbours_up) ? _get_median(neighbours_down) :
-                         isempty(neighbours_down) ? _get_median(neighbours_up) :
-                         (_get_median(neighbours_up) + _get_median(neighbours_down)) / 2
-                line, k = tokens[r], position[i][2]
-                low = k == 1 ? -Inf : lowest(line[k - 1]) + gap(line[k - 1], i)
-                high = k == length(line) ? Inf : highest(line[k + 1]) - gap(i, line[k + 1])
-                low <= high && (x[i] = clamp(target, low, high))
+                chain = get(chains, block[i], nothing)
+                if chain === nothing
+                    neighbours_up = Float64[x[j] for j in state.up[i]]
+                    neighbours_down = Float64[x[j] for j in state.down[i]]
+                    isempty(neighbours_up) && isempty(neighbours_down) && continue
+                    target = isempty(neighbours_up) ? _get_median(neighbours_down) :
+                             isempty(neighbours_down) ? _get_median(neighbours_up) :
+                             (_get_median(neighbours_up) + _get_median(neighbours_down)) / 2
+                    low, high = get_room(i)
+                    low <= high && (x[i] = clamp(target, low, high))
+                    continue
+                end
+                # A chain moves as one, to the middle of the two items at its ends, in
+                # the room that each of its ranks leaves it.
+                block[i] in placed && continue
+                push!(placed, block[i])
+                ends = Float64[x[j] for j in vcat(state.up[first(chain)], state.down[last(chain)])]
+                rooms = [get_room(m) for m in chain]
+                low, high = maximum(first, rooms), minimum(last, rooms)
+                if low <= high
+                    place = clamp(sum(ends) / length(ends), low, high)
+                    for m in chain
+                        x[m] = place
+                    end
+                end
             end
         end
     end
@@ -659,22 +777,35 @@ function _place_layered_across(engine::LayeredLayout, state::_LayeredState, toke
         x[left(k)] = tight_left(k)
         x[right(k)] = tight_right(k)
     end
-    _compact_layered_tokens(token_count, before, after, gap, widths, x)
+    _compact_layered_tokens(tokens, block, gap, widths, x)
 end
 
 # The places of the tokens, pushed to the right from `start` until each token is
-# its gap after the token before it on each rank, and the right border of each
-# group in `widths` is its width after the left border. A token that no other
-# token comes before stays at its start.
-function _compact_layered_tokens(token_count, before, after, gap, widths, start)
-    x = copy(start)
-    extra = [Tuple{Int,Float64}[] for _ in 1:token_count]
-    remaining = [length(before[t]) for t in 1:token_count]
+# its gap after the token before it on each rank of `tokens`, and the right border
+# of each group in `widths` is its width after the left border. The tokens of one
+# block of `block` keep the place of the block. A block that no other block comes
+# before stays at its start.
+function _compact_layered_tokens(tokens, block, gap, widths, start)
+    token_count = length(block)
+    need = Dict{Tuple{Int,Int},Float64}()
+    for line in tokens, k in 1:(length(line) - 1)
+        a, b = line[k], line[k + 1]
+        key = (block[a], block[b])
+        need[key] = max(get(need, key, -Inf), gap(a, b))
+    end
     for (a, b, width) in widths
-        push!(extra[a], (b, width))
+        key = (block[a], block[b])
+        need[key] = max(get(need, key, -Inf), width)
+    end
+    after = [Tuple{Int,Float64}[] for _ in 1:token_count]
+    remaining = zeros(Int, token_count)
+    for ((a, b), distance) in sort!(collect(need))
+        push!(after[a], (b, distance))
         remaining[b] += 1
     end
-    queue = [t for t in 1:token_count if remaining[t] == 0]
+    x = copy(start)
+    roots = [t for t in 1:token_count if block[t] == t]
+    queue = [t for t in roots if remaining[t] == 0]
     done = falses(token_count)
     head = 1
     while true
@@ -682,24 +813,19 @@ function _compact_layered_tokens(token_count, before, after, gap, widths, start)
             a = queue[head]
             head += 1
             done[a] = true
-            for b in after[a]
-                x[b] = max(x[b], x[a] + gap(a, b))
-                remaining[b] -= 1
-                remaining[b] == 0 && push!(queue, b)
-            end
-            for (b, width) in extra[a]
-                x[b] = max(x[b], x[a] + width)
+            for (b, distance) in after[a]
+                x[b] = max(x[b], x[a] + distance)
                 remaining[b] -= 1
                 remaining[b] == 0 && push!(queue, b)
             end
         end
-        # Two groups whose bands cross would make a cycle: the first token left
-        # goes on, so every token gets a place.
-        rest = findfirst(t -> !done[t] && !(t in queue), 1:token_count)
+        # Two groups whose bands cross would make a cycle: the first block left goes
+        # on, so every block gets a place.
+        rest = findfirst(t -> !done[t] && !(t in queue), roots)
         rest === nothing && break
-        push!(queue, rest)
+        push!(queue, roots[rest])
     end
-    x
+    [x[block[t]] for t in 1:token_count]
 end
 
 # ── Step 5, along: the places of the ranks ───────────────────────────────────

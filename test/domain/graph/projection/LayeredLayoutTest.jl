@@ -64,19 +64,26 @@ end
     @test y(1) < y(2) < y(4) < y(5)
     # The long edge bends where it crosses the rank of 2 and 3, and passes beside them.
     long = routes[objectid(edges[5])]
-    @test length(long) == 3 && long[2][2] == round(Int, y(2))
-    @test all(!_glt_overlap((long[2][1], long[2][2], 1, 1), positions[objectid(vertices[i])]) for i in (2, 3))
-    @test all(length(routes[objectid(edges[k])]) == 2 for k in (1, 2, 3, 4, 6))
+    bends = [point for point in long if point[2] == round(Int, y(2))]
+    @test length(bends) == 1
+    @test all(!_glt_overlap((bends[1][1], bends[1][2], 1, 1), positions[objectid(vertices[i])]) for i in (2, 3))
+    # A route goes from the centre of its source, out of a port and its stub, to the
+    # stub and the port of its target and its centre.
+    @test length(long) == 7
+    @test all(length(routes[objectid(edges[k])]) == 6 for k in (1, 2, 3, 4, 6))
 
     # A cycle: the walk from the first vertex turns back the edge from 3 to 1.
     graph, vertices, edges, sizes = _glt_make_graph(4, [(1, 2), (2, 3), (3, 1), (3, 4)])
     positions, routes = layout_graph(LayeredLayout(), graph, sizes, [])
     cycle_y(i) = _glt_centre(positions, vertices[i])[2]
     @test cycle_y(1) < cycle_y(2) < cycle_y(3) < cycle_y(4)
-    # The edge that goes back still goes from its source to its target.
+    # The edge that goes back still goes from its source to its target: out of the
+    # top of 3 and into the bottom of 1.
     back = routes[objectid(edges[3])]
-    @test back[1][2] < cycle_y(3) && back[end][2] > cycle_y(1)
-    @test back[1][2] > back[end][2]
+    @test back[1][2] == cycle_y(3) && back[end][2] == cycle_y(1)
+    @test back[2][2] == positions[objectid(vertices[3])][2]
+    box_1 = positions[objectid(vertices[1])]
+    @test back[end - 1][2] == box_1[2] + box_1[4]
 end
 
 @testset "no two boxes overlap" begin
@@ -186,6 +193,71 @@ end
                                                      Dict(objectid(v) => (60, 30) for v in vertices), []));
                       [_glt_centre(positions, v) for v in vertices])
     @test centres(graph) == centres(named)
+end
+
+@testset "a long edge runs straight past the ranks between its ends" begin
+    # A chain of five and an edge from its first to its last vertex, beside wide
+    # boxes, and a second long edge that crosses the chain.
+    graph, vertices, edges, sizes = _glt_make_graph(6, [(1, 2), (2, 3), (3, 4), (4, 5), (1, 5), (6, 4)])
+    for i in 2:4
+        sizes[objectid(vertices[i])] = (160, 30)
+    end
+    for direction in (:tb, :lr)
+        getfield(graph, :direction)[] = direction
+        positions, routes = layout_graph(LayeredLayout(), graph, sizes, [])
+        across(point) = direction === :tb ? point[1] : point[2]
+        # The points between the two stubs are the dummy vertices of the edge.
+        long = routes[objectid(edges[5])]
+        dummies = long[4:(end - 3)]
+        @test length(dummies) == 3
+        @test allequal(across.(dummies))
+        @test all(!_glt_overlap((dummy..., 1, 1), positions[objectid(vertices[i])]) for dummy in dummies, i in 2:4)
+    end
+end
+
+@testset "an edge leaves its box at the side that faces the flow" begin
+    for direction in (:tb, :bt, :lr, :rl)
+        graph, vertices, edges, sizes = _glt_make_graph(4, [(1, 2), (1, 3), (1, 4), (2, 4)]; direction)
+        getfield(vertices[1], :shape)[] = :diamond
+        positions, routes = layout_graph(LayeredLayout(), graph, sizes, [])
+        box(i) = positions[objectid(vertices[i])]
+        # The side of a box after it in the flow, and the one before it.
+        out_side(b) = direction === :tb ? (2, b[2] + b[4]) : direction === :bt ? (2, b[2]) :
+                      direction === :lr ? (1, b[1] + b[3]) : (1, b[1])
+        in_side(b) = direction === :tb ? (2, b[2]) : direction === :bt ? (2, b[2] + b[4]) :
+                     direction === :lr ? (1, b[1]) : (1, b[1] + b[3])
+        for (k, (a, b)) in enumerate([(1, 2), (1, 3), (1, 4), (2, 4)])
+            route = routes[objectid(edges[k])]
+            axis, side = out_side(box(a))
+            @test route[2][axis] == side
+            axis, side = in_side(box(b))
+            @test route[end - 1][axis] == side
+            # The stubs stand straight out of their sides.
+            @test route[3][3 - axis] == route[2][3 - axis]
+            @test route[end - 2][3 - axis] == route[end - 1][3 - axis]
+        end
+        # The edges of a diamond leave it at its corner; the edges into a box share its side.
+        centre = _glt_centre(positions, vertices[1])
+        across = direction in (:tb, :bt) ? 1 : 2
+        @test all(routes[objectid(edges[k])][2][across] == round(Int, centre[across]) for k in 1:3)
+        ends = [routes[objectid(edges[k])][end - 1][across] for k in (3, 4)]
+        @test ends[1] != ends[2]
+    end
+end
+
+@testset "two edges between two boxes take two lines, and their labels do not overlap" begin
+    graph, vertices, edges, sizes = _glt_make_graph(2, [(1, 2), (2, 1), (1, 2)])
+    positions, routes = layout_graph(LayeredLayout(), graph, sizes, [])
+    lines = [routes[objectid(edge)] for edge in edges]
+    @test lines[1] != lines[3] && lines[1] != reverse(lines[2]) && lines[3] != reverse(lines[2])
+    # The ends of the three edges stand at three ports of each side.
+    @test allunique([lines[1][2], lines[3][2], lines[2][end - 1]])
+    for edge in edges
+        sizes[objectid(edge)] = (80, 18)
+    end
+    positions, routes = layout_graph(LayeredLayout(), graph, sizes, [])
+    labels = [positions[objectid(edge)] for edge in edges]
+    @test all(!_glt_overlap(labels[i], labels[j]) for i in 1:3, j in 1:3 if i < j)
 end
 
 @testset "a vertex with a loop gets room for the loop" begin

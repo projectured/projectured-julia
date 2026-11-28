@@ -116,7 +116,13 @@ as its engine; it is not the choice of `DeferredLayout`. It works in seven steps
    inside it. Two groups that one group holds stand in the same order on every
    rank.
 5. It puts each vertex across its rank as near to the median of its neighbours
-   as `node_sep` lets it, in eight rounds down and up. A group has a left and a
+   as `node_sep` lets it, in eight rounds down and up. First the dummy vertices
+   of each long edge join one block, as Brandes and Köpf (2001) align the inner
+   segments of long edges first: a block keeps one place across all its ranks,
+   and moves as one to the middle of the two items at its ends. So a long edge
+   runs straight past the ranks between its ends. A segment of two dummy vertices
+   joins its block only where it crosses no segment that joined before it and no
+   border of a group, so the blocks keep the order of each rank. A group has a left and a
    right border on each rank that it spans, and the borders of a group are one
    place on all its ranks, so a vertex of no group, and a vertex of another
    group, stands outside the box of a group. A group keeps `node_sep / 2` around
@@ -124,7 +130,19 @@ as its engine; it is not the choice of `DeferredLayout`. It works in seven steps
    rank in a layout from the top, after its last rank in a layout from the
    bottom, and before its first item across in a layout from the left or from the
    right. The box of a group is at least as wide as its title.
-6. It routes each long edge through its dummy vertices.
+6. It routes each long edge through its dummy vertices. Each edge leaves the box
+   before it at the side that faces the flow, and enters the box after it at the
+   opposite side: the bottom and the top in `:tb`, the right and the left in
+   `:lr`. The ends of one side stand at ports at `1/(k+1)`, …, `k/(k+1)` of it,
+   in the order of the places across of the items that the edges go to, so the
+   edges do not cross at a box, and two edges between two boxes, in either
+   direction, take two lines. The ports of a `:diamond` stand at its corner. A
+   route goes from the centre of its source to its port, a stub of `rank_sep / 4`
+   straight out of the side, the dummy vertices, the stub and the port of its
+   target, and the centre of the target. The drawing cuts the route at the
+   outlines with their padding, so while the padding is shorter than a stub, an
+   edge leaves and enters a box at a right angle, and an arrowhead points
+   straight into its box.
 7. It turns the result to the direction of the graph, and moves it so that the
    boxes, the groups, the labels and the bends start at the border.
 
