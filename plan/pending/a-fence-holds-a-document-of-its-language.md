@@ -378,17 +378,42 @@ and each later step shows what it changes. Only the fence track edits this plan.
   between two steps takes half its length from each. At the natural size, a step is as long as its
   labels in every mode, so a chart in `:time` or `:nonlinear` mode loses its time distances there:
   a limit, because only the Mermaid print uses the natural size.
-- [ ] **Step 5. The graph (D7).** Check: `test_graph()`, with new tests of the shapes, the line
+- [x] **Step 5. The graph (D7).** Check: `test_graph()`, with new tests of the shapes, the line
   styles, the two heads, the self loop, a group and a text of two lines in a box; `test_fsm()`,
   `test_process()` and `test_research()`, which build graphs.
-- [ ] **Step 6. The layered layout (D8).** Check: new tests of the engine: each edge that is not
+  *Done 2026-11-28, `30d972243` on `fence-graph`:* `test_graph` 862 pass and 8 broken (the markers
+  of the drag and the scroll pane that `main` has), `test_fsm` 273, `test_process` 317,
+  `test_research` 388; no fail or error; the guards find nothing on a new line. omnet-julia and
+  inet-julia make no call that the new fields break, and their engines ignore the new entries of
+  `sizes`. A string with a line break in a vertex draws two lines with the renderers of today. A
+  stadium stands in `w + h/2` × `h`, a circle in the square of the diagonal, a diamond in a square
+  of `w + h`; content stands in the middle of a box that its shape made larger; an unknown shape
+  or line style throws an `ArgumentError`. The title of a group stands in the middle of its top, on
+  a rectangle of the fill of the group. The first stage prints each edge label and group title once
+  more, to measure it.
+- [x] **Step 6. The layered layout (D8).** Check: new tests of the engine: each edge that is not
   turned back goes from a lower rank to a higher one, no two boxes overlap, the vertices of a group
   stay together, the crossings of fixed graphs stay under a fixed bound, the same input gives the
   same layout in each direction, and a graph of 300 vertices takes less than a fixed time.
+  *Done 2026-11-28, `47ab18983` on `fence-graph`:* tested with step 5. 12 sweeps of the order keep
+  the order with the fewest crossings, then 8 rounds of placement; `node_sep/2` of room around the
+  content of a group and beside a dummy vertex; a loop gets `node_sep` of room and half its label.
+  The bound of crossings of the 14-vertex test graph is its measured count, 5. The images show two
+  faults that step 7 fixes: a long edge swings far to the side, and an edge leaves a diamond at its
+  side and not at its corner.
 - [ ] **Step 7. The drawings (D9).** Check: the projection tests of `test_mermaid()`; an example
   for each kind through `test_example`; a click on each kind of part selects its statement; all 203
   measured fences draw with no fault; the page of the screenshot of the owner in a real editor
   window, at density 1 and at density 2.
+  *The first part is done, `358b79c99` and `53cafc10e` on `fence-mermaid`:* the four stages on the
+  chart and the graph of `main`, one colour for all arrows, all 203 fences draw with no fault,
+  `test_mermaid()` 177 pass. All four tracks are on `fence-doc` since 2026-11-28, as copies of their
+  commits. What remains: the Mermaid format declares its fence names; the stages use the note
+  kind, the frames, the heads, the loop of a message to itself on one ordinal, the natural size, the
+  shapes, the direction, the groups, the line styles and `LayeredLayout`; the layered layout keeps
+  a long edge straight, an edge leaves a shape at the side that faces the flow (a diamond at its
+  corner), and two edges between the same boxes take two lines; a `mermaid` fence draws on a
+  rendered page.
 
 **The land.** As `CLAUDE.md` says under "Main is green": the run of all the parts in the
 worktree, with no network, and the fast parts of omnet-julia, whose NED and INI fences become
