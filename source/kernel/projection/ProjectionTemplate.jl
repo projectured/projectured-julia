@@ -56,8 +56,7 @@ end
 struct Bound <: PendingValue;      input::Symbol; type::Any; render::Any; retype::Any; end
 # override: the `as=` projection, a thunk that picks one, or nothing
 struct Project <: PendingValue;    input::Symbol; override::Any; end
-# override: as for `Project`, chosen for each element
-struct Collection <: PendingValue; input::Symbol; element::Any; override::Any; end
+struct Collection <: PendingValue; input::Symbol; element::Any; end
 struct Tokens <: PendingValue;     thunk::Any; end                  # computed inline token leaves
 struct Sections <: PendingValue;   specs::Vector{Any}; end          # grouped per-field sub-collections
 
@@ -68,13 +67,9 @@ bound(input::Symbol, T, render; retype=nothing) = Bound(input, T, render, retype
 # value; `nothing` ⇒ fall back to the type-dispatcher) — the latter lets a callee
 # render as a function name only when it is a bare identifier.
 project(input::Symbol; as=nothing) = Project(input, as)
-# `collection(:f)` delegates each element to its type-dispatched projection;
-# `collection(:f; as=…)` takes `as` as `project` does, chosen for each element value,
-# so a list can print one kind of element in another form, such as an element that
-# would take the text after it in parentheses.
-collection(input::Symbol; as=nothing) = Collection(input, nothing, as)
+collection(input::Symbol) = Collection(input, nothing)
 # collection(:f) do x … end
-collection(element, input::Symbol) = Collection(input, element, nothing)
+collection(element, input::Symbol) = Collection(input, element)
 tokens(thunk) = Tokens(thunk)                   # tokens(() -> [leaf, bound-leaf, …])
 # sections([(field::Symbol, make_wrapper), …]); make_wrapper(entry_outputs) builds
 # the per-section wrapper node. Empty sections are skipped; index is dynamic.
@@ -530,16 +525,11 @@ end
 _project_output_cell(child_cell) = Cell(@computation child_cell[].output)
 
 # The child IoMaps of the collection `doc.<field>`, each element printed by its own
-# projection, or by the projection that `as` chooses for it. An element that stays at
-# its index keeps its IoMap across an edit.
-_reconcile_element_iomaps(doc, field::Symbol; recursion, context, as = nothing) =
-    make_reconciled_child_iomaps_cell(() -> getproperty(doc, field), (index, x) -> begin
-        element_context = _make_template_element_context(context, doc,
-            FieldReferenceStep(String(field)), index)
-        override = _override(as, x)
-        override === nothing ? print_child(recursion, x, element_context) :
-            ProjectionModule.print_document(override, recursion, x, element_context)
-    end)
+# projection. An element that stays at its index keeps its IoMap across an edit.
+_reconcile_element_iomaps(doc, field::Symbol; recursion, context) =
+    make_reconciled_child_iomaps_cell(() -> getproperty(doc, field), (index, x) ->
+        print_child(recursion, x, _make_template_element_context(context, doc,
+            FieldReferenceStep(String(field)), index)))
 
 # A node-shaped output: recurse over `doc.<input>` (School A), reconstruct the
 # node with the projected children and deferred path cells, and store the
@@ -548,9 +538,8 @@ function _node_print(p, doc, out; recursion, context, children_field, collection
     input_field = collection.input
     elements_fn = () -> getproperty(doc, input_field)
     child_iomaps = if collection.element === nothing
-        # homogeneous: each element projected by its own projection, or by `as`
-        _reconcile_element_iomaps(doc, input_field; recursion, context,
-                                  as = collection.override)
+        # homogeneous: each element projected by its own projection
+        _reconcile_element_iomaps(doc, input_field; recursion, context)
     else
         # templated: build a fixed-children node per element via the element builder
         make_reconciled_child_iomaps_cell(elements_fn, (index, x) ->
@@ -696,13 +685,11 @@ function _mixed_print(p, doc, out; recursion, context, children_field)
     # reactive lets a prefix value type-swap rebuild its child (see `_fixed_print`).
     prefix_slots = Any[]; store = Dict{Symbol,Any}(); prefix_sources = Any[]
     coll_field = nothing
-    coll_as = nothing
     for child in raw
         if child isa Collection
             coll_field === nothing ||
                 error("ProjectionTemplate: only one spliced collection per mixed node")
             coll_field = child.input
-            coll_as = child.override
         elseif coll_field !== nothing
             error("ProjectionTemplate: fixed children after a spliced collection " *
                   "are not supported")
@@ -727,7 +714,7 @@ function _mixed_print(p, doc, out; recursion, context, children_field)
     end
     coll_field === nothing &&
         error("ProjectionTemplate: mixed node has no spliced collection")
-    coll_iomaps = _reconcile_element_iomaps(doc, coll_field; recursion, context, as = coll_as)
+    coll_iomaps = _reconcile_element_iomaps(doc, coll_field; recursion, context)
     children = make_children_container(() -> vcat(
         [s isa Cell ? s[].output : s for s in prefix_sources],
         [im.output for im in coll_iomaps[]]))

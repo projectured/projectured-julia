@@ -450,7 +450,7 @@ structure with one of five **marker words**:
 |---|---|
 | `bound(:field, Type, render; retype=nothing)` | This output position holds the value of `doc.field` (declared `Type`), drawn by `render`; a cursor there maps back to `doc.field`. `retype` names the `Operation` that replaces the whole value when a type-changing edit (e.g. a digit typed into a string) fires. |
 | `project(:field; as=nothing)` | This child is `doc.field`, projected through its own type-dispatched projection (or, with `as`, a supplied projection instance or a `value -> projection` chooser). |
-| `collection(:field; as=nothing)` / `collection(element, :field)` | `doc.field` is a repeated child collection; each element projects through the type dispatcher by default, through `as` when given (a projection instance, or a `value -> projection` chooser for each element, as for `project`), or through `element` (a `do`-block) when given. |
+| `collection(:field)` / `collection(element, :field)` | `doc.field` is a repeated child collection; each element projects through the type dispatcher by default, or through `element` (a `do`-block) when given. |
 | `tokens(thunk)` | A computed, inline sequence of leaves — `thunk` is a zero-argument function returning the leaf vector. |
 | `sections(specs)` | Several fields grouped into their own labelled sub-collections; `specs` is a vector of `(field, make_wrapper)` pairs. |
 
