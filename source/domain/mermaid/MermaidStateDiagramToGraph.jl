@@ -15,7 +15,7 @@
 #   loop. A transition with a text holds itself as the label of its edge, so a
 #   click on the label selects the transition.
 # - Each note is a vertex of the shape `:note` that holds the note statement,
-#   joined to its state by a dashed edge with no head.
+#   joined to its state by a dashed edge with no head, from the state to the note.
 # - The graph runs from the top to the bottom, as Mermaid draws a state diagram.
 #
 # The IO map is `MermaidDiagramToGraphIoMap`, which `MermaidFlowchartToGraph` shares.
@@ -80,10 +80,12 @@ function _collect_mermaid_state_parts(diagram)
         push!(edges, GraphEdge(source, target; directed = true, label = labelled ? transition : nothing))
         push!(edge_paths, path); push!(edge_labelled, labelled)
     end
-    # The edges of the notes come last: they have no statement of their own.
+    # The edges of the notes come last: they have no statement of their own. Each
+    # goes from the state to its note, so the note stands on the rank after its
+    # state, next to it, and not on the first rank.
     for (index, (note, _)) in enumerate(notes)
         state = vertices[findfirst(==((:state, note.state)), vertex_keys)]
-        push!(edges, GraphEdge(vertices[length(vertices) - length(notes) + index], state;
+        push!(edges, GraphEdge(state, vertices[length(vertices) - length(notes) + index];
                                directed = false, line_style = :dashed))
     end
     (; vertices, edges, vertex_paths, vertex_owned, edge_paths, edge_labelled,

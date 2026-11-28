@@ -168,7 +168,7 @@ registration, so a builder passes the theme.
 
 ## How it fits
 
-`ProjecturedSequenceChart` depends on the kernel and the platform. No package of this repository depends on it. It is a target language: a domain upstream, such as a trace of a simulation or a protocol log, prints a sequence chart as the JSON domain prints syntax.
+`ProjecturedSequenceChart` depends on the kernel and the platform. It is a target language: a domain upstream, such as a trace of a simulation or a protocol log, prints a sequence chart as the JSON domain prints syntax. `ProjecturedMermaid` depends on it: a Mermaid sequence diagram prints a sequence chart at the size that it needs, with notes, frames and the heads of the arrows; see [mermaid.md](../mermaid/mermaid.md).
 
 It has no `__init__` and registers nothing. A caller builds the chain, or adds `SequenceChart => make_sequencechart_pipeline_example()` to the `extra` table of `NaturalToGraphics`.
 

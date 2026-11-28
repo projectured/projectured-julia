@@ -218,6 +218,20 @@ end
         @reference(chart, statements[2].parts[2]))
 end
 
+@testset "the text of a box breaks its lines at 200 pixels" begin
+    chart = parse_mermaid("""
+        flowchart TD
+            A{"Which profile does the configuration of the station select for the exchange?"} --> B["short"]
+        """)
+    projection, iomap = _print_mermaid_test_drawing(chart)
+    drawing = _find_mermaid_test_iomap(iomap, GraphLayoutToGraphicsCanvasIoMap)
+    long, short = drawing.content_boxes[1], drawing.content_boxes[2]
+    @test long[3] <= 200
+    @test long[4] >= 2 * short[4]
+    # The diamond follows the text: a square of its width and its height.
+    @test drawing.drawn_boxes[1][3] <= 200 + long[4] + 1
+end
+
 @testset "a state diagram draws as a graph" begin
     diagram = make_mermaid_state_diagram_document_example()
     graph = print_document(MermaidStateDiagramToGraph(), diagram).output
@@ -236,6 +250,8 @@ end
     @test graph.direction === :tb
     @test [vertex.shape for vertex in graph.vertices] == [:rounded, :start, :rounded, :end, :note]
     @test (graph.edges[5].visible, graph.edges[5].directed, graph.edges[5].line_style) == (true, false, :dashed)
+    # The edge of the note goes from its state, so the note stands below the state.
+    @test graph.edges[5].source === graph.vertices[3] && graph.edges[5].target === graph.vertices[5]
     # A transition of a state to itself is a loop.
     own = print_document(MermaidStateDiagramToGraph(), parse_mermaid("stateDiagram-v2\n    A --> A: again")).output
     @test only(collect(own.edges)).source === only(collect(own.edges)).target

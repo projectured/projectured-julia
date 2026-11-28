@@ -21,7 +21,7 @@ The Mermaid domain, `ProjecturedMermaid`, holds the diagrams that the text of a 
 - A `MermaidNote` is `:over` one or two participants, or `:left` or `:right` of one.
 - A `MermaidFrame` has a `kind`, `:alt`, `:opt`, `:loop`, `:par`, `:critical` or `:break`, and `sections`. Each `MermaidFrameSection` has a text and its statements. The first section starts at the keyword of the kind. A later section starts at `else` in `alt`, at `and` in `par` and at `option` in `critical`. So the six kinds share one structure.
 - A `MermaidLinkChain` holds `parts` that alternate between a `MermaidNode` and a `MermaidLink`, as `A --> B --- C` writes them. A node with the shape `:none` is a bare name. A link has a `line`, `:solid`, `:dotted` or `:thick`, and `heads`, `:none`, `:target` or `:both`.
-- A `MermaidNode` has a `shape`: `:rectangle` for `[]`, `:round` for `()` and `:diamond` for `{}`.
+- A `MermaidNode` has a `shape`: `:rectangle` for `[]`, `:round` for `()` and `:diamond` for `{}`. The shape `:none` is a bare name.
 - A `MermaidTransition` names the start and the end as `[*]`.
 
 A statement names a participant, a node or a state by its name, as the text does. A `<br/>` in a text is a line break in the tree.
@@ -51,7 +51,7 @@ So a text of another form prints in this form, and its parse gives the same tree
 
 ### The file
 
-`MermaidFileFormat` takes `.mmd` and `.mermaid`, and a new file takes `.mmd`. Its string is the text form, and its parser is `parse_mermaid`. `const MermaidFile = File{MermaidFileFormat}` is its file. A new file starts as a sequence diagram with no statement. A diagram holds no reference to another file.
+`MermaidFileFormat` takes `.mmd` and `.mermaid`, and a new file takes `.mmd`. A fence of a Markdown page names the format `mermaid` or `mmd` (`get_file_format_languages`), so a `mermaid` fence is a `MarkdownFencedDocument` that holds the diagram, and a save writes the fence as `mermaid`. Its string is the text form, and its parser is `parse_mermaid`. `const MermaidFile = File{MermaidFileFormat}` is its file. A new file starts as a sequence diagram with no statement. A diagram holds no reference to another file.
 
 ### The drawings
 
@@ -59,17 +59,19 @@ Each kind draws through a stage that prints a document of another domain. `make_
 
 | Kind | Stage | Drawing |
 | --- | --- | --- |
-| sequence diagram | `MermaidSequenceDiagramToSequenceChart` | `make_sequence_chart_projection` |
-| flowchart | `MermaidFlowchartToGraph` | `GraphToGraphics` in a scroll pane, with the labels of `MermaidToSyntaxLabel` |
+| sequence diagram | `MermaidSequenceDiagramToSequenceChart` | `make_sequence_chart_projection`, at the size that the chart needs |
+| flowchart | `MermaidFlowchartToGraph` | `GraphToGraphics(LayeredLayout())` in a scroll pane, with the labels of `MermaidToSyntaxLabel` |
 | state diagram | `MermaidStateDiagramToGraph` | the same as a flowchart |
 | pie chart | `MermaidPieChartToChart` | `make_chart_projection` |
 
-- **A sequence diagram** prints a vertical chart with the timeline `:ordinal` and no time scale. Each participant is a lane. A message is an arrow from an event on the lane of the source to an event on the lane of the target. The two events share one ordinal, so the arrow is flat. A message from a participant to itself takes two ordinals, so its arrow arcs on the lane. One arrow kind stands for each of the eight arrows, with the line of the message. The end of a message shows no mark. A note is an event of the kind `:note` on each lane that it names, on an ordinal of its own, and the first event holds the text. A frame draws nothing.
-- **A flowchart** prints a `GraphGraph` with one vertex for each name of a node. The content of the vertex is the node statement itself: the last statement of the name that gives a shape, or else the first that names it. A link is an edge, directed when it has a head, and a link with a text is the label of its edge. A subgraph draws nothing.
-- **A state diagram** prints a `GraphGraph` with one vertex for each state, one start and one end. A declared state holds its `state` statement. Each other state holds a `MermaidState` that the stage makes, and a click on it selects the first transition that names it. A transition is a directed edge, and a transition with a text is its label. A note is a vertex that holds the note, joined to its state by an edge that draws no line.
+- **A sequence diagram** prints a vertical chart with the timeline `:ordinal`, no time scale and no hairline, at the size that it needs. Each participant is a lane. A message is an arrow from an event on the lane of the source to an event on the lane of the target. The two events share one ordinal, so the arrow is flat. A message from a participant to itself joins two events on one lane and one ordinal, so its arrow draws as a loop beside the lane. One arrow kind stands for each of the eight arrows, with the line and the head of the message (`:filled`, `:open`, `:cross` or `:none`), and every kind takes the one colour `arrow_color` of `MermaidTheme`. The end of a message shows no mark. A note is an event of the kind `:note` on each lane that it names, on an ordinal of its own, and the first event holds the text, so a note over two lanes draws one box over both. A frame is a frame of the chart from the first to the last event of its statements: its kind stands in the tab, and the text of its first section, in brackets, after the tab. Each other section that holds an event is a section of the frame, with its text in brackets. A frame that holds no message and no note draws nothing.
+- **A flowchart** prints a `GraphGraph` in the direction of the flowchart, with one vertex for each name of a node. The content of the vertex is the node statement itself: the last statement of the name that gives a shape, or else the first that names it. The vertex takes the shape of the node: `:rectangle` for `[]` and for a bare name, `:rounded` for `()` and `:diamond` for `{}`. A link is an edge, directed when it has a head, with a head at its source too for `<-->`, and with the line of the link: `:solid`, `:dotted` or `:thick`. A link with a text is the label of its edge. A subgraph is a `GraphGroup` with the subgraph statement as its title, around the groups of the subgraphs inside it. A node belongs to the first subgraph whose `end` follows a statement inside it that names the node, as in Mermaid: an inner subgraph takes its nodes before the subgraph around it.
+- **A state diagram** prints a `GraphGraph` from the top to the bottom, with one vertex for each state, one start and one end. A declared state holds its `state` statement. Each other state holds a `MermaidState` that the stage makes, and a click on it selects the first transition that names it. A state is a `:rounded` box, the start a `:start` dot and the end an `:end` ring. A transition is a directed edge, a transition of a state to itself a loop, and a transition with a text is its label. A note is a `:note` vertex that holds the note, joined to its state by a dashed edge with no head, from the state to the note, so the note stands on the rank after its state.
 - **A pie chart** prints a `Chart` of one `ChartPieSeries`. With `showData`, each label shows its value in brackets.
 
-Each IO map keeps the path of the statement of each part. A click on an arrow, a note or a lane selects its statement, and so does a click on a box or on the label of an edge. A selection of a statement maps on to its part. A click in the text of a box or of a label of an edge gives a caret in the text of its statement. A person edits the text of a statement in its text form, as the text of every domain: a key on a caret in a name or a text changes that field.
+The text of a box, of the label of an edge and of the title of a group of a flowchart and of a state diagram breaks its lines at 200 pixels (`WordWrapping`), as Mermaid wraps the text of a node, so a shape follows the broken text: a long text makes a box or a diamond of several lines, not one wide shape.
+
+Each IO map keeps the path of the statement of each part. A click on an arrow, a note, a frame or a lane selects its statement, and so does a click on a box, on the label of an edge, or on the box or the title of a group. On a rendered page the path of the statement is below the block of the fence, `elements[i].document`. A selection of a statement maps on to its part. A click in the text of a box or of a label of an edge gives a caret in the text of its statement. A person edits the text of a statement in its text form, as the text of every domain: a key on a caret in a name or a text changes that field.
 
 ## How it fits
 
@@ -90,7 +92,7 @@ parse_natural_text(:mmd, "flowchart LR\n    A --> B")
 ```
 
 - Examples: `make_mermaid_sequence_diagram_document_example`, `make_mermaid_flowchart_document_example`, `make_mermaid_state_diagram_document_example` and `make_mermaid_pie_chart_document_example` in `example/domain/mermaid/`, and `make_mermaid_projection_example`, the text form.
-- Test: `test_mermaid()` runs the layering guard, `test_mermaid_parser()`, `test_mermaid_to_syntax()` and `test_mermaid_drawing()`.
+- Test: `test_mermaid()` runs the layering guard, `test_mermaid_parser()`, `test_mermaid_to_syntax()` and `test_mermaid_drawing()`. `test_markdown_fenced_document()` of `ProjecturedTest` draws a page with a `mermaid` fence and clicks an arrow of the diagram.
 
 ## Limits
 
@@ -100,5 +102,6 @@ parse_natural_text(:mmd, "flowchart LR\n    A --> B")
 - No gesture adds, removes or moves a statement. A person edits the text of a statement in place.
 - A click on the line of an edge of a graph selects nothing, as in every graph. Only an edge with a label takes a click.
 - A click on a slice of a pie selects nothing: the chart names no slice of a pie.
-- A note draws as a mark and a label, and a frame draws nothing. The sequence chart has no note box and no frame yet.
-- A sequence diagram draws at the fixed size of the sequence chart. A flowchart and a state diagram take the force layout, and a subgraph draws no box.
+- A note `left of` or `right of` a participant draws over its lane.
+- A note of a state diagram stands on the rank after its state, not beside it, because the layered layout puts each vertex on a rank.
+- The vertices of a layered layout do not drag.
