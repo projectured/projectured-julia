@@ -334,10 +334,12 @@ module _ElementOverrideProbe
 
     _text(content) = TextString(content, StyleFont("Ubuntu Mono", 20), color_default)
 
-    @projection struct TextToLeaf <: Projection end
-    @projection_template TextToLeaf Item (p, doc) ->
+    @projection struct ItemToLeaf <: Projection end
+    @projection_template ItemToLeaf Item (p, doc) ->
         SyntaxLeaf(bound(:text, String, _text(() -> doc.text)))
-    @projection_template TextToLeaf Mark (p, doc) ->
+
+    @projection struct MarkToLeaf <: Projection end
+    @projection_template MarkToLeaf Mark (p, doc) ->
         SyntaxLeaf(bound(:text, String, _text(() -> doc.text)))
 
     @projection struct MarkToBracketedNode <: Projection end
@@ -367,7 +369,7 @@ function test_projection_template_element_override()
         P = _ElementOverrideProbe
         projection = RecursiveProjection(TypeDispatchingProjection(
             P.Shelf => P.ShelfToNode(), P.Group => P.GroupToNode(),
-            P.Item => P.TextToLeaf(), P.Mark => P.TextToLeaf()))
+            P.Item => P.ItemToLeaf(), P.Mark => P.MarkToLeaf()))
         make_items() = CellVector(Any[P.Item("a"), P.Mark("b"), P.Item("c")])
 
         shelf = P.Shelf(make_items(), nothing)
