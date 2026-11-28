@@ -346,6 +346,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     test_widget_menu,
     test_widget_context_menu,
     test_widget_dialog,
+    test_container_events,
     test_widget_action,
     test_widget_icon,
     test_widget_colors,
