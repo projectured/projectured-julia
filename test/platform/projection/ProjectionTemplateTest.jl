@@ -298,6 +298,92 @@ function test_projection_template_reconciled_children()
     end
 end
 
+# A collection whose `as` chooses the projection of each element: a mark prints in
+# angle brackets, an item through the type dispatcher.
+module _ElementOverrideProbe
+    import ProjecturedKernel.DocumentModule: Document, var"@document"
+    import ProjecturedKernel.CellModule: Cell, Computation
+    import ProjecturedKernel.ReferenceModule: Reference
+    import ProjecturedKernel.ProjectionModule: Projection, print_document
+    import ProjecturedKernel.ProjectionModule: var"@projection"
+    import ProjecturedKernel.ProjectionModule: var"@projection_template"
+    import ProjecturedPlatform.CollectionModule: CellVector
+    import ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxNode
+    import ProjecturedPlatform.TextModule: TextString
+    import ProjecturedPlatform.StyleModule: StyleFont
+    import ProjecturedPlatform.StyleModule: color_default
+
+    @document struct Item <: Document
+        text::String
+    end
+    Item(text::AbstractString) = Item(Cell(String(text)), Cell(nothing))
+
+    @document struct Mark <: Document
+        text::String
+    end
+    Mark(text::AbstractString) = Mark(Cell(String(text)), Cell(nothing))
+
+    @document struct Shelf <: Document
+        items::CellVector
+    end
+
+    @document struct Group <: Document
+        name::String
+        items::CellVector
+    end
+
+    _text(content) = TextString(content, StyleFont("Ubuntu Mono", 20), color_default)
+
+    @projection struct TextToLeaf <: Projection end
+    @projection_template TextToLeaf Item (p, doc) ->
+        SyntaxLeaf(bound(:text, String, _text(() -> doc.text)))
+    @projection_template TextToLeaf Mark (p, doc) ->
+        SyntaxLeaf(bound(:text, String, _text(() -> doc.text)))
+
+    @projection struct MarkToBracketedNode <: Projection end
+    @projection_template MarkToBracketedNode Mark (p, doc) ->
+        SyntaxNode(nothing, nothing, nothing,
+                   Any[ SyntaxLeaf(_text("<")), SyntaxLeaf(bound(:text, String, _text(() -> doc.text))),
+                        SyntaxLeaf(_text(">")) ],
+                   0, false, nothing)
+
+    const BRACKETED = MarkToBracketedNode()
+    choose_bracketed(element) = element isa Mark ? BRACKETED : nothing
+
+    @projection struct ShelfToNode <: Projection end
+    @projection_template ShelfToNode Shelf (p, doc) ->
+        SyntaxNode(collection(:items; as = choose_bracketed))
+
+    @projection struct GroupToNode <: Projection end
+    @projection_template GroupToNode Group (p, doc) ->
+        SyntaxNode(nothing, nothing, nothing,
+                   Any[ SyntaxLeaf(bound(:name, String, _text(() -> doc.name))),
+                        collection(:items; as = choose_bracketed) ],
+                   0, false, nothing)
+end
+
+function test_projection_template_element_override()
+    @testset "ProjectionTemplate prints an element of a collection through the projection that as chooses" begin
+        P = _ElementOverrideProbe
+        projection = RecursiveProjection(TypeDispatchingProjection(
+            P.Shelf => P.ShelfToNode(), P.Group => P.GroupToNode(),
+            P.Item => P.TextToLeaf(), P.Mark => P.TextToLeaf()))
+        make_items() = CellVector(Any[P.Item("a"), P.Mark("b"), P.Item("c")])
+
+        shelf = P.Shelf(make_items(), nothing)
+        text = render(print_document(projection, shelf).output)
+        @test occursin("<b>", text)
+        @test !occursin("<a>", text) && !occursin("<c>", text)
+
+        group = P.Group("g", make_items(), nothing)
+        iomap = print_document(projection, group)
+        @test occursin("<b>", render(iomap.output))
+        push!(group.items, P.Mark("d"))
+        @test occursin("<d>", render(iomap.output))
+        @test !occursin("<c>", render(iomap.output))
+    end
+end
+
 # A template leaf whose bound value is in a field that is not named `value`: the
 # output leaf holds its text in `label`.
 module _ValueFieldProbe
