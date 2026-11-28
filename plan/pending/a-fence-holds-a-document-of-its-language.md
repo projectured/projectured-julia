@@ -46,6 +46,11 @@ fence on a rendered page, which draws as text, and asked how to make it a real d
 - **The approval:** "Yes, and keep me posted with example images how past mermaid fences would
   render with the changes". So the work sends images of measured fences as the drawings change
   (§6, "The order of the work").
+- **The edits, in work:** "you don't have to implement every editing operations now just the
+  simple ones". So the new documents and drawings take a click that selects a part, the text edit
+  of an existing text field, and what an existing operation needs to stay correct. They take no new
+  structural edit (an insert, a delete or a move of a statement, a frame, a note or a group) and no
+  new gesture or key for one.
 
 **2026-11-03**, recorded in [a-markdown-page-prints-back-its-text.md](a-markdown-page-prints-back-its-text.md):
 a save is the print of the tree. The tree keeps no original text and no layout. A body that the
@@ -344,5 +349,5 @@ worktree, with no network, and the fast parts of omnet-julia, whose NED and INI 
 documents after step 1. Then the record of the calls of each test package that the land changed.
 
 **Not in this plan:** a view of the text of a diagram on the rendered page, an edit in a drawing,
-the Mermaid statements and kinds that no measured fence uses, and the layered layout for the state
+the structural edits of the new documents (an insert, a delete or a move), the Mermaid statements and kinds that no measured fence uses, and the layered layout for the state
 machine and process diagrams.
