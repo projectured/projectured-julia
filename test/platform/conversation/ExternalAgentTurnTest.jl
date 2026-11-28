@@ -672,6 +672,29 @@ function test_external_agent_turn()
             @test connection.option_sets == ["effort" => "max"]
         end
 
+        @testset "a button turns the Remote Control of the agent on and off, and its icon says the state" begin
+            remote = AgentOption("remote_control", "Remote Control", "", :_remote_control, "default",
+                                 [AgentOptionValue("default", "Off", ""), AgentOptionValue("on", "On", "")])
+            connection = ScriptedAgentConnection(Any[]; options = [make_scripted_agent_options(); remote])
+            a = _make_agent_assistant(connection)
+            button = AssistantModule._make_remote_control_button(a)
+            bar = make_agent_option_bar(a)
+            # The button shows when the agent gives the option.
+            @test !button.visible
+            first(collect(bar.elements)).action.callback((document = a,))
+            @test timedwait(() -> length(a.agent_options) == 4, 10.0; pollint = 0.01) === :ok
+            @test button.visible && button.action.icon === :broadcast_off
+            @test startswith(button.tooltip, "Turn Remote Control on")
+            button.action.callback((document = a,))
+            @test timedwait(() -> button.action.icon === :broadcast, 10.0; pollint = 0.01) === :ok
+            @test startswith(button.tooltip, "Remote Control is on")
+            button.action.callback((document = a,))
+            @test timedwait(() -> button.action.icon === :broadcast_off, 10.0; pollint = 0.01) === :ok
+            @test connection.option_sets == ["remote_control" => "on", "remote_control" => "default"]
+            # The bar of the menus does not show the option.
+            @test !any(item -> occursin("Remote", string(item.action.label)), collect(bar.elements))
+        end
+
         @testset "a question of the agent waits for the person" begin
             options = [AgentPermissionOption("allow", "Allow", :allow_once),
                        AgentPermissionOption("reject", "Reject", :reject_once)]

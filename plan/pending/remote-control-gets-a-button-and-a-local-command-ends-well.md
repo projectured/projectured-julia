@@ -68,9 +68,16 @@ ClaudeCodeACP 0.1.13 and its registry entry; the live check with a real Remote C
   ClaudeCodeACP.jl runs with its own manifest, installed into a private depot: `julia-worktree`
   maps only worktrees of projectured-julia and omnet-julia, and so loads ClaudeCodeACP.jl from
   its main clone.
-- [ ] 3. projectured-julia: D3, with the two icons, a test in
+- [x] 3. projectured-julia: D3, with the two icons, a test in
   `test/platform/conversation/ExternalAgentTurnTest.jl`, and the paragraph of the row in
-  `documentation/package/platform/assistant/assistant.md`.
+  `documentation/package/platform/assistant/assistant.md`. Done. `test_external_agent_turn`
+  passes 404 of 404, and `test_widget_icon` 611 of 611. A picture of the row at density 1 and 2
+  shows the button beside the button of the work page, with the crossed waves while off and the
+  waves while on. `test_external_agent_turn` skips itself in a process that loaded
+  ProjecturedMCP, so the test session of the umbrella does not run it: it ran in a process of
+  `environment/all` that loads only ProjecturedPlatformTest. The ignored manifest of
+  `package/ProjecturedPlatformTest` in the main checkout is from Julia 1.13.0-rc4 and does not
+  load.
 - [ ] 4. The tests before a land: the whole suite of ClaudeCodeACP.jl, the run of all the parts of
   projectured-julia, and the fast parts of omnet-julia. The IDE gets the fixes with its next build.
 

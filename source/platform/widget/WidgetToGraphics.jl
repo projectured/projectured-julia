@@ -11190,6 +11190,8 @@ const LUCIDE_ICON_GLYPHS = (
     :chart_line     => 0xe2a5,  # chart-line
     :crosshair      => 0xe0ac,  # crosshair
     :camera         => 0xe064,  # camera
+    :broadcast      => 0xe142,  # radio: a dot with waves on both sides
+    :broadcast_off  => 0xe6dd,  # radio-off: the dot with waves, crossed out
     # Kinds of file
     :lambda         => 0xe780,  # lambda
     :braces         => 0xe36a,  # braces

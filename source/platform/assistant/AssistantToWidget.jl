@@ -101,9 +101,9 @@ function print_document(projection::AssistantToWidgetSplitPane,
     ]
     # A row under the composer holds the button that stops the turn that runs,
     # and the button that puts a picture into the draft. An external agent has
-    # options of its own, and a row of menus beside the
-    # button shows them, and a line says how much of its context the session
-    # uses. The row is the last child, so the maps below, which name the first
+    # options of its own: a button turns its Remote Control on and off, a row of
+    # menus beside it shows the others, and a line says how much of its context
+    # the session uses. The row is the last child, so the maps below, which name the first
     # two, stay as they are, and a click on it is a click on a part that the view
     # drew. The row is a slot of the height of its content.
     wakes = make_assistant_wakes_box(a)
@@ -113,7 +113,7 @@ function print_document(projection::AssistantToWidgetSplitPane,
                                   vertical_align = :center, gap = projection.label_gap)
     items = Any[make_assistant_stop_button(a), make_assistant_picture_button(a), wake_group]
     if a.backend === :acp
-        push!(items, _make_assistant_work_button(a))
+        append!(items, Any[_make_assistant_work_button(a), _make_remote_control_button(a)])
         # One line, cut with "…" where the row ends: a narrow pane shows its start,
         # and the tooltip says the usage in full.
         usage = WidgetLabel(""; max_lines = 1)
@@ -460,6 +460,42 @@ _make_assistant_work_button(a::Assistant) =
     WidgetButton(""; icon = :list,
                  tooltip = "Show the plans, the subagents and the tasks of the agent.",
                  action = editor -> (show_assistant_work!(a; editor); nothing))
+
+# The category of the option of an external agent that turns its Remote Control on
+# and off, so a person goes on with the session from another device. Its first
+# value is off and its second on. ACP leaves a category that starts with `_`
+# free, and ClaudeCodeACP gives it to its option.
+const _REMOTE_CONTROL_CATEGORY = :_remote_control
+
+# The button that turns the Remote Control of the agent of an assistant on or off:
+# a click sets the other value of its option with `SetAgentOptionOperation`. It
+# shows while the agent offers the option. A button has no look for a state that
+# stays, so the icon says it: the crossed waves while Remote Control is off.
+function _make_remote_control_button(a::Assistant)
+    button = WidgetButton(""; icon = :broadcast_off,
+                          action = editor -> _switch_remote_control!(editor, a))
+    set_cell_computation!(getfield(button, :visible),
+                          () -> _find_agent_option(a, _REMOTE_CONTROL_CATEGORY) !== nothing)
+    set_cell_computation!(getfield(button.action, :icon),
+                          () -> _is_remote_control_on(a) ? :broadcast : :broadcast_off)
+    set_cell_computation!(getfield(button, :tooltip), () -> _is_remote_control_on(a) ?
+        "Remote Control is on: the session goes on from claude.ai/code or the Claude app too. Turn it off." :
+        "Turn Remote Control on, to go on with the session from claude.ai/code or the Claude app.")
+    button
+end
+
+# Whether the option of Remote Control holds its second value, which is on.
+function _is_remote_control_on(a::Assistant)
+    option = _find_agent_option(a, _REMOTE_CONTROL_CATEGORY)
+    option !== nothing && length(option.values) == 2 && option.current_value == option.values[2].value
+end
+
+function _switch_remote_control!(editor, a::Assistant)
+    option = _find_agent_option(a, _REMOTE_CONTROL_CATEGORY)
+    (option === nothing || length(option.values) != 2) && return nothing
+    value = option.values[_is_remote_control_on(a) ? 1 : 2].value
+    evaluate_operation(editor, SetAgentOptionOperation(a, option.id, value))
+end
 
 # The options of an external agent that the bar shows, in this order, with the
 # word that names each one.
