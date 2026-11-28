@@ -1,0 +1,251 @@
+# A fence holds a document of its language
+
+> **Kind:** plan · **Status:** a plan, written 2026-11-28 at `main` `bbe7a71ca`. Nothing is built. ·
+> **Stands on:** [markdown.md](../../documentation/package/domain/markdown/markdown.md),
+> [natural.md](../../documentation/package/platform/natural/natural.md),
+> [sequencechart.md](../../documentation/package/domain/sequencechart/sequencechart.md),
+> [graph.md](../../documentation/package/domain/graph/graph.md),
+> [graph-layout.md](../../documentation/package/domain/graph/graph-layout.md),
+> [chart.md](../../documentation/package/domain/chart/chart.md),
+> [domain-anatomy.md](../../documentation/design/domain-anatomy.md),
+> [new-domain-guide.md](../../documentation/guide/new-domain-guide.md)
+
+This plan makes a fenced code block of a Markdown page a document of the domain that claims its
+language. It adds a Mermaid domain, whose sequence diagrams, flowcharts, state diagrams and pie
+charts draw on the rendered page. It adds to the sequence chart and to the graph what the Mermaid
+diagrams of the measured files need, with a layered layout for the graph.
+
+## 1. The goal
+
+1. A fence whose language a domain claims is a document of that domain in the page. A fence of
+   another language stays a `MarkdownCodeBlock`.
+2. A save of a page writes each such document as a fence of its language, and `parse_markdown` of
+   the save gives the same tree.
+3. A `mermaid` fence draws its diagram on the rendered page. Each of the 203 Mermaid fences of §4
+   draws.
+4. A click on a part of a drawing selects the statement of the diagram that the part shows.
+
+## 2. The decisions of the owner
+
+**2026-11-28**, in the conversation that wrote this plan. The owner showed a `sequenceDiagram`
+fence on a rendered page, which draws as text, and asked how to make it a real diagram.
+
+- **Diagrams in general:** "we should support markdown diagrams in general, no?"
+- **Every fence:** each fence that a domain claims becomes a document of that domain, also `json`,
+  `julia` and `sql`, not only the diagram fences. The answer was "Yes" to that question, which
+  named the cost: a save writes the domain's own form of the code.
+- **The kinds of diagram:** all four kinds (sequence diagram, pie chart, flowchart, state diagram),
+  with the layered layout of the graph in this plan. The answer was "Option 3".
+- **The rendered page:** a diagram block shows only the drawing, as GitHub shows it. The answer was
+  "Option 2 is good for now". So no view in a tab shows the text of a diagram now.
+- **The fence names:** each format declares the names that a fence uses for it. This is a new
+  generic function of a format, and the fixed maps of the assistant and of the conversation go.
+  The answer was "Agreed" to that option. The name `get_file_format_languages` is a proposal of
+  the assistant (D1).
+
+**2026-11-03**, recorded in [a-markdown-page-prints-back-its-text.md](a-markdown-page-prints-back-its-text.md):
+a save is the print of the tree. The tree keeps no original text and no layout. A body that the
+tree can not represent does not parse, and stays text.
+
+## 3. Today (checked at `bbe7a71ca`)
+
+No step changes a file under `source/kernel/`, and `SEALING.md` seals only files there.
+
+| Fact | Where |
+| --- | --- |
+| The parser reads a fence of three backticks into `MarkdownCodeBlock(language, code)`, with the whole info string as `language`. It treats no language in a special way. A fence of four backticks is read as paragraphs. | `source/domain/markdown/MarkdownParser.jl:247-257` |
+| `MarkdownCodeBlock` holds `language`, `code` and `collapsed`. | `source/domain/markdown/MarkdownDocument.jl:127` |
+| The file format names the language `pred-ref` for a reference to another file. | `source/domain/markdown/MarkdownFile.jl:17-43` |
+| The block list `elements` of a page declares `Document`, so a page can hold a document of any domain. Its view is the view of its domain. | `markdown.md` "How it works" and "Views"; `test/projectured/projection/MarkdownJsonViewTest.jl:16-27` |
+| The text form `:source`, which a save prints, has rows only for the Markdown types. No row writes a block of another domain as a fence. | `source/domain/markdown/MarkdownToSyntax.jl:658-680` |
+| The rendered page passes a block that is not a file to the layout as it is, and the drawing row that its domain registers draws it. A file block stands in an embed card. | `source/domain/markdown/MarkdownToLayout.jl:44-50`, `:70`; `source/domain/markdown/MarkdownModule.jl:59-76` |
+| `find_file_format(name::Symbol)` finds a format by an extension without its dot, and `parse_natural_text(name, text)` parses with it. No format declares a language name. | `source/platform/serialization/FileFormat.jl:115`, `:284`, `:322`; `source/platform/natural/NaturalNotation.jl:82-85`, `:161` |
+| The assistant maps a fence language to an extension and back with fixed code: `julia` and `jl`, `markdown` and `md`, `yml` and `yaml`. It parses a fence of a model answer with that map. | `source/platform/assistant/AssistantTurn.jl:204-227`, `:1285` |
+| The conversation keeps a third fixed map, `FORMAT_LABELS`, for the label of a format. | `source/platform/conversation/ConversationToWidget.jl:113-175` |
+| The Julia tree keeps every comment, so a `julia` fence keeps its comments as a tree. | `documentation/package/domain/julia/julia.md:16`, `:30` |
+| No domain prints into a sequence chart. | `sequencechart.md` "How it fits" |
+| A sequence chart arrow kind has `line_style` (`:solid`, `:dashed`, `:dotted`) and `arrowhead::Bool`. It has no open head and no cross. | `source/domain/sequencechart/SequenceChartDocument.jl:336-352` |
+| A sequence chart can hide its time scale (`SequenceChartGutter.visible`). Rows of one ordinal share a place on the time axis, so one occurrence can stand on several lanes. It has no note box and no frame. | `SequenceChartDocument.jl:74-79`, `:380-385` |
+| A sequence chart draws at a fixed size, 900 × 520 pixels by default, and fits the whole trace into it. | `source/domain/sequencechart/SequenceChartPlotToGraphics.jl:39-63` |
+| A graph vertex holds a `content` document and has no shape: each box is a rounded rectangle. An edge has `directed`, which draws a head at the target, and a `label`. No edge is dashed, and a self loop draws nothing. | `source/domain/graph/GraphDocument.jl:46`, `:71`, `:121`; `graph.md:207` |
+| The engines are `GridEmbedding`, `FruchtermanReingoldLayout`, `AdaptagramsLayout` and `DeferredLayout`. None is layered. `GraphLayout.direction`, `node_sep` and `rank_sep` are fields that no stage reads. The engine is a field of the projection. | `graph-layout.md` "The engines"; `source/domain/graph/GraphLayout.jl:91-92`; `graph.md:205` |
+| A state machine draws through a graph: `FsmDiagramToGraph` prints a `GraphGraph` and maps a state to its vertex and back. | `source/domain/fsm/FsmDiagramToGraph.jl:95-97` |
+| A chart draws a pie from `ChartPieSeries(label, categories, values)`. | `source/domain/chart/ChartDocument.jl:383` |
+
+## 4. The measurement
+
+The assistant measured on 2026-11-28 with two Python scripts outside the repository, which read
+the `.md` files and run no code of the editor.
+
+**The fence languages.** 2743 `.md` files in `projectured-julia`, `omnet-julia`, `inet-julia`,
+`inet-cpp` and `ghci-baseline-catch-up`:
+
+| Language | Fences | A domain claims it after step 1 |
+| --- | --- | --- |
+| `julia` | 2603 | Julia |
+| no language | 1096 | no |
+| `sh`, `bash` | 471 | no |
+| `mermaid` | 202 | Mermaid (step 3) |
+| `cpp`, `c++`, `c` | 159 | no: the format of C++ sources is not a natural format |
+| `pred-ref` | 133 | no: the marker of a reference |
+| `ned`, `ini` | 88 | the NED and INI domains of omnet-julia, by their extensions |
+| `markdown`, `md` | 36 | Markdown |
+| `json` | 26 | JSON |
+| `sql` | 9 | SQL |
+| `rst` | 2 | reStructuredText |
+
+**The Mermaid statements.** 203 Mermaid fences in the folders above and in `baseline-catch-up`,
+`omnet-team` and `projectured.github.io`. Each count is of fences, not of statements:
+
+| Kind | Fences | Statements and forms, with the count of fences that use each |
+| --- | --- | --- |
+| `sequenceDiagram` | 113 | `participant X as text` 94; messages `->>`, `-->>` and `--x` (`--x` in 14); `Note over X: text` and `Note over X,Y: text` (two lanes in 43); frames `alt` with `else` 26, `opt` 1 |
+| `flowchart` | 85 | `flowchart TD` 41, `LR` 40, `TB` 4; boxes `[text]`, `{text}` 28, `(text)` 1; quoted text 73; `<br/>` in a text 53; links `-->`, `---` 4, `-.->` 4, `<-->` 2, a text as `\|text\|` or `-- text -->`; chains `A --- B --- C`; `subgraph` 14 |
+| `stateDiagram-v2` | 5 | transitions with `[*]` and `: text` 5; `state "text" as X` 2; `note right of X: text` 2 |
+
+No measured fence uses `activate`, `loop`, `actor`, `autonumber`, `classDef`, `style`, `click`, a
+`%%` comment or a composite state. No fence is a pie chart.
+
+## 5. The design
+
+Each item here is a proposed decision. The approval of the plan approves them.
+
+- **D1. The fence names of a format.** `get_file_format_languages(format)` gives the words that the
+  info string of a fence uses for the format, as a tuple of strings. A save writes the first. The
+  default is the extensions of the format without the dot, in their order, so YAML answers
+  `("yaml", "yml")`. Julia declares `("julia", "jl")`, Markdown `("markdown", "md")` and Mermaid
+  `("mermaid", "mmd")`. `find_fence_file_format(language)` in the natural slice gives the natural
+  format whose names hold the word, or `nothing`. Two formats that claim one word are an error, as
+  two formats that claim one extension are. The assistant and the conversation call these two
+  functions, and `_fence_language`, `_fence_extension` and `FORMAT_LABELS` go.
+- **D2. The parse of a fence.** If the info string is one word, `find_fence_file_format` finds a
+  format for it, and `parse_document_string` of that format reads the code, the block is that
+  document. Otherwise it is a `MarkdownCodeBlock`. An info string of more than one word stays a code
+  block, because the tree can not hold the other words. A parse that fails raises an error in the
+  parser of the domain, and the Markdown parser catches only the error of that call.
+- **D3. The print of a fence.** The `:source` text form has a row for a block of the page that is
+  not a Markdown block: an opening fence with the first name of its format, the text form of its
+  domain, and a closing fence. A fence has more backticks than the longest run of backticks in its
+  body. The parser reads a fence of three or more backticks, closed by a line of at least as many.
+  The body comes from the rows of the domains through the dispatch of the recursion. The row builds
+  no projection in a print.
+- **D4. A page in a page.** A `markdown` fence is a page in the page, with no special case: a
+  `MarkdownRoot` is not a Markdown block, so D3 writes it as a fence. The rendered page draws it as
+  a page.
+- **D5. The Mermaid domain.** `ProjecturedMermaid`, with its example and test packages, depends on
+  `ProjecturedSequenceChart`, `ProjecturedGraph` and `ProjecturedChart`. `MermaidFileFormat` takes
+  `.mmd` and `.mermaid`. `parse_mermaid` reads the first line to find the kind, and reads the
+  statements of §4:
+  - `MermaidSequenceDiagram`: `MermaidParticipant`, `MermaidMessage` with its line (`:solid`,
+    `:dashed`) and its head (`:filled`, `:open`, `:cross`, `:none`), for all eight arrows of
+    Mermaid, `MermaidNote` over one or two participants or beside one, and `MermaidFrame` of a
+    kind (`alt`, `opt`, `loop`, `par`, `critical`, `break`) with its sections (`else`, `and`,
+    `option`). The six frames share one structure, so all six cost what two cost.
+  - `MermaidFlowchart`: a direction, `MermaidNode` with its shape and text, a link statement that
+    holds a chain of nodes and `MermaidLink`s (line `:solid`, `:dotted` or `:thick`; heads
+    `:none`, `:target` or `:both`; an optional text), and `MermaidSubgraph`.
+  - `MermaidStateDiagram`: transitions, with `[*]` as the start or the end; a state with its
+    description; `MermaidStateNote`.
+  - `MermaidPieChart`: `showData`, the title and the slices.
+
+  A statement names a participant, a node or a state by its name, as the text does. A statement
+  that §4 does not list makes the parse fail, so its fence stays text. A `<br/>` in a text is a
+  line break in the tree. The text form `MermaidToSyntax` writes each statement in the form that
+  most of the measured fences use. Step 3 measures these forms and records them here.
+- **D6. The sequence chart.** Four additions, for the needs of §4:
+  - `SequenceChartArrowKind.arrowhead::Bool` becomes `head::Symbol`: `:filled`, `:open`, `:cross`
+    or `:none`.
+  - The event symbol `:note` draws the label of the event in a box on its lane. The events of one
+    ordinal and one note kind draw one box from the first to the last of their lanes.
+  - `SequenceChartFrames`, a table of columns as the arrows are, holds for each frame its first and
+    last event row, its kind, its text and its sections, each with a first event row and a text. A
+    frame draws a box over the lanes of its events, the kind in a tab at the top-left corner, and a
+    dashed line with the text at each section. `.row(k)` names a frame, as it names an arrow.
+  - With `width = nothing` and `height = nothing`, the chart takes the size that it needs: two
+    neighbouring lanes stand as far apart as the widest label between them, and each step is as
+    high as its label lines. The size of the canvas is a computed cell, as the size of a graph is.
+- **D7. The graph.** Six additions, for the needs of §4:
+  - `GraphGraph.direction`: `nothing`, the default, or `:tb`, `:bt`, `:lr`, `:rl`, the values that
+    `GraphLayout.direction` already uses. The first stage gives it to the engine and writes it into
+    the layout.
+  - `GraphGraph.groups`: `GraphGroup(title, vertices, groups)`, drawn as a box with its title
+    around its vertices and its inner groups.
+  - `GraphVertex.shape`: `:rounded`, the default and the box of today, `:rectangle`, `:stadium`,
+    `:circle`, `:diamond`, `:start` (a filled dot), `:end` (a dot in a ring), and `:note`. The
+    line of an edge stops at the rim of the shape.
+  - `GraphEdge.line_style`: `:solid`, `:dashed`, `:dotted` or `:thick`. `GraphEdge.source_head`
+    draws a head at the source too. `directed` stays the head at the target, so the state machine,
+    the process and the research map do not change.
+  - A self loop draws as a loop on one side of its box.
+  - A text with line breaks in a vertex draws each line. Step 5 checks that the content of a vertex
+    does so.
+- **D8. The layered layout.** `LayeredLayout(; node_sep, rank_sep)` in `ProjecturedGraph`, through
+  `layout_graph`:
+  1. It turns back each edge that a depth-first walk, from the vertices in their order, finds going
+     back, so the graph has no cycle.
+  2. It gives each vertex the rank of the longest path that reaches it.
+  3. It puts a dummy vertex on each rank that a long edge crosses.
+  4. It orders each rank with barycenter sweeps down and up, a fixed count of them. A tie keeps the
+     order of the input. The vertices of a group stay next to each other in each rank.
+  5. It puts each vertex as near to the median of its neighbours as `node_sep` lets it. A group
+     gets room for its box and its title.
+  6. It routes each long edge through its dummy vertices.
+  7. It turns the result to the direction of the graph.
+
+  The same input gives the same layout. The engine implements no constraint kind, and it does not
+  become the default of `DeferredLayout`: the rows of Mermaid name it.
+- **D9. The drawings.** `MermaidSequenceDiagramToSequenceChart`, `MermaidFlowchartToGraph`,
+  `MermaidStateDiagramToGraph` and `MermaidPieChartToChart` each print a document of the target
+  domain. Each IO map maps a part back to its statement and forward again, after the model of
+  `FsmDiagramToGraph`. The sequence diagram prints with `orientation = :vertical`, `timeline =
+  :ordinal` (the send and the receipt of a message share an ordinal, so the arrow is flat) and no
+  time scale. The domain registers one drawing row for each kind, a chain of its projection and the
+  drawing of the target (`make_sequence_chart_projection`, `GraphToGraphics(engine =
+  LayeredLayout())`, the drawing of a chart). It declares `make_syntax_projection` for its text
+  form.
+
+## 6. The steps
+
+The work goes in a worktree that `workspace/bin/julia-worktree` makes, with a commit for each step.
+Each step updates the guides that its change makes wrong. A guide under `documentation/` names no
+private repository.
+
+- [ ] **Step 1. The fence names of a format (D1).** `FileFormat.jl`, `NaturalNotation.jl`, the
+  files of the Julia, Markdown and YAML formats, `AssistantTurn.jl`, `ConversationToWidget.jl`.
+  Check: the natural and serialization parts of `test_platform`, and the parts of the assistant
+  and the conversation that read and write fences.
+- [ ] **Step 2. A page reads a fence as a document and writes it back (D2, D3, D4).**
+  `MarkdownParser.jl`, `MarkdownToSyntax.jl`. Check: `test_markdown()`, with a new test of a page
+  that holds a `json`, a `julia`, a `sql` and a `markdown` fence, a fence of two words, a fence that
+  does not parse, and a body that holds three backticks: each prints back, and the parse of the
+  print gives the same tree. The measurement of §4 runs the parse and the print over the 2743 files
+  and records here, for each language, how many fences become documents and how many saves give
+  the same tree.
+- [ ] **Step 3. The Mermaid domain (D5).** The three packages, the documents, `parse_mermaid`, the
+  text form, `MermaidFileFormat`, and the wiring that the guide for a new domain lists: the lists of
+  `ProjecturedAll` and of the binary, `[auto-integration]`, `ProjecturedTest` and
+  `environment/all`. Check: `test_mermaid()` with the parser test and the test of the print; all
+  203 measured fences parse, and each prints back to a text that parses to the same tree;
+  `test_repository()`.
+- [ ] **Step 4. The sequence chart (D6).** Check: `test_sequencechart()`, with new tests of the
+  heads, of a note over one and over two lanes, of a frame with sections, and of the size that the
+  chart needs.
+- [ ] **Step 5. The graph (D7).** Check: `test_graph()`, with new tests of the shapes, the line
+  styles, the two heads, the self loop, a group and a text of two lines in a box; `test_fsm()`,
+  `test_process()` and `test_research()`, which build graphs.
+- [ ] **Step 6. The layered layout (D8).** Check: new tests of the engine: each edge that is not
+  turned back goes from a lower rank to a higher one, no two boxes overlap, the vertices of a group
+  stay together, the crossings of fixed graphs stay under a fixed bound, the same input gives the
+  same layout in each direction, and a graph of 300 vertices takes less than a fixed time.
+- [ ] **Step 7. The drawings (D9).** Check: the projection tests of `test_mermaid()`; an example
+  for each kind through `test_example`; a click on each kind of part selects its statement; all 203
+  measured fences draw with no fault; the page of the screenshot of the owner in a real editor
+  window, at density 1 and at density 2.
+
+**The land.** As `CLAUDE.md` says under "Main is green": the run of all the parts in the
+worktree, with no network, and the fast parts of omnet-julia, whose NED and INI fences become
+documents after step 1. Then the record of the calls of each test package that the land changed.
+
+**Not in this plan:** a view of the text of a diagram on the rendered page, an edit in a drawing,
+the Mermaid statements and kinds that no measured fence uses, and the layered layout for the state
+machine and process diagrams.
