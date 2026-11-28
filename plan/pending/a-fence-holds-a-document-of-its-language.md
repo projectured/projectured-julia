@@ -194,6 +194,12 @@ Each item here was a proposed decision of the assistant. The owner approved them
   - With `width = nothing` and `height = nothing`, the chart takes the size that it needs: two
     neighbouring lanes stand as far apart as the widest label between them, and each step is as
     high as its label lines. The size of the canvas is a computed cell, as the size of a graph is.
+
+  *Added in step 4 (2026-11-28, by the assistant):* the Mermaid track counted 78 lines of the
+  measured diagrams that are a message from a participant to itself. Its arrow joins two events on
+  one lane and one ordinal, so it has no length. Such an arrow draws as a loop on the right side of
+  its lane in the vertical orientation, and below the lane in the horizontal one, with its head and
+  its label beside the loop. Its step is high enough for the loop.
 - **D7. The graph.** Six additions, for the needs of §4:
   - `GraphGraph.direction`: `nothing`, the default, or `:tb`, `:bt`, `:lr`, `:rl`, the values that
     `GraphLayout.direction` already uses. The first stage gives it to the engine and writes it into
