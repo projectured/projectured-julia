@@ -466,6 +466,20 @@ and each later step shows what it changes. Only the fence track edits this plan.
 worktree, with no network, and the fast parts of omnet-julia, whose NED and INI fences become
 documents after step 1. Then the record of the calls of each test package that the land changed.
 
+*Found before the land (2026-11-28):* omnet-julia and inet-julia name each package of this
+repository in `[deps]` and `[sources]` of their `environment/all`, so their manifest does not know
+`ProjecturedMermaid`, and `ProjecturedAll` of the branch does not load there ("ProjecturedAll does
+not have ProjecturedMermaid in its dependencies"). So:
+- The check before the land adds `ProjecturedMermaid` to `environment/all` of a worktree of
+  omnet-julia, with a manifest resolved against the branch for the run only. A resolve outside
+  `julia-worktree run` reaches the main checkout of this repository, which has no Mermaid package
+  before the land, and a resolve inside it writes wrong paths, so that manifest is not committed.
+- After the land of this repository, each of omnet-julia and inet-julia gets one commit: the two
+  lines of `ProjecturedMermaid` in `environment/all/Project.toml` and a resolve outside
+  `julia-worktree run` against the new `main`, checked for paths of five `../`. Until that commit,
+  their `environment/all` does not load. The land of those commits is part of the approval of this
+  land.
+
 **Not in this plan:** a view of the text of a diagram on the rendered page, an edit in a drawing,
 the structural edits of the new documents (an insert, a delete or a move), the Mermaid statements and kinds that no measured fence uses, and the layered layout for the state
 machine and process diagrams.
