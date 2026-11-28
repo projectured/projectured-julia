@@ -312,26 +312,59 @@ files, so each runs in a worktree of its own and at the same time as the others:
 The first drawings come before steps 4 to 6, so the owner sees images of measured fences early,
 and each later step shows what it changes. Only the fence track edits this plan.
 
-- [ ] **Step 1. The fence names of a format (D1).** `FileFormat.jl`, `NaturalNotation.jl`, the
+- [x] **Step 1. The fence names of a format (D1).** `FileFormat.jl`, `NaturalNotation.jl`, the
   files of the Julia, Markdown and YAML formats, `AssistantTurn.jl`, `ConversationToWidget.jl`.
   Check: the natural and serialization parts of `test_platform`, and the parts of the assistant
   and the conversation that read and write fences.
-- [ ] **Step 2. A page reads a fence as a document and writes it back (D2, D3, D4).**
+  *Done 2026-11-28, `c01d24a99` on `fence-doc`:* `test_file_format` 69 pass, `test_natural_notation`
+  45, `test_conversation_serialization` 44; no fail, error or broken.
+- [x] **Step 2. A page reads a fence as a document and writes it back (D2, D3, D4).**
   `MarkdownParser.jl`, `MarkdownToSyntax.jl`. Check: `test_markdown()`, with a new test of a page
   that holds a `json`, a `julia`, a `sql` and a `markdown` fence, a fence of two words, a fence that
   does not parse, and a body that holds three backticks: each prints back, and the parse of the
   print gives the same tree. The measurement of §4 runs the parse and the print over the 2743 files
   and records here, for each language, how many fences become documents and how many saves give
   the same tree.
+  *Done 2026-11-28, `996f3f921` and `b635b2a8a` on `fence-doc`:* `test_markdown` 367 pass (with
+  the Ctrl+click test of the source view), `test_markdown_fenced_document` 14,
+  `test_markdown_json_view` 49 (unchanged), `test_parse_markdown_blocks` 19; no fail, error or
+  broken. The naming and export guards pass. The measurement over 2744 `.md` files (a document is a
+  fence that became a `MarkdownFencedDocument`; "same" means that the block, printed alone, parses
+  back to one block with the same tree):
+
+  | Language | Fences | Documents | Same |
+  | --- | --- | --- | --- |
+  | `julia` | 2602 | 2361 | 2243 |
+  | `markdown` | 37 | 37 | 34 |
+  | `json` | 26 | 14 | 13 |
+  | `sql` | 9 | 7 | 7 |
+  | `rst`, `md` | 4 | 4 | 4 |
+
+  241 `julia` and 12 `json` fences do not parse, so they stay code blocks. Each fence whose block
+  prints back to another tree does so because of a print fault of its domain, not of the fence:
+  118 in Julia (see the open point below), one empty JSON string that prints its placeholder, and
+  three ordered lists that print as bullets (both named in
+  [a-markdown-page-prints-back-its-text.md](a-markdown-page-prints-back-its-text.md)). 656 pages
+  hold a fenced document, and the whole save of 166 of them parses back to the same page; the
+  others also differ for the print faults of that pending plan.
 - [ ] **Step 3. The Mermaid domain (D5).** The three packages, the documents, `parse_mermaid`, the
   text form, `MermaidFileFormat`, and the wiring that the guide for a new domain lists: the lists of
   `ProjecturedAll` and of the binary, `[auto-integration]`, `ProjecturedTest` and
   `environment/all`. Check: `test_mermaid()` with the parser test and the test of the print; all
   203 measured fences parse, and each prints back to a text that parses to the same tree;
   `test_repository()`.
-- [ ] **Step 4. The sequence chart (D6).** Check: `test_sequencechart()`, with new tests of the
+- [x] **Step 4. The sequence chart (D6).** Check: `test_sequencechart()`, with new tests of the
   heads, of a note over one and over two lanes, of a frame with sections, and of the size that the
   chart needs.
+  *Done 2026-11-28, `8c9b6a7d4` on `fence-seq`:* `test_sequencechart()` 562 pass, of them 77 in
+  the new part `test_sequencechart_diagram`; no fail, error or broken; the naming, export, argument
+  and style guards show no new fault. Details: the kind of a frame is a text column, and the text
+  columns are named `labels`, as for the arrows and the events; the count of frames is private,
+  because the kernel exports `get_frame_count`; an event kind with `visible = false` draws no dot
+  at the ends of a message; at the natural size a zoom still works in the same body; an arrow label
+  between two steps takes half its length from each. At the natural size, a step is as long as its
+  labels in every mode, so a chart in `:time` or `:nonlinear` mode loses its time distances there:
+  a limit, because only the Mermaid print uses the natural size.
 - [ ] **Step 5. The graph (D7).** Check: `test_graph()`, with new tests of the shapes, the line
   styles, the two heads, the self loop, a group and a text of two lines in a box; `test_fsm()`,
   `test_process()` and `test_research()`, which build graphs.
