@@ -45,6 +45,7 @@ end
 
 include("../../../test/domain/mermaid/document/MermaidParserTest.jl")
 include("../../../test/domain/mermaid/projection/MermaidToSyntaxTest.jl")
+include("../../../test/domain/mermaid/projection/MermaidDrawingTest.jl")
 
 include("../../../test/domain/mermaid/MermaidSuite.jl")
 

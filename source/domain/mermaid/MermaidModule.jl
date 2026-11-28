@@ -4,7 +4,7 @@
 Mermaid diagrams: sequence diagrams, flowcharts, state diagrams and pie charts, read
 from the text of a `.mmd` file or of a `mermaid` fence and written back as text.
 
-Five fragments share the namespace:
+Eleven fragments share the namespace:
 
 - [`MermaidDocument.jl`](MermaidDocument.jl) — `MermaidDocument`, the four kinds of
   diagram and the statements that each kind holds.
@@ -15,16 +15,31 @@ Five fragments share the namespace:
   document type.
 - [`MermaidFile.jl`](MermaidFile.jl) — `MermaidFileFormat`, the format of a `.mmd`
   file, and `MermaidFile`, its file.
+- [`MermaidStatementPath.jl`](MermaidStatementPath.jl) — the path of a statement,
+  which the IO map of a drawing keeps for each part that it draws.
+- [`MermaidToSyntaxLabel.jl`](MermaidToSyntaxLabel.jl) — the labels of the boxes,
+  the notes and the links of a drawing.
+- [`MermaidSequenceDiagramToSequenceChart.jl`](MermaidSequenceDiagramToSequenceChart.jl),
+  [`MermaidFlowchartToGraph.jl`](MermaidFlowchartToGraph.jl),
+  [`MermaidStateDiagramToGraph.jl`](MermaidStateDiagramToGraph.jl) and
+  [`MermaidPieChartToChart.jl`](MermaidPieChartToChart.jl) — the drawing of each
+  kind, as a document of the sequence chart, the graph or the chart.
+- [`MermaidGraphicsEntries.jl`](MermaidGraphicsEntries.jl) — the rows of the natural
+  renderer that draw each kind.
 
 The slice depends on the sequence chart, the graph and the chart, which draw the
-diagrams.
+diagrams. `__init__` registers the rows that draw them.
 """
 module MermaidModule
 
+using ..ChartModule
+using ..GraphModule
 using ..KernelModule
 using ..PlatformModule
+using ..SequenceChartModule
 
 # Imported to extend: this module adds a method to each of these.
+import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward
 import ..SerializationModule: make_document_seed, get_file_format_extensions, get_file_format_domain,
                               parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format
@@ -34,6 +49,12 @@ export parse_mermaid
 export MermaidTheme, ScaledMermaidTheme
 export MermaidToSyntax
 export MermaidFileFormat, MermaidFile
+export MermaidToSyntaxLabel
+export MermaidSequenceDiagramToSequenceChart, MermaidSequenceDiagramToSequenceChartIoMap
+export MermaidFlowchartToGraph, MermaidDiagramToGraphIoMap
+export MermaidStateDiagramToGraph
+export MermaidPieChartToChart, MermaidPieChartToChartIoMap
+export make_mermaid_graphics_entries
 
 
 include("MermaidDocument.jl")
@@ -41,5 +62,18 @@ include("MermaidParser.jl")
 include("MermaidTheme.jl")
 include("MermaidToSyntax.jl")
 include("MermaidFile.jl")
+include("MermaidStatementPath.jl")
+include("MermaidToSyntaxLabel.jl")
+include("MermaidSequenceDiagramToSequenceChart.jl")
+include("MermaidFlowchartToGraph.jl")
+include("MermaidStateDiagramToGraph.jl")
+include("MermaidPieChartToChart.jl")
+include("MermaidGraphicsEntries.jl")
+
+# What this slice registers when it loads: the rows that draw a diagram, in a tab
+# and on a rendered page.
+function __init__()
+    register_natural_graphics!(:mermaid, make_mermaid_graphics_entries)
+end
 
 end # module

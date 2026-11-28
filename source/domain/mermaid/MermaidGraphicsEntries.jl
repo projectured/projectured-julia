@@ -1,0 +1,32 @@
+# Fragment of `MermaidModule` — the drawing of each kind of diagram, as the rows
+# that the natural renderer draws a diagram with: a page draws a Mermaid fence so,
+# and so does a tab of a `.mmd` file.
+
+"""
+    make_mermaid_graphics_entries(; measure, appearance) -> Vector{Pair{Type,Any}}
+
+The drawing of each kind of Mermaid diagram, as a row of the natural renderer: a
+chain of the stage of the kind and the drawing of its target. A sequence diagram
+draws as a sequence chart, a flowchart and a state diagram as a graph in a scroll
+pane, with the labels of `MermaidToSyntaxLabel`, and a pie chart as a chart. Each
+stage takes the scaled theme of its domain from `appearance`.
+"""
+function make_mermaid_graphics_entries(; measure, appearance)
+    widget_theme = get_scaled_theme!(appearance, WidgetTheme)
+    label = ChainingProjection(RecursiveProjection(MermaidToSyntaxLabel(; theme = get_scaled_theme!(appearance, MermaidTheme))),
+                               RecursiveProjection(make_syntax_to_text_projection(; appearance)),
+                               TextToGraphics(; measure))
+    graph = NestingProjection(make_scrolling_graph_projection(
+                                  GraphToGraphics(; theme = get_scaled_theme!(appearance, GraphTheme));
+                                  measure, widget_theme);
+                              recursion = label)
+    Pair{Type,Any}[
+        MermaidSequenceDiagram => ChainingProjection(MermaidSequenceDiagramToSequenceChart(),
+            make_sequence_chart_projection(; measure, widget_theme,
+                                           theme = get_scaled_theme!(appearance, SequenceChartTheme))),
+        MermaidFlowchart => ChainingProjection(MermaidFlowchartToGraph(), graph),
+        MermaidStateDiagram => ChainingProjection(MermaidStateDiagramToGraph(), graph),
+        MermaidPieChart => ChainingProjection(MermaidPieChartToChart(),
+            make_chart_projection(; measure, widget_theme, theme = get_scaled_theme!(appearance, ChartTheme))),
+    ]
+end

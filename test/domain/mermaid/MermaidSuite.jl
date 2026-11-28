@@ -24,6 +24,7 @@ const test_mermaid = TestSuite("ProjecturedMermaid", [
     test_mermaid_layering,
     test_mermaid_parser,
     test_mermaid_to_syntax,
+    test_mermaid_drawing,
 ])
 
-export test_mermaid, test_mermaid_layering, test_mermaid_parser, test_mermaid_to_syntax
+export test_mermaid, test_mermaid_layering, test_mermaid_parser, test_mermaid_to_syntax, test_mermaid_drawing

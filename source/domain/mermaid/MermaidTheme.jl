@@ -1,11 +1,12 @@
 # Fragment of `MermaidModule` — the theme of a Mermaid diagram: the text of its
-# keywords, names, texts, arrows, punctuation and numbers.
+# keywords, names, texts, arrows, punctuation and numbers, and the text of a box,
+# a note and a link in a drawing.
 
 """
     MermaidTheme
 
 The colors and the fonts of a Mermaid diagram: the keywords, the names, the texts,
-the arrows and the punctuation of its text.
+the arrows and the punctuation of its text, and the labels of its drawing.
 
 The theme of the Mermaid projections. `@theme` declares it, so `ScaledMermaidTheme`
 holds each value times its scale, and `MermaidTheme()` is the default theme.
@@ -27,4 +28,6 @@ the default theme.
     punctuation_text::ThemeText = TextRole(:punctuation; font_role = :document_code)
     "The value of a slice."
     number_text::ThemeText      = TextRole(:number_literal; font_role = :document_code)
+    "The text in a box, a note and on a link of a drawing."
+    label_text::ThemeText       = TextRole(:text; font_role = :document_text)
 end
