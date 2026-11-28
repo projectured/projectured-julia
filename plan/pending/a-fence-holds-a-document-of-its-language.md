@@ -123,6 +123,12 @@ Each item here was a proposed decision of the assistant. The owner approved them
   format whose names hold the word, or `nothing`. Two formats that claim one word are an error, as
   two formats that claim one extension are. The assistant and the conversation call these two
   functions, and `_fence_language`, `_fence_extension` and `FORMAT_LABELS` go.
+
+  *Found in step 1 (2026-11-28):* a fence name matches with no regard to case, as an extension
+  does. Only natural formats count for a conflict. `CODE_FORMATS` of the conversation stays keyed
+  by extension, because the evaluator compares the name of a format with `:jl`; only the label
+  takes the fence name. Each label and each fence of a format of this repository gives the same
+  text as before.
 - **D2. The parse of a fence.** If the info string is one word, `find_fence_file_format` finds a
   format for it, and `parse_document_string` of that format reads the code, the block is that
   document. Otherwise it is a `MarkdownCodeBlock`. An info string of more than one word stays a code
@@ -134,6 +140,25 @@ Each item here was a proposed decision of the assistant. The owner approved them
   body. The parser reads a fence of three or more backticks, closed by a line of at least as many.
   The body comes from the rows of the domains through the dispatch of the recursion. The row builds
   no projection in a print.
+
+  *Found in step 2 (2026-11-28), and how D3 holds:* three facts that this plan did not name.
+  1. The natural chain (`_make_natural_chain`, which `make_document_string` and
+     `print_natural_text` build) dispatches only the stage of the domain of the document, and a
+     `TypeDispatchingProjection` has no fallback. So a page that holds a JSON block does not print.
+     The first stage now dispatches the stage of the domain, then the rows of
+     `get_natural_entries`, then the stage for any other type. These are the rows that a tab
+     already uses. No reflection row is added, so a type with no row still fails.
+  2. A row of the type table can not print the fence, because its body would dispatch back to
+     itself, and the `collection(:elements)` of a template can not wrap one element. So the
+     `:source` printers of `MarkdownRoot` and `MarkdownQuote` are written by hand, as
+     `BookListToSyntaxNode` is, and put the fence around each element that is not a Markdown
+     block or is a `MarkdownRoot`. A code block follows the same rule for the length of its fence.
+  3. A save cuts the page into a copy first (`FileCut.jl`), and the copy keeps a node of another
+     domain only where `is_written_inline` of the format says so. Markdown declared none, so the
+     save of a page with a `julia` block would refuse to write. Markdown now answers `true` for a
+     node whose natural format exists, and `make_inline_leaf` answers the node, which the printers
+     of fact 2 write. A `.pred` file uses the same seam and writes a text leaf. A held file inside
+     such a node is a limit of this design.
 - **D4. A page in a page.** A `markdown` fence is a page in the page, with no special case: a
   `MarkdownRoot` is not a Markdown block, so D3 writes it as a fence. The rendered page draws it as
   a page.
