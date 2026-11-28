@@ -179,6 +179,20 @@ arguments hold only real values.
 end
 
 """
+A string macro in its literal form: `ref"**.host[*]"`, `u"Mbps"`, `Base.r"^\\d+\$"`, or a
+command literal `` `git diff` `` and `` x`text` ``. `prefix` is the macro name without
+its `@` and its `_str` or `_cmd`, with its module path when it has one; it is empty for
+the plain command literal. `text` is the text between the delimiters, unescaped.
+`delimiter` is `"` or the backtick. A literal never takes what follows it, as a
+`JuliaMacroCall` without parentheses does.
+"""
+@document struct JuliaMacroLiteral <: JuliaDocument
+    prefix::String
+    text::String
+    delimiter::String
+end
+
+"""
 A ternary expression `cond ? a : b`.
 """
 @document struct JuliaTernary <: JuliaDocument

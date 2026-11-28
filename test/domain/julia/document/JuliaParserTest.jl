@@ -380,6 +380,19 @@ function test_julia_parser()
         for code in ("s = \"^\\\\d+\\\$\"", "r = r\"^\\d+\$\"", "s = \"a \\\"\$(x)\\\" b\"")
             @test reads_back(code)
         end
+        # A string macro and a command print in their literal form, and take nothing
+        # that follows them.
+        for code in ("x = ref\"**.host[*].queue.capacity\"", "x = u\"Mbps\"", "x = r\"^\\d+\$\"",
+                     "x = r\"a\\\"b\"", "x = `git -C /path diff`", "x = Base.r\"a.c\"",
+                     "x = foo`bar`", "f(ref\"*\", 1:1)", "sweep(6 * u\"Mbps\", 24 * u\"Mbps\")",
+                     "≡(ref\"**.a\", b)")
+            @test _julia_round_trip(code) == code
+            @test reads_back(code)
+        end
+        @test reads_back("Core.@cmd \"x\"")
+        @test _julia_round_trip("Core.@cmd \"x\"") == "`x`"
+        # A string macro with an interpolated or a second argument stays a macro call.
+        @test _julia_round_trip("@r_str \"a\" 1") == "@r_str \"a\" 1"
         # A symbol and a field that are an operator print quoted as Julia quotes them.
         for code in ("s = :(==)", "s = :(=)", "s = :+", "Base.:(==)(a, b) = 1", "f = Base.:+")
             @test _julia_round_trip(code) == code

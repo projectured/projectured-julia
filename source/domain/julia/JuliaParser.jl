@@ -380,8 +380,34 @@ function _convert_head(::Val{:macrocall}, x::Expr)
             return JuliaDocstring(String(real_args[1]), convert_expr(real_args[2]))
         end
     end
-    args = JuliaDocument[convert_expr(a) for a in rest if !(a isa LineNumberNode)]
-    return JuliaMacroCall(name, args)
+    real_args = Any[a for a in rest if !(a isa LineNumberNode)]
+    if length(real_args) == 1 && real_args[1] isa AbstractString
+        literal = _make_macro_literal(name, String(real_args[1]))
+        literal === nothing || return literal
+    end
+    return JuliaMacroCall(name, JuliaDocument[convert_expr(a) for a in real_args])
+end
+
+# A string macro called as `x"…"` or `` x`…` `` has the name `@x_str` or `@x_cmd`, and
+# the plain `` `…` `` has `Core.@cmd`. Any other name is a call of a macro.
+function _make_macro_literal(name::String, text::String)
+    separator = findlast(".@", name)
+    module_path = separator === nothing ? "" : name[1:first(separator) - 1]
+    stem = separator === nothing ? name : name[last(separator):end]
+    startswith(stem, "@") || return nothing
+    stem = stem[2:end]
+    if endswith(stem, "_str")
+        delimiter, stem = "\"", stem[1:end - 4]
+    elseif endswith(stem, "_cmd")
+        delimiter, stem = "`", stem[1:end - 4]
+    elseif stem == "cmd" && module_path in ("", "Core")
+        return JuliaMacroLiteral("", text, "`")
+    else
+        return nothing
+    end
+    isempty(stem) && return nothing
+    prefix = isempty(module_path) ? stem : string(module_path, ".", stem)
+    return JuliaMacroLiteral(prefix, text, delimiter)
 end
 
 # `@doc` written directly, or the fully-qualified `Core.@doc` the

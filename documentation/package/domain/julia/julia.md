@@ -10,10 +10,12 @@ The Julia domain, `ProjecturedJulia`, holds Julia source code as a tree of react
 
 `JuliaDocument` has about sixty concrete types, in four groups:
 
-- **Literals:** `JuliaIdentifier`, `JuliaInteger`, `JuliaFloat`, `JuliaString`, `JuliaBool`, `JuliaSymbol`, `JuliaChar`.
+- **Literals:** `JuliaIdentifier`, `JuliaInteger`, `JuliaFloat`, `JuliaString`, `JuliaMacroLiteral`, `JuliaBool`, `JuliaSymbol`, `JuliaChar`.
 - **Expressions:** `JuliaCall`, `JuliaBinaryOperation`, `JuliaUnaryOperation`, `JuliaIndex`, `JuliaFieldAccess`, `JuliaTuple`, `JuliaArray`, `JuliaRange` and others.
 - **Statements and definitions:** `JuliaBlock`, `JuliaToplevel`, `JuliaAssignment`, `JuliaIf`, `JuliaFor`, `JuliaWhile`, `JuliaTry`, `JuliaFunction`, `JuliaStruct`, `JuliaModuleDefinition`, `JuliaUsing`, `JuliaDocstring` and others.
 - **Comments:** `JuliaComment`, a `#` line, and `JuliaMultilineComment`, a `#= … =#` comment, are statements. `JuliaEndOfLineComment` holds the statement before it, as `JuliaDocstring` holds its subject, so a move of the statement moves the comment too. The text of a comment keeps every character after the `#`, the first space too, so a `#!` line prints back as it was. A comment binds no name and runs no code.
+
+`JuliaMacroLiteral` is a string macro in its literal form: `ref"**.host"`, `u"Mbps"`, `Base.r"^\d+$"`, or a command, `` `git diff` `` or ``x`text` ``. It has a `prefix` (the macro name without `@` and `_str` or `_cmd`, with its module path if it has one; empty for a plain command), a `text` and a `delimiter` (`"` or the backtick). The parser makes one from a macro call whose name ends in `_str` or `_cmd`, or is `cmd`, when the call has one argument that is a string. Any other macro call stays a `JuliaMacroCall`. The printer writes the prefix, the delimiter, the text with the escapes of a non-standard literal (`Base.escape_raw_string`) and the delimiter. A person edits the text as the text of a string. A literal takes nothing that follows it, so it needs no parentheses, and `f(ref"*", 1:1)` prints as it was written. A plain command `Core.@cmd "x"` prints as `` `x` ``.
 
 A variable-length list of children is a `CellVector`: `arguments`, `statements`, `params`. `JuliaEmpty` prints nothing, for example a missing `else` branch. It is not the same as `JuliaNothing`, the `nothing` literal.
 

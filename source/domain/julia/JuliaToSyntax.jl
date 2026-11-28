@@ -270,6 +270,23 @@ end
                                      close=TextString("", p.sep_style),
                                      sep=TextString(" ", p.sep_style)) ])
 
+# ── JuliaMacroLiteralToSyntaxNode ───────────────────────────────────────────
+# Renders `prefix"text"` or `prefix`text``: the prefix, then the text between its
+# delimiters, escaped as a non-standard literal is. Nothing after the literal
+# belongs to it, so it needs no parentheses.
+
+@projection UntrackedCell struct JuliaMacroLiteralToSyntaxNode
+    name_style::StyleText = get_julia_style(nothing, :macro_text)
+    style::StyleText = get_julia_style(nothing, :string_text)
+    quote_style::StyleText = get_julia_style(nothing, :punctuation_text)
+end
+
+@projection_template JuliaMacroLiteralToSyntaxNode JuliaMacroLiteral (p, m) ->
+    SyntaxConcatenation([ SyntaxLeaf(TextString(() -> m.prefix, p.name_style)),
+                          SyntaxLeaf(TextString(() -> Base.escape_raw_string(m.text, only(m.delimiter)), p.style);
+                                     open=TextString(() -> m.delimiter, p.quote_style),
+                                     close=TextString(() -> m.delimiter, p.quote_style)) ])
+
 # ── JuliaConstToSyntaxNode ─────────────────────────────────────────────────
 # `const NAME = value` — the `const` keyword in front of the inner
 # assignment. Keyword uses the JuliaKeyword palette color (magenta).
@@ -1128,6 +1145,9 @@ function JuliaToSyntax(entries::Pair...; theme = nothing, syntax_theme = nothing
         JuliaDo              => JuliaDoToSyntaxNode(; keyword_only_style...),
         JuliaLet             => JuliaLetToSyntaxNode(; keyword_delim_style...),
         JuliaNamedTuple      => JuliaNamedTupleToSyntaxNode(; delim_only_style...),
+        JuliaMacroLiteral    => JuliaMacroLiteralToSyntaxNode(; name_style = get_style(:macro_text),
+                                                              style = get_style(:string_text),
+                                                              quote_style = get_style(:punctuation_text)),
         JuliaMacroCall       => JuliaMacroCallToSyntaxNode(; name_style = get_style(:macro_text),
                                                              sep_style = get_style(:punctuation_text)),
         JuliaConst           => JuliaConstToSyntaxNode(; keyword_style = get_style(:keyword_text)),
