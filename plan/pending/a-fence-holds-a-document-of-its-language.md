@@ -347,12 +347,25 @@ and each later step shows what it changes. Only the fence track edits this plan.
   [a-markdown-page-prints-back-its-text.md](a-markdown-page-prints-back-its-text.md)). 656 pages
   hold a fenced document, and the whole save of 166 of them parses back to the same page; the
   others also differ for the print faults of that pending plan.
-- [ ] **Step 3. The Mermaid domain (D5).** The three packages, the documents, `parse_mermaid`, the
+- [x] **Step 3. The Mermaid domain (D5).** The three packages, the documents, `parse_mermaid`, the
   text form, `MermaidFileFormat`, and the wiring that the guide for a new domain lists: the lists of
   `ProjecturedAll` and of the binary, `[auto-integration]`, `ProjecturedTest` and
   `environment/all`. Check: `test_mermaid()` with the parser test and the test of the print; all
   203 measured fences parse, and each prints back to a text that parses to the same tree;
   `test_repository()`.
+  *Done 2026-11-28, `da96eb272` on `fence-mermaid`:* `test_mermaid()` 177 pass with the first
+  drawings, `test_package_graph` 589; no fail, error or broken; the naming, export, argument,
+  style, tree and documentation guards pass. `test_repository()` runs at the land. All 203 fences
+  parse and print back to the same tree, and 174 print back byte for byte. The other 29 differ in
+  a node text with no quotes (13 fences), `TB` (4), a blank line (4), an indent of two spaces (4),
+  a quoted link text (4), a link text between the two halves of the link (3), a space before `]`
+  (2). The print writes an indent of 4 spaces (199 fences), a message arrow with no space around it
+  (611 lines) and `: ` after it, `Note over A,B`, a node text in quotes (72 of 85 flowcharts), a
+  link text as `-->|text|` for every line style, quoted only when it holds a bracket, a bar or a
+  quote, `TD`, `<br/>`, and spaces around links and transitions. A new `.mmd` file starts as an
+  empty `sequenceDiagram`. The structural edits are not built, by the word of the owner: no
+  `@domain`, no insertion leaf, no add, delete or move. No measured fence uses `(text)`; §4 counted
+  one by mistake.
 - [x] **Step 4. The sequence chart (D6).** Check: `test_sequencechart()`, with new tests of the
   heads, of a note over one and over two lanes, of a frame with sections, and of the size that the
   chart needs.
