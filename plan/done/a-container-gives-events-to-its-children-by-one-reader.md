@@ -1,6 +1,7 @@
 # A container gives events to its children by one reader
 
-Status: APPROVED by the owner on 2026-11-28 ("Yes"). The work runs on the branch `container-reader`.
+Status: DONE. Approved by the owner on 2026-11-28 ("Yes"), landed on main `c093e4848` and pushed
+with the approval of the owner on 2026-11-28.
 
 Theme T3 of the review of the architecture
 ([architecture-review/README.md](architecture-review/README.md), findings WS-1 in
@@ -158,7 +159,9 @@ the gestures that start to reach a child.
   - [x] Main moved by 9 commits after the run, one of them in `WidgetToGraphics.jl` (two icons).
     After the rebase, the assistant test of that commit and the new parts pass: 5 parts, 943 pass,
     0 fail, 0 error.
-  - [ ] The land, with the approval of the owner.
+  - [x] The land, with the approval of the owner: main moved by fast-forward to `c093e4848`.
+  - [x] The compile lists: `tool/record-test-calls.jl --changed d26aaf4cb --list` names no test
+    package, so no list records again.
 
 ## 6. Not in this plan
 
