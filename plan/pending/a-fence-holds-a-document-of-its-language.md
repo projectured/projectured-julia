@@ -209,6 +209,14 @@ Each item here was a proposed decision of the assistant. The owner approved them
   - A self loop draws as a loop on one side of its box.
   - A text with line breaks in a vertex draws each line. Step 5 checks that the content of a vertex
     does so.
+
+  *Found in step 5 (2026-11-28):* the new fields come before `selection`, so a positional
+  constructor call that passes the selection moves by one field. The four such calls of this
+  repository, in the state machine and the process, pass the new fields. omnet-julia and
+  inet-julia make no such call. A diamond stands in a square of the width plus the height of its
+  content, as Mermaid draws it. A `:start` or `:end` vertex has a box of 0 × 0 and shows no
+  content. A group that the engine does not place gets a box around its vertices with a margin of
+  20 pixels. A loop stands on the right side of its box, and on the bottom side in `:lr` and `:rl`.
 - **D8. The layered layout.** `LayeredLayout(; node_sep, rank_sep)` in `ProjecturedGraph`, through
   `layout_graph`:
   1. It turns back each edge that a depth-first walk, from the vertices in their order, finds going
@@ -224,6 +232,21 @@ Each item here was a proposed decision of the assistant. The owner approved them
 
   The same input gives the same layout. The engine implements no constraint kind, and it does not
   become the default of `DeferredLayout`: the rows of Mermaid name it.
+
+  *Decided in step 6 (2026-11-28, by the assistant):*
+  - **A drag.** A drop of a dragged vertex writes a `:pin`, and an engine refuses a kind that it
+    does not implement. So a drag of a vertex starts only when the engine of the layout implements
+    `:pin`, as the list of kinds of the engine says. The vertices of a `LayeredLayout` do not drag.
+    A Mermaid drawing is printed from the text of the diagram, so a drag there has no place to
+    write to.
+  - **The text of an edge.** The size of each edge label reaches the engine in `sizes`, keyed by
+    the edge, as the boxes of the groups do; the other engines ignore it. `LayeredLayout` gives a
+    labelled edge a dummy vertex of the size of its label on a middle rank, as the layout of
+    Mermaid does, so a label covers no box in any direction. The drawing puts the label where the
+    engine places it, and at the middle of the line by arc length when the engine gives no place.
+    The measured flowcharts hold edge labels in 187 statements, and 40 of the flowcharts run from
+    left to right.
+  - `LayeredLayout` ignores the extent.
 - **D9. The drawings.** `MermaidSequenceDiagramToSequenceChart`, `MermaidFlowchartToGraph`,
   `MermaidStateDiagramToGraph` and `MermaidPieChartToChart` each print a document of the target
   domain. Each IO map maps a part back to its statement and forward again, after the model of
