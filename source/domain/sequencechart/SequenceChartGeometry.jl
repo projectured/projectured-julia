@@ -329,7 +329,7 @@ time has no fixed width, so the ticks are placed at even *pixel* intervals
 instead and each one is labelled with the time that happens to be there — which
 is why [`get_honest_tick_label`](@ref) exists.
 """
-function flow_ticks(times, coordinates; scale::AxisScale, mode::Symbol,
+function flow_ticks(times, coordinates; scale, mode::Symbol,
                     target_px::Real=100)
     out = Tuple{Float64,Float64}[]
     n = min(length(times), length(coordinates))
@@ -436,6 +436,87 @@ end
 _band_height(heights, i::Integer) =
     heights === nothing || i > length(heights) ? 0.0 : Float64(heights[i])
 
+# Widen the gaps `gaps[a]` to `gaps[b - 1]`, between the lanes at the places `a`
+# and `b`, by the same amount each, until they reach `need` together. A span of one
+# place widens nothing.
+function _widen_gaps!(gaps, a::Integer, b::Integer, need::Real)
+    b > a || return gaps
+    have = sum(@view gaps[a:b-1])
+    have >= need && return gaps
+    extra = (need - have) / (b - a)
+    for j in a:b-1
+        gaps[j] += extra
+    end
+    gaps
+end
+
+# ── Steps of their own length ────────────────────────────────────────────
+
+# The scale of the time of a chart that takes the size that it needs. A step is the
+# rows that share a coordinate, and step `k` stands at the pixel `places[k]` of the
+# whole trace. The window `lo`..`hi` maps onto the pixels `p0`..`p1` through those
+# places: linear between two steps, and before the first or after the last step at
+# the pixels per unit of the step next to it. It answers `to_pixel` and `to_data`
+# as an `AxisScale` does, so the drawing and the reader use it unchanged.
+struct _StepScale
+    lo::Float64
+    hi::Float64
+    p0::Float64
+    p1::Float64
+    coordinates::Vector{Float64}
+    places::Vector{Float64}
+    place_lo::Float64
+    place_hi::Float64
+end
+
+_StepScale(lo::Real, hi::Real, p0::Real, p1::Real, coordinates, places) =
+    _StepScale(Float64(lo), Float64(hi), Float64(p0), Float64(p1), coordinates, places,
+               _get_step_place(coordinates, places, lo), _get_step_place(coordinates, places, hi))
+
+# The pixels per unit of coordinate before the first step (`at == 1`) or after the
+# last one.
+function _get_step_slope(coordinates, places, at::Integer)
+    n = length(coordinates)
+    n < 2 && return 1.0
+    i = at == 1 ? 1 : n - 1
+    (places[i+1] - places[i]) / (coordinates[i+1] - coordinates[i])
+end
+
+# The pixel of the coordinate `c`, along the steps at `places`.
+function _get_step_place(coordinates, places, c::Real)
+    n = length(coordinates)
+    c = Float64(c)
+    n == 0 && return c
+    c <= coordinates[1] && return places[1] + (c - coordinates[1]) * _get_step_slope(coordinates, places, 1)
+    c >= coordinates[n] && return places[n] + (c - coordinates[n]) * _get_step_slope(coordinates, places, n)
+    i = searchsortedlast(coordinates, c)
+    places[i] + (c - coordinates[i]) / (coordinates[i+1] - coordinates[i]) * (places[i+1] - places[i])
+end
+
+# The coordinate at the pixel `place`, along the steps at `places`.
+function _get_step_coordinate(coordinates, places, place::Real)
+    n = length(coordinates)
+    place = Float64(place)
+    n == 0 && return place
+    place <= places[1] && return coordinates[1] + (place - places[1]) / _get_step_slope(coordinates, places, 1)
+    place >= places[n] && return coordinates[n] + (place - places[n]) / _get_step_slope(coordinates, places, n)
+    i = searchsortedlast(places, place)
+    coordinates[i] + (place - places[i]) / (places[i+1] - places[i]) * (coordinates[i+1] - coordinates[i])
+end
+
+function to_pixel(s::_StepScale, value::Real)
+    d = s.place_hi - s.place_lo
+    d == 0 && return (s.p0 + s.p1) / 2
+    s.p0 + (_get_step_place(s.coordinates, s.places, value) - s.place_lo) / d * (s.p1 - s.p0)
+end
+
+function to_data(s::_StepScale, pixel::Real)
+    dp = s.p1 - s.p0
+    dp == 0 && return s.lo
+    _get_step_coordinate(s.coordinates, s.places,
+                         s.place_lo + (Float64(pixel) - s.p0) / dp * (s.place_hi - s.place_lo))
+end
+
 # ── Arrow routing ────────────────────────────────────────────────────────
 
 """
@@ -524,7 +605,7 @@ must still show that a timeout happened among the ordinary receives.
 
 Zoomed in far enough that marks no longer touch, nothing is dropped at all.
 """
-function decimate_events(coordinates, axes; scale::AxisScale, i0::Integer, i1::Integer,
+function decimate_events(coordinates, axes; scale, i0::Integer, i1::Integer,
                          kinds=nothing, separation::Integer=1)
     out = Int[]
     i1 >= i0 || return out

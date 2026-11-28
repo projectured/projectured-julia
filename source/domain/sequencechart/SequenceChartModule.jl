@@ -46,6 +46,7 @@ import ..ProjectionModule: print_document, map_reference_forward, map_reference_
 import ..GestureBindingModule: get_document_gesture_bindings_own, read_gesture
 import ..DomainModule: compute_context_menu
 import ..EditorModule: make_change
+import ..PlotModule: to_data, to_pixel
 
 export FlowFrame, flow_point, flow_rect, frame_flow_span, frame_cross_span,
        get_timeline_coordinates, default_nonlinear_focus,
@@ -57,7 +58,7 @@ export FlowFrame, flow_point, flow_rect, frame_flow_span, frame_cross_span,
        decimate_events, deduplicate_arrow_coverage,
        get_band_intervals, get_event_ordinal
 export SequenceChartRowReferenceStep
-export SequenceChartAxis, SequenceChartEvents, SequenceChartArrows,
+export SequenceChartAxis, SequenceChartEvents, SequenceChartArrows, SequenceChartFrames,
        SequenceChartBandSeries, SequenceChartEventKind, SequenceChartArrowKind,
        SequenceChartTimeline, SequenceChartGutter, SequenceChartStyle, SequenceChart,
        get_event_count, get_arrow_count, get_axis_display_order, get_event_axis, get_event_kind,
@@ -66,16 +67,16 @@ export SequenceChartAxis, SequenceChartEvents, SequenceChartArrows,
        insert_events, delete_events, delete_axis, move_axis,
        insert_events!, delete_events!, delete_axis!, move_axis!,
        get_sequence_chart_parts, get_sequence_chart_part_index,
-       get_event_reference, get_arrow_reference, get_band_reference, get_axis_reference,
+       get_event_reference, get_arrow_reference, get_frame_reference, get_band_reference, get_axis_reference,
        get_selected_event, get_selected_arrow, get_selected_axis_index,
-       get_event_row, get_arrow_row, get_band_row,
+       get_event_row, get_arrow_row, get_band_row, get_frame_row,
        get_next_event_on_lane, get_arrow_from_event, get_arrow_into_event
 export SequenceChartView, get_sequence_chart_view, view_contains
 export SequenceChartToSequenceChartPlot, SequenceChartToSequenceChartPlotIoMap
 export SequenceChartTheme, ScaledSequenceChartTheme
 export SequenceChartPlotToGraphicsCanvas, SequenceChartPlotToGraphicsCanvasIoMap,
        resolve_window, get_lane_cross_position,
-       find_event_hit, find_arrow_hit, find_band_hit, find_lane_hit, lift_sequence_chart_reference,
+       find_event_hit, find_arrow_hit, find_frame_hit, find_band_hit, find_lane_hit, lift_sequence_chart_reference,
        make_sequence_chart_buttons, make_sequence_chart_scroll_bar, make_sequence_chart_projection
 export SequenceChartDocument, SequenceChartPlot, arc_height
 

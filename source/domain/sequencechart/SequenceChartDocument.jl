@@ -255,6 +255,54 @@ end
 _axis_override(column, k::Integer) =
     column === nothing || k > length(column) ? 0 : Int(column[k])
 
+# ── Frames ───────────────────────────────────────────────────────────────
+
+"""
+Every frame of the chart, as parallel columns over event row indices: a box
+around a part of the trace, as UML draws a combined fragment such as an
+alternative or a loop.
+
+Frame `k` holds the event rows `first_events[k]` to `last_events[k]`, and its box
+reaches over the lanes of those events. `kinds[k]` is the text in the tab at its
+top-left corner, such as `"alt"` or `"loop"`, and `labels[k]` the text after the
+tab, such as a condition.
+
+The sections are three more parallel columns: section `j` belongs to the frame
+`section_frames[j]`, starts at the event row `section_events[j]`, and has the
+text `section_labels[j]`. A section draws a dashed line across its frame, with
+its text under the line. Frames nest: a frame whose rows lie inside the rows of
+another draws inside its box.
+"""
+@document struct SequenceChartFrames <: SequenceChartDocument
+    first_events::Any = Int[]
+    last_events::Any = Int[]
+    kinds::Any = String[]
+    labels::Any = nothing
+    section_frames::Any = Int[]
+    section_events::Any = Int[]
+    section_labels::Any = nothing
+end
+
+function SequenceChartFrames(first_events::AbstractVector, last_events::AbstractVector;
+                             kinds=String[], labels=nothing, section_frames=Int[],
+                             section_events=Int[], section_labels=nothing)
+    SequenceChartFrames(first_events, last_events, kinds, labels, section_frames,
+                        section_events, section_labels, nothing)
+end
+
+# How many frames the table really has — the shorter of the two row columns.
+_get_frame_count(f::SequenceChartFrames) = min(length(f.first_events), length(f.last_events))
+
+# The kind and the label of frame `k`, the empty text when the table carries none.
+_get_frame_kind(f::SequenceChartFrames, k::Integer) =
+    k <= length(f.kinds) ? String(f.kinds[k]) : ""
+_get_frame_label(f::SequenceChartFrames, k::Integer) =
+    f.labels === nothing || k > length(f.labels) ? "" : String(f.labels[k])
+
+_get_section_count(f::SequenceChartFrames) = min(length(f.section_frames), length(f.section_events))
+_get_section_label(f::SequenceChartFrames, j::Integer) =
+    f.section_labels === nothing || j > length(f.section_labels) ? "" : String(f.section_labels[j])
+
 # ── Bands ────────────────────────────────────────────────────────────────
 
 """
@@ -308,6 +356,12 @@ A class of event and how it draws.
 This is the seam an upstream domain styles the chart through: it classifies its
 own occurrences — a send, a receive, a timer firing — and the chart renders
 whatever the kind says, without knowing what any of those words mean.
+
+`symbol` is the mark of the event, a marker of the chart slice such as
+`:circle`, `:diamond` or `:triangle_up`. The symbol `:note` draws no mark: the
+event draws its label in a box on its lane. The events of one ordinal and one
+note kind draw one box from the first to the last of their lanes, with the label
+of the first, so a note can stand over several lanes.
 """
 @document struct SequenceChartEventKind <: SequenceChartDocument
     name::String
@@ -330,6 +384,10 @@ straight. `elided` marks an arrow that stands for a chain of hidden steps rather
 than a single one — the zigzag that tells a reader "something was filtered out
 between these two points", which is what keeps a filtered chart honest.
 
+`head` is the mark at the end of the arrow: `:filled`, a filled triangle;
+`:open`, two lines; `:cross`, an x where the line ends, as UML draws a lost
+message; or `:none`.
+
 `visible` is the whole of the show-and-hide story: an upstream domain that wants
 its reuse arrows off by default ships them as a kind with `visible = false`.
 """
@@ -337,17 +395,17 @@ its reuse arrows off by default ships them as a kind with `visible = false`.
     name::String
     color::Any = nothing
     line_style::Symbol = :solid
-    arrowhead::Bool = true
+    head::Symbol = :filled
     elided::Bool = false
     route::Symbol = :auto
     visible::Bool = true
 end
 
 function SequenceChartArrowKind(name::AbstractString; color=nothing,
-                                line_style::Symbol=:solid, arrowhead::Bool=true,
+                                line_style::Symbol=:solid, head::Symbol=:filled,
                                 elided::Bool=false, route::Symbol=:auto,
                                 visible::Bool=true)
-    SequenceChartArrowKind(String(name), color, line_style, arrowhead, elided,
+    SequenceChartArrowKind(String(name), color, line_style, head, elided,
                            route, visible, nothing)
 end
 
@@ -422,7 +480,8 @@ end
 
 """
 A sequence chart: lanes, the occurrences on them, the arrows between those, the
-kind tables that style them, and how time maps to distance.
+frames around parts of the trace, the kind tables that style them, and how time
+maps to distance.
 
 `axes` is identity order — an event's `axes` column indexes into it — while
 `axis_order` is the display permutation. Keeping the two apart means reordering
@@ -438,6 +497,7 @@ terms and placed by one frame.
     axes::CellVector = CellVector()
     events::Any = SequenceChartEvents()
     arrows::Any = SequenceChartArrows()
+    frames::Any = SequenceChartFrames()
     event_kinds::CellVector = CellVector()
     arrow_kinds::CellVector = CellVector()
     axis_order::Any = nothing
@@ -449,11 +509,11 @@ end
 
 function SequenceChart(title::AbstractString, axes::AbstractVector;
                        events=SequenceChartEvents(), arrows=SequenceChartArrows(),
-                       event_kinds=Any[], arrow_kinds=Any[],
+                       frames=SequenceChartFrames(), event_kinds=Any[], arrow_kinds=Any[],
                        axis_order=nothing, orientation::Symbol=:horizontal,
                        timeline=SequenceChartTimeline(), gutter=SequenceChartGutter(),
                        style=SequenceChartStyle())
-    SequenceChart(String(title), CellVector(axes), events, arrows,
+    SequenceChart(String(title), CellVector(axes), events, arrows, frames,
                   CellVector(event_kinds), CellVector(arrow_kinds),
                   axis_order, orientation, timeline, gutter, style, nothing)
 end
@@ -500,8 +560,8 @@ _remap(column, f) = column === nothing ? nothing : [f(Int(v)) for v in column]
     insert_events(chart, at; times, axes, kinds, labels, ordinals) -> Operation
 
 Insert rows into the event table before row `at`, shifting everything after it
-along — and with it every arrow endpoint and band anchor that named a shifted
-row, so the chart stays consistent.
+along — and with it every arrow endpoint, band anchor and frame row that named a
+shifted row, so the chart stays consistent.
 """
 function insert_events(chart::SequenceChart, at::Integer; times, axes,
                        kinds=nothing, labels=nothing, ordinals=nothing)
@@ -533,8 +593,9 @@ end
     delete_events(chart, rows; lane_map=identity) -> Operation
 
 Delete event rows, and with them every arrow that ended at one — an arrow whose
-cause or consequence is gone has nothing left to mean. Surviving indices are
-renumbered.
+cause or consequence is gone has nothing left to mean. A frame whose first or
+last row goes, and a section whose first row goes, go with it in the same way.
+Surviving indices are renumbered.
 
 `lane_map` renumbers the surviving rows' lane column in the *same* rewrite. It
 exists because a caller deleting a lane needs both edits, and issuing them as
@@ -566,6 +627,7 @@ function delete_events(chart::SequenceChart, rows; lane_map=identity)
         ReplaceReferencedValueOperation(events, "ordinals", _keep_rows(events.ordinals, keep)))
     _push_arrow_deletions!(operations, chart, map_row)
     _push_band_remaps!(operations, chart, map_row)
+    _push_frame_deletions!(operations, chart, map_row)
     CompoundOperation(operations)
 end
 
@@ -805,13 +867,52 @@ function _make_sequence_chart_change(editor, chart::ReferencedDocument, operatio
     RootedOperation(rooted, description)
 end
 
-# Arrows and bands both index event rows; an edit that renumbers rows renumbers
-# them too.
+# Arrows, bands and frames all index event rows; an edit that renumbers rows
+# renumbers them too.
 function _push_row_remaps!(operations, chart::SequenceChart, f)
     arrows = chart.arrows
     push!(operations, ReplaceReferencedValueOperation(arrows, "sources", _remap(arrows.sources, f)))
     push!(operations, ReplaceReferencedValueOperation(arrows, "targets", _remap(arrows.targets, f)))
     _push_band_remaps!(operations, chart, f)
+    frames = chart.frames
+    _get_frame_count(frames) == 0 && return operations
+    for field in ("first_events", "last_events", "section_events")
+        push!(operations, ReplaceReferencedValueOperation(frames, field,
+            _remap(getproperty(frames, Symbol(field)), f)))
+    end
+    operations
+end
+
+# A frame whose first or last row was deleted goes with it, and so does a section
+# whose first row was deleted or whose frame goes; the sections that stay name
+# their frames by the new numbers.
+function _push_frame_deletions!(operations, chart::SequenceChart, map_row)
+    frames = chart.frames
+    n = _get_frame_count(frames)
+    n == 0 && return operations
+    keep = [k for k in 1:n
+            if map_row(Int(frames.first_events[k])) != 0 && map_row(Int(frames.last_events[k])) != 0]
+    renumber = zeros(Int, n)
+    for (new_index, old_index) in enumerate(keep)
+        renumber[old_index] = new_index
+    end
+    push!(operations, ReplaceReferencedValueOperation(frames, "first_events",
+        [map_row(Int(frames.first_events[k])) for k in keep]))
+    push!(operations, ReplaceReferencedValueOperation(frames, "last_events",
+        [map_row(Int(frames.last_events[k])) for k in keep]))
+    for field in ("kinds", "labels")
+        column = getproperty(frames, Symbol(field))
+        column === nothing || push!(operations, ReplaceReferencedValueOperation(frames, field, _keep_rows(column, keep)))
+    end
+    frame_of(j) = (f = Int(frames.section_frames[j]); 1 <= f <= n ? renumber[f] : 0)
+    sections = [j for j in 1:_get_section_count(frames)
+                if frame_of(j) != 0 && map_row(Int(frames.section_events[j])) != 0]
+    push!(operations, ReplaceReferencedValueOperation(frames, "section_frames", Int[frame_of(j) for j in sections]))
+    push!(operations, ReplaceReferencedValueOperation(frames, "section_events",
+        Int[map_row(Int(frames.section_events[j])) for j in sections]))
+    frames.section_labels === nothing || push!(operations,
+        ReplaceReferencedValueOperation(frames, "section_labels", _keep_rows(frames.section_labels, sections)))
+    operations
 end
 
 function _push_band_remaps!(operations, chart::SequenceChart, f)
@@ -909,6 +1010,16 @@ function get_band_row(b::SequenceChartBandSeries, i::Integer)
     (Float64(b.times[i]), Float64(b.values[i]))
 end
 
+"""
+    get_frame_row(frames, k) -> (first_event, last_event, kind, label) | nothing
+
+The `k`-th frame, gathered from the columns. `nothing` out of range.
+"""
+function get_frame_row(f::SequenceChartFrames, k::Integer)
+    (1 <= k <= _get_frame_count(f)) || return nothing
+    (Int(f.first_events[k]), Int(f.last_events[k]), _get_frame_kind(f, k), _get_frame_label(f, k))
+end
+
 # The step type is domain-agnostic; what a row *is* depends on the table holding
 # it, so the evaluation lives here rather than in the step's own file.
 ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep,
@@ -922,6 +1033,10 @@ ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep,
 ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep,
                                         document::SequenceChartBandSeries) =
     get_band_row(document, step.index)
+
+ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep,
+                                        document::SequenceChartFrames) =
+    get_frame_row(document, step.index)
 
 # ── References ───────────────────────────────────────────────────────────
 #
@@ -948,6 +1063,16 @@ The reference naming one arrow, fully typed.
 get_arrow_reference(chart::SequenceChart, row::Integer) =
     annotate_reference_types(chart,
         ConcreteReference(FieldReferenceStep("arrows"),
+            ConcreteReference(SequenceChartRowReferenceStep(Int(row)), EmptyReference())))
+
+"""
+    get_frame_reference(chart, row) -> Reference
+
+The reference naming one frame, fully typed.
+"""
+get_frame_reference(chart::SequenceChart, row::Integer) =
+    annotate_reference_types(chart,
+        ConcreteReference(FieldReferenceStep("frames"),
             ConcreteReference(SequenceChartRowReferenceStep(Int(row)), EmptyReference())))
 
 """
@@ -1063,8 +1188,8 @@ end
 #
 # A sequence chart is a document like any other, so its parts are selectable and
 # the selection moves with the editor's own navigation keys. The parts are the
-# things actually on screen — the title, each lane, and the two tables — in the
-# order they read.
+# things actually on screen — the title, each lane, the two tables, and the frame
+# table when it holds a frame — in the order they read.
 #
 # `style`, `gutter` and `timeline` are deliberately not among them: they have no
 # region on the canvas, so a selection landing there would have nothing to show.
@@ -1074,7 +1199,8 @@ end
     get_sequence_chart_parts(chart) -> Vector{Reference}
 
 Every selectable part of a chart, in reading order: the title, each lane in
-display order, then the event and arrow tables.
+display order, then the event and arrow tables, and the frame table when it holds
+a frame.
 """
 function get_sequence_chart_parts(chart::SequenceChart)
     parts = Reference[_chart_field_reference(chart, "title")]
@@ -1083,6 +1209,7 @@ function get_sequence_chart_parts(chart::SequenceChart)
     end
     push!(parts, _chart_field_reference(chart, "events"))
     push!(parts, _chart_field_reference(chart, "arrows"))
+    _get_frame_count(chart.frames) > 0 && push!(parts, _chart_field_reference(chart, "frames"))
     parts
 end
 
@@ -1104,6 +1231,7 @@ function get_sequence_chart_part_index(chart::SequenceChart, reference)
         end
         ::SequenceChart.events.rest... => 1 + n + 1
         ::SequenceChart.arrows.rest... => 1 + n + 2
+        ::SequenceChart.frames.rest... => (_get_frame_count(chart.frames) > 0 ? 1 + n + 3 : 0)
         __ => 0
     end
 end

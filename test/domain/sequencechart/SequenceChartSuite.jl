@@ -24,6 +24,7 @@ const test_sequencechart = TestSuite("ProjecturedSequenceChart", [
     test_sequencechart_layering,
     test_sequencechart_geometry,
     test_sequencechart_projection,
+    test_sequencechart_diagram,
     test_sequencechart_scale,
     test_sequencechart_selection,
     test_sequencechart_theme,
@@ -32,4 +33,4 @@ const test_sequencechart = TestSuite("ProjecturedSequenceChart", [
 ])
 
 export test_sequencechart, test_sequencechart_layering, test_sequencechart_projection, test_sequencechart_geometry
-export test_sequencechart_scale, test_sequencechart_selection, test_sequencechart_theme, test_sequencechart_verbs
+export test_sequencechart_diagram, test_sequencechart_scale, test_sequencechart_selection, test_sequencechart_theme, test_sequencechart_verbs

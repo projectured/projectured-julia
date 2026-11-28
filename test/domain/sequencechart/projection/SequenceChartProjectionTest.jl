@@ -1123,6 +1123,270 @@ function test_sequencechart_projection()
     end
 end
 
+# A chart drawn as a UML sequence diagram, as a domain upstream prints one: lanes
+# side by side, time down by ordinal, the send and the receipt of a message on one
+# ordinal, no time scale. Each arrow has a kind of its own head; a note stands over
+# one lane, and one over two lanes; an alternative with two sections holds a loop.
+const _scd_measure = FixedMeasure(8, 12, 4, 0)
+
+function _scd_chart(; long_label::AbstractString = "request with a long label",
+                    last_label::AbstractString = "first\nsecond")
+    axes = Any[SequenceChartAxis("A"), SequenceChartAxis("B"), SequenceChartAxis("C")]
+    #         1  2  3  4  5  6  7  8  9  10 11
+    lanes = [ 1, 2, 2, 3, 1, 1, 2, 3, 1, 1, 2]
+    ordinals = [1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]
+    kinds = [ 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1]
+    labels = ["", "", "", "", "one lane", "two lanes", "hidden", "", "", "", ""]
+    events = SequenceChartEvents(Float64.(ordinals), lanes; kinds, labels, ordinals)
+    arrows = SequenceChartArrows([1, 3, 8, 10], [2, 4, 9, 11]; kinds = [1, 2, 3, 4],
+                                 labels = [long_label, "x", "lost", last_label])
+    frames = SequenceChartFrames([1, 3], [11, 4]; kinds = ["alt", "loop"], labels = ["[ok]", ""],
+                                 section_frames = [1, 1], section_events = [5, 8],
+                                 section_labels = ["[else]", "[later]"])
+    SequenceChart("", axes; events, arrows, frames,
+        event_kinds = Any[SequenceChartEventKind("message"), SequenceChartEventKind("note"; symbol = :note)],
+        arrow_kinds = Any[SequenceChartArrowKind("call"),
+                          SequenceChartArrowKind("reply"; line_style = :dashed, head = :open),
+                          SequenceChartArrowKind("lost"; line_style = :dashed, head = :cross),
+                          SequenceChartArrowKind("plain"; head = :none)],
+        orientation = :vertical, timeline = SequenceChartTimeline(; mode = :ordinal),
+        gutter = SequenceChartGutter(; visible = false))
+end
+
+_scd_iomap(chart; width = nothing, height = nothing) =
+    print_document(ChainingProjection(SequenceChartToSequenceChartPlot(),
+                                      SequenceChartPlotToGraphicsCanvas(; measure = _scd_measure, width, height)),
+                   _sc_widgets(), chart, PrinterContext())
+
+# The pixel of the body where the arrow `k` ends.
+function _scd_arrow_end(g, k)
+    shape = only(s for s in g.shapes if s.index == k)
+    x, y = flow_point(g.frame, shape.f1, shape.c1)
+    (round(Int, x), round(Int, y))
+end
+
+"""
+    test_sequencechart_diagram()
+
+The parts of a UML sequence diagram: the heads of the arrows, a note over one lane
+and over two, a frame with two sections that holds a frame, a click on a frame,
+the size that a chart needs, and a message to itself.
+"""
+function test_sequencechart_diagram()
+    @testset "sequencechart diagram" begin
+        @testset "an arrow ends in its head" begin
+            @test SequenceChartArrowKind("call").head === :filled
+            chart = _scd_chart()
+            iomap = _scd_iomap(chart)
+            g = _geometry_of(iomap)
+            els = _sc_flatten(iomap.output)
+            polylines = [e for e in els if e isa GraphicsPolyline]
+            ending_at(point) = [e for e in polylines if collect(e.points)[end] == point]
+            # A filled head is the triangle of the line.
+            @test any(e -> e.end_arrow, ending_at(_scd_arrow_end(g, 1)))
+            # An open head is two lines that meet at the end, on a line with no triangle.
+            x, y = _scd_arrow_end(g, 2)
+            @test !any(e -> e.end_arrow, ending_at((x, y)))
+            @test any(e -> length(e.points) == 3 && collect(e.points)[2] == (x, y), polylines)
+            # A cross is two lines that cross at the end.
+            x, y = _scd_arrow_end(g, 3)
+            @test count(e -> e isa GraphicsLine && (e.x1 + e.x2) / 2 == x && (e.y1 + e.y2) / 2 == y &&
+                             abs(e.x2 - e.x1) == chart.style.arrowhead_size, els) == 2
+            # No head is the line alone.
+            x, y = _scd_arrow_end(g, 4)
+            @test !any(e -> e.end_arrow, ending_at((x, y)))
+            @test !any(e -> length(e.points) == 3 && collect(e.points)[2] == (x, y), polylines)
+        end
+
+        @testset "a note draws its label in a box over its lanes" begin
+            chart = _scd_chart()
+            iomap = _scd_iomap(chart)
+            g = _geometry_of(iomap)
+            @test length(g.notes) == 2
+            one, two = g.notes
+            @test one.first == 5 && two.first == 6 && two.rows == [6, 7]
+            # Over one lane the box is centred on the lane and as wide as its text.
+            @test (one.c0 + one.c1) / 2 ≈ g.lanes[1]
+            @test one.c1 - one.c0 == length("one lane") * 8 + 2 * 5
+            # Over two lanes it reaches from before the first to after the last.
+            @test two.c0 < g.lanes[1] && two.c1 > g.lanes[2]
+            texts = _sc_texts(_sc_flatten(iomap.output))
+            # The label of the first row of a note, once, and no mark for its rows.
+            @test count(==("one lane"), texts) == 1 && count(==("two lanes"), texts) == 1
+            @test !("hidden" in texts)
+            @test count(e -> e isa GraphicsCircle, _sc_flatten(iomap.output)) == 8
+            # The step of a note is as long as its box, so the box keeps clear of the
+            # arrows of the steps before and after it.
+            reply_end = g.shapes[findfirst(s -> s.index == 2, g.shapes)].f1
+            @test one.f0 > reply_end + chart.style.arrowhead_size / 2
+            @test one.f1 < two.f0
+            lost = g.shapes[findfirst(s -> s.index == 3, g.shapes)].f0
+            @test two.f1 < lost - (16 + 3)
+            # A click in the box, off its lanes, selects the first row of the note.
+            stage2 = _stage2_iomap(iomap)
+            x = round(Int, g.body_x + (two.c0 + g.lanes[1]) / 2)
+            y = round(Int, g.body_y + (two.f0 + two.f1) / 2)
+            click = read_intent(stage2.projection, nothing, Intent(MouseClick(:left, x, y, _sc_no_modifier; time = 0.0)),
+                                stage2).operation
+            @test click.path == lift_sequence_chart_reference(_plot_of(iomap), get_event_reference(chart, 6))
+        end
+
+        @testset "a frame holds its rows, its sections and the frame inside it" begin
+            chart = _scd_chart()
+            iomap = _scd_iomap(chart)
+            g = _geometry_of(iomap)
+            @test length(g.frame_boxes) == 2
+            outer, inner = g.frame_boxes
+            @test outer.index == 1 && inner.index == 2
+            # The box reaches over the lanes of its events, and around the frame inside.
+            @test outer.c0 < g.lanes[1] && outer.c1 > g.lanes[3]
+            @test inner.c0 < g.lanes[2] && inner.c1 > g.lanes[3]
+            @test outer.c0 < inner.c0 && inner.c1 < outer.c1 && outer.f0 < inner.f0 && inner.f1 < outer.f1
+            # The inner frame reaches over B and C only.
+            @test inner.c0 > g.lanes[1]
+            # Each section stands before the step of its first row, inside the frame.
+            @test length(outer.sections) == 2
+            for (section, row) in zip(outer.sections, (5, 8))
+                @test outer.f0 < section.f < to_pixel(g.scale, g.coordinates[row])
+            end
+            @test inner.f1 < outer.sections[1].f
+            els = _sc_flatten(iomap.output)
+            @test count(e -> e isa GraphicsLine && e.dash == get_theme_defaults(SequenceChartTheme).section_dash, els) == 2
+            texts = _sc_texts(els)
+            for text in ("alt", "[ok]", "loop", "[else]", "[later]")
+                @test text in texts
+            end
+            # A row reference names a frame, as it names an arrow.
+            @test evaluate_reference(chart, get_frame_reference(chart, 1)) == (1, 11, "alt", "[ok]")
+            @test evaluate_reference(chart, get_frame_reference(chart, 9)) === nothing
+            parts = get_sequence_chart_parts(chart)
+            @test length(parts) == 7
+            @test get_sequence_chart_part_index(chart, get_frame_reference(chart, 2)) == 7
+            # At a fixed size the chart draws its notes and its frames too.
+            fixed = _geometry_of(_scd_iomap(chart; width = 600, height = 500))
+            @test length(fixed.notes) == 2 && length(fixed.frame_boxes) == 2
+        end
+
+        @testset "a click on the box or the tab of a frame selects it" begin
+            chart = _scd_chart()
+            iomap = _scd_iomap(chart)
+            g = _geometry_of(iomap)
+            stage2 = _stage2_iomap(iomap)
+            plot = _plot_of(iomap)
+            outer, inner = g.frame_boxes
+            click(x, y) = read_intent(stage2.projection, nothing,
+                                      Intent(MouseClick(:left, round(Int, x), round(Int, y), _sc_no_modifier; time = 0.0)),
+                                      stage2).operation
+            frame_path(k) = lift_sequence_chart_reference(plot, get_frame_reference(chart, k))
+            # The left side of the outer box, between two steps.
+            border = (g.body_x + outer.c0, g.body_y + (outer.sections[1].f + outer.sections[2].f) / 2)
+            @test click(border...).path == frame_path(1)
+            # The tab of the inner frame.
+            @test click(g.body_x + inner.c0 + 4, g.body_y + inner.f0 + 4).path == frame_path(2)
+            # The point maps back to the frame there.
+            @test map_reference_backward(stage2.projection, stage2, PointReferenceStep(round.(Int, border)...)) ==
+                  frame_path(1)
+            # Inside the box and off its lines the point is not on the frame.
+            inside = (g.body_x + (g.lanes[3] + outer.c1) / 2, g.body_y + (outer.sections[1].f + outer.sections[2].f) / 2)
+            @test SCT.find_frame_hit(g, plot, inside...) === nothing
+            # A plain click on the label of a section selects its frame.
+            label = only(e for e in _sc_flatten(iomap.output) if e isa GraphicsText && String(e.text) == "[later]")
+            @test click(g.body_x + label.x + 4, g.body_y + label.y - 4).path == frame_path(1)
+            # A selected frame draws its box again, thicker.
+            chart.selection = get_frame_reference(chart, 2)
+            selected = get_theme_defaults(SequenceChartTheme).selected_width
+            @test any(e -> e isa GraphicsPolyline && Int(e.width) == selected && length(e.points) == 5,
+                      _sc_flatten(iomap.output))
+        end
+
+        @testset "a chart takes the size that it needs" begin
+            chart = _scd_chart()
+            iomap = _scd_iomap(chart)
+            g = _geometry_of(iomap)
+            # The body holds what the chart draws, with a margin and no more, and shows
+            # the whole trace.
+            outer = first(g.frame_boxes)
+            @test 0 <= outer.c0 < 16 && g.body_w - 32 < outer.c1 <= g.body_w
+            @test 0 <= outer.f0 < 16 && g.body_h - 16 < outer.f1 <= g.body_h
+            @test all(0 <= note.c0 && note.c1 <= g.body_w for note in g.notes)
+            @test g.cross_room == 0
+            @test g.lo == g.coordinates[1] && g.hi == g.coordinates[end]
+            # Two neighbouring lanes stand as far apart as the label between them.
+            @test g.lanes[2] - g.lanes[1] >= length("request with a long label") * 8 + 2 * 8
+            @test g.lanes[3] - g.lanes[2] < g.lanes[2] - g.lanes[1]
+            # Each step is as long as its label lines: a second line moves the step
+            # by the height of one line.
+            place(g, row) = to_pixel(g.scale, g.coordinates[row])
+            one_line = _geometry_of(_scd_iomap(_scd_chart(; last_label = "first")))
+            @test isapprox((place(g, 10) - place(g, 8)) - (place(one_line, 10) - place(one_line, 8)), 16; atol = 0.5)
+            # The size is a computed cell: a longer label widens the chart.
+            width = Int(iomap.output.w)
+            chart.arrows.labels = ["request with a label that is much longer than before", "x", "lost", "first\nsecond"]
+            @test Int(iomap.output.w) == width + (52 - 25) * 8
+            # A fixed size stays as it is.
+            fixed = _scd_iomap(chart; width = 600, height = 400)
+            @test Int(fixed.output.w) == 600 && Int(fixed.output.h) == 400
+        end
+
+        @testset "a message to itself draws a loop beside its lane" begin
+            # Row 1 sends to row 2 on the lane A at one ordinal; then A sends to B.
+            loop_chart(orientation) = SequenceChart("", Any[SequenceChartAxis("A"), SequenceChartAxis("B")];
+                events = SequenceChartEvents([1.0, 1.0, 2.0, 2.0], [1, 1, 1, 2]; ordinals = [1, 1, 2, 2]),
+                arrows = SequenceChartArrows([1, 3], [2, 4]; kinds = [1, 2], labels = ["think it over", "next"]),
+                arrow_kinds = Any[SequenceChartArrowKind("self"; head = :open), SequenceChartArrowKind("call")],
+                orientation, timeline = SequenceChartTimeline(; mode = :ordinal),
+                gutter = SequenceChartGutter(; visible = false, hairlines = false))
+            chart = loop_chart(:vertical)
+            iomap = _scd_iomap(chart)
+            g = _geometry_of(iomap)
+            loop = only(s for s in g.shapes if s.index == 1)
+            @test loop.route === :loop
+            @test loop.height > 0 && loop.f1 - loop.f0 ≈ loop.height
+            els = _sc_flatten(iomap.output)
+            # The curve goes out right of the lane and comes back to it.
+            lane = round(Int, g.lanes[1])
+            curve = only(e for e in els if e isa GraphicsSpline)
+            @test collect(curve.points)[1] == (lane, round(Int, loop.f0))
+            @test collect(curve.points)[end] == (lane, round(Int, loop.f1))
+            @test all(point[1] >= lane for point in curve.points) && maximum(point[1] for point in curve.points) > lane
+            # Its open head ends on the lane.
+            @test any(e -> e isa GraphicsPolyline && length(e.points) == 3 &&
+                           collect(e.points)[2] == (lane, round(Int, loop.f1)), els)
+            # Its label stands beside the loop, after it across the time.
+            label = only(e for e in els if e isa GraphicsText && String(e.text) == "think it over")
+            @test label.x >= g.lanes[1] + loop.height + 4 - 1
+            @test label.y < (loop.f0 + loop.f1) / 2 < label.y + 16
+            # The step of the loop is as long as the loop, and the lanes stand apart
+            # by the loop and its label.
+            next = only(s for s in g.shapes if s.index == 2)
+            @test next.f0 - (16 + 3) > loop.f1 + chart.style.arrowhead_size / 2
+            @test g.lanes[2] - g.lanes[1] >= loop.height + 4 + length("think it over") * 8
+            # A click on the far side of the loop selects the arrow.
+            plot = _plot_of(iomap)
+            x, y = g.body_x + g.lanes[1] + loop.height, g.body_y + (loop.f0 + loop.f1) / 2
+            @test SCT.find_arrow_hit(g, plot, x, y) == 1
+            # In a horizontal chart the loop goes below its lane.
+            across = _scd_iomap(loop_chart(:horizontal); width = 600, height = 300)
+            lane = round(Int, _geometry_of(across).lanes[1])
+            curve = only(e for e in _sc_flatten(across.output) if e isa GraphicsSpline)
+            @test all(point[2] >= lane for point in curve.points) && maximum(point[2] for point in curve.points) > lane
+        end
+
+        @testset "an edit of the rows keeps the frames on their rows" begin
+            chart = _scd_chart()
+            _sc_apply(chart, insert_events(chart, 1; times = [0.0], axes = [1]))
+            @test collect(chart.frames.first_events) == [2, 4]
+            @test collect(chart.frames.last_events) == [12, 5]
+            @test collect(chart.frames.section_events) == [6, 9]
+            # A frame whose last row goes, goes with it; the sections stay with theirs.
+            _sc_apply(chart, delete_events(chart, [5]))
+            @test SCT._get_frame_count(chart.frames) == 1
+            @test collect(chart.frames.section_frames) == [1, 1]
+            @test collect(chart.frames.section_events) == [5, 8]
+        end
+    end
+end
+
 """
     test_sequencechart_scale()
 

@@ -23,8 +23,8 @@ using ..KernelModule
     SequenceChartRowReferenceStep(index)
 
 References the `index`-th row of a sequence chart table — an occurrence of the
-event table, an arrow of the arrow table, a sample of a state band. 1-based, like
-every other index in the reference vocabulary.
+event table, an arrow of the arrow table, a frame of the frame table, a sample
+of a state band. 1-based, like every other index in the reference vocabulary.
 """
 @cell_struct struct SequenceChartRowReferenceStep <: ReferenceStep
     index::Int

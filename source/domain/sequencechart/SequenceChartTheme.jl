@@ -1,13 +1,13 @@
 # Fragment of `SequenceChartModule` — the theme of a sequence chart: the colors
-# of its frame, its lanes, its arrows and its events, the fonts of its title and
-# its labels, the lengths of its padding, its gaps and its lane spacing, and
-# the dash and the width of what it draws.
+# of its frame, its lanes, its arrows, its events, its notes and its frames, the
+# fonts of its title and its labels, the lengths of its padding, its gaps and its
+# lane spacing, and the dash and the width of what it draws.
 
 """
     SequenceChartTheme
 
 The colors, the fonts and the spacing of a sequence chart: its lanes, its
-arrows, its events and the selection and hover rings.
+arrows, its events, its notes, its frames and the selection and hover rings.
 
 The theme of the SequenceChart projections. `@theme` declares it, so
 `ScaledSequenceChartTheme` holds each value times its scale, and
@@ -55,14 +55,24 @@ plain values of the default theme.
     hover::ThemeColor = ColorRole(:selection_ring; alpha = 0.5)
     "The rubber band of a zoom drag."
     band_fill::ThemeColor = ColorRole(:selection_band)
+    "The box of a note."
+    note_fill::ThemeColor = ColorRole(:surface_sunken)
+    "The border of the box of a note."
+    note_border::ThemeColor = ColorRole(:border_strong)
+    "The lines of a frame: its box, its tab and the dashed line of each section."
+    frame_line::ThemeColor = ColorRole(:border_strong)
+    "The tab of a frame, which holds its kind."
+    frame_tab::ThemeColor = ColorRole(:surface_sunken)
     "The opacity of a state band's generated color, when it names none of its own."
     band_overlay_alpha::Float64 = 0.45
     "The font of the chart's title."
     title_font::ThemeFont = FontRole(:document_text; weight = 500)
     "The font of a tick, a lane name, a readout and the empty-chart placeholder."
     axis_font::ThemeFont = FontRole(:quiet)
-    "The font of the label of an event, an arrow or a band."
+    "The font of the label of an event, an arrow, a band, a note or a frame."
     label_font::ThemeFont = FontRole(:quiet)
+    "The font of the kind of a frame in its tab."
+    frame_font::ThemeFont = FontRole(:quiet; weight = 600)
     "The space around the whole chart."
     padding::Spacing = Spacing(8)
     "The space inside a gutter, above and below its text."
@@ -75,6 +85,12 @@ plain values of the default theme.
     lane_spacing::Spacing = Spacing(16)
     "The space from the body edge to the first lane."
     lane_offset::Spacing = Spacing(14)
+    "The space between the box of a note, or the tab of a frame, and its text."
+    note_padding::Spacing = Spacing(5)
+    "The space between a frame and what it holds, and between a frame and the frame around it."
+    frame_padding::Spacing = Spacing(8)
+    "The space between the parts of two steps, when the chart takes the size that it needs."
+    step_spacing::Spacing = Spacing(10)
     "How far the ring around a selected or hovered occurrence reaches past its mark."
     ring_margin::Spacing = Spacing(4)
     "The thickness of a state strip."
@@ -99,4 +115,6 @@ plain values of the default theme.
     dotted_arrow_dash::Tuple{Int,Int} = (2, 2)
     "The dash of the stub where a split arrow continues past the edge of the window."
     continuation_dash::Tuple{Int,Int} = (2, 3)
+    "The dash of the line of a section of a frame."
+    section_dash::Tuple{Int,Int} = (4, 3)
 end

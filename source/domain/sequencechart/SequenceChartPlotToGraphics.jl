@@ -24,6 +24,10 @@
 # at that rate is the difference between a chart that tracks the mouse and one
 # that lags behind it.
 #
+# Two more cells measure the chart for what does not depend on the window: the
+# extents of the steps, the notes and the frames, and the size that the chart needs
+# when the projection leaves a size free. The size of the canvas reads the second.
+#
 # **Cost.** Events are decimated to at most one per lane per pixel and arrows to
 # the pixels they actually cover, so the element count is bounded by the size of
 # the chart rather than by the length of the trace.
@@ -42,8 +46,12 @@ The sequence chart renderer. `measure::TextMeasure` is how tick, lane and arrow
 text is sized: `FontFileMeasure()`, as every backend draws, or a `FixedMeasure`
 in a test.
 
-`width`/`height` are the fallback canvas size, used when the printer context
-carries no allocation from a parent layout.
+`width`/`height` are the size of the canvas when the printer context carries no
+allocation from a parent layout; the chart fits the window into it. With
+`nothing` on an axis the chart takes the size that it needs on that axis: across
+the time, two neighbouring lanes stand as far apart as the widest label of an
+arrow or a note between them, and along the time each step is as long as its
+labels, its notes and the tabs of its frames. That size is of the whole trace.
 
 `theme` is a `SequenceChartTheme`, scaled or not, or `nothing` for the default
 values. A chart's own `SequenceChartStyle`, and a kind's own color, still take
@@ -54,14 +62,15 @@ construction and needs no reactive field.
 """
 struct SequenceChartPlotToGraphicsCanvas <: Projection
     measure::TextMeasure
-    width::Int
-    height::Int
+    width::Union{Int,Nothing}
+    height::Union{Int,Nothing}
     style::Any
 end
 
-SequenceChartPlotToGraphicsCanvas(; measure::TextMeasure, width::Integer=900,
-                                  height::Integer=520, theme=nothing) =
-    SequenceChartPlotToGraphicsCanvas(measure, Int(width), Int(height),
+SequenceChartPlotToGraphicsCanvas(; measure::TextMeasure, width::Union{Integer,Nothing}=900,
+                                  height::Union{Integer,Nothing}=520, theme=nothing) =
+    SequenceChartPlotToGraphicsCanvas(measure, width === nothing ? nothing : Int(width),
+                                      height === nothing ? nothing : Int(height),
                                       make_theme_values_field(SequenceChartTheme, theme))
 
 @iomap struct SequenceChartPlotToGraphicsCanvasIoMap
@@ -130,28 +139,24 @@ end
 
 # ── Layout ───────────────────────────────────────────────────────────────
 
-# The whole frame in one pass: the window, the lane positions, what is visible,
-# the shapes, and the ticks with their measured labels.
+# The parts of a chart outside its body, which do not depend on its size: the
+# fonts, the title, the names of the lanes in display order, the time scale, and
+# the margins that they take on each side of the body.
 #
-# Deliberately independent of the pointer: hover, selection and the cursor are
-# read by the element pass instead, so moving the mouse never lands here.
-function _layout(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot,
-                 timeline, w::Int, h::Int, t)
-    chart = plot.chart
-    chart isa SequenceChart || return nothing
-    timeline === nothing && return nothing
+# The lane labels take a strip beside the body when time runs across, and a header
+# band above it when time runs down — in both cases outside the body, so they stay
+# put while the content scrolls.
+function _measure_sequence_chart_chrome(p::SequenceChartPlotToGraphicsCanvas, chart::SequenceChart, t)
     style = chart.style
     label_font = _or(style.label_font, t.label_font)
     axis_font = _or(style.axis_label_font, t.axis_font)
     title_font = t.title_font
-
-    times, coordinates = timeline.times, timeline.coordinates
     vertical = chart.orientation === :vertical
-    lo, hi = resolve_window(plot, coordinates)
-    hi > lo || (hi = lo + 1.0)
 
     title = chart.title
-    title_h = isempty(title) ? 0 : compute_line_box(p.measure, title, title_font).height + t.padding ÷ 2
+    title_line = isempty(title) ? nothing : compute_line_box(p.measure, title, title_font)
+    title_h = title_line === nothing ? 0 : title_line.height + t.padding ÷ 2
+    title_w = title_line === nothing ? 0 : title_line.width
 
     order = get_axis_display_order(chart)
     labels = String[String(chart.axes[i].label) for i in order]
@@ -159,12 +164,7 @@ function _layout(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot,
     label_w = isempty(label_sizes) ? 0 : maximum(sz.width for sz in label_sizes)
     label_h = compute_line_box(p.measure, "0", axis_font).height
 
-    gutter = chart.gutter
-    gutter_h = gutter.visible ? label_h + 2 * t.gutter_padding : 0
-
-    # The lane labels take a strip beside the body when time runs across, and a
-    # header band above it when time runs down — in both cases outside the body,
-    # so they stay put while the content scrolls.
+    gutter_h = chart.gutter.visible ? label_h + 2 * t.gutter_padding : 0
     if vertical
         left = t.padding
         right = t.padding
@@ -176,11 +176,43 @@ function _layout(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot,
         top = t.padding + title_h + gutter_h
         bottom = t.padding + gutter_h
     end
+    (; vertical, label_font, axis_font, title_font, title, title_h, title_w, order, labels,
+       label_sizes, label_w, label_h, gutter_h, left, right, top, bottom)
+end
 
-    body_x = left
-    body_y = top
-    body_w = max(w - left - right, 40)
-    body_h = max(h - top - bottom, 40)
+# The scale of the time over the window `lo`..`hi`: linear across the body, or,
+# when the chart takes the size that it needs along the time, through the places
+# of its steps, stretched to the body.
+function _make_flow_scale(flow, lo, hi, flow_lo, flow_hi)
+    (flow === nothing || isempty(flow.places)) && return AxisScale(lo, hi, flow_lo, flow_hi)
+    factor = (flow_hi - flow_lo) / max(flow.length, 1.0)
+    _StepScale(lo, hi, flow_lo + factor * flow.places[1], flow_lo + factor * flow.places[end],
+               flow.coordinates, [factor * place for place in flow.places])
+end
+
+# The whole frame in one pass: the window, the lane positions, what is visible,
+# the shapes, and the ticks with their measured labels.
+#
+# Deliberately independent of the pointer: hover, selection and the cursor are
+# read by the element pass instead, so moving the mouse never lands here.
+function _layout(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot,
+                 timeline, natural, extents, w::Int, h::Int, t)
+    chart = plot.chart
+    chart isa SequenceChart || return nothing
+    timeline === nothing && return nothing
+    style = chart.style
+    chrome = _measure_sequence_chart_chrome(p, chart, t)
+    (; vertical, label_font, axis_font, title_font, title, title_h, order, labels,
+       label_sizes, label_w, label_h, gutter_h) = chrome
+
+    times, coordinates = timeline.times, timeline.coordinates
+    lo, hi = resolve_window(plot, coordinates)
+    hi > lo || (hi = lo + 1.0)
+
+    body_x = chrome.left
+    body_y = chrome.top
+    body_w = max(w - chrome.left - chrome.right, 40)
+    body_h = max(h - chrome.top - chrome.bottom, 40)
     # The frame is **local** to the body: everything it places is drawn inside a
     # viewport positioned at (body_x, body_y), which adds that origin back. The
     # chrome outside the viewport adds it explicitly instead.
@@ -188,17 +220,23 @@ function _layout(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot,
 
     flow_lo, flow_hi = frame_flow_span(frame)
     cross_lo, cross_hi = frame_cross_span(frame)
-    scale = AxisScale(lo, hi, flow_lo, flow_hi)
+    scale = _make_flow_scale(natural.flow, lo, hi, flow_lo, flow_hi)
 
-    # A lane carrying a band needs room for the strip as well as the line.
-    band_heights = Float64[_lane_band_height(chart.axes[i], t.band_height) for i in order]
-    lanes = get_axis_cross_positions(length(order), band_heights, cross_lo, cross_hi;
-                                 spacing=style.axis_spacing,
-                                 minimum_spacing=t.lane_spacing,
-                                 offset=t.lane_offset)
-    # How far the lanes can scroll: the last lane and the margin after it, past
-    # the body.
-    cross_room = isempty(lanes) ? 0.0 : max(0.0, lanes[end] + t.lane_offset - cross_hi)
+    # A lane carrying a band needs room for the strip as well as the line. The
+    # lanes of a chart that takes the size that it needs across the time stand at
+    # the places that their labels need. The lanes can scroll as far as the last
+    # lane and the margin after it, past the body.
+    if natural.lanes === nothing
+        band_heights = Float64[_lane_band_height(chart.axes[i], t.band_height) for i in order]
+        lanes = get_axis_cross_positions(length(order), band_heights, cross_lo, cross_hi;
+                                         spacing=style.axis_spacing,
+                                         minimum_spacing=t.lane_spacing,
+                                         offset=t.lane_offset)
+        cross_room = isempty(lanes) ? 0.0 : max(0.0, lanes[end] + t.lane_offset - cross_hi)
+    else
+        lanes = Float64[cross_lo + place for place in natural.lanes.places]
+        cross_room = max(0.0, cross_lo + natural.lanes.length - cross_hi)
+    end
     # Lane identity → cross position, so an event finds its lane by the index it
     # actually carries rather than by where it happens to be drawn.
     lane_of = Dict{Int,Float64}()
@@ -234,11 +272,19 @@ function _layout(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot,
 
     bands = _band_shapes(chart, order, lane_of, times, coordinates, lo, hi)
 
+    # The notes and the frames, which only a chart that has them measures.
+    measured = _needs_sequence_chart_extents(chart, natural) ? extents[] : nothing
+    reach = _get_note_reach(t)
+    notes = _place_notes(measured, coordinates, scale, lanes, flow_lo, flow_hi, reach)
+    note_rows = measured === nothing ? Set{Int}() : Set{Int}(row for note in measured.notes for row in note.rows)
+    frame_boxes = _place_frames(measured, coordinates, scale, lanes, flow_lo, flow_hi, reach, t,
+                                Float64(style.event_radius + 1))
+
     (; w, h, chart, style, plot, frame, vertical, scale, lo, hi,
        times, coordinates, order, lanes, lane_of, cross_room, labels, label_sizes,
        label_w, label_h, label_font, axis_font, title, title_font, title_h,
        gutter_h, ticks, tick_labels, prefix, zero_spans,
-       visible_events, shapes, bands,
+       visible_events, shapes, bands, notes, note_rows, frame_boxes,
        body_x, body_y, body_w, body_h,
        measure = p.measure,
        background = t.background, body_background = t.body_background,
@@ -247,22 +293,25 @@ function _layout(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot,
        hairline = t.hairline, zero_time = t.zero_time,
        arrow = t.arrow, event = t.event, series_colors = t.series_colors,
        selected = t.selected, hover = t.hover, band_fill = t.band_fill,
+       note_fill = t.note_fill, note_border = t.note_border,
+       frame_line = t.frame_line, frame_tab = t.frame_tab, frame_font = t.frame_font,
        padding = t.padding, gutter_padding = t.gutter_padding,
        label_gap = t.label_gap, band_height = t.band_height,
+       note_padding = t.note_padding,
        radius = t.radius, line_width = t.line_width,
        border_width = t.border_width, ring_width = t.ring_width,
        ring_margin = t.ring_margin, selected_width = t.selected_width,
        band_overlay_alpha = t.band_overlay_alpha,
        hairline_dash = t.hairline_dash, cursor_dash = t.cursor_dash,
        dashed_arrow_dash = t.dashed_arrow_dash, dotted_arrow_dash = t.dotted_arrow_dash,
-       continuation_dash = t.continuation_dash)
+       continuation_dash = t.continuation_dash, section_dash = t.section_dash)
 end
 
 _lane_band_height(axis::SequenceChartAxis, band_height) = length(axis.bands) > 0 ? Float64(band_height) : 0.0
 
 # How much time one tick's pixel stands for — what decides how many digits a
 # tick label may honestly show.
-function _tick_neighbourhood(times, coordinates, scale::AxisScale, ticks)
+function _tick_neighbourhood(times, coordinates, scale, ticks)
     length(ticks) >= 2 || return 0.0
     (c0, t0) = ticks[1]
     (c1, t1) = ticks[2]
@@ -298,6 +347,10 @@ function _arrow_shapes(chart, events, arrows, coordinates, scale, lane_of,
         f1 = to_pixel(scale, coordinates[target])
         c0 = lane_of[source_lane]
         c1 = lane_of[target_lane]
+        # An arc whose two ends share a coordinate is a loop, one arc height long,
+        # so it has a length of its own and keeps its place in the coverage.
+        _is_loop_arrow(kind, source_lane == target_lane, coordinates[source] == coordinates[target]) &&
+            (f1 = f0 + _get_loop_size(style, source, target))
         push!(kept, k)
         push!(flows, (f0, f1))
         push!(crosses, (c0, c1))
@@ -311,15 +364,37 @@ function _arrow_shapes(chart, events, arrows, coordinates, scale, lane_of,
         f0, f1 = flows[index]
         c0, c1 = crosses[index]
         kind = _arrow_kind_document(chart, get_arrow_kind(arrows, k))
-        route = get_arrow_route(kind === nothing ? :auto : kind.route, c0 == c1)
-        split = split_arrow(f0, f1, horizon, style.split_stub_px)
-        height = route === :arc ?
-            arc_height(Int(arrows.targets[k]) - Int(arrows.sources[k]), abs(c1 - c0) == 0 ?
+        source = Int(arrows.sources[k]); target = Int(arrows.targets[k])
+        loop = _is_loop_arrow(kind, c0 == c1, coordinates[source] == coordinates[target])
+        route = loop ? :loop : get_arrow_route(kind === nothing ? :auto : kind.route, c0 == c1)
+        split = loop ? nothing : split_arrow(f0, f1, horizon, style.split_stub_px)
+        height = route === :arc || route === :loop ?
+            arc_height(target - source, abs(c1 - c0) == 0 ?
                        Float64(style.arc_min_height) * 2 : abs(c1 - c0);
                        minimum=style.arc_min_height, buckets=style.arc_height_buckets) : 0.0
         push!(shapes, (; index=k, route, f0, f1, c0, c1, split, height, kind))
     end
     shapes
+end
+
+# Whether an arrow is a loop: an arrow on one lane whose two ends share a
+# coordinate, as a message that a participant sends to itself in one step, and
+# whose kind draws a curve on one lane.
+_is_loop_arrow(kind, same_lane::Bool, same_coordinate::Bool) =
+    same_lane && same_coordinate && get_arrow_route(kind === nothing ? :auto : kind.route, true) === :arc
+
+# How high an arc on one lane rises, and how long and how wide a loop is.
+_get_loop_size(style, source::Integer, target::Integer) =
+    arc_height(Int(target) - Int(source), Float64(style.arc_min_height) * 2;
+               minimum=style.arc_min_height, buckets=style.arc_height_buckets)
+
+# The control points of the curve of an arc or a loop, in `(flow, cross)` pairs. An
+# arc rises before its lane, and a loop goes out after its lane and comes back to
+# it: right of the lane in a vertical chart, below it in a horizontal one.
+function _get_curve_points(shape)
+    points = get_arc_geometry(shape.f0, shape.f1, shape.c0, shape.height)
+    shape.route === :loop || return points
+    [(f, 2 * shape.c0 - c) for (f, c) in points]
 end
 
 # ── Band shapes ──────────────────────────────────────────────────────────
@@ -365,6 +440,471 @@ _event_visible(chart, events, i::Integer) =
 _kind_color(kind, index::Integer, cycle, fallback) =
     kind === nothing ? fallback :
         (kind.color === nothing ? get_series_color(nothing, index, cycle) : kind.color)
+
+# ── The steps, the notes and the frames ──────────────────────────────────
+#
+# What a chart draws around its steps does not depend on the window: the boxes of
+# the notes, the labels of the arrows, and the tabs, the sections and the bottom
+# lines of the frames. One pass over the trace measures them, in a cell of its own
+# that a zoom does not run again. A chart that takes the size that it needs places
+# its steps and its lanes from it, and a frame stacks its tab and its sections on
+# its steps with it.
+#
+# A step is the rows that share a timeline coordinate. Along the time, step `k`
+# draws `before[k]` pixels before its place and `after[k]` after it.
+
+_is_note_kind(kind) = kind !== nothing && kind.symbol === :note
+
+# Whether the layout needs the extents: for the size that the chart needs, or for
+# its notes and its frames.
+function _needs_sequence_chart_extents(chart::SequenceChart, natural)
+    (natural.flow !== nothing || natural.lanes !== nothing) && return true
+    chart.frames isa SequenceChartFrames && _get_frame_count(chart.frames) > 0 && return true
+    kinds = chart.event_kinds
+    any(i -> _is_note_kind(kinds[i]), 1:length(kinds))
+end
+
+# How far the box of a note over several lanes reaches past its outer lanes.
+_get_note_reach(t) = 2.0 * t.note_padding
+
+# The length along the time and the length across it of a box `width` wide and
+# `height` high.
+_get_flow_cross_size(vertical::Bool, width, height) =
+    vertical ? (Float64(height), Float64(width)) : (Float64(width), Float64(height))
+
+# The lines of `label`, as the block that they draw: each line with its box, its
+# height and the character of the label where it starts, and the width and the
+# height of the block.
+function _measure_label_lines(measure, label::AbstractString, font)
+    lines = String.(split(label, '\n'))
+    boxes = LineBox[compute_line_box(measure, line, font) for line in lines]
+    empty_height = any(isempty, lines) ? compute_line_box(measure, "0", font).height : 0
+    heights = Int[isempty(line) ? empty_height : box.height for (line, box) in zip(lines, boxes)]
+    starts = Int[]
+    start = 0
+    for line in lines
+        push!(starts, start)
+        start += length(line) + 1
+    end
+    (; lines, boxes, heights, starts, width = maximum(box.width for box in boxes), height = sum(heights))
+end
+
+# How far the label of an arrow, a block `width` wide and `height` high, reaches
+# from the middle of the arrow: before and after it along the time, and before and
+# after it across. The label stands above the middle of the arrow, centred on it.
+_get_arrow_label_extents(vertical::Bool, width, height) =
+    vertical ? (height + 3.0, 0.0, width / 2, width / 2) : (width / 2, width / 2, height + 3.0, 0.0)
+
+# The steps of the trace and what they draw: the step of each row, the coordinate
+# of each step, how far each step draws before and after its place, the notes, and
+# the frames. A note is the rows of one ordinal and one note kind, with the places
+# of its outer lanes in display order and the label of its first row.
+function _compute_sequence_chart_extents(p::SequenceChartPlotToGraphicsCanvas, chart, timeline, t)
+    (chart isa SequenceChart && timeline !== nothing) || return nothing
+    vertical = chart.orientation === :vertical
+    style = chart.style
+    measure = p.measure
+    label_font = _or(style.label_font, t.label_font)
+    events = chart.events
+    coordinates = timeline.coordinates
+    n = length(coordinates)
+    place_of = Dict{Int,Int}(identity => position
+                             for (position, identity) in enumerate(get_axis_display_order(chart)))
+    lane_place(i) = get(place_of, get_event_axis(events, i), 0)
+
+    step_of_row = Vector{Int}(undef, n)
+    steps = Float64[]
+    for i in 1:n
+        (isempty(steps) || coordinates[i] != steps[end]) && push!(steps, coordinates[i])
+        step_of_row[i] = length(steps)
+    end
+    before = zeros(length(steps))
+    after = zeros(length(steps))
+    widen!(k, ahead, behind) = (before[k] = max(before[k], ahead); after[k] = max(after[k], behind))
+
+    # The marks, and the rows of each note.
+    mark = Float64(style.event_radius + 1)
+    groups = Dict{Tuple{Float64,Int},Int}()
+    note_rows = Vector{Int}[]
+    for i in 1:n
+        lane_place(i) == 0 && continue
+        kind_index = get_event_kind(events, i)
+        kind = _event_kind_document(chart, kind_index)
+        (kind === nothing || kind.visible) || continue
+        if !_is_note_kind(kind)
+            widen!(step_of_row[i], mark, mark)
+            continue
+        end
+        key = (get_event_ordinal(events.ordinals, i), kind_index)
+        group = get(groups, key, 0)
+        if group == 0
+            push!(note_rows, Int[i])
+            groups[key] = length(note_rows)
+        else
+            push!(note_rows[group], i)
+        end
+    end
+    padding = Float64(t.note_padding)
+    notes = Any[]
+    for rows in note_rows
+        first = rows[1]
+        places = Int[lane_place(i) for i in rows]
+        block = _measure_label_lines(measure, something(get_event_label(events, first), ""), label_font)
+        flow_size, cross_size = _get_flow_cross_size(vertical, block.width + 2padding, block.height + 2padding)
+        widen!(step_of_row[first], flow_size / 2, flow_size / 2)
+        push!(notes, (; first, rows, lanes = (minimum(places), maximum(places)), block, flow_size, cross_size))
+    end
+
+    # The arrows and their labels. A sloped arrow has its label between its steps.
+    # A loop goes on after the place of its step by its length, with its label
+    # beside it; across the time it reaches past its lane by `reach`.
+    arrows = chart.arrows
+    head = Float64(style.arrowhead_size) / 2
+    loops = Any[]
+    for k in 1:get_arrow_count(arrows)
+        kind = _arrow_kind_document(chart, get_arrow_kind(arrows, k))
+        (kind === nothing || kind.visible) || continue
+        source, target = Int(arrows.sources[k]), Int(arrows.targets[k])
+        (1 <= source <= n && 1 <= target <= n) || continue
+        source_lane = get_arrow_source_axis(arrows, events, k)
+        target_lane = get_arrow_target_axis(arrows, events, k)
+        (haskey(place_of, source_lane) && haskey(place_of, target_lane)) || continue
+        label = style.arrow_labels ? get_arrow_label(arrows, k) : nothing
+        block = label === nothing || isempty(label) ? nothing : _measure_label_lines(measure, label, label_font)
+        label_before, label_after = block === nothing ? (0.0, 0.0) :
+            _get_arrow_label_extents(vertical, block.width, block.height)
+        a, b = minmax(step_of_row[source], step_of_row[target])
+        if _is_loop_arrow(kind, source_lane == target_lane, coordinates[source] == coordinates[target])
+            loop_size = _get_loop_size(style, source, target)
+            label_flow, label_cross = block === nothing ? (0.0, 0.0) :
+                _get_flow_cross_size(vertical, block.width, block.height)
+            widen!(a, max(0.0, label_flow / 2 - loop_size / 2),
+                   max(loop_size + head, loop_size / 2 + label_flow / 2))
+            push!(loops, (; row = source, lane = place_of[source_lane],
+                            reach = loop_size + (block === nothing ? 0.0 : t.label_gap + label_cross)))
+        elseif a == b
+            widen!(a, max(head, label_before), max(head, label_after))
+        else
+            half = (label_before + label_after) / 2
+            widen!(a, 0.0, max(head, half))
+            widen!(b, max(head, half), 0.0)
+        end
+    end
+
+    frames = _measure_frames(chart, lane_place, step_of_row, notes, loops, measure, label_font, t,
+                             vertical, before, after)
+    (; step_of_row, steps, before, after, notes, loops, frames)
+end
+
+# The frames of `chart` that hold rows of the trace on its lanes, each with the
+# places of its outer lanes, its depth among the frames around it, the frames
+# inside it, its tab and its header, its sections, its notes and its loops, and how far its top
+# line stands before the place of its first step and its bottom line after the
+# place of its last step. Before the content of the step where it starts, a frame
+# stacks its tab and a section its label, the frame inside first; after the content
+# of the step where it ends, a frame stacks its bottom line in the same way. So
+# `before` and `after` grow by what the frames draw.
+function _measure_frames(chart, lane_place, step_of_row, notes, loops, measure, label_font, t,
+                         vertical::Bool, before, after)
+    out = Any[]
+    frames = chart.frames
+    frames isa SequenceChartFrames || return out
+    n = length(step_of_row)
+    padding = Float64(t.note_padding)
+    gap = Float64(t.frame_padding) / 2
+
+    held = Int[]
+    ranges = Tuple{Int,Int}[]
+    lane_spans = Tuple{Int,Int}[]
+    for f in 1:_get_frame_count(frames)
+        first, last = Int(frames.first_events[f]), Int(frames.last_events[f])
+        (1 <= first <= last <= n) || continue
+        a, b = typemax(Int), 0
+        for i in first:last
+            place = lane_place(i)
+            place == 0 && continue
+            a = min(a, place)
+            b = max(b, place)
+        end
+        b == 0 && continue
+        push!(held, f)
+        push!(ranges, (first, last))
+        push!(lane_spans, (a, b))
+    end
+    m = length(held)
+    # Frame `q` holds frame `r` when the rows of `q` hold the rows of `r`; of two
+    # frames over the same rows, the first holds the second.
+    holds(q, r) = q != r && ranges[q][1] <= ranges[r][1] && ranges[r][2] <= ranges[q][2] &&
+                  (ranges[q] != ranges[r] || q < r)
+    depth = Int[count(q -> holds(q, r), 1:m) for r in 1:m]
+    position_of = Dict{Int,Int}(f => q for (q, f) in enumerate(held))
+
+    tabs = Any[]
+    for f in held
+        kind = _get_frame_kind(frames, f)
+        label = _get_frame_label(frames, f)
+        kind_box = compute_line_box(measure, kind, t.frame_font)
+        label_block = isempty(label) ? nothing : _measure_label_lines(measure, label, label_font)
+        # The cut corner of the tab takes one padding.
+        tab_w = kind_box.width + 3padding
+        tab_h = max(kind_box.height, label_block === nothing ? 0 : label_block.height) + padding
+        header_w = tab_w + (label_block === nothing ? 0.0 : padding + label_block.width + padding)
+        push!(tabs, (; kind, kind_box, label_block, tab_w, tab_h, header_w))
+    end
+    sections = [Any[] for _ in 1:m]
+    for j in 1:_get_section_count(frames)
+        q = get(position_of, Int(frames.section_frames[j]), 0)
+        q == 0 && continue
+        row = Int(frames.section_events[j])
+        (ranges[q][1] <= row <= ranges[q][2]) || continue
+        block = _measure_label_lines(measure, _get_section_label(frames, j), label_font)
+        push!(sections[q], (; index = j, row, block))
+    end
+
+    tops = zeros(m)
+    bottoms = zeros(m)
+    section_tops = [zeros(length(sections[q])) for q in 1:m]
+    items = Tuple{Int,Int,Int,Int}[]
+    for q in 1:m
+        push!(items, (step_of_row[ranges[q][1]], depth[q], q, 0))
+        for (s, section) in enumerate(sections[q])
+            push!(items, (step_of_row[section.row], depth[q], q, s))
+        end
+    end
+    sort!(items; by = item -> (item[1], -item[2], item[3], item[4]))
+    for (k, _, q, s) in items
+        if s == 0
+            before[k] += _get_flow_cross_size(vertical, tabs[q].header_w, tabs[q].tab_h)[1] + gap
+            tops[q] = before[k]
+        else
+            block = sections[q][s].block
+            before[k] += _get_flow_cross_size(vertical, block.width + padding, block.height + 2)[1] + gap
+            section_tops[q][s] = before[k]
+        end
+    end
+    for q in sortperm(depth; rev = true)
+        k = step_of_row[ranges[q][2]]
+        after[k] += gap
+        bottoms[q] = after[k]
+    end
+
+    for q in 1:m
+        first, last = ranges[q]
+        push!(out, (; index = held[q], first, last, lanes = lane_spans[q], depth = depth[q],
+                      inner = Int[r for r in 1:m if holds(q, r)], tabs[q]...,
+                      top = tops[q], bottom = bottoms[q],
+                      sections = [(; section..., top = section_tops[q][s]) for (s, section) in enumerate(sections[q])],
+                      notes = Int[i for (i, note) in enumerate(notes) if first <= note.first <= last],
+                      loops = Int[i for (i, loop) in enumerate(loops) if first <= loop.row <= last]))
+    end
+    out
+end
+
+# The place of each step along the time of a chart that takes the size that it
+# needs, from the start of the body, and the length of the body: a step stands
+# after the one before it by what the two draw between them and the step spacing.
+function _compute_step_places(measured, t)
+    steps = measured.steps
+    m = length(steps)
+    margin = Float64(t.padding)
+    places = zeros(m)
+    for k in 1:m
+        places[k] = k == 1 ? margin + measured.before[1] :
+            places[k-1] + max(measured.after[k-1] + measured.before[k] + t.step_spacing, 1.0)
+    end
+    (; coordinates = steps, places, length = m == 0 ? 2margin : places[m] + measured.after[m] + margin)
+end
+
+# The place of each lane across the time of a chart that takes the size that it
+# needs, in display order from the start of the body, and the length of the body.
+# Two neighbouring lanes stand as far apart as what they draw between them needs:
+# the half of each name, of each mark and of each note over one lane, each loop
+# and its label after its lane, the label of each arrow between them, and the line
+# of each frame that ends at one of them. A
+# label, a note or the header of a frame over several lanes widens the gaps between
+# its outer lanes by the same amount each.
+function _compute_lane_places(p::SequenceChartPlotToGraphicsCanvas, chart, chrome, measured, t)
+    vertical = chrome.vertical
+    style = chart.style
+    order = chrome.order
+    n = length(order)
+    n == 0 && return (; places = Float64[], length = 2.0 * t.lane_offset)
+    place_of = Dict{Int,Int}(identity => position for (position, identity) in enumerate(order))
+    padding = Float64(t.padding)
+    frame_padding = Float64(t.frame_padding)
+    reach = _get_note_reach(t)
+    # How far the parts of each lane reach before it and after it across the time.
+    ahead = Float64[max(style.event_radius + 1.0, _get_flow_cross_size(vertical, box.width, box.height)[2] / 2)
+                    for box in chrome.label_sizes]
+    behind = copy(ahead)
+    reach_both!(j, extent) = (ahead[j] = max(ahead[j], extent); behind[j] = max(behind[j], extent))
+    gaps = fill(Float64(t.lane_spacing), n - 1)
+    spans = Tuple{Int,Int,Float64}[]
+    for note in measured.notes
+        a, b = note.lanes
+        if a == b
+            reach_both!(a, note.cross_size / 2)
+        else
+            reach_both!(a, reach)
+            reach_both!(b, reach)
+            push!(spans, (a, b, note.cross_size - 2reach))
+        end
+    end
+    for loop in measured.loops
+        behind[loop.lane] = max(behind[loop.lane], loop.reach)
+    end
+    arrows = chart.arrows
+    events = chart.events
+    rows = length(measured.step_of_row)
+    for k in 1:(style.arrow_labels ? get_arrow_count(arrows) : 0)
+        label = get_arrow_label(arrows, k)
+        (label === nothing || isempty(label)) && continue
+        kind = _arrow_kind_document(chart, get_arrow_kind(arrows, k))
+        (kind === nothing || kind.visible) || continue
+        a = get(place_of, get_arrow_source_axis(arrows, events, k), 0)
+        b = get(place_of, get_arrow_target_axis(arrows, events, k), 0)
+        (a == 0 || b == 0) && continue
+        source, target = Int(arrows.sources[k]), Int(arrows.targets[k])
+        (1 <= source <= rows && 1 <= target <= rows) || continue
+        # The label of a loop is in `measured.loops`.
+        _is_loop_arrow(kind, a == b, measured.step_of_row[source] == measured.step_of_row[target]) && continue
+        block = _measure_label_lines(p.measure, label, chrome.label_font)
+        _, _, cross_before, cross_after = _get_arrow_label_extents(vertical, block.width, block.height)
+        a, b = minmax(a, b)
+        if a == b
+            reach_both!(a, max(cross_before, cross_after))
+        else
+            push!(spans, (a, b, cross_before + cross_after + 2padding))
+        end
+    end
+    left_lines = zeros(Int, n)
+    right_lines = zeros(Int, n)
+    for frame in measured.frames
+        a, b = frame.lanes
+        left_lines[a] += 1
+        right_lines[b] += 1
+        push!(spans, (a, b, frame.header_w))
+        for section in frame.sections
+            push!(spans, (a, b, section.block.width + 2 * t.note_padding))
+        end
+    end
+    side_before(j) = ahead[j] + frame_padding * left_lines[j]
+    side_after(j) = behind[j] + frame_padding * right_lines[j]
+    for j in 1:n-1
+        gaps[j] = max(gaps[j], side_after(j) + side_before(j + 1) + padding)
+    end
+    sort!(spans; by = span -> span[2] - span[1])
+    for (a, b, need) in spans
+        _widen_gaps!(gaps, a, b, need)
+    end
+    band(j) = _lane_band_height(chart.axes[order[j]], t.band_height)
+    places = zeros(n)
+    places[1] = max(Float64(t.lane_offset), side_before(1) + padding / 2) + band(1)
+    for j in 2:n
+        places[j] = places[j-1] + gaps[j-1] + band(j)
+    end
+    (; places, length = places[n] + max(Float64(t.lane_offset), side_after(n) + padding / 2))
+end
+
+# The size that the chart needs on each axis that the projection leaves free, with
+# the places of its steps and of its lanes, and the size of the projection on each
+# axis that it fixes. The size is of the whole trace, whatever the window.
+function _compute_sequence_chart_natural_size(p::SequenceChartPlotToGraphicsCanvas, plot, timeline, extents, t)
+    (p.width === nothing || p.height === nothing) ||
+        return (; width = p.width, height = p.height, flow = nothing, lanes = nothing)
+    chart = plot.chart
+    trace = timeline[]
+    (chart isa SequenceChart && trace !== nothing) ||
+        return (; width = something(p.width, 160), height = something(p.height, 100), flow = nothing, lanes = nothing)
+    chrome = _measure_sequence_chart_chrome(p, chart, t)
+    vertical = chrome.vertical
+    measured = extents[]
+    flow = (vertical ? p.height : p.width) === nothing ? _compute_step_places(measured, t) : nothing
+    lanes = (vertical ? p.width : p.height) === nothing ? _compute_lane_places(p, chart, chrome, measured, t) : nothing
+    body_w, body_h = vertical ? (lanes, flow) : (flow, lanes)
+    width = p.width !== nothing ? p.width :
+        ceil(Int, max(chrome.left + body_w.length + chrome.right, chrome.title_w + 2 * t.padding))
+    height = p.height !== nothing ? p.height : ceil(Int, chrome.top + body_h.length + chrome.bottom)
+    (; width, height, flow, lanes)
+end
+
+# The span across the time of the box of `note`, from the places of the lanes
+# `lanes`: centred on its lane, or from before its first lane to after its last,
+# and never narrower than its text.
+function _get_note_cross_span(note, lanes, reach)
+    a, b = note.lanes
+    a == b && return (lanes[a] - note.cross_size / 2, lanes[a] + note.cross_size / 2)
+    lo, hi = lanes[a] - reach, lanes[b] + reach
+    extra = max(0.0, note.cross_size - (hi - lo)) / 2
+    (lo - extra, hi + extra)
+end
+
+# The boxes of the notes that the window shows, in flow and cross pixels of the
+# body, each centred on the place of its step. A box less than a pixel along the
+# time after the last box on the same lanes paints no pixel of its own, so it is
+# left out, and the boxes are as many as the pixels of the body at most.
+function _place_notes(measured, coordinates, scale, lanes, flow_lo, flow_hi, reach)
+    out = Any[]
+    measured === nothing && return out
+    last_place = Dict{Tuple{Int,Int},Float64}()
+    for note in measured.notes
+        f = to_pixel(scale, coordinates[note.first])
+        f0, f1 = f - note.flow_size / 2, f + note.flow_size / 2
+        (f1 >= flow_lo && f0 <= flow_hi) || continue
+        f - get(last_place, note.lanes, -Inf) < 1 && continue
+        last_place[note.lanes] = f
+        c0, c1 = _get_note_cross_span(note, lanes, reach)
+        push!(out, (; first = note.first, rows = note.rows, f0, f1, c0, c1, block = note.block))
+    end
+    out
+end
+
+# The boxes of the frames that the window shows, the frame around first, in flow
+# and cross pixels of the body. Across the time a frame reaches past its outer
+# lanes, the boxes of its notes, its loops and the frames inside it by the frame
+# padding, and as far as its header and its sections need.
+function _place_frames(measured, coordinates, scale, lanes, flow_lo, flow_hi, reach, t, mark)
+    out = Any[]
+    measured === nothing && return out
+    frames = measured.frames
+    padding = Float64(t.frame_padding)
+    spans = Vector{Tuple{Float64,Float64}}(undef, length(frames))
+    # A frame holds fewer frames than the frame around it, so it comes first.
+    for q in sortperm([length(frame.inner) for frame in frames])
+        frame = frames[q]
+        a, b = frame.lanes
+        lo, hi = lanes[a] - mark, lanes[b] + mark
+        for i in frame.notes
+            c0, c1 = _get_note_cross_span(measured.notes[i], lanes, reach)
+            lo = min(lo, c0)
+            hi = max(hi, c1)
+        end
+        for i in frame.loops
+            loop = measured.loops[i]
+            hi = max(hi, lanes[loop.lane] + loop.reach)
+        end
+        lo -= padding
+        hi += padding
+        for r in frame.inner
+            lo = min(lo, spans[r][1] - padding)
+            hi = max(hi, spans[r][2] + padding)
+        end
+        widest = maximum((section.block.width + 2 * t.note_padding for section in frame.sections); init = 0.0)
+        spans[q] = (lo, max(hi, lo + frame.header_w, lo + widest))
+    end
+    for q in sortperm([frame.depth for frame in frames])
+        frame = frames[q]
+        f0 = to_pixel(scale, coordinates[frame.first]) - frame.top
+        f1 = to_pixel(scale, coordinates[frame.last]) + frame.bottom
+        (f1 >= flow_lo && f0 <= flow_hi) || continue
+        sections = [(; index = section.index, f = to_pixel(scale, coordinates[section.row]) - section.top,
+                       block = section.block) for section in frame.sections]
+        push!(out, (; index = frame.index, f0, f1, c0 = spans[q][1], c1 = spans[q][2],
+                      tab_w = frame.tab_w, tab_h = frame.tab_h, kind = frame.kind, kind_box = frame.kind_box,
+                      label_block = frame.label_block, sections))
+    end
+    out
+end
 
 # ── Elements ─────────────────────────────────────────────────────────────
 
@@ -478,13 +1018,16 @@ function _lane_label_elements!(out, g, drawn)
 end
 
 # The body: what scrolls and what is clipped. Drawn back to front — the stretches
-# where the clock stands still, the hairlines, the lanes, the bands, the arrows,
-# then the events on top of the arrows that connect them.
+# where the clock stands still, the hairlines, the lanes, the bands, the frames,
+# the notes, the arrows, then the events on top of the arrows that connect them.
+# An arrow draws over a note, so a note never hides the arrow of another step.
 function _body_elements!(out, g, drawn)
     _zero_time_elements!(out, g)
     _hairline_elements!(out, g)
     _lane_elements!(out, g)
     _band_elements!(out, g)
+    _frame_box_elements!(out, g, drawn)
+    _note_elements!(out, g, drawn)
     _arrow_elements!(out, g, drawn)
     _event_elements!(out, g, drawn)
     out
@@ -575,6 +1118,84 @@ function _band_color(band::SequenceChartBandSeries, value::Real, cycle, overlay_
     StyleColor(color.red, color.green, color.blue, overlay_alpha)
 end
 
+# The lines of the label block `block` from its top-left corner `(x, y)` in the
+# canvas, each line centred in the width of the block when `centred`, and each
+# recorded by `record(start)`, with the character where the line starts.
+function _label_line_elements!(out, block, x::Real, y::Real, font, color; centred::Bool, record)
+    top = Float64(y)
+    for (index, line) in enumerate(block.lines)
+        box = block.boxes[index]
+        if !isempty(line)
+            left = centred ? x + (block.width - box.width) / 2 : x
+            push!(out, GraphicsText(line, round(Int, left), round(Int, top) + box.text_y; font, color))
+            record(block.starts[index])
+        end
+        top += block.heights[index]
+    end
+    out
+end
+
+# The outline of the rectangle `(x, y, w, h)` of the canvas.
+_rect_outline(x::Real, y::Real, w::Real, h::Real) =
+    let x0 = round(Int, x), y0 = round(Int, y), x1 = round(Int, x + w), y1 = round(Int, y + h)
+        [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+    end
+
+# A frame: its box, the tab at its top-left corner with its kind, its label after
+# the tab, and a dashed line across the box for each section, with the label of the
+# section under the line. The frame around draws first.
+function _frame_box_elements!(out, g, drawn)
+    frames = g.chart.frames
+    padding = g.note_padding
+    for box in g.frame_boxes
+        x, y, w, h = flow_rect(g.frame, box.f0, box.c0, box.f1 - box.f0, box.c1 - box.c0)
+        x0, y0 = round(Int, x), round(Int, y)
+        tab_w, tab_h = round(Int, box.tab_w), round(Int, box.tab_h)
+        cut = min(padding, tab_h ÷ 2)
+        push!(out, GraphicsPolygon([(x0, y0), (x0 + tab_w, y0), (x0 + tab_w, y0 + tab_h - cut),
+                                    (x0 + tab_w - cut, y0 + tab_h), (x0, y0 + tab_h)]; color = g.frame_tab))
+        push!(out, GraphicsPolyline([(x0 + tab_w, y0), (x0 + tab_w, y0 + tab_h - cut),
+                                     (x0 + tab_w - cut, y0 + tab_h), (x0, y0 + tab_h)];
+                                    color = g.frame_line, width = g.line_width))
+        push!(out, GraphicsPolyline(_rect_outline(x, y, w, h); color = g.frame_line, width = g.line_width))
+        kind_box = box.kind_box
+        push!(out, GraphicsText(box.kind, x0 + padding, round(Int, y0 + (tab_h - kind_box.height) / 2) + kind_box.text_y;
+                                font = g.frame_font, color = g.title_color))
+        _record_sequence_chart_label!(drawn, out, frames, "frames", box.index; column = "kinds")
+        block = box.label_block
+        block === nothing || _label_line_elements!(out, block, x0 + tab_w + padding, y0 + (tab_h - block.height) / 2,
+                                                   g.label_font, g.text_color; centred = false,
+            record = start -> _record_sequence_chart_label!(drawn, out, frames, "frames", box.index; start))
+        for section in box.sections
+            sx0, sy0 = flow_point(g.frame, section.f, box.c0)
+            sx1, sy1 = flow_point(g.frame, section.f, box.c1)
+            push!(out, GraphicsLine(round(Int, sx0), round(Int, sy0), round(Int, sx1), round(Int, sy1);
+                                    color = g.frame_line, width = g.line_width, dash = g.section_dash))
+            lx, ly = flow_point(g.frame, section.f + 2, box.c0 + padding)
+            _label_line_elements!(out, section.block, lx, ly, g.label_font, g.text_color; centred = false,
+                record = start -> _record_sequence_chart_label!(drawn, out, frames, "frames", section.index;
+                                                                column = "section_labels", start))
+        end
+    end
+    out
+end
+
+# A note: its label in a box on its lanes, which the events of its rows draw in
+# place of their marks.
+function _note_elements!(out, g, drawn)
+    events = g.chart.events
+    for note in g.notes
+        x, y, w, h = flow_rect(g.frame, note.f0, note.c0, note.f1 - note.f0, note.c1 - note.c0)
+        push!(out, GraphicsRect(round(Int, x), round(Int, y), round(Int, w), round(Int, h);
+                                color = g.note_fill, border_width = g.border_width, border_color = g.note_border))
+        block = note.block
+        _label_line_elements!(out, block, x + (w - block.width) / 2, y + (h - block.height) / 2,
+                              g.label_font, g.text_color; centred = true,
+            record = start -> _record_sequence_chart_label!(drawn, out, events, "events", note.first; start))
+    end
+    out
+end
+
 # The arrows. A same-lane arrow arcs off its lane, because a straight line along
 # a lane would be invisible inside it; a long one is drawn as two stubs, because
 # at that length the line says nothing its ends do not.
@@ -585,8 +1206,8 @@ function _arrow_elements!(out, g, drawn)
         kind = shape.kind
         color = _kind_color(kind, shape.index, cycle, g.arrow)
         dash = _line_dash(kind === nothing ? :solid : kind.line_style, g)
-        head = kind === nothing ? true : kind.arrowhead
-        if shape.route === :arc
+        head = kind === nothing ? :filled : kind.head
+        if shape.route === :arc || shape.route === :loop
             _arc_elements!(out, g, shape, color, dash, head)
         elseif shape.split === nothing
             x0, y0 = flow_point(g.frame, shape.f0, shape.c0)
@@ -594,7 +1215,8 @@ function _arrow_elements!(out, g, drawn)
             push!(out, GraphicsPolyline([(round(Int, x0), round(Int, y0)),
                                          (round(Int, x1), round(Int, y1))];
                                         color, width=style.arrow_width, dash=dash,
-                                        end_arrow=head, arrow_size=style.arrowhead_size))
+                                        end_arrow=head === :filled, arrow_size=style.arrowhead_size))
+            _head_elements!(out, g, head, x0, y0, x1, y1, color)
         else
             _split_elements!(out, g, shape, color, dash, head)
         end
@@ -605,12 +1227,40 @@ function _arrow_elements!(out, g, drawn)
 end
 
 function _arc_elements!(out, g, shape, color, dash, head)
-    points = get_arc_geometry(shape.f0, shape.f1, shape.c0, shape.height)
     placed = [(round(Int, x), round(Int, y))
-              for (x, y) in (flow_point(g.frame, f, c) for (f, c) in points)]
+              for (x, y) in (flow_point(g.frame, f, c) for (f, c) in _get_curve_points(shape))]
     push!(out, GraphicsSpline(placed; color, kind=:bezier, width=g.style.arrow_width,
-                              dash=dash, end_arrow=head,
+                              dash=dash, end_arrow=head === :filled,
                               arrow_size=g.style.arrowhead_size))
+    _head_elements!(out, g, head, placed[3]..., placed[4]..., color)
+    out
+end
+
+# The head `head` of an arrow whose last stretch runs from `(x0, y0)` to its end
+# `(x1, y1)`: two lines back from the end for `:open`, and an x on the end for
+# `:cross`, as UML draws a lost message. The line draws a `:filled` head itself,
+# and `:none` draws nothing.
+function _head_elements!(out, g, head::Symbol, x0::Real, y0::Real, x1::Real, y1::Real, color)
+    head in (:open, :cross) || return out
+    distance = hypot(x1 - x0, y1 - y0)
+    distance > 0 || return out
+    head_size = Float64(g.style.arrowhead_size)
+    width = g.style.arrow_width
+    if head === :open
+        along_x, along_y = (x1 - x0) / distance, (y1 - y0) / distance
+        base_x, base_y = x1 - along_x * head_size, y1 - along_y * head_size
+        side_x, side_y = -along_y * head_size / 2, along_x * head_size / 2
+        push!(out, GraphicsPolyline([(round(Int, base_x + side_x), round(Int, base_y + side_y)),
+                                     (round(Int, x1), round(Int, y1)),
+                                     (round(Int, base_x - side_x), round(Int, base_y - side_y))];
+                                    color, width))
+    else
+        half = head_size / 2
+        push!(out, GraphicsLine(round(Int, x1 - half), round(Int, y1 - half),
+                                round(Int, x1 + half), round(Int, y1 + half); color, width))
+        push!(out, GraphicsLine(round(Int, x1 - half), round(Int, y1 + half),
+                                round(Int, x1 + half), round(Int, y1 - half); color, width))
+    end
     out
 end
 
@@ -629,7 +1279,8 @@ function _split_elements!(out, g, shape, color, dash, head)
     push!(out, GraphicsPolyline([(round(Int, x2), round(Int, y2)),
                                  (round(Int, x3), round(Int, y3))];
                                 color, width=g.style.arrow_width, dash=g.continuation_dash,
-                                end_arrow=head, arrow_size=g.style.arrowhead_size))
+                                end_arrow=head === :filled, arrow_size=g.style.arrowhead_size))
+    _head_elements!(out, g, head, x2, y2, x3, y3, color)
     out
 end
 
@@ -653,16 +1304,24 @@ function _arrow_label!(out, g, shape, color, drawn)
     (label === nothing || isempty(label)) && return out
     mid_flow = (shape.f0 + shape.f1) / 2
     mid_cross = (shape.c0 + shape.c1) / 2
-    line = compute_line_box(g.measure, label, g.label_font)
-    x, y = flow_point(g.frame, mid_flow, mid_cross)
+    block = _measure_label_lines(g.measure, label, g.label_font)
+    if shape.route === :loop
+        # The label of a loop stands beside it, after the loop across the time.
+        flow_size, cross_size = _get_flow_cross_size(g.vertical, block.width, block.height)
+        x, y, _, _ = flow_rect(g.frame, mid_flow - flow_size / 2, shape.c0 + shape.height + g.label_gap,
+                               flow_size, cross_size)
+    else
+        x, y = flow_point(g.frame, mid_flow, mid_cross)
+        x, y = x - block.width / 2, y - block.height - 3
+    end
     # An arrow can sit against an edge of the window while its label does not
     # fit there; nudging the text back inside keeps it readable rather than
     # letting the viewport cut it in half.
-    x = clamp(x - line.width / 2, 0, max(g.body_w - line.width, 0))
-    y = clamp(y - line.height - 3, 0, max(g.body_h - line.height, 0))
-    push!(out, GraphicsText(label, round(Int, x), round(Int, y) + line.text_y; font = g.label_font, color = g.text_color))
-    _record_sequence_chart_label!(drawn, out, g.chart.arrows, "arrows", shape.index)
-    out
+    x = clamp(x, 0, max(g.body_w - block.width, 0))
+    y = clamp(y, 0, max(g.body_h - block.height, 0))
+    arrows = g.chart.arrows
+    _label_line_elements!(out, block, x, y, g.label_font, g.text_color; centred = true,
+        record = start -> _record_sequence_chart_label!(drawn, out, arrows, "arrows", shape.index; start))
 end
 
 _line_dash(style::Symbol, g) =
@@ -676,6 +1335,7 @@ function _event_elements!(out, g, drawn)
     for i in g.visible_events
         lane = get_event_axis(events, i)
         haskey(g.lane_of, lane) || continue
+        i in g.note_rows && continue
         kind_index = get_event_kind(events, i)
         kind = _event_kind_document(g.chart, kind_index)
         color = _kind_color(kind, max(kind_index, 1), cycle, g.event)
@@ -723,10 +1383,10 @@ end
 # the same way.
 function _overlay_rows(g, plot)
     chart = g.chart
-    chart isa SequenceChart || return (0, 0, 0, 0)
+    chart isa SequenceChart || return (0, 0, 0, 0, 0, 0)
     target = getfield(plot, :mouse_target)[]
-    (_row_of(target, :events), _row_of(target, :arrows),
-     _row_of(plot.selection, :events), _row_of(plot.selection, :arrows))
+    (_row_of(target, :events), _row_of(target, :arrows), _row_of(target, :frames),
+     _row_of(plot.selection, :events), _row_of(plot.selection, :arrows), _row_of(plot.selection, :frames))
 end
 
 function _row_of(reference, table::Symbol)
@@ -734,12 +1394,13 @@ function _row_of(reference, table::Symbol)
     @reference_case reference begin
         ::SequenceChartPlot.chart.events.row(k) => (table === :events ? k : 0)
         ::SequenceChartPlot.chart.arrows.row(k) => (table === :arrows ? k : 0)
+        ::SequenceChartPlot.chart.frames.row(k) => (table === :frames ? k : 0)
         __ => 0
     end
 end
 
 function _overlay_elements!(out, g, plot)
-    lit_event, lit_arrow, selected_event_row, selected_arrow_row =
+    lit_event, lit_arrow, lit_frame, selected_event_row, selected_arrow_row, selected_frame_row =
         _overlay_rows(g, plot)
 
     # A selected occurrence gets a ring around it rather than a different fill:
@@ -753,12 +1414,39 @@ function _overlay_elements!(out, g, plot)
         row == 0 && continue
         _arrow_highlight!(out, g, row, color)
     end
+    for (row, color) in ((selected_frame_row, g.selected), (lit_frame, g.hover))
+        row == 0 && continue
+        _frame_highlight!(out, g, row, color)
+    end
     _cursor_elements!(out, g, plot)
+    out
+end
+
+# A frame that is selected or under the pointer draws its box again, thicker.
+function _frame_highlight!(out, g, row::Integer, color)
+    for box in g.frame_boxes
+        box.index == row || continue
+        x, y, w, h = flow_rect(g.frame, box.f0, box.c0, box.f1 - box.f0, box.c1 - box.c0)
+        push!(out, GraphicsPolyline(_rect_outline(x, y, w, h); color, width = g.selected_width))
+        break
+    end
     out
 end
 
 function _event_ring!(out, g, row::Integer, color)
     (1 <= row <= length(g.coordinates)) || return out
+    # The event of a note draws no mark, so the ring goes around the box.
+    if row in g.note_rows
+        margin = g.ring_margin / 2
+        for note in g.notes
+            row in note.rows || continue
+            x, y, w, h = flow_rect(g.frame, note.f0 - margin, note.c0 - margin,
+                                   note.f1 - note.f0 + 2margin, note.c1 - note.c0 + 2margin)
+            push!(out, GraphicsPolyline(_rect_outline(x, y, w, h); color, width = g.ring_width))
+            break
+        end
+        return out
+    end
     lane = get_event_axis(g.chart.events, row)
     position = get(g.lane_of, lane, nothing)
     position === nothing && return out
@@ -775,10 +1463,9 @@ end
 function _arrow_highlight!(out, g, row::Integer, color)
     for shape in g.shapes
         shape.index == row || continue
-        if shape.route === :arc
-            points = get_arc_geometry(shape.f0, shape.f1, shape.c0, shape.height)
+        if shape.route === :arc || shape.route === :loop
             placed = [(round(Int, x), round(Int, y))
-                      for (x, y) in (flow_point(g.frame, f, c) for (f, c) in points)]
+                      for (x, y) in (flow_point(g.frame, f, c) for (f, c) in _get_curve_points(shape))]
             push!(out, GraphicsSpline(placed; color, kind=:bezier, width=g.selected_width))
         else
             x0, y0 = flow_point(g.frame, shape.f0, shape.c0)
@@ -871,18 +1558,20 @@ function _get_sequence_chart_extent(minimum, maximum, natural)
     lower === nothing ? extent : max(extent, Int(lower))
 end
 
-# The width and the height of the canvas: the extent on each axis, and never less
-# than the chart can draw in. Each reads only the cells of its own axis: a grid
-# finds the widths of its columns before the heights of its rows, so a width that
-# read a height would close a cycle through the rows above. Reading the cells here
-# registers the dependency, so a resize reflows without re-projecting.
-_get_canvas_width(p::SequenceChartPlotToGraphicsCanvas, ctx) =
-    max(ctx === nothing ? p.width :
-        Int(_get_sequence_chart_extent(ctx.minimum_width, ctx.maximum_width, p.width)), 160)
-_get_canvas_height(p::SequenceChartPlotToGraphicsCanvas, ctx) =
-    max(ctx === nothing ? p.height :
-        Int(_get_sequence_chart_extent(ctx.minimum_height, ctx.maximum_height, p.height)), 100)
-_canvas_size(p::SequenceChartPlotToGraphicsCanvas, ctx) = (_get_canvas_width(p, ctx), _get_canvas_height(p, ctx))
+# The width and the height of the canvas: the extent on each axis, from the size
+# `natural`, which is the size of the projection or the size that the chart needs,
+# and never less than the chart can draw in. Each reads only the cells of its own
+# axis: a grid finds the widths of its columns before the heights of its rows, so
+# a width that read a height would close a cycle through the rows above. Reading
+# the cells here registers the dependency, so a resize reflows without
+# re-projecting.
+_get_canvas_width(ctx, natural) =
+    max(ctx === nothing ? natural.width :
+        Int(_get_sequence_chart_extent(ctx.minimum_width, ctx.maximum_width, natural.width)), 160)
+_get_canvas_height(ctx, natural) =
+    max(ctx === nothing ? natural.height :
+        Int(_get_sequence_chart_extent(ctx.minimum_height, ctx.maximum_height, natural.height)), 100)
+_canvas_size(ctx, natural) = (_get_canvas_width(ctx, natural), _get_canvas_height(ctx, natural))
 
 function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
                         plot::SequenceChartPlot, ctx)
@@ -892,12 +1581,16 @@ function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
     t = unwrap_cell(p.style)
 
     # One cumulative pass over the trace, isolated so that looking at the chart
-    # never re-runs it.
+    # never re-runs it. What the steps, the notes and the frames draw, and the size
+    # that the chart needs, are of the whole trace too, so a zoom runs neither.
     timeline = Cell(@computation _timeline(plot.chart))
+    extents = Cell(@computation _compute_sequence_chart_extents(p, plot.chart, timeline[], t))
+    natural = Cell(@computation _compute_sequence_chart_natural_size(p, plot, timeline, extents, t))
 
     geometry = Cell(@computation begin
-        w, h = _canvas_size(p, ctx)
-        _layout(p, plot, timeline[], w, h, t)
+        chart_size = natural[]
+        w, h = _canvas_size(ctx, chart_size)
+        _layout(p, plot, timeline[], chart_size, extents, w, h, t)
     end)
     _bind_scroll_bars!(plot, geometry)
 
@@ -935,7 +1628,7 @@ function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
     # and the reader of such a text read.
     frame = Cell(@computation begin
         g = geometry[]
-        g === nothing && return (elements = _empty_elements(p, plot, ctx, t), drawn = DrawnTextLine[])
+        g === nothing && return (elements = _empty_elements(ctx, natural[], t), drawn = DrawnTextLine[])
         out = Any[]
         drawn = DrawnTextLine[]
         _frame_elements!(out, g, drawn)
@@ -986,10 +1679,11 @@ function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
     elements = CellVector(@computation frame[].elements)
 
     # Width and height are computed rather than fixed so a resize reflows the
-    # same canvas object instead of replacing it.
+    # same canvas object instead of replacing it, and a chart that takes the size
+    # that it needs grows with its trace.
     canvas = GraphicsCanvas(Cell(Int32(0)), Cell(Int32(0)),
-                            Cell(@computation Int32(_get_canvas_width(p, ctx))),
-                            Cell(@computation Int32(_get_canvas_height(p, ctx))),
+                            Cell(@computation Int32(_get_canvas_width(ctx, natural[]))),
+                            Cell(@computation Int32(_get_canvas_height(ctx, natural[]))),
                             Cell(elements), Cell(layout_none), Cell(true),
                             Cell(nothing))
     SequenceChartPlotToGraphicsCanvasIoMap(p, plot, canvas, timeline, geometry, frame, toolbar, right, bottom)
@@ -997,8 +1691,8 @@ end
 
 # A chart-shaped placeholder for an empty or not-yet-typed root, so it still
 # occupies its space and reads as a chart rather than vanishing.
-function _empty_elements(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot, ctx, t)
-    w, h = _canvas_size(p, ctx)
+function _empty_elements(ctx, natural, t)
+    w, h = _canvas_size(ctx, natural)
     Any[GraphicsRect(0, 0, w, h; color = t.background),
         GraphicsRect(t.padding, t.padding, w - 2 * t.padding, h - 2 * t.padding;
                      color = t.body_background, radius = t.radius,
@@ -1072,17 +1766,21 @@ end
 # line is recorded for them.
 
 # Record the text that the pass drew last, `out[end]`, as the line of the part of
-# the chart at the field steps `steps`.
-_record_sequence_chart_text!(drawn, out, steps::ReferenceStep...) =
-    push!(drawn, DrawnTextLine(out[end], extend_reference(EmptyReference(), FieldReferenceStep("chart"), steps...), 0))
+# the chart at the field steps `steps` that starts at the character `start`.
+_record_sequence_chart_text!(drawn, out, steps::ReferenceStep...; start::Integer = 0) =
+    push!(drawn, DrawnTextLine(out[end], extend_reference(EmptyReference(), FieldReferenceStep("chart"), steps...),
+                               Int(start)))
 
-# Record the text that the pass drew last as the label of row `k` of `table`, the
-# arrows or the events of the chart at `field`, while the table holds its labels
-# as a list. A table that a trace reads holds no list to put a caret in.
-function _record_sequence_chart_label!(drawn, out, table, field::String, k::Integer)
-    (table isa Union{SequenceChartArrows, SequenceChartEvents} && table.labels isa AbstractVector) || return drawn
-    _record_sequence_chart_text!(drawn, out, FieldReferenceStep(field), FieldReferenceStep("labels"),
-                                 ElementReferenceStep(k))
+# Record the text that the pass drew last as the line, from the character `start`,
+# of the element `k` of the column `column` of `table`, the arrows, the events or
+# the frames of the chart at `field`, while the table holds the column as a list. A
+# table that a trace reads holds no list to put a caret in.
+function _record_sequence_chart_label!(drawn, out, table, field::String, k::Integer;
+                                       column::String = "labels", start::Integer = 0)
+    (table isa Union{SequenceChartArrows, SequenceChartEvents, SequenceChartFrames} &&
+     getproperty(table, Symbol(column)) isa AbstractVector) || return drawn
+    _record_sequence_chart_text!(drawn, out, FieldReferenceStep(field), FieldReferenceStep(column),
+                                 ElementReferenceStep(k); start)
 end
 
 # The part that a plain click on a text that a field holds selects, from `caret`,
@@ -1097,6 +1795,8 @@ function _find_sequence_chart_text_part(plot, caret)
         annotate_reference_types(chart, ConcreteReference(FieldReferenceStep("title"), EmptyReference()))
     elseif field == FieldReferenceStep("axes")
         get_axis_reference(chart, steps[3].start + 1)
+    elseif field == FieldReferenceStep("frames") && length(steps) >= 4
+        _find_frame_of_text(chart, steps[3], steps[4].start + 1)
     elseif length(steps) >= 4 && steps[3] == FieldReferenceStep("labels")
         field == FieldReferenceStep("arrows") ? get_arrow_reference(chart, steps[4].start + 1) :
         field == FieldReferenceStep("events") ? get_event_reference(chart, steps[4].start + 1) : nothing
@@ -1106,15 +1806,26 @@ function _find_sequence_chart_text_part(plot, caret)
     lift_sequence_chart_reference(plot, inner)
 end
 
-# The event or the arrow drawn at `(x, y)` of the body, as a reference from the
-# plot, or `nothing`.
+# The frame that the element `k` of the column `column` of the frame table names:
+# the kind and the label of frame `k`, and the label of section `k`.
+function _find_frame_of_text(chart, column, k::Integer)
+    frames = chart.frames
+    column == FieldReferenceStep("section_labels") || return get_frame_reference(chart, k)
+    1 <= k <= _get_section_count(frames) || return nothing
+    get_frame_reference(chart, Int(frames.section_frames[k]))
+end
+
+# The event, the arrow or the frame drawn at `(x, y)` of the body, as a reference
+# from the plot, or `nothing`.
 function _find_sequence_chart_part(g, plot, x::Integer, y::Integer)
     chart = plot.chart
     row = find_event_hit(g, plot, x, y)
     row === nothing || return lift_sequence_chart_reference(plot, get_event_reference(chart, row))
     arrow = find_arrow_hit(g, plot, x, y)
-    arrow === nothing ? nothing :
-        lift_sequence_chart_reference(plot, get_arrow_reference(chart, arrow))
+    arrow === nothing || return lift_sequence_chart_reference(plot, get_arrow_reference(chart, arrow))
+    frame = find_frame_hit(g, plot, x, y)
+    frame === nothing ? nothing :
+        lift_sequence_chart_reference(plot, get_frame_reference(chart, frame))
 end
 
 # ── Hit testing ──────────────────────────────────────────────────────────
@@ -1149,6 +1860,7 @@ function find_event_hit(g, plot, x::Real, y::Real)
     best = nothing
     best_distance = Inf
     for i in g.visible_events
+        i in g.note_rows && continue
         lane = get_event_axis(events, i)
         position = get(g.lane_of, lane, nothing)
         position === nothing && continue
@@ -1157,7 +1869,12 @@ function find_event_hit(g, plot, x::Real, y::Real)
         (distance <= tolerance && distance < best_distance) || continue
         best = i; best_distance = distance
     end
-    best
+    best === nothing || return best
+    # A note is the first row of its box; a later note draws on top.
+    for note in Iterators.reverse(g.notes)
+        (note.f0 <= flow <= note.f1 && note.c0 <= cross <= note.c1) && return note.first
+    end
+    nothing
 end
 
 """
@@ -1178,6 +1895,8 @@ function find_arrow_hit(g, plot, x::Real, y::Real)
             # the lane underneath instead.
             hypot((shape.f0 + shape.f1) / 2 - flow,
                   (shape.c0 - shape.height) - cross)
+        elseif shape.route === :loop
+            _get_loop_distance(shape, flow, cross)
         else
             _segment_distance(flow, cross, shape.f0, shape.c0, shape.f1, shape.c1)
         end
@@ -1187,12 +1906,49 @@ function find_arrow_hit(g, plot, x::Real, y::Real)
     best
 end
 
+# How far a point is from a loop, which is close to the half of an ellipse from
+# `f0` to `f1` along the time that reaches `height` past its lane.
+function _get_loop_distance(shape, flow::Real, cross::Real)
+    across = cross - shape.c0
+    across < -5 && return Inf
+    half_length = (shape.f1 - shape.f0) / 2
+    (half_length > 0 && shape.height > 0) || return Inf
+    radius = hypot((flow - (shape.f0 + half_length)) / half_length, max(across, 0.0) / shape.height)
+    abs(radius - 1) * min(half_length, shape.height)
+end
+
 function _segment_distance(px, py, x0, y0, x1, y1)
     dx = x1 - x0; dy = y1 - y0
     length_squared = dx * dx + dy * dy
     length_squared == 0 && return hypot(px - x0, py - y0)
     t = clamp(((px - x0) * dx + (py - y0) * dy) / length_squared, 0.0, 1.0)
     hypot(px - (x0 + t * dx), py - (y0 + t * dy))
+end
+
+"""
+    find_frame_hit(geometry, plot, x, y) -> row | nothing
+
+Which frame has its box, its tab or the line of a section under a canvas point,
+within a few pixels. A point inside a box and off its lines is not on the frame,
+so a click there reaches what the frame holds. A frame inside another is tried
+first, as it draws on top.
+"""
+function find_frame_hit(g, plot, x::Real, y::Real)
+    flow, cross = _local_flow_cross(g, plot, x, y)
+    for box in Iterators.reverse(g.frame_boxes)
+        _is_on_frame(g, box, flow, cross, 3.0) && return box.index
+    end
+    nothing
+end
+
+function _is_on_frame(g, box, flow::Real, cross::Real, tolerance::Real)
+    (box.f0 - tolerance <= flow <= box.f1 + tolerance &&
+     box.c0 - tolerance <= cross <= box.c1 + tolerance) || return false
+    (abs(flow - box.f0) <= tolerance || abs(flow - box.f1) <= tolerance ||
+     abs(cross - box.c0) <= tolerance || abs(cross - box.c1) <= tolerance) && return true
+    tab_flow, tab_cross = _get_flow_cross_size(g.vertical, box.tab_w, box.tab_h)
+    (flow <= box.f0 + tab_flow && cross <= box.c0 + tab_cross) && return true
+    any(section -> abs(flow - section.f) <= tolerance, box.sections)
 end
 
 """
@@ -1374,6 +2130,8 @@ function _read_click(g, plot::SequenceChartPlot, gesture::MouseClick, iomap)
         row === nothing || return _make_selection_operation(plot, get_event_reference(chart, row))
         arrow = find_arrow_hit(g, plot, x, y)
         arrow === nothing || return _make_selection_operation(plot, get_arrow_reference(chart, arrow))
+        frame = find_frame_hit(g, plot, x, y)
+        frame === nothing || return _make_selection_operation(plot, get_frame_reference(chart, frame))
         band = find_band_hit(g, plot, x, y)
         band === nothing || return _make_selection_operation(plot,
                                  get_band_reference(chart; band...))
@@ -1926,7 +2684,8 @@ A sequence chart view: a `SequenceChart` through `SequenceChartToSequenceChartPl
 and `SequenceChartPlotToGraphicsCanvas` to a `GraphicsCanvas`, with the buttons
 that show while the pointer is over the chart and the bars of a zoomed or
 scrolled chart. `theme`, `width` and `height` are those of the renderer of the
-chart; `widget_theme` is that of the buttons and the bars.
+chart, so `width = nothing, height = nothing` gives a chart that takes the size
+that it needs; `widget_theme` is that of the buttons and the bars.
 
 The renderer prints the buttons and the bars through its recursion, and this
 projection gives it a recursion that prints them, so a chart shows them in any
