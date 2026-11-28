@@ -9,11 +9,14 @@
     MermaidFileFormat()
 
 The format of a `.mmd` or `.mermaid` file: its string is the text of one Mermaid
-diagram, and its file is a `MermaidFile`. A new file takes `.mmd`.
+diagram, and its file is a `MermaidFile`. A new file takes `.mmd`. A fence of a
+Markdown page names the format `mermaid` or `mmd`, and a save writes `mermaid`.
 """
 struct MermaidFileFormat <: FileFormat end
 
 get_file_format_extensions(::MermaidFileFormat) = (".mmd", ".mermaid")
+# A fence names the format `mermaid`, as GitHub reads it, or by its extension.
+get_file_format_languages(::MermaidFileFormat) = ("mermaid", "mmd")
 get_file_format_domain(::MermaidFileFormat) = MermaidDocument
 parse_document_string(::MermaidFileFormat, string::AbstractString) = parse_mermaid(string)
 find_natural_file_format(::MermaidDocument) = MermaidFileFormat()

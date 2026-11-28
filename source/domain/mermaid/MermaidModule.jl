@@ -40,8 +40,8 @@ using ..SequenceChartModule
 
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward
-import ..SerializationModule: make_document_seed, get_file_format_extensions, get_file_format_domain,
-                              parse_document_string
+import ..SerializationModule: make_document_seed, get_file_format_extensions, get_file_format_languages,
+                              get_file_format_domain, parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format
 
 export MermaidDocument
