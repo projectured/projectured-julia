@@ -414,6 +414,34 @@ and each later step shows what it changes. Only the fence track edits this plan.
   a long edge straight, an edge leaves a shape at the side that faces the flow (a diamond at its
   corner), and two edges between the same boxes take two lines; a `mermaid` fence draws on a
   rendered page.
+  *The second part is done, 2026-11-28, `aaf90009b` to `f32152475` on `fence-doc`:* all of what
+  remained. Tests on the combined branch: `test_mermaid` 210 pass, `test_graph` 947 and 8 broken
+  (the markers of `main`), `test_markdown` 367, `test_sequencechart` 568, `test_fsm` 273,
+  `test_process` 317, `test_research` 388, `test_markdown_fenced_document` and
+  `test_markdown_json_view` 72; no fail or error; the six guards pass. On the 85 flowcharts, the
+  old layout against `LayeredLayout`: boxes that overlap 0 and 0, labels on a box or a label 0
+  and 0 of 190, edges across a box that is not one of their ends 47 and 4 of 555 (the 4 are in two
+  fences, each copied into two repositories). All 203 fences draw with no fault. Details:
+  - The text of a node, an edge label and a group title breaks its lines at 200 pixels, as
+    Mermaid wraps it. The existing `WordWrapping` stage wraps at its `max_width` with no width
+    offered, so the graph still gives content no room and a diamond follows the wrapped text.
+  - The parser reads the node forms `[]`, `()`, `{}` and a bare name, the forms that the measured
+    fences use; `([])` and `(())` have no mapping. A node belongs to the first subgraph that ends
+    after it names the node, as in Mermaid.
+  - A frame draws its text and the text of each section in brackets, as Mermaid does. A frame
+    that holds no message and no note draws nothing. The chart of a diagram draws no hairlines.
+  - `LayeredLayout` aligns only the chains of dummy vertices, and a chain moves as one to the
+    middle of its two ends; it is not the full method of Brandes and Köpf. An edge leaves its box
+    at a port on the side that faces the flow, at `1/(k+1)` of the side for the `k` ends there, and
+    a diamond at its corner; a stub of `rank_sep/4` stands before each end.
+  - A loop label stands beside its loop, and the loop gets the room of its whole label (D8 said
+    half). A note of a state stands below its state, because the edge runs from the state to the
+    note; it does not stand beside the state as Mermaid draws it, because each vertex takes a rank.
+  - On a rendered page, the document of a fence stands in a `LayoutConstraint` that lets it take
+    its own width, up to the width of the page, so the panel of a sequence chart is as wide as the
+    chart. The path of the drawing of a fenced document is `children[i].child`.
+  - The Mermaid stages give the title of a group the label `MermaidSubgraphToSyntaxLabel`.
+  Not done yet: the check in a real editor window.
 
 **The land.** As `CLAUDE.md` says under "Main is green": the run of all the parts in the
 worktree, with no network, and the fast parts of omnet-julia, whose NED and INI fences become
