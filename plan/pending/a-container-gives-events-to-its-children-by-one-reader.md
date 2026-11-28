@@ -142,7 +142,7 @@ the gestures that start to reach a child.
   shell.
 - [x] **Step 4. The panes with one child** (D8): every kind of event, and their rules.
 - [x] **Step 5. The copies of events** (D6), and the helpers that no reader uses any more.
-- [ ] **Step 6. The guides**: `layout.md` and `widget.md` state the one rule and each rule of a
+- [x] **Step 6. The guides**: `layout.md` and `widget.md` state the one rule and each rule of a
   container. Then the run before the land, the land with the approval of the owner, and the record
   of the compile lists of the packages that the land changes.
 
