@@ -145,6 +145,20 @@ the gestures that start to reach a child.
 - [x] **Step 6. The guides**: `layout.md` and `widget.md` state the one rule and each rule of a
   container. Then the run before the land, the land with the approval of the owner, and the record
   of the compile lists of the packages that the land changes.
+  - [x] The second run before the land, 2026-11-28, on `6ac812d75` over main `435fd3f1e`, with no
+    network: 786 parts, all done; 3,522,160 pass, 0 fail, 0 error, 3823 broken, the count of the
+    record of main. The branch adds and removes no marker. `test_window_frame_guards` went over
+    8 GiB in a worker that had run other parts, ran again in a new worker, and passed at 7.37 GB
+    (main: 7.35 GB).
+  - [x] The fast parts of omnet-julia against the branch, on its main `4ba5785e6`, with no
+    network: 265 parts, all done; 42,898 pass, 0 fail, 0 error, 266 broken. The same check for
+    the stream page on the same commit gave 42,897 pass and 265 broken: one more check passes and
+    one more marked check runs. The run stored its record over the record of that commit, so the
+    part can not be named; no marker of omnet-julia changed.
+  - [x] Main moved by 9 commits after the run, one of them in `WidgetToGraphics.jl` (two icons).
+    After the rebase, the assistant test of that commit and the new parts pass: 5 parts, 943 pass,
+    0 fail, 0 error.
+  - [ ] The land, with the approval of the owner.
 
 ## 6. Not in this plan
 
