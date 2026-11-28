@@ -461,7 +461,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   draws the page, and the fence draws as the sequence diagram. A click read through the scene on
   a drawn arrow gives the selection `….MarkdownRoot.elements[13]::MarkdownFencedDocument.document
   ::MermaidSequenceDiagram.statements[7]::MermaidMessage`; ten statements answer such a click.
-- [ ] **Step 8. The Julia printer prints back the code that it read.** The owner added this step
+- [x] **Step 8. The Julia printer prints back the code that it read.** The owner added this step
   on 2026-11-28. The printer of the Julia domain gets each fault right that the 118 fences of step
   2 show: a relative `using` or `import` keeps its dots, a macro call keeps the parentheses that its
   meaning needs (as the condition of `?:`, as an operand, as an element among commas), and the
@@ -469,6 +469,39 @@ and each later step shows what it changes. Only the fence track edits this plan.
   most files use, as for the other printers. Check: `test_julia()`, with a test for each fault, and
   the measurement of step 2 again: each `julia` fence that becomes a document prints back to the
   same tree.
+  *Done 2026-11-28, `4f3e79461` to `63051e7d4` on `fence-doc`:* the 118 fences held these kinds
+  (a fence can hold several): a relative `using` or `import` loses its dots (31 fences), a line of
+  one statement loses its `;` (20), a macro call among commas takes the elements after it (14), a
+  macro call takes what follows it as an operand, a condition or an object (12), an operator symbol
+  or field prints unquoted (12), an assignment operand loses its parentheses (10), a string does
+  not escape `$` (7), a callee with `::` loses its parentheses (7), `&` prints as a call that
+  Julia reads as another construct (4), a docstring of one line gets a line break (4), `\` prints
+  as a call (1), `<:` in a chain of comparisons gets parentheses (1). The fixes:
+  - `4f3e79461`: the dots, the `;`, the parentheses of an operand, a condition and an object, `$`,
+    the quoted operator symbols, `&`, `|`, `\` and `<<` as operators, the parentheses of a callee
+    and an assignment operand, and the docstring of one line.
+  - `7ae7edc57`: `JuliaMacroLiteral`, a string macro or a command in its literal form, `ref"…"`,
+    `u"Mbps"`, `` `git diff` ``, with its text a bound leaf; it takes nothing after it.
+  - `63051e7d4`: among commas a macro call prints in its call form, `@m(a)`, which ends at its
+    parenthesis. `JuliaToSyntax` composes `JuliaMacroCallToCallFormSyntaxNode` with
+    `NestingProjection` for the children of a call, a broadcast, an index, a tuple and an array, and
+    for the value of a keyword. A macro call before `[` or `(` prints in both forms: `(@m(a))[1]`.
+  - `aeddd8c56`: a `NestingProjection` with no element maps a reference through the projection
+    that made the IoMap of its child. Through its stored recursion, the map was ambiguous with the
+    template mappers when that recursion is a `RecursiveProjection`; the navigation test of a Julia
+    tuple found it.
+
+  `test_julia()` 918 pass and 1 broken (the marker of `main`); the template tests pass. The
+  measurement again: 2360 of the 2361 `julia` documents print back to the same tree (2243 before
+  this step). The one that differs is a string statement that the reparse makes the docstring of
+  the statement after it: a limit in `julia.md`.
+
+  *How the list gets its rule (2026-11-28):* the owner chose a template `collection(:field; as =
+  …)` in the kernel (`bf78da6bc`). In work, the rules of the owner that a printer builds no
+  projection in a print and that only the projection algebra holds a projection showed the way that
+  this repository already has: the composition `NestingProjection(outer, inner)` gives the
+  children of a list their printer from outside. So the Julia printer does not use the option of
+  the kernel, and it has no caller.
 
 **The land.** As `CLAUDE.md` says under "Main is green": the run of all the parts in the
 worktree, with no network, and the fast parts of omnet-julia, whose NED and INI fences become
