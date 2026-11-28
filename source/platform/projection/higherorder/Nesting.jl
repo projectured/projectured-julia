@@ -72,11 +72,12 @@ function read_intent(np::NestingProjection, recursion, change::Intent, iomap::Ne
     end
 end
 
+# With no element, the nesting maps through the projection that made the IoMap of
+# its child: the recursion that printed it can answer the IoMap of another
+# projection, as a `RecursiveProjection` answers the IoMap of its dispatched child.
 function map_reference_forward(np::NestingProjection, iomap::NestingIoMap, reference)
     if !isempty(np.elements)
         map_reference_forward(np.elements[1], iomap.child_iomap, reference)
-    elseif np.recursion !== nothing
-        map_reference_forward(np.recursion, iomap.child_iomap, reference)
     else
         map_reference_forward(iomap.child_iomap.projection, iomap.child_iomap, reference)
     end
@@ -85,8 +86,6 @@ end
 function map_reference_backward(np::NestingProjection, iomap::NestingIoMap, reference)
     if !isempty(np.elements)
         map_reference_backward(np.elements[1], iomap.child_iomap, reference)
-    elseif np.recursion !== nothing
-        map_reference_backward(np.recursion, iomap.child_iomap, reference)
     else
         map_reference_backward(iomap.child_iomap.projection, iomap.child_iomap, reference)
     end
