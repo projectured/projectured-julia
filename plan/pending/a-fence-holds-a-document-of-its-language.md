@@ -51,6 +51,12 @@ fence on a rendered page, which draws as text, and asked how to make it a real d
   of an existing text field, and what an existing operation needs to stay correct. They take no new
   structural edit (an insert, a delete or a move of a statement, a frame, a note or a group) and no
   new gesture or key for one.
+- **The Julia printer, in work:** step 2 found that 118 of the 2361 `julia` fences that become
+  documents print back to other code, because the printer of the Julia domain changes it: for
+  example `using ..X` prints `using ....X`, and `y = @isdefined(x) ? 1 : 2` prints
+  `y = @isdefined x ? 1 : 2`. The same faults change a `.jl` file that the editor saves on `main`.
+  Asked whether this plan gets a step that fixes them, the owner answered "Yes one more step for
+  Julia fixes" (step 8).
 
 **2026-11-03**, recorded in [a-markdown-page-prints-back-its-text.md](a-markdown-page-prints-back-its-text.md):
 a save is the print of the tree. The tree keeps no original text and no layout. A body that the
@@ -447,6 +453,14 @@ and each later step shows what it changes. Only the fence track edits this plan.
   draws the page, and the fence draws as the sequence diagram. A click read through the scene on
   a drawn arrow gives the selection `….MarkdownRoot.elements[13]::MarkdownFencedDocument.document
   ::MermaidSequenceDiagram.statements[7]::MermaidMessage`; ten statements answer such a click.
+- [ ] **Step 8. The Julia printer prints back the code that it read.** The owner added this step
+  on 2026-11-28. The printer of the Julia domain gets each fault right that the 118 fences of step
+  2 show: a relative `using` or `import` keeps its dots, a macro call keeps the parentheses that its
+  meaning needs (as the condition of `?:`, as an operand, as an element among commas), and the
+  other faults that the failures of the measurement name. The form of a print follows the form that
+  most files use, as for the other printers. Check: `test_julia()`, with a test for each fault, and
+  the measurement of step 2 again: each `julia` fence that becomes a document prints back to the
+  same tree.
 
 **The land.** As `CLAUDE.md` says under "Main is green": the run of all the parts in the
 worktree, with no network, and the fast parts of omnet-julia, whose NED and INI fences become
