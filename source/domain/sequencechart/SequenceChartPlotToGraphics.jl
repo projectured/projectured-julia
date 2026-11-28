@@ -295,6 +295,7 @@ function _layout(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot,
        selected = t.selected, hover = t.hover, band_fill = t.band_fill,
        note_fill = t.note_fill, note_border = t.note_border,
        frame_line = t.frame_line, frame_tab = t.frame_tab, frame_font = t.frame_font,
+       label_fill = t.label_fill, label_padding = t.label_padding,
        padding = t.padding, gutter_padding = t.gutter_padding,
        label_gap = t.label_gap, band_height = t.band_height,
        note_padding = t.note_padding,
@@ -1021,17 +1022,30 @@ end
 # where the clock stands still, the hairlines, the lanes, the bands, the frames,
 # the notes, the arrows, then the events on top of the arrows that connect them.
 # An arrow draws over a note, so a note never hides the arrow of another step.
+#
+# The rectangles behind the labels go right after the lanes and the bands, so no
+# lane crosses a label, and before the first text, where the band of a selected
+# label goes, so the band shows over the rectangle.
 function _body_elements!(out, g, drawn)
     _zero_time_elements!(out, g)
     _hairline_elements!(out, g)
     _lane_elements!(out, g)
     _band_elements!(out, g)
-    _frame_box_elements!(out, g, drawn)
+    at = length(out)
+    fills = Any[]
+    _frame_box_elements!(out, g, drawn, fills)
     _note_elements!(out, g, drawn)
-    _arrow_elements!(out, g, drawn)
+    _arrow_elements!(out, g, drawn, fills)
     _event_elements!(out, g, drawn)
+    splice!(out, (at + 1):at, fills)
     out
 end
+
+# The rectangle behind the label block `block` whose top-left corner is `(x, y)`.
+_label_fill(g, block, x::Real, y::Real) =
+    GraphicsRect(round(Int, x - g.label_padding), round(Int, y - g.label_padding),
+                 round(Int, block.width + 2 * g.label_padding), round(Int, block.height + 2 * g.label_padding);
+                 color = g.label_fill)
 
 # Where the clock stands still. Under any mapping but :time these stretches have
 # width, and width normally reads as duration — so without marking them the
@@ -1144,7 +1158,7 @@ _rect_outline(x::Real, y::Real, w::Real, h::Real) =
 # A frame: its box, the tab at its top-left corner with its kind, its label after
 # the tab, and a dashed line across the box for each section, with the label of the
 # section under the line. The frame around draws first.
-function _frame_box_elements!(out, g, drawn)
+function _frame_box_elements!(out, g, drawn, fills)
     frames = g.chart.frames
     padding = g.note_padding
     for box in g.frame_boxes
@@ -1163,15 +1177,19 @@ function _frame_box_elements!(out, g, drawn)
                                 font = g.frame_font, color = g.title_color))
         _record_sequence_chart_label!(drawn, out, frames, "frames", box.index; column = "kinds")
         block = box.label_block
-        block === nothing || _label_line_elements!(out, block, x0 + tab_w + padding, y0 + (tab_h - block.height) / 2,
-                                                   g.label_font, g.text_color; centred = false,
-            record = start -> _record_sequence_chart_label!(drawn, out, frames, "frames", box.index; start))
+        if block !== nothing
+            label_x, label_y = x0 + tab_w + padding, y0 + (tab_h - block.height) / 2
+            push!(fills, _label_fill(g, block, label_x, label_y))
+            _label_line_elements!(out, block, label_x, label_y, g.label_font, g.text_color; centred = false,
+                record = start -> _record_sequence_chart_label!(drawn, out, frames, "frames", box.index; start))
+        end
         for section in box.sections
             sx0, sy0 = flow_point(g.frame, section.f, box.c0)
             sx1, sy1 = flow_point(g.frame, section.f, box.c1)
             push!(out, GraphicsLine(round(Int, sx0), round(Int, sy0), round(Int, sx1), round(Int, sy1);
                                     color = g.frame_line, width = g.line_width, dash = g.section_dash))
             lx, ly = flow_point(g.frame, section.f + 2, box.c0 + padding)
+            section.block.width > 0 && push!(fills, _label_fill(g, section.block, lx, ly))
             _label_line_elements!(out, section.block, lx, ly, g.label_font, g.text_color; centred = false,
                 record = start -> _record_sequence_chart_label!(drawn, out, frames, "frames", section.index;
                                                                 column = "section_labels", start))
@@ -1199,7 +1217,7 @@ end
 # The arrows. A same-lane arrow arcs off its lane, because a straight line along
 # a lane would be invisible inside it; a long one is drawn as two stubs, because
 # at that length the line says nothing its ends do not.
-function _arrow_elements!(out, g, drawn)
+function _arrow_elements!(out, g, drawn, fills)
     style = g.style
     cycle = _or(style.color_cycle, g.series_colors)
     for shape in g.shapes
@@ -1221,7 +1239,7 @@ function _arrow_elements!(out, g, drawn)
             _split_elements!(out, g, shape, color, dash, head)
         end
         (kind !== nothing && kind.elided) && _elided_marker!(out, g, shape, color)
-        _arrow_label!(out, g, shape, color, drawn)
+        _arrow_label!(out, g, shape, color, drawn, fills)
     end
     out
 end
@@ -1298,7 +1316,7 @@ function _elided_marker!(out, g, shape, color)
     out
 end
 
-function _arrow_label!(out, g, shape, color, drawn)
+function _arrow_label!(out, g, shape, color, drawn, fills)
     g.style.arrow_labels || return out
     label = get_arrow_label(g.chart.arrows, shape.index)
     (label === nothing || isempty(label)) && return out
@@ -1319,6 +1337,7 @@ function _arrow_label!(out, g, shape, color, drawn)
     # letting the viewport cut it in half.
     x = clamp(x, 0, max(g.body_w - block.width, 0))
     y = clamp(y, 0, max(g.body_h - block.height, 0))
+    push!(fills, _label_fill(g, block, x, y))
     arrows = g.chart.arrows
     _label_line_elements!(out, block, x, y, g.label_font, g.text_color; centred = true,
         record = start -> _record_sequence_chart_label!(drawn, out, arrows, "arrows", shape.index; start))
@@ -1599,7 +1618,7 @@ function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
     # `make_sequence_chart_projection` gives a printer of each. Each wish is a cell
     # of its own, so a move between the parts of the chart does not print them
     # again.
-    wants_toolbar = Cell(@computation _is_sequence_chart_toolbar_wanted(plot, geometry[]))
+    wants_toolbar = Cell(@computation _is_sequence_chart_toolbar_wanted(p, plot, geometry[]))
     toolbar = Cell(@computation wants_toolbar[] ?
         print_child(recursion, plot.toolbar,
                     with_free_axis(with_free_axis(make_child_context(ctx, FieldReferenceStep("toolbar")),
@@ -2154,10 +2173,11 @@ _get_right_scroll_bar_field(g) = (g !== nothing && g.vertical) ? "time_scroll_ba
 _get_bottom_scroll_bar_field(g) = (g !== nothing && g.vertical) ? "lane_scroll_bar" : "time_scroll_bar"
 
 # Whether the buttons of `plot` show: while the pointer is over the chart and no
-# drag runs.
-_is_sequence_chart_toolbar_wanted(plot::SequenceChartPlot, g) =
-    g !== nothing && plot.toolbar !== nothing && plot.drag_anchor === nothing &&
-    get_mouse_target(plot) !== nothing
+# drag runs, and not on a chart that takes the size that it needs on both axes, as
+# a page shows only the drawing.
+_is_sequence_chart_toolbar_wanted(p::SequenceChartPlotToGraphicsCanvas, plot::SequenceChartPlot, g) =
+    g !== nothing && !(p.width === nothing && p.height === nothing) &&
+    plot.toolbar !== nothing && plot.drag_anchor === nothing && get_mouse_target(plot) !== nothing
 
 # Whether the bar `bar` of a plot is there: while its thumb is less than the whole
 # track.

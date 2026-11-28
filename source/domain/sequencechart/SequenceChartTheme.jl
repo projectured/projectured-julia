@@ -63,6 +63,8 @@ plain values of the default theme.
     frame_line::ThemeColor = ColorRole(:border_strong)
     "The tab of a frame, which holds its kind."
     frame_tab::ThemeColor = ColorRole(:surface_sunken)
+    "The rectangle behind the label of an arrow, a loop, a frame or a section, so a lane does not cross its text: the colour of the body."
+    label_fill::ThemeColor = ColorRole(:surface)
     "The opacity of a state band's generated color, when it names none of its own."
     band_overlay_alpha::Float64 = 0.45
     "The font of the chart's title."
@@ -91,6 +93,8 @@ plain values of the default theme.
     frame_padding::Spacing = Spacing(8)
     "The space between the parts of two steps, when the chart takes the size that it needs."
     step_spacing::Spacing = Spacing(10)
+    "How far the rectangle behind a label reaches past its text on each side."
+    label_padding::Spacing = Spacing(2)
     "How far the ring around a selected or hovered occurrence reaches past its mark."
     ring_margin::Spacing = Spacing(4)
     "The thickness of a state strip."

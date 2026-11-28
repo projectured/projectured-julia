@@ -1170,7 +1170,8 @@ end
 
 The parts of a UML sequence diagram: the heads of the arrows, a note over one lane
 and over two, a frame with two sections that holds a frame, a click on a frame,
-the size that a chart needs, and a message to itself.
+the size that a chart needs, the rectangle behind a label, no buttons on a chart
+at the size that it needs, and a message to itself.
 """
 function test_sequencechart_diagram()
     @testset "sequencechart diagram" begin
@@ -1328,6 +1329,35 @@ function test_sequencechart_diagram()
             @test Int(fixed.output.w) == 600 && Int(fixed.output.h) == 400
         end
 
+        @testset "a label stands on a rectangle of the body, over the lanes" begin
+            chart = _scd_chart()
+            els = _sc_flatten(_scd_iomap(chart).output)
+            fill = get_theme_defaults(SequenceChartTheme).label_fill
+            last_lane = findlast(e -> e isa GraphicsLine && e.dash === nothing && e.x1 == e.x2, els)
+            # The rectangle under a text: after every lane, before the text, and around it.
+            function holds_text(text)
+                at = findfirst(e -> e isa GraphicsText && String(e.text) == text, els)
+                label = els[at]
+                any(enumerate(els)) do (index, e)
+                    last_lane < index < at && e isa GraphicsRect && e.color == fill &&
+                        e.x <= label.x && label.x + length(text) * 8 <= e.x + e.w &&
+                        e.y <= label.y && label.y + 16 <= e.y + e.h
+                end
+            end
+            @test holds_text("request with a long label")
+            @test holds_text("[else]")
+            @test holds_text("[ok]")
+        end
+
+        @testset "a chart at the size that it needs shows no buttons" begin
+            viewports(iomap) = count(e -> e isa GraphicsViewport, collect(_stage2_iomap(iomap).output.elements))
+            chart = _scd_chart()
+            natural, fixed = _scd_iomap(chart), _scd_iomap(chart; width = 600, height = 500)
+            replace_mouse_target!(chart, EmptyReference())
+            @test _stage2_iomap(natural).toolbar === nothing && viewports(natural) == 1
+            @test _stage2_iomap(fixed).toolbar !== nothing && viewports(fixed) == 2
+        end
+
         @testset "a message to itself draws a loop beside its lane" begin
             # Row 1 sends to row 2 on the lane A at one ordinal; then A sends to B.
             loop_chart(orientation) = SequenceChart("", Any[SequenceChartAxis("A"), SequenceChartAxis("B")];
@@ -1355,6 +1385,8 @@ function test_sequencechart_diagram()
             # Its label stands beside the loop, after it across the time.
             label = only(e for e in els if e isa GraphicsText && String(e.text) == "think it over")
             @test label.x >= g.lanes[1] + loop.height + 4 - 1
+            @test any(e -> e isa GraphicsRect && e.color == get_theme_defaults(SequenceChartTheme).label_fill &&
+                           e.x <= label.x && e.y <= label.y && label.y + 16 <= e.y + e.h, els)
             @test label.y < (loop.f0 + loop.f1) / 2 < label.y + 16
             # The step of the loop is as long as the loop, and the lanes stand apart
             # by the loop and its label.
