@@ -149,19 +149,34 @@ Each item here was a proposed decision of the assistant. The owner approved them
      `get_natural_entries`, then the stage for any other type. These are the rows that a tab
      already uses. No reflection row is added, so a type with no row still fails.
   2. A row of the type table can not print the fence, because its body would dispatch back to
-     itself, and the `collection(:elements)` of a template can not wrap one element. So the
-     `:source` printers of `MarkdownRoot` and `MarkdownQuote` are written by hand, as
-     `BookListToSyntaxNode` is, and put the fence around each element that is not a Markdown
-     block or is a `MarkdownRoot`. A code block follows the same rule for the length of its fence.
+     itself, and the `collection(:elements)` of a template can not wrap one element. A page
+     printer written by hand loses what the template reader does: it gives a key to the child that
+     has the focus, and it carries an answer up through the override rules of the parts, which is
+     how Ctrl+click follows a link in the source view. Its entry is private to the kernel. So the
+     fence is a block of the page (the change of D2 below), and the page and the quote stay
+     templates.
   3. A save cuts the page into a copy first (`FileCut.jl`), and the copy keeps a node of another
      domain only where `is_written_inline` of the format says so. Markdown declared none, so the
      save of a page with a `julia` block would refuse to write. Markdown now answers `true` for a
-     node whose natural format exists, and `make_inline_leaf` answers the node, which the printers
-     of fact 2 write. A `.pred` file uses the same seam and writes a text leaf. A held file inside
+     node whose natural format exists, and `make_inline_leaf` answers the node, which the fence
+     block prints. A `.pred` file uses the same seam and writes a text leaf. A held file inside
      such a node is a limit of this design.
+
+  *D2 changed in work (2026-11-28, by the assistant), from fact 2:* the block **holds** the
+  document. `MarkdownFencedDocument(language, document)` stands beside `MarkdownCodeBlock`.
+  `language` keeps the word that the text wrote, so a `yml` fence saves as `yml`; a block that a
+  program makes takes the first name of its format. Its `:source` row is a template: an opening
+  fence, `project(:document)` through the rows of item 1, a closing fence. The fence has more
+  backticks than the longest run in the body: the longest run in the strings that the document
+  holds, and for a Markdown body one more than its longest fence. The rendered page draws the
+  `document` of the block, and both maps of the layout add and drop the one step `.document`, as
+  they do for the embed card. A document of another domain that a page holds outside a fence, as
+  a program can put it there, prints with no fence: a limit. The decision of the owner holds: the
+  body of each fence that a domain claims is a document of that domain. A change of the kernel
+  that would keep the first form of D2 is not needed.
 - **D4. A page in a page.** A `markdown` fence is a page in the page, with no special case: a
   `MarkdownRoot` is not a Markdown block, so D3 writes it as a fence. The rendered page draws it as
-  a page.
+  a page. With the change of D2, the block is `MarkdownFencedDocument("markdown", MarkdownRoot(…))`.
 - **D5. The Mermaid domain.** `ProjecturedMermaid`, with its example and test packages, depends on
   `ProjecturedSequenceChart`, `ProjecturedGraph` and `ProjecturedChart`. `MermaidFileFormat` takes
   `.mmd` and `.mermaid`. `parse_mermaid` reads the first line to find the kind, and reads the
@@ -199,7 +214,11 @@ Each item here was a proposed decision of the assistant. The owner approved them
   measured diagrams that are a message from a participant to itself. Its arrow joins two events on
   one lane and one ordinal, so it has no length. Such an arrow draws as a loop on the right side of
   its lane in the vertical orientation, and below the lane in the horizontal one, with its head and
-  its label beside the loop. Its step is high enough for the loop.
+  its label beside the loop. Its step is high enough for the loop. In work: today such an arrow
+  takes `route = :arc` with no length, and the cover check drops it, so it draws nothing. An arc
+  whose two ends share a place becomes `route = :loop`, as long as an arc is high (about 22
+  pixels), so the cover check keeps it. A lane keeps the room that its loops and their labels need
+  after it, and a frame reaches around the loops in its rows.
 - **D7. The graph.** Six additions, for the needs of §4:
   - `GraphGraph.direction`: `nothing`, the default, or `:tb`, `:bt`, `:lr`, `:rl`, the values that
     `GraphLayout.direction` already uses. The first stage gives it to the engine and writes it into
@@ -253,6 +272,12 @@ Each item here was a proposed decision of the assistant. The owner approved them
     The measured flowcharts hold edge labels in 187 statements, and 40 of the flowcharts run from
     left to right.
   - `LayeredLayout` ignores the extent.
+  - In work: `GraphLayout.constraint_kinds` holds the kinds of the engine that ran, and a press
+    starts a drag only when they hold `:pin`. A layout that no engine placed still drags. The
+    engine answers the box of each label in `positions`, keyed by the edge, and the first stage
+    writes it into `EdgeLayout.label_box`. The ranks double only when the graph has a labelled edge
+    that is not a loop, so a graph with no label keeps its ranks. A loop with a label gets half the
+    size of its label more room.
 - **D9. The drawings.** `MermaidSequenceDiagramToSequenceChart`, `MermaidFlowchartToGraph`,
   `MermaidStateDiagramToGraph` and `MermaidPieChartToChart` each print a document of the target
   domain. Each IO map maps a part back to its statement and forward again, after the model of
