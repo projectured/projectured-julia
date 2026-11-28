@@ -1,13 +1,13 @@
 # Fragment of `GraphModule` — the theme of the graph drawing: the box of a node,
 # the line of an edge, the border of a highlight, the light of the node under the
-# pointer, and the rectangle behind the label of an edge.
+# pointer, the rectangle behind the label of an edge, and the box of a group.
 
 """
     GraphTheme
 
 The colors and the sizes of a graph drawing: the box of a node, the line of an
 edge, the border of a highlighted box, the light of the node under the pointer,
-and the rectangle behind the label of an edge.
+the rectangle behind the label of an edge, and the box of a group.
 
 The theme of `GraphLayoutToGraphicsCanvas`. `@theme` declares it, so
 `ScaledGraphTheme` holds each value times its scale, and `GraphTheme()` is the
@@ -46,4 +46,20 @@ not; with no theme it holds the plain values of the default theme.
     label_fill::ThemeColor = ColorRole(:background)
     "The space between the label of an edge and the edge of its rectangle."
     label_padding::Spacing = Spacing(2)
+    "The fill of a node of the shape `:note`."
+    note_fill::ThemeColor = ColorRole(:warning_tint)
+    "The width of the line of an edge drawn `:thick`."
+    thick_edge_width::LineWidth = LineWidth(4)
+    "The dash of an edge drawn `:dashed`."
+    dashed_edge_dash::Tuple{Int,Int} = (6, 4)
+    "The dash of an edge drawn `:dotted`."
+    dotted_edge_dash::Tuple{Int,Int} = (2, 3)
+    "How far the loop of an edge from a node to itself stands out from the box of the node."
+    loop_size::Spacing = Spacing(24)
+    "The fill of the box of a group, under its nodes and its title."
+    group_fill::ThemeColor = ColorRole(:surface_sunken)
+    "The border of the box of a group."
+    group_border::ThemeColor = ColorRole(:border_strong)
+    "The width of the border of the box of a group."
+    group_border_width::LineWidth = LineWidth(1)
 end

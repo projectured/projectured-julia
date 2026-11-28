@@ -47,6 +47,7 @@ end
 include("../../../test/domain/graph/document/GraphNoteTest.jl")
 include("../../../test/domain/graph/projection/GraphProjectionTest.jl")
 include("../../../test/domain/graph/projection/FruchtermanReingoldLayoutTest.jl")
+include("../../../test/domain/graph/projection/GraphVertexShapeTest.jl")
 include("../../../test/domain/graph/projection/GraphThemeTest.jl")
 include("../../../test/domain/graph/projection/GraphVertexDragTest.jl")
 include("../../../test/domain/graph/projection/GraphLayoutZoomTest.jl")

@@ -1,13 +1,13 @@
 # Fragment of `GraphModule`.
 #
 # Geometry layer for the graph domain: `VertexLayout` places a `GraphVertex`;
-# `EdgeLayout` routes a `GraphEdge`; `GraphLayout` bundles them with
-# direction/spacing knobs. `GraphConstraint` is the policy wrapper (mirrors
-# `LayoutConstraint`).
+# `EdgeLayout` routes a `GraphEdge`; `GroupLayout` places the box of a
+# `GraphGroup`; `GraphLayout` bundles them with direction/spacing knobs.
+# `GraphConstraint` is the policy wrapper (mirrors `LayoutConstraint`).
 """
     GraphLayoutDocument
 
-The abstract supertype of the geometry of a graph. Its main members are `VertexLayout`, `EdgeLayout`, `GraphLayout`, `GraphConstraint`.
+The abstract supertype of the geometry of a graph. Its main members are `VertexLayout`, `EdgeLayout`, `GroupLayout`, `GraphLayout`, `GraphConstraint`.
 
 Use it to recognise the geometry of a graph when you walk a document: a part is one of them when `part isa GraphLayoutDocument`.
 
@@ -50,9 +50,26 @@ Routed waypoints for `edge` (a `GraphEdge`, held by identity). `route` is a
     target_port::Symbol = :auto
 end
 
+# ── GroupLayout ──────────────────────────────────────────────────────────────
+
+"""
+The placed box `(x, y, w, h)` of `group` (a `GraphGroup`, held by identity): the
+box around its vertices and the boxes of its inner groups, with room for its
+title at the top.
+"""
+@document struct GroupLayout <: GraphLayoutDocument
+    group::Document
+    x::Int
+    y::Int
+    w::Int
+    h::Int
+end
+
 """
 The placed layout for a graph: `VertexLayout`/`EdgeLayout` collections + the
-direction/spacing knobs fed to the engine.
+direction/spacing knobs fed to the engine. `direction` is the direction of the
+graph, `:tb` for a graph that names none. `group_layouts` holds a `GroupLayout`
+for each group of the graph, an outer group before the groups inside it.
 
 `highlight_vertex` / `highlight_edge` carry the graph's emphasis through to the
 renderer, by identity (a `GraphVertex` / `GraphEdge` — never a layout, which is
@@ -98,6 +115,7 @@ it. The menu of the graph writes it.
     drag::Any = nothing
     zoom::Any = nothing
     edge_shape::Any = nothing
+    group_layouts::CellVector = CellVector()
 end
 
 # The menu of a graph, on a right click: the shape of its edges. The menu does not

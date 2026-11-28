@@ -17,13 +17,18 @@
 # ```
 #
 # where
-# - `graph`        is a `GraphGraph`,
-# - `sizes`        maps each `GraphVertex` (by `objectid`) to `(w, h)`,
+# - `graph`        is a `GraphGraph`; an engine reads its `direction` and its
+#                  `groups` from it,
+# - `sizes`        maps each `GraphVertex` (by `objectid`) to `(w, h)`, and each
+#                  `GraphGroup` of the graph to the size of its title,
 # - `constraints`  is a vector of `GraphConstraint`,
 # - `extent`       is `(width, height)`, the box the caller wants filled, or
 #                  `nothing` when the caller has no box in mind,
 # - `border`       is the inset kept on every side of that box,
-# - `positions`    maps each `GraphVertex` (by `objectid`) to `(x, y, w, h)`,
+# - `positions`    maps each `GraphVertex` (by `objectid`) to `(x, y, w, h)`, and
+#                  each `GraphGroup` that the engine places to the box of the
+#                  group, its title included; the first stage puts a group that
+#                  the engine does not place around its vertices,
 # - `routes`       maps each `GraphEdge` (by `objectid`) to `Vector{Tuple{Int,Int}}`.
 #
 # `extent` and `border` are one argument pair rather than engine fields, because
@@ -216,6 +221,34 @@ read once, here, and never from a `Dict`.
 layout_vertices(graph::GraphGraph) =
     GraphVertex[graph.vertices[i] for i in 1:length(graph.vertices)
                 if graph.vertices[i] isa GraphVertex]
+
+# The groups of `graph`, an outer group before the groups inside it, each with the
+# steps of its path from the graph and the index of the group that holds it, or 0.
+# A group that holds itself is visited once.
+function _collect_layout_groups(graph::GraphGraph)
+    found = NamedTuple{(:group, :steps, :parent),Tuple{Any,Vector{Any},Int}}[]
+    seen = Base.IdSet{Any}()
+    function visit(groups, steps, parent)
+        for i in 1:length(groups)
+            group = groups[i]
+            (group isa GraphGroup && !(group in seen)) || continue
+            push!(seen, group)
+            path = Any[steps..., FieldReferenceStep("groups"), ElementReferenceStep(i)]
+            push!(found, (group = group, steps = path, parent = parent))
+            visit(group.groups, path, length(found))
+        end
+    end
+    visit(graph.groups, Any[], 0)
+    found
+end
+
+# The box that holds the boxes `a` and `b`, each `(x, y, w, h)`, and `b` when there
+# is no `a`.
+_join_boxes(::Nothing, b) = b
+function _join_boxes(a, b)
+    left, top = min(a[1], b[1]), min(a[2], b[2])
+    (left, top, max(a[1] + a[3], b[1] + b[3]) - left, max(a[2] + a[4], b[2] + b[4]) - top)
+end
 
 """
     get_vertex_sizes(vertices, sizes, constraints) -> (widths, heights)

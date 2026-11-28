@@ -4,10 +4,12 @@
 Graph documents: vertices and edges, the layout that places them, the engines and
 the registry that make a layout, and the projections that draw it.
 
-This file holds the document — vertices with a content `Document` (any domain: a
-table, JSON, another graph) and edges connecting vertices by identity, which is
-pure semantic structure. `GraphLayout.jl` holds positions and routes, and
-`FruchtermanReingoldLayout.jl` holds the force-directed engine of this package.
+`GraphDocument.jl` holds the document — vertices with a content `Document` (any
+domain: a table, JSON, another graph), edges connecting vertices by identity, and
+groups of vertices, which is pure semantic structure. `GraphLayout.jl` holds
+positions, routes and group boxes; `FruchtermanReingoldLayout.jl` holds the
+force-directed engine of this package; `GraphVertexShape.jl` holds the shapes of
+a vertex that the two stages size and draw.
 """
 module GraphModule
 
@@ -45,6 +47,7 @@ include("GraphLayout.jl")
 include("GraphLayoutEngine.jl")
 include("FruchtermanReingoldLayout.jl")
 include("GraphLayoutChoice.jl")
+include("GraphVertexShape.jl")
 include("GraphToGraphLayout.jl")
 include("GraphTheme.jl")
 include("GraphLayoutToGraphics.jl")

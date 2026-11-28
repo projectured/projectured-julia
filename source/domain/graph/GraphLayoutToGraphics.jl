@@ -1,20 +1,24 @@
 # Fragment of `GraphModule`.
 #
-# GraphLayout → Graphics projection. Draws each `VertexLayout` as a node box (a
-# rounded `GraphicsRect` outline at `(x, y, w, h)`) with the vertex's projected
-# content canvas placed inside, and each `EdgeLayout` as a `GraphicsPolyline`
-# connector along its `route` (an end arrowhead when the edge is directed), with the
-# edge's optional `label` recursed to a canvas and centred on the route midpoint.
-# Edges are drawn first, then the labels, each on a rectangle of the color of the
-# page, and nodes on top.
+# GraphLayout → Graphics projection. Draws each `VertexLayout` as the outline of
+# the shape of its vertex around `(x, y, w, h)` (a rounded `GraphicsRect` for the
+# default shape) with the vertex's projected content canvas placed inside, and each
+# `EdgeLayout` as a `GraphicsPolyline` connector along its `route` (an end
+# arrowhead when the edge is directed, a start arrowhead when it has a head at its
+# source, a dash or a width from its line style), with the edge's optional `label`
+# recursed to a canvas and centred on the route midpoint. An edge from a vertex to
+# itself is a loop on one side of the box. Each `GroupLayout` is a box behind
+# everything, with the title of its group recursed to a canvas at its top. Group
+# boxes are drawn first, then the edges, then the labels and the titles, each on a
+# rectangle, and nodes on top.
 #
 # The drawing paints a box larger than the box that the engine places, by the
-# padding. So the drawing, not the engine, cuts each edge at the rim of the box
-# with its padding. A straight edge runs from the centre of its source box,
+# padding. So the drawing, not the engine, cuts each edge at the outline of the
+# shape with its padding. A straight edge runs from the centre of its source box,
 # through the bends of its route, to the centre of its target box, and is cut
 # where it leaves the one and where it enters the other. A curved edge runs
-# between two side ports on those rims. One rule serves a route that ends on the
-# border of a box, a route that ends at its centre, and a dragged box.
+# between two side ports on those outlines. One rule serves a route that ends on
+# the border of a box, a route that ends at its centre, and a dragged box.
 #
 # Selection: a path `vertex_layouts[i].vertex.content.…` routes into the i-th
 # node's content sub-pipeline (tutorial School A — peel the steps this projection
@@ -86,19 +90,19 @@ end
 
 _get_point_between(p, q, t) = (p[1] + t * (q[1] - p[1]), p[2] + t * (q[2] - p[2]))
 
-# The part of the polyline `points` that is outside both rims: it starts where the
-# polyline leaves `source_rim` and ends where it enters `target_rim`. `nothing`
-# when no part is outside both, because the two boxes overlap.
-function _clip_route(points, source_rim, target_rim)
+# The part of the polyline `points` that is outside both outlines: it starts where
+# the polyline leaves `source` and ends where it enters `target`. `nothing` when no
+# part is outside both, because the two boxes overlap.
+function _clip_route(points, source, target)
     n = length(points)
     n < 2 && return nothing
-    first = findfirst(k -> !_is_inside_rim(source_rim, points[k + 1]...), 1:(n - 1))
-    last = findlast(k -> !_is_inside_rim(target_rim, points[k]...), 1:(n - 1))
+    first = findfirst(k -> !_is_inside_outline(source, points[k + 1]...), 1:(n - 1))
+    last = findlast(k -> !_is_inside_outline(target, points[k]...), 1:(n - 1))
     (first === nothing || last === nothing || first > last) && return nothing
     p, q = points[first], points[first + 1]
-    start = _is_inside_rim(source_rim, p...) ? _compute_rim_exit(source_rim, p, q) : 0.0
+    start = _is_inside_outline(source, p...) ? _compute_outline_exit(source, p, q) : 0.0
     r, s = points[last], points[last + 1]
-    finish = _is_inside_rim(target_rim, s...) ? 1.0 - _compute_rim_exit(target_rim, s, r) : 1.0
+    finish = _is_inside_outline(target, s...) ? 1.0 - _compute_outline_exit(target, s, r) : 1.0
     first == last && start >= finish && return nothing
     clipped = Tuple{Float64,Float64}[_get_point_between(p, q, start)]
     append!(clipped, points[(first + 1):last])
@@ -107,11 +111,11 @@ function _clip_route(points, source_rim, target_rim)
 end
 
 # The route of an edge as the drawing draws it: from the centre of `source_box`,
-# through the bends of `route`, to the centre of `target_box`, cut at the two rims.
-# The drawing map `drawing_map` moves each bend. A `straight` edge has no bends, as
-# the edge of a dragged vertex.
-function _make_drawn_route(route, source_box, target_box, source_rim, target_rim, drawing_map;
-                           straight::Bool)
+# through the bends of `route`, to the centre of `target_box`, cut at the two
+# outlines. The drawing map `drawing_map` moves each bend. A `straight` edge has no
+# bends, as the edge of a dragged vertex.
+function _make_drawn_route(route, source_box, target_box, source_outline, target_outline,
+                           drawing_map; straight::Bool)
     points = Tuple{Float64,Float64}[_get_box_centre(source_box)]
     if !straight
         for k in 2:(length(route) - 1)
@@ -119,7 +123,7 @@ function _make_drawn_route(route, source_box, target_box, source_rim, target_rim
         end
     end
     push!(points, _get_box_centre(target_box))
-    _clip_route(points, source_rim, target_rim)
+    _clip_route(points, source_outline, target_outline)
 end
 
 # ── The zoom of the layout ───────────────────────────────────────────────────
@@ -151,11 +155,20 @@ function _get_layout_corner(zoom_map, vertex_layout::VertexLayout, corner)
     round.(Int, (corner .+ half .- zoom_map.shift) ./ zoom_map.scale .- half)
 end
 
-# The top-left corner of the boxes that the zoom map `zoom_map` draws, or
-# `nothing` for a layout with no box.
+# The corner where the zoom map `zoom_map` draws the box of `group_layout`, when the
+# box keeps its size, as the box of a vertex does.
+_get_zoomed_group_corner(zoom_map, group_layout::GroupLayout) =
+    _apply_zoom_map(zoom_map, _get_box_centre((Int(group_layout.x), Int(group_layout.y),
+                                               Int(group_layout.w), Int(group_layout.h)))) .-
+    (Int(group_layout.w) / 2, Int(group_layout.h) / 2)
+
+# The top-left corner of the boxes that the zoom map `zoom_map` draws, the boxes of
+# the groups too, or `nothing` for a layout with no box.
 function _find_zoomed_top_left(layout::GraphLayout, zoom_map)
     corners = [_get_zoomed_corner(zoom_map, vertex_layout)
                for vertex_layout in layout.vertex_layouts if vertex_layout isa VertexLayout]
+    append!(corners, [_get_zoomed_group_corner(zoom_map, group_layout)
+                      for group_layout in layout.group_layouts if group_layout isa GroupLayout])
     isempty(corners) ? nothing : (minimum(first, corners), minimum(last, corners))
 end
 
@@ -274,20 +287,22 @@ end
 
 # The side port of each end of each edge in `routes` that has a box at both ends,
 # by `(edge index, end)`, with the end 1 at the source and 2 at the target: the
-# point on the rim `rim(i)` of its box, and the outward direction of that side.
-# An end takes the side that its route crosses. The ends on one side are sorted by
-# the next point of their routes, from left to right on a top or a bottom side and
-# from top to bottom on a left or a right side, so two ends of one side do not
-# cross near the box. The `k` ends of one side stand at `1/(k+1)`, …, `k/(k+1)` of
-# it, so one end stands at its middle.
-function _compute_side_ports(routes, rim)
+# point on the outline `outline(i)` of its box, and the outward direction of that
+# side of the rectangle of the outline. An end takes the side that its route
+# crosses. The ends on one side are sorted by the next point of their routes, from
+# left to right on a top or a bottom side and from top to bottom on a left or a
+# right side, so two ends of one side do not cross near the box. The `k` ends of
+# one side stand at `1/(k+1)`, …, `k/(k+1)` of it, so one end stands at its middle,
+# and each stands on the outline where a line across the side at that place meets
+# it.
+function _compute_side_ports(routes, outline)
     sides = Dict{Tuple{Int,NTuple{2,Float64}},Vector{Tuple{Float64,Int,Int}}}()
     for (j, drawn_route) in enumerate(routes)
         (drawn_route === nothing || drawn_route.source == 0) && continue
         route = drawn_route.route
         for (index, box, at, next) in ((1, drawn_route.source, route[1], route[2]),
                                        (2, drawn_route.target, route[end], route[end - 1]))
-            normal = _get_rim_normal(rim(box), at)
+            normal = _get_rim_normal(_get_outline_rim(outline(box)), at)
             order = normal[1] == 0 ? Float64(next[1]) : Float64(next[2])
             push!(get!(Vector{Tuple{Float64,Int,Int}}, sides, (box, normal)), (order, j, index))
         end
@@ -295,58 +310,73 @@ function _compute_side_ports(routes, rim)
     ports = Dict{Tuple{Int,Int},Tuple{Tuple{Int,Int},NTuple{2,Float64}}}()
     for ((box, normal), ends) in sides
         sort!(ends)
-        x, y, w, h = rim(box)
+        box_outline = outline(box)
+        x, y, w, h = _get_outline_rim(box_outline)
         k = length(ends)
         for (i, (_, j, index)) in enumerate(ends)
             f = i / (k + 1)
             point = normal == (-1.0, 0.0) ? (x, y + h * f) :
                     normal == (1.0, 0.0)  ? (x + w, y + h * f) :
                     normal == (0.0, -1.0) ? (x + w * f, y) : (x + w * f, y + h)
-            ports[(j, index)] = (round.(Int, point), normal)
+            ports[(j, index)] = (_project_port_onto_outline(box_outline, round.(Int, point), normal),
+                                 normal)
         end
     end
     ports
 end
 
 # The edges as the drawing draws them, by their index in `edge_layouts`: for each
-# edge the points of its element and the polyline that a backend strokes for
-# them, or `nothing` for an edge that the drawing does not draw. A straight edge
-# has the same points in both, and ends where the line between the centres
-# crosses the rims. A curved edge has the points of a chain of Bézier curves,
-# which leaves each box at a right angle to its side, from a side port
-# (`_compute_side_ports`). An edge ends at the rim of the box with its padding,
-# with a highlight or not: a highlight paints the border of the box, inside it.
+# edge the points of its element, the polyline that a backend strokes for them,
+# and the samples of each span of a curve, 0 for a polyline; or `nothing` for an
+# edge that the drawing does not draw. A straight edge has the same points in
+# both, and ends where the line between the centres crosses the outlines. A curved
+# edge has the points of a chain of Bézier curves, which leaves each box at a right
+# angle to its side, from a side port (`_compute_side_ports`). An edge ends at the
+# outline of the box with its padding, with a highlight or not: a highlight paints
+# the border of the box, inside it. An edge from a vertex to itself is a loop, a
+# Bézier curve on the right side of its box, or on the bottom side in a layout
+# whose edges go from the left or from the right (`_compute_loop_points`).
 function _compute_drawn_edges(layout::GraphLayout, boxes, drawing_map, drag, style,
                               edge_shape::Symbol)
     index_of = Dict{UInt,Int}(objectid(getfield(vertex_layout, :vertex)[]) => i
                               for (i, vertex_layout) in enumerate(layout.vertex_layouts)
                               if vertex_layout isa VertexLayout)
-    rim(i) = _get_drawn_rim(boxes[i], style)
+    outline(i) = _get_drawn_outline(_get_vertex_shape(getfield(layout.vertex_layouts[i], :vertex)[]),
+                                    boxes[i], style)
+    loop_side = layout.direction in (:lr, :rl) ? :bottom : :right
     routes = Any[]
-    for edge_layout in layout.edge_layouts
+    loops = Dict{Int,Any}()
+    for (j, edge_layout) in enumerate(layout.edge_layouts)
         edge = edge_layout isa EdgeLayout ? getfield(edge_layout, :edge)[] : nothing
         source = edge isa GraphEdge ? get(index_of, objectid(edge.source), 0) : 0
         target = edge isa GraphEdge ? get(index_of, objectid(edge.target), 0) : 0
         boxed = source != 0 && target != 0
+        if boxed && source == target
+            curve = _compute_loop_points(outline(source), loop_side, style.loop_size)
+            segments = _get_curve_segments(curve)
+            loops[j] = (points = curve, path = tessellate_spline(curve, :bezier, segments), segments)
+            push!(routes, nothing)
+            continue
+        end
         # An edge whose ends have no box is drawn along its route as it is, and
         # takes no side port.
         boxed || (source = target = 0)
         route = !(edge_layout isa EdgeLayout) ? nothing :
                 !boxed ? Tuple{Int,Int}[(Int(point[1]), Int(point[2])) for point in edge_layout.route] :
                 _make_drawn_route(edge_layout.route, boxes[source], boxes[target],
-                                  rim(source), rim(target), drawing_map;
+                                  outline(source), outline(target), drawing_map;
                                   straight = drag !== nothing && drag.index in (source, target))
         push!(routes, route === nothing || length(route) < 2 ? nothing : (route = route, source, target))
     end
     edge_shape === :straight &&
-        return Any[drawn_route === nothing ? nothing :
+        return Any[haskey(loops, j) ? loops[j] : drawn_route === nothing ? nothing :
                    (points = drawn_route.route, path = drawn_route.route, segments = 0)
-                   for drawn_route in routes]
-    ports = _compute_side_ports(routes, rim)
+                   for (j, drawn_route) in enumerate(routes)]
+    ports = _compute_side_ports(routes, outline)
     edges = Any[]
     for (j, drawn_route) in enumerate(routes)
         if drawn_route === nothing
-            push!(edges, nothing)
+            push!(edges, get(loops, j, nothing))
             continue
         end
         route = drawn_route.route
@@ -367,13 +397,26 @@ function _compute_drawn_edges(layout::GraphLayout, boxes, drawing_map, drag, sty
 end
 
 # The element that draws the edge `drawn_edge`: a polyline, or a curve.
-_make_edge_element(edge_shape::Symbol, drawn_edge; color, width, end_arrow, arrow_size) =
-    edge_shape === :straight ?
-        GraphicsPolyline(drawn_edge.points; color, width, end_arrow, arrow_size) :
-        GraphicsSpline(drawn_edge.points; kind = :bezier, color, width, end_arrow, arrow_size,
-                       segments = drawn_edge.segments)
+_make_edge_element(drawn_edge; color, width, dash, start_arrow, end_arrow, arrow_size) =
+    drawn_edge.segments == 0 ?
+        GraphicsPolyline(drawn_edge.points; color, width, dash, start_arrow, end_arrow, arrow_size) :
+        GraphicsSpline(drawn_edge.points; kind = :bezier, color, width, dash, start_arrow,
+                       end_arrow, arrow_size, segments = drawn_edge.segments)
 
 const _EDGE_SHAPES = (:straight, :curved)
+const _EDGE_LINE_STYLES = (:solid, :dashed, :dotted, :thick)
+
+# The width and the dash of the line of `edge`, from its line style, and an
+# `ArgumentError` for a line style that the drawing does not know.
+function _get_edge_stroke(edge, style)
+    line_style = edge isa GraphEdge ? edge.line_style : :solid
+    line_style === :solid && return (width = style.edge_width, dash = nothing)
+    line_style === :dashed && return (width = style.edge_width, dash = style.dashed_edge_dash)
+    line_style === :dotted && return (width = style.edge_width, dash = style.dotted_edge_dash)
+    line_style === :thick && return (width = style.thick_edge_width, dash = nothing)
+    throw(ArgumentError("GraphEdge: the line_style is one of " *
+                        "$(join(repr.(_EDGE_LINE_STYLES), ", ")), got $(repr(line_style))."))
+end
 
 # The shape of the edges: the one that the menu of the graph chose, else the
 # keyword of the drawing.
@@ -408,9 +451,13 @@ end
     output::Any
     child_iomaps::Cell      # vector of (x, y, content_iomap) per vertex layout
     node_elements::Cell     # index into `output.elements` of each vertex's box
-    drawn_boxes::Cell       # (x, y, w, h) of the content of each vertex, as drawn
+    drawn_boxes::Cell       # (x, y, w, h) of the box of each vertex, as drawn
     label_iomaps::Cell      # the IO map of the label of each edge, or nothing
     label_boxes::Cell       # (x, y, w, h) of the label of each edge, as drawn, or nothing
+    content_boxes::Cell     # (x, y, w, h) of the content of each vertex, as drawn, or nothing
+    title_iomaps::Cell      # the IO map of the title of each group, or nothing
+    title_boxes::Cell       # (x, y, w, h) of the title of each group, as drawn, or nothing
+    group_boxes::Cell       # (x, y, w, h) of the box of each group, as drawn, or nothing
 end
 
 function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::GraphLayout, ctx)
@@ -423,7 +470,8 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
             vl = layout.vertex_layouts[i]
             if vl isa VertexLayout
                 v = getfield(vl, :vertex)[]
-                content = v isa GraphVertex ? getfield(v, :content)[] : nothing
+                content = v isa GraphVertex && _shows_vertex_content(_get_vertex_shape(v)) ?
+                          getfield(v, :content)[] : nothing
                 if content !== nothing
                     cim = print_child(recursion, content, _make_graph_part_context(ctx, layout, (@reference_step vertex_layouts), (@reference_step [i]), (@reference_step vertex), (@reference_step content)))
                     push!(entries, (Int(vl.x), Int(vl.y), cim))
@@ -455,6 +503,20 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
         out
     end)
 
+    # Recurse the title of each group into a canvas, which a path, a key and a click
+    # reach as they reach the label of an edge.
+    group_title_iomaps = Cell(@computation begin
+        out = Any[]
+        for k in 1:length(layout.group_layouts)
+            gl = layout.group_layouts[k]
+            group = gl isa GroupLayout ? getfield(gl, :group)[] : nothing
+            title = group isa GraphGroup ? getfield(group, :title)[] : nothing
+            push!(out, title === nothing ? nothing :
+                       print_child(recursion, title, _make_graph_part_context(ctx, layout, (@reference_step group_layouts), (@reference_step [k]), (@reference_step group), (@reference_step title))))
+        end
+        out
+    end)
+
     # The drag that has started, or nothing. A press that has not become a drag
     # keeps this cell at `nothing`, so it draws nothing again.
     started_drag = Cell(@computation _find_started_drag(layout))
@@ -466,8 +528,17 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
     # The map from the layout to the drawing: the zoom and the margin.
     drawing_map = Cell(@computation _compute_drawing_map(layout, style))
 
-    # The box of the content of each vertex, where the drawing draws it.
+    # The box of each vertex, where the drawing draws it.
     drawn_boxes = Cell(@computation _compute_drawn_boxes(layout, drawing_map[], started_drag[]))
+
+    # The content of each vertex in its box: in the middle of a box that the shape
+    # of the vertex made larger.
+    drawn_contents = Cell(@computation _compute_content_boxes(layout, drawn_boxes[], child_iomaps[]))
+
+    # The box of each group, around the boxes of its vertices and its inner groups
+    # where the drawing draws them, and the title of each group at the top of it.
+    drawn_groups = Cell(@computation _compute_drawn_group_boxes(layout, drawn_boxes[], drawing_map[]))
+    drawn_titles = Cell(@computation _compute_title_boxes(drawn_groups[], group_title_iomaps[]))
 
     # Each edge, where the drawing draws it. It reads no highlight and no light, so
     # a move of the light calculates no edge and no label again.
@@ -484,6 +555,15 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
     # second pass that recomputed it would be the same code twice.
     drawn = Cell(@computation begin
         result = Any[]
+        # The boxes of the groups behind everything, an outer group before the
+        # groups inside it.
+        for group_box in drawn_groups[]
+            group_box === nothing && continue
+            x, y, w, h = _get_drawn_rim(group_box, style)
+            push!(result, GraphicsRect(x, y, w, h; color = style.group_fill, radius = style.node_radius,
+                                       border_width = style.group_border_width,
+                                       border_color = style.group_border))
+        end
         # Read the highlights once per repaint. They are compared by identity
         # against the vertex/edge each layout holds.
         highlight_vertex = layout.highlight_vertex
@@ -503,7 +583,6 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
         labels = edge_label_iomaps[]
         label_boxes = drawn_labels[]
         edges = drawn_edges[]
-        edge_shape = _get_edge_shape(p, layout)
         # An edge that is not visible joins its vertices and draws no line and no
         # label.
         is_drawn(e) = !(e isa GraphEdge) || e.visible
@@ -513,20 +592,23 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
             e = getfield(layout.edge_layouts[i], :edge)[]
             is_drawn(e) || continue
             directed = e isa GraphEdge ? e.directed : false
-            push!(result, _make_edge_element(edge_shape, drawn_edge; color = style.edge,
-                width = style.edge_width, end_arrow = directed, arrow_size = style.arrow_size))
+            source_head = e isa GraphEdge ? e.source_head : false
+            stroke = _get_edge_stroke(e, style)
+            push!(result, _make_edge_element(drawn_edge; color = style.edge, width = stroke.width,
+                dash = stroke.dash, start_arrow = source_head, end_arrow = directed,
+                arrow_size = style.arrow_size))
             # An edge of the vertex under the pointer is lit over its own line.
             if lit_vertex !== nothing && e isa GraphEdge && (e.source === lit_vertex || e.target === lit_vertex)
-                push!(result, _make_edge_element(edge_shape, drawn_edge;
-                    color = style.light_edge, width = style.highlight_width,
-                    end_arrow = directed, arrow_size = style.arrow_size))
+                push!(result, _make_edge_element(drawn_edge;
+                    color = style.light_edge, width = style.highlight_width, dash = stroke.dash,
+                    start_arrow = source_head, end_arrow = directed, arrow_size = style.arrow_size))
             end
             # The highlighted edge is re-stroked over its own line, keeping the
-            # arrowhead it already drew.
+            # arrowheads it already drew.
             if highlight_edge !== nothing && e === highlight_edge
-                push!(result, _make_edge_element(edge_shape, drawn_edge;
-                    color = style.highlight, width = style.highlight_width,
-                    end_arrow = directed, arrow_size = style.arrow_size))
+                push!(result, _make_edge_element(drawn_edge;
+                    color = style.highlight, width = style.highlight_width, dash = stroke.dash,
+                    start_arrow = source_head, end_arrow = directed, arrow_size = style.arrow_size))
             end
         end
         # The labels after every line, each centred on the middle of its line and
@@ -543,35 +625,47 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
             push!(result, GraphicsCanvas(CellVector(Cell[Cell(labels[i].output)]);
                                          x = label_box[1], y = label_box[2]))
         end
+        # The title of each group after every line too, on a rectangle of the fill
+        # of the group.
+        titles = group_title_iomaps[]
+        for (k, title_box) in enumerate(drawn_titles[])
+            (title_box === nothing || k > length(titles) || titles[k] === nothing) && continue
+            g = style.label_padding
+            push!(result, GraphicsRect(title_box[1] - g, title_box[2] - g, title_box[3] + 2g,
+                                       title_box[4] + 2g; color = style.group_fill, radius = g))
+            push!(result, GraphicsCanvas(CellVector(Cell[Cell(titles[k].output)]);
+                                         x = title_box[1], y = title_box[2]))
+        end
         # Node boxes + content on top, and the dragged one over every other.
         entries = child_iomaps[]
+        contents = drawn_contents[]
         vertex_count = length(layout.vertex_layouts)
         order = drag === nothing ? (1:vertex_count) :
                 vcat([j for j in 1:vertex_count if j != drag.index], [drag.index])
         for i in order
             vl = layout.vertex_layouts[i]
             vl isa VertexLayout || continue
-            x, y, w, h = boxes[i]
-            pad = style.node_padding
-            bx, by = x - pad, y - pad
-            bw, bh = w + 2*pad, h + 2*pad
             # A highlight paints the border of the box, which a backend draws inside
             # the box, so the box keeps its size and the edges keep their ends. The
             # highlight wins over the light, and the box under the pointer is
             # filled with the light.
             v = getfield(vl, :vertex)[]
+            shape = _get_vertex_shape(v)
             border_color, border_width =
                 highlight_vertex !== nothing && v === highlight_vertex ? (style.highlight, style.highlight_width) :
                 v in joined ? (style.light_edge, style.highlight_width) :
                 (style.node_border, style.node_border_width)
-            push!(result, GraphicsRect(bx, by, bw, bh;
-                color = v === lit_vertex ? style.light : style.node_fill, radius = style.node_radius,
-                border_width, border_color))
-            node_at[i] = length(result)
+            fill = v === lit_vertex ? style.light : shape === :note ? style.note_fill : style.node_fill
+            outline_elements = _make_outline_elements(_get_drawn_outline(shape, boxes[i], style), style;
+                                                      fill, border_color, border_width)
+            node_at[i] = length(result) + 1
+            append!(result, outline_elements)
             entry = i <= length(entries) ? entries[i] : nothing
-            if entry !== nothing && entry[3] !== nothing
+            content_box = i <= length(contents) ? contents[i] : nothing
+            if entry !== nothing && entry[3] !== nothing && content_box !== nothing
                 cim = entry[3]
-                push!(result, GraphicsCanvas(CellVector(Cell[Cell(cim.output)]); x, y))
+                push!(result, GraphicsCanvas(CellVector(Cell[Cell(cim.output)]);
+                                             x = content_box[1], y = content_box[2]))
             end
         end
         (result, node_at)
@@ -605,7 +699,7 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
         # highlight paints inside it. A dragged box is painted where the pointer
         # took it.
         margin = style.node_padding
-        for box in drawn_boxes[]
+        for box in vcat(drawn_boxes[], drawn_groups[])
             box === nothing && continue
             right  = max(right,  box[1] + box[3] + margin)
             bottom = max(bottom, box[2] + box[4] + margin)
@@ -627,7 +721,103 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
                             Cell(@computation Int32(extent[][2])),
                             elements, layout_none, true, Cell(nothing))
     GraphLayoutToGraphicsCanvasIoMap(p, layout, canvas, child_iomaps, node_elements, drawn_boxes,
-                                     edge_label_iomaps, drawn_labels)
+                                     edge_label_iomaps, drawn_labels, drawn_contents,
+                                     group_title_iomaps, drawn_titles, drawn_groups)
+end
+
+# The box of the content of each vertex, by its index in `vertex_layouts`, where the
+# drawing draws it in `boxes`, the boxes of the vertices: in the middle of a box that
+# the shape of the vertex made larger, and the whole box of any other shape. A vertex
+# whose content printed nothing has `nothing`.
+function _compute_content_boxes(layout::GraphLayout, boxes, entries)
+    contents = Union{Nothing,NTuple{4,Int}}[]
+    for (i, box) in enumerate(boxes)
+        entry = i <= length(entries) ? entries[i] : nothing
+        if box === nothing || entry === nothing || entry[3] === nothing
+            push!(contents, nothing)
+            continue
+        end
+        canvas = entry[3].output
+        cw = canvas isa GraphicsCanvas ? Int(canvas.w) : box[3]
+        ch = canvas isa GraphicsCanvas ? Int(canvas.h) : box[4]
+        shape = _get_vertex_shape(getfield(layout.vertex_layouts[i], :vertex)[])
+        dx, dy = _get_content_inset(shape, box[3], box[4], cw, ch)
+        push!(contents, (box[1] + dx, box[2] + dy, box[3] - 2dx, box[4] - 2dy))
+    end
+    contents
+end
+
+# The box of each group of `layout`, by its index in `group_layouts`, where the
+# drawing draws it: the box around the boxes `boxes` of its vertices and the boxes of
+# its inner groups as the drawing draws them, with the margins that its box in the
+# layout keeps around them. So a group holds its vertices at every zoom, and follows
+# the drag of one of them. A group that holds nothing that is drawn keeps its size,
+# as a box of a vertex does.
+function _compute_drawn_group_boxes(layout::GraphLayout, boxes, drawing_map)
+    group_layouts = collect(layout.group_layouts)
+    index_of_vertex = Dict{UInt,Int}(objectid(getfield(vertex_layout, :vertex)[]) => i
+                                     for (i, vertex_layout) in enumerate(layout.vertex_layouts)
+                                     if vertex_layout isa VertexLayout)
+    index_of_group = IdDict{Any,Int}(getfield(group_layout, :group)[] => k
+                                     for (k, group_layout) in enumerate(group_layouts)
+                                     if group_layout isa GroupLayout)
+    drawn = Union{Nothing,NTuple{4,Int}}[nothing for _ in group_layouts]
+    # An inner group comes after the group that holds it, so the loop goes from the end.
+    for k in length(group_layouts):-1:1
+        group_layout = group_layouts[k]
+        group_layout isa GroupLayout || continue
+        group = getfield(group_layout, :group)[]
+        box = (Int(group_layout.x), Int(group_layout.y), Int(group_layout.w), Int(group_layout.h))
+        placed = drawn_hull = nothing
+        if group isa GraphGroup
+            for vertex in group.vertices
+                i = get(index_of_vertex, objectid(vertex), 0)
+                (i == 0 || boxes[i] === nothing) && continue
+                vertex_layout = layout.vertex_layouts[i]
+                placed = _join_boxes(placed, (Int(vertex_layout.x), Int(vertex_layout.y),
+                                              Int(vertex_layout.w), Int(vertex_layout.h)))
+                drawn_hull = _join_boxes(drawn_hull, boxes[i])
+            end
+            for inner in group.groups
+                j = get(index_of_group, inner, 0)
+                (j > k && drawn[j] !== nothing) || continue
+                inner_layout = group_layouts[j]
+                placed = _join_boxes(placed, (Int(inner_layout.x), Int(inner_layout.y),
+                                              Int(inner_layout.w), Int(inner_layout.h)))
+                drawn_hull = _join_boxes(drawn_hull, drawn[j])
+            end
+        end
+        if placed === nothing
+            corner = round.(Int, _get_zoomed_group_corner(drawing_map, group_layout))
+            drawn[k] = (corner[1], corner[2], box[3], box[4])
+            continue
+        end
+        left, top = placed[1] - box[1], placed[2] - box[2]
+        right = box[1] + box[3] - placed[1] - placed[3]
+        bottom = box[2] + box[4] - placed[2] - placed[4]
+        drawn[k] = (drawn_hull[1] - left, drawn_hull[2] - top,
+                    drawn_hull[3] + left + right, drawn_hull[4] + top + bottom)
+    end
+    drawn
+end
+
+# The box of the title of each group, by its index in `group_layouts`: the canvas of
+# the title in the middle of the top of the box of its group, or `nothing` for a
+# group with no title.
+function _compute_title_boxes(group_boxes, titles)
+    boxes = Union{Nothing,NTuple{4,Int}}[]
+    for (k, group_box) in enumerate(group_boxes)
+        title = k <= length(titles) ? titles[k] : nothing
+        if group_box === nothing || title === nothing
+            push!(boxes, nothing)
+            continue
+        end
+        canvas = title.output
+        w = canvas isa GraphicsCanvas ? Int(canvas.w) : 0
+        h = canvas isa GraphicsCanvas ? Int(canvas.h) : 0
+        push!(boxes, (group_box[1] + (group_box[3] - w) ÷ 2, group_box[2], w, h))
+    end
+    boxes
 end
 
 # A GraphicsCanvas is not a selectable container, so we never forward a selection
@@ -656,28 +846,36 @@ function map_reference_forward(p::GraphLayoutToGraphicsCanvas, iomap::GraphLayou
             outer = find_node_reference(iomap.output, unwrap_cell(cim.output); depth = 4)
             outer === nothing ? nothing : concat_references(outer, inner)
         end
-        ::GraphLayout.edge_layouts[i].edge.label.rest... => begin
-            labels = iomap.label_iomaps
-            (i < 1 || i > length(labels) || labels[i] === nothing) && return nothing
-            lim = labels[i]
-            inner = map_reference_forward(lim.projection, lim, rest)
-            inner === nothing && return nothing
-            outer = find_node_reference(iomap.output, unwrap_cell(lim.output); depth = 4)
-            outer === nothing ? nothing : concat_references(outer, inner)
-        end
+        ::GraphLayout.edge_layouts[i].edge.label.rest... =>
+            _map_part_reference_forward(iomap, iomap.label_iomaps, i, rest)
+        ::GraphLayout.group_layouts[k].group.title.rest... =>
+            _map_part_reference_forward(iomap, iomap.title_iomaps, k, rest)
         __ => nothing
     end
 end
 
+# The path `rest` in the part `i` of `parts`, the IO maps of the labels or of the
+# titles, as a path in the drawing.
+function _map_part_reference_forward(iomap::GraphLayoutToGraphicsCanvasIoMap, parts, i, rest)
+    (i < 1 || i > length(parts) || parts[i] === nothing) && return nothing
+    part = parts[i]
+    inner = map_reference_forward(part.projection, part, rest)
+    inner === nothing && return nothing
+    outer = find_node_reference(iomap.output, unwrap_cell(part.output); depth = 4)
+    outer === nothing ? nothing : concat_references(outer, inner)
+end
+
 # A point maps to the vertex whose box holds it, with the hit test of a click, and
 # on into the content of the vertex with the point in the frame of its canvas. A
-# point in the box but on no part of the content is the vertex itself.
+# point in the box but on no part of the content is the vertex itself. A point on
+# no vertex maps into the label of an edge or the title of a group that holds it,
+# and a point on none of them to the innermost group whose box holds it.
 function map_reference_backward(::GraphLayoutToGraphicsCanvas,
                                 iomap::GraphLayoutToGraphicsCanvasIoMap, reference)
     point = find_reference_point(reference)
     point === nothing && return nothing
     hit = _find_vertex_at(iomap, point.x, point.y)
-    hit === nothing && return _map_label_point_backward(iomap, point)
+    hit === nothing && return _map_part_point_backward(iomap, point)
     (i, cim, x, y) = hit
     inner = cim === nothing ? nothing :
             map_reference_backward(cim.projection, cim, PointReferenceStep(x, y))
@@ -700,22 +898,27 @@ function read_intent(p::GraphLayoutToGraphicsCanvas, recursion, change::Intent,
     Intent(change.gesture, _read_graph_payload(iomap, payload), change.description, change.domain)
 end
 
-# The IO maps of the contents of the vertices, which a route reaches.
+# The IO maps of the contents of the vertices, of the labels of the edges and of the
+# titles of the groups, which a route reaches.
 get_child_iomaps(iomap::GraphLayoutToGraphicsCanvasIoMap) =
     Any[Any[entry[3] for entry in iomap.child_iomaps if entry isa Tuple && entry[3] !== nothing]...,
-        Any[label for label in iomap.label_iomaps if label !== nothing]...]
+        Any[label for label in iomap.label_iomaps if label !== nothing]...,
+        Any[title for title in iomap.title_iomaps if title !== nothing]...]
 
 read_child_by_route(::GraphLayoutToGraphicsCanvas, recursion, change::Intent,
                     iomap::GraphLayoutToGraphicsCanvasIoMap, child) =
     read_routed_entry_child(recursion, change, child; entries = _collect_drawn_entries(iomap))
 
 # The content of each vertex at the corner where the drawing draws it, as the
-# entries `(x, y, content_iomap)` of a container.
+# entries `(x, y, content_iomap)` of a container, and the label of each edge and the
+# title of each group at theirs.
 _collect_drawn_entries(iomap::GraphLayoutToGraphicsCanvasIoMap) =
     Any[Any[box === nothing ? entry : (box[1], box[2], entry[3])
-            for (box, entry) in zip(iomap.drawn_boxes, iomap.child_iomaps)]...,
+            for (box, entry) in zip(iomap.content_boxes, iomap.child_iomaps)]...,
         Any[(box[1], box[2], label) for (box, label) in zip(iomap.label_boxes, iomap.label_iomaps)
-            if box !== nothing && label !== nothing]...]
+            if box !== nothing && label !== nothing]...,
+        Any[(box[1], box[2], title) for (box, title) in zip(iomap.title_boxes, iomap.title_iomaps)
+            if box !== nothing && title !== nothing]...]
 
 # Route a left click into the node whose content box contains it. Coordinates are
 # translated into the content canvas's local frame (mirrors TableToGraphics). A
@@ -811,35 +1014,61 @@ function _compute_label_boxes(edges, labels)
     boxes
 end
 
-# The edge whose label holds the point `(px, py)`: its index, the IO map of the
-# label and the point in the frame of the canvas of the label, or `nothing`. The
-# label drawn last is on top, so the search goes from the end.
-function _find_label_at(iomap::GraphLayoutToGraphicsCanvasIoMap, px, py)
-    boxes = iomap.label_boxes
-    labels = iomap.label_iomaps
+# The part of `parts`, the IO maps of the labels or of the titles, whose box in
+# `boxes` holds the point `(px, py)`: its index, its IO map and the point in the
+# frame of its canvas, or `nothing`. The part drawn last is on top, so the search
+# goes from the end.
+function _find_part_at(boxes, parts, px, py)
     for j in length(boxes):-1:1
         box = boxes[j]
-        (box === nothing || j > length(labels) || labels[j] === nothing) && continue
+        (box === nothing || j > length(parts) || parts[j] === nothing) && continue
         x, y, w, h = box
         (x <= px < x + w && y <= py < y + h) || continue
-        label = labels[j]
-        canvas = label.output
+        part = parts[j]
+        canvas = part.output
         ox = canvas isa GraphicsCanvas ? Int(canvas.x) : 0
         oy = canvas isa GraphicsCanvas ? Int(canvas.y) : 0
-        return (j, label, px - x - ox, py - y - oy)
+        return (j, part, px - x - ox, py - y - oy)
     end
     nothing
 end
 
+# The edge whose label holds the point `(px, py)`, as `_find_part_at` answers it.
+_find_label_at(iomap::GraphLayoutToGraphicsCanvasIoMap, px, py) =
+    _find_part_at(iomap.label_boxes, iomap.label_iomaps, px, py)
+
+# The group whose title holds the point `(px, py)`, as `_find_part_at` answers it.
+_find_title_at(iomap::GraphLayoutToGraphicsCanvasIoMap, px, py) =
+    _find_part_at(iomap.title_boxes, iomap.title_iomaps, px, py)
+
 # A point on the label of an edge maps into the label, and a point on the label but
-# on no part of it is the label itself. A point on no label maps to nothing.
-function _map_label_point_backward(iomap::GraphLayoutToGraphicsCanvasIoMap, point)
+# on no part of it is the label itself; the title of a group the same way. A point
+# on neither maps to the innermost group whose box holds it, and a point on no
+# group to nothing.
+function _map_part_point_backward(iomap::GraphLayoutToGraphicsCanvasIoMap, point)
     hit = _find_label_at(iomap, point.x, point.y)
-    hit === nothing && return nothing
-    (j, label, x, y) = hit
-    inner = map_reference_backward(label.projection, label, PointReferenceStep(x, y))
-    inner === nothing && return @reference iomap.input edge_layouts[j].edge.label
-    @reference iomap.input edge_layouts[j].edge.label.^(inner)
+    if hit !== nothing
+        (j, label, x, y) = hit
+        inner = map_reference_backward(label.projection, label, PointReferenceStep(x, y))
+        inner === nothing && return @reference iomap.input edge_layouts[j].edge.label
+        return @reference iomap.input edge_layouts[j].edge.label.^(inner)
+    end
+    hit = _find_title_at(iomap, point.x, point.y)
+    if hit !== nothing
+        (k, title, x, y) = hit
+        inner = map_reference_backward(title.projection, title, PointReferenceStep(x, y))
+        inner === nothing && return @reference iomap.input group_layouts[k].group.title
+        return @reference iomap.input group_layouts[k].group.title.^(inner)
+    end
+    style = unwrap_cell(iomap.projection.style)
+    boxes = iomap.group_boxes
+    for k in length(boxes):-1:1
+        boxes[k] === nothing && continue
+        x, y, w, h = _get_drawn_rim(boxes[k], style)
+        (x <= point.x < x + w && y <= point.y < y + h) &&
+            return @reference iomap.input group_layouts[k].group
+    end
+    nothing
 end
 
 # The vertex whose box holds the point `(px, py)`: its index, the IO map of its
@@ -848,7 +1077,7 @@ end
 function _find_vertex_at(iomap::GraphLayoutToGraphicsCanvasIoMap, px, py)
     layout = iomap.input
     entries = iomap.child_iomaps
-    boxes = iomap.drawn_boxes
+    boxes = iomap.content_boxes
     # The last box drawn is on top, so the search goes from the end.
     for i in length(layout.vertex_layouts):-1:1
         i <= length(boxes) && boxes[i] !== nothing || continue
@@ -888,11 +1117,17 @@ function _read_graph_move(iomap::GraphLayoutToGraphicsCanvasIoMap, event::MouseM
         end
     else
         label = _find_label_at(iomap, event.x, event.y)
+        title = label === nothing ? _find_title_at(iomap, event.x, event.y) : nothing
         if label !== nothing
             (j, lim, lx, ly) = label
             move = MouseMove(lx, ly, event.buttons, event.modifiers; time = event.time)
             answer = shift_operation_position(read_child_move(lim, move), event.x - lx, event.y - ly)
             new_answer = _reroot_label_answer(answer, j, lim.input)
+        elseif title !== nothing
+            (k, tim, tx, ty) = title
+            move = MouseMove(tx, ty, event.buttons, event.modifiers; time = event.time)
+            answer = shift_operation_position(read_child_move(tim, move), event.x - tx, event.y - ty)
+            new_answer = _reroot_title_answer(answer, k, tim.input)
         end
     end
     old = _get_target_vertex(iomap)
@@ -900,7 +1135,8 @@ function _read_graph_move(iomap::GraphLayoutToGraphicsCanvasIoMap, event::MouseM
     entry = iomap.child_iomaps[old]
     (entry === nothing || entry[3] === nothing) && return new_answer
     cim = entry[3]
-    box = iomap.drawn_boxes[old]
+    box = iomap.content_boxes[old]
+    box === nothing && return new_answer
     canvas = cim.output
     dx = box[1] + (canvas isa GraphicsCanvas ? Int(canvas.x) : 0)
     dy = box[2] + (canvas isa GraphicsCanvas ? Int(canvas.y) : 0)
@@ -923,6 +1159,11 @@ _reroot_vertex_answer(answer, i::Int, content) =
 # rules of the content of a vertex.
 _reroot_label_answer(answer, i::Int, label) =
     _reroot_part_answer(answer, (part, path) -> _make_edge_label_reference(i, part, path), label)
+
+# The answer of `title`, the title of group `k`, in the graph's own space, by the
+# rules of the content of a vertex.
+_reroot_title_answer(answer, k::Int, title) =
+    _reroot_part_answer(answer, (part, path) -> _make_group_title_reference(k, part, path), title)
 
 # The answer of `part`, a part of the graph that `place(part, path)` places: a path
 # in `part` becomes a path from the layout.
@@ -969,6 +1210,13 @@ function _make_edge_label_reference(i::Int, label, path)
     is_fully_typed_reference(path) ||
         (path = annotate_reference_types(label, strip_reference_types(path)))
     @reference ::GraphLayout.edge_layouts::CellVector[i]::EdgeLayout.edge::GraphEdge.label.^(path)
+end
+
+# The path `path` in the title of group `k` as a path from the layout.
+function _make_group_title_reference(k::Int, title, path)
+    is_fully_typed_reference(path) ||
+        (path = annotate_reference_types(title, strip_reference_types(path)))
+    @reference ::GraphLayout.group_layouts::CellVector[k]::GroupLayout.group::GraphGroup.title.^(path)
 end
 
 # The vertex `i` that the mouse target of `layout` names, a path that begins
@@ -1160,12 +1408,19 @@ _get_dragged_corner(corner, offset, margin) =
 function _route_click(iomap::GraphLayoutToGraphicsCanvasIoMap, g::MouseClick)
     hit = _find_vertex_at(iomap, g.x, g.y)
     if hit === nothing
-        # A click on the label of an edge goes to the label, in its own frame.
+        # A click on the label of an edge goes to the label, in its own frame, and a
+        # click on the title of a group to the title.
         label = _find_label_at(iomap, g.x, g.y)
-        label === nothing && return nothing
-        (j, lim, lx, ly) = label
-        op = read_intent(lim.projection, nothing, Intent(MouseClick(g.button, lx, ly, g.count, g.modifiers; time = g.time)), lim).operation
-        return op === nothing ? nothing : _reroot_label_answer(op, j, lim.input)
+        if label !== nothing
+            (j, lim, lx, ly) = label
+            op = read_intent(lim.projection, nothing, Intent(MouseClick(g.button, lx, ly, g.count, g.modifiers; time = g.time)), lim).operation
+            return op === nothing ? nothing : _reroot_label_answer(op, j, lim.input)
+        end
+        title = _find_title_at(iomap, g.x, g.y)
+        title === nothing && return nothing
+        (k, tim, tx, ty) = title
+        op = read_intent(tim.projection, nothing, Intent(MouseClick(g.button, tx, ty, g.count, g.modifiers; time = g.time)), tim).operation
+        return op === nothing ? nothing : _reroot_title_answer(op, k, tim.input)
     end
     (i, cim, x, y) = hit
     cim === nothing && return nothing
@@ -1192,9 +1447,9 @@ _get_vertex_content_steps(i::Integer) =
     (FieldReferenceStep("vertex_layouts"), RangeReferenceStep(i - 1, i),
      FieldReferenceStep("vertex"), FieldReferenceStep("content"))
 
-# Dispatch a coordless event to every node's content reader, and then to the reader
-# of each edge label; the part that carries the cursor answers. Mirrors
-# TableToGraphics.
+# Dispatch a coordless event to every node's content reader, then to the reader of
+# each edge label and of each group title; the part that carries the cursor
+# answers. Mirrors TableToGraphics.
 function _forward_to_selected(iomap::GraphLayoutToGraphicsCanvasIoMap, event)
     entries = iomap.child_iomaps
     for i in 1:length(entries)
@@ -1213,6 +1468,15 @@ function _forward_to_selected(iomap::GraphLayoutToGraphicsCanvasIoMap, event)
         op = read_intent(lim.projection, nothing, Intent(event), lim).operation
         op === nothing && continue
         answer = _reroot_label_answer(op, j, lim.input)
+        answer === nothing || return answer
+    end
+    titles = iomap.title_iomaps
+    for k in 1:length(titles)
+        tim = titles[k]
+        tim === nothing && continue
+        op = read_intent(tim.projection, nothing, Intent(event), tim).operation
+        op === nothing && continue
+        answer = _reroot_title_answer(op, k, tim.input)
         answer === nothing || return answer
     end
     nothing

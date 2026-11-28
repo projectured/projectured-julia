@@ -18,6 +18,13 @@ layout_graph(engine, graph, sizes, constraints; extent = nothing, border = 0)
 an `objectid`, which keeps the call free of any reactive cell so
 `GraphGraphToGraphLayout` can memoize it on topology, sizes and constraints.
 
+The size of a vertex is the box that its shape holds its content in, so an
+engine places the whole outline. `sizes` also maps each `GraphGroup` of the graph
+to the size of its title. An engine that places groups answers the box of each
+group in `positions`, its title included; for an engine that does not, the first
+stage puts the box of a group around its vertices. An engine reads
+`graph.direction` and `graph.groups` from the graph that it gets.
+
 The drawing uses only the bends of a route. It starts the line at the centre of
 the box of the source, passes through the bends, ends it at the centre of the
 box of the target, and cuts it at the painted rim of each box. So an engine can

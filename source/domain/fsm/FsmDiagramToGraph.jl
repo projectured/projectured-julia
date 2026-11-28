@@ -113,7 +113,7 @@ function print_document(p::FsmDiagramToGraph, recursion,
     vertex_cells = Cell(@computation begin
         pairs = Pair{FsmState,Any}[]
         for s in _states()
-            push!(pairs, s => GraphVertex(Cell(s), Cell(nothing)))
+            push!(pairs, s => GraphVertex(Cell(s)))
         end
         pairs
     end)
@@ -174,6 +174,7 @@ function print_document(p::FsmDiagramToGraph, recursion,
     end)
 
     graph = GraphGraph(vertices, edges, highlight_vertex, highlight_edge, Cell(GraphConstraint[]),
+        Cell(nothing), CellVector(),
         Cell(@computation let im = iomap_cell[]
             im === nothing ? nothing : map_reference_forward(p, im, diagram.selection)
         end),

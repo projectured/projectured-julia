@@ -5,10 +5,12 @@
 #
 # For each `GraphVertex` the projection recurses its `content` through `recursion`
 # to a `GraphicsCanvas` and reads its `w`/`h` cells — the vertex's intrinsic size
-# (reactive: a size change invalidates the layout). It collects constraints, runs
-# the `GraphLayoutEngine` (memoized on topology + sizes + constraints), and builds a
-# `GraphLayout` whose `VertexLayout`/`EdgeLayout` cells hold the engine's positions
-# and routes.
+# (reactive: a size change invalidates the layout) — and makes it the box that the
+# shape of the vertex holds it in. It measures the title of each group the same
+# way. It collects constraints, runs the `GraphLayoutEngine` (memoized on topology
+# + sizes + constraints), and builds a `GraphLayout` whose
+# `VertexLayout`/`EdgeLayout`/`GroupLayout` cells hold the engine's positions,
+# routes and group boxes.
 #
 # A `VertexLayout.vertex` field carries the **original `GraphVertex`** (by
 # identity), so the downstream `GraphLayoutToGraphicsCanvas` projection recurses the same
@@ -104,6 +106,48 @@ _canvas_wh(im) = begin
     o isa GraphicsCanvas ? (Int(o.w), Int(o.h)) : (60, 30)
 end
 
+# The space that a group keeps around its vertices and its inner groups when the
+# engine places no box for it.
+const _GROUP_MARGIN = 20
+
+# The box of each group of `groups` (`_collect_layout_groups`), by its index: the
+# box that the engine placed for it, or else the box around its vertices and the
+# boxes of its inner groups, `_GROUP_MARGIN` larger on each side, with room for
+# its title, whose size `sizes` holds, at the top. A group with nothing in it is
+# the box of its title.
+function _compute_group_boxes(groups, positions::Dict, sizes::Dict)
+    boxes = Vector{NTuple{4,Int}}(undef, length(groups))
+    index_of = IdDict{Any,Int}(entry.group => k for (k, entry) in enumerate(groups))
+    m = _GROUP_MARGIN
+    # An inner group comes after the group that holds it, so the loop goes from the end.
+    for k in length(groups):-1:1
+        group = groups[k].group
+        placed = get(positions, objectid(group), nothing)
+        if placed !== nothing
+            boxes[k] = placed
+            continue
+        end
+        tw, th = get(sizes, objectid(group), (0, 0))
+        hull = nothing
+        for vertex in group.vertices
+            box = get(positions, objectid(vertex), nothing)
+            box === nothing || (hull = _join_boxes(hull, box))
+        end
+        for inner in group.groups
+            j = get(index_of, inner, 0)
+            j > k && (hull = _join_boxes(hull, boxes[j]))
+        end
+        if hull === nothing
+            boxes[k] = (0, 0, tw + 2m, th + 2m)
+        else
+            x, y, w, h = hull
+            width = max(w, tw) + 2m
+            boxes[k] = (x + w ÷ 2 - width ÷ 2, y - m - th, width, h + 2m + th)
+        end
+    end
+    boxes
+end
+
 function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph, ctx)
     iomap_cell = Cell(nothing)
 
@@ -114,7 +158,8 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         ims = Any[]
         for i in 1:n
             v = graph.vertices[i]
-            content = v isa GraphVertex ? getfield(v, :content)[] : nothing
+            content = v isa GraphVertex && _shows_vertex_content(_get_vertex_shape(v)) ?
+                      getfield(v, :content)[] : nothing
             if content !== nothing
                 push!(ims, print_child(recursion, content, _make_graph_part_context(ctx, graph, (@reference_step vertices), (@reference_step [i]), (@reference_step content))))
             else
@@ -123,6 +168,14 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         end
         ims
     end)
+
+    # Recurse the title of each group, to measure it: the box of a group holds its
+    # title at the top.
+    title_iomaps = Cell(@computation Any[
+        entry.group.title === nothing ? nothing :
+            print_child(recursion, entry.group.title,
+                        _make_graph_part_context(ctx, graph, entry.steps..., FieldReferenceStep("title")))
+        for entry in _collect_layout_groups(graph)])
 
     # The corner of each vertex that the last run of the engine placed by itself.
     # The next run starts each of them there, so a change of a size moves only the
@@ -142,11 +195,19 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         for i in 1:n
             v = graph.vertices[i]
             v isa GraphVertex || continue
-            sizes[objectid(v)] = _canvas_wh(i <= length(ims) ? ims[i] : nothing)
+            sizes[objectid(v)] = _compute_shape_size(_get_vertex_shape(v),
+                                                     _canvas_wh(i <= length(ims) ? ims[i] : nothing)...)
+        end
+        vertex_count = length(sizes)
+        groups = _collect_layout_groups(graph)
+        titles = title_iomaps[]
+        for (k, entry) in enumerate(groups)
+            title = k <= length(titles) ? titles[k] : nothing
+            sizes[objectid(entry.group)] = title === nothing ? (0, 0) : _canvas_wh(title)
         end
         # Which engine really runs is decided inside this cell, because an engine
         # that defers its choice reads the vertex count to make it.
-        engine = resolve_layout_engine(p.engine, length(sizes))
+        engine = resolve_layout_engine(p.engine, vertex_count)
         # The graph's own constraints come last, so a pin that the person dropped
         # wins over a pin of the projection, and both win over the last corners.
         given = vcat(p.constraints === nothing ? GraphConstraint[] : p.constraints(graph),
@@ -156,11 +217,11 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         positions, routes = layout_graph(engine, graph, sizes, constraints;
                                          extent = p.extent, border = p.border)
         last_corners[] = _collect_vertex_corners(graph, positions, placed_by_given)
-        (positions, routes, layout_engine_name(engine))
+        (positions, routes, layout_engine_name(engine), _compute_group_boxes(groups, positions, sizes))
     end)
 
     vertex_layouts = CellVector(@computation begin
-        positions, _, _ = placed[]
+        positions, _, _, _ = placed[]
         n = length(graph.vertices)
         out = Any[]
         for i in 1:n
@@ -173,7 +234,7 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
     end)
 
     edge_layouts = CellVector(@computation begin
-        _, routes, _ = placed[]
+        _, routes, _, _ = placed[]
         n = length(graph.edges)
         out = Any[]
         for i in 1:n
@@ -185,15 +246,22 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         out
     end)
 
+    group_layouts = CellVector(@computation begin
+        boxes = placed[][4]
+        Any[GroupLayout(entry.group, boxes[k]...)
+            for (k, entry) in enumerate(_collect_layout_groups(graph)) if k <= length(boxes)]
+    end)
+
     # The highlights pass through as derived cells. They are read by the
     # renderer only, so changing one repaints without disturbing `child_iomaps`
     # or `placed` — the expensive engine run stays cached across a highlight
     # change, which is what makes a live current-state marker affordable.
-    layout = GraphLayout(vertex_layouts, edge_layouts, Cell(:tb), Cell(40), Cell(60),
+    layout = GraphLayout(vertex_layouts, edge_layouts,
+        Cell(@computation something(graph.direction, :tb)), Cell(40), Cell(60),
         Cell(@computation graph.highlight_vertex),
         Cell(@computation graph.highlight_edge),
         Cell(@computation placed[][3]),
-        Cell(graph), Cell(nothing), Cell(nothing), Cell(nothing),
+        Cell(graph), Cell(nothing), Cell(nothing), Cell(nothing), group_layouts,
         Cell(@computation let im = iomap_cell[]
             im === nothing ? nothing : map_reference_forward(p, im, graph.selection)
         end),
@@ -207,7 +275,9 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
 end
 
 # vertices[i].rest... ↔ vertex_layouts[i].vertex.rest..., and the same for an edge:
-# edges[i].rest... ↔ edge_layouts[i].edge.rest...
+# edges[i].rest... ↔ edge_layouts[i].edge.rest... A group, and a group inside
+# it, is its place in the list of all groups: groups[i].groups[j].rest... ↔
+# group_layouts[k].group.rest...
 # The content sub-tree rides unchanged under `.vertex`, so no per-child iomap
 # delegation is needed here.
 function map_reference_forward(::GraphGraphToGraphLayout, iomap, reference)
@@ -215,8 +285,39 @@ function map_reference_forward(::GraphGraphToGraphLayout, iomap, reference)
         ∅ => @reference ::GraphLayout
         ::GraphGraph.vertices[i].rest... => (@reference ::GraphLayout.vertex_layouts::CellVector[i]::VertexLayout.vertex.^(rest))
         ::GraphGraph.edges[i].rest... => (@reference ::GraphLayout.edge_layouts::CellVector[i]::EdgeLayout.edge.^(rest))
+        ::GraphGraph.groups[i].rest... => _map_group_reference_forward(iomap.input, i, rest)
         __ => nothing
     end
+end
+
+# The path `groups[i].rest` of `graph` as a path from the layout: the group that the
+# path names, through the groups inside `groups[i]` that it goes into, is
+# `group_layouts[k].group`, and the rest of the path follows.
+function _map_group_reference_forward(graph::GraphGraph, i::Int, rest)
+    1 <= i <= length(graph.groups) || return nothing
+    group = graph.groups[i]
+    while true
+        inner = @reference_case rest begin
+            ::GraphGroup.groups[j].tail... => (j, tail)
+            __ => nothing
+        end
+        inner === nothing && break
+        j, rest = inner
+        (group isa GraphGroup && 1 <= j <= length(group.groups)) || return nothing
+        group = group.groups[j]
+    end
+    k = findfirst(entry -> entry.group === group, _collect_layout_groups(graph))
+    k === nothing && return nothing
+    @reference ::GraphLayout.group_layouts::CellVector[k]::GroupLayout.group.^(rest)
+end
+
+# The path `group_layouts[k].group.rest` of the layout as a path from `graph`: the
+# path of the `k`-th group, with the type of each node from the graph, and the rest.
+function _map_group_reference_backward(graph::GraphGraph, k::Int, rest)
+    groups = _collect_layout_groups(graph)
+    1 <= k <= length(groups) || return nothing
+    concat_references(annotate_reference_types(graph, extend_reference(EmptyReference(), groups[k].steps...)),
+                      rest)
 end
 
 # The path of the graph gets the type of each node from the graph itself. A part
@@ -228,6 +329,7 @@ function map_reference_backward(::GraphGraphToGraphLayout, iomap, reference)
         ∅ => @reference ::GraphGraph
         ::GraphLayout.vertex_layouts[i].vertex.rest... => (@reference iomap.input vertices[i].^(rest))
         ::GraphLayout.edge_layouts[i].edge.rest... => (@reference iomap.input edges[i].^(rest))
+        ::GraphLayout.group_layouts[k].group.rest... => _map_group_reference_backward(iomap.input, k, rest)
         __ => nothing
     end
 end

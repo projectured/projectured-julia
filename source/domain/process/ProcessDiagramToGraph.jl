@@ -171,13 +171,13 @@ function _build_flowchart(model)
     middle = Any[]
     for node in nodes
         _has_vertex(node) || continue
-        vertex = GraphVertex(Cell(node), Cell(nothing))
+        vertex = GraphVertex(Cell(node))
         push!(middle, vertex)
         push!(pairs, node => vertex)
     end
 
-    start = GraphVertex(Cell(ProcessTerminal(:start)), Cell(nothing))
-    stop = GraphVertex(Cell(ProcessTerminal(:stop)), Cell(nothing))
+    start = GraphVertex(Cell(ProcessTerminal(:start)))
+    stop = GraphVertex(Cell(ProcessTerminal(:stop)))
     edges = Any[]
 
     vertex_for(node) = begin
@@ -280,6 +280,7 @@ function print_document(p::ProcessDiagramToGraph, recursion,
     end)
 
     graph = GraphGraph(vertices, edges, highlight_vertex, highlight_edge, Cell(GraphConstraint[]),
+        Cell(nothing), CellVector(),
         Cell(@computation let im = iomap_cell[]
             im === nothing ? nothing : map_reference_forward(p, im, diagram.selection)
         end),

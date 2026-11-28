@@ -827,6 +827,141 @@ end
           steps[1:3] == collect(get_reference_steps(strip_reference_types(@reference(graph, edges[1].label))))
 end
 
+@testset "an edge draws its line style, and a head at each end that has one" begin
+    a, b = GraphVertex(JsonString("a")), GraphVertex(JsonString("b"))
+    edges = Any[GraphEdge(a, b; line_style) for line_style in (:solid, :dashed, :dotted, :thick)]
+    push!(edges, GraphEdge(a, b; source_head = true))
+    layout = GraphLayout(; vertex_layouts = CellVector(Any[VertexLayout(a, 10, 10, 40, 20),
+                                                          VertexLayout(b, 300, 10, 40, 20)]),
+                           edge_layouts = CellVector(Any[EdgeLayout(edge, Tuple{Int,Int}[]) for edge in edges]))
+    content = make_mixed_projection_example(measure = FixedMeasure(10, 15, 5, 0))
+    drawing = print_document(GraphLayoutToGraphicsCanvas(), content, layout, _gctx())
+    style = unwrap_cell(drawing.projection.style)
+    lines = filter(e -> e isa GraphicsPolyline, collect(drawing.output.elements))
+    @test length(lines) == 5
+    @test lines[1].dash === nothing && Int(lines[1].width) == style.edge_width
+    @test lines[2].dash == style.dashed_edge_dash && Int(lines[2].width) == style.edge_width
+    @test lines[3].dash == style.dotted_edge_dash
+    @test lines[4].dash === nothing && Int(lines[4].width) == style.thick_edge_width
+    @test lines[5].start_arrow && lines[5].end_arrow
+    @test !lines[1].start_arrow && lines[1].end_arrow
+    # A curve takes the same dash and the same heads.
+    curved = print_document(GraphLayoutToGraphicsCanvas(edge_shape = :curved), content, layout, _gctx())
+    curves = filter(e -> e isa GraphicsSpline, collect(curved.output.elements))
+    @test curves[2].dash == style.dashed_edge_dash
+    @test curves[5].start_arrow && curves[5].end_arrow
+    @test_throws ArgumentError ProjecturedGraph.GraphModule._get_edge_stroke(
+        GraphEdge(a, b; line_style = :wavy), style)
+end
+
+@testset "an edge from a vertex to itself is a loop on one side of its box, with its label" begin
+    a, b = GraphVertex(JsonString("a")), GraphVertex(JsonString("b"))
+    loop = GraphEdge(a, a; label = JsonString("x"))
+    layout = GraphLayout(; vertex_layouts = CellVector(Any[VertexLayout(a, 10, 10, 40, 30),
+                                                          VertexLayout(b, 10, 200, 40, 30)]),
+                           edge_layouts = CellVector(Any[EdgeLayout(loop, Tuple{Int,Int}[]),
+                                                         EdgeLayout(GraphEdge(a, b), Tuple{Int,Int}[])]))
+    content = make_mixed_projection_example(measure = FixedMeasure(10, 15, 5, 0))
+    drawing = print_document(GraphLayoutToGraphicsCanvas(), content, layout, _gctx())
+    style = unwrap_cell(drawing.projection.style)
+    loop_curve() = only(filter(e -> e isa GraphicsSpline, collect(drawing.output.elements)))
+    rect = _gpt_get_node_rect(drawing, 1)
+    right, bottom = Int(rect.x) + Int(rect.w), Int(rect.y) + Int(rect.h)
+    # It leaves the right side at a third of it, comes back at two thirds, and
+    # stands out `loop_size` from the box, with its head at the box.
+    points = collect(loop_curve().points)
+    @test length(points) == 4
+    @test points[1][1] == right && points[4][1] == right
+    @test Int(rect.y) < points[1][2] < points[4][2] < bottom
+    @test loop_curve().end_arrow
+    path = tessellate_spline(points, :bezier, Int(loop_curve().segments))
+    @test abs(maximum(first, path) - right - style.loop_size) <= 2
+    # Its label stands on it, and the other edge stays a line.
+    label = drawing.label_boxes[1]
+    @test label !== nothing && label[1] + label[3] > right
+    @test count(e -> e isa GraphicsPolyline, collect(drawing.output.elements)) == 1
+    # In a layout whose edges go from the left, the loop is on the bottom side.
+    getfield(layout, :direction)[] = :lr
+    points = collect(loop_curve().points)
+    @test points[1][2] == bottom && points[4][2] == bottom && points[2][2] > bottom
+end
+
+@testset "a group is a box with its title around its vertices and its inner groups" begin
+    a, b, c, d = (GraphVertex(JsonString(name)) for name in ("a", "b", "c", "d"))
+    inner = GraphGroup(JsonString("inner"), [c], GraphGroup[])
+    outer = GraphGroup(JsonString("outer"), [b, c], [inner])
+    graph = GraphGraph([a, b, c, d], [GraphEdge(a, b), GraphEdge(c, d)]; groups = [outer])
+    content = make_mixed_projection_example(measure = FixedMeasure(10, 15, 5, 0))
+    projection = NestingProjection(ChainingProjection(GraphGraphToGraphLayout(GridEmbedding(columns = 4)),
+                                                      GraphLayoutToGraphicsCanvas());
+                                   recursion = content)
+    iomap = print_document(projection, graph)
+    layout = iomap.child_iomap.step_iomaps[1][].output
+    drawing = iomap.child_iomap.step_iomaps[2][]
+    box(l) = (Int(l.x), Int(l.y), Int(l.w), Int(l.h))
+    holds(big, small) = big[1] <= small[1] && big[2] <= small[2] &&
+                        small[1] + small[3] <= big[1] + big[3] && small[2] + small[4] <= big[2] + big[4]
+    # The grid places no group, so the first stage puts each one around what it holds.
+    @test length(layout.group_layouts) == 2
+    @test layout.group_layouts[1].group === outer && layout.group_layouts[2].group === inner
+    outer_box, inner_box = box(layout.group_layouts[1]), box(layout.group_layouts[2])
+    @test holds(outer_box, box(layout.vertex_layouts[2])) && holds(inner_box, box(layout.vertex_layouts[3]))
+    @test holds(outer_box, inner_box)
+    @test !holds(outer_box, box(layout.vertex_layouts[1]))
+    # The title stands at the top of the box, above the vertices of the group.
+    @test drawing.title_boxes[1][2] < drawing.title_boxes[2][2] < drawing.drawn_boxes[3][2]
+    # The boxes of the groups are behind everything, the outer one first.
+    elements = collect(drawing.output.elements)
+    style = unwrap_cell(drawing.projection.style)
+    @test elements[1] isa GraphicsRect && is_color_equal(elements[1].color, style.group_fill)
+    @test elements[2] isa GraphicsRect && Int(elements[2].w) < Int(elements[1].w)
+    @test Int(drawing.output.h[]) >= drawing.group_boxes[1][2] + drawing.group_boxes[1][4]
+    # The title of a group is a part: a path into it maps forward, and a point on it
+    # maps back into it.
+    steps(reference) = collect(get_reference_steps(strip_reference_types(reference)))
+    @test map_reference_forward(projection, iomap, @reference(graph, groups[1].groups[1].title)) !== nothing
+    t = drawing.title_boxes[2]
+    back = map_reference_backward(projection, iomap, PointReferenceStep(t[1] + 2, t[2] + t[4] ÷ 2))
+    @test back !== nothing && steps(back)[1:5] == steps(@reference(graph, groups[1].groups[1].title))
+    # A point in the box of a group on no vertex and no title is the group.
+    g = drawing.group_boxes[1]
+    back = map_reference_backward(projection, iomap, PointReferenceStep(g[1] + 2, g[2] + g[4] - 2))
+    @test back !== nothing && steps(back) == steps(@reference(graph, groups[1]))
+end
+
+@testset "the first stage writes the direction of the graph into the layout" begin
+    a, b = GraphVertex(JsonString("a")), GraphVertex(JsonString("b"))
+    graph = GraphGraph([a, b], [GraphEdge(a, b)]; direction = :lr)
+    content = make_mixed_projection_example(measure = FixedMeasure(10, 15, 5, 0))
+    layout = print_document(GraphGraphToGraphLayout(GridEmbedding()), content, graph, _gctx()).output
+    @test layout.direction === :lr
+    getfield(graph, :direction)[] = nothing
+    @test layout.direction === :tb
+end
+
+@testset "a text of two lines in a box draws each line" begin
+    text = TextBlock(TextLine(TextString("first", StyleFont("Ubuntu", 13), color_default)),
+                     TextLine(TextString("second", StyleFont("Ubuntu", 13), color_default)))
+    one = TextBlock(TextLine(TextString("first", StyleFont("Ubuntu", 13), color_default)))
+    a, b = GraphVertex(text), GraphVertex(one)
+    measure = FixedMeasure(10, 15, 5, 0)
+    projection = make_graph_projection_example(; measure, content = NaturalToGraphics(; measure),
+                                               engine = GridEmbedding())
+    iomap = print_document(projection, GraphGraph([a, b], GraphEdge[]))
+    drawing = _gvd_find_drawing(iomap)
+    @test drawing.drawn_boxes[1][4] >= 2 * drawing.drawn_boxes[2][4] - 1
+    texts = Any[]
+    pending = Any[collect(drawing.output.elements)...]
+    while !isempty(pending)
+        e = pop!(pending)
+        e isa AbstractCell && (e = e[])
+        e isa GraphicsCanvas && append!(pending, collect(e.elements))
+        e isa GraphicsText && push!(texts, e)
+    end
+    @test count(e -> string(e.text) == "first", texts) == 2
+    @test count(e -> string(e.text) == "second", texts) == 1
+end
+
 end # test_graph_projection
 
 # The drawing of `graph` by the grid engine, as its IO map.
