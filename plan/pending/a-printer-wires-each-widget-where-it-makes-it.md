@@ -142,7 +142,7 @@ Each decision counts as approved when the owner approves the plan.
 Each step runs the tests of its printers and the check of D6 on their outputs, and
 records here what it found.
 
-1. **The function and the check.** Write `set_child_path_computations!` (D2) and its
+1. ~~**The function and the check.**~~ **Done** (see "What the work found"). Write `set_child_path_computations!` (D2) and its
    tests in the kernel test package, and `collect_unwired_output_documents` (D6) in
    the platform test package. Run the check on the output of each of the twelve
    printers on `main`, and record here what it finds: it must find no widget that
@@ -176,6 +176,30 @@ records here what it found.
    Record the calls of each test package whose files the land changes, after the
    land. Then ask the owner to land, with the list of the markers. After the land,
    the paused plan goes on.
+
+## What the work found
+
+**Step 1.**
+
+- `set_child_path_computations!(child, parent, steps...)` follows the path step by
+  step and gives the rest of it as it is, with the types that it holds, as the walk
+  did with `path.tail`. `_find_path_below` of the work plan printer built a new
+  reference from the steps and dropped those types.
+- A range step names a place by its start and its stop. A step of a range compares
+  its direction too (`ReferenceStep.jl:136`), and the walk compared with `==`; a
+  selected range keeps its direction, but the place of a child has none.
+- D2 has a list form, `set_children_path_computations!(children, parent, field)`,
+  which gives the document at index `i` the paths below `field` and `[i]`. Each
+  printer puts lists of children into layouts and composites, and the list form
+  keeps that loop in one place.
+- The check of D6 counts views (widgets, layouts and content views,
+  `Viewing.jl:18`) and `LayoutConstraint`, and goes through the other documents
+  without counting them. The walk also wires value documents, such as a `Point2D`
+  position, which hold no caret and route no key.
+- The check runs on the same steps as the walk (`child_reference_steps`), so a tree
+  that the walk wired always passes it; `test_output_path_check` shows it. So the
+  steps run the check only after their change, with no run on the walk first.
+- Tests: `test_child_path_computations` 10 pass, `test_output_path_check` 5 pass.
 
 ## Risks
 

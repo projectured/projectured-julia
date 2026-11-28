@@ -51,6 +51,56 @@ function set_output_path_computations!(output, input, map_forward; dormant::Bool
     output
 end
 
+"""
+    set_child_path_computations!(child, parent, steps...) -> child
+
+Set the computation of every path cell of `child`, a document that a printer puts
+into `parent` at the place that `steps` name from `parent`: each holds the part of
+the same kind of path of `parent` below `steps`, or `nothing` when that path does
+not go through them. A printer that adds a widget wires it so, where it makes it.
+A key is routed by the selection, and every container between the root of the
+output and the part that holds the caret must carry the path, or the key stops at
+the first that does not. The wiring reads no cell. A range step names a place by
+its start and its stop, whatever the direction of a selected range.
+
+# Example
+
+    body = VerticalLayout(rows)
+    card = WidgetCard(; content = body)
+    set_child_path_computations!(body, card, FieldReferenceStep("content"))
+"""
+set_child_path_computations!(child, parent, steps::ReferenceStep...) =
+    set_output_path_computations!(child, parent, path -> _find_path_below(path, steps))
+
+"""
+    set_children_path_computations!(children, parent, field) -> children
+
+Set the paths of each document of `children`, the list that a printer puts into the
+field `field` of `parent`, as [`set_child_path_computations!`](@ref) sets them: the
+document at index `i` takes the part of the paths of `parent` below `field` and
+`[i]`, the place where a layout prints it. A list holds no document of its own
+there: no printer prints the list as a node.
+"""
+function set_children_path_computations!(children, parent, field::ReferenceStep)
+    for (index, child) in enumerate(children)
+        set_child_path_computations!(child, parent, field, ElementReferenceStep(index))
+    end
+    children
+end
+
+# The part of `path` below `steps`, with the types that it holds, or `nothing` when
+# `path` does not go through `steps`.
+function _find_path_below(path, steps)
+    for step in steps
+        (path isa ConcreteReference && _is_same_place(path.head, step)) || return nothing
+        path = path.tail
+    end
+    path
+end
+
+_is_same_place(a::ARangeReferenceStep, b::ARangeReferenceStep) = a.start == b.start && a.stop == b.stop
+_is_same_place(a, b) = a == b
+
 # One computation for each kind of path of an output document, by field name.
 _get_output_path_computations(input, map_forward, dormant::Bool, context) =
     (selection = dormant ? () -> map_selection_forward(input, map_forward; live = is_live_place(context)) :

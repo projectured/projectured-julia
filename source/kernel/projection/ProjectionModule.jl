@@ -93,8 +93,8 @@ export Projection, print_document, print_child, print_document_pure, print_child
        get_content_iomap
 export show_barrier_mark!, retry_barrier_print!
 export @projection, print_pure
-export make_output_path_cells, set_output_path_computations!, map_mouse_target_forward,
-       set_output_tree_path_computations!
+export make_output_path_cells, set_output_path_computations!, set_child_path_computations!,
+       set_children_path_computations!, map_mouse_target_forward, set_output_tree_path_computations!
 export read_move_answer
 export ProjectionReferenceStep, make_introduced_reference, is_introduced_reference,
        has_introduced_step, find_introduced_path, find_last_introduced_path, normalize_named_node_reference

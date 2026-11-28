@@ -232,6 +232,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     test_mouse_target_field,
     test_mouse_target_chain,
     test_document_walk,
+    test_output_path_check,
     test_bounded_sync,
     test_document_reflection,
     test_copying_projection,
@@ -509,6 +510,7 @@ export test_versioning_to_any
 export test_held_memory
 export test_text_file, test_marker_language, test_pred_file, test_file_format
 export _text_leaf_length, _walk_document, collect_position_selections, collect_tree_selections
+export find_iomap_of_type, collect_unwired_output_documents, test_output_path_check
 export test_point_reference
 export test_syntax, test_text, test_graphics, test_pointer_shape, test_affine_transform, test_image, test_image_head, test_font_metrics, test_text_measure, test_line_spacing, test_theme, test_font_fallback, test_font_face,
        test_graphics_layout, test_layout_allocator, test_layout_constraint_helpers,
