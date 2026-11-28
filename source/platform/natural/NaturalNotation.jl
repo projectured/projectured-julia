@@ -131,6 +131,38 @@ its documents have a syntax notation. `:yaml` and `:yml` name one format.
 """
 has_natural_parser(format::Symbol) = _find_natural_format(format) !== nothing
 
+"""
+    find_fence_file_format(language::AbstractString) -> FileFormat or nothing
+
+The natural format that `language`, the info string of a fenced code block,
+names: the format of the session whose fence names
+([`get_file_format_languages`](@ref)) hold the word, whose text
+[`parse_natural_text`](@ref) reads. `nothing` when no such format claims the
+word. Case does not count.
+
+A word that two natural formats claim is an error that names both, because a
+fence can not say which one it means.
+
+# Example
+
+    find_fence_file_format("jl") === find_fence_file_format("julia")   # true
+"""
+function find_fence_file_format(language::AbstractString)
+    word = lowercase(language)
+    found = filter(format -> Base.invokelatest(_is_fence_format, format, word),
+                   collect_file_formats())
+    length(found) <= 1 && return isempty(found) ? nothing : only(found)
+    error("the fence language ", repr(word), " is claimed by more than one natural file format: ",
+          join((string(parentmodule(typeof(f)), ".", nameof(typeof(f))) for f in found), " and "),
+          ", so a fence can not say which one it means")
+end
+
+# Whether the fence names of `format` hold `word`, and the natural text reads the
+# format. It runs through `invokelatest`, so a format of a package loaded after a
+# window opened stops no lookup of the window.
+_is_fence_format(format::FileFormat, word::AbstractString) =
+    word in get_file_format_languages(format) && _is_natural_format(format)
+
 # ── The three functions of the assistant ────────────────────────────────────
 
 """

@@ -17,8 +17,8 @@ import ..GestureBindingModule: get_document_gesture_bindings_own, read_gesture
 import ..ArrangementModule: get_arrangement_value
 import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward
 import ..SerializationModule: make_reference_leaf, find_reference_marker, make_document_seed,
-                              get_file_format_extensions, get_file_format_domain,
-                              parse_document_string
+                              get_file_format_extensions, get_file_format_languages,
+                              get_file_format_domain, parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format, make_document_expression
 import ..WidgetModule: compute_code_pieces, make_graphics_projection
 import ..DisplayModule: make_workload_file

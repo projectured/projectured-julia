@@ -33,6 +33,8 @@ Julia.
 struct JuliaFileFormat <: FileFormat end
 
 get_file_format_extensions(::JuliaFileFormat) = (".jl",)
+# A fence names the language, and `jl` after it.
+get_file_format_languages(::JuliaFileFormat) = ("julia", "jl")
 get_file_format_domain(::JuliaFileFormat) = JuliaDocument
 parse_document_string(::JuliaFileFormat, string::AbstractString) = parse_julia(string)
 # What the file writes itself, and how it spells a reference to what it does

@@ -199,32 +199,19 @@ end
 # is prose the assistant wrote (or a ```markdown block), so it round-trips as its
 # raw markdown *source* — unfenced — which is exactly the text Claude produced.
 #
-# The fence names the first extension of the document's own natural format, so a
-# domain says what it is called rather than this file listing them.
+# The fence names the first fence name of the document's own natural format
+# (`get_file_format_languages`), so a domain says what it is called rather than
+# this file listing them.
 _block_text(c::TextBlock) = _content_to_string(c)
 # A note is the editor's line, and the model reads it as it reads the person.
 _block_text(c::ConversationNote) = c.text
 function _block_text(c)
     format = find_natural_file_format(c)
     format === nothing && return _content_to_string(c)
-    name = _fence_language(first(get_file_format_extensions(format)))
+    name = first(get_file_format_languages(format))
     name == "markdown" ? _doc_source(c) :
         "```" * name * "\n" * _doc_source(c) * "\n```"
 end
-
-# The fence language a natural extension is written as. The two that differ are
-# the two whose extension is an abbreviation of the language's name.
-_fence_language(extension::AbstractString) =
-    let ext = lstrip(extension, '.')
-        ext == "jl" ? "julia" : ext == "md" ? "markdown" : ext
-    end
-
-# The natural extension a fence language is written as — the inverse, for a block
-# the model sent.
-_fence_extension(language::AbstractString) =
-    language == "julia" ? :jl :
-    language == "markdown" ? :md :
-    language == "yml" ? :yaml : Symbol(language)
 
 # Part / turn helpers for the uniform turn/part model.
 _part_content(p::ConversationPart) = p.content
@@ -1283,10 +1270,10 @@ end
 # a graceful fallback to a Markdown code block when the language is unknown or
 # won't parse.
 function _code_part(lang::AbstractString, body::AbstractString)
-    kind = _fence_extension(lang)
-    if has_natural_parser(kind)
+    format = find_fence_file_format(lang)
+    if format !== nothing
         doc = try
-            parse_natural_text(kind, body)
+            parse_document_string(format, body)
         catch
             nothing
         end

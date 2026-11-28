@@ -113,6 +113,11 @@ function test_file_format()
         @test is_file_domain_node(log, TallyCount(count = 1))
         @test is_written_in_file(TextFileFormat(), "x", :content)
         @test !is_written_inline(TextFileFormat(), "x")
+        # A fence names a format by its extensions without the dot, in their
+        # order, and by no empty one.
+        @test get_file_format_languages(format) == ("tally", "tly")
+        @test get_file_format_languages(log) == ()
+        @test get_file_format_languages(TextFileFormat()) == ("txt", "log")
     end
 
     @testset "a file is read and made in its format" begin

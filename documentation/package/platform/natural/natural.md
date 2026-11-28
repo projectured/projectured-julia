@@ -47,6 +47,8 @@ The `FaultLog`, the `GestureLog` and the `MessageLog` declare `make_syntax_proje
 
 `parse_natural_text(format, text)` takes the short name of a format, its extension without the dot, such as `:json` or `:yml`, and reads `text` with `parse_document_string` of that format. `has_natural_parser(format)` says whether it reads the name: a format of the session has the extension, it parses a string, and its documents have a syntax notation. So plain text, `.pred`, a picture and a source file are no natural format, although `find_file_format` finds them. `describe_natural_formats()` lists the natural formats of the session, one line each.
 
+`find_fence_file_format(language)` finds the natural format that the info string of a fenced code block names, or answers `nothing`. A format names its fences with `get_file_format_languages(format)` of the serialization slice: by default its extensions without the dot, and the Julia and the Markdown formats declare `("julia", "jl")` and `("markdown", "md")`. Case does not count. A word that two natural formats claim is an error that names both, as an extension that two formats declare is. The assistant reads a fence of a model answer with it, and writes a code part with the first name of its format; the conversation labels a part with that first name.
+
 The Julia domain declares `make_document_expression` for its documents, with `make_julia_expression`, and the evaluator of the conversation slice runs a structured form through `make_document_expression(form)` without depending on the Julia domain.
 
 `make_natural_projection(document, target)` builds the chain from the document up to `:syntax`, `:text`, `:graphics` or `:string`. A `TextDocument` starts at the text rung; any other document starts at the syntax rung, with the projection of its type. The result is a `ChainingProjection` of `RecursiveProjection` stages, or `nothing` when no path exists. `print_natural_text(document)` is `make_natural_projection(document, :string)`, one print and a `String`. The general method of `make_document_string(format, document)` makes the same chain from `make_syntax_projection(format)`, so the string of a file and the natural text of its content are one string.
@@ -121,6 +123,7 @@ document = parse_natural_text(:json, "{\"name\": \"Alice\"}")
 text     = print_natural_text(document)
 has_natural_parser(:json)                  # true
 find_natural_file_format(document)         # JsonFileFormat()
+find_fence_file_format("jl")               # JuliaFileFormat()
 chain    = make_natural_projection(document, :string)
 renderer = NaturalToGraphics(measure = FontFileMeasure())
 ```

@@ -46,7 +46,8 @@ export FileProject, FileCutException, save_file!, save_file_text!, cut_file_text
        make_marker_text, is_own_content, make_file, read_file_content,
        is_written_in_file, is_written_inline, make_inline_leaf, find_held_file, splice_held_files!,
        splice_named_file!
-export FileFormat, File, make_document_seed, get_file_format_extensions, parse_document_string,
+export FileFormat, File, make_document_seed, get_file_format_extensions, get_file_format_languages,
+       parse_document_string,
        make_document_string, get_file_format_domain, is_editable_file_format, get_file_type,
        get_file_format, collect_file_formats, find_file_format
 export TextFile, TextFileFormat

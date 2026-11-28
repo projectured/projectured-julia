@@ -25,6 +25,7 @@ A format declares four seams. The other seams have a default, and a format overr
 | Function | What it answers | Default |
 | --- | --- | --- |
 | `get_file_format_extensions(format)` | the extensions with their dot, such as `(".yaml", ".yml")`; the first is for a new file; `""` stands for a name with no extension; `()` stands for no extension at all | none |
+| `get_file_format_languages(format)` | the words that name the format in the info string of a fenced code block, in lower case, such as `("julia", "jl")`; a fence that a save writes takes the first | the extensions without the dot, in their order, with no empty one: `("yaml", "yml")` |
 | `get_file_format_domain(format)` | the type of the documents that the file holds | none |
 | `parse_document_string(format, string)` | the document that the string holds, with a reference to another file left as its leaf | none |
 | `make_reference_leaf(format, marker)` | the leaf that spells a reference to another file; the body of the marker has no `<<` and no `>>` | none; a format whose files hold no reference needs none |

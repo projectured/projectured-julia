@@ -73,8 +73,9 @@ import ..EditorModule: make_document_projection
 import ..SerializationModule: make_document_string
 
 export make_syntax_projection, make_syntax_to_text_projection, find_natural_file_format,
-       make_document_expression, get_natural_entries, has_natural_parser, parse_natural_text,
-       describe_natural_formats, make_prose_document, make_natural_projection, print_natural_text
+       make_document_expression, get_natural_entries, has_natural_parser, find_fence_file_format,
+       parse_natural_text, describe_natural_formats, make_prose_document, make_natural_projection,
+       print_natural_text
 export register_natural_syntax!, register_natural_graphics!, register_natural_fallback!,
        get_natural_syntax_entries, get_natural_graphics_entries, get_natural_fallback_entries
 export ArrangementChipsToGraphics, ArrangementChipsToGraphicsIoMap, ArrangementGroupRowsToWidget,

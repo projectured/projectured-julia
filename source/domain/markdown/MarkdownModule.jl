@@ -19,8 +19,8 @@ import ..NavigatorModule: find_navigator_target
 import ..LinkModule: is_link, get_link_target, get_link_content
 import ..SerializationModule: get_document_section, make_reference_leaf, find_reference_marker,
                               splice_named_file!, make_document_seed,
-                              get_file_format_extensions, get_file_format_domain,
-                              parse_document_string
+                              get_file_format_extensions, get_file_format_languages,
+                              get_file_format_domain, parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format
 import ..DisplayModule: make_workload_file
 import ..DocumentModule: get_view_state_fields

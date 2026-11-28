@@ -32,6 +32,8 @@ language that holds the marker.
 struct MarkdownFileFormat <: FileFormat end
 
 get_file_format_extensions(::MarkdownFileFormat) = (".md", ".markdown")
+# A fence names the language, and `md` after it.
+get_file_format_languages(::MarkdownFileFormat) = ("markdown", "md")
 get_file_format_domain(::MarkdownFileFormat) = MarkdownDocument
 parse_document_string(::MarkdownFileFormat, string::AbstractString) =
     parse_markdown(string)

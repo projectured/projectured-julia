@@ -110,24 +110,17 @@ _role_glyph(role::Symbol) =
     string(find_icon_character(role === :user ? :user : role === :assistant ? :bot : :dot))
 
 """
-    FORMAT_LABELS, CODE_FORMATS
+    CODE_FORMATS
 
-The decoration a part can carry, keyed by the short name of the format that
-writes its document, such as `:jl` for `.jl`. A domain's insertion is a subtype
-of that domain's root, so one entry covers a kind while it is typed and after it
-is committed.
-
-`FORMAT_LABELS` holds the two formats whose key is an abbreviation of the
-language's name; every other label is the key itself.
-
-`CODE_FORMATS` is the set of formats that read as code. A part in one of them
+The set of formats that read as code, keyed by the short name of the format that
+writes the document of a part, such as `:jl` for `.jl`. A part in one of them
 gets a panel, because code between two paragraphs of prose must be told from
-them; a part in any other format gets none. The decoration and this judgement
-belong to this package; the kinds do not, and a format that names itself in
-neither table is prose as far as this file is concerned.
+them; a part in any other format gets none. A domain's insertion is a subtype of
+that domain's root, so one entry covers a kind while it is typed and after it is
+committed. This judgement belongs to this package; the kinds do not, and a format
+that the set does not name is prose as far as this file is concerned.
 """
-const FORMAT_LABELS = Dict(:jl => "julia", :md => "markdown")
-const CODE_FORMATS  = Set([:jl, :json, :xml])
+const CODE_FORMATS = Set([:jl, :json, :xml])
 
 # The short name of the format that writes `content`: the first extension of the
 # format without its dot, such as `:json`, the name that `parse_natural_text`
@@ -170,9 +163,14 @@ _kind_label(::DocumentInsertion)    = "insert"
 _kind_label(::ConversationThinking) = "thinking"
 _kind_label(::TextBlock)            = "text"
 _kind_label(f::EvaluatorForm)       = get_evaluation_title(f)
-_kind_label(c)                      = _format_label(_find_format_name(c))
-_format_label(::Nothing)            = "doc"
-_format_label(key::Symbol)          = get(FORMAT_LABELS, key, String(key))
+
+# A document takes the first fence name of the format that writes it
+# (`get_file_format_languages`), such as "julia", and "doc" when no format writes it.
+function _kind_label(c)
+    format = find_natural_file_format(c)
+    languages = format === nothing ? () : get_file_format_languages(format)
+    isempty(languages) ? "doc" : first(languages)
+end
 
 # ── Helpers ────────────────────────────────────────────────────────────────
 

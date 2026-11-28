@@ -31,8 +31,8 @@ A format declares [`get_file_format_extensions`](@ref),
 file of the format can refer to another file, [`make_reference_leaf`](@ref). A
 format whose string is not the print of a syntax tree declares
 [`make_document_string`](@ref). The other seams have a default:
-[`is_editable_file_format`](@ref), [`read_file_content`](@ref),
-[`is_written_in_file`](@ref), [`is_written_inline`](@ref),
+[`get_file_format_languages`](@ref), [`is_editable_file_format`](@ref),
+[`read_file_content`](@ref), [`is_written_in_file`](@ref), [`is_written_inline`](@ref),
 [`is_file_domain_node`](@ref), [`get_file_type`](@ref) and [`make_file`](@ref).
 The domain of the format declares the empty document of a new file,
 [`make_document_seed`](@ref).
@@ -113,6 +113,25 @@ function.
     get_file_format_extensions(find_file_format(".yml"))   # (".yaml", ".yml")
 """
 function get_file_format_extensions end
+
+"""
+    get_file_format_languages(format::FileFormat) -> Tuple of String
+
+The words that name `format` in the info string of a fenced code block, each in
+lower case, such as `("julia", "jl")`. A fence that a save writes takes the first
+one. The default is the extensions of the format without the dot, in their order,
+with no empty one, so a format of `(".yaml", ".yml")` answers `("yaml", "yml")`. A
+format whose language has a name that is not an extension declares a method.
+
+# Example
+
+    get_file_format_languages(find_file_format(".yml"))   # ("yaml", "yml")
+"""
+function get_file_format_languages end
+
+get_file_format_languages(format::FileFormat) =
+    Tuple(String(chopprefix(extension, ".")) for extension in get_file_format_extensions(format)
+          if !isempty(extension))
 
 """
     parse_document_string(format::FileFormat, string::AbstractString) -> document

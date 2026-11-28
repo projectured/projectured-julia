@@ -9,13 +9,20 @@ struct NaturalNotationTestLeafProjection <: Projection end
 # finds them.
 struct NaturalNotationTestRootFileFormat <: FileFormat end
 struct NaturalNotationTestLeafFileFormat <: FileFormat end
+# A natural format with no extension that claims the fence name of JSON, while
+# the test of two such formats runs.
+struct NaturalNotationTestFenceFileFormat <: FileFormat end
 
-# The methods that `test_natural_notation` adds: of the two seams, and of the
-# keyword call of the first.
+# The methods that `test_natural_notation` adds: of the seams of the notation, of
+# the keyword call of the first, and of the seams of the fence format.
 _find_natural_notation_test_methods() =
     [method for method in vcat(collect(methods(make_syntax_projection)),
                                collect(methods(Core.kwcall, Tuple{Any, typeof(make_syntax_projection), Vararg{Any}})),
-                               collect(methods(find_natural_file_format)))
+                               collect(methods(find_natural_file_format)),
+                               collect(methods(get_file_format_extensions)),
+                               collect(methods(get_file_format_languages)),
+                               collect(methods(get_file_format_domain)),
+                               collect(methods(parse_document_string)))
      if method.module === @__MODULE__]
 
 """
@@ -36,6 +43,11 @@ function test_natural_notation()
             NaturalNotationTestLeafProjection()
         NaturalModule.find_natural_file_format(::NaturalNotationTestRoot) = NaturalNotationTestRootFileFormat()
         NaturalModule.find_natural_file_format(::NaturalNotationTestLeaf) = NaturalNotationTestLeafFileFormat()
+        SerializationModule.get_file_format_extensions(::NaturalNotationTestFenceFileFormat) = ()
+        SerializationModule.get_file_format_languages(::NaturalNotationTestFenceFileFormat) = ("json",)
+        SerializationModule.get_file_format_domain(::NaturalNotationTestFenceFileFormat) = NaturalNotationTestRoot
+        SerializationModule.parse_document_string(::NaturalNotationTestFenceFileFormat, string::AbstractString) =
+            NaturalNotationTestLeaf()
     end
     try
         # The one stage of a chain that stops at the rung of the notation: the
@@ -61,6 +73,12 @@ function test_natural_notation()
             root = findfirst(==(NaturalNotationTestRoot), types)
             @test leaf !== nothing && root !== nothing && leaf < root
         end
+
+        @testset "a word of a fence that two natural formats claim is an error" begin
+            @test_throws ErrorException Base.invokelatest(find_fence_file_format, "json")
+            # A word that the format of the test does not claim finds its one format.
+            @test Base.invokelatest(find_fence_file_format, "jl") === find_file_format(:jl)
+        end
     finally
         foreach(Base.delete_method, _find_natural_notation_test_methods())
     end
@@ -69,6 +87,23 @@ function test_natural_notation()
         @test isempty(_find_natural_notation_test_methods())
         @test Base.invokelatest(find_natural_file_format, NaturalNotationTestLeaf()) === nothing
         @test Base.invokelatest(make_natural_projection, NaturalNotationTestLeaf(), :syntax) === nothing
+        @test Base.invokelatest(find_fence_file_format, "json") === find_file_format(:json)
+    end
+
+    @testset "a fence names the natural format of its language" begin
+        @test get_file_format_languages(find_file_format(:jl)) == ("julia", "jl")
+        @test get_file_format_languages(find_file_format(:md)) == ("markdown", "md")
+        @test get_file_format_languages(find_file_format(:yml)) == ("yaml", "yml")
+        for (language, name) in (("julia", :jl), ("jl", :jl), ("markdown", :md), ("md", :md),
+                                 ("json", :json), ("JSON", :json), ("yaml", :yaml), ("yml", :yaml),
+                                 ("sql", :sql), ("xml", :xml))
+            @test find_fence_file_format(language) === find_file_format(name)
+        end
+        # No language, a language of no loaded domain, a format that is no natural
+        # format, the marker of a reference, and an info string of two words.
+        for language in ("", "sh", "txt", "pred", "pred-ref", "julia repl")
+            @test find_fence_file_format(language) === nothing
+        end
     end
 
     @testset "a format that is code turns a document into the Expr that runs it" begin
