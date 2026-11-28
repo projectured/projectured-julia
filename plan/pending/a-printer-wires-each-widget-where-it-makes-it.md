@@ -1,6 +1,6 @@
 # A printer wires each widget where it makes it
 
-**Status:** written on 2026-11-28, not approved. The owner asked for it on 2026-11-28
+**Status:** approved by the owner on 2026-11-28 ("yes"), in work. The owner asked for it on 2026-11-28
 ("Yes", to the question: pause the plan "a print that no paint reaches can go" and
 write a plan in which the printers that walk their output wire each widget where
 they make it, so that the walk goes away). The work goes in a new worktree
