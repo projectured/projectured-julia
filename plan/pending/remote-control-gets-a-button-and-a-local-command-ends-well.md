@@ -59,9 +59,15 @@ ClaudeCodeACP 0.1.13 and its registry entry; the live check with a real Remote C
 
 ## 3. Steps
 
-- [ ] 1. ClaudeCodeACP.jl: D1, with a test in `test/translation.jl`.
-- [ ] 2. ClaudeCodeACP.jl: D2, with a test in `test/agent.jl`: a local command answer, then a
-  prompt that passes. The category `_remote_control` of the option, and the README.
+- [x] 1. ClaudeCodeACP.jl: D1, with a test in `test/translation.jl`. Done: `ed95adf`.
+- [x] 2. ClaudeCodeACP.jl: D2, with a test in `test/agent.jl`: a local command answer, then a
+  prompt that passes. The category `_remote_control` of the option, and the README. Done:
+  `553d2f7`. The suite passes 506 of 506 (main 492). With the old `_check_conversation!`, the
+  new test fails with "Claude Code added turns to this conversation", the error of the IDE.
+  `find_last_answer_record` takes the keyword `after`, so no new reader is needed. The test of
+  ClaudeCodeACP.jl runs with its own manifest, installed into a private depot: `julia-worktree`
+  maps only worktrees of projectured-julia and omnet-julia, and so loads ClaudeCodeACP.jl from
+  its main clone.
 - [ ] 3. projectured-julia: D3, with the two icons, a test in
   `test/platform/conversation/ExternalAgentTurnTest.jl`, and the paragraph of the row in
   `documentation/package/platform/assistant/assistant.md`.
