@@ -1,6 +1,7 @@
 # A fence holds a document of its language
 
-> **Kind:** plan · **Status:** a plan, written 2026-11-28 at `main` `bbe7a71ca`. Nothing is built. ·
+> **Kind:** plan · **Status:** approved by the owner on 2026-11-28; in work. Written at `main`
+> `bbe7a71ca`. ·
 > **Stands on:** [markdown.md](../../documentation/package/domain/markdown/markdown.md),
 > [natural.md](../../documentation/package/platform/natural/natural.md),
 > [sequencechart.md](../../documentation/package/domain/sequencechart/sequencechart.md),
@@ -42,6 +43,9 @@ fence on a rendered page, which draws as text, and asked how to make it a real d
   generic function of a format, and the fixed maps of the assistant and of the conversation go.
   The answer was "Agreed" to that option. The name `get_file_format_languages` is a proposal of
   the assistant (D1).
+- **The approval:** "Yes, and keep me posted with example images how past mermaid fences would
+  render with the changes". So the work sends images of measured fences as the drawings change
+  (§6, "The order of the work").
 
 **2026-11-03**, recorded in [a-markdown-page-prints-back-its-text.md](a-markdown-page-prints-back-its-text.md):
 a save is the print of the tree. The tree keeps no original text and no layout. A body that the
@@ -108,7 +112,8 @@ No measured fence uses `activate`, `loop`, `actor`, `autonumber`, `classDef`, `s
 
 ## 5. The design
 
-Each item here is a proposed decision. The approval of the plan approves them.
+Each item here was a proposed decision of the assistant. The owner approved them with the plan on
+2026-11-28.
 
 - **D1. The fence names of a format.** `get_file_format_languages(format)` gives the words that the
   info string of a fence uses for the format, as a tuple of strings. A save writes the first. The
@@ -206,9 +211,22 @@ Each item here is a proposed decision. The approval of the plan approves them.
 
 ## 6. The steps
 
-The work goes in a worktree that `workspace/bin/julia-worktree` makes, with a commit for each step.
+The work goes in worktrees that `workspace/bin/julia-worktree` makes, with a commit for each step.
 Each step updates the guides that its change makes wrong. A guide under `documentation/` names no
 private repository.
+
+**The order of the work** (a decision of the assistant, 2026-11-28). Four tracks change separate
+files, so each runs in a worktree of its own and at the same time as the others:
+
+| Track | Branch | Steps |
+| --- | --- | --- |
+| fence | `fence-doc` | 1, 2; then the merge of the other tracks and the end of step 7 |
+| Mermaid | `fence-mermaid` | 3, then the first drawings of step 7 on the sequence chart and the graph of `main` |
+| sequence chart | `fence-seq` | 4 |
+| graph | `fence-graph` | 5, 6 |
+
+The first drawings come before steps 4 to 6, so the owner sees images of measured fences early,
+and each later step shows what it changes. Only the fence track edits this plan.
 
 - [ ] **Step 1. The fence names of a format (D1).** `FileFormat.jl`, `NaturalNotation.jl`, the
   files of the Julia, Markdown and YAML formats, `AssistantTurn.jl`, `ConversationToWidget.jl`.
