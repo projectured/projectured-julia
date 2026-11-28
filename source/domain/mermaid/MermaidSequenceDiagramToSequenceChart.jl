@@ -11,7 +11,8 @@
 #   so the arrow is flat, and the timeline is `:ordinal`. A message of a
 #   participant to itself takes two ordinals, so its arrow arcs on the lane.
 # - The kind of an arrow follows the line and the head of the message: one kind
-#   for each of the eight arrows of Mermaid.
+#   for each of the eight arrows of Mermaid. Each kind takes the colour
+#   `arrow_color` of the theme, so every arrow has one colour, as Mermaid draws.
 # - Each note is an event of the note kind on each lane that it names, on an
 #   ordinal of its own. The first event holds the text of the note.
 # - A frame draws nothing, and its statements draw in their place.
@@ -22,12 +23,15 @@
 # statement maps on to its part.
 
 """
-    MermaidSequenceDiagramToSequenceChart()
+    MermaidSequenceDiagramToSequenceChart(; arrow_color)
 
 The diagram → chart stage of the drawing of a sequence diagram. The chart that it
-prints draws through `make_sequence_chart_projection`.
+prints draws through `make_sequence_chart_projection`. `arrow_color` is the colour of
+each arrow, `arrow_color` of a `MermaidTheme`.
 """
-struct MermaidSequenceDiagramToSequenceChart <: Projection end
+@projection UntrackedCell struct MermaidSequenceDiagramToSequenceChart
+    arrow_color::StyleColor = get_mermaid_style(nothing, :arrow_color)
+end
 
 @iomap struct MermaidSequenceDiagramToSequenceChartIoMap
     projection::Any
@@ -44,9 +48,9 @@ _make_mermaid_event_kinds() =
     Any[SequenceChartEventKind("message"; visible = false), SequenceChartEventKind("note"; symbol = :note)]
 
 # The kind of an arrow of each of the eight arrows of a message, in the order of
-# `_MERMAID_MESSAGE_ARROWS`.
-_make_mermaid_arrow_kinds() =
-    Any[SequenceChartArrowKind(arrow; line_style = line, arrowhead = head !== :none)
+# `_MERMAID_MESSAGE_ARROWS`, all in `color`.
+_make_mermaid_arrow_kinds(color) =
+    Any[SequenceChartArrowKind(arrow; color, line_style = line, arrowhead = head !== :none)
         for (arrow, line, head) in _MERMAID_MESSAGE_ARROWS]
 
 _get_mermaid_arrow_kind(message) =
@@ -124,7 +128,7 @@ function print_document(p::MermaidSequenceDiagramToSequenceChart, recursion,
             SequenceChartArrows(parts.sources, parts.targets; kinds = parts.arrow_kinds, labels = parts.arrow_labels)
         end),
         CellVector(_make_mermaid_event_kinds()),
-        CellVector(_make_mermaid_arrow_kinds()),
+        CellVector(@computation _make_mermaid_arrow_kinds(p.arrow_color)),
         Cell(nothing),
         Cell(:vertical),
         Cell(SequenceChartTimeline(; mode = :ordinal)),

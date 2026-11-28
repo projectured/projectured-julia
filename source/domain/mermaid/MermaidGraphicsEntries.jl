@@ -13,7 +13,8 @@ stage takes the scaled theme of its domain from `appearance`.
 """
 function make_mermaid_graphics_entries(; measure, appearance)
     widget_theme = get_scaled_theme!(appearance, WidgetTheme)
-    label = ChainingProjection(RecursiveProjection(MermaidToSyntaxLabel(; theme = get_scaled_theme!(appearance, MermaidTheme))),
+    theme = get_scaled_theme!(appearance, MermaidTheme)
+    label = ChainingProjection(RecursiveProjection(MermaidToSyntaxLabel(; theme)),
                                RecursiveProjection(make_syntax_to_text_projection(; appearance)),
                                TextToGraphics(; measure))
     graph = NestingProjection(make_scrolling_graph_projection(
@@ -21,7 +22,8 @@ function make_mermaid_graphics_entries(; measure, appearance)
                                   measure, widget_theme);
                               recursion = label)
     Pair{Type,Any}[
-        MermaidSequenceDiagram => ChainingProjection(MermaidSequenceDiagramToSequenceChart(),
+        MermaidSequenceDiagram => ChainingProjection(MermaidSequenceDiagramToSequenceChart(;
+                                                         arrow_color = get_mermaid_style(theme, :arrow_color)),
             make_sequence_chart_projection(; measure, widget_theme,
                                            theme = get_scaled_theme!(appearance, SequenceChartTheme))),
         MermaidFlowchart => ChainingProjection(MermaidFlowchartToGraph(), graph),

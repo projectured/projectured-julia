@@ -50,7 +50,7 @@ export MermaidTheme, ScaledMermaidTheme
 export MermaidToSyntax
 export MermaidFileFormat, MermaidFile
 export MermaidToSyntaxLabel
-export MermaidSequenceDiagramToSequenceChart, MermaidSequenceDiagramToSequenceChartIoMap
+export MermaidSequenceDiagramToSequenceChartIoMap
 export MermaidFlowchartToGraph, MermaidDiagramToGraphIoMap
 export MermaidStateDiagramToGraph
 export MermaidPieChartToChart, MermaidPieChartToChartIoMap

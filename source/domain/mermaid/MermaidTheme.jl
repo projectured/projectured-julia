@@ -30,4 +30,6 @@ the default theme.
     number_text::ThemeText      = TextRole(:number_literal; font_role = :document_code)
     "The text in a box, a note and on a link of a drawing."
     label_text::ThemeText       = TextRole(:text; font_role = :document_text)
+    "The line and the head of each arrow of the drawing of a sequence diagram."
+    arrow_color::ThemeColor     = ColorRole(:text_muted)
 end

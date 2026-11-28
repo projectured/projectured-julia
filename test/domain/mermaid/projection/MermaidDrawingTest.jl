@@ -69,6 +69,9 @@ function test_mermaid_drawing()
     @test get_arrow_label(chart.arrows, 2) == "200 OK"
     # The dashed message of the frame has a dashed kind, the cross a head.
     kinds = collect(chart.arrow_kinds)
+    # Every arrow has the one colour of the theme, and the ends of a message draw no mark.
+    @test all(kind -> is_color_equal(kind.color, get_theme_value(MermaidTheme(), :arrow_color)), kinds)
+    @test collect(chart.event_kinds)[1].visible == false
     @test kinds[get_arrow_kind(chart.arrows, 2)].line_style === :dashed
     @test kinds[get_arrow_kind(chart.arrows, 3)].line_style === :dashed
     # Two notes: one over one lane and one over two lanes, the text on the first.
