@@ -78,8 +78,23 @@ ClaudeCodeACP 0.1.13 and its registry entry; the live check with a real Remote C
   `environment/all` that loads only ProjecturedPlatformTest. The ignored manifest of
   `package/ProjecturedPlatformTest` in the main checkout is from Julia 1.13.0-rc4 and does not
   load.
-- [ ] 4. The tests before a land: the whole suite of ClaudeCodeACP.jl, the run of all the parts of
+- [x] 4. The tests before a land: the whole suite of ClaudeCodeACP.jl, the run of all the parts of
   projectured-julia, and the fast parts of omnet-julia. The IDE gets the fixes with its next build.
+  - ClaudeCodeACP.jl: 506 of 506 (step 2).
+  - projectured-julia at `2ee9fc1b6`: 785 parts, all `done`; 3522165 pass, 0 error, 3822 broken,
+    and 1 fail in `test_editor_memory_cycle`. Its list of known growths names three holders of
+    files and folders, and in this run two of them did not grow in each half, so the list named
+    a growth that did not come. A second run of the part on the branch passed: 1 pass, 3 broken.
+    The check fails only at some times, and the branch changes no file or folder of the editor,
+    so the fault is not of the branch. It needs a decision of the owner: the rules give such a
+    check no `@test_broken`.
+  - omnet-julia `main` at `4ba5785e6`, its fast parts against the branch: 265 parts, 42878 pass,
+    0 error, 264 broken; `test_simulator` failed one check of a time (`large < small * 64`) and
+    passed in a second run, 6967 of 6967; `test_parallel_sim_dashboard_panel` stopped at its 600 s
+    bound, because the run had `--threads 2` and the part starts an engine with two workers of
+    its own. With `--threads 4`, as the land command of omnet-julia says, it passes: 10 pass, 5
+    broken, 4.6 s. The first try of this run stopped when the precompile of
+    `OmnetPresentationExample` passed the cap of 9 GB; the second had 16 GB.
 
 The work: the branch `local-command` of ClaudeCodeACP.jl (worktree
 `ClaudeCodeACP.jl-local-command`) and the branch `remote-control-button` of projectured-julia
