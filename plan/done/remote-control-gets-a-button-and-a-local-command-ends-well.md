@@ -96,6 +96,10 @@ ClaudeCodeACP 0.1.13 and its registry entry; the live check with a real Remote C
     broken, 4.6 s. The first try of this run stopped when the precompile of
     `OmnetPresentationExample` passed the cap of 9 GB; the second had 16 GB.
 
+Landed on 2026-11-28 with the word of the owner, not pushed: ClaudeCodeACP.jl `main` at `553d2f7`
+by a fast-forward, and projectured-julia `main` by a fast-forward after a rebase over three
+commits of plans. ClaudeCodeACP.jl has no new release; the IDE loads it from its main clone.
+
 The work: the branch `local-command` of ClaudeCodeACP.jl (worktree
 `ClaudeCodeACP.jl-local-command`) and the branch `remote-control-button` of projectured-julia
 (worktree `projectured-julia-remote-control-button`).
