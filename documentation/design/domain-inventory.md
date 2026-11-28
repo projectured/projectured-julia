@@ -2,7 +2,7 @@
 
 > **Kind:** reference · **For:** developer · **Status:** current · **Stands on:** [system-anatomy.md](system-anatomy.md), [package-rules.md](../rule/package-rules.md), [domain-anatomy.md](domain-anatomy.md)
 
-This document lists the twenty packages that hold the source domains of ProjecturEd, says how they depend on each other, and where the document of each one is. [domain-anatomy.md](domain-anatomy.md) describes the parts that every domain has, and [new-domain-guide.md](../guide/new-domain-guide.md) is the procedure to add one.
+This document lists the twenty-two packages that hold the source domains of ProjecturEd, says how they depend on each other, and where the document of each one is. [domain-anatomy.md](domain-anatomy.md) describes the parts that every domain has, and [new-domain-guide.md](../guide/new-domain-guide.md) is the procedure to add one.
 
 ## The domain documents
 
@@ -31,6 +31,7 @@ Each domain has one design document in the folder of its slice. Read [domain-ana
 | Process | [process.md](../package/domain/process/process.md) |
 | Git | [git.md](../package/domain/git/git.md) |
 | Pivot | [pivot.md](../package/domain/pivot/pivot.md) |
+| Mermaid diagrams | [mermaid.md](../package/domain/mermaid/mermaid.md) |
 | Conversation | [conversation.md](../package/platform/conversation/conversation.md), with [transcript.md](../package/platform/conversation/transcript.md) for the widget view |
 | Assistant | [assistant.md](../package/platform/assistant/assistant.md) |
 
@@ -47,7 +48,7 @@ Each domain is a triad of sibling packages: `package/Projectured<Name>/`, `packa
 
 ## The dependency table
 
-Fifteen domains depend on no other domain. Five build on one layer of domains, and one, Research, builds on Formula, which builds on Julia and Math.
+Fifteen domains depend on no other domain. Six build on one layer of domains, and one, Research, builds on Formula, which builds on Julia and Math.
 
 | Package | Code | Depends on |
 | --- | --- | --- |
@@ -72,8 +73,9 @@ Fifteen domains depend on no other domain. Five build on one layer of domains, a
 | `ProjecturedGit` | `source/domain/git/` | — |
 | `ProjecturedPivot` | `source/domain/pivot/` | Chart |
 | `ProjecturedResearch` | `source/domain/research/` | Formula, Graph, Markdown, Math |
+| `ProjecturedMermaid` | `source/domain/mermaid/` | Chart, Graph, SequenceChart |
 
-Each edge exists because one domain holds or makes the documents of another. A state machine guard is a Julia expression, and its diagram is a graph. A catalog prints as SQL statements. The code of a formula is a Julia tree or a math tree. A cell of a pivot holds a chart. A study holds a formula sheet as the method of an analysis, its map is a graph, and its report is a Markdown page. The file system, the conversation and the assistant look like domains but are slices of `ProjecturedPlatform`; a conversation part parses to JSON, Julia or XML through the natural registry, so the conversation slice needs no dependency on those domains.
+Each edge exists because one domain holds or makes the documents of another. A state machine guard is a Julia expression, and its diagram is a graph. A catalog prints as SQL statements. The code of a formula is a Julia tree or a math tree. A cell of a pivot holds a chart. A Mermaid diagram draws as a sequence chart, a graph or a chart. A study holds a formula sheet as the method of an analysis, its map is a graph, and its report is a Markdown page. The file system, the conversation and the assistant look like domains but are slices of `ProjecturedPlatform`; a conversation part parses to JSON, Julia or XML through the natural registry, so the conversation slice needs no dependency on those domains.
 
 ## What is NOT a domain package
 

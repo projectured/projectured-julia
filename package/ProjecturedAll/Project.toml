@@ -22,6 +22,7 @@ ProjecturedJulia = "8625b742-6071-4be0-bd92-d89876019251"
 ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
 ProjecturedMarkdown = "0d968d4c-e8d6-48b2-bf35-e636991e1b44"
 ProjecturedMath = "80f7b254-0441-42e3-ab4d-62a480615fad"
+ProjecturedMermaid = "f05d6518-b1f0-4c18-a096-270da8c7e728"
 ProjecturedPDF = "18e37c66-e2b2-4424-ab73-223891693292"
 ProjecturedPlatform = "b21cb890-5227-4e91-ae0e-8ab4d844f9f7"
 ProjecturedPivot = "eca914b8-c72d-4ebf-9e58-97ec1716e38c"
@@ -49,6 +50,7 @@ ProjecturedJulia = {path = "../ProjecturedJulia"}
 ProjecturedKernel = {path = "../ProjecturedKernel"}
 ProjecturedMarkdown = {path = "../ProjecturedMarkdown"}
 ProjecturedMath = {path = "../ProjecturedMath"}
+ProjecturedMermaid = {path = "../ProjecturedMermaid"}
 ProjecturedPDF = {path = "../ProjecturedPDF"}
 ProjecturedPlatform = {path = "../ProjecturedPlatform"}
 ProjecturedPivot = {path = "../ProjecturedPivot"}

@@ -40,6 +40,7 @@ import ProjecturedGit
 import ProjecturedPivot
 import ProjecturedWorkflow
 import ProjecturedResearch
+import ProjecturedMermaid
 
 include("../../../source/all/ProjecturedAll.jl")
 

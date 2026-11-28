@@ -42,6 +42,7 @@ import ProjecturedGit
 import ProjecturedPivot
 import ProjecturedWorkflow
 import ProjecturedResearch
+import ProjecturedMermaid
 
 # The workload of the binary. It runs after every package of the binary loads,
 # so the image holds again what a package loaded later made invalid below it.

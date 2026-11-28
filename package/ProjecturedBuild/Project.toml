@@ -25,6 +25,7 @@ ProjecturedLanguageServer = "1a85e49b-8115-4d59-ab70-0d3513ffc95a"
 ProjecturedMCP = "2b4e36b2-6b10-43fd-9b63-0a09efcd22da"
 ProjecturedMarkdown = "0d968d4c-e8d6-48b2-bf35-e636991e1b44"
 ProjecturedMath = "80f7b254-0441-42e3-ab4d-62a480615fad"
+ProjecturedMermaid = "f05d6518-b1f0-4c18-a096-270da8c7e728"
 ProjecturedOllama = "1e313069-2975-45bd-ba6e-35a6296eb437"
 ProjecturedPDF = "18e37c66-e2b2-4424-ab73-223891693292"
 ProjecturedPivot = "eca914b8-c72d-4ebf-9e58-97ec1716e38c"
@@ -59,6 +60,7 @@ ProjecturedLanguageServer = {path = "../ProjecturedLanguageServer"}
 ProjecturedMCP = {path = "../ProjecturedMCP"}
 ProjecturedMarkdown = {path = "../ProjecturedMarkdown"}
 ProjecturedMath = {path = "../ProjecturedMath"}
+ProjecturedMermaid = {path = "../ProjecturedMermaid"}
 ProjecturedOllama = {path = "../ProjecturedOllama"}
 ProjecturedPDF = {path = "../ProjecturedPDF"}
 ProjecturedPivot = {path = "../ProjecturedPivot"}

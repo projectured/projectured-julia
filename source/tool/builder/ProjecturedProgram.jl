@@ -347,7 +347,7 @@ const PROJECTURED_APPLICATION_IMPORTS = ["ProjecturedConsole", "ProjecturedPDF",
     "ProjecturedSQL", "ProjecturedDatabase", "ProjecturedGraph", "ProjecturedChart",
     "ProjecturedSequenceChart", "ProjecturedDBCatalog", "ProjecturedFormula",
     "ProjecturedFSM", "ProjecturedProcess", "ProjecturedGit", "ProjecturedPivot",
-    "ProjecturedWorkflow", "ProjecturedResearch"]
+    "ProjecturedWorkflow", "ProjecturedResearch", "ProjecturedMermaid"]
 
 """
     build_projectured_executable(; name = "projectured", backends = (:sdl, :web),
@@ -655,6 +655,9 @@ const PROJECTURED_PACKAGE_READMES = Dict(
     "ProjecturedLanguageServer" =>
         (summary = "Colours the names of a C or C++ file by their kinds, which a language server such as clangd gives.",
          document = "documentation/package/adapter/languageserver/languageserver.md"),
+    "ProjecturedMermaid" =>
+        (summary = "Mermaid diagrams: sequence diagrams, flowcharts, state diagrams and pie charts, read from their text and drawn.",
+         document = "documentation/package/domain/mermaid/mermaid.md"),
     "ProjecturedMCP" =>
         (summary = "Lets a client outside the process, such as an AI assistant, drive a running editor over the Model Context Protocol (MCP).",
          document = "documentation/package/adapter/mcp/mcp.md"),

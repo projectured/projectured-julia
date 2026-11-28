@@ -2,7 +2,7 @@
 
 julia_version = "1.13.1"
 manifest_format = "2.1"
-project_hash = "bf6308f9b5b765e66137bc28735d9b5d14c85fa5"
+project_hash = "12e0aebe393ecb69f31c619dfe991c64ad795760"
 
 [[deps.AMD]]
 deps = ["LinearAlgebra", "SparseArrays", "SuiteSparse_jll"]
@@ -857,7 +857,7 @@ uuid = "ba4baf6a-71dc-4770-b160-cab6259a07f0"
 version = "0.1.0"
 
 [[deps.ProjecturedAll]]
-deps = ["ProjecturedBook", "ProjecturedChart", "ProjecturedConsole", "ProjecturedDBCatalog", "ProjecturedDatabase", "ProjecturedFSM", "ProjecturedFormula", "ProjecturedGit", "ProjecturedGraph", "ProjecturedJSON", "ProjecturedJulia", "ProjecturedKernel", "ProjecturedMarkdown", "ProjecturedMath", "ProjecturedPDF", "ProjecturedPivot", "ProjecturedPlatform", "ProjecturedProcess", "ProjecturedRST", "ProjecturedResearch", "ProjecturedSQL", "ProjecturedSequenceChart", "ProjecturedWorkflow", "ProjecturedXML", "ProjecturedYAML"]
+deps = ["ProjecturedBook", "ProjecturedChart", "ProjecturedConsole", "ProjecturedDBCatalog", "ProjecturedDatabase", "ProjecturedFSM", "ProjecturedFormula", "ProjecturedGit", "ProjecturedGraph", "ProjecturedJSON", "ProjecturedJulia", "ProjecturedKernel", "ProjecturedMarkdown", "ProjecturedMath", "ProjecturedMermaid", "ProjecturedPDF", "ProjecturedPivot", "ProjecturedPlatform", "ProjecturedProcess", "ProjecturedRST", "ProjecturedResearch", "ProjecturedSQL", "ProjecturedSequenceChart", "ProjecturedWorkflow", "ProjecturedXML", "ProjecturedYAML"]
 path = "../../package/ProjecturedAll"
 uuid = "3e41c706-0d64-40b0-8e9d-89616f7fa6cc"
 version = "0.1.0"
@@ -899,7 +899,7 @@ uuid = "ed85f55b-e74c-4f3b-8176-8899111cfda7"
 version = "0.1.0"
 
 [[deps.ProjecturedBuild]]
-deps = ["ProjecturedACP", "ProjecturedAnthropic", "ProjecturedBook", "ProjecturedChart", "ProjecturedConsole", "ProjecturedDBCatalog", "ProjecturedDatabase", "ProjecturedFSM", "ProjecturedFormula", "ProjecturedGit", "ProjecturedGraph", "ProjecturedJSON", "ProjecturedJulia", "ProjecturedLanguageServer", "ProjecturedMCP", "ProjecturedMarkdown", "ProjecturedMath", "ProjecturedOllama", "ProjecturedPDF", "ProjecturedPivot", "ProjecturedPlatform", "ProjecturedPrecompile", "ProjecturedProcess", "ProjecturedRST", "ProjecturedResearch", "ProjecturedSDL", "ProjecturedSQL", "ProjecturedSequenceChart", "ProjecturedWeb", "ProjecturedWorkflow", "ProjecturedXML", "ProjecturedYAML"]
+deps = ["ProjecturedACP", "ProjecturedAnthropic", "ProjecturedBook", "ProjecturedChart", "ProjecturedConsole", "ProjecturedDBCatalog", "ProjecturedDatabase", "ProjecturedFSM", "ProjecturedFormula", "ProjecturedGit", "ProjecturedGraph", "ProjecturedJSON", "ProjecturedJulia", "ProjecturedLanguageServer", "ProjecturedMCP", "ProjecturedMarkdown", "ProjecturedMath", "ProjecturedMermaid", "ProjecturedOllama", "ProjecturedPDF", "ProjecturedPivot", "ProjecturedPlatform", "ProjecturedPrecompile", "ProjecturedProcess", "ProjecturedRST", "ProjecturedResearch", "ProjecturedSDL", "ProjecturedSQL", "ProjecturedSequenceChart", "ProjecturedWeb", "ProjecturedWorkflow", "ProjecturedXML", "ProjecturedYAML"]
 path = "../../package/ProjecturedBuild"
 uuid = "0d12d704-e35e-4db7-ba28-9ff6e8d6dafd"
 version = "0.1.0"
@@ -1219,6 +1219,24 @@ path = "../../package/ProjecturedMathTest"
 uuid = "35efe23a-a24b-424c-93f0-086222c9adeb"
 version = "0.1.0"
 
+[[deps.ProjecturedMermaid]]
+deps = ["ProjecturedChart", "ProjecturedGraph", "ProjecturedKernel", "ProjecturedPlatform", "ProjecturedPrecompile", "ProjecturedSequenceChart"]
+path = "../../package/ProjecturedMermaid"
+uuid = "f05d6518-b1f0-4c18-a096-270da8c7e728"
+version = "0.1.0"
+
+[[deps.ProjecturedMermaidExample]]
+deps = ["ProjecturedChart", "ProjecturedGraph", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedMermaid", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedSequenceChart"]
+path = "../../package/ProjecturedMermaidExample"
+uuid = "5c6f682b-eaa0-41da-922f-8535a298c15b"
+version = "0.1.0"
+
+[[deps.ProjecturedMermaidTest]]
+deps = ["ProjecturedChart", "ProjecturedGraph", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedMermaid", "ProjecturedMermaidExample", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedPlatformTest", "ProjecturedPrecompile", "ProjecturedSequenceChart", "Test"]
+path = "../../package/ProjecturedMermaidTest"
+uuid = "6361ca9f-78c8-435a-9617-2d34a0573d26"
+version = "0.1.0"
+
 [[deps.ProjecturedODBC]]
 deps = ["DBInterface", "ODBC", "ProjecturedDBCatalog", "ProjecturedDatabase", "ProjecturedKernel", "ProjecturedPlatform", "ProjecturedSQL", "Tables"]
 path = "../../package/ProjecturedODBC"
@@ -1436,7 +1454,7 @@ uuid = "b8f37bf2-d7d5-44f6-aa47-dae3ecf6ffb1"
 version = "0.1.0"
 
 [[deps.ProjecturedTest]]
-deps = ["DataFrames", "HTTP", "ProjecturedACPTest", "ProjecturedAll", "ProjecturedAnthropicTest", "ProjecturedBookTest", "ProjecturedChartTest", "ProjecturedConsoleTest", "ProjecturedConversationExample", "ProjecturedDBCatalogTest", "ProjecturedDataFrames", "ProjecturedDataFramesTest", "ProjecturedDatabaseTest", "ProjecturedExample", "ProjecturedFSMTest", "ProjecturedFormulaTest", "ProjecturedGitTest", "ProjecturedGraphTest", "ProjecturedJSON", "ProjecturedJSONTest", "ProjecturedJulia", "ProjecturedJuliaTest", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedLanguageServerTest", "ProjecturedMCP", "ProjecturedMCPTest", "ProjecturedMarkdown", "ProjecturedMarkdownTest", "ProjecturedMathTest", "ProjecturedODBC", "ProjecturedODBCTest", "ProjecturedOllamaTest", "ProjecturedPDFTest", "ProjecturedPivotTest", "ProjecturedPlatform", "ProjecturedPlatformTest", "ProjecturedProcessTest", "ProjecturedRSTTest", "ProjecturedResearchTest", "ProjecturedSDL", "ProjecturedSDLTest", "ProjecturedSQLTest", "ProjecturedSequenceChartTest", "ProjecturedTulip", "ProjecturedTulipTest", "ProjecturedVideo", "ProjecturedVideoTest", "ProjecturedWeb", "ProjecturedWebTest", "ProjecturedWorkflowTest", "ProjecturedXML", "ProjecturedXMLTest", "ProjecturedYAML", "ProjecturedYAMLTest", "Sockets", "TOML", "Test"]
+deps = ["DataFrames", "HTTP", "ProjecturedACPTest", "ProjecturedAll", "ProjecturedAnthropicTest", "ProjecturedBookTest", "ProjecturedChartTest", "ProjecturedConsoleTest", "ProjecturedConversationExample", "ProjecturedDBCatalogTest", "ProjecturedDataFrames", "ProjecturedDataFramesTest", "ProjecturedDatabaseTest", "ProjecturedExample", "ProjecturedFSMTest", "ProjecturedFormulaTest", "ProjecturedGitTest", "ProjecturedGraphTest", "ProjecturedJSON", "ProjecturedJSONTest", "ProjecturedJulia", "ProjecturedJuliaTest", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedLanguageServerTest", "ProjecturedMCP", "ProjecturedMCPTest", "ProjecturedMarkdown", "ProjecturedMarkdownTest", "ProjecturedMathTest", "ProjecturedMermaidTest", "ProjecturedODBC", "ProjecturedODBCTest", "ProjecturedOllamaTest", "ProjecturedPDFTest", "ProjecturedPivotTest", "ProjecturedPlatform", "ProjecturedPlatformTest", "ProjecturedProcessTest", "ProjecturedRSTTest", "ProjecturedResearchTest", "ProjecturedSDL", "ProjecturedSDLTest", "ProjecturedSQLTest", "ProjecturedSequenceChartTest", "ProjecturedTulip", "ProjecturedTulipTest", "ProjecturedVideo", "ProjecturedVideoTest", "ProjecturedWeb", "ProjecturedWebTest", "ProjecturedWorkflowTest", "ProjecturedXML", "ProjecturedXMLTest", "ProjecturedYAML", "ProjecturedYAMLTest", "Sockets", "TOML", "Test"]
 path = "../../package/ProjecturedTest"
 uuid = "c3f1d2e8-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
 version = "0.1.0"

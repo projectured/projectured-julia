@@ -129,6 +129,6 @@ print_natural_text(parse_json("""{"a": [1, 2]}"""))
 
 - `book` has no text form, no file type and no method of `make_syntax_projection`.
 - `chart`, `sequencechart`, `fsm` and `process` register no natural row. A caller builds their projection chain.
-- `markdown`, `rst`, `book` and `math` declare their abstract root by hand and have no `@gestures` tables. `sql` uses `@domain` but has no `@gestures` table either.
+- `markdown`, `rst`, `book`, `math` and `mermaid` declare their abstract root by hand and have no `@gestures` tables. `sql` uses `@domain` but has no `@gestures` table either.
 - `MathFile` has no reference marker, so a multi-file project can not cut a math document into another file.
 - `database` holds an adapter interface and no projection. `odbc` is the opt-in package that implements it.

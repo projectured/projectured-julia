@@ -40,6 +40,7 @@ const DOMAIN_EDGES = Dict(
     "ProjecturedPivot"         => ["ProjecturedChart"],
     "ProjecturedWorkflow"      => String[],
     "ProjecturedResearch"      => ["ProjecturedFormula", "ProjecturedGraph", "ProjecturedMarkdown", "ProjecturedMath"],
+    "ProjecturedMermaid"       => ["ProjecturedChart", "ProjecturedGraph", "ProjecturedSequenceChart"],
 )
 
 # The kernel is the one package every other package may reach. Below the
