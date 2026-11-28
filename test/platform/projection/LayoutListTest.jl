@@ -270,6 +270,17 @@ end
     @test op isa ReplaceSelectionOperation && slot(op) == RangeReferenceStep(0, 1)
 end
 
+# A list selected as a whole walks Tab among the children that it built, so a list of
+# ten million children answers at once, and with no focusable child it declines.
+@testset "Tab in a list selected as a whole walks only the built children" begin
+    layout = column(make_labels(10_000_000))
+    io = print_document(rec, nothing, layout, context())
+    texts(io.output)
+    getfield(layout, :selection)[] = EmptyReference()
+    @test read(io, KeyPress('\t'; time = 0.0)) === nothing
+    @test read(io, KeyPress('\t', ModifierKeys(shift = true); time = 0.0)) === nothing
+end
+
 @testset "a row that stays keeps its print, at the place and the path of its new count" begin
     rows = label_rows(6)
     layout = grid(list_of(rows))

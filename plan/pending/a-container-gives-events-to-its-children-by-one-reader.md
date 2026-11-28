@@ -208,6 +208,47 @@ of the tabbed pane, of the transform pane and of the drawn children of a chart, 
 text field, and the accordion's `_translate_pointer_event`. The table keeps `_wt_translate_event`,
 which also chooses which kinds pass to a cell: that is the grid protocol of the table (§6).
 
+**The first run of all parts** (2026-11-28, before the review fixes): 786 parts, 3,522,134 pass,
+2 fail, 2 error, 3823 broken. Two causes:
+- **The workflow lost its Tab.** The row of an outline is a `WidgetCard` whose gesture table binds
+  Tab to the indent of the node. The new Tab rule of the card answered before the table of the
+  card. So `read_placed_tab` now asks the gesture table of the container first, and walks only
+  when the table declines Tab: a part that takes Tab keeps it (N4 of the Tab plan). The layouts
+  and the composite walked before their table on main; no table of theirs binds Tab.
+- **An Alt+double click on a button of a dialog selected nothing.** The rule of the dialog joined
+  the close of the window to every answer of a button, also to the selection of an Alt gesture.
+  The compound answer is no `ReplaceSelectionOperation`, so the conversion of the press to a whole
+  selection, after the rules of the level, made it empty. By D10, Alt means "select, do not act":
+  an answer that only moves the selection closes nothing now.
+
+**The review of the diff** (a code reviewer, 2026-11-28) found 10 points, and each held:
+1. A key that a button of a dialog takes ran the action and left the dialog open: the rule joined
+   the close only to a click. It joins it to a key on the selected button too.
+2. Tab in a list selected as a whole walked the whole list, which can be endless: with no child
+   selected, the walk took `get_first_focusable_path` of the whole document. With no child
+   selected, the walk now goes through the drawn children (`get_slots()`) in their order.
+3. Tab in a dialog went from the buttons to the content, against the order in which the dialog
+   draws them. The slot 1 of a dialog is its content now, and the buttons follow.
+4. Tab in a folded card went into its hidden content, by the same walk as point 2; the same fix
+   holds, because a folded card draws no content.
+5. A point anywhere in the card of a dialog reached the content, also for a move and a dwell.
+   The content now gets a point where it drew something, and the dialog keeps its rule that a left
+   click in the card that reaches no child goes to the content, as before.
+6. The Tab walk of a composite used the index of a drawn child as the index of its element. The
+   composite draws only widgets, layouts and constraints (`_is_composite_drawn`, which its printer
+   uses too), and its slot `i` is its `i`-th drawn element.
+7. The lists sorted their built children at each event. `get_slots` is a function now, which only
+   the walk of Tab calls.
+8. `slots = nothing` had no caller, and `find_first_child_at` no caller outside the layout slice:
+   the default and the export go.
+9. `widget.md` and a comment named `get_next_focusable_index`, which no container calls now.
+10. Names: `_get_toolbar_children` is `_get_element_children` (the toolbar and the menu), the shell
+    reads its selection plainly, and `_find_entry_slot` gives `nothing` for no slot.
+
+New tests: a key on the selected button of a dialog closes the window; Tab goes from the content
+of a dialog to its first button; Tab in a list of ten million children selected as a whole answers
+at once; Tab in a composite moves past an element that it does not draw.
+
 **Helpers that go:** `_read_layout_children`, `_read_layout_move`, `_read_layout_entry`,
 `_find_layout_slot_at`, `_route_to_children`, `_route_to_children_reverse`, `_route_move`,
 `_route_move_reverse`, `_selected_layout_slot`, `_get_target_layout_slot`, `_reroot_into_child`,
@@ -215,5 +256,5 @@ which also chooses which kinds pass to a cell: that is the grid protocol of the 
 `_advance_layout_tab`, `_find_selected_layout_list_index`, `_find_grid_list_cell`,
 `_route_composite_event`, `_read_composite_move`, `_reroot_composite`, `_selected_composite_slot`,
 `_advance_composite_tab`, `_route_split_event`, `_read_split_slot_move`, `_selected_split_slot`,
-`_advance_split_tab`, `_read_children_move`, `_read_card_move`, `_card_reroot`, `_find_child_hit`
-and `_translate_pointer_event`. `_read_widget_child_at` stays for the menu item.
+`_advance_split_tab`, `_read_children_move`, `_read_card_move`, `_card_reroot`, `_find_child_hit`,
+`_translate_pointer_event`, `_get_dialog_slot_steps` and `_get_dialog_entries`. `_read_widget_child_at` stays for the menu item.

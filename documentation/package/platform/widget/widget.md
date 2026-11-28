@@ -155,7 +155,7 @@ A container keeps an event only by a rule of its own, which reads the answer of 
 - `WidgetTransformPane` zooms and pans with the wheel that its content does not answer, as a scroll pane lets a nested pane scroll first.
 - `WidgetTabbedPane`, `WidgetScrollPane` and `WidgetAccordion` read their strip, their bars and their headers, which are no children.
 
-Tab moves the selection to the next focusable widget. A container gives Tab to its selected child first. When the child returns `nothing`, the container selects the first focusable document of the next sibling with `get_next_focusable_index`. At the end of the tree, `FocusCyclingProjection` of the focus package starts over at the first focusable document; see [focus.md](../focus/focus.md). The focusable types are the enabled controls of the `FocusableWidget` union in `WidgetDocument.jl`.
+Tab moves the selection to the next focusable widget. A container gives Tab to its selected child first. When the child returns `nothing`, the container selects the first focusable document of the next child that it drew (`read_placed_tab`). At the end of the tree, `FocusCyclingProjection` of the focus package starts over at the first focusable document; see [focus.md](../focus/focus.md). The focusable types are the enabled controls of the `FocusableWidget` union in `WidgetDocument.jl`.
 
 A tabbed pane draws its first tab when its selection names no tab. `has_dormant_selection` is `true` for `WidgetTabbedPane`, `WidgetTabPage` and `WidgetSplitPane`, so a pane that loses the focus keeps the tab that it shows and the caret in that tab.
 

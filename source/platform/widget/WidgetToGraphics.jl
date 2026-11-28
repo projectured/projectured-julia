@@ -2057,7 +2057,7 @@ end
 # (`read_placed_children`): a pointer gesture goes to the topmost child that drew at
 # its point, and a point off the container reaches no child. `get_steps(slot)` leads
 # to the child at `slot`, and `find_slot(path, n)` gives the slot that a path names,
-# or 0.
+# or `nothing`.
 function _get_widget_children(iomap, get_steps, find_slot)
     entries = getfield(iomap, :child_iomaps)[]::Vector
     n = length(entries)
@@ -2065,16 +2065,16 @@ function _get_widget_children(iomap, get_steps, find_slot)
                                          find_topmost_child_at(entries, x, y),
                    find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing,
                    get_steps,
-                   find_slot = path -> (slot = find_slot(path, n); slot == 0 ? nothing : slot),
-                   slots = 1:n)
+                   find_slot = path -> find_slot(path, n),
+                   get_slots = () -> 1:n)
 end
 
 # The slot of the entry of `entries` whose child a path in `input` goes into, found by
-# the values that the path reaches (`_find_target_entry`), or 0.
+# the values that the path reaches (`_find_target_entry`), or `nothing`.
 function _find_entry_slot(input, entries::Vector, path)
     found = _find_target_entry(input, entries, path)
-    found === nothing && return 0
-    something(findfirst(entry -> entry === first(found), entries), 0)
+    found === nothing && return nothing
+    findfirst(entry -> entry === first(found), entries)
 end
 
 # The children of a widget container whose path names a child by the value that it
@@ -3659,42 +3659,64 @@ map_operation_backward(::WidgetDialogToGraphicsCanvas, iomap::WidgetBoxIoMap, op
 function read_intent(p::WidgetDialogToGraphicsCanvas, recursion, change::Intent,
                      iomap::WidgetDialogToGraphicsCanvasIoMap)
     gesture = change.gesture
-    change.route === nothing && change.operation === nothing && _positioned_event(gesture) &&
-        !(gesture isa MouseMove) && _outside_widget(iomap, gesture) && return Intent(gesture, nothing)
-    read_placed_children(p, recursion, change, iomap, _get_dialog_children(iomap); annotate = false)
+    children = _get_dialog_children(iomap)
+    if change.route === nothing && change.operation === nothing && _positioned_event(gesture) &&
+       !(gesture isa MouseMove)
+        _outside_widget(iomap, gesture) && return Intent(gesture, nothing)
+        # A left click in the card that reaches no child goes to the content.
+        if gesture isa MouseClick && gesture.button === :left && iomap.content_entry !== nothing &&
+           _is_in_dialog_card(iomap, gesture) && children.find_at(Int(gesture.x), Int(gesture.y)) === nothing
+            return read_entry_child(p, recursion, change, iomap, iomap.content_entry, (FieldReferenceStep("content"),))
+        end
+    end
+    read_placed_children(p, recursion, change, iomap, children; annotate = false)
 end
 
-read_gesture(p::WidgetDialogToGraphicsCanvas, iomap::WidgetDialogToGraphicsCanvasIoMap, evt::KeyPress;
-             answer = nothing) = read_placed_tab(p, iomap, evt, answer, _get_dialog_children(iomap); annotate = false)
-
-# The children of a dialog: its buttons, `buttons[i]`, and then its content. A point
-# on a button reaches the button, and a point elsewhere in the card the content.
+# The children of a dialog: the slot 1 is its content, and the slot `i + 1` its
+# button `buttons[i]`, so Tab walks the content and then the buttons, in the order
+# that the dialog draws them. A point on a button reaches the button, and a point
+# where the content drew reaches the content.
 function _get_dialog_children(iomap::WidgetDialogToGraphicsCanvasIoMap)
-    entries = _get_dialog_entries(iomap)
     buttons = iomap.button_entries::Vector
+    content = iomap.content_entry
+    entries = Any[content, buttons...]
     n = length(entries)
     function find_at(x, y)
         _is_outside_widget_at(iomap, x, y) && return nothing
         slot = find_topmost_child_at(buttons, x, y)
-        slot === nothing || return slot
-        iomap.content_entry !== nothing && _is_in_dialog_card(iomap, (x = x, y = y)) ? n : nothing
+        slot === nothing || return slot + 1
+        content !== nothing && find_topmost_child_at(Any[content], x, y) !== nothing ? 1 : nothing
     end
-    PlacedChildren(; find_at, find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing,
-                   get_steps = slot -> _get_dialog_slot_steps(iomap, slot),
-                   find_slot = path -> (slot = _find_entry_slot(iomap.input, entries, path); slot == 0 ? nothing : slot),
-                   slots = 1:n)
+    get_steps(slot) = slot == 1 ? (FieldReferenceStep("content"),) :
+                      (FieldReferenceStep("buttons"), RangeReferenceStep(slot - 2, slot - 1))
+    PlacedChildren(; find_at, find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing, get_steps,
+                   find_slot = path -> _find_entry_slot(iomap.input, entries, path),
+                   get_slots = () -> 1:n)
 end
 
-# The rules of a dialog: a left click on a button runs the action of the button and
-# closes the window; Escape that the content does not answer, and a left click on the
-# backdrop, outside the card, close the window.
-function read_gesture(::WidgetDialogToGraphicsCanvas, iomap::WidgetDialogToGraphicsCanvasIoMap,
-                      evt::Union{KeyDown, MouseClick}; answer = nothing)
+# Whether `answer` is the answer of a button of the dialog to `evt` that acts: a left
+# click on a button, or a key to the button that the selection of the dialog names.
+# An answer that only moves the selection, such as the caret of an Alt+click, does not
+# act, so it closes nothing.
+function _is_dialog_button_answer(iomap::WidgetDialogToGraphicsCanvasIoMap, evt, answer)
+    (answer isa Operation && !(answer isa ReplaceSelectionOperation)) || return false
+    children = _get_dialog_children(iomap)
+    slot = evt isa MouseClick ? (evt.button === :left ? children.find_at(Int(evt.x), Int(evt.y)) : nothing) :
+                                children.find_slot(getfield(iomap.input, :selection)[])
+    slot !== nothing && slot >= 2
+end
+
+# The rules of a dialog: the answer of a button, to a left click or to a key, runs the
+# action of the button and closes the window; Tab walks the content and the buttons;
+# Escape that the content does not answer, and a left click on the backdrop, outside
+# the card, close the window.
+function read_gesture(p::WidgetDialogToGraphicsCanvas, iomap::WidgetDialogToGraphicsCanvasIoMap,
+                      evt::Union{KeyDown, KeyPress, MouseClick}; answer = nothing)
     if answer !== nothing
-        is_button = evt isa MouseClick && evt.button === :left && answer isa Operation &&
-                    find_topmost_child_at(iomap.button_entries::Vector, Int(evt.x), Int(evt.y)) !== nothing
-        return is_button ? CompoundOperation(Any[answer, CloseWindowOperation(iomap.input.popup_id)]) : nothing
+        _is_dialog_button_answer(iomap, evt, answer) || return nothing
+        return CompoundOperation(Any[answer, CloseWindowOperation(iomap.input.popup_id)])
     end
+    evt isa KeyPress && return read_placed_tab(p, iomap, evt, answer, _get_dialog_children(iomap); annotate = false)
     evt isa KeyDown && return evt.key === :escape ? CloseWindowOperation(iomap.input.popup_id) : nothing
     evt.button === :left && !_is_in_dialog_card(iomap, evt) ? CloseWindowOperation(iomap.input.popup_id) : nothing
 end
@@ -3703,22 +3725,6 @@ end
 function _is_in_dialog_card(iomap::WidgetDialogToGraphicsCanvasIoMap, evt)
     (cx, cy, cw, ch) = iomap.card
     cx <= evt.x < cx + cw && cy <= evt.y < cy + ch
-end
-
-# The steps to the child of a dialog at `slot` of `_get_dialog_entries`: the buttons
-# first, `buttons[i]`, and then the content.
-function _get_dialog_slot_steps(iomap::WidgetDialogToGraphicsCanvasIoMap, slot::Int)
-    count = length(iomap.button_entries::Vector)
-    slot <= count ? (FieldReferenceStep("buttons"), RangeReferenceStep(slot - 1, slot)) :
-                    (FieldReferenceStep("content"),)
-end
-
-# The children of a dialog that the pointer reaches, the buttons and then the
-# content, as `(x, y, child_iomap)` entries.
-function _get_dialog_entries(iomap::WidgetDialogToGraphicsCanvasIoMap)
-    entries = Any[iomap.button_entries::Vector...]
-    iomap.content_entry === nothing || push!(entries, iomap.content_entry)
-    entries
 end
 
 # ── WidgetMenuItem ──────────────────────────────────────────────────────────
@@ -4215,11 +4221,11 @@ map_reference_backward(::WidgetMenuToGraphicsCanvas, iomap, reference) =
 function read_intent(p::WidgetMenuToGraphicsCanvas, recursion, change::Intent, iomap::WidgetChildrenIoMap)
     change.route === nothing && change.operation === nothing && change.gesture isa Union{MouseDown, MouseUp} &&
         return read_child_intent(p, recursion, change, iomap, nothing)
-    read_placed_children(p, recursion, change, iomap, _get_toolbar_children(iomap); annotate = false)
+    read_placed_children(p, recursion, change, iomap, _get_element_children(iomap); annotate = false)
 end
 
 read_gesture(p::WidgetMenuToGraphicsCanvas, iomap::WidgetChildrenIoMap, evt::KeyPress; answer = nothing) =
-    read_placed_tab(p, iomap, evt, answer, _get_toolbar_children(iomap); annotate = false)
+    read_placed_tab(p, iomap, evt, answer, _get_element_children(iomap); annotate = false)
 
 # The keys of a menu move its highlight and choose its item.
 read_gesture(::WidgetMenuToGraphicsCanvas, iomap::WidgetChildrenIoMap, evt::KeyDown;
@@ -4256,7 +4262,7 @@ function print_document(p::WidgetCompositeToGraphicsCanvas, recursion, w::Widget
     # a structural edit reuses survivors.
     child_cells = make_reconciled_child_iomaps_cell(
         () -> Any[c for c in w.elements
-                  if (c isa WidgetDocument || c isa LayoutDocument || c isa LayoutConstraint)],
+                  if _is_composite_drawn(c)],
         (_, c) -> print_child(recursion, c, _make_composite_child_context(w, geometry, c, ctx)))
     # The natural extent of the children together, before the box around them. A
     # context with a minimum, as a slot that the composite fills gives, makes the
@@ -4390,7 +4396,36 @@ end
 read_gesture(p::WidgetCompositeToGraphicsCanvas, iomap::WidgetChildrenIoMap, evt::KeyPress;
              answer = nothing) = read_placed_tab(p, iomap, evt, answer, _get_composite_children(iomap); annotate = false)
 
-_get_composite_children(iomap) = _get_widget_children(iomap, _get_composite_slot_steps, _get_elements_slot)
+# The children of a composite: the slot `i` is its `i`-th drawn element, as its printer
+# draws them (`_is_composite_drawn`).
+function _get_composite_children(iomap)
+    w = iomap.input
+    w isa WidgetComposite ||
+        return _get_widget_children(iomap, _get_composite_slot_steps, (path, n) -> _find_slot_or_nothing(_get_elements_slot(path, n)))
+    _get_widget_children(iomap, slot -> _get_composite_element_steps(w, slot),
+                         (path, n) -> _find_composite_element_slot(w, path, n))
+end
+
+# Whether a composite draws `element`: a widget, a layout and a child in a
+# `LayoutConstraint` re-enter the recursion, and any other element is not drawn.
+_is_composite_drawn(element) = element isa WidgetDocument || element isa LayoutDocument || element isa LayoutConstraint
+
+# The steps `elements[i]` to the drawn element at `slot` of a composite.
+function _get_composite_element_steps(w::WidgetComposite, slot::Int)
+    index = findall(_is_composite_drawn, collect(w.elements))[slot]
+    (FieldReferenceStep("elements"), RangeReferenceStep(index - 1, index))
+end
+
+# The slot of the drawn element that a path `elements[i].<rest>` goes into, or `nothing`.
+function _find_composite_element_slot(w::WidgetComposite, path, n::Int)
+    elements = collect(w.elements)
+    index = _get_elements_slot(path, length(elements))
+    (index == 0 || !_is_composite_drawn(elements[index])) && return nothing
+    slot = count(_is_composite_drawn, elements[1:index])
+    slot <= n ? slot : nothing
+end
+
+_find_slot_or_nothing(slot::Int) = slot == 0 ? nothing : slot
 
 # The rules of a composite and of a split pane before their children: a pointer
 # gesture off the container answers nothing, and a press over no child goes to each
@@ -4469,11 +4504,10 @@ end
 _get_composite_slot_steps(slot::Int) =
     (FieldReferenceStep("elements"), RangeReferenceStep(slot - 1, slot))
 
-# The focus walk (`get_first_focusable_path`, `get_last_focusable_path`,
-# `get_next_focusable_index`, `_focusable_path`) lives in `FocusModule`, which names no
-# widget type, so the `LayoutToGraphics` reader shares it for Tab traversal.
-# `WidgetModule` answers its `is_focusable_document` trait for `FocusableWidget`.
-# The three walk functions are imported at the top of this file.
+# The focus walk (`get_first_focusable_path`, `get_last_focusable_path`) lives in
+# `FocusModule`, which names no widget type, and the one Tab rule of a container
+# (`read_placed_tab`) uses it. `WidgetModule` answers its `is_focusable_document` trait
+# for `FocusableWidget`.
 
 # ── WidgetShell ─────────────────────────────────────────────────────────────
 
@@ -4654,7 +4688,7 @@ function read_intent(p::WidgetShellToGraphicsCanvas, recursion, change::Intent,
     shell = iomap.input
     children = _get_shell_children(iomap)
     if !(change.operation === nothing && _positioned_event(gesture)) &&
-       children.find_slot(_get_shell_selection(shell)) === nothing
+       children.find_slot(getfield(shell, :selection)[]) === nothing
         entries = getfield(iomap, :child_iomaps)[]::Vector
         slot = findfirst(entry -> entry !== nothing && get_iomap_input(last(entry)) === shell.content, entries)
         slot === nothing && return read_child_intent(p, recursion, change, iomap, nothing)
@@ -4670,7 +4704,6 @@ read_gesture(p::WidgetShellToGraphicsCanvas, iomap::WidgetChildrenIoMap, evt::Ke
 _get_shell_children(iomap) =
     _get_entry_children(iomap, slot -> _get_shell_entry_steps(iomap.input, getfield(iomap, :child_iomaps)[][slot]))
 
-_get_shell_selection(shell) = getfield(shell, :selection)[]
 
 # The rule of a shell: a key down that matches the shortcut of an enabled command of
 # its menu bar or toolbar fires the command, over the answer of the focused child, so
@@ -5570,7 +5603,8 @@ end
 # The children of a split pane: the slot `i` shows `elements[i]`, through the
 # `child` of a `LayoutConstraint` that wraps it.
 _get_split_children(iomap) =
-    _get_widget_children(iomap, slot -> _get_split_slot_steps(iomap.input, slot), _get_elements_slot)
+    _get_widget_children(iomap, slot -> _get_split_slot_steps(iomap.input, slot),
+                         (path, n) -> _find_slot_or_nothing(_get_elements_slot(path, n)))
 
 # The rules of a split pane. The drag of a divider wins over the answer of a slot: a
 # press on a divider starts it, and its moves, its end and its cancel follow it. Tab
@@ -8548,13 +8582,13 @@ map_reference_backward(::WidgetToolbarToGraphicsCanvas, iomap, reference) =
 # (`read_placed_children`). An item answers a press with its pressed look, so the
 # press leaves the focus where it is.
 read_intent(p::WidgetToolbarToGraphicsCanvas, recursion, change::Intent, iomap::WidgetChildrenIoMap) =
-    read_placed_children(p, recursion, change, iomap, _get_toolbar_children(iomap); annotate = false)
+    read_placed_children(p, recursion, change, iomap, _get_element_children(iomap); annotate = false)
 
 read_gesture(p::WidgetToolbarToGraphicsCanvas, iomap::WidgetChildrenIoMap, evt::KeyPress; answer = nothing) =
-    read_placed_tab(p, iomap, evt, answer, _get_toolbar_children(iomap); annotate = false)
+    read_placed_tab(p, iomap, evt, answer, _get_element_children(iomap); annotate = false)
 
 # The children of a toolbar or a menu: the slot `i` is its `i`-th widget element.
-_get_toolbar_children(iomap) =
+_get_element_children(iomap) =
     _get_entry_children(iomap, slot -> _get_widget_element_steps(iomap.input.elements, slot))
 
 # ── WidgetStatusBar (Stage 4) ─────────────────────────────────────────────────

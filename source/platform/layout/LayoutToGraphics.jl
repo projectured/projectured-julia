@@ -435,7 +435,7 @@ function _annotate_operation(document, op::ReplaceReferencedValueOperation)
 end
 
 """
-    PlacedChildren(; find_at, find_entry, get_steps, find_slot, slots = nothing)
+    PlacedChildren(; find_at, find_entry, get_steps, find_slot, get_slots)
 
 The children of a container that draws each child at a place of its own, as
 [`read_placed_children`](@ref) reads them. The container gives each child a slot, a
@@ -453,19 +453,19 @@ value that `isless` orders, such as an index or a row and a column:
 - `find_slot(path)` — the slot of the child that a path in the input of the
   container goes into, or `nothing`: the selection and the mouse target name a
   child so;
-- `slots` — the slots of the children in their order, which the walk of Tab
-  follows, or `nothing` for a container that has no walk of Tab.
+- `get_slots()` — the slots of the children that the container drew, in their
+  order, which the walk of Tab follows. A list gives the children that it built.
 """
 struct PlacedChildren{A,E,S,P,L}
     find_at::A
     find_entry::E
     get_steps::S
     find_slot::P
-    slots::L
+    get_slots::L
 end
 
-PlacedChildren(; find_at, find_entry, get_steps, find_slot, slots = nothing) =
-    PlacedChildren(find_at, find_entry, get_steps, find_slot, slots)
+PlacedChildren(; find_at, find_entry, get_steps, find_slot, get_slots) =
+    PlacedChildren(find_at, find_entry, get_steps, find_slot, get_slots)
 
 """
     find_first_child_at(entries, x, y) -> slot or nothing
@@ -574,28 +574,28 @@ _is_point_gesture(gesture) =
 
 The rule of Tab of a container that reads its [`PlacedChildren`](@ref) `children` with
 [`read_placed_children`](@ref), for its `read_gesture` of a `KeyPress`. When the
-selected child declines Tab, the selection moves to the next child in `slots` that
-takes the focus, into its first leaf, or into the last leaf of the child before with
-Shift. With no child selected, the selection goes into the first (last) leaf of the
-container. With no such child, the container declines, so its parent moves on. The
-move is relative to the container; the passing of the parent roots it. Every other
-key, and Tab in a container with no `slots`, has the rules of the default.
+selected child declines Tab, the selection moves to the next child of `get_slots()`
+that takes the focus, into its first leaf, or into the last leaf of the child before
+with Shift. With no child selected, the selection goes into the first (last) leaf of
+the first (last) child that has one. The walk takes only the children that the
+container drew, so it enters no hidden part and walks no list past what it built.
+With no such child, the container declines, so its parent moves on. The move is
+relative to the container; the passing of the parent roots it. The gesture table of
+the container reads a key first, so a container that binds Tab keeps it, and every
+other key has the rules of the default.
 """
 function read_placed_tab(p, iomap, evt::KeyPress, answer, children::PlacedChildren; annotate::Bool = true)
-    (answer === nothing && evt.char == '\t' && children.slots !== nothing) ||
-        return invoke(read_gesture, Tuple{Projection, Any, Any}, p, iomap, evt; answer)
+    own = invoke(read_gesture, Tuple{Projection, Any, Any}, p, iomap, evt; answer)
+    (own === nothing && answer === nothing && evt.char == '\t') || return own
     _advance_placed_tab(get_iomap_input(iomap), children, evt.modifiers.shift, annotate)
 end
 
 function _advance_placed_tab(document, children::PlacedChildren, reverse::Bool, annotate::Bool)
     slot = children.find_slot(_get_selection_path(document))
-    if slot === nothing
-        sub = reverse ? get_last_focusable_path(document) : get_first_focusable_path(document)
-        return sub === nothing ? nothing : ReplaceSelectionOperation(sub)
-    end
-    others = reverse ? sort!([other for other in children.slots if isless(other, slot)]; rev = true) :
-                       sort!([other for other in children.slots if isless(slot, other)])
-    for other in others
+    slots = collect(children.get_slots())
+    slot === nothing || filter!(other -> reverse ? isless(other, slot) : isless(slot, other), slots)
+    sort!(slots; rev = reverse)
+    for other in slots
         entry = children.find_entry(other)
         entry === nothing && continue
         child = get_iomap_input(last(entry))
@@ -617,7 +617,7 @@ function _get_layout_children(iomap; topmost::Bool = false)
                    find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing,
                    get_steps = _get_layout_child_steps,
                    find_slot = path -> _find_children_slot(path, n),
-                   slots = 1:n)
+                   get_slots = () -> 1:n)
 end
 
 # The layouts that read their children with `read_placed_children` and the children
@@ -3003,7 +3003,7 @@ function _get_anchored_children(iomap)
                    find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing,
                    get_steps = _get_anchored_child_steps,
                    find_slot = path -> (slot = first(_split_anchored_path(path, n)); slot == 0 ? nothing : slot),
-                   slots = 1:n)
+                   get_slots = () -> 1:n)
 end
 
 # ── ScrollLayout ───────────────────────────────────────────────────────────
@@ -3161,7 +3161,7 @@ function _get_scroll_layout_children(iomap)
                    find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing,
                    get_steps = _get_scroll_part_steps,
                    find_slot = path -> (slot = _get_scroll_part_slot(path); slot == 0 ? nothing : slot),
-                   slots = 1:n)
+                   get_slots = () -> 1:n)
 end
 
 # ── Factory ────────────────────────────────────────────────────────────────

@@ -58,6 +58,39 @@ function test_container_events()
             @test _read_container_event(projection, iomap, KeyPress(' '; time = 0.0)) isa InvokeActionOperation
         end
 
+        # The answer of a button of a dialog closes the window, to a key as to a click.
+        @testset "a key on the selected button of a dialog runs it and closes the window" begin
+            dialog = WidgetDialog("Confirm", WidgetLabel("Proceed?"), Any[WidgetButton("OK"; action = _ -> nothing)])
+            iomap = print_document(projection, nothing, dialog, context())
+            getfield(dialog, :selection)[] = _container_child_path("buttons", 1)
+            answer = _read_container_event(projection, iomap, KeyPress(' '; time = 0.0))
+            @test answer isa CompoundOperation && any(o -> o isa CloseWindowOperation, answer.operations)
+        end
+
+        # A dialog draws its content above its buttons, and Tab walks them so.
+        @testset "Tab goes from the content of a dialog to its first button" begin
+            dialog = WidgetDialog("Name", WidgetButton("Inside"; action = _ -> nothing),
+                                  Any[WidgetButton("Cancel"; action = _ -> nothing), WidgetButton("OK"; action = _ -> nothing)])
+            iomap = print_document(projection, nothing, dialog, context())
+            getfield(dialog, :selection)[] = _container_child_path("content")
+            answer = _read_container_event(projection, iomap, KeyPress('\t'; time = 0.0))
+            @test answer isa ReplaceSelectionOperation
+            path = strip_reference_types(answer.path)
+            @test path.head == FieldReferenceStep("buttons") && path.tail.head == RangeReferenceStep(0, 1)
+        end
+
+        # A composite draws only its widgets, layouts and constraints, and its slot
+        # `i` is its `i`-th drawn element.
+        @testset "Tab in a composite moves past an element that it does not draw" begin
+            composite = WidgetComposite(Any["not drawn", WidgetButton("A"; size = Point2D(60, 20)),
+                                            WidgetButton("B"; size = Point2D(60, 20))])
+            iomap = print_document(projection, nothing, composite, context())
+            getfield(composite, :selection)[] = _container_child_path("elements", 2)
+            answer = _read_container_event(projection, iomap, KeyPress('\t'; time = 0.0))
+            @test answer isa ReplaceSelectionOperation
+            @test strip_reference_types(answer.path).tail.head == RangeReferenceStep(2, 3)
+        end
+
         # A menu item takes the focus, so the menu keeps the press as its rule: a
         # press on an item leaves the focus where it is.
         @testset "a press on a menu item leaves the focus where it is" begin

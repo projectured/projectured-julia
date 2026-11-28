@@ -354,6 +354,6 @@ function _get_layout_list_children(iomap::LayoutListIoMap)
     PlacedChildren(; find_at, find_entry = k -> _find_layout_list_child(state, k),
                    get_steps = _get_layout_child_steps,
                    find_slot = path -> first(_split_layout_list_reference(path)),
-                   slots = sort!(collect(keys(state.built))))
+                   get_slots = () -> sort!(collect(keys(state.built))))
 end
 

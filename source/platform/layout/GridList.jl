@@ -473,9 +473,9 @@ function _get_grid_list_children(iomap::GridLayoutListIoMap)
         named = _split_grid_list_reference(path)
         named === nothing ? nothing : (named[1], named[2])
     end
-    slots = sort!([(k, c) for (k, built) in state.built for c in eachindex(built[2])])
     PlacedChildren(; find_at, find_entry,
                    get_steps = slot -> (FieldReferenceStep("children"), RangeReferenceStep(slot[1] - 1, slot[1]),
                                         RangeReferenceStep(slot[2] - 1, slot[2])),
-                   find_slot, slots)
+                   find_slot,
+                   get_slots = () -> sort!([(k, c) for (k, built) in state.built for c in eachindex(built[2])]))
 end

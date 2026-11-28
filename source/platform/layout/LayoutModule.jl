@@ -59,8 +59,8 @@ export HorizontalLayout, VerticalLayout, GridLayout, FlowLayout, StackLayout
 export descend_reference_forward, make_slot_reference, clip_child_to_slot, make_cross_axis_context,
        with_visible_size, get_visible_width, get_visible_height, get_printed_width
 export read_child_event, read_entry_child, read_child_in_frame, read_child_event_in_frame,
-       make_layout_selection_ring, PlacedChildren, find_first_child_at, find_topmost_child_at,
-       read_placed_children, read_placed_tab
+       make_layout_selection_ring, PlacedChildren, find_topmost_child_at, read_placed_children,
+       read_placed_tab
 export PlaceBlocks, get_block_total, get_total_before, find_place_at
 export KeepPointOperation, RevealPartOperation
 
