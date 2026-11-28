@@ -369,13 +369,29 @@ function test_julia_parser()
                                 "c ? (@m a) : b" => "c ? (@m a) : b",
                                 "c ? a : @m b" => "c ? a : @m b",
                                 "v = (@m a).f" => "v = (@m a).f",
-                                "v = @m(a)[1]" => "v = (@m a)[1]",
-                                "v = @m(a)(1)" => "v = (@m a)(1)",
+                                "v = @m(a)[1]" => "v = (@m(a))[1]",
+                                "v = @m(a)(1)" => "v = (@m(a))(1)",
                                 "f((@m a)...)" => "f((@m a)...)",
                                 "v = @m(a)::T" => "v = (@m a)::T")
             @test _julia_round_trip(code) == printed
             @test reads_back(code)
         end
+        # An element of a list, and the value of a keyword, print a macro call in its
+        # call form, which ends before the next comma.
+        for (code, printed) in (
+                "ApplyAtProjection(@reference(entries), SortingProjection(by = e -> e.key))" =>
+                    "ApplyAtProjection(@reference(entries), SortingProjection(by = e -> e.key))",
+                "f(@m x)" => "f(@m(x))",
+                "WidgetTable(; cells = @computation(rows_of(head[])), policy = p)" =>
+                    "WidgetTable(; cells = @computation(rows_of(head[])), policy = p)",
+                "v = [@m(x), y]" => "v = [@m(x), y]",
+                "t = (@m(x), y)" => "t = (@m(x), y)",
+                "a[@m(x), 1]" => "a[@m(x), 1]",
+                "f.(@m(x), y)" => "f.(@m(x), y)")
+            @test _julia_round_trip(code) == printed
+            @test reads_back(code)
+        end
+        @test _julia_round_trip("@m x y") == "@m x y"
         # A string escapes its `$`, also in the argument of a string macro.
         for code in ("s = \"^\\\\d+\\\$\"", "r = r\"^\\d+\$\"", "s = \"a \\\"\$(x)\\\" b\"")
             @test reads_back(code)

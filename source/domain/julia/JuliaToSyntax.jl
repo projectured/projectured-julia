@@ -270,6 +270,25 @@ end
                                      close=TextString("", p.sep_style),
                                      sep=TextString(" ", p.sep_style)) ])
 
+# ── JuliaMacroCallToCallFormSyntaxNode ──────────────────────────────────────
+# Renders `@name(arg1, arg2, …)`, the form of a macro call that ends at its closing
+# parenthesis. An element of a list prints in this form (`JuliaToSyntax` composes it
+# for the children of a call, an index, a tuple and an array), because a macro call
+# with no parentheses takes the elements after it: `f(@m x, y)` reads as
+# `f(@m(x, y))`.
+
+@projection UntrackedCell struct JuliaMacroCallToCallFormSyntaxNode
+    name_style::StyleText = get_julia_style(nothing, :macro_text)
+    sep_style::StyleText  = get_julia_style(nothing, :punctuation_text)
+end
+
+@projection_template JuliaMacroCallToCallFormSyntaxNode JuliaMacroCall (p, m) ->
+    SyntaxConcatenation([ SyntaxLeaf(TextString(() -> m.name, p.name_style)),
+                          SyntaxNode(collection(:arguments);
+                                     open=TextString("(", p.sep_style),
+                                     close=TextString(")", p.sep_style),
+                                     sep=TextString(", ", p.sep_style)) ])
+
 # ── JuliaMacroLiteralToSyntaxNode ───────────────────────────────────────────
 # Renders `prefix"text"` or `prefix`text``: the prefix, then the text between its
 # delimiters, escaped as a non-standard literal is. Nothing after the literal
@@ -1120,6 +1139,18 @@ function JuliaToSyntax(entries::Pair...; theme = nothing, syntax_theme = nothing
     delim_only_style    = (delim = get_style(:punctuation_text),)
     keyword_only_style  = (keyword = get_style(:keyword_text),)
     keyword_delim_style = (keyword = get_style(:keyword_text), delim = get_style(:punctuation_text))
+    # The children of a list: a macro call, and a macro call that is the value of
+    # a keyword, print in their call form, so that they end before the next comma.
+    # Each other child goes back to this table.
+    macro_call_style    = (name_style = get_style(:macro_text), sep_style = get_style(:punctuation_text))
+    call_form_macro     = JuliaMacroCallToCallFormSyntaxNode(; macro_call_style...)
+    macro_in_call_form  = TypeDispatchingProjection(JuliaMacroCall => call_form_macro,
+                                                    Any => NestingProjection())
+    list_elements       = TypeDispatchingProjection(
+        JuliaMacroCall  => call_form_macro,
+        JuliaAssignment => NestingProjection(JuliaAssignmentToSyntaxNode(; op_only_style...),
+                                             macro_in_call_form),
+        Any             => NestingProjection())
     TypeDispatchingProjection(
         JuliaInsertion       => JuliaInsertionToSyntaxLeaf(; theme),
         JuliaIdentifier      => JuliaIdentifierToSyntaxLeaf(; style = get_style(:identifier_text)),
@@ -1134,9 +1165,11 @@ function JuliaToSyntax(entries::Pair...; theme = nothing, syntax_theme = nothing
                                                       quote_style = get_style(:punctuation_text)),
         JuliaBinaryOperation        => JuliaBinaryOperationToSyntaxNode(; op_delimiter_style...),
         JuliaUnaryOperation         => JuliaUnaryOperationToSyntaxNode(; op_delimiter_style...),
-        JuliaCall            => JuliaCallToSyntaxNode(; delim_callee_style...),
+        JuliaCall            => NestingProjection(JuliaCallToSyntaxNode(; delim_callee_style...),
+                                                  list_elements),
         JuliaSplat           => JuliaSplatToSyntaxNode(; delim_only_style...),
-        JuliaBroadcast       => JuliaBroadcastToSyntaxNode(; delim_callee_style...),
+        JuliaBroadcast       => NestingProjection(JuliaBroadcastToSyntaxNode(; delim_callee_style...),
+                                                  list_elements),
         JuliaStringInterpolation => JuliaStringInterpolationToSyntaxNode(; delim = get_style(:string_text)),
         JuliaStringChunk     => JuliaStringChunkToSyntaxLeaf(; string_style...),
         JuliaInterpolation   => JuliaInterpolationToSyntaxNode(; delim = get_style(:operator_text)),
@@ -1148,8 +1181,7 @@ function JuliaToSyntax(entries::Pair...; theme = nothing, syntax_theme = nothing
         JuliaMacroLiteral    => JuliaMacroLiteralToSyntaxNode(; name_style = get_style(:macro_text),
                                                               style = get_style(:string_text),
                                                               quote_style = get_style(:punctuation_text)),
-        JuliaMacroCall       => JuliaMacroCallToSyntaxNode(; name_style = get_style(:macro_text),
-                                                             sep_style = get_style(:punctuation_text)),
+        JuliaMacroCall       => JuliaMacroCallToSyntaxNode(; macro_call_style...),
         JuliaConst           => JuliaConstToSyntaxNode(; keyword_style = get_style(:keyword_text)),
         JuliaDocstring       => JuliaDocstringToSyntaxNode(; doc_style = get_style(:string_text),
                                                              fence_style = get_style(:punctuation_text)),
@@ -1166,12 +1198,15 @@ function JuliaToSyntax(entries::Pair...; theme = nothing, syntax_theme = nothing
                                                                                  type = get_style(:type_text)),
         JuliaEmpty                   => JuliaEmptyToSyntaxLeaf(),
         JuliaTernary         => JuliaTernaryToSyntaxNode(; op_delimiter_style...),
-        JuliaIndex           => JuliaIndexToSyntaxNode(; delim_only_style...),
+        JuliaIndex           => NestingProjection(JuliaIndexToSyntaxNode(; delim_only_style...),
+                                                  list_elements),
         JuliaFieldAccess     => JuliaFieldAccessToSyntaxNode(; dot = get_style(:operator_text),
                                                              field = get_style(:field_text),
                                                              delimiter = get_style(:punctuation_text)),
-        JuliaTuple           => JuliaTupleToSyntaxNode(; delim_only_style...),
-        JuliaArray           => JuliaArrayToSyntaxNode(; delim_only_style...),
+        JuliaTuple           => NestingProjection(JuliaTupleToSyntaxNode(; delim_only_style...),
+                                                  list_elements),
+        JuliaArray           => NestingProjection(JuliaArrayToSyntaxNode(; delim_only_style...),
+                                                  list_elements),
         JuliaRange           => JuliaRangeToSyntaxNode(; op_only_style...),
         JuliaTypeAnnotation  => JuliaTypeAnnotationToSyntaxNode(; op_delimiter_style..., type = get_style(:type_text)),
         JuliaAssignment      => JuliaAssignmentToSyntaxNode(; op_only_style...),

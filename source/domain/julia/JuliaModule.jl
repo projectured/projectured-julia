@@ -36,7 +36,8 @@ export JuliaIdentifierToSyntaxLeaf, JuliaIntegerToSyntaxLeaf,
        JuliaFloatToSyntaxLeaf, JuliaStringToSyntaxLeaf, JuliaBoolToSyntaxLeaf,
        JuliaNothingToSyntaxLeaf, JuliaSymbolToSyntaxLeaf, JuliaCharToSyntaxLeaf,
        JuliaBinaryOperationToSyntaxNode, JuliaUnaryOperationToSyntaxNode, JuliaCallToSyntaxNode,
-       JuliaMacroCallToSyntaxNode, JuliaMacroLiteralToSyntaxNode, JuliaConstToSyntaxNode, JuliaDocstringToSyntaxNode,
+       JuliaMacroCallToSyntaxNode, JuliaMacroCallToCallFormSyntaxNode, JuliaMacroLiteralToSyntaxNode,
+       JuliaConstToSyntaxNode, JuliaDocstringToSyntaxNode,
        JuliaCommentToSyntaxLeaf, JuliaMultilineCommentToSyntaxLeaf, JuliaEndOfLineCommentToSyntaxNode,
        JuliaAbstractTypeToSyntaxNode, JuliaStructToSyntaxNode,
        JuliaSubtypeToSyntaxNode, JuliaCurlyToSyntaxNode,
@@ -173,6 +174,7 @@ end
 
 describe(::Point) = "point"
 double(f, xs...) = f.(xs)
+is_repeated(s) = occursin(r"a+", s)
 
 let names = (:a, 'b', "c $(LIMIT) d", nothing, true, [1, 2.5]), entry = (; count = 2, label = "two")
     for (index, value) in enumerate(names)
