@@ -65,6 +65,9 @@ fence on a rendered page, which draws as text, and asked how to make it a real d
   owner answered "Option 1": the template `collection(:field)` of the kernel takes `as = …` for
   each element, as `project` does. `source/kernel/projection/ProjectionTemplate.jl` is not
   sealed.
+- **The option of the kernel goes, 2026-11-28:** the Julia printer took its list rule from the
+  composition `NestingProjection`, so the option `as` of `collection` had no caller. Asked whether
+  to remove it, the owner answered "Yes, remove it".
 
 **2026-11-03**, recorded in [a-markdown-page-prints-back-its-text.md](a-markdown-page-prints-back-its-text.md):
 a save is the print of the tree. The tree keeps no original text and no layout. A body that the
@@ -501,7 +504,8 @@ and each later step shows what it changes. Only the fence track edits this plan.
   projection in a print and that only the projection algebra holds a projection showed the way that
   this repository already has: the composition `NestingProjection(outer, inner)` gives the
   children of a list their printer from outside. So the Julia printer does not use the option of
-  the kernel, and it has no caller.
+  the kernel, and it has no caller. By the word of the owner, `d388637f6` removes the option and
+  its test, so the branch changes no kernel file.
 
 **The land.** As `CLAUDE.md` says under "Main is green": the run of all the parts in the
 worktree, with no network, and the fast parts of omnet-julia, whose NED and INI fences become
