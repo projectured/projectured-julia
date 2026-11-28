@@ -82,7 +82,7 @@ function test_markdown_fenced_document()
         @test print_natural_text(page) == printed
         # A fence is longer than the longest run of backticks in its body.
         @test occursin("````julia\n", printed) && occursin("````markdown\n", printed)
-        @test occursin("\n```json\n[1]\n```\n````", printed)
+        @test occursin("\n```json\n[\n  1\n]\n```\n````", printed)
         @test _describe_fenced_page_tree(parse_markdown(printed)) == _describe_fenced_page_tree(page)
         # The save of the page writes each fenced document in its fence.
         @test cut_file_text(MarkdownFile("page.md", page), mktempdir()) == printed * "\n"

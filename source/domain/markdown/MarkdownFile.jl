@@ -49,7 +49,7 @@ find_reference_marker(node::MarkdownCodeBlock) =
 # stops no save of the window.
 is_written_inline(::MarkdownFileFormat, node) =
     Base.invokelatest(find_natural_file_format, node) !== nothing
-make_inline_leaf(::MarkdownFile, node, path::Reference) = node
+make_inline_leaf(::File{MarkdownFileFormat}, node, path::Reference) = node
 find_natural_file_format(::MarkdownDocument) = MarkdownFileFormat()
 # A new file starts as an empty page, which takes the edits of its first block.
 make_document_seed(::Type{MarkdownDocument}) = MarkdownRoot()
