@@ -19,10 +19,13 @@ an `objectid`, which keeps the call free of any reactive cell so
 `GraphGraphToGraphLayout` can memoize it on topology, sizes and constraints.
 
 The size of a vertex is the box that its shape holds its content in, so an
-engine places the whole outline. `sizes` also maps each `GraphGroup` of the graph
-to the size of its title. An engine that places groups answers the box of each
-group in `positions`, its title included; for an engine that does not, the first
-stage puts the box of a group around its vertices. An engine reads
+engine places the whole outline. `sizes` also maps each `GraphEdge` with a label to
+the size of its label, and each `GraphGroup` of the graph to the size of its
+title. An engine that places labels answers the box of each label in
+`positions`, by the edge; the drawing puts any other label at the middle of its
+line. An engine that places groups answers the box of each group in `positions`,
+its title included; for an engine that does not, the first stage puts the box of
+a group around its vertices. An engine that places neither ignores those entries. An engine reads
 `graph.direction` and `graph.groups` from the graph that it gets.
 
 The drawing uses only the bends of a route. It starts the line at the centre of
@@ -46,6 +49,7 @@ caller's business, and what `:pin` means to an algorithm is this package's.
 | --- | --- | --- | --- |
 | `GridEmbedding` | rows and columns, or a ring inside an extent. No simulation. | honoured, never changed | instant |
 | `FruchtermanReingoldLayout` | the force-directed placement of Fruchterman and Reingold (1991), written from the paper | carried: `k` and the distances come from the boxes | 0.13 s at 300 vertices |
+| `LayeredLayout` | the layered placement of Sugiyama, Tagawa and Toda (1981): ranks in the direction of the graph, and groups | honoured, never changed | see "The layered engine" |
 | `AdaptagramsLayout` | libcola placement and libavoid routing, through a C shim | carried | native |
 | `DeferredLayout` | becomes one of the above, or a registered engine, when the layout runs | — | — |
 
@@ -87,6 +91,52 @@ vertex finds its place among the others. When two boxes still overlap, the body
 that holds its place less moves: a pinned body never moves, a body with a start
 yields only to a pin, and a free body yields first.
 
+## The layered engine
+
+`LayeredLayout(; node_sep = 40, rank_sep = 60)` draws a directed graph as a flow:
+each edge goes from a rank to a later rank, in the direction of the graph
+(`GraphGraph.direction`, `:tb` when the graph names none). A projection names it
+as its engine; it is not the choice of `DeferredLayout`. It works in seven steps:
+
+1. It turns back each edge that a depth-first walk, from the vertices in their
+   order, finds going back to a vertex on its path, so the graph has no cycle. An
+   edge that goes back is still drawn from its source to its target.
+2. It gives each vertex the rank of the longest path that reaches it.
+3. It puts a dummy vertex on each rank that a longer edge crosses. A dummy
+   vertex belongs to the innermost group that holds both ends of its edge. When
+   an edge of the graph has a label, each rank becomes two, `rank_sep / 2` apart,
+   as dagre does: each edge then crosses at least one rank, and the label of an
+   edge is a dummy vertex of the size of the label on the middle rank of the edge.
+   So a label gets room between the boxes, and covers none, in each direction. A
+   graph with no label keeps its ranks.
+4. It orders each rank with barycenter sweeps, down and up, twelve of them, and
+   keeps the order with the fewest crossings. A tie keeps the order before the
+   sweep, which starts from the order of the vertices. The vertices of a group
+   stand next to each other on each rank, and so do the vertices of a group
+   inside it. Two groups that one group holds stand in the same order on every
+   rank.
+5. It puts each vertex across its rank as near to the median of its neighbours
+   as `node_sep` lets it, in eight rounds down and up. A group has a left and a
+   right border on each rank that it spans, and the borders of a group are one
+   place on all its ranks, so a vertex of no group, and a vertex of another
+   group, stands outside the box of a group. A group keeps `node_sep / 2` around
+   what it holds, and its title gets room at the top of its box: before its first
+   rank in a layout from the top, after its last rank in a layout from the
+   bottom, and before its first item across in a layout from the left or from the
+   right. The box of a group is at least as wide as its title.
+6. It routes each long edge through its dummy vertices.
+7. It turns the result to the direction of the graph, and moves it so that the
+   boxes, the groups, the labels and the bends start at the border.
+
+A vertex with an edge to itself gets `node_sep` more room on the side of its box
+after it across the rank, the side where the drawing draws the loop, and half
+the size of the label of the loop more. The engine answers the box of each group
+in `positions`, its title included, and the box of each label by its edge. Two dummy
+vertices, or a dummy vertex and a box, stand `node_sep / 2` apart.
+
+It implements no constraint kind, so the vertices of its layout do not drag, and
+it does not take the extent: a layered drawing keeps its gaps.
+
 ## Start positions
 
 A drop of a dragged vertex writes a `:pin` for it and a `:start` for every other
@@ -122,7 +172,8 @@ engine, and it determines **when the layout runs** rather than when the projecti
 is built. A projection is usually constructed at module load, long before an
 optional engine package can be loaded.
 It is the default engine of `GraphGraphToGraphLayout`, `GraphToGraphics` and
-`make_graph_projection_example`, so a graph in a tab gets it.
+`make_graph_projection_example`, so a graph in a tab gets it. It never becomes
+`LayeredLayout`: a projection that draws a flow names that engine.
 
 With nothing registered it is `FruchtermanReingoldLayout`, for a graph of any
 size. A registered engine takes over; `resolve_layout_engine(engine,
@@ -130,7 +181,7 @@ vertex_count)` passes the size of the graph, so a registered engine can draw a
 small graph and a large one differently.
 
 The layout says which one ran. `GraphLayout.engine` is `:grid`,
-`:fruchterman_reingold`, or the name of a registered engine such as
+`:fruchterman_reingold`, `:layered`, or the name of a registered engine such as
 `:adaptagrams`, so a view can tell a reader what it is looking at and a test can
 assert the choice went the way it should have.
 
@@ -169,6 +220,8 @@ cache or screenshot a drawing:
 - `FruchtermanReingoldLayout` starts on a sunflower spiral in that order, so it
   needs no random numbers, and two bodies on one point are pushed apart by the
   order of their indices;
+- `LayeredLayout` walks, ranks and sorts in that order, and each sort breaks a
+  tie by the place before it;
 - no engine here stops on elapsed time; a bound on the rounds bounds the work.
 
 ## Measuring

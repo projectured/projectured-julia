@@ -546,8 +546,10 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
                                                          started_drag[], style,
                                                          _get_edge_shape(p, layout)))
 
-    # The box of the label of each edge, at the middle of its line.
-    drawn_labels = Cell(@computation _compute_label_boxes(drawn_edges[], edge_label_iomaps[]))
+    # The box of the label of each edge, where the engine placed it, or at the middle
+    # of its line.
+    drawn_labels = Cell(@computation _compute_label_boxes(layout, drawn_edges[], edge_label_iomaps[],
+                                                          drawing_map[], started_drag[]))
 
     # The drawing, and where each vertex's box ended up in it. The two are built
     # together because the second is a fact about the first: element order
@@ -705,13 +707,18 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
             bottom = max(bottom, box[2] + box[4] + margin)
         end
         # A route may bow outside every box it connects, and an edge label sits
-        # on the route, so the line of each edge counts too.
+        # on the route, so the line of each edge counts too, and each label.
         for drawn_edge in drawn_edges[]
             drawn_edge === nothing && continue
             for point in drawn_edge.path
                 right  = max(right,  ceil(Int, point[1]))
                 bottom = max(bottom, ceil(Int, point[2]))
             end
+        end
+        for box in drawn_labels[]
+            box === nothing && continue
+            right  = max(right,  box[1] + box[3] + style.label_padding)
+            bottom = max(bottom, box[2] + box[4] + style.label_padding)
         end
         (right, bottom)
     end))
@@ -995,9 +1002,10 @@ function _compute_zoom_move(iomap::GraphLayoutToGraphicsCanvasIoMap, zoom, x, y)
 end
 
 # The box `(x, y, w, h)` of the label of each edge, by its index in
-# `edge_layouts`: the canvas of the label, centred on the middle of the line of the
-# edge, or `nothing` for an edge that is not drawn or has no label.
-function _compute_label_boxes(edges, labels)
+# `edge_layouts`: the canvas of the label, centred where the engine placed the
+# label, through the drawing map `drawing_map`, or else on the middle of the line of
+# the edge; or `nothing` for an edge that is not drawn or has no label.
+function _compute_label_boxes(layout::GraphLayout, edges, labels, drawing_map, drag)
     boxes = Union{Nothing,NTuple{4,Int}}[]
     for i in eachindex(edges)
         label = i <= length(labels) ? labels[i] : nothing
@@ -1008,10 +1016,25 @@ function _compute_label_boxes(edges, labels)
         canvas = label.output
         w = canvas isa GraphicsCanvas ? Int(canvas.w) : 0
         h = canvas isa GraphicsCanvas ? Int(canvas.h) : 0
-        x, y = _route_midpoint(edges[i].path)
+        placed = i <= length(layout.edge_layouts) ?
+                 _find_placed_label_centre(layout.edge_layouts[i], drawing_map, drag) : nothing
+        x, y = placed === nothing ? _route_midpoint(edges[i].path) : placed
         push!(boxes, (x - w ÷ 2, y - h ÷ 2, w, h))
     end
     boxes
+end
+
+# The centre of the label of `edge_layout` where the engine placed it, through the
+# drawing map `drawing_map`, or `nothing` when the engine placed none, or when the
+# drag of one of the vertices of the edge takes the bends of its line away.
+function _find_placed_label_centre(edge_layout, drawing_map, drag)
+    edge_layout isa EdgeLayout || return nothing
+    box = edge_layout.label_box
+    box === nothing && return nothing
+    edge = getfield(edge_layout, :edge)[]
+    drag !== nothing && edge isa GraphEdge && (edge.source === drag.vertex || edge.target === drag.vertex) &&
+        return nothing
+    round.(Int, _apply_zoom_map(drawing_map, _get_box_centre(box)))
 end
 
 # The part of `parts`, the IO maps of the labels or of the titles, whose box in
@@ -1279,15 +1302,25 @@ const _VERTEX_DRAG_START = 5
 _write_vertex_drag(layout::GraphLayout, drag) =
     ReplaceViewStateOperation(ReplaceReferencedValueOperation(layout, "drag", drag))
 
+# Whether the vertices of `layout` drag. A drop writes a `:pin`, so the engine that
+# placed the layout must implement it; a layout that no engine placed names no
+# kinds, and its vertices drag.
+function _can_drag_vertices(layout::GraphLayout)
+    kinds = layout.constraint_kinds
+    kinds === nothing || :pin in kinds
+end
+
 # A left press. The content of the vertex under the point reads it first, in the
 # frame of its canvas, so a part of the content that takes a press, such as the
 # edge of a column of a table, keeps it. A plain press that the content does not
 # take, on the box that the graph draws, keeps the vertex and the point of the
-# press: no drag is on yet, so a release before the pointer moves is a click.
+# press: no drag is on yet, so a release before the pointer moves is a click. A
+# layout whose vertices do not drag keeps nothing.
 function _read_vertex_press(iomap::GraphLayoutToGraphicsCanvasIoMap, event::MouseDown)
     answer = _route_press(iomap, event)
     answer === nothing || return answer
     event.modifiers == ModifierKeys() || return nothing
+    _can_drag_vertices(iomap.input) || return nothing
     i = _find_node_at(iomap, event.x, event.y)
     i == 0 && return nothing
     layout = iomap.input

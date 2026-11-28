@@ -8,8 +8,9 @@ the registry that make a layout, and the projections that draw it.
 domain: a table, JSON, another graph), edges connecting vertices by identity, and
 groups of vertices, which is pure semantic structure. `GraphLayout.jl` holds
 positions, routes and group boxes; `FruchtermanReingoldLayout.jl` holds the
-force-directed engine of this package; `GraphVertexShape.jl` holds the shapes of
-a vertex that the two stages size and draw.
+force-directed engine of this package, and `LayeredLayout.jl` its layered engine;
+`GraphVertexShape.jl` holds the shapes of a vertex that the two stages size and
+draw.
 """
 module GraphModule
 
@@ -31,6 +32,7 @@ export GraphLayoutEngine, GridEmbedding, layout_graph, layout_engine_name,
        layout_vertices, get_vertex_sizes,
        get_straight_routes, get_extent_transform, fit_into_extent!
 export FruchtermanReingoldLayout
+export LayeredLayout
 export DeferredLayout, make_deferred_layout_engine, register_layout_engine!,
        resolve_layout_engine, make_pure_julia_layout_engine
 export GraphGraphToGraphLayout, GraphToGraphLayout, GraphGraphToGraphLayoutIoMap
@@ -46,6 +48,7 @@ include("GraphDocument.jl")
 include("GraphLayout.jl")
 include("GraphLayoutEngine.jl")
 include("FruchtermanReingoldLayout.jl")
+include("LayeredLayout.jl")
 include("GraphLayoutChoice.jl")
 include("GraphVertexShape.jl")
 include("GraphToGraphLayout.jl")

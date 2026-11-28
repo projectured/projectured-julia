@@ -96,7 +96,8 @@ function graphlayoutbench(; io::IO = stdout, counts = (10, 60, 300),
                           pictures::Bool = true, engines = nothing)
     if engines === nothing
         engines = Any[("GridEmbedding", GridEmbedding()),
-                      ("FruchtermanReingoldLayout", FruchtermanReingoldLayout())]
+                      ("FruchtermanReingoldLayout", FruchtermanReingoldLayout()),
+                      ("LayeredLayout", LayeredLayout())]
     end
 
     rows = NamedTuple[]

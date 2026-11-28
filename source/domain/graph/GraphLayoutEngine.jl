@@ -19,7 +19,8 @@
 # where
 # - `graph`        is a `GraphGraph`; an engine reads its `direction` and its
 #                  `groups` from it,
-# - `sizes`        maps each `GraphVertex` (by `objectid`) to `(w, h)`, and each
+# - `sizes`        maps each `GraphVertex` (by `objectid`) to `(w, h)`, each
+#                  `GraphEdge` with a label to the size of its label, and each
 #                  `GraphGroup` of the graph to the size of its title,
 # - `constraints`  is a vector of `GraphConstraint`,
 # - `extent`       is `(width, height)`, the box the caller wants filled, or
@@ -29,6 +30,9 @@
 #                  each `GraphGroup` that the engine places to the box of the
 #                  group, its title included; the first stage puts a group that
 #                  the engine does not place around its vertices,
+#                  and each `GraphEdge` whose label the engine places to the
+#                  box of the label; the drawing puts any other label at the
+#                  middle of the line,
 # - `routes`       maps each `GraphEdge` (by `objectid`) to `Vector{Tuple{Int,Int}}`.
 #
 # `extent` and `border` are one argument pair rather than engine fields, because

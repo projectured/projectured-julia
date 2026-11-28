@@ -6,8 +6,8 @@
 # For each `GraphVertex` the projection recurses its `content` through `recursion`
 # to a `GraphicsCanvas` and reads its `w`/`h` cells — the vertex's intrinsic size
 # (reactive: a size change invalidates the layout) — and makes it the box that the
-# shape of the vertex holds it in. It measures the title of each group the same
-# way. It collects constraints, runs the `GraphLayoutEngine` (memoized on topology
+# shape of the vertex holds it in. It measures the label of each edge and the
+# title of each group the same way. It collects constraints, runs the `GraphLayoutEngine` (memoized on topology
 # + sizes + constraints), and builds a `GraphLayout` whose
 # `VertexLayout`/`EdgeLayout`/`GroupLayout` cells hold the engine's positions,
 # routes and group boxes.
@@ -169,6 +169,18 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         ims
     end)
 
+    # Recurse the label of each edge, to measure it: an engine can give it room.
+    label_iomaps = Cell(@computation begin
+        out = Any[]
+        for j in 1:length(graph.edges)
+            e = graph.edges[j]
+            label = e isa GraphEdge ? getfield(e, :label)[] : nothing
+            push!(out, label === nothing ? nothing :
+                       print_child(recursion, label, _make_graph_part_context(ctx, graph, (@reference_step edges), (@reference_step [j]), (@reference_step label))))
+        end
+        out
+    end)
+
     # Recurse the title of each group, to measure it: the box of a group holds its
     # title at the top.
     title_iomaps = Cell(@computation Any[
@@ -199,6 +211,12 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
                                                      _canvas_wh(i <= length(ims) ? ims[i] : nothing)...)
         end
         vertex_count = length(sizes)
+        labels = label_iomaps[]
+        for j in 1:length(graph.edges)
+            e = graph.edges[j]
+            label = j <= length(labels) ? labels[j] : nothing
+            (e isa GraphEdge && label !== nothing) && (sizes[objectid(e)] = _canvas_wh(label))
+        end
         groups = _collect_layout_groups(graph)
         titles = title_iomaps[]
         for (k, entry) in enumerate(groups)
@@ -217,11 +235,12 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         positions, routes = layout_graph(engine, graph, sizes, constraints;
                                          extent = p.extent, border = p.border)
         last_corners[] = _collect_vertex_corners(graph, positions, placed_by_given)
-        (positions, routes, layout_engine_name(engine), _compute_group_boxes(groups, positions, sizes))
+        (positions, routes, layout_engine_name(engine), _compute_group_boxes(groups, positions, sizes),
+         get_supported_constraint_kinds(engine))
     end)
 
     vertex_layouts = CellVector(@computation begin
-        positions, _, _, _ = placed[]
+        positions = placed[][1]
         n = length(graph.vertices)
         out = Any[]
         for i in 1:n
@@ -233,15 +252,16 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         out
     end)
 
+    # The engine places the label of an edge when it answers a box for the edge.
     edge_layouts = CellVector(@computation begin
-        _, routes, _, _ = placed[]
+        positions, routes = placed[][1], placed[][2]
         n = length(graph.edges)
         out = Any[]
         for i in 1:n
             e = graph.edges[i]
             e isa GraphEdge || continue
             route = get(routes, objectid(e), Tuple{Int,Int}[])
-            push!(out, EdgeLayout(e, route))
+            push!(out, EdgeLayout(; edge = e, route, label_box = get(positions, objectid(e), nothing)))
         end
         out
     end)
@@ -262,6 +282,7 @@ function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph
         Cell(@computation graph.highlight_edge),
         Cell(@computation placed[][3]),
         Cell(graph), Cell(nothing), Cell(nothing), Cell(nothing), group_layouts,
+        Cell(@computation placed[][5]),
         Cell(@computation let im = iomap_cell[]
             im === nothing ? nothing : map_reference_forward(p, im, graph.selection)
         end),

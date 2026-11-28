@@ -42,12 +42,15 @@ end
 """
 Routed waypoints for `edge` (a `GraphEdge`, held by identity). `route` is a
 `Vector{Tuple{Int,Int}}`; `source_port`/`target_port` are anchor hints.
+`label_box` is the box `(x, y, w, h)` that the engine placed for the label of the
+edge, or `nothing`, and the drawing then puts the label at the middle of the line.
 """
 @document struct EdgeLayout <: GraphLayoutDocument
     edge::Document
     route::Any = Tuple{Int,Int}[]
     source_port::Symbol = :auto
     target_port::Symbol = :auto
+    label_box::Any = nothing
 end
 
 # ── GroupLayout ──────────────────────────────────────────────────────────────
@@ -101,6 +104,11 @@ drawing reads it, so a zoom repaints and does not run the engine.
 `edge_shape` is the shape of the edges, as view state: `nothing` keeps the shape
 that the keyword of the drawing gives, and `:straight` or `:curved` overrides
 it. The menu of the graph writes it.
+
+`constraint_kinds` holds the constraint kinds that the engine that placed the
+layout implements, or `nothing` for a layout that no engine placed. A drop of a
+dragged vertex writes a `:pin`, so a vertex drags only when the kinds hold `:pin`
+or are `nothing`.
 """
 @document struct GraphLayout <: GraphLayoutDocument
     vertex_layouts::CellVector = CellVector()
@@ -116,6 +124,7 @@ it. The menu of the graph writes it.
     zoom::Any = nothing
     edge_shape::Any = nothing
     group_layouts::CellVector = CellVector()
+    constraint_kinds::Any = nothing
 end
 
 # The menu of a graph, on a right click: the shape of its edges. The menu does not
