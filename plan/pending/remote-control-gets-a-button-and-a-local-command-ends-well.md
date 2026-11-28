@@ -1,0 +1,57 @@
+# Remote Control gets a button, and a local command of claude ends well
+
+The owner, 2026-11-28: "assistant remote control didn't work for me in the omnet IDE. I tried to
+run /remote-control as a user message. After that I only got an exception. I would also like to
+have a button with which I can enable/disable Claude remote control over ACP."
+
+## 1. The problem
+
+Three faults stop Remote Control in the IDE. Two are in ClaudeCodeACP.jl, one is in the editor.
+
+| Id | Fault | Where |
+| --- | --- | --- |
+| P1 | `claude -p` answers a local command, such as `/remote-control`, with one `assistant` event of the model `<synthetic>` and no stream events. The translation takes text only from stream events in a session, so the chat shows nothing. | ClaudeCodeACP.jl `src/translation.jl` |
+| P2 | The agent keeps the `uuid` of that answer as the last answer of the session. The file of the conversation holds this `uuid` as a `system` record of the subtype `local_command`, not as an `assistant` record. So the check before the next prompt finds another last answer in the file, and refuses the prompt: "Claude Code added turns to this conversation." The editor then empties the conversation and loads it again. This is the exception that the owner saw. | ClaudeCodeACP.jl `src/agent.jl` `_check_conversation!` |
+| P3 | ClaudeCodeACP offers the option Remote Control (Off, On) with no category. The bar of the Assistant pane shows only the options of the categories model, effort and mode, so the option never shows. The decision of 2026-11-19 (plan `the-editor-for-the-assistant-of-the-catch-up.md`, W8) put it in the bar as a fourth option. | projectured-julia `source/platform/assistant/AssistantToWidget.jl` |
+
+Facts found on 2026-11-28 with `claude` 2.1.309:
+
+- The record of the IDE session `1ad2543f` (omnet-julia) holds `/remote-control` at
+  2026-11-27 22:24:41, the answer "/remote-control isn't available in this environment.", and no
+  prompt after it.
+- `claude -p --input-format stream-json --replay-user-messages` gives for `/remote-control`:
+  `command_lifecycle` queued and started, one `assistant` event with the model `<synthetic>` and
+  the text, a `result` of the subtype `success` with the same text, `command_lifecycle` completed.
+  No echo of the user message, and no stream event.
+- The `uuid` of that `assistant` event is the `uuid` of the second `system`/`local_command`
+  record in the file. The file has no `assistant` record for it.
+- `/remote-control` is not in the `slash_commands` of `system/init`, so the menu Commands does not
+  list it.
+
+## 2. The design
+
+- D1 (P1). In a session, an `assistant` event whose message did not stream gives its text and its
+  thinking as chunks, as in a subagent. A message streamed when its `id` is the `id` of the last
+  `message_start`. An event with an `error` gives no text: the `result` of the turn carries it as
+  the error of the turn.
+- D2 (P2). The check before a prompt finds an answer of another program only after the record
+  that the session knows as its last answer. It reads the file from the end: the record that the
+  session knows ends the search, and an `assistant` record before it is a new answer. A session
+  that knows no answer yet takes the last answer of the file as known, as now.
+- D3 (P3). The bar shows each option of the agent that has no place of its own (Model, Effort,
+  Mode) after Mode, in the order of the agent, as `Name: Value`. An option with two values is a
+  button: a click picks the other value. An option with more values has the menu of its values,
+  as Model has. So Remote Control shows as the button `Remote Control: Off`, and a click turns it
+  on.
+
+Not in this plan: a prompt `/remote-control` that turns the option on; the release of
+ClaudeCodeACP 0.1.13 and its registry entry; the live check with a real Remote Control session.
+
+## 3. Steps
+
+- [ ] 1. ClaudeCodeACP.jl: D1, with a test in `test/translation.jl`.
+- [ ] 2. ClaudeCodeACP.jl: D2, with a test in `test/agent.jl`: a local command answer, then a
+  prompt that passes.
+- [ ] 3. projectured-julia: D3, with a test in `test/platform/conversation/ExternalAgentTurnTest.jl`
+  and the paragraph of the bar in `documentation/package/platform/assistant/assistant.md`.
+- [ ] 4. The tests of both branches before a land.
