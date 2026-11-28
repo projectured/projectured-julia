@@ -45,7 +45,7 @@ function read_drawn_child_move(document, children, event::MouseMove)
                                 previous.steps)
     end
     child === nothing && return left
-    move = MouseMove(event.x - child.x, event.y - child.y, event.buttons, event.modifiers; time = event.time)
+    move = shift_event_position(event, -child.x, -child.y)
     answer = reroot_operation(shift_operation_position(read_child_move(child.iomap, move), child.x, child.y),
                               child.steps)
     join_move_answers(left, answer)

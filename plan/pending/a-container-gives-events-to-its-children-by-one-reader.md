@@ -1,6 +1,6 @@
 # A container gives events to its children by one reader
 
-Status: PROPOSED, waits for the approval of the owner.
+Status: APPROVED by the owner on 2026-11-28 ("Yes"). The work runs on the branch `container-reader`.
 
 Theme T3 of the review of the architecture
 ([architecture-review/README.md](architecture-review/README.md), findings WS-1 in
@@ -131,17 +131,17 @@ Each step is one commit on the branch, in a worktree of `workspace/bin/julia-wor
 each step is the layout and the widget parts of `test_platform` that it reaches, and a new test of
 the gestures that start to reach a child.
 
-- [ ] **Step 1. The reader in the layout slice** (D1, D2). `read_placed_children` takes the place
+- [x] **Step 1. The reader in the layout slice** (D1, D2). `read_placed_children` takes the place
   of `_read_layout_children`. The layouts, the anchored layout, the scroll layout and the two list
   layouts call it. The list layouts get the leave of a move and the Tab walk; the scroll layout
   gets the Tab walk.
-- [ ] **Step 2. The composite and the split pane** (D7). They call the reader, and their copies
+- [x] **Step 2. The composite and the split pane** (D7). They call the reader, and their copies
   go.
-- [ ] **Step 3. The containers that passed a part of the events** (D3, D4, D5): the tooltip, the
+- [x] **Step 3. The containers that passed a part of the events** (D3, D4, D5): the tooltip, the
   title pane, the menu, the toolbar, the dialog, the fact group, the card, the context menu and the
   shell.
-- [ ] **Step 4. The panes with one child** (D8): every kind of event, and their rules.
-- [ ] **Step 5. The copies of events** (D6), and the helpers that no reader uses any more.
+- [x] **Step 4. The panes with one child** (D8): every kind of event, and their rules.
+- [x] **Step 5. The copies of events** (D6), and the helpers that no reader uses any more.
 - [ ] **Step 6. The guides**: `layout.md` and `widget.md` state the one rule and each rule of a
   container. Then the run before the land, the land with the approval of the owner, and the record
   of the compile lists of the packages that the land changes.
@@ -157,4 +157,63 @@ the gestures that start to reach a child.
 
 ## 7. What the work found
 
-(Empty until the work starts.)
+**Steps 2 to 5 are one commit**: they change the same file, `WidgetToGraphics.jl`, and I tested
+them together. The fast parts of `test_platform` that reach the changed lines (95 parts) gave
+7640 pass, 0 fail, 2 error, 7 broken; the two errors were in the new tests of the list, which used
+a helper before its definition and drew no list before a Tab, and both pass now.
+
+**The shape of the reader (D1).** A list layout finds a child by a walk from its head, and its
+index can be below 1; a grid list names a cell by a row and a column. So `PlacedChildren` holds
+functions, not a vector of entries, and a slot is any value that `isless` orders:
+`find_at(x, y)`, `find_entry(slot)`, `get_steps(slot)`, `find_slot(path)` and `slots`. The hit
+tests `find_first_child_at` (the first child, inside its box) and `find_topmost_child_at` (the
+last child first, also past its box) serve the layouts and the widgets; `_find_child_point` takes
+the coordinates of an entry as cells or as numbers. The Tab rule is `read_placed_tab`, which a
+container calls from its `read_gesture` of a `KeyPress`.
+
+**The widget containers do not annotate** the paths of their answers (`annotate = false`), as
+they did not before; the layouts do, as before.
+
+**A widget container finds the slot that a path names** by the values that the path reaches
+(`_find_target_entry`, at most three steps), as its move found the child that the pointer leaves.
+The composite and the split pane name a slot by `elements[i]`, as before.
+
+**Rules that stay before the reader**, each a rule of its container:
+- the composite and the split pane: a pointer gesture off the container answers nothing, and a
+  press over no child goes to each child in turn;
+- the split pane: the drag of a divider, and the divider under the pointer, which joins the move;
+- the card: a drag in its own texts; a move on no slot names the caret in its texts; a key and an
+  operation go to no child while nothing projects onto the card (`selection === nothing`), and to
+  the content while its selection names no slot;
+- the fact group: a drag in its texts, and the caret of a move;
+- the dialog and the fact group: a pointer gesture off the widget answers nothing;
+- the shell: a key and an operation go to the content when the selection is in no band;
+- **the menu gives no press and no release to its items.** A menu item takes the focus, and a
+  press that a focusable child does not answer moves the focus to it (`read_child_event`). So a
+  press passed to an item would move the focus into the menu, and `widget.md` says: "`WidgetMenu`
+  gives no down to its items, so a menu item leaves the focus in the content". D3 was wrong to say
+  that a press reaches the item of a menu; the press stays a rule of the menu.
+
+**The dialog** gives a point in its card that is on no button to its content, as before, and its
+rule adds the close of the window to the answer of a button.
+
+**No change:** the context menu already gives every kind of event to its one child; the scroll
+pane, the tabbed pane and the accordion already pass every kind of event, and their own parts are
+read as before. The panes with one child get no Tab walk: a walk among one child only declines,
+and the start into the first focusable part with no selection would walk the pages that a tabbed
+pane does not show, a question that the Tab plan defers (§4 of that plan).
+
+**The copies of events (D6)** go in the containers of this plan: the moves of the single child,
+of the tabbed pane, of the transform pane and of the drawn children of a chart, the click of a
+text field, and the accordion's `_translate_pointer_event`. The table keeps `_wt_translate_event`,
+which also chooses which kinds pass to a cell: that is the grid protocol of the table (§6).
+
+**Helpers that go:** `_read_layout_children`, `_read_layout_move`, `_read_layout_entry`,
+`_find_layout_slot_at`, `_route_to_children`, `_route_to_children_reverse`, `_route_move`,
+`_route_move_reverse`, `_selected_layout_slot`, `_get_target_layout_slot`, `_reroot_into_child`,
+`_reroot_into_anchored_child`, `_reroot_into_scroll_part`, `_read_layout_key`,
+`_advance_layout_tab`, `_find_selected_layout_list_index`, `_find_grid_list_cell`,
+`_route_composite_event`, `_read_composite_move`, `_reroot_composite`, `_selected_composite_slot`,
+`_advance_composite_tab`, `_route_split_event`, `_read_split_slot_move`, `_selected_split_slot`,
+`_advance_split_tab`, `_read_children_move`, `_read_card_move`, `_card_reroot`, `_find_child_hit`
+and `_translate_pointer_event`. `_read_widget_child_at` stays for the menu item.
