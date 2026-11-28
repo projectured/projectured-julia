@@ -57,11 +57,14 @@ function test_julia_parser()
 
     @testset "a docstring keeps any text through a print and a parse" begin
         for text in ("Costs \$5.\n", "A \\ backslash.\n", "Three \"\"\" quotes.\n",
-                     "Four \"\"\"\" quotes, and \"two\".\n", "Ends in a quote\"")
+                     "Four \"\"\"\" quotes, and \"two\".\n", "Ends in a quote\"", "One line.",
+                     "Two\nlines", "Two lines that end\nin a quote\"", "")
             document = JuliaDocstring(text, parse_julia("f() = 1"))
             again = parse_julia(print_natural_text(document))
-            @test again isa JuliaDocstring && rstrip(again.text, '\n') == rstrip(text, '\n')
+            @test again isa JuliaDocstring && again.text == text
         end
+        # A docstring of one line prints in single quotes, as it is written.
+        @test _julia_round_trip("\"One line.\"\nf(x) = 1") == "\"One line.\"\nf(x) = 1"
     end
 
     @testset "a string before a field of a struct is the docstring of the field" begin
@@ -347,6 +350,63 @@ function test_julia_parser()
         empty = parse_julia("")
         @test empty isa JuliaToplevel && isempty(empty.statements)
         @test print_natural_text(empty) == ""
+    end
+
+    @testset "the print of the code reads back as the same tree" begin
+        # The structural equality of the type-in test, which leaves the selection out.
+        reads_back(code) = (document = parse_julia(code);
+                            _jt_equal(parse_julia(print_natural_text(document)), document))
+        # A relative `using` or `import` keeps its dots.
+        for code in ("using ..X", "import ..A.B", "import ...A: b, c", "using .A", "using A.B: c")
+            @test _julia_round_trip(code) == code
+        end
+        # A macro call with no parentheses takes what follows it, so it is
+        # parenthesized where something follows it in its expression.
+        for (code, printed) in ("y = @isdefined(x) ? 1 : 2" => "y = (@isdefined x) ? 1 : 2",
+                                "a = (@m x) + 1" => "a = (@m x) + 1",
+                                "@m(a) => b" => "(@m a) => b",
+                                "a + @m(b) == c" => "(a + @m b) == c",
+                                "c ? (@m a) : b" => "c ? (@m a) : b",
+                                "c ? a : @m b" => "c ? a : @m b",
+                                "v = (@m a).f" => "v = (@m a).f",
+                                "v = @m(a)[1]" => "v = (@m a)[1]",
+                                "v = @m(a)(1)" => "v = (@m a)(1)",
+                                "f((@m a)...)" => "f((@m a)...)",
+                                "v = @m(a)::T" => "v = (@m a)::T")
+            @test _julia_round_trip(code) == printed
+            @test reads_back(code)
+        end
+        # A string escapes its `$`, also in the argument of a string macro.
+        for code in ("s = \"^\\\\d+\\\$\"", "r = r\"^\\d+\$\"", "s = \"a \\\"\$(x)\\\" b\"")
+            @test reads_back(code)
+        end
+        # A symbol and a field that are an operator print quoted as Julia quotes them.
+        for code in ("s = :(==)", "s = :(=)", "s = :+", "Base.:(==)(a, b) = 1", "f = Base.:+")
+            @test _julia_round_trip(code) == code
+        end
+        # The bitwise operators, `\` and `//` print between their operands, by the
+        # precedence of Julia.
+        for code in ("a & b", "a | b & c", "a \\ b", "a // b << c", "(a // b) << c",
+                     "@enum E A B \\ C D", "Text < Variant > Reference <: ReferenceStep")
+            @test _julia_round_trip(code) == code
+            @test reads_back(code)
+        end
+        # A callee, an object and an operand that bind looser than their place are
+        # parenthesized.
+        for code in ("(d::Delivery)(c, m) = 1", "(::Type{T})(a) = 1", "y = (x -> x)(1)", "y = (1:3)[2]",
+                     "y = (-b).c", "y = (a + b).(x)", "r === nothing && (r = 1)", "(r = f(x)) !== nothing",
+                     "c && (x += 1)", "y = (c ? a : b) + 1", "y = !(c ? a : b)", "y = (a => b) ? 1 : 2",
+                     "y = c ? a : (b => d)", "y = c ? d ? e : f : g")
+            @test _julia_round_trip(code) == code
+            @test reads_back(code)
+        end
+        # The parameters of `->` bind tighter than an operator before them.
+        @test _julia_round_trip("y = a + (x -> x)") == "y = a + x -> x"
+        @test reads_back("y = a + (x -> x)")
+        # A line that ends with `;` keeps it among other lines.
+        for code in ("x = 1;\ny = 2", "x = 1;  # c\ny = 2")
+            @test _julia_round_trip(code) == code
+        end
     end
 
     @testset "a whole file is a document" begin

@@ -58,7 +58,7 @@ end
     quote_style::StyleText = get_julia_style(nothing, :punctuation_text)
 end
 
-# The value is escaped on the way out — a quote, a backslash — and the parser
+# The value is escaped on the way out — a quote, a backslash, a `$` — and the parser
 # unescapes it on the way in, so any string round-trips as source.
 @projection_template JuliaStringToSyntaxLeaf JuliaString (p, v) ->
     SyntaxLeaf(TextString(() -> _julia_string_escape(v.value), p.style);
@@ -93,8 +93,19 @@ end
 end
 
 @projection_template JuliaSymbolToSyntaxLeaf JuliaSymbol (p, v) ->
-    SyntaxLeaf(TextString(() -> v.name, p.style);
+    SyntaxLeaf(TextString(() -> _format_julia_quoted_name(v.name), p.style);
                open=TextString(":", p.style))
+
+# The name of a symbol as `:` quotes it, as Julia itself shows a symbol: an
+# identifier and most operators as they are, `==` and the other operators that `:`
+# would read as more in parentheses, `(==)`, and any other name as `var"x y"`.
+function _format_julia_quoted_name(name::AbstractString)
+    text = repr(Symbol(name))
+    startswith(text, ':') ? text[2:end] : string("var", repr(String(name)))
+end
+
+_is_julia_operator_name(x::JuliaIdentifier) = Base.isoperator(Symbol(x.name))
+_is_julia_operator_name(x) = false
 
 # ── JuliaCharToSyntaxLeaf ───────────────────────────────────────────────────
 
@@ -116,41 +127,57 @@ end
 # printed bare becomes `!a || b`, which is not the same thing and does not
 # announce itself.
 
-const _JULIA_COMPARISONS = (:(==), :(!=), :(<), :(>), :(<=), :(>=), :(===), :(!==),
-                             :isa, :in, :∈, :∉)
+# The precedence of the parser of Julia, which knows the dotted forms too. An
+# operator that it does not know binds between the multiplications and `^`.
+_julia_precedence(op::Symbol) =
+    (precedence = Base.operator_precedence(op); precedence == 0 ? Base.operator_precedence(://) : precedence)
 
-# A broadcast operator binds as the operator without its dot: `.+` as `+`.
+# A broadcast operator associates as the operator without its dot: `.^` as `^`.
 _strip_operator_dot(op::Symbol) =
     (text = string(op); length(text) > 1 && startswith(text, '.') ? Symbol(text[2:end]) : op)
 
-# The order of the Julia manual, from the loosest: a pair, `||`, `&&`, the
-# comparisons, `|>`, the additions, the multiplications, and `^`. An operator
-# that the table does not name binds between the multiplications and `^`.
-_julia_precedence(op::Symbol) = _get_undotted_operator_precedence(_strip_operator_dot(op))
-_get_undotted_operator_precedence(op::Symbol) =
-    op === :(=>) ? 0 :
-    op === :|| ? 1 :
-    op === :&& ? 2 :
-    op in _JULIA_COMPARISONS ? 3 :
-    op === :|> ? 4 :
-    op in (:+, :-) ? 5 :
-    op in (:*, :/, :%, :÷) ? 6 :
-    op === :^ ? 8 : 7
+# `=>`, `&&`, `||`, `^` and `?:` associate to the right in Julia, and the
+# arithmetic and comparison operators and `|>` to the left. The side an operator
+# already associates toward needs no parentheses at equal precedence; the other
+# side does. The parser folds a chained comparison `a < b < c` to the left, so it
+# prints back as written.
+_julia_right_associative(op::Symbol) = _strip_operator_dot(op) in (:(=>), :&&, :||, :^, :?)
 
-# `=>`, `&&`, `||` and `^` associate to the right in Julia, and the arithmetic
-# and comparison operators and `|>` to the left. The side an operator already
-# associates toward needs no parentheses at equal precedence; the other side does.
-# The parser folds a chained comparison `a < b < c` to the left, so it prints
-# back as written.
-_julia_right_associative(op::Symbol) = _strip_operator_dot(op) in (:(=>), :&&, :||, :^)
+# The operator that an operand binds by: its own for a binary operation, `?` for a
+# ternary and the `=` or `+=` of an assignment. `nothing` for a node that holds
+# its parts between delimiters or before them, such as a call or a literal.
+_get_julia_binding_operator(x::JuliaBinaryOperation) = x.operator
+_get_julia_binding_operator(::JuliaTernary) = :?
+_get_julia_binding_operator(x::JuliaAssignment) = x.operator
+_get_julia_binding_operator(x) = nothing
 
+# Whether the print of `x` ends in a part that takes the text after it: a macro
+# call with no parentheses takes the rest of the line as its arguments, the body
+# of `->`, the value of `=` and the last branch of `?:` take what binds tighter,
+# and an operation that ends in such a part, bare, ends open too.
+_is_julia_open_ended(x) = x isa Union{JuliaMacroCall, JuliaLambda, JuliaTernary, JuliaAssignment}
+_is_julia_open_ended(x::JuliaBinaryOperation) =
+    !_julia_operand_parens(x.right, x.operator, true) && _is_julia_open_ended(x.right)
+_is_julia_open_ended(x::JuliaUnaryOperation) =
+    _get_julia_binding_operator(x.operand) === nothing && _is_julia_open_ended(x.operand)
+
+# Whether `operand` needs parentheses on one side of the operator `outer`: by
+# precedence, and on the left also when its print ends open.
 _julia_operand_parens(operand, outer::Symbol, on_right::Bool) = begin
-    operand isa JuliaBinaryOperation || return false
-    inner = _julia_precedence(operand.operator)
+    !on_right && _is_julia_open_ended(operand) && return true
+    operator = _get_julia_binding_operator(operand)
+    operator === nothing && return false
+    inner = _julia_precedence(operator)
     outer_precedence = _julia_precedence(outer)
     tight = _julia_right_associative(outer) ? !on_right : on_right
     tight ? inner <= outer_precedence : inner < outer_precedence
 end
+
+# Whether `x` needs parentheses before a call, an index, a field, `::` or `...`,
+# which bind tighter than every operator: `(d::Delivery)(sim)`, `(@m a).f`.
+_needs_julia_postfix_parentheses(x) = _is_julia_open_ended(x) ||
+    x isa Union{JuliaBinaryOperation, JuliaUnaryOperation, JuliaTypeAnnotation,
+                JuliaAnonymousTypeAnnotation, JuliaRange}
 
 _julia_parenthesize(marker, style) =
     SyntaxNode([marker];
@@ -185,11 +212,12 @@ end
     delimiter::StyleText = get_julia_style(nothing, :punctuation_text)
 end
 
-# A unary operator binds tighter than every binary one, so a binary operand is
-# always parenthesized.
+# A unary operator binds tighter than every binary one, so an operand that binds
+# by an operator, a binary operation, a ternary or an assignment, is always
+# parenthesized.
 @projection_template JuliaUnaryOperationToSyntaxNode JuliaUnaryOperation (p, u) ->
     SyntaxConcatenation(() -> begin
-        operand = u.operand isa JuliaBinaryOperation ?
+        operand = _get_julia_binding_operator(u.operand) !== nothing ?
                   _julia_parenthesize(project(:operand), p.delimiter) : project(:operand)
         [ SyntaxLeaf(TextString(() -> _julia_operator_string(u.operator), p.op)), operand ]
     end)
@@ -208,9 +236,13 @@ end
 #
 # The arguments and the keyword arguments are two sub-nodes: `(a, b` and
 # `; k = 1)`. The second one opens with `; ` only when it holds a keyword, so a call
-# with none reads `(a, b)`, and it closes the call.
+# with none reads `(a, b)`, and it closes the call. A callee that binds looser than
+# the call is parenthesized, as `(d::Delivery)(sim)`.
 @projection_template JuliaCallToSyntaxNode JuliaCall (p, c) ->
-    SyntaxConcatenation([ project(:callee; as = v -> v isa JuliaIdentifier ? JuliaIdentifierToSyntaxLeaf(style = p.callee) : nothing),
+    SyntaxConcatenation(() -> [
+                          _needs_julia_postfix_parentheses(c.callee) ?
+                              _julia_parenthesize(project(:callee), p.delim) :
+                              project(:callee; as = v -> v isa JuliaIdentifier ? JuliaIdentifierToSyntaxLeaf(style = p.callee) : nothing),
                           SyntaxNode(collection(:arguments);
                                      open=TextString("(", p.delim),
                                      sep=TextString(", ", p.delim)),
@@ -260,11 +292,12 @@ end
 # the separator, so the breaks are text. The text is lines, and each line of the
 # docstring follows the indentation of the code around it. A text that ends in a
 # break, as `\"\"\"\n…\n\"\"\"` gives it, puts the closing fence on a line of its
-# own already; the separator breaks before the fence only when the text does not.
-# A separation can not collapse, so a fold key inside a docstring folds the code
-# around it. The text is escaped as a triple-quoted string spells it, and the
-# parser removes the escapes, so any text goes through a save and a load. A
-# person edits the text, as the text of a JSON string, in its escaped form.
+# own; a text of more lines that does not end in a break puts the fence after its
+# last character. A text of one line prints in single quotes, `"…"`, as a short
+# docstring is written. A separation can not collapse, so a fold key inside a
+# docstring folds the code around it. The text is escaped as its quotes spell it,
+# and the parser removes the escapes, so any text goes through a save and a load.
+# A person edits the text, as the text of a JSON string, in its escaped form.
 
 @projection UntrackedCell struct JuliaDocstringToSyntaxNode
     doc_style::StyleText   = get_julia_style(nothing, :string_text)
@@ -274,9 +307,13 @@ end
 @projection_template JuliaDocstringToSyntaxNode JuliaDocstring (p, d) ->
     SyntaxSeparation([
         SyntaxLeaf(bound(:text, String, make_text_block(() -> _escape_julia_docstring(d.text), p.doc_style));
-                   open=TextString("\"\"\"\n", p.fence_style)),
+                   open=make_text_block(() -> _get_julia_docstring_fence(d.text) * ('\n' in d.text ? "\n" : ""),
+                                        p.fence_style)),
         project(:subject),
-    ]; separator=make_text_block(() -> (endswith(d.text, '\n') ? "" : "\n") * "\"\"\"\n", p.fence_style))
+    ]; separator=make_text_block(() -> _get_julia_docstring_fence(d.text) * "\n", p.fence_style))
+
+# The quotes of a docstring: three for a text of more lines, one for a text of one.
+_get_julia_docstring_fence(text::AbstractString) = '\n' in text ? "\"\"\"" : "\""
 
 # ── JuliaCommentToSyntaxLeaf ───────────────────────────────────────────────
 # `#` and the text. The statement list that holds the comment puts it on a line
@@ -414,18 +451,27 @@ end
 
 @projection UntrackedCell struct JuliaTernaryToSyntaxNode
     op::StyleText = get_julia_style(nothing, :operator_text)
+    delimiter::StyleText = get_julia_style(nothing, :punctuation_text)
 end
 
+# The condition and the last branch are the operands of `?:`, which binds as an
+# operator of its own precedence. Between `?` and `:` only a macro call with no
+# parentheses or an assignment would take the `:`, so only they are parenthesized
+# there.
 @projection_template JuliaTernaryToSyntaxNode JuliaTernary (p, t) ->
-    SyntaxConcatenation([ project(:condition),
-                          SyntaxLeaf(TextString("?", p.op);
-                                     open=TextString(" ", p.op.font),
-                                     close=TextString(" ", p.op.font)),
-                          project(:then_branch),
-                          SyntaxLeaf(TextString(":", p.op);
-                                     open=TextString(" ", p.op.font),
-                                     close=TextString(" ", p.op.font)),
-                          project(:else_branch) ])
+    SyntaxConcatenation(() -> [
+        _julia_operand_parens(t.condition, :?, false) ?
+            _julia_parenthesize(project(:condition), p.delimiter) : project(:condition),
+        SyntaxLeaf(TextString("?", p.op);
+                   open=TextString(" ", p.op.font),
+                   close=TextString(" ", p.op.font)),
+        _is_julia_open_ended(t.then_branch) && !(t.then_branch isa Union{JuliaTernary, JuliaLambda}) ?
+            _julia_parenthesize(project(:then_branch), p.delimiter) : project(:then_branch),
+        SyntaxLeaf(TextString(":", p.op);
+                   open=TextString(" ", p.op.font),
+                   close=TextString(" ", p.op.font)),
+        _julia_operand_parens(t.else_branch, :?, true) ?
+            _julia_parenthesize(project(:else_branch), p.delimiter) : project(:else_branch) ])
 
 # ── JuliaIndexToSyntaxNode ──────────────────────────────────────────────────
 
@@ -434,7 +480,9 @@ end
 end
 
 @projection_template JuliaIndexToSyntaxNode JuliaIndex (p, x) ->
-    SyntaxConcatenation([ project(:collection),
+    SyntaxConcatenation(() -> [
+                          _needs_julia_postfix_parentheses(x.collection) ?
+                              _julia_parenthesize(project(:collection), p.delim) : project(:collection),
                           SyntaxNode(collection(:indices);
                                      open=TextString("[", p.delim),
                                      close=TextString("]", p.delim),
@@ -445,12 +493,21 @@ end
 @projection UntrackedCell struct JuliaFieldAccessToSyntaxNode
     dot::StyleText   = get_julia_style(nothing, :operator_text)
     field::StyleText = get_julia_style(nothing, :field_text)
+    delimiter::StyleText = get_julia_style(nothing, :punctuation_text)
 end
 
+# A field that is an operator prints quoted, as a symbol does: `Base.:+`,
+# `Base.:(==)`.
 @projection_template JuliaFieldAccessToSyntaxNode JuliaFieldAccess (p, f) ->
-    SyntaxConcatenation([ project(:object),
-                          SyntaxLeaf(TextString(".", p.dot)),
-                          project(:field; as = _style_identifier(p.field)) ])
+    SyntaxConcatenation(() -> [
+        _needs_julia_postfix_parentheses(f.object) ?
+            _julia_parenthesize(project(:object), p.delimiter) : project(:object),
+        SyntaxLeaf(TextString(".", p.dot)),
+        _is_julia_operator_name(f.field) ?
+            SyntaxNode([project(:field; as = _style_identifier(p.field))];
+                       open = TextString(() -> startswith(_format_julia_quoted_name(f.field.name), '(') ? ":(" : ":", p.dot),
+                       close = TextString(() -> startswith(_format_julia_quoted_name(f.field.name), '(') ? ")" : "", p.dot)) :
+            project(:field; as = _style_identifier(p.field)) ])
 
 # ── JuliaTupleToSyntaxNode ──────────────────────────────────────────────────
 
@@ -496,10 +553,13 @@ end
 @projection UntrackedCell struct JuliaTypeAnnotationToSyntaxNode
     op::StyleText   = get_julia_style(nothing, :operator_text)
     type::StyleText = get_julia_style(nothing, :type_text)
+    delimiter::StyleText = get_julia_style(nothing, :punctuation_text)
 end
 
 @projection_template JuliaTypeAnnotationToSyntaxNode JuliaTypeAnnotation (p, t) ->
-    SyntaxConcatenation([ project(:value),
+    SyntaxConcatenation(() -> [
+                          _needs_julia_postfix_parentheses(t.value) ?
+                              _julia_parenthesize(project(:value), p.delimiter) : project(:value),
                           SyntaxLeaf(TextString("::", p.op)),
                           project(:type; as = _style_identifier(p.type)) ])
 
@@ -628,8 +688,12 @@ end
     delim::StyleText = get_julia_style(nothing, :punctuation_text)
 end
 
+# `...` binds looser than the operators, so only a value whose print ends open is
+# parenthesized: `(@m a)...`.
 @projection_template JuliaSplatToSyntaxNode JuliaSplat (p, s) ->
-    SyntaxNode([project(:value)]; close=TextString("...", p.delim))
+    SyntaxConcatenation(() -> [
+        _is_julia_open_ended(s.value) ? _julia_parenthesize(project(:value), p.delim) : project(:value),
+        SyntaxLeaf(TextString("...", p.delim)) ])
 
 @projection UntrackedCell struct JuliaBroadcastToSyntaxNode
     delim::StyleText  = get_julia_style(nothing, :punctuation_text)
@@ -637,11 +701,13 @@ end
 end
 
 @projection_template JuliaBroadcastToSyntaxNode JuliaBroadcast (p, b) ->
-    SyntaxNode([project(:callee),
-                SyntaxNode(collection(:arguments);
-                           open=TextString(".(", p.delim),
-                           close=TextString(")", p.delim),
-                           sep=TextString(", ", p.delim))])
+    SyntaxConcatenation(() -> [
+        _needs_julia_postfix_parentheses(b.callee) ?
+            _julia_parenthesize(project(:callee), p.delim) : project(:callee),
+        SyntaxNode(collection(:arguments);
+                   open=TextString(".(", p.delim),
+                   close=TextString(")", p.delim),
+                   sep=TextString(", ", p.delim)) ])
 
 # An interpolated string: the literal chunks print as themselves, everything
 # else inside a dollar-brace. The quotes belong to the whole thing, not to the chunks,
@@ -661,7 +727,7 @@ end
 end
 
 @projection_template JuliaStringChunkToSyntaxLeaf JuliaStringChunk (p, c) ->
-    SyntaxLeaf(TextString(() -> c.text, p.style))
+    SyntaxLeaf(TextString(() -> _julia_string_escape(c.text), p.style))
 
 @projection UntrackedCell struct JuliaInterpolationToSyntaxNode
     delim::StyleText = get_julia_style(nothing, :operator_text)
@@ -1079,14 +1145,15 @@ function JuliaToSyntax(entries::Pair...; theme = nothing, syntax_theme = nothing
         JuliaAnonymousTypeAnnotation => JuliaAnonymousTypeAnnotationToSyntaxNode(; op_only_style...,
                                                                                  type = get_style(:type_text)),
         JuliaEmpty                   => JuliaEmptyToSyntaxLeaf(),
-        JuliaTernary         => JuliaTernaryToSyntaxNode(; op_only_style...),
+        JuliaTernary         => JuliaTernaryToSyntaxNode(; op_delimiter_style...),
         JuliaIndex           => JuliaIndexToSyntaxNode(; delim_only_style...),
         JuliaFieldAccess     => JuliaFieldAccessToSyntaxNode(; dot = get_style(:operator_text),
-                                                             field = get_style(:field_text)),
+                                                             field = get_style(:field_text),
+                                                             delimiter = get_style(:punctuation_text)),
         JuliaTuple           => JuliaTupleToSyntaxNode(; delim_only_style...),
         JuliaArray           => JuliaArrayToSyntaxNode(; delim_only_style...),
         JuliaRange           => JuliaRangeToSyntaxNode(; op_only_style...),
-        JuliaTypeAnnotation  => JuliaTypeAnnotationToSyntaxNode(; op_only_style..., type = get_style(:type_text)),
+        JuliaTypeAnnotation  => JuliaTypeAnnotationToSyntaxNode(; op_delimiter_style..., type = get_style(:type_text)),
         JuliaAssignment      => JuliaAssignmentToSyntaxNode(; op_only_style...),
         JuliaForIterator     => JuliaForIteratorToSyntaxNode(; keyword_only_style...),
         JuliaFor             => JuliaForToSyntaxNode(; keyword_delim_style...),
@@ -1126,6 +1193,7 @@ function _julia_string_escape(s::AbstractString)
     for ch in s
         ch == '\\' ? write(buf, "\\\\") :
         ch == '"'  ? write(buf, "\\\"") :
+        ch == '$'  ? write(buf, "\\\$") :
         ch == '\n' ? write(buf, "\\n")  :
         ch == '\r' ? write(buf, "\\r")  :
         ch == '\t' ? write(buf, "\\t")  :
@@ -1134,17 +1202,20 @@ function _julia_string_escape(s::AbstractString)
     String(take!(buf))
 end
 
-# The text of a docstring as a triple-quoted string spells it: a `\` and a `$`
-# are escaped, and so is the third quote of each run of three, so that no `"""`
-# in the text closes the docstring. A line break stays a break.
+# The text of a docstring as its quotes spell it: a `\` and a `$` are escaped. In
+# a text of one line each quote is escaped. In a text of more lines the third quote
+# of each run of three is, and a quote at the end, before the closing fence, so
+# that no `"""` in the text closes the docstring. A line break stays a break.
 function _escape_julia_docstring(text::AbstractString)
     buffer = IOBuffer()
+    is_one_line = !('\n' in text)
     quotes = 0
-    for character in text
+    for (index, character) in pairs(text)
         quotes = character == '"' ? quotes + 1 : 0
         character == '\\' ? write(buffer, "\\\\") :
         character == '$'  ? write(buffer, "\\\$") :
-        quotes == 3       ? (write(buffer, "\\\""); quotes = 0) :
+        character == '"' && (is_one_line || quotes == 3 || index == lastindex(text)) ?
+                            (write(buffer, "\\\""); quotes = 0) :
                             write(buffer, character)
     end
     String(take!(buffer))

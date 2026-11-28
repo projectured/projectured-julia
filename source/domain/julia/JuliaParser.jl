@@ -34,6 +34,7 @@
 const BINARY_OPERATORS = Set{Symbol}([
     :+, :-, :*, :/, :^, :%, :÷, :(==), :(!=), :(<), :(>), :(<=), :(>=),
     :(===), :(!==), :isa, :in, :∈, :∉, :(=>), :|>,
+    :&, :|, :⊻, :\, ://, :<<, :>>, :>>>,
     # A broadcast of an operator is a call of the dotted operator.
     :.+, :.-, :.*, :./, :.^, :.%,
     Symbol(".=="), Symbol(".!="), Symbol(".<"), Symbol(".>"), Symbol(".<="), Symbol(".>=")])
@@ -517,9 +518,12 @@ _convert_head(::Val{:kw}, x::Expr) =
 # carries them.
 # The spec is a module *path*, so render it straight to a string rather than a
 # nested expression tree.
+# A relative path starts with one `:.` for each of its dots: `..A.B` is
+# `Expr(:., :., :., :A, :B)`.
 function _module_path_string(e)
     if e isa Expr && e.head === :.
-        return join(string.(e.args), ".")
+        dots = something(findfirst(a -> a !== :., e.args), length(e.args) + 1) - 1
+        return string(repeat(".", dots), join(string.(e.args[dots+1:end]), "."))
     elseif e isa Expr && e.head === :(:)
         head  = _module_path_string(e.args[1])
         names = join((_module_path_string(a) for a in e.args[2:end]), ", ")
@@ -593,7 +597,12 @@ end
 # `a; b` written on ONE line parses to a `:toplevel` *nested* inside the outer
 # one. It runs as a `:block` does, and it is a `JuliaToplevel` on one line, which
 # keeps the statements on their line with the `;` between them.
-_convert_head(::Val{:toplevel}, x::Expr) = JuliaToplevel(_convert_statements(x.args), false, true)
+# A line that ends with `;` has a `:toplevel` of its own. One statement has one
+# only when a `;` follows it, so its line ends with `;`.
+function _convert_head(::Val{:toplevel}, x::Expr)
+    statements = _convert_statements(x.args)
+    JuliaToplevel(statements, length(statements) == 1, true)
+end
 
 function _convert_head(::Val{:tuple}, x::Expr)
     # `(; a = 1)` puts its entries in a `:parameters` child; `(a = 1,)` writes
