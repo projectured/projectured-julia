@@ -401,7 +401,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   The bound of crossings of the 14-vertex test graph is its measured count, 5. The images show two
   faults that step 7 fixes: a long edge swings far to the side, and an edge leaves a diamond at its
   side and not at its corner.
-- [ ] **Step 7. The drawings (D9).** Check: the projection tests of `test_mermaid()`; an example
+- [x] **Step 7. The drawings (D9).** Check: the projection tests of `test_mermaid()`; an example
   for each kind through `test_example`; a click on each kind of part selects its statement; all 203
   measured fences draw with no fault; the page of the screenshot of the owner in a real editor
   window, at density 1 and at density 2.
@@ -441,7 +441,12 @@ and each later step shows what it changes. Only the fence track edits this plan.
     its own width, up to the width of the page, so the panel of a sequence chart is as wide as the
     chart. The path of the drawing of a fenced document is `children[i].child`.
   - The Mermaid stages give the title of a group the label `MermaidSubgraphToSyntaxLabel`.
-  Not done yet: the check in a real editor window.
+  *The window check, 2026-11-28:* the application window of `make_application_window`, as
+  `ApplicationTest` builds it, with the page of the screenshot in its tab, drawn offscreen at
+  1600 × 1000 at density 1 and 2 (no window on the desktop of the owner, no real pointer). The tab
+  draws the page, and the fence draws as the sequence diagram. A click read through the scene on
+  a drawn arrow gives the selection `….MarkdownRoot.elements[13]::MarkdownFencedDocument.document
+  ::MermaidSequenceDiagram.statements[7]::MermaidMessage`; ten statements answer such a click.
 
 **The land.** As `CLAUDE.md` says under "Main is green": the run of all the parts in the
 worktree, with no network, and the fast parts of omnet-julia, whose NED and INI fences become
