@@ -27,6 +27,9 @@ Facts found on 2026-11-28 with `claude` 2.1.309:
   record in the file. The file has no `assistant` record for it.
 - `/remote-control` is not in the `slash_commands` of `system/init`, so the menu Commands does not
   list it.
+- In the IDE session, `/remote-control` came while a turn ran. `claude` stopped that turn, and
+  wrote the synthetic answer "No response requested." for it. With D1, that line shows in the chat.
+- The synthetic answer of an error, such as "API Error: 529 Overloaded.", has the field `error`.
 
 ## 2. The design
 
@@ -54,4 +57,9 @@ ClaudeCodeACP 0.1.13 and its registry entry; the live check with a real Remote C
   prompt that passes.
 - [ ] 3. projectured-julia: D3, with a test in `test/platform/conversation/ExternalAgentTurnTest.jl`
   and the paragraph of the bar in `documentation/package/platform/assistant/assistant.md`.
-- [ ] 4. The tests of both branches before a land.
+- [ ] 4. The tests before a land: the whole suite of ClaudeCodeACP.jl, the run of all the parts of
+  projectured-julia, and the fast parts of omnet-julia. The IDE gets the fixes with its next build.
+
+The work: the branch `local-command` of ClaudeCodeACP.jl (worktree
+`ClaudeCodeACP.jl-local-command`) and the branch `remote-control-button` of projectured-julia
+(worktree `projectured-julia-remote-control-button`).
