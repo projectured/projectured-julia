@@ -147,8 +147,8 @@ as its engine; it is not the choice of `DeferredLayout`. It works in seven steps
    boxes, the groups, the labels and the bends start at the border.
 
 A vertex with an edge to itself gets `node_sep` more room on the side of its box
-after it across the rank, the side where the drawing draws the loop, and half
-the size of the label of the loop more. The engine answers the box of each group
+after it across the rank, the side where the drawing draws the loop, and the
+size of the label of the loop more, because the label stands beside the loop. The engine answers the box of each group
 in `positions`, its title included, and the box of each label by its edge. Two dummy
 vertices, or a dummy vertex and a box, stand `node_sep / 2` apart.
 

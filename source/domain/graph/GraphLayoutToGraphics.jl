@@ -549,7 +549,8 @@ function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::Graph
     # The box of the label of each edge, where the engine placed it, or at the middle
     # of its line.
     drawn_labels = Cell(@computation _compute_label_boxes(layout, drawn_edges[], edge_label_iomaps[],
-                                                          drawing_map[], started_drag[]))
+                                                          drawing_map[], started_drag[];
+                                                          gap = 2 * style.label_padding))
 
     # The drawing, and where each vertex's box ended up in it. The two are built
     # together because the second is a fact about the first: element order
@@ -1005,7 +1006,7 @@ end
 # `edge_layouts`: the canvas of the label, centred where the engine placed the
 # label, through the drawing map `drawing_map`, or else on the middle of the line of
 # the edge; or `nothing` for an edge that is not drawn or has no label.
-function _compute_label_boxes(layout::GraphLayout, edges, labels, drawing_map, drag)
+function _compute_label_boxes(layout::GraphLayout, edges, labels, drawing_map, drag; gap::Integer)
     boxes = Union{Nothing,NTuple{4,Int}}[]
     for i in eachindex(edges)
         label = i <= length(labels) ? labels[i] : nothing
@@ -1016,12 +1017,38 @@ function _compute_label_boxes(layout::GraphLayout, edges, labels, drawing_map, d
         canvas = label.output
         w = canvas isa GraphicsCanvas ? Int(canvas.w) : 0
         h = canvas isa GraphicsCanvas ? Int(canvas.h) : 0
+        if i <= length(layout.edge_layouts) && _is_loop_layout(layout.edge_layouts[i])
+            push!(boxes, _place_loop_label(edges[i].path, w, h, layout.direction; gap))
+            continue
+        end
         placed = i <= length(layout.edge_layouts) ?
                  _find_placed_label_centre(layout.edge_layouts[i], drawing_map, drag) : nothing
         x, y = placed === nothing ? _route_midpoint(edges[i].path) : placed
         push!(boxes, (x - w ÷ 2, y - h ÷ 2, w, h))
     end
     boxes
+end
+
+# Whether `edge_layout` places an edge from a vertex to itself.
+function _is_loop_layout(edge_layout)
+    edge_layout isa EdgeLayout || return false
+    edge = getfield(edge_layout, :edge)[]
+    edge isa GraphEdge && edge.source === edge.target
+end
+
+# The box of a label of `w` × `h` beside the loop `path`, `gap` past the point of
+# the loop farthest from its box, so the label covers neither the loop nor the
+# box: right of a loop on the right side, and below a loop on the bottom side, in
+# a layout whose edges go from the left or from the right. With a gap of twice the
+# label padding, the painted rectangle of the label stands its padding from the
+# loop.
+function _place_loop_label(path, w::Int, h::Int, direction::Symbol; gap::Integer)
+    if direction in (:lr, :rl)
+        far = argmax(point -> point[2], path)
+        return (round(Int, far[1]) - w ÷ 2, round(Int, far[2]) + gap, w, h)
+    end
+    far = argmax(point -> point[1], path)
+    (round(Int, far[1]) + gap, round(Int, far[2]) - h ÷ 2, w, h)
 end
 
 # The centre of the label of `edge_layout` where the engine placed it, through the

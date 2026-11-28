@@ -404,8 +404,8 @@ function _make_layered_state(engine::LayeredLayout, across_sizes, along_sizes, r
                                     vertical ? Float64.(label) : Float64.(reverse(label))
         if source == target
             # A loop stands out on the side of the box after it across the rank, with
-            # its label in the middle of it.
-            state.loop_room[source] = max(state.loop_room[source], engine.node_sep + label_across / 2)
+            # its label beside it.
+            state.loop_room[source] = max(state.loop_room[source], engine.node_sep + label_across)
             push!(state.edge_items, [source, target])
             push!(state.label_items, 0)
             continue

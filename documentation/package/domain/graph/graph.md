@@ -88,7 +88,7 @@ The drawing paints a box larger than the box that the engine places, by the padd
 
 `line_style` selects the stroke: `:dashed` and `:dotted` take the dash `dashed_edge_dash` and `dotted_edge_dash` of the theme, and `:thick` the width `thick_edge_width`. `source_head` draws a head at the source of the line too, as `directed` draws one at its target. The light and the highlight stroke the line again with the same dash and the same heads. A line style that the drawing does not know throws an `ArgumentError`.
 
-An edge whose source is its target is a loop: a Bézier curve that leaves the outline at a third of one side, comes back at two thirds of it, and stands out `loop_size` from it, with its label on it. The side is the right side, and the bottom side in a layout whose `direction` is `:lr` or `:rl`, where the edges leave the right side. A loop is a curve with either `edge_shape`.
+An edge whose source is its target is a loop: a Bézier curve that leaves the outline at a third of one side, comes back at two thirds of it, and stands out `loop_size` from it. Its label stands beside it, past the point of the loop farthest from the box, so the label covers neither the loop nor the box. The side is the right side, and the bottom side in a layout whose `direction` is `:lr` or `:rl`, where the edges leave the right side. A loop is a curve with either `edge_shape`.
 
 `edge_shape` selects the shape of the line:
 
@@ -233,7 +233,7 @@ run_example(graph, projection; name = "graph")
 - A zoom under 1 can make boxes overlap, and can move a bend of a routed edge into a box. The zoom lives in `GraphLayout`, so a reprint of the graph starts at no zoom.
 - A layout corner is an integer, so at a zoom a dropped vertex is drawn at most `scale / 2` px from the place of the release.
 - `GraphLayout.node_sep`, `rank_sep`, `VertexLayout.pinned` and the ports of `EdgeLayout` are fields that no stage reads. The first stage writes constants into them.
-- Only `LayeredLayout` gives the label and the loop of an edge room. With another engine a long label can cover a box, and the label of a loop gets no room from any engine.
+- Only `LayeredLayout` gives the label and the loop of an edge room. With another engine a long label can cover a box, and the label of a loop gets no room from another engine.
 - A label that the engine placed stays at its place in a zoom, as a box does, and goes to the middle of its line while a vertex of its edge is dragged.
 - An engine that places no group, such as `FruchtermanReingoldLayout`, gets its group boxes from the first stage, around their vertices. Such a box can cover a vertex of another group, and two such boxes can overlap.
 - The size of a `:start` and an `:end` dot is the padding of the theme.

@@ -876,14 +876,19 @@ end
     @test loop_curve().end_arrow
     path = tessellate_spline(points, :bezier, Int(loop_curve().segments))
     @test abs(maximum(first, path) - right - style.loop_size) <= 2
-    # Its label stands on it, and the other edge stays a line.
+    # Its label stands beside it, past its farthest point, and the other edge stays
+    # a line.
     label = drawing.label_boxes[1]
-    @test label !== nothing && label[1] + label[3] > right
+    @test label !== nothing && label[1] > maximum(first, path)
+    @test label[2] < (points[1][2] + points[4][2]) / 2 < label[2] + label[4]
     @test count(e -> e isa GraphicsPolyline, collect(drawing.output.elements)) == 1
-    # In a layout whose edges go from the left, the loop is on the bottom side.
+    # In a layout whose edges go from the left, the loop is on the bottom side, and
+    # its label below it.
     getfield(layout, :direction)[] = :lr
     points = collect(loop_curve().points)
     @test points[1][2] == bottom && points[4][2] == bottom && points[2][2] > bottom
+    path = tessellate_spline(points, :bezier, Int(loop_curve().segments))
+    @test drawing.label_boxes[1][2] > maximum(last, path)
 end
 
 @testset "a group is a box with its title around its vertices and its inner groups" begin
