@@ -430,56 +430,52 @@ map_reference_backward(::GridLayoutToGraphicsCanvas, ::GridLayoutListIoMap, refe
 
 # ── Reading ──────────────────────────────────────────────────────────────────
 
-# A gesture with a point goes to the cell that drew at the point, and a key and an
-# operation to the cell that the selection of the grid names. The answer is rooted
-# at `children[k][c]`. A gesture with a point that is no event of the pointer, such
-# as the move of a drag, reaches no cell. The IoMap names no children, so a change
-# follows no route, as by default: an operation with a route answers nothing.
+# A grid of a list reads its cells by the one reader of a container
+# (`read_placed_children`): a gesture with a point goes to the cell that drew at the
+# point, which the walk of the rows from the head finds, a move to the cell that the
+# pointer leaves as well, a key and an operation to the cell that the selection of
+# the grid names, and Tab walks the cells of the rows that the grid built. The answer
+# is rooted at `children[k][c]`. The IoMap names no children, so a change follows no
+# route: an operation with a route answers nothing.
 function read_intent(p::GridLayoutToGraphicsCanvas, recursion, change::Intent,
                      iomap::GridLayoutListIoMap)
     change.route isa ConcreteReference && change.operation !== nothing &&
         return Intent(change.gesture, nothing)
     change = Intent(change.gesture, change.operation, change.description, change.domain)
-    gesture = change.gesture
-    point = change.operation === nothing && !(gesture isa Operation) &&
-            hasproperty(gesture, :x) && hasproperty(gesture, :y)
-    found = _find_grid_list_cell(iomap, gesture, point)
-    found === nothing && return read_child_intent(p, recursion, change, iomap, nothing)
-    entry, steps = found
-    answer = point ? read_entry_child(p, recursion, change, iomap, entry, steps) :
-                     read_child_intent(p, recursion, change, iomap, entry[3], steps)
-    Intent(answer.gesture, _annotate_operation(iomap.input, answer.operation),
-           answer.description, answer.domain)
+    read_placed_children(p, recursion, change, iomap, _get_grid_list_children(iomap))
 end
 
-# The cell that `gesture` reaches, with the steps `children[k][c]` to it: at the
-# point of the gesture when `point`, else the cell that the selection names. The
-# entry of a cell at a point has its place in the frame of the grid, the row
-# added, so the gesture goes into the frame of the cell. `nothing` when the gesture
-# reaches no cell, or when the cell drew nothing at the point.
-function _find_grid_list_cell(iomap::GridLayoutListIoMap, gesture, point::Bool)
+read_gesture(p::GridLayoutToGraphicsCanvas, iomap::GridLayoutListIoMap, evt::KeyPress; answer = nothing) =
+    read_placed_tab(p, iomap, evt, answer, _get_grid_list_children(iomap))
+
+# The cells of a grid of a list: slot `(k, c)` is the cell `children[k][c]`, with `k`
+# counted from the head. The entry of a cell has its place in the frame of the grid,
+# the row added.
+function _get_grid_list_children(iomap::GridLayoutListIoMap)
     state = iomap.state
-    k, c = if point
-        row = _find_grid_list_row_at(state, Int(gesture.y))
-        column = state.column_head === nothing ?
-            _find_grid_list_column_at(iomap.col_x, iomap.col_w, Int(gesture.x)) :
-            _find_grid_list_column_node_at(state, Int(gesture.x))
-        (row, column)
-    else
-        named = _split_grid_list_reference(getfield(iomap.input, :selection)[])
-        named === nothing ? (nothing, nothing) : (named[1], named[2])
+    function find_entry(slot)
+        (k, c) = slot
+        found = _find_grid_list_row(state, k)
+        found === nothing && return nothing
+        entry = find_grid_list_cell(iomap, k, c)
+        (entry === nothing || entry[3] === nothing) && return nothing
+        (Int(entry[1][]), Int(entry[2][]) + Int(found[1].y), entry[3])
     end
-    (k === nothing || c === nothing) && return nothing
-    found = _find_grid_list_row(state, k)
-    found === nothing && return nothing
-    entry = find_grid_list_cell(iomap, k, c)
-    (entry === nothing || entry[3] === nothing) && return nothing
-    steps = (FieldReferenceStep("children"), RangeReferenceStep(k - 1, k),
-             RangeReferenceStep(c - 1, c))
-    point || return (entry, steps)
-    _is_point_gesture(gesture) || return nothing
-    row_y = Int(found[1].y)
-    _find_child_point(entry, Int(gesture.x), Int(gesture.y) - row_y; bounded = true) === nothing &&
-        return nothing
-    ((Int(entry[1][]), Int(entry[2][]) + row_y, entry[3]), steps)
+    function find_at(x, y)
+        k = _find_grid_list_row_at(state, y)
+        c = state.column_head === nothing ? _find_grid_list_column_at(iomap.col_x, iomap.col_w, x) :
+                                            _find_grid_list_column_node_at(state, x)
+        (k === nothing || c === nothing) && return nothing
+        entry = find_entry((k, c))
+        entry === nothing || _find_child_point(entry, x, y; bounded = true) === nothing ? nothing : (k, c)
+    end
+    function find_slot(path)
+        named = _split_grid_list_reference(path)
+        named === nothing ? nothing : (named[1], named[2])
+    end
+    slots = sort!([(k, c) for (k, built) in state.built for c in eachindex(built[2])])
+    PlacedChildren(; find_at, find_entry,
+                   get_steps = slot -> (FieldReferenceStep("children"), RangeReferenceStep(slot[1] - 1, slot[1]),
+                                        RangeReferenceStep(slot[2] - 1, slot[2])),
+                   find_slot, slots)
 end

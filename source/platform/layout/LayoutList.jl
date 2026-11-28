@@ -324,37 +324,36 @@ map_reference_backward(::_LinearLayoutToGraphicsCanvas, ::LayoutListIoMap, refer
 
 # ── Reading ──────────────────────────────────────────────────────────────────
 
-# A gesture with a point goes to the child that drew at the point, and a key and an
-# operation to the child that the selection of the layout names. The answer is
-# rooted at `children[k]`. A gesture with a point that is no event of the pointer,
-# such as the move of a drag, reaches no child. The IoMap names no children, so a
-# change follows no route, as by default: an operation with a route answers nothing.
+# A list reads its children by the one reader of a container
+# (`read_placed_children`): a gesture with a point goes to the child that drew at
+# the point, which the walk from the head finds, a move to the child that the
+# pointer leaves as well, a key and an operation to the child that the selection of
+# the layout names, and Tab walks the children that the list built. The answer is
+# rooted at `children[k]`, with `k` counted from the head. The IoMap names no
+# children, so a change follows no route: an operation with a route answers nothing.
 function read_intent(p::_LinearLayoutToGraphicsCanvas, recursion, change::Intent,
                      iomap::LayoutListIoMap)
     change.route isa ConcreteReference && change.operation !== nothing &&
         return Intent(change.gesture, nothing)
     change = Intent(change.gesture, change.operation, change.description, change.domain)
-    gesture = change.gesture
-    state = iomap.state
-    point = change.operation === nothing && !(gesture isa Operation) &&
-            hasproperty(gesture, :x) && hasproperty(gesture, :y)
-    k = point ? _find_layout_list_index_at(state, Int(gesture.x), Int(gesture.y)) :
-                _find_selected_layout_list_index(iomap.input)
-    entry = k === nothing ? nothing : _find_layout_list_child(state, k)
-    point && entry !== nothing && (!_is_point_gesture(gesture) ||
-        _find_child_point(entry, Int(gesture.x), Int(gesture.y); bounded = true) === nothing) &&
-        (entry = nothing)
-    entry === nothing && return read_child_intent(p, recursion, change, iomap, nothing)
-    steps = _get_layout_child_steps(k)
-    answer = point ? read_entry_child(p, recursion, change, iomap, entry, steps) :
-                     read_child_intent(p, recursion, change, iomap, entry[3], steps)
-    Intent(answer.gesture, _annotate_operation(iomap.input, answer.operation),
-           answer.description, answer.domain)
+    read_placed_children(p, recursion, change, iomap, _get_layout_list_children(iomap))
 end
 
-# The child that the selection names as `children[k]`, or `nothing`.
-function _find_selected_layout_list_index(doc)
-    selection = getfield(doc, :selection)[]
-    k, _ = _split_layout_list_reference(selection)
-    k
+read_gesture(p::_LinearLayoutToGraphicsCanvas, iomap::LayoutListIoMap, evt::KeyPress; answer = nothing) =
+    read_placed_tab(p, iomap, evt, answer, _get_layout_list_children(iomap))
+
+# The children of a list: slot `k` is the child `children[k]`, counted from the head.
+function _get_layout_list_children(iomap::LayoutListIoMap)
+    state = iomap.state
+    function find_at(x, y)
+        k = _find_layout_list_index_at(state, x, y)
+        k === nothing && return nothing
+        entry = _find_layout_list_child(state, k)
+        entry === nothing || _find_child_point(entry, x, y; bounded = true) === nothing ? nothing : k
+    end
+    PlacedChildren(; find_at, find_entry = k -> _find_layout_list_child(state, k),
+                   get_steps = _get_layout_child_steps,
+                   find_slot = path -> first(_split_layout_list_reference(path)),
+                   slots = sort!(collect(keys(state.built))))
 end
+

@@ -235,6 +235,41 @@ barred = RecursiveProjection(FaultCatchingProjection(inner = TypeDispatchingProj
 first_cell(grid_io, k) = find_grid_list_row(grid_io, k)[2][1][3]
 path_count(cim) = get_reference_steps(strip_reference_types(cim.context.reference[]))[end - 1].stop
 
+# A list reads its children by the one reader of a container: the child that the
+# pointer leaves gets the move as well, and Tab walks the children that the list built.
+@testset "a move in a list gives the leave to the child that the pointer leaves" begin
+    buttons = [WidgetButton("b$(i)"; size = Point2D(80, 20)) for i in 1:4]
+    layout = column(list_of(buttons))
+    io = print_document(rec, nothing, layout, context())
+    (x, y) = only((t[1], t[2]) for t in texts(io.output) if t[3] == "b3")
+    child(k) = ConcreteReference(FieldReferenceStep("children"),
+                                 ConcreteReference(RangeReferenceStep(k - 1, k), EmptyReference()))
+    getfield(buttons[1], :pressed)[] = true
+    getfield(layout, :mouse_target)[] = child(1)
+    op = read(io, MouseMove(x + 2, y + 2; time = 0.0))
+    # The button that the pointer leaves clears its press.
+    @test op isa Operation && occursin("pressed", repr(op))
+    getfield(layout, :mouse_target)[] = child(3)
+    @test !occursin("pressed", repr(read(io, MouseMove(x + 2, y + 2; time = 0.0))))
+end
+
+@testset "Tab walks the children that a list built" begin
+    buttons = [WidgetButton("b$(i)"; size = Point2D(80, 20)) for i in 1:3]
+    layout = column(list_of(buttons))
+    io = print_document(rec, nothing, layout, context())
+    # The list builds a child when the screen draws it, and Tab walks the built ones.
+    @test length(texts(io.output)) == 3
+    child(k) = ConcreteReference(FieldReferenceStep("children"),
+                                 ConcreteReference(RangeReferenceStep(k - 1, k), EmptyReference()))
+    slot(op) = strip_reference_types(op.path).tail.head
+    getfield(layout, :selection)[] = child(1)
+    op = read(io, KeyPress('\t'; time = 0.0))
+    @test op isa ReplaceSelectionOperation && slot(op) == RangeReferenceStep(1, 2)
+    getfield(layout, :selection)[] = child(2)
+    op = read(io, KeyPress('\t', ModifierKeys(shift = true); time = 0.0))
+    @test op isa ReplaceSelectionOperation && slot(op) == RangeReferenceStep(0, 1)
+end
+
 @testset "a row that stays keeps its print, at the place and the path of its new count" begin
     rows = label_rows(6)
     layout = grid(list_of(rows))

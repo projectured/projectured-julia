@@ -375,26 +375,8 @@ function _find_whole_selected_child_box(layout, entries)
     (Int(x isa Cell ? x[] : x) + x0, Int(y isa Cell ? y[] : y) + y0, _child_w(cim), _child_h(cim))
 end
 
-# The answer `(op, i)` of the first child of `child_entries`, the `(x, y, cim)`
-# triples of a layout, that holds the point `(x, y)` in its box and answers the
-# event that `make_evt` makes at the point in its frame; `nothing` when none does.
-# A move of the pointer reads its children so (`_route_move`).
-function _route_to_children(child_entries::Vector, x::Int, y::Int, make_evt)
-    for (i, entry) in enumerate(child_entries)
-        entry === nothing && continue
-        point = _find_child_point(entry, x, y; bounded = true)
-        point === nothing && continue
-        # A position in the answer goes back into this frame by the offset the
-        # event came in by.
-        result = shift_operation_position(read_child_event(last(entry), make_evt(point...)),
-                                          x - point[1], y - point[2])
-        result !== nothing && return (result, i)
-    end
-    nothing
-end
-
 # The point `(x, y)` in the frame of a child, when the child drew something
-# there, or `nothing`.
+# there, or `nothing`. The offsets of the entry are cells or numbers.
 #
 # A child that is a canvas is hit where it drew an element. `bounded` also keeps
 # the hit inside the canvas's own box, so each child owns exactly its laid-out
@@ -403,9 +385,9 @@ end
 # A bare graphics document, such as a circle laid out directly, is hit anywhere
 # in the box of its size, the box `_child_w` and `_child_h` gave it.
 function _find_child_point(entry, x::Int, y::Int; bounded::Bool)
-    (ox_cell, oy_cell, cim) = entry::Tuple{Cell,Cell,Any}
+    (ox, oy, cim) = entry
     output = cim.output
-    ox, oy = Int(ox_cell[]), Int(oy_cell[])
+    ox, oy = Int(ox isa AbstractCell ? ox[] : ox), Int(oy isa AbstractCell ? oy[] : oy)
     if output isa GraphicsCanvas
         lx, ly = x - ox - Int(output.x), y - oy - Int(output.y)
         bounded && !(0 <= lx < Int(output.w[]) && 0 <= ly < Int(output.h[])) && return nothing
@@ -418,59 +400,24 @@ function _find_child_point(entry, x::Int, y::Int; bounded::Bool)
     (0 <= lx < w && 0 <= ly < h) ? (lx, ly) : nothing
 end
 
-# A move of the pointer: the child that the pointer leaves, then the child it
-# is on (`route` finds that one), each re-rooted into its own place. By default
-# the place of entry `i` is `children[i]`, and the child that the pointer was on
-# is the one that the mouse target of the layout names; `reroot` and `old` say
-# otherwise for a layout that names its children by fields.
-function _read_layout_move(document, entries::Vector, evt::MouseMove, route;
-                           reroot = _reroot_into_child,
-                           old = _get_target_layout_slot(document, length(entries)))
-    new = route(entries, evt)
-    new_answer = new === nothing ? nothing : reroot(document, new...)
-    (old == 0 || (new !== nothing && new[2] == old) || entries[old] === nothing) &&
-        return new_answer
-    old_answer = read_child_leave(last(entries[old]), evt, get_child_frame_offset(entries[old])...)
-    join_move_answers(reroot(document, old_answer, old), new_answer)
-end
-
-# A move of the pointer goes to the child under the pointer, not to the selected one.
-_route_move(entries, evt::MouseMove) =
-    _route_to_children(entries, evt.x, evt.y,
-        (x, y) -> MouseMove(x, y, evt.buttons, evt.modifiers; time = evt.time))
-
-# Which child slot the layout's `selection` points at (a leading `children[i]`
-# step), or 0 if none — mirror of `_selected_composite_slot` for the `children`
-# field every layout document carries.
-_selected_layout_slot(doc, n::Int) =
-    hasproperty(doc, :selection) ? _get_children_slot(getfield(doc, :selection)[], n) : 0
-
-# Which child slot the layout's own mouse target names, or 0: the child that the
-# pointer was on.
-_get_target_layout_slot(doc, n::Int) = _get_children_slot(get_mouse_target(doc), n)
-
-# The slot `i` of a path that begins `children[i]`, or 0.
-function _get_children_slot(path, n::Int)
-    path isa ConcreteReference || return 0
-    (path.head isa FieldReferenceStep && path.head.name == "children") || return 0
+# The slot `i` of a path that begins `children[i]`, with `i` in `1:n`, or `nothing`.
+function _find_children_slot(path, n::Int)
+    path isa ConcreteReference || return nothing
+    (path.head isa FieldReferenceStep && path.head.name == "children") || return nothing
     t = path.tail
-    (t isa ConcreteReference && t.head isa RangeReferenceStep) || return 0
+    (t isa ConcreteReference && t.head isa RangeReferenceStep) || return nothing
     slot = t.head.start + 1
-    1 <= slot <= n ? slot : 0
+    1 <= slot <= n ? slot : nothing
 end
 
-# Re-root a child's answer into this layout's own `children[i]`, **with the types
-# the path needs**.
+# An answer of a child, rooted at the container, **with the types the path needs**.
 #
 # `reroot_operation` prepends bare steps, and a bare step leaves its node untyped.
 # That is invisible until a container one level up splices the answer into an
 # `@reference` literal: the literal refuses an untyped node, so a click inside a
 # layout threw *under-typed @reference* one projection away from its cause.
-# Annotating against the layout document is what fills the types in, and it is
+# Annotating against the container document is what fills the types in, and it is
 # right by construction because the path resolves against that document.
-_reroot_into_child(document, op, index::Integer) =
-    _annotate_operation(document, reroot_operation(op, _get_layout_child_steps(index)))
-
 _annotate_operation(::Any, ::Nothing) = nothing
 _annotate_operation(::Any, op) = op
 _annotate_operation(document, op::ReplacePathOperation) =
@@ -487,107 +434,200 @@ function _annotate_operation(document, op::ReplaceReferencedValueOperation)
         annotate_reference_types(document, op.reference), op.value)
 end
 
-# A layout keeps only its own rules, and a change goes to one child and back by the
-# one passing of a child (`read_child_intent`, and `read_entry_child` for a child at
-# a point):
-#
-# - a pointer gesture goes to the child that drew at its point
-#   (`_find_layout_slot_at`); the children of a stack overlap, so a stack takes the
-#   topmost child that holds the point in its box (`reverse`);
-# - a move goes to the child that the pointer leaves as well (`_read_layout_move`);
-# - a key, a gesture with no point and an operation go to the child that the
-#   selection of the layout names (`children[i].<rest>`), and to no child when the
-#   selection is not inside the layout;
-# - Tab moves the selection to the next focusable child when the selected child
-#   declines it (`read_gesture` below).
-#
-# A change with a route goes to the child that the route names, as by default.
-function _read_layout_children(p, recursion, change::Intent, iomap::_LayoutChildrenIoMap;
-                               reverse::Bool = false)
-    change.route === nothing || return read_routed_child(recursion, change, iomap)
-    gesture = change.gesture
-    entries = getfield(iomap, :child_iomaps)[]::Vector
-    document = iomap.input
-    pointer = change.operation === nothing && _is_point_gesture(gesture)
-    pointer && gesture isa MouseMove &&
-        return Intent(gesture, _read_layout_move(document, entries, gesture,
-                                                 reverse ? _route_move_reverse : _route_move))
-    slot = pointer ? _find_layout_slot_at(entries, gesture.x, gesture.y; reverse) :
-                     _selected_layout_slot(document, length(entries))
-    _read_layout_entry(p, recursion, change, iomap, entries, slot, _get_layout_child_steps, pointer)
+"""
+    PlacedChildren(; find_at, find_entry, get_steps, find_slot, slots = nothing)
+
+The children of a container that draws each child at a place of its own, as
+[`read_placed_children`](@ref) reads them. The container gives each child a slot, a
+value that `isless` orders, such as an index or a row and a column:
+
+- `find_at(x, y)` — the slot of the child that a pointer gesture at the point
+  `(x, y)` of the frame of the container reaches, or `nothing`. The container
+  chooses the order of the hit test: the first child in order
+  ([`find_first_child_at`](@ref)), the topmost one ([`find_topmost_child_at`](@ref)),
+  or a walk of its own, as a list walks from its head;
+- `find_entry(slot)` — the `(x, y, child_iomap)` entry of the child, in the frame of
+  the container, or `nothing`;
+- `get_steps(slot)` — the steps from the input of the container to the input of
+  the child;
+- `find_slot(path)` — the slot of the child that a path in the input of the
+  container goes into, or `nothing`: the selection and the mouse target name a
+  child so;
+- `slots` — the slots of the children in their order, which the walk of Tab
+  follows, or `nothing` for a container that has no walk of Tab.
+"""
+struct PlacedChildren{A,E,S,P,L}
+    find_at::A
+    find_entry::E
+    get_steps::S
+    find_slot::P
+    slots::L
 end
 
-# The gestures that a layout gives to the child at their point. The leave of a drag,
-# `DragOver` at `(-1, -1)`, has no point, and goes as a key does.
+PlacedChildren(; find_at, find_entry, get_steps, find_slot, slots = nothing) =
+    PlacedChildren(find_at, find_entry, get_steps, find_slot, slots)
+
+"""
+    find_first_child_at(entries, x, y) -> slot or nothing
+
+The index of the first child of `entries`, the `(x, y, child_iomap)` entries of a
+container, whose own box holds the point `(x, y)` and that drew at it. Each child
+owns exactly its laid-out box, also where an element of the child draws past it.
+"""
+function find_first_child_at(entries::Vector, x::Int, y::Int)
+    for slot in eachindex(entries)
+        entry = entries[slot]
+        entry === nothing && continue
+        _find_child_point(entry, x, y; bounded = true) === nothing || return slot
+    end
+    nothing
+end
+
+"""
+    find_topmost_child_at(entries, x, y) -> slot or nothing
+
+The index of the topmost child of `entries` that drew at the point `(x, y)`: the
+last child first, as the children of a stack lie on top of each other, and a child
+holds the point also where it draws past its box.
+"""
+function find_topmost_child_at(entries::Vector, x::Int, y::Int)
+    for slot in reverse(eachindex(entries))
+        entry = entries[slot]
+        entry === nothing && continue
+        _find_child_point(entry, x, y; bounded = false) === nothing || return slot
+    end
+    nothing
+end
+
+"""
+    read_placed_children(projection, recursion, change, iomap, children; annotate = true) -> Intent
+
+The one reader of a container that draws its children at places of its own, the
+[`PlacedChildren`](@ref) `children`. A change goes to one child and back by the one
+passing of a child ([`read_child_intent`](@ref), and [`read_entry_child`](@ref) for a
+child at a point), and then the rules of the container read the answer of the child:
+
+- a change with a route goes to the child that the route names;
+- a pointer gesture goes to the child at its point, in the frame of that child;
+- a move also goes to the child that the pointer leaves, which the mouse target of
+  the container names;
+- a key, a gesture with no point and an operation go to the child that the
+  selection of the container names, and to no child when the selection is not
+  inside the container;
+- Tab is the rule [`read_placed_tab`](@ref), which a container calls from its
+  `read_gesture`.
+
+With `annotate`, an answer gets the types that its path needs in the input of the
+container (`annotate_reference_types`).
+"""
+function read_placed_children(p, recursion, change::Intent, iomap, children::PlacedChildren;
+                              annotate::Bool = true)
+    change.route === nothing || return read_routed_child(recursion, change, iomap)
+    gesture = change.gesture
+    document = get_iomap_input(iomap)
+    pointer = change.operation === nothing && _is_point_gesture(gesture)
+    pointer && gesture isa MouseMove &&
+        return Intent(gesture, _read_placed_move(document, children, gesture, annotate))
+    slot = pointer ? children.find_at(Int(gesture.x), Int(gesture.y)) :
+                     children.find_slot(_get_selection_path(document))
+    entry = slot === nothing ? nothing : children.find_entry(slot)
+    entry === nothing && return read_child_intent(p, recursion, change, iomap, nothing)
+    steps = children.get_steps(slot)
+    answer = pointer ? read_entry_child(p, recursion, change, iomap, entry, steps) :
+                       read_child_intent(p, recursion, change, iomap, last(entry), steps)
+    annotate || return answer
+    Intent(answer.gesture, _annotate_operation(document, answer.operation), answer.description, answer.domain)
+end
+
+# The path that the selection of `document` holds, or `nothing`.
+_get_selection_path(document) = hasproperty(document, :selection) ? getfield(document, :selection)[] : nothing
+
+# A move of the pointer: the child that the pointer leaves, then the child that it is
+# on, each answer rooted at its child.
+function _read_placed_move(document, children::PlacedChildren, evt::MouseMove, annotate::Bool)
+    root(answer, slot) = (rooted = reroot_operation(answer, children.get_steps(slot));
+                          annotate ? _annotate_operation(document, rooted) : rooted)
+    new = children.find_at(Int(evt.x), Int(evt.y))
+    entry = new === nothing ? nothing : children.find_entry(new)
+    new_answer = nothing
+    if entry !== nothing
+        (dx, dy) = get_child_frame_offset(entry)
+        move = map_event_position(evt, (x, y) -> (x - dx, y - dy))
+        new_answer = root(shift_operation_position(read_child_move(last(entry), move), dx, dy), new)
+    end
+    old = children.find_slot(get_mouse_target(document))
+    (old === nothing || isequal(old, new)) && return new_answer
+    old_entry = children.find_entry(old)
+    old_entry === nothing && return new_answer
+    old_answer = read_child_leave(last(old_entry), evt, get_child_frame_offset(old_entry)...)
+    join_move_answers(root(old_answer, old), new_answer)
+end
+
+# The gestures that a container gives to the child at their point. The leave of a
+# drag, `DragOver` at `(-1, -1)`, has no point, and goes as a key does.
 _is_point_gesture(gesture) =
     gesture isa Union{MouseClick, MouseDown, MouseUp, MouseMove, MouseScroll, MouseDwell, DragDrop} ||
     (gesture isa DragOver && !is_drag_leave(gesture))
 
-# The slot of the child of `entries` that drew at the point `(x, y)`, the first in
-# order, or 0. A layout gives each child exactly its laid-out box, also where an
-# element of the child draws past it. With `reverse`, the last child is the first,
-# and a child holds the point anywhere in its box, as the children of a stack lie
-# on top of each other.
-function _find_layout_slot_at(entries::Vector, x::Int, y::Int; reverse::Bool = false)
-    for slot in (reverse ? (length(entries):-1:1) : (1:length(entries)))
-        entry = entries[slot]
-        entry === nothing && continue
-        _find_child_point(entry, x, y; bounded = !reverse) === nothing || return slot
+"""
+    read_placed_tab(projection, iomap, evt, answer, children; annotate = true) -> operation or nothing
+
+The rule of Tab of a container that reads its [`PlacedChildren`](@ref) `children` with
+[`read_placed_children`](@ref), for its `read_gesture` of a `KeyPress`. When the
+selected child declines Tab, the selection moves to the next child in `slots` that
+takes the focus, into its first leaf, or into the last leaf of the child before with
+Shift. With no child selected, the selection goes into the first (last) leaf of the
+container. With no such child, the container declines, so its parent moves on. The
+move is relative to the container; the passing of the parent roots it. Every other
+key, and Tab in a container with no `slots`, has the rules of the default.
+"""
+function read_placed_tab(p, iomap, evt::KeyPress, answer, children::PlacedChildren; annotate::Bool = true)
+    (answer === nothing && evt.char == '\t' && children.slots !== nothing) ||
+        return invoke(read_gesture, Tuple{Projection, Any, Any}, p, iomap, evt; answer)
+    _advance_placed_tab(get_iomap_input(iomap), children, evt.modifiers.shift, annotate)
+end
+
+function _advance_placed_tab(document, children::PlacedChildren, reverse::Bool, annotate::Bool)
+    slot = children.find_slot(_get_selection_path(document))
+    if slot === nothing
+        sub = reverse ? get_last_focusable_path(document) : get_first_focusable_path(document)
+        return sub === nothing ? nothing : ReplaceSelectionOperation(sub)
     end
-    0
+    others = reverse ? sort!([other for other in children.slots if isless(other, slot)]; rev = true) :
+                       sort!([other for other in children.slots if isless(slot, other)])
+    for other in others
+        entry = children.find_entry(other)
+        entry === nothing && continue
+        child = get_iomap_input(last(entry))
+        sub = reverse ? get_last_focusable_path(child) : get_first_focusable_path(child)
+        sub === nothing && continue
+        moved = reroot_operation(ReplaceSelectionOperation(sub), children.get_steps(other))
+        return annotate ? _annotate_operation(document, moved) : moved
+    end
+    nothing
 end
 
-# The answer of the child of `entries` at `slot` to `change`, which `get_steps(slot)`
-# reach: at its point when `pointer`, else as it is. With no child at `slot`, only
-# the rules of the layout answer. The answer comes back with the types that its path
-# needs (`_annotate_operation`).
-function _read_layout_entry(p, recursion, change::Intent, iomap, entries::Vector, slot::Int,
-                            get_steps, pointer::Bool)
-    entry = 1 <= slot <= length(entries) ? entries[slot] : nothing
-    entry === nothing && return read_child_intent(p, recursion, change, iomap, nothing)
-    steps = get_steps(slot)
-    answer = pointer ? read_entry_child(p, recursion, change, iomap, entry, steps) :
-                       read_child_intent(p, recursion, change, iomap, last(entry), steps)
-    Intent(answer.gesture, _annotate_operation(iomap.input, answer.operation),
-           answer.description, answer.domain)
+# The children of a layout: entry `i` is the child `children[i]`. The children of a
+# stack overlap, so a stack takes the topmost child at a point.
+function _get_layout_children(iomap; topmost::Bool = false)
+    entries = getfield(iomap, :child_iomaps)[]::Vector
+    n = length(entries)
+    PlacedChildren(; find_at = topmost ? (x, y) -> find_topmost_child_at(entries, x, y) :
+                                         (x, y) -> find_first_child_at(entries, x, y),
+                   find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing,
+                   get_steps = _get_layout_child_steps,
+                   find_slot = path -> _find_children_slot(path, n),
+                   slots = 1:n)
 end
 
-# The layouts that read their children with `_read_layout_children`, but for the
-# anchored layout, which has its own method below.
+# The layouts that read their children with `read_placed_children` and the children
+# of `_get_layout_children`.
 const _ChildrenLayoutToGraphicsCanvas = Union{HorizontalLayoutToGraphicsCanvas,
     VerticalLayoutToGraphicsCanvas, GridLayoutToGraphicsCanvas, FlowLayoutToGraphicsCanvas,
     StackLayoutToGraphicsCanvas, ConstraintLayoutToGraphicsCanvas}
 
-# Tab is a rule of the level of a layout. When the selected child declines it, the
-# selection moves to the next focusable child, into its first leaf, or into the last
-# leaf of the one before with Shift. With no child selected, the selection goes
-# into the first (last) leaf of the layout. With no such child, the layout declines,
-# so its parent moves on. The move is relative to the layout; the passing of the
-# parent roots it.
 read_gesture(p::_ChildrenLayoutToGraphicsCanvas, iomap::_LayoutChildrenIoMap, evt::KeyPress;
-             answer = nothing) = _read_layout_key(p, iomap, evt, answer)
-
-function _read_layout_key(p, iomap, evt::KeyPress, answer)
-    answer === nothing && evt.char == '\t' &&
-        return _advance_layout_tab(iomap.input, length(getfield(iomap, :child_iomaps)[]::Vector), evt)
-    invoke(read_gesture, Tuple{Projection, Any, Any}, p, iomap, evt; answer)
-end
-
-function _advance_layout_tab(w, n::Int, evt)
-    reverse = evt.modifiers.shift
-    i = _selected_layout_slot(w, n)
-    if i == 0
-        sub = reverse ? get_last_focusable_path(w) : get_first_focusable_path(w)
-        return sub === nothing ? nothing : ReplaceSelectionOperation(sub)
-    end
-    j = get_next_focusable_index(w.children, i, reverse)
-    j == 0 && return nothing
-    sub = reverse ? get_last_focusable_path(w.children[j]) : get_first_focusable_path(w.children[j])
-    sub === nothing && return nothing
-    _annotate_operation(w, ReplaceSelectionOperation(
-        ConcreteReference(FieldReferenceStep("children"),
-            ConcreteReference(RangeReferenceStep(j - 1, j), sub))))
-end
+             answer = nothing) = read_placed_tab(p, iomap, evt, answer, _get_layout_children(iomap))
 
 _get_layout_child_steps(i::Integer) =
     (FieldReferenceStep("children"), RangeReferenceStep(i - 1, i))
@@ -1299,7 +1339,7 @@ map_reference_backward(::HorizontalLayoutToGraphicsCanvas, iomap, reference) =
     _children_backward(iomap, reference; ordered = true)
 
 read_intent(p::HorizontalLayoutToGraphicsCanvas, recursion, change::Intent, iomap::ChildrenIoMap) =
-    _read_layout_children(p, recursion, change, iomap)
+    read_placed_children(p, recursion, change, iomap, _get_layout_children(iomap))
 
 # ── VerticalLayout ─────────────────────────────────────────────────────────
 
@@ -1609,7 +1649,7 @@ map_reference_backward(::VerticalLayoutToGraphicsCanvas, iomap, reference) =
     _children_backward(iomap, reference; ordered = true)
 
 read_intent(p::VerticalLayoutToGraphicsCanvas, recursion, change::Intent, iomap::ChildrenIoMap) =
-    _read_layout_children(p, recursion, change, iomap)
+    read_placed_children(p, recursion, change, iomap, _get_layout_children(iomap))
 
 # ── GridLayout ─────────────────────────────────────────────────────────────
 
@@ -2181,7 +2221,7 @@ ProjectionModule.get_child_iomaps(iomap::Union{GridLayoutIoMap, FlowLayoutIoMap}
         if entry isa Tuple && !isempty(entry) && last(entry) isa IoMap]
 
 read_intent(p::GridLayoutToGraphicsCanvas, recursion, change::Intent, iomap::GridLayoutIoMap) =
-    _read_layout_children(p, recursion, change, iomap)
+    read_placed_children(p, recursion, change, iomap, _get_layout_children(iomap))
 
 # ── FlowLayout ─────────────────────────────────────────────────────────────
 
@@ -2445,7 +2485,7 @@ find_first_baseline(iomap::FlowLayoutIoMap) =
     find_first_baseline_in_entries(unwrap_cell(iomap.child_iomaps))
 
 read_intent(p::FlowLayoutToGraphicsCanvas, recursion, change::Intent, iomap::FlowLayoutIoMap) =
-    _read_layout_children(p, recursion, change, iomap)
+    read_placed_children(p, recursion, change, iomap, _get_layout_children(iomap))
 
 # ── StackLayout ───────────────────────────────────────────────────────────
 
@@ -2472,27 +2512,6 @@ function _sl_child_y_cell(i::Int, child_iomaps::Vector, outer_h::Cell, valign::C
         Int32(y)
     end))
 end
-
-# A move of the pointer in a stack goes to the topmost child that answers it, the
-# last child first.
-function _route_to_children_reverse(child_entries::Vector, x::Int, y::Int, make_evt)
-    for i in length(child_entries):-1:1
-        entry = child_entries[i]
-        entry === nothing && continue
-        point = _find_child_point(entry, x, y; bounded = false)
-        point === nothing && continue
-        # A position in the answer goes back into this frame by the offset the
-        # event came in by.
-        result = shift_operation_position(read_child_event(last(entry), make_evt(point...)),
-                                          x - point[1], y - point[2])
-        result !== nothing && return (result, i)
-    end
-    nothing
-end
-
-_route_move_reverse(entries, evt::MouseMove) =
-    _route_to_children_reverse(entries, evt.x, evt.y,
-        (x, y) -> MouseMove(x, y, evt.buttons, evt.modifiers; time = evt.time))
 
 function print_document(p::StackLayoutToGraphicsCanvas,
                           recursion, doc::StackLayout, ctx)
@@ -2588,7 +2607,7 @@ map_reference_backward(::StackLayoutToGraphicsCanvas, iomap, reference) =
                        topmost_first = true)
 
 read_intent(p::StackLayoutToGraphicsCanvas, recursion, change::Intent, iomap::ChildrenIoMap) =
-    _read_layout_children(p, recursion, change, iomap; reverse = true)
+    read_placed_children(p, recursion, change, iomap, _get_layout_children(iomap; topmost = true))
 
 # ── ConstraintLayout ───────────────────────────────────────────────────────
 
@@ -2770,7 +2789,7 @@ map_reference_backward(::ConstraintLayoutToGraphicsCanvas, iomap, reference) =
 # Children can overlap (the solver places them freely), so route like a stack:
 # scan topmost-first so the last-drawn child wins a click.
 read_intent(p::ConstraintLayoutToGraphicsCanvas, recursion, change::Intent, iomap::ChildrenIoMap) =
-    _read_layout_children(p, recursion, change, iomap; reverse = true)
+    read_placed_children(p, recursion, change, iomap, _get_layout_children(iomap; topmost = true))
 
 # ── AnchoredLayoutToGraphicsCanvas ─────────────────────────────────────────
 #
@@ -2933,9 +2952,6 @@ function _split_anchored_path(path, n::Int)
     (index, rest.tail)
 end
 
-_reroot_into_anchored_child(document, op, index::Integer) =
-    _annotate_operation(document, reroot_operation(op, _get_anchored_child_steps(index)))
-
 # A path into the content or into the child of an entry maps to the node that
 # draws that child, followed by what the mapper of the child answers. The canvas
 # draws the content as it is, as its first element, and each anchored child in a
@@ -2972,24 +2988,23 @@ end
 # pointer leaves as well, and a key, a gesture with no point and an operation to
 # the child that the selection of the layout names, each rooted at the steps of
 # its entry.
-function read_intent(p::AnchoredLayoutToGraphicsCanvas, recursion, change::Intent, iomap::ChildrenIoMap)
-    change.route === nothing || return read_routed_child(recursion, change, iomap)
-    gesture = change.gesture
-    entries = getfield(iomap, :child_iomaps)[]::Vector
-    document = iomap.input
-    n = length(entries)
-    pointer = change.operation === nothing && _is_point_gesture(gesture)
-    pointer && gesture isa MouseMove &&
-        return Intent(gesture, _read_layout_move(document, entries, gesture, _route_move_reverse;
-                                                 reroot = _reroot_into_anchored_child,
-                                                 old = first(_split_anchored_path(get_mouse_target(document), n))))
-    slot = pointer ? _find_layout_slot_at(entries, gesture.x, gesture.y; reverse = true) :
-                     first(_split_anchored_path(getfield(document, :selection)[], n))
-    _read_layout_entry(p, recursion, change, iomap, entries, slot, _get_anchored_child_steps, pointer)
-end
+read_intent(p::AnchoredLayoutToGraphicsCanvas, recursion, change::Intent, iomap::ChildrenIoMap) =
+    read_placed_children(p, recursion, change, iomap, _get_anchored_children(iomap))
 
 read_gesture(p::AnchoredLayoutToGraphicsCanvas, iomap::ChildrenIoMap, evt::KeyPress;
-             answer = nothing) = _read_layout_key(p, iomap, evt, answer)
+             answer = nothing) = read_placed_tab(p, iomap, evt, answer, _get_anchored_children(iomap))
+
+# The children of an anchored layout: entry 1 is the content, and entry `i + 1` the
+# child of anchored entry `i`, the topmost first.
+function _get_anchored_children(iomap)
+    entries = getfield(iomap, :child_iomaps)[]::Vector
+    n = length(entries)
+    PlacedChildren(; find_at = (x, y) -> find_topmost_child_at(entries, x, y),
+                   find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing,
+                   get_steps = _get_anchored_child_steps,
+                   find_slot = path -> (slot = first(_split_anchored_path(path, n)); slot == 0 ? nothing : slot),
+                   slots = 1:n)
+end
 
 # ── ScrollLayout ───────────────────────────────────────────────────────────
 #
@@ -3025,9 +3040,6 @@ function _get_scroll_part_slot(path)
     head isa FieldReferenceStep || return 0
     something(_find_scroll_part_index(head.name), 0)
 end
-
-_reroot_into_scroll_part(document, op, index::Integer) =
-    _annotate_operation(document, reroot_operation(op, _get_scroll_part_steps(index)))
 
 # The `(w, h)` of each part, or `nothing` for a part that is absent.
 _get_scroll_part_sizes(iomaps::Vector) =
@@ -3129,25 +3141,27 @@ function map_reference_backward(::ScrollLayoutToGraphicsCanvas, iomap, reference
                       steps_of = _get_scroll_part_steps)
 end
 
-# A pointer gesture goes to the part at its point, a move to the part that the
-# pointer leaves as well, and a key, a gesture with no point and an operation to the
-# part that the selection of the layout names. The answer comes back rooted at the
-# field of the part. A change with a route goes to the part that the route names, as
-# by default.
-function read_intent(p::ScrollLayoutToGraphicsCanvas, recursion, change::Intent,
-                     iomap::ChildrenIoMap)
-    change.route === nothing || return read_routed_child(recursion, change, iomap)
-    gesture = change.gesture
+# A scroll layout reads its parts by the one reader of a container
+# (`read_placed_children`): a pointer gesture goes to the part at its point, a move
+# to the part that the pointer leaves as well, a key, a gesture with no point and an
+# operation to the part that the selection of the layout names, and Tab walks the
+# parts in their order. The answer comes back rooted at the field of the part.
+read_intent(p::ScrollLayoutToGraphicsCanvas, recursion, change::Intent, iomap::ChildrenIoMap) =
+    read_placed_children(p, recursion, change, iomap, _get_scroll_layout_children(iomap))
+
+read_gesture(p::ScrollLayoutToGraphicsCanvas, iomap::ChildrenIoMap, evt::KeyPress; answer = nothing) =
+    read_placed_tab(p, iomap, evt, answer, _get_scroll_layout_children(iomap))
+
+# The children of a scroll layout: entry `i` is the part `SCROLL_LAYOUT_PARTS[i]`, and
+# `nothing` for a part that is absent.
+function _get_scroll_layout_children(iomap)
     entries = getfield(iomap, :child_iomaps)[]::Vector
-    document = iomap.input
-    pointer = change.operation === nothing && _is_point_gesture(gesture)
-    pointer && gesture isa MouseMove &&
-        return Intent(gesture, _read_layout_move(document, entries, gesture, _route_move;
-                                                 reroot = _reroot_into_scroll_part,
-                                                 old = _get_scroll_part_slot(get_mouse_target(document))))
-    slot = pointer ? _find_layout_slot_at(entries, gesture.x, gesture.y) :
-                     _get_scroll_part_slot(getfield(document, :selection)[])
-    _read_layout_entry(p, recursion, change, iomap, entries, slot, _get_scroll_part_steps, pointer)
+    n = length(entries)
+    PlacedChildren(; find_at = (x, y) -> find_first_child_at(entries, x, y),
+                   find_entry = slot -> 1 <= slot <= n ? entries[slot] : nothing,
+                   get_steps = _get_scroll_part_steps,
+                   find_slot = path -> (slot = _get_scroll_part_slot(path); slot == 0 ? nothing : slot),
+                   slots = 1:n)
 end
 
 # ── Factory ────────────────────────────────────────────────────────────────

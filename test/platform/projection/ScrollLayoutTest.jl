@@ -180,5 +180,25 @@ function test_scroll_layout()
         @test strip_reference_types(op.path) ==
               ConcreteReference(FieldReferenceStep("left"), EmptyReference())
     end
+
+    # A scroll layout reads its parts by the one reader of a container, so Tab walks
+    # its parts in their order: the left edge comes before the center.
+    @testset "Tab walks the parts in their order" begin
+        renderer = RecursiveProjection(TypeDispatchingProjection(vcat(
+            LayoutToGraphics().dispatch, WidgetToGraphics(; measure = FixedMeasure(8, 12, 4, 0)).dispatch)))
+        layout = ScrollLayout(; center = WidgetButton("C"; size = Point2D(80, 20)),
+                              left = WidgetButton("L"; size = Point2D(30, 20)))
+        iomap = print_document(renderer, layout)
+        press(evt) = read_intent(renderer, nothing, Intent(evt), iomap).operation
+        part(name) = ConcreteReference(FieldReferenceStep(name), EmptyReference())
+        getfield(layout, :selection)[] = part("left")
+        op = press(KeyPress('\t'; time = 0.0))
+        @test op isa ReplaceSelectionOperation && strip_reference_types(op.path).head == FieldReferenceStep("center")
+        getfield(layout, :selection)[] = part("center")
+        op = press(KeyPress('\t', ModifierKeys(shift = true); time = 0.0))
+        @test op isa ReplaceSelectionOperation && strip_reference_types(op.path).head == FieldReferenceStep("left")
+        # At the last part, the layout declines, so its parent moves on.
+        @test press(KeyPress('\t'; time = 0.0)) === nothing
+    end
 end
 end
