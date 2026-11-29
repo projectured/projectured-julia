@@ -246,11 +246,13 @@ const _CATALOG_CLICK_MARKS = (
           "workspace/folder/natural",
     ),
     # @click-broken the document has no forward image in the window, so the walk presses
-    #   no element
+    #   no element; a chart and a sequence chart map no part forward, only a caret in
+    #   a text, so a document that draws as one has none
     :no_image => (
         "arrangement/chips/natural", "assistant/assistant/natural", "book/book/natural",
           "book/chapter/natural", "book/list/natural", "filesystem/chooser/natural",
           "inspector/selection/natural", "markdown/image/natural", "markdown/text/natural",
+          "mermaid/pie_chart/natural", "mermaid/sequence_diagram/natural",
           "pivot/chart_cell/natural", "rst/text/natural", "settings/settings/natural",
           "statistics/frame_time_series/natural", "terminal/terminal/natural",
           "widget/reference_inspector/natural", "workspace/explorer/natural",
