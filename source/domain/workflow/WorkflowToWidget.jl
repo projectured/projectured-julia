@@ -437,8 +437,10 @@ function _make_journal_facts(outline, node, shows_date::Bool)
     shown = node.journal_shown
     count = make_outline_chip(outline, string(entries), shown ? "Hide the journal" : "Show the journal",
                               () -> _make_show_journal_operation(node, !shown))
-    Any[HorizontalLayout(Any[WidgetIcon(:message_square; size = outline.fold_size), count];
-                         gap = outline.item_gap, vertical_align = :center),
+    parts = Any[WidgetIcon(:message_square; size = outline.fold_size), count]
+    summary = HorizontalLayout(parts; gap = outline.item_gap, vertical_align = :center)
+    set_outline_children_paths!(parts, summary, FieldReferenceStep("children"))
+    Any[summary,
         make_outline_label(outline, _format_workflow_when(node.journal[entries].time, shows_date), :time_text)]
 end
 
@@ -517,7 +519,9 @@ function _make_workflow_row!(slots, embedded, outline, row, place, shows_date::B
     node isa WorkflowDecision &&
         push!(line, make_outline_label(outline, _is_decided(node) ? "decided" : "undecided", :relation_text))
     append!(line, _make_journal_facts(outline, node, shows_date))
-    push!(body_rows, FlowLayout(line; horizontal_gap = outline.column_gap, vertical_align = :center))
+    title_line = FlowLayout(line; horizontal_gap = outline.column_gap, vertical_align = :center)
+    set_outline_children_paths!(line, title_line, FieldReferenceStep("children"))
+    push!(body_rows, title_line)
 
     node.collapsed || _push_journal_and_elements!(slots, embedded, outline, node, prefix, body_rows,
                                                   next_body_place)
@@ -527,8 +531,9 @@ function _make_workflow_row!(slots, embedded, outline, row, place, shows_date::B
                                 size = :avatar_size)
     push!(revealed, menu)
     push!(slots, OutlineSlot(prefix, place; whole = true))
-    make_outline_row(outline; facts = make_outline_facts(outline, [Any[fold, mark]]),
-                     body = VerticalLayout(body_rows; child_width = Fill), menu, revealed,
+    body = VerticalLayout(body_rows; child_width = Fill)
+    set_outline_children_paths!(body_rows, body, FieldReferenceStep("children"); embedded)
+    make_outline_row(outline; facts = make_outline_facts(outline, [Any[fold, mark]]), body, menu, revealed,
                      title = name, compute_menu,
                      facts_width = outline.tree_meta_width, keys = _make_workflow_row_keys(row))
 end
@@ -556,9 +561,11 @@ function _build_node_view(p::WorkflowNodeToWidget, root)
     # A place of the header that no other slot holds is the root, so the menu of the
     # header belongs to the root.
     push!(slots, OutlineSlot(Any[], next_place(); whole = true))
-    push!(rows, FlowLayout(Any[make_outline_label(outline, () -> _describe_workflow_progress(root), :relation_text),
-                               _make_journal_facts(outline, root, true)..., header_menu];
-                           horizontal_gap = outline.column_gap, vertical_align = :center))
+    header_parts = Any[make_outline_label(outline, () -> _describe_workflow_progress(root), :relation_text),
+                       _make_journal_facts(outline, root, true)..., header_menu]
+    header = FlowLayout(header_parts; horizontal_gap = outline.column_gap, vertical_align = :center)
+    set_outline_children_paths!(header_parts, header, FieldReferenceStep("children"))
+    push!(rows, header)
     # The journal and the elements of the root stand under its header, as those of
     # a node stand under its row, because its menu adds both.
     _push_journal_and_elements!(slots, embedded, outline, root, Any[], rows, next_place)
@@ -584,6 +591,7 @@ function _build_node_view(p::WorkflowNodeToWidget, root)
     end
 
     output = VerticalLayout(rows; child_width = Fill)
+    set_outline_children_paths!(rows, output, FieldReferenceStep("children"); embedded)
     _route_workflow_paths!(p, root, slots, output, embedded)
     (; output, slots)
 end
@@ -599,10 +607,11 @@ function _build_entry_view(p::WorkflowEntryToWidget, entry::WorkflowEntry)
         make_outline_avatar(outline, :sparkle; color = outline.assistant_color,
                             tooltip = TooltipNote(; title = "The assistant")) :
         make_outline_avatar(outline, :user; tooltip = TooltipNote(; title = "The person"))
-    line = HorizontalLayout(Any[avatar,
-                                make_outline_label(outline, _format_workflow_when(entry.time, true), :time_text),
-                                make_outline_label(outline, string(entry.kind), :relation_text)];
-                            gap = outline.item_gap, vertical_align = :center)
+    line_parts = Any[avatar,
+                     make_outline_label(outline, _format_workflow_when(entry.time, true), :time_text),
+                     make_outline_label(outline, string(entry.kind), :relation_text)]
+    line = HorizontalLayout(line_parts; gap = outline.item_gap, vertical_align = :center)
+    set_outline_children_paths!(line_parts, line, FieldReferenceStep("children"))
     slots = Any[]
     embedded = Base.IdSet{Any}()
     text_place = Any[_make_field_step("children"), _make_element_step(1), _make_field_step("children"),
@@ -617,8 +626,12 @@ function _build_entry_view(p::WorkflowEntryToWidget, entry::WorkflowEntry)
         entry.text isa Document && push!(embedded, entry.text)
         entry.text
     end
-    column = VerticalLayout(Any[line, text]; child_width = Fill)
-    output = VerticalLayout(Any[column]; child_width = Fill)
+    column_parts = Any[line, text]
+    column = VerticalLayout(column_parts; child_width = Fill)
+    set_outline_children_paths!(column_parts, column, FieldReferenceStep("children"); embedded)
+    columns = Any[column]
+    output = VerticalLayout(columns; child_width = Fill)
+    set_outline_children_paths!(columns, output, FieldReferenceStep("children"))
     _route_workflow_paths!(p, entry, slots, output, embedded)
     (; output, slots)
 end

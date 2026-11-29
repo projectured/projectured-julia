@@ -126,24 +126,39 @@ The column of the facts of a row. Each of `lines` is a vector of parts, such as 
 fold, the mark and the id, and stands on one line of the text of the row, as tall
 as it, with its parts in the middle of it.
 """
-make_outline_facts(outline, lines) =
-    VerticalLayout(Any[_make_outline_line(outline, line) for line in lines])
+function make_outline_facts(outline, lines)
+    rows = Any[_make_outline_line(outline, line) for line in lines]
+    column = VerticalLayout(rows)
+    set_outline_children_paths!(rows, column, FieldReferenceStep("children"))
+    column
+end
 
-_make_outline_line(outline, parts) =
-    LayoutConstraint(HorizontalLayout(collect(Any, parts); gap = outline.item_gap, vertical_align = :center);
-                     height = Fixed(outline.text_line))
+function _make_outline_line(outline, parts)
+    parts = collect(Any, parts)
+    line = HorizontalLayout(parts; gap = outline.item_gap, vertical_align = :center)
+    set_outline_children_paths!(parts, line, FieldReferenceStep("children"))
+    constraint = LayoutConstraint(line; height = Fixed(outline.text_line))
+    set_child_path_computations!(line, constraint, FieldReferenceStep("child"))
+    constraint
+end
 
 """
-    make_outline_field(outline, word, value) -> HorizontalLayout
+    make_outline_field(outline, word, value; embedded = ()) -> HorizontalLayout
 
 A field of a row on its line: the word of its meaning, such as "answered by" or
 "because", and its value beside it. Both take the line of a field, so their first
-lines stand on one baseline.
+lines stand on one baseline. `value` keeps its own paths when it is one of
+`embedded`, a set of documents of the input.
 """
-make_outline_field(outline, word::AbstractString, value) =
-    HorizontalLayout(Any[make_outline_label(outline, word, :word_text; line = :field_line),
-                         LayoutConstraint(value; width = Fill)];
-                     gap = outline.item_gap, vertical_align = :top)
+function make_outline_field(outline, word::AbstractString, value; embedded = ())
+    label = make_outline_label(outline, word, :word_text; line = :field_line)
+    column = LayoutConstraint(value; width = Fill)
+    value in embedded || set_child_path_computations!(value, column, FieldReferenceStep("child"))
+    parts = Any[label, column]
+    field = HorizontalLayout(parts; gap = outline.item_gap, vertical_align = :top)
+    set_outline_children_paths!(parts, field, FieldReferenceStep("children"))
+    field
+end
 
 """
     make_outline_relations(outline, groups) -> FlowLayout
@@ -159,7 +174,9 @@ function make_outline_relations(outline, groups)
         push!(parts, make_outline_label(outline, word, :relation_text))
         append!(parts, chips)
     end
-    FlowLayout(parts; horizontal_gap = outline.item_gap, vertical_align = :center)
+    flow = FlowLayout(parts; horizontal_gap = outline.item_gap, vertical_align = :center)
+    set_outline_children_paths!(parts, flow, FieldReferenceStep("children"))
+    flow
 end
 
 """
@@ -183,11 +200,15 @@ function make_outline_section(outline, title::AbstractString; compute_menu = not
                                    size = :avatar_size)
     columns = Any[LayoutConstraint(label; width = Fill),
                   LayoutConstraint(control; width = Fixed(outline.menu_width))]
-    header = WidgetCard(; variant = :row,
-                        content = HorizontalLayout(columns; gap = outline.column_gap, vertical_align = :bottom),
+    set_child_path_computations!(label, columns[1], FieldReferenceStep("child"))
+    set_child_path_computations!(control, columns[2], FieldReferenceStep("child"))
+    layout = HorizontalLayout(columns; gap = outline.column_gap, vertical_align = :bottom)
+    set_outline_children_paths!(columns, layout, FieldReferenceStep("children"))
+    header = WidgetCard(; variant = :row, content = layout,
                         margin = inset_default, border = inset_default,
                         padding = Inset(0, 0, 0, outline.tree_row_padding.right[]),
                         gestures = _make_row_menu_bindings(title, compute_menu))
+    set_child_path_computations!(layout, header, FieldReferenceStep("content"))
     _reveal_in_row!(control, header)
     header
 end
@@ -218,7 +239,7 @@ end
 """
     make_outline_row(outline; facts, body, menu = nothing, indent = 0, revealed = (),
                      title = nothing, compute_menu = nothing, facts_width = nothing,
-                     keys = GestureBinding[]) -> WidgetCard
+                     keys = GestureBinding[], embedded = ()) -> WidgetCard
 
 A row of a record: the column of its `facts`, its `body` in the rest of the width,
 and its `menu` in a column of its own, on the line of the first line of its text.
@@ -236,21 +257,31 @@ names the row in the menu window.
 `keys` are the bindings of the keys of the row, such as Return at the end of its
 text and Alt+Up, which a key that no part of the row takes reaches while the
 caret is in the row.
+
+`body` keeps its own paths when it is one of `embedded`, a set of documents of the
+input.
 """
 function make_outline_row(outline; facts, body, menu = nothing, indent::Integer = 0, revealed = (),
                           title = nothing, compute_menu = nothing, facts_width = nothing,
-                          keys = GestureBinding[])
+                          keys = GestureBinding[], embedded = ())
     columns = Any[LayoutConstraint(facts; width = Fixed(something(facts_width, outline.meta_width))),
                   LayoutConstraint(body; width = Fill)]
-    menu === nothing ||
-        push!(columns, LayoutConstraint(_make_outline_line(outline, Any[menu]); width = Fixed(outline.menu_width)))
+    set_child_path_computations!(facts, columns[1], FieldReferenceStep("child"))
+    body in embedded || set_child_path_computations!(body, columns[2], FieldReferenceStep("child"))
+    if menu !== nothing
+        line = _make_outline_line(outline, Any[menu])
+        push!(columns, LayoutConstraint(line; width = Fixed(outline.menu_width)))
+        set_child_path_computations!(line, columns[3], FieldReferenceStep("child"))
+    end
+    layout = HorizontalLayout(columns; gap = outline.column_gap, vertical_align = :top)
+    set_outline_children_paths!(columns, layout, FieldReferenceStep("children"))
     gestures = compute_menu === nothing ? GestureBinding[] :
                _make_row_menu_bindings(something(title, "the row"), compute_menu)
     gestures = vcat(gestures, collect(GestureBinding, keys))
-    row = WidgetCard(; variant = :row,
-                     content = HorizontalLayout(columns; gap = outline.column_gap, vertical_align = :top),
+    row = WidgetCard(; variant = :row, content = layout,
                      margin = Inset(0, 0, indent, 0), border = inset_default, padding = outline.tree_row_padding,
                      gestures)
+    set_child_path_computations!(layout, row, FieldReferenceStep("content"))
     for control in revealed
         _reveal_in_row!(control, row)
     end
@@ -274,6 +305,7 @@ function make_outline_card(outline; content, revealed = (), title = nothing, com
                _make_row_menu_bindings(something(title, "the record"), compute_menu)
     card = WidgetCard(; variant = :row, content, width, margin = inset_default, border = inset_default,
                       padding = outline.tree_row_padding, gestures = vcat(gestures, collect(GestureBinding, keys)))
+    set_child_path_computations!(content, card, FieldReferenceStep("content"))
     for control in revealed
         _reveal_in_row!(control, card)
     end
@@ -292,10 +324,12 @@ place of the guides with `get_outline_guide_steps(depth)` after it.
 """
 function make_outline_guides(outline, row, depth::Integer)
     for _ in 1:depth
-        row = WidgetCard(; variant = :plain, content = row,
-                         margin = Inset(0, 0, outline.indent - outline.guide_width, 0),
-                         border = Inset(0, 0, outline.guide_width, 0), padding = inset_default,
-                         style = WidgetCardStyle(; plain_border_color = outline.line))
+        guide = WidgetCard(; variant = :plain, content = row,
+                           margin = Inset(0, 0, outline.indent - outline.guide_width, 0),
+                           border = Inset(0, 0, outline.guide_width, 0), padding = inset_default,
+                           style = WidgetCardStyle(; plain_border_color = outline.line))
+        set_child_path_computations!(row, guide, FieldReferenceStep("content"))
+        row = guide
     end
     row
 end

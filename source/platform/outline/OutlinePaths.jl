@@ -180,34 +180,35 @@ end
 """
     route_outline_paths!(input, output, image; embedded = ()) -> output
 
-Make every document of the output tree `output` hold the part below it of the
-image of the selection and of the part under the pointer of `input`. `image(path)`
-answers the path in the output of a path in the input, or `nothing`. So a
-container routes a key by its selection, and a row lights while the pointer is on
-it. A document of the input that the output holds, one of `embedded`, keeps its
-own paths, and the walk does not go into it, nor into `input` itself, which a
-part names as the target of its writes, such as a switch of the view.
+Give the root `output` of an outline the image of the selection and of the part
+under the pointer of `input`. `image(path)` answers the path in the output of a
+path in the input, or `nothing`. So the root routes a key by its selection, and
+lights while the pointer is on it. The wiring reads no cell.
+
+The widgets below the root take their paths from the builder that made them: each
+builder of the outline wires each widget at the place where it makes it, with
+`set_child_path_computations!` and `set_outline_children_paths!`. A document of
+the input that the output holds keeps its own paths: the builder does not wire it,
+and `embedded` is accepted so a caller can name such documents, but nothing here
+reads it.
 """
 function route_outline_paths!(input, output, image; embedded = ())
     set_output_path_computations!(output, input, image; dormant = false)
-    kept = Base.IdSet{Any}(embedded)
-    push!(kept, input)
-    # The walk reads the fields of the parts, such as the text of a field, and a
-    # build that called it must not follow them: a key would build the outline again.
-    run_without_cell_tracking(() -> _route_outline_child_paths!(output, kept, Base.IdSet{Any}()))
     output
 end
 
-function _route_outline_child_paths!(node, embedded, seen)
-    node in seen && return nothing
-    push!(seen, node)
-    for (step, child) in child_reference_steps(node)
-        child = unwrap_cell(child)
-        (child isa Document && !(child in embedded) && hasfield(typeof(child), :selection) &&
-         getfield(child, :selection) isa Cell) || continue
-        set_output_path_computations!(child, node,
-            path -> path isa ConcreteReference && path.head == step ? path.tail : nothing)
-        _route_outline_child_paths!(child, embedded, seen)
+"""
+    set_outline_children_paths!(children, parent, field; embedded = ()) -> children
+
+Give each widget of `children`, the list that a builder put into the field `field`
+of `parent`, the part of the paths of `parent` below `field` and the place of the
+widget in the list, as `set_children_path_computations!` does. A document of
+`embedded`, a set of documents of the input that the list holds, keeps its own
+paths, and its place in the list still counts.
+"""
+function set_outline_children_paths!(children, parent, field; embedded = ())
+    for (index, child) in enumerate(children)
+        child in embedded || set_child_path_computations!(child, parent, field, ElementReferenceStep(index))
     end
-    nothing
+    children
 end

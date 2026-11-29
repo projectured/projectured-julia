@@ -152,6 +152,16 @@ function test_research_to_widget()
             @test study.hypotheses[1].statement.value == "ThiXrteen."
         end
 
+        # Each widget of the view takes its paths from the widget that holds it, where
+        # the printer makes it: the check finds no widget with no paths.
+        @testset "each widget of the view of a study takes its paths from the widget that holds it" begin
+            study = _make_small_research_study()
+            iomap = print_document(ResearchStudyToWidget(), nothing, study, nothing)
+            @test isempty(collect_unwired_output_documents(unwrap_cell(get_iomap_output(iomap))))
+            item_iomap = print_document(ResearchItemToWidget(), nothing, make_research_question_document_example(), nothing)
+            @test isempty(collect_unwired_output_documents(unwrap_cell(get_iomap_output(item_iomap))))
+        end
+
         @testset "a press on a chip selects the item it names" begin
             study = _make_small_research_study()
             editor = _make_research_view_editor(study)

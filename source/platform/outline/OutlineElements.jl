@@ -100,15 +100,21 @@ end
 The block of an element in the row of its record: `content`, the document drawn
 through the view of its own domain, in a light inset, with the "⋯" of the element
 beside it, which shows while the pointer is on the element or the caret is in it.
-The block is a `:row` card, so it lights as a row does.
+The block is a `:row` card, so it lights as a row does. `content` is a document of
+the input and keeps its own paths.
 """
 function make_outline_element(outline; content, menu = nothing, revealed = ())
     inset = WidgetCard(; variant = :muted, content, margin = inset_default, border = inset_default,
                        padding = outline.inset_padding)
-    parts = Any[LayoutConstraint(inset; width = Fill)]
+    column = LayoutConstraint(inset; width = Fill)
+    set_child_path_computations!(inset, column, FieldReferenceStep("child"))
+    parts = Any[column]
     menu === nothing || push!(parts, menu)
-    block = WidgetCard(; variant = :row, content = HorizontalLayout(parts; gap = outline.item_gap, vertical_align = :top),
+    layout = HorizontalLayout(parts; gap = outline.item_gap, vertical_align = :top)
+    set_outline_children_paths!(parts, layout, FieldReferenceStep("children"))
+    block = WidgetCard(; variant = :row, content = layout,
                        margin = inset_default, border = inset_default, padding = inset_default)
+    set_child_path_computations!(layout, block, FieldReferenceStep("content"))
     for control in revealed
         _reveal_in_row!(control, block)
     end

@@ -416,8 +416,12 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
     when = _make_research_when(outline, item)
     day = shows_date ? Any[make_outline_label(outline, _format_research_day(item.time), :time_text)] : Any[]
     lines = has_under ? filter(!isempty, Any[first_line, when, day]) : Any[first_line]
-    trailing = has_under ? nothing :
-        HorizontalLayout(vcat(when, day); gap = outline.item_gap, vertical_align = :center)
+    trailing = nothing
+    if !has_under
+        trailing_parts = vcat(when, day)
+        trailing = HorizontalLayout(trailing_parts; gap = outline.item_gap, vertical_align = :center)
+        set_outline_children_paths!(trailing_parts, trailing, FieldReferenceStep("children"))
+    end
 
     # The text, with the author and the time after it when nothing stands under it.
     (name_field, placeholder) = _get_name_field(item)
@@ -429,8 +433,10 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
     else
         text = _make_text_part!(slots, embedded, outline, item, prefix, name_field,
                                 vcat(line_place, _get_child_steps(1)); role, placeholder)
-        push!(body_rows, FlowLayout(Any[text, trailing]; horizontal_gap = outline.column_gap,
-                                    vertical_align = :center))
+        line_parts = Any[text, trailing]
+        line = FlowLayout(line_parts; horizontal_gap = outline.column_gap, vertical_align = :center)
+        set_outline_children_paths!(line_parts, line, FieldReferenceStep("children"); embedded)
+        push!(body_rows, line)
     end
 
     draft = study === nothing ? nothing : study.deciding
@@ -441,7 +447,7 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
         value_place = vcat(next_body_place(), _get_child_steps(2), Any[_make_field_step("child")])
         value = _make_text_part!(slots, embedded, outline, item, prefix, field, value_place;
                                  role = :field_text, line = :field_line, placeholder = name)
-        push!(body_rows, make_outline_field(outline, word, value))
+        push!(body_rows, make_outline_field(outline, word, value; embedded))
     end
     has_link && push!(body_rows, make_outline_field(outline, "at",
                                                     make_outline_label(outline, item.link, :field_text;
@@ -492,8 +498,9 @@ function _make_research_row!(slots, embedded, outline, item::ResearchItem, study
     end
     isempty(prefix) || push!(slots, OutlineSlot(prefix, place; whole = true))
     keys = study === nothing ? GestureBinding[] : _make_research_row_keys(study, item)
-    make_outline_row(outline; facts = make_outline_facts(outline, lines),
-                     body = VerticalLayout(body_rows; child_width = Fill), menu, revealed,
+    body = VerticalLayout(body_rows; child_width = Fill)
+    set_outline_children_paths!(body_rows, body, FieldReferenceStep("children"); embedded)
+    make_outline_row(outline; facts = make_outline_facts(outline, lines), body, menu, revealed,
                      title = item.id, compute_menu, keys)
 end
 
@@ -528,8 +535,10 @@ function _make_link_editor(outline, study, item, name::Symbol)
     word = _get_link_word(item, Val(name))
     add = make_outline_mark(outline, WidgetIcon(:plus), "Link " * item.id * " " * word * " an item",
                             () -> make_choice_list_operation(item.id * " " * word, _make_link_choice_list(study, item, name)))
-    HorizontalLayout(vcat(Any[_make_relation_chip(outline, other) for other in linked], Any[add]);
-                     gap = outline.item_gap, vertical_align = :center)
+    parts = vcat(Any[_make_relation_chip(outline, other) for other in linked], Any[add])
+    editor = HorizontalLayout(parts; gap = outline.item_gap, vertical_align = :center)
+    set_outline_children_paths!(parts, editor, FieldReferenceStep("children"))
+    editor
 end
 
 # The list of the items that `item` can link to in the field `name`: every other
@@ -607,7 +616,9 @@ function _build_item_view(p::ResearchItemToWidget, item::ResearchItem)
     slots = Any[]
     embedded = Base.IdSet{Any}()
     row = _make_research_row!(slots, embedded, outline, item, nothing, Any[], _get_child_steps(1))
-    output = VerticalLayout(Any[row]; child_width = Fill)
+    rows = Any[row]
+    output = VerticalLayout(rows; child_width = Fill)
+    set_outline_children_paths!(rows, output, FieldReferenceStep("children"))
     _route_research_paths!(p, item, slots, output, embedded)
     (; output, slots)
 end
@@ -707,7 +718,9 @@ function _make_basis_line(outline, study, draft::ResearchDecisionDraft)
         end
         push!(chips, chip)
     end
-    make_outline_field(outline, "basis", HorizontalLayout(chips; gap = outline.item_gap, vertical_align = :center))
+    line = HorizontalLayout(chips; gap = outline.item_gap, vertical_align = :center)
+    set_outline_children_paths!(chips, line, FieldReferenceStep("children"))
+    make_outline_field(outline, "basis", line)
 end
 
 # The panel of the decision that the person writes in the row of an item, at
@@ -724,16 +737,21 @@ function _make_decision_panel!(slots, embedded, outline, study, draft::ResearchD
     reason_place = vcat(place, Any[_make_field_step("content")], _get_child_steps(2))
     reason = _make_text_part!(slots, embedded, outline, draft, vcat(prefix, Any[_make_field_step("deciding")]), :reason,
                               reason_place; role = :field_text, line = :field_line, placeholder = "the reason")
-    buttons = HorizontalLayout(Any[_make_panel_button("Record", () -> _make_record_draft_operation(study, draft)),
-                                   _make_panel_button("Cancel", () -> _make_close_decision_operation(study))];
-                               gap = outline.button_gap)
+    button_list = Any[_make_panel_button("Record", () -> _make_record_draft_operation(study, draft)),
+                      _make_panel_button("Cancel", () -> _make_close_decision_operation(study))]
+    buttons = HorizontalLayout(button_list; gap = outline.button_gap)
+    set_outline_children_paths!(button_list, buttons, FieldReferenceStep("children"))
     cancel = GestureBinding(KeyDownPattern(:escape), (_, _, _) -> _make_close_decision_operation(study);
                             description = "Cancel the decision", domain = "research")
     basis = _make_basis_line(outline, study, draft)
     parts = basis === nothing ? Any[verdict, reason, buttons] : Any[verdict, reason, basis, buttons]
-    WidgetCard(; variant = :muted, content = VerticalLayout(parts; gap = outline.item_gap),
-               margin = inset_default, border = inset_default, padding = outline.inset_padding,
-               gestures = GestureBinding[cancel])
+    column = VerticalLayout(parts; gap = outline.item_gap)
+    set_outline_children_paths!(parts, column, FieldReferenceStep("children"); embedded)
+    panel = WidgetCard(; variant = :muted, content = column,
+                       margin = inset_default, border = inset_default, padding = outline.inset_padding,
+                       gestures = GestureBinding[cancel])
+    set_child_path_computations!(column, panel, FieldReferenceStep("content"))
+    panel
 end
 
 # The operation of "Edit all fields": the row of `item` shows every field while the
@@ -895,9 +913,11 @@ function _build_study_view(p::ResearchStudyToWidget, study::ResearchStudy)
 
     push!(rows, _make_text_part!(slots, embedded, outline, study, Any[], :title, next_place();
                                  role = :title_text, line = nothing, placeholder = "Title of the study"))
-    push!(rows, HorizontalLayout(Any[make_outline_label(outline, () -> _describe_study_counts(study), :relation_text),
-                                     _make_study_view_switch(study)];
-                                 gap = outline.column_gap, vertical_align = :center))
+    header_parts = Any[make_outline_label(outline, () -> _describe_study_counts(study), :relation_text),
+                       _make_study_view_switch(study)]
+    header = HorizontalLayout(header_parts; gap = outline.column_gap, vertical_align = :center)
+    set_outline_children_paths!(header_parts, header, FieldReferenceStep("children"))
+    push!(rows, header)
     isempty(study.questions) ||
         push!(rows, make_outline_label(outline, () -> _describe_study_question(study), :field_text;
                                        line = :field_line, max_lines = 2))
@@ -918,6 +938,7 @@ function _build_study_view(p::ResearchStudyToWidget, study::ResearchStudy)
         GridLayout(rows, 1; column_policy = Fill,
                    row_policies = Any[fill(Content, length(rows) - 1)..., Fill]) :
         VerticalLayout(rows; child_width = Fill)
+    set_outline_children_paths!(rows, output, FieldReferenceStep("children"); embedded)
     _route_research_paths!(p, study, slots, output, embedded)
     (; output, slots)
 end
@@ -983,7 +1004,7 @@ function _push_first_row!(rows, slots, embedded, outline, study, next_place)
                             role = :quiet_text, placeholder = "The first question")
     mark = WidgetIcon(_RESEARCH_ICONS[:questions]; size = outline.mark_size)
     push!(rows, make_outline_row(outline; facts = make_outline_facts(outline, [Any[make_outline_spacer(outline), mark]]),
-                                 body = text, title = "The first question"))
+                                 body = text, title = "The first question", embedded))
     nothing
 end
 

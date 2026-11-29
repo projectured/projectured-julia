@@ -129,7 +129,7 @@ function _build_research_graph(p::ResearchMapToGraph, research_map::ResearchMap)
     route_outline_paths!(research_map, output, image; embedded = collect(embedded))
     # The stages of the graph put each vertex in a layout of their own, which hands
     # the vertex no path, so the row of each item takes its part of the paths of the
-    # map from the map itself, and gives it on to its parts.
+    # map from the map itself; the builders of the row wire its parts.
     for (index, vertex) in enumerate(vertices)
         steps = Any[_make_field_step("vertices"), _make_element_step(index), _make_field_step("content")]
         route_outline_paths!(research_map, vertex.content, path -> _find_path_below(image(path), steps);
@@ -187,7 +187,11 @@ function _make_map_row!(slots, embedded, outline, item::ResearchItem, study, pre
     count == 0 ||
         push!(head, make_outline_label(outline, count == 1 ? "1 element" : string(count, " elements"), :relation_text))
     push!(head, menu)
-    push!(rows, LayoutConstraint(HorizontalLayout(head; gap = outline.item_gap, vertical_align = :center)))
+    head_layout = HorizontalLayout(head; gap = outline.item_gap, vertical_align = :center)
+    set_outline_children_paths!(head, head_layout, FieldReferenceStep("children"))
+    head_column = LayoutConstraint(head_layout)
+    set_child_path_computations!(head_layout, head_column, FieldReferenceStep("child"))
+    push!(rows, head_column)
 
     # The text: a field of prose takes the caret; a text of another domain shows as
     # plain text, two lines at most.
@@ -199,18 +203,24 @@ function _make_map_row!(slots, embedded, outline, item::ResearchItem, study, pre
         make_outline_label(outline, () -> _format_plain_text(get_research_item_text(item)), role;
                            line = :text_line, max_lines = 2)
     end
-    push!(rows, LayoutConstraint(text; width))
+    text_column = LayoutConstraint(text; width)
+    text in embedded || set_child_path_computations!(text, text_column, FieldReferenceStep("child"))
+    push!(rows, text_column)
 
     draft = study.deciding
     if draft isa ResearchDecisionDraft && draft.item === item
         panel = _make_decision_panel!(slots, embedded, outline, study, draft, next_row_place();
                                       prefix = Any[_make_field_step("study")])
-        push!(rows, LayoutConstraint(panel; width))
+        panel_column = LayoutConstraint(panel; width)
+        set_child_path_computations!(panel, panel_column, FieldReferenceStep("child"))
+        push!(rows, panel_column)
     end
 
     push!(slots, OutlineSlot(prefix, place; whole = true))
     padding = outline.tree_row_padding
-    make_outline_card(outline; content = VerticalLayout(rows; gap = outline.item_gap), revealed = Any[menu],
+    column = VerticalLayout(rows; gap = outline.item_gap)
+    set_outline_children_paths!(rows, column, FieldReferenceStep("children"))
+    make_outline_card(outline; content = column, revealed = Any[menu],
                       title = item.id, compute_menu, keys = _make_research_row_keys(study, item),
                       width = _MAP_TEXT_COLUMNS * outline.meta_width + padding.left[] + padding.right[])
 end

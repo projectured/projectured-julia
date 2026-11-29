@@ -127,6 +127,17 @@ function test_workflow_to_widget()
             end
         end
 
+        # Each widget of the view takes its paths from the widget that holds it, where
+        # the printer makes it: the check finds no widget with no paths.
+        @testset "each widget of the view of a workflow takes its paths from the widget that holds it" begin
+            workflow = make_workflow_document_example()
+            push!(workflow.elements, PrimitiveString("A note on the goal."))
+            iomap = print_document(WorkflowNodeToWidget(), nothing, workflow, nothing)
+            @test isempty(collect_unwired_output_documents(unwrap_cell(get_iomap_output(iomap))))
+            entry_iomap = print_document(WorkflowEntryToWidget(), nothing, make_workflow_entry("a comment"), nothing)
+            @test isempty(collect_unwired_output_documents(unwrap_cell(get_iomap_output(entry_iomap))))
+        end
+
         @testset "a node is its row, and an edit of a title builds no row" begin
             workflow = make_workflow_document_example()
             projection = WorkflowNodeToWidget()
