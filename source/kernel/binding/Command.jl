@@ -24,6 +24,16 @@ A command type is a verb-first phrase that ends in `Command`, such as
 kinds of part share. An assistant runs a command at a part with `run_command!`,
 and `describe_commands` lists the commands of a part.
 
+Use it to name what a part must do, as `describe_commands` writes it: the call of
+the command, such as `ClosePaneTabCommand()`.
+
+# Example
+
+    people_1 = get_edited_document(find_pane("people.json"))
+    run_command!(people_1, ClosePaneTabCommand())
+
+See also `run_command!`, `describe_commands`.
+
 For the assistant.
 """
 abstract type Command end

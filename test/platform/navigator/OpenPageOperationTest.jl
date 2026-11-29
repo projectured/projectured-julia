@@ -400,7 +400,7 @@ function test_open_page_operation()
         holder = _NavHolder(navigator)
         _nav_apply!(holder, ReplaceSelectionOperation(@reference(navigator, content.home.children[2].books[2])))
         @test _nav_is(find_navigator_selected_address(navigator), @reference(site, home.children[2].books[2]))
-        _nav_apply!(holder, ProjecturedPlatform.NavigatorModule._open_selected_page(navigator))
+        _nav_apply!(holder, make_command_operation(OpenPartAsPageCommand(), navigator, get_selection(navigator)))
         @test get_navigator_page(navigator) === shelf.books[2]
         @test evaluate_reference(site, find_navigator_parent_address(navigator)) === shelf
     end

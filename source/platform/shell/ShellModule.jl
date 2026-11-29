@@ -62,7 +62,7 @@ using ..SettingsManagingModule
 using ..SettingsModule
 using ..SyntaxModule
 using ..TextModule
-using ..OperationModule: QuitEditorOperation, Operation
+using ..OperationModule
 using ..GestureBindingModule
 
 # Imported to extend: this module adds a method to each of these.

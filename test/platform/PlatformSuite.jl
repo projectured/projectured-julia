@@ -163,8 +163,6 @@ const PLATFORM_LAYERING_KNOWN = Pair{String,String}[
         "on main 2026-11-20, not studied yet",
     "roster/RosterModule.jl imports is_fault_exception from FaultModule and extends it nowhere — an import list states what this code implements, so move it to `using ..FaultModule`" =>
         "on main 2026-11-20, not studied yet",
-    "shell/ShellModule.jl uses `using ..OperationModule: QuitEditorOperation` — a symbol list on a `using` says nothing; `import` the names this code extends and name the module bare for the rest" =>
-        "on main 2026-11-20, not studied yet",
 ]
 
 # The edges between the slices of the platform that main has and the table does not

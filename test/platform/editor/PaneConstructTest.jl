@@ -258,7 +258,11 @@ end
     menu = only(layer[2] for layer in opened.layers if layer[1] == shown)
     duplicate = only(item for item in menu.elements
                      if item isa WidgetMenuItem && item.action.label == "Duplicate")
-    evaluate_operation(editor, duplicate.operation)
+    # The item names a command, which a route carries to the pane tree at the tab
+    # of the menu.
+    routed = read_intent(projection, nothing,
+                         Intent(duplicate.command, nothing, "", "", opened.source), iomap)
+    evaluate_operation(editor, routed isa Intent ? routed.operation : routed)
     @test length(group.tabs) == count + 1
     @test get_pane_tab_title_string(group.tabs[2]) == shown * " (2)"
     @test get_pane_focus(tree) == (group, 2)
