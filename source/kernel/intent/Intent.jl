@@ -2,7 +2,7 @@
 
 """
     Intent(gesture, operation = nothing, description = "", domain = "")
-    Intent(gesture, operation, description, domain, route)
+    Intent(gesture, operation, description, domain, route, command = nothing)
 
 The backward-flowing unit of the reader pipeline — the symmetric dual of the
 document that flows forward through the printer. It carries the same user change
@@ -35,6 +35,11 @@ in two coordinate frames:
   is the place: its parent takes an operation as the child's answer, and the
   child reads a gesture. A reader that holds no children reads the change with
   the rest of the route as the part. On the way up, an answer carries no route.
+- `command` — `nothing`, or the command that a row of a listing starts: an
+  `Intent` that answers `CollectIntents` for a command binding carries its
+  command, so a menu and a listing tell each command apart by its identity and
+  not by its text. A command that a reader is asked to do travels as the
+  `gesture`, as every payload of the readers does.
 
 A reader returns an `Intent`: it either keeps `operation === nothing` (it had
 nothing to say) or returns a fresh `Intent` with the gesture preserved and a real
@@ -49,12 +54,28 @@ struct Intent
     description::String
     domain::String
     route::Union{Nothing,Reference}
+    command::Any
 end
 
-Intent(gesture) = Intent(gesture, nothing, "", "", nothing)
-Intent(gesture, operation) = Intent(gesture, operation, "", "", nothing)
+Intent(gesture) = Intent(gesture, nothing, "", "", nothing, nothing)
+Intent(gesture, operation) = Intent(gesture, operation, "", "", nothing, nothing)
 Intent(gesture, operation, description::AbstractString, domain::AbstractString) =
-    Intent(gesture, operation, String(description), String(domain), nothing)
+    Intent(gesture, operation, String(description), String(domain), nothing, nothing)
+Intent(gesture, operation, description::AbstractString, domain::AbstractString,
+       route::Union{Nothing,Reference}) =
+    Intent(gesture, operation, String(description), String(domain), route, nothing)
+
+"""
+    with_intent_operation(intent, operation) -> Intent
+
+A copy of `intent` with `operation` in place of its own, and every label of
+`intent` kept: the gesture, the description, the domain, the route and the
+command. A reader that maps or reroots the operation of a row of a listing makes
+the new row with it, so a label that a later field adds is never lost on the way.
+"""
+with_intent_operation(intent::Intent, operation) =
+    Intent(intent.gesture, operation, intent.description, intent.domain, intent.route,
+           intent.command)
 
 """
     follow_intent_route(change, steps...) -> Intent | Nothing
@@ -69,7 +90,8 @@ function follow_intent_route(change::Intent, steps::ReferenceStep...)
         route isa ConcreteReference && get_reference_head(route) == step || return nothing
         route = get_reference_tail(route)
     end
-    Intent(change.gesture, change.operation, change.description, change.domain, route)
+    Intent(change.gesture, change.operation, change.description, change.domain, route,
+           change.command)
 end
 
 """
@@ -127,8 +149,7 @@ merge_collected_intents(::Nothing, ::Nothing) = nothing
 # operations arrive already rooted where the caller can apply them. The labels are
 # untouched — rerooting changes where an operation points, not what it is called.
 reroot_operation(op::CollectedIntentsOperation, steps::Tuple) =
-    CollectedIntentsOperation([Intent(i.gesture, reroot_operation(i.operation, steps),
-                                      i.description, i.domain)
+    CollectedIntentsOperation([with_intent_operation(i, reroot_operation(i.operation, steps))
                                for i in op.intents])
 
 # A carrier changes no document, so its way back is to do nothing.

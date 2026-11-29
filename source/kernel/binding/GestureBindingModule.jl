@@ -6,11 +6,14 @@ that can both **fire** an operation and be **inspected** (how the gesture is
 written, what it does, whether it currently applies), so the very same declaration
 that handles a key both edits the document and can be listed to a user.
 
-The module has three fragments:
+The module has four fragments:
 
 - `GestureBindingInterface.jl` — the contract: [`read_gesture`](@ref),
   [`get_document_gesture_bindings_own`](@ref) and
   [`get_instance_gesture_bindings`](@ref).
+- `Command.jl` — [`Command`](@ref), what a person asks a part to do without the
+  gesture, its text, the method that a kind of part does it with
+  ([`make_command_operation`](@ref)), and `@command`.
 - `GestureBinding.jl` — the type, the registry, the firing loop and the defaults
   of the contract.
 - `Gestures.jl` — the `@gestures` and `@gesture_set` authoring macros.
@@ -23,6 +26,10 @@ The pieces:
   precondition) + a human `description` + a `domain` tag + an optional `name`.
   The pattern is **optional**: a binding with no pattern has no gesture at all,
   and only its name reaches it — see [`fire_named_gesture_binding`](@ref).
+  A **command binding** starts a [`Command`](@ref) in place of an operation of
+  its own: the gesture makes the command, and the method of the kind of part does
+  it at its place, so a key, a menu, a button and the assistant run the same
+  command.
 - **Registry** keyed by document type, with supertype inheritance:
   `collect_document_gesture_bindings(T)` collects `T`'s own bindings plus every
   supertype's, so a declaration on an abstract document type covers its subtypes.
@@ -55,9 +62,12 @@ export GestureBinding,
        fire_gesture_bindings, fire_named_gesture_binding,
        read_gesture, read_bound_gesture,
        var"@gestures", var"@gesture_set"
+export Command, describe_command, make_command_operation, var"@command",
+       is_command_binding, get_binding_command, collect_command_keys
 
 
 include("GestureBindingInterface.jl")
+include("Command.jl")
 include("GestureBinding.jl")
 include("Gestures.jl")
 

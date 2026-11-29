@@ -96,6 +96,33 @@ function read_rooted_operation(editor, place::Reference, operation::Operation;
     rooted isa Operation ? rooted : nothing
 end
 
+"""
+    read_rooted_command(editor, place, command) -> Operation | Nothing
+
+What the part at `place` does for `command`, as an operation from the root of
+`editor`'s document. The readers of `editor.projection` carry the command from the
+root along `place`, a reference from the root, and the nearest part on the path
+that has a method does it at the rest of the route
+([`make_command_operation`](@ref)). Then the readers lift the answer on the way
+out, as they lift the answer to a gesture. A menu item routes its command to the
+part that its menu belongs to, the assistant to the part that it names, and a
+button of the window to the selection.
+
+It evaluates nothing. A caller evaluates the answer with `evaluate_operation`,
+or posts it with `post_operation!`. `nothing` when no part on the path does the
+command now. It reads `editor.iomap`, which the frame prints, so it runs on the
+editor's task.
+"""
+function read_rooted_command(editor, place::Reference, command::Command)
+    editor.iomap === nothing &&
+        throw(ArgumentError("read_rooted_command: the editor has printed nothing, " *
+                            "so no reader can carry the command."))
+    change = Intent(command, nothing, describe_command(command), "", place)
+    answer = read_intent(editor.projection, nothing, change, editor.iomap)
+    rooted = answer isa Intent ? answer.operation : answer
+    rooted isa Operation ? rooted : nothing
+end
+
 # The `TimerExpire` of the earliest timer whose time has come, which leaves the
 # timers, or `nothing` when no timer is due.
 function _pop_due_timer!(editor::Editor)

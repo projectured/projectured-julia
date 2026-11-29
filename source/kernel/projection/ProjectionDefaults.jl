@@ -166,9 +166,8 @@ function map_operation_backward(projection::Projection, iomap, operation)
         # an intent whose operation does not map keeps its row with no operation,
         # because a row that cannot be run is still worth showing.
         return CollectedIntentsOperation([
-            Intent(i.gesture,
-                   i.operation === nothing ? nothing : map_operation_backward(projection, iomap, i.operation),
-                   i.description, i.domain)
+            with_intent_operation(i, i.operation === nothing ? nothing :
+                                     map_operation_backward(projection, iomap, i.operation))
             for i in operation.intents])
     else
         # An operation type the kernel does not name: ask the open seam for the
@@ -212,6 +211,12 @@ gesture is read as every gesture is, with the rest of the route as the part. The
 two functions of a stage follow no route, so an operation whose route names a place
 below the input answers no operation.
 
+A [`Command`](@ref) is a payload as a gesture is. Where `iomap` holds no children,
+the method of the stage and then the method of the kind of the input do it, at the
+rest of the route, or at the selection of the input when the change has no route
+([`make_command_operation`](@ref)). A `CollectIntents` with a route lists the
+table of the input with the rest of the route as the place of its commands.
+
 **A stage reads the answer of the stage nearer the screen by the rule of a level.**
 A change that holds a gesture and an operation is the answer of a stage nearer the
 screen, which a chain carries back. The operation maps back first, and then the
@@ -232,6 +237,9 @@ function read_intent(p::Projection, recursion, change::Intent, iomap)
         return Intent(change.gesture, nothing)
     payload = change.operation === nothing ? change.gesture : change.operation
     op = payload isa Operation ? map_operation_backward(p, iomap, payload) :
+         payload isa Command ? _read_stage_command(p, iomap, payload, nothing, change.route) :
+         payload isa CollectIntents && change.route !== nothing ?
+             _collect_routed_stage_intents(p, iomap, payload, change.route) :
          payload isa Union{Event, Gesture, CollectIntents} ? read_gesture(p, iomap, payload) : nothing
     gesture = change.gesture
     # A chain collects the rows of each stage by itself (`CollectIntents`), so a
@@ -247,6 +255,16 @@ function read_intent(p::Projection, recursion, change::Intent, iomap)
     return Intent(gesture, op, change.description, change.domain)
 end
 
+# The rows of one stage that a route reaches, with no child: the table of the stage
+# at the selection of its input, then the table of the input with `place`, the rest
+# of the route, as the place of its commands.
+function _collect_routed_stage_intents(p::Projection, iomap, collect::CollectIntents, place)
+    own = read_projection_gesture(p, iomap, collect)
+    input = get_iomap_input(iomap)
+    table = input isa Document ? read_gesture(input, collect; place) : nothing
+    merge_collected_intents(_get_collected(own), _get_collected(table))
+end
+
 """
     read_routed_intent(projection, recursion, change, iomap) -> Intent
 
@@ -256,6 +274,11 @@ the child's input is the place of the change. For an operation, the child is not
 read, and the answer is the operation that `change` carries, with no route. For a
 gesture, the child is the part that the gesture is for, and it reads the gesture.
 Otherwise the child reads `change` with `read_intent`.
+
+A [`Command`](@ref) and a `CollectIntents` keep the empty route, so the part reads
+them at itself, and a container that is the part does not pass them on along its
+selection: a command acts at its place, and the parts below the place are not on
+its path.
 
 Use it to pass a change with a route to one child from a 4-arg reader: it reads
 the child, or it answers the operation when the child is its place.
@@ -271,6 +294,8 @@ and `read_intent`, which it calls.
 """
 function read_routed_intent(projection, recursion, change::Intent, iomap)
     change.route isa EmptyReference || return read_intent(projection, recursion, change, iomap)
+    change.operation === nothing && change.gesture isa Union{Command, CollectIntents} &&
+        return read_intent(projection, recursion, change, iomap)
     # The part reads the gesture as a gesture at its point, with no route: a
     # container that is the part reads it with its own reader, as a leaf does.
     change.operation === nothing && change.gesture !== nothing &&
@@ -326,6 +351,12 @@ document reads too, and an answer of the same kind is joined
 ([`join_collected_operations`](@ref)). The tables of the documents are asked, not the readers of
 the projections: a projection changes an answer on its way up. A change that
 already carries an operation goes to its place and is not read.
+
+**The route gives each document its place.** Each document that the walk passed
+reads with the steps of the route below it as `place`: a command binding of its
+table, and a [`Command`](@ref) that the route carries, act there, and not at the
+selection. So a command that a menu routes to the tab under the pointer acts on
+that tab.
 """
 function read_routed_child(recursion, change::Intent, iomap)
     children = something(get_child_iomaps(iomap), Any[])
@@ -340,7 +371,8 @@ function read_routed_child(recursion, change::Intent, iomap)
                                         follow_intent_route(change, steps...), iomap, child)
             answer = reroot_operation(inner.operation, steps)
             return Intent(change.gesture,
-                          _read_outward(change, answer, nodes, taken, !(answer isa Operation)))
+                          _read_outward(change, answer, nodes, taken, !(answer isa Operation);
+                                        rest = route))
         end
         route isa ConcreteReference || break
         step = get_reference_head(route)
@@ -354,7 +386,7 @@ function read_routed_child(recursion, change::Intent, iomap)
         push!(nodes, node)
         route = get_reference_tail(route)
     end
-    Intent(change.gesture, _read_outward(change, nothing, nodes, taken, true))
+    Intent(change.gesture, _read_outward(change, nothing, nodes, taken, true; rest = route))
 end
 
 """
@@ -537,16 +569,19 @@ end
 # no document answers. Each document reads by the rule of a level (`_read_level`):
 # its rules read the answer from deeper, and replace it only when their `override`
 # condition holds for it. The answer is in the frame of the input of the
-# container, so a condition reads its kind, not its paths.
-function _read_outward(change::Intent, answer, nodes, taken, with_last::Bool)
+# container, so a condition reads its kind, not its paths. With `rest`, the route
+# that remains below the last node of a routed walk, each document reads with the
+# steps below it as its place; without it, each reads at its selection.
+function _read_outward(change::Intent, answer, nodes, taken, with_last::Bool; rest = nothing)
     change.operation === nothing && change.gesture !== nothing || return answer
     found = answer isa Operation ? answer : nothing
     for index in (with_last ? length(nodes) : length(nodes) - 1):-1:1
         document = nodes[index]
         document isa Document || continue
         prefix = Tuple(taken[1:(index - 1)])
+        place = rest === nothing ? nothing : foldr(ConcreteReference, taken[index:end]; init = rest)
         found = _read_level(found, change.gesture) do given
-            reroot_operation(read_gesture(document, change.gesture; answer = given), prefix)
+            reroot_operation(read_gesture(document, change.gesture; answer = given, place), prefix)
         end
     end
     found === nothing ? answer : found

@@ -1,6 +1,7 @@
 # A command is declared once and runs at its part
 
-Status: PROPOSED, waits for the approval of the owner.
+Status: IN PROGRESS. The owner approved the plan on 2026-11-29 ("yes, implement plan 1"). The work is
+on the branch `commands`, in the worktree `projectured-julia-commands`.
 
 Theme T4 of the review of the architecture
 ([architecture-review/README.md](architecture-review/README.md)), plan 1 of 3. Findings II-1 and
@@ -224,7 +225,12 @@ Each step is one commit on the branch, in a worktree of `workspace/bin/julia-wor
 each step is the narrowest suite that it reaches, by a request to the test session of the
 worktree.
 
-- [ ] **Step 1. The command in the kernel** (D1 to D5). The types and the functions of D1, the
+- [x] **Step 1. The command in the kernel** (D1 to D5). Done: `Command.jl` in the binding layer,
+  the command binding, the entries of `@gestures`, the place of a routed walk, a command as a
+  payload, the listing, `collect_command_keys`, `read_rooted_command`, `with_intent_operation`,
+  and the rows of `GestureRow`. Tests: `test_command` (39), `test_gesture_binding` (99),
+  `test_intent` (31), `test_routed_change` (29), `test_projection_defaults` (57), and the static
+  guards of `test/suite/`. See §7. The types and the functions of D1, the
   command binding, the entries of `@gestures` with a command, `@command`, the place in
   `_read_outward`, a command as a payload of the default reader, the listing, `collect_command_keys`
   and `read_rooted_command`. Test: `test_gesture_binding`, `test_projection_defaults`, and a new
@@ -282,4 +288,39 @@ worktree.
 
 ## 7. What the work found
 
-(Empty until the work starts.)
+### Step 1
+
+- **No `get_command_domain`.** The domain of a command binding is the name of the type of its
+  table, as for every other row. So a shared command, such as "Zoom in", shows under the heading of
+  each kind of part that has it, and a command needs no domain of its own.
+- **The text belongs to the type.** `describe_command(type)` holds the text, and
+  `describe_command(command)` reads it from the type. So a listing describes a command whose fields
+  come from a gesture, which it can not make with no gesture.
+- **The method is the table of a command.** A command that a reader carries as its payload goes to
+  `make_command_operation` of the kind of the document, and not through the bindings. The block
+  `when(...)` of a table is a condition at the start of each method that the table writes, with the
+  place as `sel`. A command binding has no `applicable` condition of its own, so a key whose method
+  declines goes on to the next binding, and a listing greys the row.
+- **A command binding** has the field `command`, a function of the gesture that makes the command,
+  and its `operation` takes `(document, command, place)`. `get_binding_command(binding)` gives the
+  command with no gesture, or `nothing` for a command whose fields come from the gesture. A command
+  binding with a fixed command keeps a `name`, the text, so `fire_named_gesture_binding` runs it until
+  plan 2. `GestureBinding(pattern, command; domain)` makes the binding of a fixed command, the form
+  that a setting of the keys of a person can have.
+- **Only a routed walk gives a place.** `read_routed_child` gives each document that it passed the
+  steps below it and the rest of the route. A key keeps the selection, and so does a pointer gesture
+  that a container gives to the child at its point: the steps of that walk end at the input of the
+  child, so they are no whole place.
+- **A command at the end of its route stays at its part.** When a route ends at a part,
+  `read_routed_intent` reads a gesture again with no route, so a container that is the part passes
+  it on along its selection. A command and a `CollectIntents` keep the empty route, so the part reads
+  them at itself: the parts below the place are not on the path of the command.
+- **A stage** reads a command with `make_command_operation(command, projection, iomap, place)` and
+  then with the method of the kind of its input. `read_projection_gesture` reads only the method of
+  the stage, because three platform methods of it take no place. A leaf that a route reaches reads
+  the command, and a `CollectIntents`, with the rest of the route as the place of its input.
+- **The macro has no form for a projection type.** No table of a projection uses `@gestures` today,
+  and the macro can not tell a projection type from a document type at its expansion. Step 6 writes
+  the methods and the bindings of the undo by hand, if it needs commands at all.
+- **The export guard** (`test/suite/exports.jl`) reads `@command Name "text"`, and a rule
+  `PATTERN => Name => "text" => body` of `@gestures`, as a definition of `Name`.

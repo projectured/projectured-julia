@@ -15,7 +15,7 @@ using ..OperationModule
 using ..ReferenceModule
 import ..OperationModule: make_inverse_operation, reroot_operation
 
-export Intent, CollectIntents, CollectedIntentsOperation,
+export Intent, with_intent_operation, CollectIntents, CollectedIntentsOperation,
        merge_collected_intents, follow_intent_route
 
 include("Intent.jl")

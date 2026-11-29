@@ -10,7 +10,8 @@
 # **What a fragment defines** is read from its syntax: a function, a method, a
 # `function f end` declaration, a type, a `const`, a global, a macro and the
 # values of an `@enum`, also inside a macro call such as `@inline` or a
-# docstring. A method that extends another module (`Base.show(…)`) defines no
+# docstring. `@command Name "text"` defines `Name`, and so does a rule
+# `PATTERN => Name => "text" => body` of `@gestures`, which declares a command. A method that extends another module (`Base.show(…)`) defines no
 # name. A fragment that includes another file defines what that file defines.
 # A name is owned by the first fragment, in include order, that defines it, so
 # an interface owns the generics that it declares.
@@ -244,7 +245,12 @@ function _collect_defined_names!(found, expression, directory, seen_files)
         macro_name = expression.args[1]
         arguments = filter(a -> !(a isa LineNumberNode), expression.args[2:end])
         # `@theme struct T` defines `T` and its scaled theme `ScaledT`.
-        if macro_name === Symbol("@enum") && !isempty(arguments)
+        if macro_name === Symbol("@command") && !isempty(arguments)
+            name = _get_defined_name(arguments[1])
+            name === nothing || push!(found, name)
+        elseif macro_name === Symbol("@gestures") && !isempty(arguments)
+            _collect_command_names!(found, arguments[end])
+        elseif macro_name === Symbol("@enum") && !isempty(arguments)
             push!(found, _get_defined_name(arguments[1]))
             for value in arguments[2:end]
                 value isa Symbol && push!(found, value)
@@ -272,6 +278,24 @@ function _collect_defined_names!(found, expression, directory, seen_files)
         end
     end
     nothing
+end
+
+# The commands that the rules of a `@gestures` block declare: a rule
+# `PATTERN => Name => "text" => body` declares `Name`, and a rule that names a
+# command with no text names one that is declared elsewhere.
+function _collect_command_names!(found, block)
+    block isa Expr && block.head === :block || return
+    for rule in block.args
+        (rule isa Expr && rule.head === :call && rule.args[1] === :(=>)) || continue
+        right = rule.args[3]
+        (right isa Expr && right.head === :call && right.args[1] === :(=>)) || continue
+        declared = right.args[2]
+        rest = right.args[3]
+        (rest isa Expr && rest.head === :call && rest.args[1] === :(=>) && rest.args[2] isa String) ||
+            continue
+        name = _get_defined_name(declared)
+        name isa Symbol && endswith(String(name), "Command") && push!(found, name)
+    end
 end
 
 function _collect_fragment_file_names!(found, file, seen_files)

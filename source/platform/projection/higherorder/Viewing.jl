@@ -183,7 +183,7 @@ function make_content_edit(view::ContentView, operation::CollectedIntentsOperati
     for intent in operation.intents
         edit = make_content_edit(view, intent.operation; held)
         (edit === nothing && intent.operation !== nothing) && continue
-        push!(intents, Intent(intent.gesture, edit, intent.description, intent.domain, intent.route))
+        push!(intents, with_intent_operation(intent, edit))
     end
     CollectedIntentsOperation(intents)
 end
@@ -379,8 +379,7 @@ _make_printed_edit(output::ContentView, operation::CompoundOperation) =
 _make_printed_edit(output::ContentView, operation::WrappingOperation) =
     rewrap_operation(operation, _make_printed_edit(output, get_wrapped_operation(operation)))
 _make_printed_edit(output::ContentView, operation::CollectedIntentsOperation) =
-    CollectedIntentsOperation(Intent[Intent(intent.gesture, _make_printed_edit(output, intent.operation),
-                                            intent.description, intent.domain, intent.route)
+    CollectedIntentsOperation(Intent[with_intent_operation(intent, _make_printed_edit(output, intent.operation))
                                      for intent in operation.intents])
 function _make_printed_edit(output::ContentView, operation::ReplaceReferencedValueOperation)
     operation.document === nothing || return operation

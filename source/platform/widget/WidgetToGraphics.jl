@@ -1844,10 +1844,8 @@ function _retarget_op(p, iomap, op)
         # Unlike a compound it never fails as a whole: a row that cannot be run
         # is still worth showing.
         return CollectedIntentsOperation([
-            Intent(intent.gesture,
-                   intent.operation === nothing ? nothing :
-                       _retarget_op(p, iomap, intent.operation),
-                   intent.description, intent.domain)
+            with_intent_operation(intent, intent.operation === nothing ? nothing :
+                                              _retarget_op(p, iomap, intent.operation))
             for intent in op.intents])
     else
         # An operation that names a place through `operation_reference`, such as

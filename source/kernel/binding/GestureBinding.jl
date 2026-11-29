@@ -10,6 +10,7 @@ struct GestureBinding
     domain::String
     override::Function
     name::Union{String,Nothing}
+    command::Union{Function,Nothing}
 end
 
 """
@@ -38,12 +39,73 @@ This is what `override(...)` in a `@gestures` table writes.
 selection is, and the default is a rule that always stands. `description` is the
 text that a listing of the bindings shows, `domain` is the vocabulary it belongs to,
 and `name` is the text that a user types to run the rule with no gesture.
+
+A rule of this form is a **gesture binding**: its operation reads the gesture. A
+rule that starts a [`Command`](@ref) is a **command binding**, which the next form
+makes.
 """
 GestureBinding(pattern, operation; applicable = (document, selection) -> true,
                description::AbstractString, domain::AbstractString,
                override::Function = Returns(false), name = nothing) =
     GestureBinding(pattern, operation, applicable, String(description), String(domain),
-                   override, name)
+                   override, name, nothing)
+
+"""
+    GestureBinding(pattern, command::Command; domain, operation = make_command_operation,
+                   description = describe_command(command), override = Returns(false))
+
+A **command binding**: the gesture `pattern` starts `command`, and the part does it
+at its place. `pattern` can be `nothing`, for a command that no gesture starts. The
+binding is data apart from the method of its command, so it names the command by
+its value, as a setting of the keys of a person can.
+
+`operation(document, command, place)` makes the operation of the part, by default
+the method of the kind of part ([`make_command_operation`](@ref)). A table of a
+stage gives the method of the stage. [`fire_gesture_bindings`](@ref) gives it the
+place: the selection for a key, and the rest of the route for a routed read. The
+field `command` holds a function of the gesture that makes the command, so a table
+can make the fields of a command from the variables of its pattern
+([`@gestures`](@ref)). With `nothing` for the gesture, it gives the command when the
+command needs no gesture, and `nothing` when it does.
+"""
+GestureBinding(pattern, command::Command; domain::AbstractString,
+               operation::Function = _make_document_command_operation,
+               description::AbstractString = describe_command(command),
+               override::Function = Returns(false)) =
+    GestureBinding(pattern, operation, (document, selection) -> true, String(description),
+                   String(domain), override, String(description), Returns(command))
+
+# The method of the kind of part, in the order of the arguments of the operation
+# of a command binding: `(document, command, place)`.
+_make_document_command_operation(document, command, place) =
+    make_command_operation(command, document, place)
+
+"""
+    is_command_binding(binding) -> Bool
+
+Whether `binding` starts a [`Command`](@ref), rather than making its operation of
+the gesture.
+"""
+is_command_binding(binding::GestureBinding) = binding.command !== nothing
+
+"""
+    get_binding_command(binding, gesture = nothing) -> Command | Nothing
+
+The command that `gesture` starts through `binding`, or `nothing` for a gesture
+binding. With no gesture, the command when it needs none, and `nothing` for a
+command whose fields come from the gesture.
+"""
+get_binding_command(binding::GestureBinding, gesture = nothing) =
+    binding.command === nothing ? nothing : binding.command(gesture)
+
+# The operation of one binding for `gesture`: a gesture binding reads the gesture
+# and the answer of the child, and a command binding makes its command and does it
+# at `place`.
+function _make_binding_operation(binding::GestureBinding, target, gesture, answer, place)
+    binding.command === nothing && return binding.operation(target, gesture, answer)
+    command = binding.command(gesture)
+    command === nothing ? nothing : binding.operation(target, command, place)
+end
 
 # ─────────────────────────────────────────────────────────────────────────
 # Registry (own bindings per type) + supertype inheritance
@@ -96,8 +158,8 @@ collect_document_gesture_bindings(document::Document) =
 get_instance_gesture_bindings(document) = GestureBinding[]
 
 """
-    fire_gesture_bindings(bindings, target, event; selection, answer = nothing)
-        -> Operation | Nothing
+    fire_gesture_bindings(bindings, target, event; selection, answer = nothing,
+                          place = selection) -> Operation | Nothing
 
 The firing loop: the first binding whose pattern matches the event, whose
 `applicable` precondition holds for `target` + `selection`, and whose `operation`
@@ -121,22 +183,28 @@ so the event arrives with no answer at the stage that cannot carry it. So a
 structural gesture needs no guard against firing mid-text: a key that is text where
 it is typed never arrives with no answer.
 
+A command binding makes its command of the gesture and does it at `place`, a
+reference from `target`. A key goes along the selection, so its place is the
+selection. A routed read gives the rest of the route
+([`read_routed_child`](@ref)).
+
 This is the one place a table of bindings becomes an operation. Anything holding
 bindings — a document, an instance, a projection — fires them through here rather
 than walking them itself, so *what fires* cannot drift from what a listing shows.
 """
-function fire_gesture_bindings(bindings, target, event; selection, answer = nothing)
+function fire_gesture_bindings(bindings, target, event; selection, answer = nothing,
+                               place = selection)
     # Asked what is available rather than for one thing to happen: answer with all
     # of them instead of the first match. Same table, same preconditions, same
     # operation closures — so what is listed cannot drift from what fires.
     event isa CollectIntents &&
-        return collect_binding_intents(bindings, target, selection)
+        return collect_binding_intents(bindings, target, selection; place)
     for binding in bindings
         binding.pattern === nothing && continue
         answer === nothing || binding.override(answer) || continue
         if matches_gesture_pattern(binding.pattern, event) &&
            binding.applicable(target, selection)
-            operation = binding.operation(target, event, answer)
+            operation = _make_binding_operation(binding, target, event, answer, place)
             operation === nothing || return operation
         end
     end
@@ -161,17 +229,20 @@ function fire_named_gesture_binding(bindings, target, name::AbstractString; sele
     for binding in bindings
         binding.name == name || continue
         binding.applicable(target, selection) || continue
-        operation = binding.operation(target, nothing, nothing)
+        operation = _make_binding_operation(binding, target, nothing, nothing, selection)
         operation === nothing || return operation
     end
     return nothing
 end
 
 """
-    collect_binding_intents(bindings, target, selection) -> CollectedIntentsOperation
+    collect_binding_intents(bindings, target, selection; place = selection)
+        -> CollectedIntentsOperation
 
 One `Intent` per binding in `bindings`, each carrying the operation that binding
-would produce right now, expressed against `target`.
+would produce right now, expressed against `target`. The `Intent` of a command
+binding carries its command, which it does at `place`, so a listing tells each
+command apart by its identity and not by its text.
 
 The counterpart of [`fire_gesture_bindings`](@ref) for the `CollectIntents`
 payload: where firing stops at the first match, this builds them all. A binding
@@ -184,21 +255,35 @@ that carries its argument. `@gestures` marks exactly those by withholding the
 `name`. Such a binding still earns its row — a listing should say the key exists —
 it simply cannot be run from a list.
 """
-function collect_binding_intents(bindings, target, selection)
+function collect_binding_intents(bindings, target, selection; place = selection)
     intents = Intent[]
     for binding in bindings
         runnable = binding.name !== nothing
         operation = (runnable && binding.applicable(target, selection)) ?
-                    binding.operation(target, nothing, nothing) : nothing
+                    _make_binding_operation(binding, target, nothing, nothing, place) : nothing
         push!(intents, Intent(binding.pattern, operation, binding.description,
-                              binding.domain))
+                              binding.domain, nothing, get_binding_command(binding)))
     end
     CollectedIntentsOperation(intents)
 end
 
 """
-    read_bound_gesture(target, event; answer = nothing) -> Operation | Nothing
-    read_bound_gesture(target, event, selection; answer = nothing) -> Operation | Nothing
+    collect_command_keys(type, command) -> Vector{GesturePattern}
+
+The patterns of the bindings that start `command` in a part of `type`, in the order
+of its table ([`collect_document_gesture_bindings`](@ref)). A menu item and a button
+that start the command show them. A command that no binding of `type` starts has
+none.
+"""
+function collect_command_keys(type::Type, command::Command)
+    GesturePattern[binding.pattern for binding in collect_document_gesture_bindings(type)
+                   if binding.pattern !== nothing && get_binding_command(binding) == command]
+end
+
+"""
+    read_bound_gesture(target, event; answer = nothing, place = nothing) -> Operation | Nothing
+    read_bound_gesture(target, event, selection; answer = nothing, place = selection)
+        -> Operation | Nothing
 
 Fire the first matching binding for `target`, checking its per-instance
 [`get_instance_gesture_bindings`](@ref) ahead of its per-type
@@ -210,21 +295,23 @@ none of its own, such as a node whose identity is its path inside an enclosing t
 (then it is usually the enclosing document's). A target with neither instance nor
 type bindings yields `nothing`. `answer` is the answer of the child, and with it only
 a binding whose `override` condition holds for it fires — see
-[`fire_gesture_bindings`](@ref).
+[`fire_gesture_bindings`](@ref). `place` is where a command binding does its
+command; `nothing` takes the selection.
 """
-function read_bound_gesture(target, event, selection; answer = nothing)
+function read_bound_gesture(target, event, selection; answer = nothing, place = selection)
     bindings = _gesture_bindings(target)
     isempty(bindings) && return nothing
-    return fire_gesture_bindings(bindings, target, event; selection, answer)
+    return fire_gesture_bindings(bindings, target, event; selection, answer, place)
 end
 
-function read_bound_gesture(target, event; answer = nothing)
+function read_bound_gesture(target, event; answer = nothing, place = nothing)
     bindings = _gesture_bindings(target)
     # Read the selection only once a binding could fire: reading a cell to answer
     # "no bindings" would register a dependency on it for nothing.
     isempty(bindings) && return nothing
-    return fire_gesture_bindings(bindings, target, event;
-                                 selection = get_selection(target), answer)
+    selection = get_selection(target)
+    return fire_gesture_bindings(bindings, target, event; selection, answer,
+                                 place = place === nothing ? selection : place)
 end
 
 # The instance's own bindings ahead of its type's, so an instance shadows a
@@ -238,9 +325,18 @@ end
 # The projection-independent reader for any `@gestures`-declared document is the
 # table interpreter. Documents with no registered gestures get `nothing`. `answer`
 # (the answer of the child for this event) lets only a binding whose `override`
-# condition holds for it fire — see `fire_gesture_bindings`.
-read_gesture(document::Document, event; answer = nothing) =
-    read_bound_gesture(document, event; answer)
+# condition holds for it fire — see `fire_gesture_bindings`. `place` is where a
+# command binding does its command, and `nothing` takes the selection.
+#
+# A command is a payload of the readers, as a gesture is: the method of the kind of
+# the document does it at `place` (`make_command_operation`), so the method table
+# is the table of a command. A part nearer the place that answered keeps the
+# command, because no part further out takes a command over.
+function read_gesture(document::Document, event; answer = nothing, place = nothing)
+    event isa Command || return read_bound_gesture(document, event; answer, place)
+    answer === nothing || return nothing
+    make_command_operation(event, document, place === nothing ? get_selection(document) : place)
+end
 
 """
     compute_applicable_gesture_bindings(document, bindings) -> Vector{GestureBinding}
