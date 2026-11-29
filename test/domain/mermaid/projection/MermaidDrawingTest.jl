@@ -264,8 +264,21 @@ end
     centre(box) = (box[1] + box[3] / 2, box[2] + box[4] / 2)
     click(box) = _read_mermaid_test_click(projection, iomap, centre(box)...)
     @test _is_mermaid_test_path_within(click(drawing.drawn_boxes[1]), @reference(diagram, statements[1]))
-    # Busy has no statement of its own: the first transition that names it.
-    @test click(drawing.drawn_boxes[3]) == _strip_mermaid_test_path(@reference(diagram, statements[3]))
+    # Busy has no statement of its own: its name is the target of the first
+    # transition that names it, and a click on the name puts the caret there.
+    @test _is_mermaid_test_path_within(click(drawing.drawn_boxes[3]), @reference(diagram, statements[3].target))
+    stage = MermaidStateDiagramToGraph()
+    stage_iomap = print_document(stage, diagram)
+    graph = stage_iomap.output
+    @test _strip_mermaid_test_path(map_reference_forward(stage, stage_iomap, @reference(diagram, statements[3].target{2}))) ==
+          _strip_mermaid_test_path(@reference(graph, vertices[3].content.name{2}))
+    @test _strip_mermaid_test_path(map_reference_backward(stage, stage_iomap, @reference(graph, vertices[3].content.name{2}))) ==
+          _strip_mermaid_test_path(@reference(diagram, statements[3].target{2}))
+    # The rest of the transition is its edge, and the rest of the state its statement.
+    @test _strip_mermaid_test_path(map_reference_forward(stage, stage_iomap, @reference(diagram, statements[3]))) ==
+          _strip_mermaid_test_path(@reference(graph, edges[2].label))
+    @test _strip_mermaid_test_path(map_reference_backward(stage, stage_iomap, @reference(graph, vertices[3]))) ==
+          _strip_mermaid_test_path(@reference(diagram, statements[3]))
     @test _is_mermaid_test_path_within(click(drawing.drawn_boxes[5]), @reference(diagram, statements[5]))
     # The labels of Idle → Busy and Busy → Idle stand on one line, so the test
     # clicks the label of Busy → [*], which stands alone.

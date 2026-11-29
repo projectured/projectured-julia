@@ -5,9 +5,11 @@
 #
 # - Each name of a state is one vertex, in the order that the text first names it.
 #   A state that a `state "text" as name` statement declares holds that statement
-#   as its content, by identity. A state that only transitions name holds a
-#   `MermaidState` of its name that this stage makes, and a click on it selects the
-#   first transition that names it.
+#   as its content, by identity. A state that only transitions and notes name holds
+#   a `MermaidState` of its name that this stage makes. Its name is the field of the
+#   first statement that names it, `source` or `target` of a transition or `state`
+#   of a note, so a click on the name puts the caret in that field, and a click
+#   elsewhere on the state selects that statement.
 # - `[*]` as a source is one start vertex, a filled dot, and as a target one end
 #   vertex, a dot in a ring. A click on one selects the first transition that
 #   names it.
@@ -41,34 +43,38 @@ function _collect_mermaid_state_parts(diagram)
     contents = Any[]
     vertex_paths = Vector{ReferenceStep}[]
     vertex_owned = Bool[]
+    vertex_name_fields = Union{Nothing,String}[]
     transitions = Pair{Any,Vector{ReferenceStep}}[]
     notes = Pair{Any,Vector{ReferenceStep}}[]
-    function find_vertex!(key, path)
+    function find_vertex!(key, path, field)
         index = findfirst(==(key), vertex_keys)
         index === nothing || return index
         push!(vertex_keys, key)
         push!(contents, MermaidState(key[1] === :state ? key[2] : _MERMAID_TERMINAL_STATE, ""))
         push!(vertex_paths, path); push!(vertex_owned, false)
+        push!(vertex_name_fields, key[1] === :state ? field : nothing)
         length(vertex_keys)
     end
     state_key(name, role) = name == _MERMAID_TERMINAL_STATE ? (role, "") : (:state, name)
     if diagram isa MermaidStateDiagram
         _visit_mermaid_statements(diagram.statements) do statement, path
             if statement isa MermaidState
-                index = find_vertex!((:state, statement.name), path)
+                index = find_vertex!((:state, statement.name), path, nothing)
                 contents[index], vertex_paths[index], vertex_owned[index] = statement, path, true
+                vertex_name_fields[index] = nothing
             elseif statement isa MermaidTransition
-                find_vertex!(state_key(statement.source, :start), path)
-                find_vertex!(state_key(statement.target, :end), path)
+                find_vertex!(state_key(statement.source, :start), path, "source")
+                find_vertex!(state_key(statement.target, :end), path, "target")
                 push!(transitions, statement => path)
             elseif statement isa MermaidStateNote
-                find_vertex!((:state, statement.state), path)
+                find_vertex!((:state, statement.state), path, "state")
                 push!(notes, statement => path)
             end
         end
     end
     for (note, path) in notes
         push!(vertex_keys, (:note, "")); push!(contents, note); push!(vertex_paths, path); push!(vertex_owned, true)
+        push!(vertex_name_fields, nothing)
     end
     vertices = Any[GraphVertex(content, _MERMAID_STATE_SHAPES[key[1]])
                    for (key, content) in zip(vertex_keys, contents)]
@@ -88,7 +94,7 @@ function _collect_mermaid_state_parts(diagram)
         push!(edges, GraphEdge(state, vertices[length(vertices) - length(notes) + index];
                                directed = false, line_style = :dashed))
     end
-    (; vertices, edges, vertex_paths, vertex_owned, edge_paths, edge_labelled,
+    (; vertices, edges, vertex_paths, vertex_owned, vertex_name_fields, edge_paths, edge_labelled,
        mention_paths = Pair{Vector{ReferenceStep},Int}[], groups = Any[],
        group_paths = Vector{ReferenceStep}[], group_steps = Vector{ReferenceStep}[], group_titles = Any[])
 end

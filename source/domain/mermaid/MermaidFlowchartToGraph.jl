@@ -37,9 +37,10 @@ struct MermaidFlowchartToGraph <: Projection end
 
 The IO map of `MermaidFlowchartToGraph` and of `MermaidStateDiagramToGraph`.
 `places` holds the vertices, the edges and the groups of the graph, the path of the
-statement of each, whether the content of each vertex is that statement, whether
-each edge has a label, the path of each other statement that names a vertex, and
-the steps to each group and its title.
+statement of each, whether the content of each vertex is that statement, the field
+of that statement that holds the name of a vertex whose content the stage made,
+whether each edge has a label, the path of each other statement that names a
+vertex, and the steps to each group and its title.
 """
 @iomap struct MermaidDiagramToGraphIoMap
     projection::Any
@@ -105,7 +106,8 @@ function _collect_mermaid_flowchart_parts(chart)
             push!(edge_labelled, labelled)
         end
     end
-    (; vertices, edges, vertex_paths, vertex_owned = fill(true, length(vertices)), edge_paths, edge_labelled,
+    (; vertices, edges, vertex_paths, vertex_owned = fill(true, length(vertices)),
+       vertex_name_fields = Union{Nothing,String}[nothing for _ in vertices], edge_paths, edge_labelled,
        mention_paths, _collect_mermaid_flowchart_groups(subgraphs, vertices, mention_paths)...)
 end
 
@@ -174,16 +176,25 @@ function _print_mermaid_graph(p, diagram, places, direction)
     iomap
 end
 
-# A statement whose content a vertex is ↔ vertices[i].content…, a link or a
-# transition with a label ↔ edges[j].label…, and one without ↔ edges[j]; any other
-# statement that names a vertex ↔ vertices[i]; a subgraph ↔ its group, and a place
-# in it ↔ the same place in the title of the group.
+# A statement whose content a vertex is ↔ vertices[i].content…, the field that
+# holds the name of a vertex whose content the stage made ↔ vertices[i].content.name…,
+# a link or a transition with a label ↔ edges[j].label…, and one without ↔
+# edges[j]; any other statement that names a vertex ↔ vertices[i]; a subgraph ↔ its
+# group, and a place in it ↔ the same place in the title of the group.
 function _map_mermaid_graph_reference_forward(iomap, reference)
     reference === nothing && return nothing
     reference isa EmptyReference && return @reference ::GraphGraph
     steps = _get_mermaid_reference_steps(reference)
     places = iomap.places
     for (k, path) in enumerate(places.vertex_paths)
+        field = places.vertex_name_fields[k]
+        if field !== nothing
+            rest = _find_mermaid_path_rest(ReferenceStep[path..., FieldReferenceStep(field)], steps)
+            rest === nothing && continue
+            rest = annotate_reference_types(places.vertices[k].content,
+                                            Reference(FieldReferenceStep("name"), rest...))
+            return @reference ::GraphGraph.vertices::CellVector[k]::GraphVertex.content.^(rest)
+        end
         places.vertex_owned[k] || continue
         rest = _find_mermaid_path_rest(path, steps)
         rest === nothing && continue
@@ -223,15 +234,28 @@ function _map_mermaid_graph_reference_backward(iomap, reference)
     end
     @reference_case reference begin
         ∅ => _make_mermaid_reference(diagram, ReferenceStep[])
-        ::GraphGraph.vertices[i].content.rest... =>
-            statement(places.vertex_paths, i,
-                      1 <= i <= length(places.vertex_owned) && places.vertex_owned[i] ? rest : EmptyReference())
+        ::GraphGraph.vertices[i].content.rest... => _map_mermaid_vertex_content_backward(places, diagram, i, rest)
         ::GraphGraph.vertices[i].rest... => statement(places.vertex_paths, i, EmptyReference())
         ::GraphGraph.edges[j].label.rest... =>
             (1 <= j <= length(places.edge_paths) ? statement(places.edge_paths, j, rest) : nothing)
         ::GraphGraph.edges[j].rest... => statement(places.edge_paths, j, EmptyReference())
         __ => _map_mermaid_group_reference_backward(places, diagram, reference)
     end
+end
+
+# A place `rest` in the content of the vertex `i`: in a statement that the vertex
+# holds, the same place in the statement; in the name of a vertex whose content the
+# stage made, the same place in the field of its statement that holds the name; and
+# any other place in that content, the statement.
+function _map_mermaid_vertex_content_backward(places, diagram, i, rest)
+    1 <= i <= length(places.vertex_paths) || return nothing
+    path = places.vertex_paths[i]
+    places.vertex_owned[i] && return _make_mermaid_reference(diagram, path, rest)
+    field, steps = places.vertex_name_fields[i], _get_mermaid_reference_steps(rest)
+    (field === nothing || isempty(steps) || steps[1] != FieldReferenceStep("name")) &&
+        return _make_mermaid_reference(diagram, path)
+    _make_mermaid_reference(diagram, ReferenceStep[path..., FieldReferenceStep(field)],
+                            annotate_reference_types(places.vertices[i].content.name, Reference(steps[2:end]...)))
 end
 
 # A reference to a group, `groups[i].groups[j]…`, to the subgraph of the group, and
