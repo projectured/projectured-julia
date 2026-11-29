@@ -1888,15 +1888,20 @@ function test_chart_projection()
 
             # The menu holds the view actions, and an action that changes nothing is
             # disabled: a chart that shows all its data can not zoom out.
+            # An item that names a command does what the plot makes of it, as the
+            # context menu window routes it to the plot; the other items hold theirs.
             menu = compute_context_menu(plot)
             labels = [String(string(item.action.label)) for item in menu.elements]
             @test labels == ["Zoom in", "Zoom out", "Show all the data", "Fit the x axis", "Fit the y axis"]
-            @test [item.enabled for item in menu.elements] == [true, false, false, false, false]
-            evaluate_operation(nothing, menu.elements[1].operation)
+            answer(item) = item.command === nothing ? (item.enabled ? item.operation : nothing) :
+                           make_command_operation(item.command, plot, EmptyReference())
+            @test [answer(item) !== nothing for item in menu.elements] == [true, false, false, false, false]
+            @test describe_gesture_pattern(first(collect_command_keys(ChartPlot, menu.elements[1].command))) == "Ctrl+="
+            evaluate_operation(nothing, answer(menu.elements[1]))
             @test plot.view isa ChartView
             menu = compute_context_menu(plot)
-            @test menu.elements[3].enabled
-            evaluate_operation(nothing, menu.elements[3].operation)
+            @test answer(menu.elements[3]) !== nothing
+            evaluate_operation(nothing, answer(menu.elements[3]))
             @test plot.view === nothing
             # A right click on the plot opens that menu.
             g = canvas_iomap.geometry

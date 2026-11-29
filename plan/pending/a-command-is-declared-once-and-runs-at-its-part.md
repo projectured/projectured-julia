@@ -270,7 +270,11 @@ worktree.
   `_collect_row_commands` and `_collect_part_commands` go. A test: the assistant closes `notes.md`
   with `run_command!(notes, ClosePaneTabCommand())` and the selection stays. Test:
   `test_explorer`, `test_assistant_verbs`.
-- [ ] **Step 5. The charts and the appearance** (D3, D7). `ZoomInCommand` and `ZoomOutCommand` are
+- [x] **Step 5. The charts and the appearance** (D3, D7). Done: the three shared zoom commands,
+  the tables of `ChartPlot` and `SequenceChartPlot`, their menus and buttons with commands, and the
+  zoom of the appearance. Tests: `test_chart_projection` (591), `test_sequencechart_projection`
+  (273), `test_chart_view_gestures` (17), `test_sequencechart_view_gestures` (9),
+  `test_appearance_wrapper` (55), `test_window_shell` (165). See §7. `ZoomInCommand` and `ZoomOutCommand` are
   shared by the appearance, the chart and the sequence chart. `ShowAllDataCommand` is shared by
   the two charts, and the appearance keeps "Reset the zoom" on the same key. The keys of
   `_key_intent` become entries of the tables of `ChartPlot` and `SequenceChartPlot`, and the menus
@@ -455,4 +459,26 @@ worktree.
 - **The assistant names a command by its type.** The docstring of `Command` has the mark "For the
   assistant.", and a mark on a type offers each exported subtype, so the code of the assistant can
   write `run_command!(part, RemoveExplorerEntryCommand())`.
+
+### Step 5
+
+- **`ZoomInCommand`, `ZoomOutCommand` and `ShowAllDataCommand` are declared once** with `@command`,
+  in the widget slice (`ZoomCommands.jl`), because the appearance, the chart and the sequence
+  chart, which do them, have no common slice above the widgets. The appearance does Zoom in and
+  Zoom out, and its Ctrl+0 is its own `ResetZoomCommand` "Reset the zoom".
+- **The zoom keys of a chart are rules of the table of its plot**, `ChartPlot` and
+  `SequenceChartPlot`: Ctrl+=, + and = zoom in, Ctrl+- and - zoom out, Ctrl+0 and 0 show all the
+  data. The reader of the plot keeps the keys that read the drawn window, Page Up, Page Down and the
+  pan with Shift, and gives every other key to the default reader, which reads the table. A key that
+  changes nothing, such as Ctrl+0 on a chart that shows all its data, goes on to the zoom of the
+  interface, as before. The sequence chart does a command with the window of its plot
+  (`_compute_window_operation`), as its menu did.
+- **The menu of a chart names the commands**, and the context menu window routes them to the plot.
+  The items Fit the x axis and Fit the y axis keep their operations: their keys are double clicks on
+  the axes, which are no command.
+- **The buttons over a chart call the method of their part** and show the first key of the command.
+- **A typed zoom key names its modifiers exactly** (`KeyPress('=';)`, and `+` with no modifier or
+  with Shift), because the old reader declined a typed character with Ctrl, Alt or Meta.
+- **The key of Ctrl+0 shows as "Ctrl+Zero"**, the text of the pattern, as the gesture help writes it;
+  the old menu of the sequence chart wrote "Ctrl+0" by hand.
 

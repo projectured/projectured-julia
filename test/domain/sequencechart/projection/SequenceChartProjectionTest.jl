@@ -813,16 +813,21 @@ function test_sequencechart_projection()
 
             # The menu holds the view actions, and an action that changes nothing is
             # disabled: a chart that shows its whole trace can not zoom out.
+            # Each item names a command, which the plot does, as the context menu
+            # window routes it to the plot, and shows the first key of the command.
             menu = compute_context_menu(plot)
             labels = [String(string(item.action.label)) for item in menu.elements]
             @test labels == ["Zoom in", "Zoom out", "Show the whole trace"]
-            @test [item.keys for item in menu.elements] == [["Ctrl+="], ["Ctrl+-"], ["Ctrl+0"]]
-            @test [item.enabled for item in menu.elements] == [true, false, false]
-            evaluate_operation(nothing, menu.elements[1].operation)
+            @test [describe_gesture_pattern(first(collect_command_keys(SequenceChartPlot, item.command)))
+                   for item in menu.elements] ==
+                  [describe_gesture_pattern(KeyDownPattern(key; modifiers = [:ctrl])) for key in (:equals, :minus, :zero)]
+            answer(item) = make_command_operation(item.command, plot, EmptyReference())
+            @test [answer(item) !== nothing for item in menu.elements] == [true, false, false]
+            evaluate_operation(nothing, answer(menu.elements[1]))
             @test plot.view isa SequenceChartView
             menu = compute_context_menu(plot)
-            @test menu.elements[3].enabled
-            evaluate_operation(nothing, menu.elements[3].operation)
+            @test answer(menu.elements[3]) !== nothing
+            evaluate_operation(nothing, answer(menu.elements[3]))
             @test plot.view === nothing
             # A right click on the body opens that menu.
             g = canvas_iomap.geometry

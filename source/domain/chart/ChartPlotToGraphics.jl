@@ -2365,7 +2365,10 @@ function read_gesture(p::ChartPlotToGraphicsCanvas, iomap::ChartPlotToGraphicsCa
         # A key moves a caret or a range in a text that a field holds, read-only.
         text = read_drawn_text_key(iomap.frame.drawn, plot, event, p.measure)
         text === nothing || return text
-        return has_window ? _key_intent(g, plot, event) : nothing
+        key = has_window ? _key_intent(g, plot, event) : nothing
+        key === nothing || return key
+        # The commands of the plot, such as its zoom, are rules of its table.
+        return invoke(read_gesture, Tuple{Projection, Any, Any}, p, iomap, event; answer)
     elseif event isa Union{DragMove, DragEnd, DragCancel}
         # The drag comes by the path of the plot, also off the plot: the drag of
         # the thumb of a bar, which the chart keeps, or a band or a pan.
@@ -2641,15 +2644,26 @@ function compute_context_menu(plot::ChartPlot)
     item(label, operation, keys) =
         WidgetMenuItem(label; keys, enabled = operation !== nothing,
                        operation = something(operation, DoNothingOperation()))
-    WidgetMenu(Any[item("Zoom in", _zoom_in_view(plot), Any["Ctrl+="]),
-                   item("Zoom out", _zoom_out_view(plot), Any["Ctrl+-"]),
-                   item("Show all the data", _show_all_view(plot), Any["Ctrl+0"]),
+    WidgetMenu(Any[WidgetMenuItem("Zoom in"; command = ZoomInCommand()),
+                   WidgetMenuItem("Zoom out"; command = ZoomOutCommand()),
+                   WidgetMenuItem("Show all the data"; command = ShowAllDataCommand()),
                    item("Fit the x axis", _fit_axis_view(plot, :x), Any["Double click on the x axis"]),
                    item("Fit the y axis", _fit_axis_view(plot, :y), Any["Double click on the y axis"])])
 end
 
-get_document_gesture_bindings_own(::Type{ChartPlot}) =
+const _CHART_MENU_BINDINGS =
     GestureBinding[make_context_menu_binding(compute_context_menu; description = "Show the menu of the chart")]
+
+# The zoom of a chart with axes: the keys, the menu and the buttons start the same
+# commands. A key with no change, such as Ctrl+0 on a chart that shows all its
+# data, is not the chart's, so the zoom of the interface answers it.
+@gestures ChartPlot begin
+    when(_has_chart_window(doc))
+    (KeyDown(:equals; ctrl), KeyPress('+';), KeyPress('+'; shift), KeyPress('=';)) => ZoomInCommand => _zoom_in_view(doc)
+    (KeyDown(:minus; ctrl), KeyPress('-';)) => ZoomOutCommand => _zoom_out_view(doc)
+    (KeyDown(:zero; ctrl), KeyPress('0';)) => ShowAllDataCommand => _show_all_view(doc)
+    splice(_CHART_MENU_BINDINGS)
+end
 
 """
     make_chart_buttons(plot) -> WidgetToolbar
@@ -2660,16 +2674,18 @@ and the tooltip names the key. A button whose action changes nothing is disabled
 so "Show all the data" is disabled while the chart shows all its data.
 """
 function make_chart_buttons(plot::ChartPlot)
-    function button(label, icon, key, action)
+    function button(label, icon, command)
+        do_command() = make_command_operation(command, plot, EmptyReference())
+        key = describe_gesture_pattern(first(collect_command_keys(ChartPlot, command)))
         item = WidgetToolbarItem(label; icon, focusable = false, tooltip = "$label ($key)",
-            gestures = GestureBinding[GestureBinding(MouseClickPattern(:left), (_, _, _) -> action(plot);
+            gestures = GestureBinding[GestureBinding(MouseClickPattern(:left), (_, _, _) -> do_command();
                                                      description = label, domain = "chart")])
-        set_cell_computation!(getfield(item, :enabled), () -> action(plot) !== nothing)
+        set_cell_computation!(getfield(item, :enabled), () -> do_command() !== nothing)
         item
     end
-    WidgetToolbar(Any[button("Zoom in", :zoom_in, "Ctrl+=", _zoom_in_view),
-                      button("Zoom out", :zoom_out, "Ctrl+-", _zoom_out_view),
-                      button("Show all the data", :maximize, "Ctrl+0", _show_all_view)])
+    WidgetToolbar(Any[button("Zoom in", :zoom_in, ZoomInCommand()),
+                      button("Zoom out", :zoom_out, ZoomOutCommand()),
+                      button("Show all the data", :maximize, ShowAllDataCommand())])
 end
 
 """
@@ -2837,14 +2853,9 @@ function _cancel_drag(plot::ChartPlot)
     _compound(_set_view(plot, anchor[7]), clear)
 end
 
-# Keyboard view control. This lives in the reader rather than in a `@gestures`
-# block because the window belongs to the plot, and a document gesture only ever
-# sees the chart.
+# The keys of the view that read the drawn window, in the reader. The zoom keys,
+# Ctrl+=, Ctrl+- and Ctrl+0, are commands of the table of the plot.
 #
-# - Ctrl+=, Ctrl+- and Ctrl+0 zoom in, zoom out and show all the data, before the
-#   zoom of the interface reads them, as a transform pane does. At a limit the key
-#   is not the chart's, so Ctrl+0 on a chart that shows all its data resets the
-#   zoom of the interface.
 # - Page Up and Page Down scroll a page up and down, and with Alt a page across,
 #   as in a spreadsheet. A page is the window.
 # - Shift and an arrow pan a tenth of the window. Bare and Alt arrows belong to
@@ -2854,13 +2865,7 @@ function _key_intent(g, plot::ChartPlot, event::KeyDown)
     m = event.modifiers
     m.meta && return nothing
     key = event.key
-    if m.ctrl
-        (m.shift || m.alt) && return nothing
-        key === :equals && return _zoom_in_view(plot)
-        key === :minus && return _zoom_out_view(plot)
-        key === :zero && return _show_all_view(plot)
-        return nothing
-    end
+    m.ctrl && return nothing
     if key in (:page_up, :page_down) && !m.shift
         page = key === :page_up ? 1.0 : -1.0
         return m.alt ? _pan_view(plot, resolve_view(plot), -page, 0.0) :
@@ -2875,16 +2880,9 @@ function _key_intent(g, plot::ChartPlot, event::KeyDown)
     nothing
 end
 
-# Zoom and reset arrive as characters rather than named keys. A character typed
-# with Ctrl or Alt is the key of the `KeyDown` reader, or of the editor.
-function _key_intent(g, plot::ChartPlot, event::KeyPress)
-    m = event.modifiers
-    (m.ctrl || m.alt || m.meta) && return nothing
-    event.char == '0' && return _show_all_view(plot)
-    event.char in ('+', '=') && return _zoom_in_view(plot)
-    event.char == '-' && return _zoom_out_view(plot)
-    nothing
-end
+# A typed character is no key of the view: the zoom keys that arrive as
+# characters, + = - and 0, are rules of the table of the plot.
+_key_intent(g, plot::ChartPlot, event::KeyPress) = nothing
 
 # A move writes the pointer in data coordinates, which the crosshair reads, only
 # when it changes. A move off the plot area clears it, such as the move to

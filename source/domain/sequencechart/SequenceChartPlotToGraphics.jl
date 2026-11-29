@@ -2091,7 +2091,10 @@ function read_gesture(p::SequenceChartPlotToGraphicsCanvas, iomap::SequenceChart
         # A key moves a caret or a range in a text that a field holds, read-only.
         text = read_drawn_text_key(iomap.frame.drawn, plot, event, p.measure)
         text === nothing || return text
-        return _key_intent(g, plot, event)
+        key = _key_intent(g, plot, event)
+        key === nothing || return key
+        # The commands of the plot, such as its zoom, are rules of its table.
+        return invoke(read_gesture, Tuple{Projection, Any, Any}, p, iomap, event; answer)
     elseif event isa Union{DragMove, DragEnd, DragCancel}
         # The drag comes by the path of the plot, also off the body: the drag of the
         # thumb of a bar, which the plot keeps, or a band or a pan.
@@ -2585,14 +2588,9 @@ function _cancel_drag(plot::SequenceChartPlot)
     isempty(back) ? clear : CompoundOperation(Operation[back..., clear])
 end
 
-# Keyboard view control. This lives in the reader rather than in a `@gestures`
-# block because the window belongs to the plot, and a document gesture only ever
-# sees the chart.
+# The keys of the view that read the drawn window, in the reader. The zoom keys,
+# Ctrl+=, Ctrl+- and Ctrl+0, are commands of the table of the plot.
 #
-# - Ctrl+=, Ctrl+- and Ctrl+0 zoom in, zoom out and show the whole trace, before
-#   the zoom of the interface reads them, as a transform pane does. At a limit the
-#   key is not the chart's, so Ctrl+0 on a chart that shows the whole trace resets
-#   the zoom of the interface.
 # - Page Up and Page Down scroll a page up and down, and with Alt a page across,
 #   as in a spreadsheet. A page of the time is the window, and a page of the lanes
 #   is the body.
@@ -2603,13 +2601,7 @@ function _key_intent(g, plot::SequenceChartPlot, event::KeyDown)
     m.meta && return nothing
     key = event.key
     state = _get_window_state(g)
-    if m.ctrl
-        (m.shift || m.alt) && return nothing
-        key === :equals && return _zoom_in_window(plot, state)
-        key === :minus && return _zoom_out_window(plot, state)
-        key === :zero && return _show_whole_trace(plot, state)
-        return nothing
-    end
+    m.ctrl && return nothing
     (key in (:page_up, :page_down) && !m.shift) || return nothing
     page = key === :page_down ? 1 : -1
     # A page along the time when the time runs the way the key points: down in a
@@ -2618,17 +2610,9 @@ function _key_intent(g, plot::SequenceChartPlot, event::KeyDown)
     _set_cross_offset(g, plot, plot.cross_offset + page * _get_lane_page(g))
 end
 
-# Zoom and reset arrive as characters rather than named keys. A character typed
-# with Ctrl or Alt is the key of the `KeyDown` reader, or of the editor.
-function _key_intent(g, plot::SequenceChartPlot, event::KeyPress)
-    m = event.modifiers
-    (m.ctrl || m.alt || m.meta) && return nothing
-    state = _get_window_state(g)
-    event.char == '0' && return _show_whole_trace(plot, state)
-    event.char in ('+', '=') && return _zoom_in_window(plot, state)
-    event.char == '-' && return _zoom_out_window(plot, state)
-    nothing
-end
+# A typed character is no key of the view: the zoom keys that arrive as
+# characters, + = - and 0, are rules of the table of the plot.
+_key_intent(g, plot::SequenceChartPlot, event::KeyPress) = nothing
 
 # ── The menu and the buttons ─────────────────────────────────────────────
 
@@ -2641,18 +2625,26 @@ disabled. A plot that holds no chart has no menu.
 """
 function compute_context_menu(plot::SequenceChartPlot)
     plot.chart isa SequenceChart || return nothing
-    item(label, action, keys) =
-        let operation = _compute_window_operation(action, plot)
-            WidgetMenuItem(label; keys, enabled = operation !== nothing,
-                           operation = something(operation, DoNothingOperation()))
-        end
-    WidgetMenu(Any[item("Zoom in", _zoom_in_window, Any["Ctrl+="]),
-                   item("Zoom out", _zoom_out_window, Any["Ctrl+-"]),
-                   item("Show the whole trace", _show_whole_trace, Any["Ctrl+0"])])
+    WidgetMenu(Any[WidgetMenuItem("Zoom in"; command = ZoomInCommand()),
+                   WidgetMenuItem("Zoom out"; command = ZoomOutCommand()),
+                   WidgetMenuItem("Show the whole trace"; command = ShowAllDataCommand())])
 end
 
-get_document_gesture_bindings_own(::Type{SequenceChartPlot}) =
+const _SEQUENCE_CHART_MENU_BINDINGS =
     GestureBinding[make_context_menu_binding(compute_context_menu; description = "Show the menu of the sequence chart")]
+
+# The zoom of a sequence chart: the keys, the menu and the buttons start the same
+# commands, which the window of the plot does. A key with no change, such as
+# Ctrl+0 on a chart that shows its whole trace, is not the chart's, so the zoom of
+# the interface answers it.
+@gestures SequenceChartPlot begin
+    (KeyDown(:equals; ctrl), KeyPress('+';), KeyPress('+'; shift), KeyPress('=';)) => ZoomInCommand =>
+        _compute_window_operation(_zoom_in_window, doc)
+    (KeyDown(:minus; ctrl), KeyPress('-';)) => ZoomOutCommand => _compute_window_operation(_zoom_out_window, doc)
+    (KeyDown(:zero; ctrl), KeyPress('0';)) => ShowAllDataCommand =>
+        _compute_window_operation(_show_whole_trace, doc)
+    splice(_SEQUENCE_CHART_MENU_BINDINGS)
+end
 
 """
     make_sequence_chart_buttons(plot) -> WidgetToolbar
@@ -2663,17 +2655,18 @@ does, and the tooltip names the key. A button whose action changes nothing is
 disabled, so "Show the whole trace" is disabled while the chart shows it.
 """
 function make_sequence_chart_buttons(plot::SequenceChartPlot)
-    function button(label, icon, key, action)
+    function button(label, icon, command)
+        do_command() = make_command_operation(command, plot, EmptyReference())
+        key = describe_gesture_pattern(first(collect_command_keys(SequenceChartPlot, command)))
         item = WidgetToolbarItem(label; icon, focusable = false, tooltip = "$label ($key)",
-            gestures = GestureBinding[GestureBinding(MouseClickPattern(:left),
-                                                     (_, _, _) -> _compute_window_operation(action, plot);
+            gestures = GestureBinding[GestureBinding(MouseClickPattern(:left), (_, _, _) -> do_command();
                                                      description = label, domain = "sequence chart")])
-        set_cell_computation!(getfield(item, :enabled), () -> _compute_window_operation(action, plot) !== nothing)
+        set_cell_computation!(getfield(item, :enabled), () -> do_command() !== nothing)
         item
     end
-    WidgetToolbar(Any[button("Zoom in", :zoom_in, "Ctrl+=", _zoom_in_window),
-                      button("Zoom out", :zoom_out, "Ctrl+-", _zoom_out_window),
-                      button("Show the whole trace", :maximize, "Ctrl+0", _show_whole_trace)])
+    WidgetToolbar(Any[button("Zoom in", :zoom_in, ZoomInCommand()),
+                      button("Zoom out", :zoom_out, ZoomOutCommand()),
+                      button("Show the whole trace", :maximize, ShowAllDataCommand())])
 end
 
 """

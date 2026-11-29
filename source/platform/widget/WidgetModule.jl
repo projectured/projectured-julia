@@ -61,7 +61,8 @@ export Inset, Point2D, WidgetDocument, WidgetToolButton, WidgetMessageBox, Widge
        EndSplitterDragOperation, SetSplitterUnderPointerOperation, SetTableColumnWidthOperation, CommitTableCellOperation,
        DropTableCellOperation, EditTableCellOperation, read_table_column_drag, Shortcut,
        matches_action_shortcut,
-       InvokeActionOperation, RunCommandOperation, QuitEditorCommand, resolve_action,
+       InvokeActionOperation, RunCommandOperation, QuitEditorCommand, ZoomInCommand, ZoomOutCommand,
+       ShowAllDataCommand, resolve_action,
        make_numeric_validator, evaluate_operation, inset_default, inset_size,
        inset_width, inset_height, inset_top_left, inset_top_right, inset_bottom_left,
        inset_bottom_right, set_cell_computation!, make_pager_widget, make_filter_bar_widget, make_column_chooser_widget,
@@ -133,6 +134,7 @@ export FaultToWidget
 
 
 include("WidgetDocument.jl")
+include("ZoomCommands.jl")
 include("WidgetValueSlot.jl")
 include("WidgetStyle.jl")
 include("WidgetTheme.jl")

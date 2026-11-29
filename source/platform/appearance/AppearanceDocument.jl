@@ -33,12 +33,13 @@ function make_appearance_document(document, appearance::Appearance)
 end
 
 # The keys of the zoom and of the scales. The content reads each key first, so a
-# view that binds one of them, such as the zoom of a `WidgetTransformPane`, keeps
-# it. The control, radius and line scales have no key.
+# view that binds one of them, such as the zoom of a `WidgetTransformPane` or of a
+# chart, keeps it: Zoom in and Zoom out are commands that a chart does too, and the
+# nearest part does them. The control, radius and line scales have no key.
 @gestures AppearanceDocument begin
-    KeyDown(:equals; ctrl) => "Zoom in" => AdjustZoomOperation(doc.appearance.scale, 1)
-    KeyDown(:minus; ctrl) => "Zoom out" => AdjustZoomOperation(doc.appearance.scale, -1)
-    KeyDown(:zero; ctrl) => "Reset the zoom" => AdjustZoomOperation(doc.appearance.scale, 0)
+    KeyDown(:equals; ctrl) => ZoomInCommand => AdjustZoomOperation(doc.appearance.scale, 1)
+    KeyDown(:minus; ctrl) => ZoomOutCommand => AdjustZoomOperation(doc.appearance.scale, -1)
+    KeyDown(:zero; ctrl) => ResetZoomCommand => "Reset the zoom" => AdjustZoomOperation(doc.appearance.scale, 0)
     KeyDown(:equals; ctrl, alt) => "Make the text larger" =>
         AdjustScaleOperation(doc.appearance.scale, :font_scale, 1)
     KeyDown(:minus; ctrl, alt) => "Make the text smaller" =>
