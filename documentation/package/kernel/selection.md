@@ -338,7 +338,12 @@ The key point: **the selection is not passed as a parameter through
 generically; compound projections that introduce structure (e.g.
 `PaneToWidget`, whose tree stage wraps the printed layout in a `WidgetComposite`
 that has no domain counterpart) wire the selection cells explicitly in
-`print_document`.
+`print_document`. Such a projection wires each document that it adds at the place
+where it makes it: `set_child_path_computations!(child, parent, steps...)` gives
+`child` the part of each kind of path of `parent` below the steps of its place,
+and `set_children_path_computations!(children, parent, field)` does it for each
+child of a list, below `field` and `[i]`, the place where a layout prints it. The
+wiring reads no cell, and no printer walks its output to find the documents in it.
 
 A leaf printer illustrates the reactive wiring (`source/platform/syntax/SyntaxToText.jl`,
 the projection from a `SyntaxLeaf` to a `TextBlock`):

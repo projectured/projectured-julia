@@ -90,10 +90,12 @@ where each document of the input sits. `map_outline_forward(slots, reference)` a
 holds it. A `whole` slot is a record and its row: the record maps to the row, and
 any place of the row that no slot before it holds maps back to the record, so a
 press on the facts of a row selects the record, and a menu that its mark opens
-belongs to it. `route_outline_paths!(input, output, image; embedded)` makes every
-document of the output hold its part of the image of the selection and of the
-part under the pointer, so each row reads its light from its own cells; a
-document of the input that the output holds keeps its own paths.
+belongs to it. `route_outline_paths!(input, output, image; embedded)` gives the
+root of the output its part of the image of the selection and of the part under
+the pointer, and each builder of the outline wires each widget that it makes where
+it makes it, so each row reads its light from its own cells.
+`set_outline_children_paths!(children, parent, field; embedded)` wires a list of
+children and skips a document of the input in it, which keeps its own paths.
 
 ### The menu of a row
 

@@ -945,6 +945,11 @@ gets any 0.1.x at `pkg> up`, so a patch step would break that user.
       removed names of `ProjecturedPlatform` and no other package with one. 84
       packages are 0.1.1, 5 new packages 0.1.0, AutoIntegration 0.1.1. A normal
       push, not an overwrite: 0.1.0 stays.
+- [ ] The next release gives `ProjecturedKernel` its next minor version: it no
+      longer exports `set_output_tree_path_computations!`, because each printer
+      wires each widget where it makes it with `set_child_path_computations!`
+      ([a-printer-wires-each-widget-where-it-makes-it.md](a-printer-wires-each-widget-where-it-makes-it.md)).
+      The generator finds the lost name by itself, as above.
 
 ## Part G: a layout engine of our own, and the move of the port (R19, R26)
 

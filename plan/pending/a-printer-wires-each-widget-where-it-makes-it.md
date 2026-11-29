@@ -147,26 +147,26 @@ records here what it found.
    the platform test package. Run the check on the output of each of the twelve
    printers on `main`, and record here what it finds: it must find no widget that
    the walk wires, and it shows the widgets that a computation makes after the print.
-2. **The settings:** `SettingsToWidget` and `SettingsGroupToWidget`, which share
+2. ~~**The settings:**~~ **Done.** `SettingsToWidget` and `SettingsGroupToWidget`, which share
    `_make_group_grid`. Tests: `SettingsTest.jl`, `SettingsTabTest.jl`.
-3. **The appearance:** `AppearanceToWidget` (`_follow_tab_paths!`,
+3. ~~**The appearance:**~~ **Done.** `AppearanceToWidget` (`_follow_tab_paths!`,
    `_follow_section_body_paths!`) and `AppearancePartToWidget`, which share the
    bodies and the controls. Tests: `AppearanceTabTest.jl`.
-4. **The object widget:** `ObjectToWidget`, with D5. Tests: `ObjectToWidgetTest.jl`,
+4. ~~**The object widget:**~~ **Done.** `ObjectToWidget`, with D5. Tests: `ObjectToWidgetTest.jl`,
    `ObjectFieldToWidgetTest.jl`, `ChartProjectionTest.jl`.
-5. **The choice list and the URL view:** `WidgetChoiceListToWidget`, whose column
+5. ~~**The choice list and the URL view:**~~ **Done.** `WidgetChoiceListToWidget`, whose column
    makes its children in a computation (D4), and `UrlViewToWidget`. Tests:
    `WidgetMenuKeysTest.jl`, `InsertionChoicesTest.jl`, `ContextMenuWindowTest.jl`,
    `LinkTest.jl`.
-6. **The work pages:** `AgentWorkToWidget` and `AssistantWorkToWidget`, with the
+6. ~~**The work pages:**~~ **Done.** `AgentWorkToWidget` and `AssistantWorkToWidget`, with the
    cards, the lines of a summary and the notices (D4), and `WorkPlanToWidget` and
    `WorkPlanStepToWidget`. Tests: `AgentWorkTest.jl`, `AssistantWorkTest.jl`, the
    tests of the work plan.
-7. **The outline:** `route_outline_paths!` wires the root, and the outline wires each
+7. ~~**The outline:**~~ **Done.** `route_outline_paths!` wires the root, and the outline wires each
    part where it makes it. Its four callers follow. If the outline needs a change
    outside the outline module and its four callers, the step records it here and
    asks. Tests: the tests of the outline, the workflow and the research.
-8. **The walk goes.** Remove `set_output_tree_path_computations!`, the walk
+8. ~~**The walk goes.**~~ **Done.** Remove `set_output_tree_path_computations!`, the walk
    `_set_child_path_computations!` and its export; change the call of omnet-julia
    (D7). Update the selection guide (the rule, with `set_child_path_computations!`),
    `mouse-target.md`, `settingsmanaging.md` and the guides of the changed printers,
@@ -200,6 +200,105 @@ records here what it found.
   that the walk wired always passes it; `test_output_path_check` shows it. So the
   steps run the check only after their change, with no run on the walk first.
 - Tests: `test_child_path_computations` 10 pass, `test_output_path_check` 5 pass.
+
+**Steps 2 to 7, the code (2026-11-29; the tests run).** Sonnet agents wrote the code
+of steps 3, 4, 5 and 7, each in its own files, and the session wrote steps 2 and 6;
+the session read each diff.
+
+- **The settings:** each container is wired where `print_document` and
+  `_make_group_grid` make it; the label of a description takes the `child` step of
+  its `LayoutConstraint`.
+- **The appearance:** four private builders, `_make_wired_row`, `_make_wired_column`,
+  `_make_wired_grid` and `_make_wired_card`, make a container and wire the list that
+  they gave it. The body of a theme card took its paths from the list document of
+  the layout of the card (`_get_path_below_first_element`); by D3 that list holds no
+  paths, so the body takes them from the layout with `children` and `[1]`, and
+  `_get_path_below_first_element` is gone. The `run_without_cell_tracking` around
+  the body goes (D4).
+- **The object widget:** the grid, the record and vector cards and their contents
+  are wired where they are made, by the same steps that `controls` records
+  (`_FORM_GRID_STEPS`).
+- **The choice list:** the column makes its line, its menu and its footer in a
+  computation, and wires them there; the menu wires its rows where they are made.
+  `_make_choice_widgets` takes the column as a fourth argument. **The URL view:**
+  its text line is the output of `UrlToSyntax`; it takes the part of the paths of
+  the root below `_URL_LINE_STEPS`, as the walk gave it, and the nodes below it keep
+  the paths that `UrlToSyntax` gives them.
+- **The work pages:** `_make_page_column` wires the constraint, the scroll pane and
+  the column where it makes them, so `_follow_page_column!`, which read them back
+  from the tree, is gone. A card wires its lines where it makes them, and the lines
+  of a summary and the notices are wired in the computation that makes them, which
+  the walk never reached. The trees of the work and of the processes take the
+  `content` step of their card where `_make_tree_card` makes it. The
+  `run_without_cell_tracking` around the cards goes (D4).
+- **The work plan:** each `LayoutConstraint` of a part is wired where the parts are
+  made, and `_follow_layout_part!` wires only the part from its layout. The text of
+  a plan is a prose document from `make_prose_document`; the walk went into it and
+  wired each of its nodes, and now only its root takes its part: its nodes keep
+  their own paths, as the nodes of a document do.
+- **The outline:** `route_outline_paths!` keeps its signature and wires only the
+  root; `_route_outline_child_paths!` is gone. The builders of the outline and of
+  the workflow and research views wire each container where they make it. A new
+  exported helper, `set_outline_children_paths!(children, parent, field; embedded)`,
+  wires a list but skips a document of the input in it, as the walk skipped the
+  `embedded` documents; `make_outline_row` and `make_outline_field` take a keyword
+  `embedded`. A menu of a row is built when it opens and is no part of the output,
+  so it is not wired. The journal view of the workflow (`WorkflowJournalToWidget.jl`)
+  never called the walk, and its own list of rows stays as it is.
+- Steps 2, 3, 4, 5 and 7 added the check of D6 to the tests of their printers; step 6
+  got it after the first run (below).
+
+**Step 8, the code (2026-11-29; the tests run).**
+
+- The kernel no longer has `set_output_tree_path_computations!`,
+  `_set_child_path_computations!` nor the walk's `_get_path_below`; the export and
+  the table of the projection module name `set_child_path_computations!` instead.
+  The navigator keeps its own `_get_path_below`, with which it already wires its
+  parts where it makes them.
+- The check of D6 also counts an `ObjectField`, which holds the caret of a field
+  wherever a printer puts it, as the filter of the result table of omnet-julia does.
+- omnet-julia (worktree `omnet-julia-wire-each-widget`, branch `wire-each-widget`):
+  the find bar of the result table wires its card, the title and the content of the
+  card, the column of the card, the form and its label and field where it makes
+  them, and the bar and the result frame from the find bar view. The result frame is
+  the output of its own projection, so only its root takes its part, as the text of
+  a work plan does.
+- The selection guide, `mouse-target.md`, `settingsmanaging.md` and `outline.md`
+  describe the wiring where a printer makes a widget, and the release plan has the
+  line of D8.
+
+**The check of D6, as the tests of steps 2 to 8 shaped it (2026-11-29).**
+
+- It counts a view, a `LayoutConstraint` and an `ObjectField`. It does not count, and
+  does not go into, a document in a field `style`, `icon` or `tooltip`: a style of a
+  widget (`WidgetStyle`, `WidgetCardStyle`, …, each a `WidgetDocument` by type), an
+  icon of an action and the note of a tooltip are values that their widget draws
+  itself or that a tooltip shows apart, and no printer prints them as a child.
+- It goes only into a widget, a layout, a `LayoutConstraint` and a list of children.
+  It went into each document first; in the appearance tab it then went into a
+  content view and a syntax tree, and its reads computed the lazy print of the whole
+  syntax view (17 GB). Such a document prints through its own projection and holds
+  its own paths.
+- The object widget wires the `ObjectField` that a widget of the hook holds in its
+  value slot, from that slot, which `_find_object_field_slot` already finds for the
+  table of controls; a domain method of the hook needs no wiring of its own.
+- The tests of the URL page and of the two work pages print the page directly: the
+  finder of an IO map does not reach a page through the navigator.
+- With these, 16 of the 17 parts of the changed printers pass: 3731 checks, 0 fail,
+  0 error. `test_appearance_tab` goes past the memory of its worker (7 GB, where a
+  record of main gives it a peak of 1.7 GiB).
+- The cause is the testset: it printed `get_scaled_theme!(appearance, WidgetTheme)`,
+  a `ScaledWidgetTheme`, as a part. A scaled theme is no `Theme`, so the natural
+  renderer gives it its last row, `Any`, which draws the reflected syntax of the
+  object: 543 MiB after the print and more than 9 GB at the draw, on `main` too. The
+  check itself visits at most about 1,700 documents and adds no memory. The page of
+  a theme takes the theme, `get_theme(appearance, WidgetTheme)`.
+- Step 6 added no check to its tests. The tests of the assistant work, the agent
+  work and the work plan now check their pages, and the work plan test also prints
+  the page of one step, which no test printed.
+- With these, the 17 parts pass, and `test_appearance_tab` takes 165 checks; the
+  work page parts pass with their checks: `test_work_plan` 89, `test_agent_work`
+  159, `test_assistant_work` 136. All have 0 fail and 0 error.
 
 ## Risks
 

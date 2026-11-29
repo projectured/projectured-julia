@@ -65,7 +65,7 @@ selection mechanism.
 | [`ProjectionReferenceStep.jl`](ProjectionReferenceStep.jl) | `ProjectionReferenceStep` — a reference step pointing at an element a projection introduced |
 | [`ProjectionInterface.jl`](ProjectionInterface.jl) | the `Projection` supertype, the four open generics, `map_operation_backward` and the open seams |
 | [`ProjectionDefaults.jl`](ProjectionDefaults.jl) | the fallback method of each generic |
-| [`OutputPaths.jl`](OutputPaths.jl) | `make_output_path_cells` — every kind of path of an output document, from one forward map; `set_output_tree_path_computations!` carries them down a built output |
+| [`OutputPaths.jl`](OutputPaths.jl) | `make_output_path_cells` — every kind of path of an output document, from one forward map; `set_child_path_computations!` gives a widget that a printer makes the part of the paths of the widget that holds it |
 | [`ProjectionMacro.jl`](ProjectionMacro.jl) | `@projection` — the projection codegen |
 | [`ProjectionGestureBindings.jl`](ProjectionGestureBindings.jl) | the default gesture table of a projection, `read_projection_gesture`, and `read_gesture` of a projection |
 | [`ProjectionTemplate.jl`](ProjectionTemplate.jl) | `@projection_template` — the builder-and-walk engine that many structural projections are written with |
@@ -94,7 +94,7 @@ export Projection, print_document, print_child, print_document_pure, print_child
 export show_barrier_mark!, retry_barrier_print!
 export @projection, print_pure
 export make_output_path_cells, set_output_path_computations!, set_child_path_computations!,
-       set_children_path_computations!, map_mouse_target_forward, set_output_tree_path_computations!
+       set_children_path_computations!, map_mouse_target_forward
 export read_move_answer
 export ProjectionReferenceStep, make_introduced_reference, is_introduced_reference,
        has_introduced_step, find_introduced_path, find_last_introduced_path, normalize_named_node_reference
