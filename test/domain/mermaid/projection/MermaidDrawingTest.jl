@@ -274,6 +274,13 @@ end
           _strip_mermaid_test_path(@reference(graph, vertices[3].content.name{2}))
     @test _strip_mermaid_test_path(map_reference_backward(stage, stage_iomap, @reference(graph, vertices[3].content.name{2}))) ==
           _strip_mermaid_test_path(@reference(diagram, statements[3].target{2}))
+    # A selection of the field shows on the name, as a selection of its own.
+    busy = graph.vertices[3].content
+    replace_selection!(diagram, @reference(diagram, statements[3].target))
+    @test _strip_mermaid_test_path(getfield(busy, :selection)[]) == _strip_mermaid_test_path(@reference(busy, name))
+    replace_selection!(diagram, @reference(diagram, statements[3].text{1}))
+    @test getfield(busy, :selection)[] === nothing
+    replace_selection!(diagram, nothing)
     # The rest of the transition is its edge, and the rest of the state its statement.
     @test _strip_mermaid_test_path(map_reference_forward(stage, stage_iomap, @reference(diagram, statements[3]))) ==
           _strip_mermaid_test_path(@reference(graph, edges[2].label))

@@ -37,6 +37,16 @@ const _MERMAID_TERMINAL_STATE = "[*]"
 # The shape of a vertex of a state, of the start, of the end and of a note.
 const _MERMAID_STATE_SHAPES = Dict(:state => :rounded, :start => :start, :end => :end, :note => :note)
 
+# The selection and the part under the pointer of `state`, a state that this stage
+# made, are those of the field `field` of `statement`, the statement that names it,
+# so a selection of that field shows on the name.
+_set_mermaid_name_paths!(state, statement, field::String) =
+    set_output_path_computations!(state, statement, path -> begin
+        steps = _get_mermaid_reference_steps(path)
+        isempty(steps) || steps[1] != FieldReferenceStep(field) ? nothing :
+            Reference(FieldReferenceStep("name"), steps[2:end]...)
+    end)
+
 # The vertices and the edges of `diagram`, with the path of the statement of each.
 function _collect_mermaid_state_parts(diagram)
     vertex_keys = Tuple{Symbol,String}[]    # (:state, name), (:start, ""), (:end, "") or (:note, "")
@@ -46,28 +56,31 @@ function _collect_mermaid_state_parts(diagram)
     vertex_name_fields = Union{Nothing,String}[]
     transitions = Pair{Any,Vector{ReferenceStep}}[]
     notes = Pair{Any,Vector{ReferenceStep}}[]
-    function find_vertex!(key, path, field)
+    function find_vertex!(key, path, statement, field)
         index = findfirst(==(key), vertex_keys)
         index === nothing || return index
         push!(vertex_keys, key)
-        push!(contents, MermaidState(key[1] === :state ? key[2] : _MERMAID_TERMINAL_STATE, ""))
+        state = MermaidState(key[1] === :state ? key[2] : _MERMAID_TERMINAL_STATE, "")
+        named = key[1] === :state && field !== nothing
+        named && _set_mermaid_name_paths!(state, statement, field)
+        push!(contents, state)
         push!(vertex_paths, path); push!(vertex_owned, false)
-        push!(vertex_name_fields, key[1] === :state ? field : nothing)
+        push!(vertex_name_fields, named ? field : nothing)
         length(vertex_keys)
     end
     state_key(name, role) = name == _MERMAID_TERMINAL_STATE ? (role, "") : (:state, name)
     if diagram isa MermaidStateDiagram
         _visit_mermaid_statements(diagram.statements) do statement, path
             if statement isa MermaidState
-                index = find_vertex!((:state, statement.name), path, nothing)
+                index = find_vertex!((:state, statement.name), path, statement, nothing)
                 contents[index], vertex_paths[index], vertex_owned[index] = statement, path, true
                 vertex_name_fields[index] = nothing
             elseif statement isa MermaidTransition
-                find_vertex!(state_key(statement.source, :start), path, "source")
-                find_vertex!(state_key(statement.target, :end), path, "target")
+                find_vertex!(state_key(statement.source, :start), path, statement, "source")
+                find_vertex!(state_key(statement.target, :end), path, statement, "target")
                 push!(transitions, statement => path)
             elseif statement isa MermaidStateNote
-                find_vertex!((:state, statement.state), path, "state")
+                find_vertex!((:state, statement.state), path, statement, "state")
                 push!(notes, statement => path)
             end
         end
