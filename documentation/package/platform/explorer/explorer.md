@@ -95,7 +95,7 @@ quiet row where the first key makes the first item.
 
 ### The menu of a row
 
-A right press on a row opens one layer named by the row: Open in a new tab; Remove from explorer for an entry, with Move the entry earlier and Move the entry later where the entry can move, or Add to explorer for a node below an entry; Rename for a section or a dashboard; New section and Add… for a section; Open as a list for a node with a lazy list or more than 50 children; then each command of the gesture table of the document that applies now, rerooted from the place of the document in the tree. One function, `_collect_row_commands(explorer, steps; selects)`, builds the items of the explorer, and the commands of a row for an assistant come from it too ([below](#what-an-assistant-calls)).
+A right press on a row opens one layer named by the row: Open in a new tab; Remove from explorer for an entry, with Move the entry earlier and Move the entry later where the entry can move, or Add to explorer for a node below an entry; Rename for a section or a dashboard; New section and Add… for a section; Open as a list for a node with a lazy list or more than 50 children; then each command of the gesture table of the document that applies now, rerooted from the place of the document in the tree. Each item that the explorer makes names a command of the explorer ([below](#what-an-assistant-calls)): the seven rules of its gesture table, and Open in a new tab, Add the document of the row to the explorer, and Open the children of the row as a list. The menu belongs to the row: its source is the path of the row from the explorer, and the context menu window routes the command of each item to the row.
 
 ### The filter
 
@@ -150,13 +150,13 @@ An assistant works in the explorer with the verbs of its scope, and moves no sel
 | --- | --- |
 | `find_explorer_content()` | answers the root section as a part of the window, through the first tab that shows an explorer of it |
 | `insert_elements!(content.entries, index, [document])` and `delete_elements!` | add and remove an entry, as an edit that undo takes back |
-| `describe_commands(entry)` and `run_command!(entry, words)` | list and run the commands of the row of a node |
+| `describe_commands(entry)` and `run_command!(entry, command)` | list and run the commands of the row of a node, such as `RemoveExplorerEntryCommand()` |
 | `open_explorer_page!(part)` | shows the page of a node, or of a document that an entry holds, in the navigator, and opens the rows above it |
 | `format_tree_node_label(entry)` | the label of a node as the tree shows it |
 
 `Dashboard`, `DashboardCard` and `ExplorerSection` are in the scope too, so the assistant makes the documents that it adds.
 
-The commands of a row come from `collect_part_commands(::Explorer, steps)`, the method of the explorer for the generic of the gesture help slice ([gesturehelp.md](../gesturehelp/gesturehelp.md)). They are the items of the menu of the row with `selects = false`: a removal is only the delete, and a move and a new section add with no visit and no selection. Rename and Add… are not commands for an assistant, because one puts the caret in a field and the other opens a menu for the person; the assistant renames with `replace_referenced_value!(entry, :title, text)` and adds with an insert. A path of the navigator does not follow an insert or a delete before it, so after a removal by an assistant the page of a later entry can show the entry after it.
+The commands of a row are the commands of the explorer, which `make_command_operation` does at the row ([gesturehelp.md](../gesturehelp/gesturehelp.md#the-commands-of-a-part-for-a-verb)). `run_command!` takes the moves of the selection and of the page out of the answer: a removal is only the delete, and a move and a new section add with no selection and no page. Rename and Add… are not commands for an assistant, because one puts the caret in a field and the other opens a menu for the person; the assistant renames with `replace_referenced_value!(entry, :title, text)` and adds with an insert. A path of the navigator does not follow an insert or a delete before it, so after a removal by an assistant the page of a later entry can show the entry after it.
 
 ## How it fits
 

@@ -135,11 +135,13 @@ editor: Ctrl+Z can not take it back, and the editor does not check it.
   `describe_natural_formats()` lists the formats.
 
 A part also has the commands that a key or the command palette runs for the
-person. List them, and run one by its words:
+person. List them, and run one by its words, or by the command that
+`describe_commands` names:
 
 ```julia
 println(describe_commands(items_1))
 run_command!(items_1, "Insert a new element")
+run_command!(items_1, ClosePaneTabCommand())
 ```
 
 Several edits can be one step of the undo. `make_change` makes the change of a

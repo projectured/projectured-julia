@@ -56,6 +56,14 @@ does not move the selection. See [the context menu](context-menu-guide.md) for
 the window, the keys that add more menus, and the command that opens the same
 menu with no pointer.
 
+## A command has one name
+
+Many things you do have a name apart from their key, such as "Close the tab".
+That name is a command. A key, a menu item, a button of the toolbar and the
+command palette start the same command, and the part that has the selection
+does it. A menu item shows the key of its command, and it is grey when no part
+can do the command now.
+
 ## Find the rest
 
 1. Press F1. A window lists every key, click, double click, chord and rest of

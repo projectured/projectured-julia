@@ -117,7 +117,7 @@ The help slice uses the collection, domain, layout, natural, projection, seriali
 
 A tree and a group draw through `make_graphics_projection` of their type, chained to `GridLayoutToGraphicsCanvas`, and an entry draws chained to `VerticalLayoutToGraphicsCanvas`. The `__init__` of the slice registers `AboutPageToSyntax` for the page about the program with `register_natural_syntax!(:help, …)`.
 
-The help slice loads before the navigator slice and does not name it. The shell opens a tree in a navigator. Help › Documents and Help › Projections open a tab with `Navigator(DocumentTypeList())` and `Navigator(ProjectionList())` through `_reach_tool!`, and a second use focuses the tab that is open. The tab of a navigator is called by its page. Help › About opens the page of the host's own program. [shell.md](../shell/shell.md) describes the menu.
+The help slice loads before the navigator slice and does not name it. The shell opens a tree in a navigator. Help › Documents and Help › Projections open a tab with `Navigator(DocumentTypeList())` and `Navigator(ProjectionList())` with a `ReachPaneToolCommand`, and a second use focuses the tab that is open. The tab of a navigator is called by its page. Help › About opens the page of the host's own program. [shell.md](../shell/shell.md) describes the menu.
 
 The first content of the explorer of a window has a section "Help" with the two trees and the page about the program ([explorer.md](../explorer/explorer.md)). The trees open there as nodes, and a press on a node shows its page in the navigator beside the tree. The explorer slice has no code for them.
 

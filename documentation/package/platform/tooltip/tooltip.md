@@ -55,7 +55,7 @@ The context menu works the same way, with a right click and a wrapper of its own
 
 The title and the text stand `title_gap` apart, and so do the parts of the note. The name and the value of a fact stand `form_column_gap` apart, and so do the title and its key caps. Two facts stand `line_gap` apart, and two key caps `item_gap`. A key cap has the `compact_padding` inside it. These are roles of the widget theme ([spacing-rules.md](../../../rule/spacing-rules.md#3-the-roles)), which `TooltipNoteToVerticalLayout` and `TooltipContentToVerticalLayout` read from the `widget_theme` that they take. `TooltipTheme` holds the texts, the colors, the line and the size of the window, and `part_gap`, the distance of the window from its part. A piece that is `nothing` or empty draws nothing, and a piece that is a document draws as itself.
 
-The note takes its keys from where they are bound: the `shortcut` of an `Action`, a constant such as `HELP_GESTURE`, or `find_bound_keys(type, description)`, which reads the key patterns that the gesture table of a type binds to a command. So a change of a binding changes the note.
+The note takes its keys from where they are bound: the `shortcut` of an `Action`, a constant such as `HELP_GESTURE`, or `collect_command_keys(type, command)`, which reads the key patterns that the gesture table of a type binds to a command. So a change of a binding changes the note.
 
 **A note made when the pointer rests.** A `tooltip` of a widget, of a `PaneTabTitle`, and `decoration.tooltip` can be a function with no argument that makes the note. The dwell calls it, so a part reads its facts only when a person asks. A row of a tree is built in a computation that reads its decoration; a fact read in the decoration would rebuild the row each time it changes, as the position of a running task does, and a fact read in the function costs nothing until the pointer rests. A note reads only what a document holds: no disk read, because a reader and a computation read no disk.
 
@@ -113,7 +113,7 @@ editor = build_editor(document, projection; backend = backend,
 A part that writes its own note:
 
 ```julia
-TooltipNote(; title = "Refresh", keys = find_bound_keys(DataFrameView, "Read the frame again"),
+TooltipNote(; title = "Refresh", keys = collect_command_keys(DataFrameView, RefreshDataFrameViewCommand()),
             text = "Read the frame again.", facts = ["Rows" => "12480"])
 ```
 

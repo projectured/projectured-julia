@@ -115,7 +115,7 @@ for the person who rests the pointer on the part:
 1. The title is the name of the part, as the person sees it. It is not a
    sentence. A control of an action takes the label of the action.
 2. The keys come from where they are bound: the `shortcut` of the action, a
-   constant such as `HELP_GESTURE`, or `find_bound_keys(type, description)` for a
+   constant such as `HELP_GESTURE`, or `collect_command_keys(type, command)` for a
    key of a `@gestures` table. A string never holds a key.
 3. The text says what happens, or what the part shows. It does not repeat the
    title. It is one sentence of no more than 20 words, and it ends with a
@@ -128,7 +128,7 @@ for the person who rests the pointer on the part:
    none.
 
 Before: `tooltip = "Go back to the page before (Ctrl+[)."`. After:
-`TooltipNote(; title = "Back", keys = find_bound_keys(Navigator, "Go back"),
+`TooltipNote(; title = "Back", keys = collect_command_keys(Navigator, GoToPreviousPageCommand()),
 text = "Go to the page before.")`.
 
 When a fact changes often, such as the position of a running task, give the

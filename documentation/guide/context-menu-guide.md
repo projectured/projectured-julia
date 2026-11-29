@@ -16,6 +16,11 @@ pointer.
 The selection does not move. Each item of the menu acts on the part under the
 pointer, not on what was selected before the click.
 
+An item can name a command, such as Close in the menu of a tab. When the menu
+opens, the window finds the part that does the command, and shows the keys of
+the command beside the item. An item that no part can do now is grey. A menu of
+the menu bar acts at the part that has the selection, as a key does.
+
 ## See the menus of the parts around it
 
 While the menu is open:

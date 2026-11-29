@@ -249,6 +249,10 @@ alongside it.
   evaluated as one), `WrappingOperation` (the supertype of an operation that
   holds one other) and `CollectedIntentsOperation` (the answer to the request
   `CollectIntents`) are the members.
+- **Commands are verb-first phrases with the `Command` suffix**:
+  `ClosePaneTabCommand`, `ZoomInCommand`. A command is a type below `Command`:
+  what a person asks a part to do, named without the gesture. A gesture starts
+  a command, and a reader reads the command into an operation.
 - **Events are `<Source><Action>`, suffixless and tenseless**: `KeyDown`,
   `MouseMove`, `WindowLeave`, `WindowClose`, `WindowResize`, `WindowDefocus`,
   `WindowQuit`. An event reports what the user or system did, never what
@@ -468,6 +472,7 @@ each document belongs to, are in [README.md](../README.md).
 | `PR-…` / `PAR-…` | a claim the code is checked against | `PAR-PURE-THUNK` |
 | `<Stem>Projection` | projection; gerund stem | `FilteringProjection` |
 | `<Verb><Noun>Operation` | executable edit resolved from an intent; flows out of a reader | `CloseWindowOperation` |
+| `<Verb><Noun>Command` | what a person asks a part to do, named without the gesture | `ClosePaneTabCommand` |
 | `<Source><Action>` | event or gesture, flows into a reader | `WindowClose`, `MouseClick` |
 | `A<Document>` | family, matches every variant | `ACellVector` |
 | `AC<Document>` | cell layout | `ACCellVector` |

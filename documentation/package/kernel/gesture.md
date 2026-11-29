@@ -161,6 +161,57 @@ of each rule of its own table with the same parser
 `build_gesture_field_bindings`), so a table a document declares with
 `@gestures` is both a compiled matcher and the listing the gesture help shows.
 
+### Commands
+
+A **command** is what a person asks a part to do, named without the gesture that starts it. A key, a menu item, a toolbar button, the command palette and an assistant start the same command. The command is a type below `Command` (`Command.jl`), such as `ClosePaneTabCommand`, and its type is its identity: a binding and a menu item name it by type, so a change of its text breaks none of them.
+
+- `describe_command(command)` gives the text for a person. The type holds the text (`describe_command(type)`), so a listing can describe a command that it can not make.
+- `make_command_operation(command, document, place)` is what a kind of part does for the command at `place`: an operation, or `nothing` when the part can not do it now. The default answers `nothing`, so a part with no method declines. A stage has the form `make_command_operation(command, projection, iomap, place)`.
+- `@command Name "text"` declares a command that several kinds of part share, such as `ZoomInCommand`. `@command Name(field::T) "text"` declares one with a field. A command that belongs to one kind of part needs no `@command`: its table declares it.
+
+A table declares its commands with the rule `PATTERN => Name => "text" => body`. The macro `@gestures` writes the type, its text, the method of `make_command_operation` and the binding that starts the command. The body reads `doc`, `place` and `command`.
+
+Rules of the tables of the pane tree (`PaneGestures.jl`) and of a chart (`ChartPlotToGraphics.jl`):
+
+```julia
+@command OpenFileWithDialogCommand "Open a file with the Open dialog"   # the shell writes its method
+
+@gestures PaneTree begin
+    KeyDown(:w; ctrl) => ClosePaneTabCommand => "Close the tab" => _close_tab(doc, place)
+    KeyDown(:o; ctrl) => OpenFileWithDialogCommand
+    when(KeyDown(k; ctrl, alt), k in (:left, :right, :up, :down)) =>
+        MoveFocusToGroupCommand(direction::Symbol = k) =>
+        "Move the focus to the group in that direction" =>
+            _move_focus(doc, place, command.direction)
+    KeyDown(:f; ctrl) => "Find in the collection that holds the selection" => _make_first_find(doc)
+    nothing => ClosePaneOtherTabsCommand => "Close the other tabs of the group" =>
+        _close_other_tabs(doc, place)
+end
+
+@gestures ChartPlot begin
+    when(_has_chart_window(doc))
+    (KeyDown(:equals; ctrl), KeyPress('+';), KeyPress('+'; shift), KeyPress('=';)) =>
+        ZoomInCommand => _zoom_in_view(doc)
+end
+```
+
+The short forms:
+
+- Several keys are a tuple of patterns, as in the rule of `ChartPlot`, and `nothing` for the pattern means that no key starts the command, as Close the other tabs.
+- A rule with no text names a command that `@command` declared, as `ZoomInCommand`, which the widget slice declares for the appearance and the charts. A rule with no body adds a key to a command whose method is written elsewhere, as Ctrl+O, whose method the shell writes.
+- A field comes from a pattern variable: `direction::Symbol = k` makes the field from `k` when the key matches.
+- A rule with no command, as Ctrl+F, is a plain gesture binding. A binding that needs data from the hand, such as a point or a typed character, stays one.
+
+`GestureBinding(pattern, command; domain)` makes the binding of a fixed command by hand. A command binding has the field `command`, a function of the gesture that makes the command. `get_binding_command(binding)` gives the command with no gesture, or `nothing` for a command whose fields come from the gesture, and `is_command_binding(binding)` is true for a command binding.
+
+`@gestures` has no form for a projection type. A stage writes its methods and bindings by hand: `UndoBufferToAnyProjection` does `UndoChangeCommand` and `RedoChangeCommand` with `make_command_operation(command, p, iomap, place)`.
+
+**The place.** A key goes along the selection, so its place is the selection of the document whose table answers. A routed walk gives each document that it passed the steps below it, and the rest of the route is the place: `read_routed_child` and `_read_outward` carry it as `rest`. The nearest part on the path that has a method answers.
+
+**A command as a payload.** A command travels through the readers beside `Event`, `Gesture` and `CollectIntents`. `read_gesture(document, command)` calls `make_command_operation`, so the method table is the table of a command. `read_rooted_command(editor, place, command)` ([ReadEvaluatePrint.jl](../../../source/kernel/editor/ReadEvaluatePrint.jl)) routes a command from the root of the editor, as `read_rooted_operation` routes an operation. It answers an operation, or `nothing` when no part on the path does the command. A menu item routes its command to the part of its menu, the assistant to the part that it names, and a button of the window along the selection.
+
+**The listing.** `CollectIntents` lists each command once, with all its keys, and an `Intent` carries its command. `collect_command_keys(type, command)` gives the patterns that start a command in a part of `type`. A menu item, a note and a button that show the key of a command use it.
+
 ### The outward read of a dwell and a right click
 
 `is_outward_gesture(gesture)` of the platform graphics slice is true for a

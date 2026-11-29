@@ -95,12 +95,12 @@ Every edit reaches the screen through the IO maps that stand, with no new print 
 
 ### Keyboard and mouse
 
-The `@gestures PaneTree` table is in `PaneGestures.jl`:
+The `@gestures PaneTree` table is in `PaneGestures.jl`. Each row with a command type is a command of the tree ([gesture.md](../../kernel/gesture.md#commands)):
 
 | Gesture | Effect |
 | --- | --- |
 | `Ctrl+T` | open a new tab in the focused group, with the caret in the text of its insertion |
-| `Ctrl+W` | close the focused tab |
+| `Ctrl+W` | close the focused tab (`ClosePaneTabCommand`) |
 | `Ctrl+Shift+D` | duplicate the focused tab |
 | `Ctrl+\` and `Ctrl+Shift+\` | split vertically, the new pane on the right; split horizontally, the new pane below |
 | `Ctrl+Alt+Left/Right/Up/Down` | move the focus to the group in that direction |
@@ -112,7 +112,7 @@ The `@gestures PaneTree` table is in `PaneGestures.jl`:
 | `Alt+Down` | from a whole tab, select its content as a whole |
 | `F2` and `Escape` | put the caret in the tab name, and take it out |
 | `Escape` | from the content of the focused tab, select the whole tab, when no part of the content takes the key |
-| the command "Add the tab to the explorer", with no key | add the document of the focused tab to the explorer of the editor |
+| the command `AddPaneTabToExplorerCommand`, "Add the tab to the explorer", with no key | add the document of the focused tab to the explorer of the editor |
 
 The command "Add the tab to the explorer" is a rule with no key. It adds the document of the focused tab (`_get_tab_document`) as an entry of the explorer. The document is read through the history of the tab and is not the file: a tab of a file adds the file document, not the data in it.
 
@@ -122,9 +122,9 @@ With the mouse, a click on a tab focuses it. The `x` of a tab closes it, and so 
 
 **The `x` in the tree.** The `x` is the `close` field of the tab page in the strip, and it has no place in the group. So the backward map of the group gives a path to it as `tabs[i]` and a `ProjectionReferenceStep` of the group projection whose output path is `close`, and the forward map gives that path back. The routing of the mouse target of a group keeps such a path whole, as it keeps a path into a title. The strip is the output of the group projection, so `_make_tab_page` wires the paths of each button from the paths of the strip with `set_output_path_computations!`: the button reads its own mouse target to show its surface.
 
-**The menu of a tab.** A right click on the header of a tab opens its menu: Duplicate, Rename, Split right, Split down, Maximize group (Restore layout while a group is maximized), Add to explorer, Close, Close others and Close to the right. Each item acts on the tab under the pointer, also when another tab has the focus, and the right click does not focus the tab. Each item shows the keys that do the same to the focused tab, which it reads from the table of the tree with `find_bound_keys`; Close others and Close to the right have no keys. An item that can not act is greyed: Duplicate when the kind of the content has no duplicate, Maximize group when the window has one group, Close others when the group has one tab, and Close to the right on the last tab of a group. The rule is in the table of `PaneTree` (`PaneTabMenu.jl`), because Close and Split need the group of the tab and the focus of the tree. It applies only when the mouse target of the tree goes into the title of a tab or to its `x`, so a right click in the page opens the menu of the content, and not this menu.
+**The menu of a tab.** A right click on the header of a tab opens its menu: Duplicate, Rename, Split right, Split down, Maximize group (Restore layout while a group is maximized), Add to explorer, Close, Close others and Close to the right. Each item acts on the tab under the pointer, also when another tab has the focus, and the right click does not focus the tab. Each item names a command of the tree, such as `ClosePaneTabCommand`. The tab is the `source` of the menu, so the context menu window routes the command of each item to that tab ([context-menu.md](../widget/context-menu.md)). Each item shows the keys of its command in the table of the tree; Close others and Close to the right have no keys. An item whose command the tree can not do at that tab is greyed: Duplicate when the kind of the content has no duplicate, Maximize group when the window has one group, Close others when the group has one tab, and Close to the right on the last tab of a group. The rule of the menu is in the table of `PaneTree` (`PaneTabMenu.jl`), because Close and Split need the group of the tab and the focus of the tree. A command of the tree reads the tab and the group of its place with `get_pane_focus(tree, place)` and `get_pane_focused_group(tree, place)`. It applies only when the mouse target of the tree goes into the title of a tab or to its `x`, so a right click in the page opens the menu of the content, and not this menu.
 
-The items make their operations when the menu opens, except Duplicate. Its item holds a `DuplicatePaneTabOperation`, which names the tab itself and the place of the tree, so the readers carry it to the root. When it runs, it finds the tab where it is, makes the copy with `make_pane_duplicate_tab_operation`, and gives the undo the way back of that edit. A tab that closed while the menu was open gives no copy, and a copy that fails logs the reason, as Ctrl+Shift+D does.
+The window makes the operation of each item when the menu opens, except Duplicate. `DuplicatePaneTabCommand` answers a `DuplicatePaneTabOperation`, which names the tab itself and the place of the tree, so the readers carry it to the root. When it runs, it finds the tab where it is, makes the copy with `make_pane_duplicate_tab_operation`, and gives the undo the way back of that edit. A tab that closed while the menu was open gives no copy, and a copy that fails logs the reason, as Ctrl+Shift+D does.
 
 Close others and Close to the right close their tabs in one step, which one undo takes back. The focus moves to the tab of the menu only when a closed tab has the focus, and a group with no focus that showed a closed tab then shows the tab of the menu.
 
