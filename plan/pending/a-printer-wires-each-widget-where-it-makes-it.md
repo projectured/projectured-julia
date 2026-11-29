@@ -100,6 +100,18 @@ Each decision counts as approved when the owner approves the plan.
   release plan gets a line that names it. If step 7 changes the signature of
   `route_outline_paths!`, an exported name of `ProjecturedPlatform`, the work records
   it here.
+- **D9. A plan keeps the document of its text** (the owner, 2026-11-29, option A
+  of "Step 9, the land run"). The field `text` of `WorkPlan` holds the document that
+  `make_prose_document` makes from the Markdown text, made once, when the plan gets
+  its text, or `nothing` for a plan with no text, as a `ConversationPart` holds its
+  prose. `WorkPlanToWidget` shows that document as it is and does not wire it: it is
+  a document of the input, so a click on it gives a path of the plan
+  (`.text.elements[1]...`), and `set_selection!` gives each of its nodes its part.
+  The path maps of the view take `.text` to `.children[1]` and back. The file of a
+  plan writes the text as Markdown, and an update of the agent makes a new document
+  only when the text changes. *Rejected:* the printer wires each node of the new
+  document (the walk, for one document); the text shows as plain text, without its
+  Markdown look.
 
 ## Facts of the code
 
@@ -176,6 +188,11 @@ records here what it found.
    Record the calls of each test package whose files the land changes, after the
    land. Then ask the owner to land, with the list of the markers. After the land,
    the paused plan goes on.
+   - **The text of a plan (D9).** The land run found the fault of "Step 9, the land
+     run". Change `WorkPlan`, its constructor, its file form, the update of the
+     agent and `WorkPlanToWidget` by D9, and the tests and `workplan.md`. Tests:
+     the tests of the work plan, `AgentWorkTest.jl`, `AssistantWorkTest.jl`, and the
+     click tests of the assistant work page. Then run all the parts again.
 
 ## What the work found
 
@@ -234,8 +251,8 @@ the session read each diff.
 - **The work plan:** each `LayoutConstraint` of a part is wired where the parts are
   made, and `_follow_layout_part!` wires only the part from its layout. The text of
   a plan is a prose document from `make_prose_document`; the walk went into it and
-  wired each of its nodes, and now only its root takes its part: its nodes keep
-  their own paths, as the nodes of a document do.
+  wired each of its nodes, and now only its root takes its part. The land run of
+  step 9 shows that this is wrong: see "Step 9, the land run".
 - **The outline:** `route_outline_paths!` keeps its signature and wires only the
   root; `_route_outline_child_paths!` is gone. The builders of the outline and of
   the workflow and research views wire each container where they make it. A new
@@ -299,6 +316,35 @@ the session read each diff.
 - With these, the 17 parts pass, and `test_appearance_tab` takes 165 checks; the
   work page parts pass with their checks: `test_work_plan` 89, `test_agent_work`
   159, `test_assistant_work` 136. All have 0 fail and 0 error.
+
+**Step 9, the land run (2026-11-29).**
+
+- All the parts ran in 1 h 47 min: 788 parts done, 3,522,222 pass, 2 fail, 0 error,
+  3,823 broken. Both fails are one fault, in `test_catalog_clicks` (assistant) and
+  `test_part_clicks` (assistant_work): an Alt+double click on the text of a work
+  plan selects `.children[1].elements[1].content[1].content` of the output of
+  `WorkPlanToWidget`, and no ring or band holds the point.
+- The cause: the printer parses the text of the plan at each compute of its parts
+  (`make_prose_document(plan.text)`) and puts the new document into its output. A
+  node of a document keeps its part of the selection in a plain cell, which
+  `set_selection!` writes when a path of the domain goes through it. The path of the
+  click stops at the plan, with the step of the projection, so no node of the new
+  document gets its part. A Markdown printer reads the selection of each node
+  (`make_output_path_cells(t, ...)`, `MarkdownToSyntax.jl:298`), so it shows none.
+  The walk gave each node its part; the check of D6 does not go into a prose
+  document, so the tests of step 6 did not find it.
+- Each other producer of prose parses the text once and keeps the document in the
+  domain, as the content of a `ConversationPart` (`AgentEventFeed.jl:512`,
+  `ExternalAgentTurn.jl:1119`, `Application.jl:98`). The work plan is the only
+  printer that parses at the print.
+- The owner chose option A (2026-11-29): D9.
+- The fast parts of omnet-julia against the branch: the first run stopped at the
+  load, where the precompile of `OmnetPresentationExample` took the 9 GB of the job.
+  With 16 GB: 265 parts, 264 done, 42,895 pass, 0 fail, 0 error, and one timeout,
+  `OmnetIde/test_ide_window_workload`, which waited more than 600 s for a quiet
+  window after many parts ran in the same worker (101 s on a record of `main`).
+  The part alone passes in 190 s, and its record matches the record of `main`. The
+  run before the land checks it again.
 
 ## Risks
 
