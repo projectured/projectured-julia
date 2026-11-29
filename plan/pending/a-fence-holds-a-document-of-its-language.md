@@ -334,7 +334,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   files of the Julia, Markdown and YAML formats, `AssistantTurn.jl`, `ConversationToWidget.jl`.
   Check: the natural and serialization parts of `test_platform`, and the parts of the assistant
   and the conversation that read and write fences.
-  *Done 2026-11-28, `45693efb4` on `fence-doc`:* `test_file_format` 69 pass, `test_natural_notation`
+  *Done 2026-11-28, `07952a1fe` on `fence-doc`:* `test_file_format` 69 pass, `test_natural_notation`
   45, `test_conversation_serialization` 44; no fail, error or broken.
 - [x] **Step 2. A page reads a fence as a document and writes it back (D2, D3, D4).**
   `MarkdownParser.jl`, `MarkdownToSyntax.jl`. Check: `test_markdown()`, with a new test of a page
@@ -343,7 +343,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   print gives the same tree. The measurement of §4 runs the parse and the print over the 2743 files
   and records here, for each language, how many fences become documents and how many saves give
   the same tree.
-  *Done 2026-11-28, `803af4b4e` and `cc5a41392` on `fence-doc`:* `test_markdown` 367 pass (with
+  *Done 2026-11-28, `0fad37b69` and `a9ea7964e` on `fence-doc`:* `test_markdown` 367 pass (with
   the Ctrl+click test of the source view), `test_markdown_fenced_document` 14,
   `test_markdown_json_view` 49 (unchanged), `test_parse_markdown_blocks` 19; no fail, error or
   broken. The naming and export guards pass. The measurement over 2744 `.md` files (a document is a
@@ -371,7 +371,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   `environment/all`. Check: `test_mermaid()` with the parser test and the test of the print; all
   203 measured fences parse, and each prints back to a text that parses to the same tree;
   `test_repository()`.
-  *Done 2026-11-28, `3d985b269` on `fence-mermaid`:* `test_mermaid()` 177 pass with the first
+  *Done 2026-11-28, `db4935909` on `fence-mermaid`:* `test_mermaid()` 177 pass with the first
   drawings, `test_package_graph` 589; no fail, error or broken; the naming, export, argument,
   style, tree and documentation guards pass. `test_repository()` runs at the land. All 203 fences
   parse and print back to the same tree, and 174 print back byte for byte. The other 29 differ in
@@ -387,7 +387,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
 - [x] **Step 4. The sequence chart (D6).** Check: `test_sequencechart()`, with new tests of the
   heads, of a note over one and over two lanes, of a frame with sections, and of the size that the
   chart needs.
-  *Done 2026-11-28, `d41c69b5c` on `fence-seq`:* `test_sequencechart()` 562 pass, of them 77 in
+  *Done 2026-11-28, `4747a9104` on `fence-seq`:* `test_sequencechart()` 562 pass, of them 77 in
   the new part `test_sequencechart_diagram`; no fail, error or broken; the naming, export, argument
   and style guards show no new fault. Details: the kind of a frame is a text column, and the text
   columns are named `labels`, as for the arrows and the events; the count of frames is private,
@@ -399,7 +399,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
 - [x] **Step 5. The graph (D7).** Check: `test_graph()`, with new tests of the shapes, the line
   styles, the two heads, the self loop, a group and a text of two lines in a box; `test_fsm()`,
   `test_process()` and `test_research()`, which build graphs.
-  *Done 2026-11-28, `075b0acf1` on `fence-graph`:* `test_graph` 862 pass and 8 broken (the markers
+  *Done 2026-11-28, `f547e8b6c` on `fence-graph`:* `test_graph` 862 pass and 8 broken (the markers
   of the drag and the scroll pane that `main` has), `test_fsm` 273, `test_process` 317,
   `test_research` 388; no fail or error; the guards find nothing on a new line. omnet-julia and
   inet-julia make no call that the new fields break, and their engines ignore the new entries of
@@ -413,7 +413,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   turned back goes from a lower rank to a higher one, no two boxes overlap, the vertices of a group
   stay together, the crossings of fixed graphs stay under a fixed bound, the same input gives the
   same layout in each direction, and a graph of 300 vertices takes less than a fixed time.
-  *Done 2026-11-28, `114f81546` on `fence-graph`:* tested with step 5. 12 sweeps of the order keep
+  *Done 2026-11-28, `2c8178cd0` on `fence-graph`:* tested with step 5. 12 sweeps of the order keep
   the order with the fewest crossings, then 8 rounds of placement; `node_sep/2` of room around the
   content of a group and beside a dummy vertex; a loop gets `node_sep` of room and half its label.
   The bound of crossings of the 14-vertex test graph is its measured count, 5. The images show two
@@ -423,7 +423,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   for each kind through `test_example`; a click on each kind of part selects its statement; all 203
   measured fences draw with no fault; the page of the screenshot of the owner in a real editor
   window, at density 1 and at density 2.
-  *The first part is done, `8a220f9d4` and `6f04bb906` on `fence-mermaid`:* the four stages on the
+  *The first part is done, `7ed7fb796` and `3e2df9aa0` on `fence-mermaid`:* the four stages on the
   chart and the graph of `main`, one colour for all arrows, all 203 fences draw with no fault,
   `test_mermaid()` 177 pass. All four tracks are on `fence-doc` since 2026-11-28, as copies of their
   commits. What remains: the Mermaid format declares its fence names; the stages use the note
@@ -432,7 +432,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   a long edge straight, an edge leaves a shape at the side that faces the flow (a diamond at its
   corner), and two edges between the same boxes take two lines; a `mermaid` fence draws on a
   rendered page.
-  *The second part is done, 2026-11-28, `e5b30d78d` to `6265710d0` on `fence-doc`:* all of what
+  *The second part is done, 2026-11-28, `2c00a7be2` to `78af05e63` on `fence-doc`:* all of what
   remained. Tests on the combined branch: `test_mermaid` 210 pass, `test_graph` 947 and 8 broken
   (the markers of `main`), `test_markdown` 367, `test_sequencechart` 568, `test_fsm` 273,
   `test_process` 317, `test_research` 388, `test_markdown_fenced_document` and
@@ -473,7 +473,7 @@ and each later step shows what it changes. Only the fence track edits this plan.
   most files use, as for the other printers. Check: `test_julia()`, with a test for each fault, and
   the measurement of step 2 again: each `julia` fence that becomes a document prints back to the
   same tree.
-  *Done 2026-11-28, `17518942f` to `c653c3313` on `fence-doc`:* the 118 fences held these kinds
+  *Done 2026-11-28, `177636b62` to `04bb1cb3a` on `fence-doc`:* the 118 fences held these kinds
   (a fence can hold several): a relative `using` or `import` loses its dots (31 fences), a line of
   one statement loses its `;` (20), a macro call among commas takes the elements after it (14), a
   macro call takes what follows it as an operand, a condition or an object (12), an operator symbol
@@ -481,16 +481,16 @@ and each later step shows what it changes. Only the fence track edits this plan.
   not escape `$` (7), a callee with `::` loses its parentheses (7), `&` prints as a call that
   Julia reads as another construct (4), a docstring of one line gets a line break (4), `\` prints
   as a call (1), `<:` in a chain of comparisons gets parentheses (1). The fixes:
-  - `17518942f`: the dots, the `;`, the parentheses of an operand, a condition and an object, `$`,
+  - `177636b62`: the dots, the `;`, the parentheses of an operand, a condition and an object, `$`,
     the quoted operator symbols, `&`, `|`, `\` and `<<` as operators, the parentheses of a callee
     and an assignment operand, and the docstring of one line.
-  - `2325eb9fc`: `JuliaMacroLiteral`, a string macro or a command in its literal form, `ref"…"`,
+  - `fc85a935b`: `JuliaMacroLiteral`, a string macro or a command in its literal form, `ref"…"`,
     `u"Mbps"`, `` `git diff` ``, with its text a bound leaf; it takes nothing after it.
-  - `c653c3313`: among commas a macro call prints in its call form, `@m(a)`, which ends at its
+  - `04bb1cb3a`: among commas a macro call prints in its call form, `@m(a)`, which ends at its
     parenthesis. `JuliaToSyntax` composes `JuliaMacroCallToCallFormSyntaxNode` with
     `NestingProjection` for the children of a call, a broadcast, an index, a tuple and an array, and
     for the value of a keyword. A macro call before `[` or `(` prints in both forms: `(@m(a))[1]`.
-  - `f45f5c6de`: a `NestingProjection` with no element maps a reference through the projection
+  - `1c3521931`: a `NestingProjection` with no element maps a reference through the projection
     that made the IoMap of its child. Through its stored recursion, the map was ambiguous with the
     template mappers when that recursion is a `RecursiveProjection`; the navigation test of a Julia
     tuple found it.
@@ -501,11 +501,11 @@ and each later step shows what it changes. Only the fence track edits this plan.
   the statement after it: a limit in `julia.md`.
 
   *How the list gets its rule (2026-11-28):* the owner chose a template `collection(:field; as =
-  …)` in the kernel (`9df33d4c3`). In work, the rules of the owner that a printer builds no
+  …)` in the kernel (`4fa1ff231`). In work, the rules of the owner that a printer builds no
   projection in a print and that only the projection algebra holds a projection showed the way that
   this repository already has: the composition `NestingProjection(outer, inner)` gives the
   children of a list their printer from outside. So the Julia printer does not use the option of
-  the kernel, and it has no caller. By the word of the owner, `b7b17a8ed` removes the option and
+  the kernel, and it has no caller. By the word of the owner, `f3e382e85` removes the option and
   its test, so the branch changes no kernel file.
 
 **The land.** As `CLAUDE.md` says under "Main is green": the run of all the parts in the
@@ -592,6 +592,31 @@ catalog pass, and three faults are new.
 - A Mermaid statement alone does not read back, because a Mermaid text starts with the kind of its
   diagram. The twelve statement atoms join the fragments of `_NO_ROUND_TRIP`, as an entry of a
   JSON object and an attribute of XML do.
+
+*Found in the land run (2026-11-29),* of all the parts at `7da3f1775` over `main` `64d58600d`:
+- The run stopped at its limit of 3 h after 605 parts. Jobs of other sessions held the memory of
+  the machine, so few workers ran at the same time; the sum of the times of the parts was the same
+  as in the first land run. A second run took the other 190 parts, with `--skip` of the names of
+  the 605, into the same record. Together: 795 parts, each `done`, 0 fail, 0 error, 3828 broken.
+  The stored record of `7da3f1775` holds both runs.
+- omnet-julia against the branch: `test_repository_guards`, `test_build` and
+  `test_native_samples`, with 0 fail and 0 error, and, after the lists below, the fast parts
+  again: 265 parts, each `done`, 0 fail, 0 error, and no stale list. Against the stored record of
+  omnet-julia `main`, which ran over an older `main` here, two counts changed, the same in both
+  runs of the branch: `test_task_group_pane` has one more pass and one more broken, one more turn
+  of its wait loop, and `test_cosim_presentation` has 136 more passes, in the catalog walk of its
+  two atoms. Neither has a fail; the second is not studied more.
+- The build of `ProjecturedGraph` found that 247 of its 708 recorded calls no longer resolve, above
+  the limit of 10 % (`PRECOMPILE_STALE_SHARE`), because the branch changes its types and adds the
+  layered layout. `ProjecturedMermaid` has a workload and no list, so its image compiled nothing
+  ahead. A probe that loads each package found that 4.2 % of the calls of `ProjecturedJulia` find
+  no method, against 1.1 % for `ProjecturedJSON`, which the branch does not change. So the branch
+  records the lists of `ProjecturedGraph`, `ProjecturedMermaid` and `ProjecturedJulia`, in this
+  order, as a branch that changes a package does (`48ed2ee55`). Their images build with no
+  warning.
+- After the land, `tool/record-test-calls.jl --changed` takes the test packages of Graph, Julia,
+  Markdown, Mermaid and SequenceChart. The files of `ProjecturedFSMTest` do not change, but 117 of
+  its 1081 calls no longer resolve, so that recording names it too.
 
 **Not in this plan:** a view of the text of a diagram on the rendered page, an edit in a drawing,
 the structural edits of the new documents (an insert, a delete or a move), the Mermaid statements and kinds that no measured fence uses, and the layered layout for the state
