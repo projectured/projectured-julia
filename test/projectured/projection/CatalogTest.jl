@@ -320,6 +320,7 @@ const _CATALOG_CLICK_GROUPS = (
     ("julia", "rst", "xml", "json", "yaml", "syntax"),
     ("sql", "graph", "dbcatalog", "database", "markdown"),
     ("research", "assistant", "conversation", "task", "workflow"),
+    ("mermaid",),
 )
 
 """
