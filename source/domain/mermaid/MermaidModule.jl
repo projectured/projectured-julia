@@ -43,6 +43,7 @@ import ..ProjectionModule: print_document, map_reference_forward, map_reference_
 import ..SerializationModule: make_document_seed, get_file_format_extensions, get_file_format_languages,
                               get_file_format_domain, parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format
+import ..DisplayModule: make_workload_file
 
 export MermaidDocument
 export parse_mermaid
@@ -75,5 +76,9 @@ include("MermaidGraphicsEntries.jl")
 function __init__()
     register_natural_graphics!(:mermaid, make_mermaid_graphics_entries)
 end
+
+# The file that a workload of the window opens (`run_file_workload`).
+make_workload_file(::Type{MermaidFile}) =
+    (; name = "a.mmd", text = "sequenceDiagram\n    Alice->>Bob: hello\n", shown = r"Alice")
 
 end # module
