@@ -525,6 +525,28 @@ not have ProjecturedMermaid in its dependencies"). So:
   their `environment/all` does not load. The land of those commits is part of the approval of this
   land.
 
+*Found in the first land run (2026-11-29):* the run of all the parts over `main` `d26aaf4cb` gave
+793 parts, with 3 fail, 2 error and 3 crash. Each one and its fix:
+- The contract of the formats asks for a workload text of each format, and the Mermaid format had
+  none: a format with no workload text reads an empty text, and a Mermaid text with no diagram is
+  no diagram. The fix is a workload of a `.mmd` file, as each other domain with a file has, and
+  its run in the compile-ahead block of `ProjecturedMermaid`, which the package guard asks for.
+  The parser stays strict, because a fence with an empty body must stay a code block.
+- The coverage of the catalog asks for an atom of each document type that has a printer, and the
+  sixteen Mermaid types, `MarkdownFencedDocument` and `JuliaMacroLiteral` had none. The fix is an
+  atom of each; `ProjecturedExample`, which holds the registry, depends on
+  `ProjecturedMermaidExample`, and the manifest of `environment/all` names it.
+- The walk of the Markdown example found a text run with a line break: the closing fence. A
+  syntax node makes a constant run with a break into a block of lines, but a computed run passes
+  as it is, because only its value now can be read, and the length of the fence is computed from
+  the body. The fix is a computed block of lines for the closing fence.
+- Three workers ended by `SIGTERM` during `test_catalog`, `test_export_collisions` and
+  `test_window_frame_guards`. The supervisor stops a worker with `SIGKILL`; the guard `earlyoom`
+  of the machine sends `SIGTERM` when memory is low, and in the same hours the kernel ended
+  processes of another job four times. They run again.
+- A marker of `test_formula_frame_guards` on `main` passed once: an allocation ratio under load.
+  The branch changes no formula. It runs again.
+
 **Not in this plan:** a view of the text of a diagram on the rendered page, an edit in a drawing,
 the structural edits of the new documents (an insert, a delete or a move), the Mermaid statements and kinds that no measured fence uses, and the layered layout for the state
 machine and process diagrams.
