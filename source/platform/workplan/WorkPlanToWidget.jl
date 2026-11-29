@@ -10,9 +10,9 @@ Prints a [`WorkPlan`](@ref) by its content. A plan of steps shows a line of its
 progress ([`describe_work_plan_progress`](@ref)), a bar filled to the share of
 its completed steps, and the tree of its steps, a `DocumentTree` of the plan,
 whose node of a step opens the page of the step on a double click. A plan with a
-text shows the text as prose, and a plan with the address of a file shows a link
-that opens the file. Each part reads the cells of the plan, so the view follows
-each update of the plan. No part takes an edit.
+text shows the document of its text as prose, as it is, and a plan with the
+address of a file shows a link that opens the file. Each part reads the cells of
+the plan, so the view follows each update of the plan. No part takes an edit.
 """
 @projection UntrackedCell struct WorkPlanToWidget
     gap::Int = get_widget_style(nothing, :label_gap)
@@ -23,6 +23,8 @@ end
 const _STEP_TREE_PLACE = 3
 const _STEP_TREE_STEPS = (FieldReferenceStep("children"), ElementReferenceStep(_STEP_TREE_PLACE),
                           FieldReferenceStep("child"), FieldReferenceStep("root"))
+# The steps from the root of the view to the document of the text of a plan.
+const _TEXT_STEPS = (FieldReferenceStep("children"), ElementReferenceStep(1))
 
 function print_document(p::WorkPlanToWidget, recursion, plan::WorkPlan, context)
     root = VerticalLayout(Any[]; gap = p.gap, child_width = Fill)
@@ -31,8 +33,10 @@ function print_document(p::WorkPlanToWidget, recursion, plan::WorkPlan, context)
     set_output_path_computations!(root, plan, path -> map_reference_forward(p, iomap, path); dormant = false)
     content = Cell(@computation _get_work_plan_content(plan))
     set_cell_computation!(getfield(root.children, :elements), () -> begin
-        parts = _build_work_plan_parts(plan, content[])
-        foreach(place -> _follow_layout_part!(root, parts[place], place), eachindex(parts))
+        shown = content[]
+        parts = _build_work_plan_parts(plan, shown)
+        # The text is a document of the plan, whose nodes hold their own paths.
+        shown === :text || foreach(place -> _follow_layout_part!(root, parts[place], place), eachindex(parts))
         Cell[Cell(part) for part in parts]
     end)
     iomap
@@ -42,12 +46,12 @@ end
 # with none shows its steps, which say that there are none.
 function _get_work_plan_content(plan::WorkPlan)
     isempty(plan.steps) || return :steps
-    isempty(plan.text) || return :text
+    plan.text === nothing || return :text
     isempty(plan.uri) ? :steps : :uri
 end
 
 function _build_work_plan_parts(plan::WorkPlan, content::Symbol)
-    content === :text && return Any[make_prose_document(plan.text)]
+    content === :text && return Any[plan.text]
     content === :uri && return Any[_make_file_link(plan.uri)]
     bar = WidgetProgressBar(() -> _compute_completed_share(plan); width = 0)
     bar_part = LayoutConstraint(bar; width = Fill)
@@ -94,8 +98,7 @@ _is_same_step(a, b) = a == b
 
 # A part that a layout builds after the print holds its part of the paths of the
 # layout; the widgets below it hold theirs from the place where the part makes
-# them. A text of the plan is a prose document, whose nodes keep their own paths as
-# the nodes of a document do.
+# them.
 _follow_layout_part!(layout, part, place::Int) =
     set_child_path_computations!(part, layout, FieldReferenceStep("children"), ElementReferenceStep(place))
 
@@ -104,13 +107,19 @@ _follow_layout_part!(layout, part, place::Int) =
 # named by its introduced path. The tree prints the plan itself as its root, so a
 # part that the tree drew in the row of the root, as a caret in its label, is a
 # step of the tree at the plan: it goes below the root of the tree document too.
+# A path of the text of the plan is the same path below the first part, where the
+# view shows the document of the text.
 function map_reference_forward(p::WorkPlanToWidget, iomap, reference)
     reference isa Reference || return nothing
     introduced = find_introduced_path(p, reference)
     introduced === nothing || return introduced
     path = strip_reference_types(reference)
     path isa EmptyReference && return path
-    head = get_reference_steps(path)[1]
+    steps = get_reference_steps(path)
+    head = steps[1]
+    head == FieldReferenceStep("text") &&
+        return _get_work_plan_content(iomap.input) === :text ?
+               extend_reference(EmptyReference(), _TEXT_STEPS..., steps[2:end]...) : nothing
     ((head == FieldReferenceStep("steps") || head isa ProjectionReferenceStep) &&
      _get_work_plan_content(iomap.input) === :steps) || return nothing
     concat_references(extend_reference(EmptyReference(), _STEP_TREE_STEPS...), path)
@@ -120,9 +129,14 @@ function map_reference_backward(p::WorkPlanToWidget, iomap, reference)
     reference isa Reference || return nothing
     path = strip_reference_types(reference)
     path isa EmptyReference && return path
-    if _get_work_plan_content(iomap.input) === :steps
+    content = _get_work_plan_content(iomap.input)
+    if content === :steps
         inside = _find_path_below(path, _STEP_TREE_STEPS)
         inside === nothing || return inside
+    elseif content === :text
+        inside = _find_path_below(path, _TEXT_STEPS)
+        inside === nothing ||
+            return extend_reference(EmptyReference(), FieldReferenceStep("text"), get_reference_steps(inside)...)
     end
     make_introduced_reference(p, iomap, path)
 end

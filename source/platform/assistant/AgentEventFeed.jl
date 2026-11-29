@@ -622,8 +622,7 @@ function _apply_work_plan_update!(work::AgentWork, update::AgentPlanUpdate)
     is_same = length(current) == length(steps) &&
               all(k -> current[k] === steps[k], eachindex(steps))
     is_same || set_work_plan_steps!(plan, steps)
-    text = something(update.markdown, "")
-    plan.text == text || (plan.text = text)
+    set_work_plan_text!(plan, something(update.markdown, ""))
     uri = something(update.uri, "")
     plan.uri == uri || (plan.uri = uri)
     nothing

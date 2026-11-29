@@ -70,6 +70,12 @@ ACP: its `steps`, a `CellVector` of [`WorkPlanStep`](@ref); a Markdown `text`;
 or the `uri` of a file that holds it. An empty content is none. The constructor
 links each step to the plan, at every depth.
 
+The plan holds its text as the document of `make_prose_document`, which a view of
+the plan shows as it is, or `nothing` when it has none
+([`set_work_plan_text!`](@ref)). So a path into the text is a path of the plan,
+such as `.text.elements[1].content[1].content`, and each node of the text holds
+its part of the selection.
+
 `link` holds what the plan gives its steps and its views and no walk of the
 documents enters: the plan itself, which each of its steps holds in its field
 `plan`, and the tree of its steps that a view of the plan shows, so the open
@@ -80,15 +86,16 @@ title and the content.
     id::String
     title::String
     steps::CellVector
-    text::String
+    text::Union{Nothing,Document}
     uri::String
     link::Any
 end
 
 function WorkPlan(id::AbstractString; title::AbstractString = "", steps = WorkPlanStep[],
                   text::AbstractString = "", uri::AbstractString = "")
-    plan = WorkPlan(String(id), String(title), CellVector(Any[]), String(text), String(uri), nothing)
+    plan = WorkPlan(String(id), String(title), CellVector(Any[]), nothing, String(uri), nothing)
     plan.link = _WorkPlanLink(plan, nothing)
+    set_work_plan_text!(plan, text)
     set_work_plan_steps!(plan, steps)
 end
 
@@ -119,6 +126,23 @@ function set_work_plan_steps!(plan::WorkPlan, steps)
     plan
 end
 
+"""
+    set_work_plan_text!(plan, text) -> plan
+
+Give `plan` the Markdown `text`: the document that `make_prose_document` makes from
+it, or `nothing` for an empty text. A text that is the text of the plan already
+keeps its document, so a caret in the text stays where it is.
+"""
+function set_work_plan_text!(plan::WorkPlan, text::AbstractString)
+    _print_work_plan_text(plan) == text && return plan
+    plan.text = isempty(text) ? nothing : make_prose_document(text)
+    plan
+end
+
+# The Markdown text of `plan`, the print of the document of its text, or an empty
+# text when it has none.
+_print_work_plan_text(plan::WorkPlan) = plan.text === nothing ? "" : print_natural_text(plan.text)
+
 function _link_work_plan_step!(step::WorkPlanStep, link)
     step.plan = link
     for child in step.children
@@ -138,7 +162,7 @@ get_document_title(step::WorkPlanStep) = step.title
 # A file keeps what the agent gave, and no link: the constructors make it again.
 pred_arguments(plan::WorkPlan) =
     (plan.id,), Pair{Symbol,Any}[:title => plan.title, :steps => collect(Any, plan.steps),
-                                 :text => plan.text, :uri => plan.uri]
+                                 :text => _print_work_plan_text(plan), :uri => plan.uri]
 pred_arguments(step::WorkPlanStep) =
     (step.id, step.title), Pair{Symbol,Any}[:active_title => step.active_title,
                                             :description => step.description, :status => step.status,

@@ -127,18 +127,35 @@ function test_work_plan()
         @test parts[1].content == "3 of 7 completed, 1 in progress, 1 pending, 1 skipped, 1 deferred"
         @test parts[2].child.value ≈ 3 / 7
 
-        # A text shows as prose: with no Markdown parser, as a text block.
+        # A text shows as prose: the plan holds the document of its text, with no
+        # Markdown parser a text block, and the view shows that document as it is.
         text = WorkPlan("plan-mode"; text = "# Plan\n\nRead the code.")
+        printed = print_document(projection, nothing, text, nothing)
+        shown = only(collect(printed.output.children))
+        @test shown === text.text
         if any(id -> id.name == "ProjecturedMarkdown", keys(Base.loaded_modules))
-            # @broken: with ProjecturedMarkdown loaded a text is Markdown, which these two checks do not expect: they check the case with no Markdown parser (probe of 2026-11-20)
+            # @broken: with ProjecturedMarkdown loaded a text is Markdown, which this check does not expect: it checks the case with no Markdown parser (probe of 2026-11-20)
             @test_skip make_prose_document("# Plan\n\nRead the code.") isa TextBlock
-            # @broken: the same, for the text that the plan shows
-            @test_skip "the shown text is a text block with no Markdown parser"
         else
             @test make_prose_document("# Plan\n\nRead the code.") isa TextBlock
-            shown = only(collect(print_document(projection, nothing, text, nothing).output.children))
             @test shown isa TextBlock && occursin("Read the code.", get_flat_string(shown))
         end
+        # A path into the text is a path of the plan: the view shows the document at
+        # its first part and does not wire it, so its nodes keep the parts of the
+        # selection that the plan gives them.
+        below = (FieldReferenceStep("elements"), ElementReferenceStep(1))
+        in_plan = extend_reference(EmptyReference(), FieldReferenceStep("text"), below...)
+        in_view = extend_reference(EmptyReference(), FieldReferenceStep("children"), ElementReferenceStep(1), below...)
+        @test map_reference_forward(projection, printed, in_plan) == in_view
+        @test map_reference_backward(projection, printed, in_view) == in_plan
+        @test !is_computed_cell(getfield(shown, :selection))
+        # The file of a plan keeps the text as Markdown. The same text keeps the
+        # document, and an empty text is none.
+        @test (:text => "# Plan\n\nRead the code.") in last(pred_arguments(text))
+        document = text.text
+        @test set_work_plan_text!(text, "# Plan\n\nRead the code.").text === document
+        @test set_work_plan_text!(text, "Read it.").text !== document
+        @test set_work_plan_text!(text, "").text === nothing
 
         # A file shows as a link that opens it.
         file = WorkPlan("file"; uri = "file:///tmp/plan.md")

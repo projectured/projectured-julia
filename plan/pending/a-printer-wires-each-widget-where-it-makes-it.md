@@ -188,7 +188,7 @@ records here what it found.
    Record the calls of each test package whose files the land changes, after the
    land. Then ask the owner to land, with the list of the markers. After the land,
    the paused plan goes on.
-   - **The text of a plan (D9).** The land run found the fault of "Step 9, the land
+   - ~~**The text of a plan (D9).**~~ **Done.** The land run found the fault of "Step 9, the land
      run". Change `WorkPlan`, its constructor, its file form, the update of the
      agent and `WorkPlanToWidget` by D9, and the tests and `workplan.md`. Tests:
      the tests of the work plan, `AgentWorkTest.jl`, `AssistantWorkTest.jl`, and the
@@ -338,6 +338,22 @@ the session read each diff.
   `ExternalAgentTurn.jl:1119`, `Application.jl:98`). The work plan is the only
   printer that parses at the print.
 - The owner chose option A (2026-11-29): D9.
+- **The fix by D9.** `set_work_plan_text!(plan, text)`, a new export of
+  `ProjecturedPlatform`, gives a plan the document of its text, or `nothing`; the
+  constructor and the update of the agent go through it, and it keeps the document
+  when the text is the print of it already. The field `text` of `WorkPlan` changes
+  its type from `String` to `Union{Nothing,Document}`, a change of the interface
+  that the minor step of D8 covers. The file of a plan writes
+  `print_natural_text(plan.text)`. The test of the work plan checks the two path
+  maps, that the view does not wire the document, the file form and
+  `set_work_plan_text!`; its two markers for a session with Markdown become one,
+  because the check of the shown document now holds with and without Markdown.
+- The tests: `test_work_plan` 97, `test_agent_work` 159, `test_assistant_work` 136,
+  each with and without Markdown, `test_part_clicks(other examples)` 220 pass and
+  64 broken, and `test_catalog_clicks(research, assistant, conversation, task,
+  workflow)` 72 pass and 30 broken; all with 0 fail and 0 error. In the first run the
+  worker of the catalog part got a signal 15 from outside the supervisor while it
+  compiled, with no memory kill in the log of the system; the part alone passes.
 - The fast parts of omnet-julia against the branch: the first run stopped at the
   load, where the precompile of `OmnetPresentationExample` took the 9 GB of the job.
   With 16 GB: 265 parts, 264 done, 42,895 pass, 0 fail, 0 error, and one timeout,

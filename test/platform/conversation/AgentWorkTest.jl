@@ -131,7 +131,7 @@ function test_agent_work()
             @test !is_work_plan_step_blocked(plan, steps[3])
             @test compute_item_facet(a, Val(:plan)) == "2/3"
             markdown = collect(a.agent_work.plans)[3]
-            @test (markdown.id, markdown.text, isempty(markdown.steps)) ==
+            @test (markdown.id, print_natural_text(markdown.text), isempty(markdown.steps)) ==
                   ("plan-mode", "Do it in two steps.", true)
             # The checklist and the Markdown plan are two parts of the turn.
             turn = collect(a.conversation.turns)[4]

@@ -43,7 +43,7 @@ import ..TreeModule: get_tree_children_steps, format_tree_node_label
 import ..DomainModule: get_document_decoration
 import ..WidgetModule: make_graphics_projection
 
-export WORK_PLAN_STEP_STATUSES, set_work_plan_steps!
+export WORK_PLAN_STEP_STATUSES, set_work_plan_steps!, set_work_plan_text!
 export is_work_plan_step_blocked, WorkPlanProgress, compute_work_plan_progress,
        describe_work_plan_progress
 

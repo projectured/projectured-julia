@@ -24,6 +24,8 @@ The work plan slice of `ProjecturedPlatform` holds the plan of an agent as docum
 
 `WorkPlan(id; title, steps, text, uri)` is the plan. It has **one of three contents**, as the content of a plan of the Agent Client Protocol: its `steps`, a Markdown `text`, or the `uri` of a file that holds the plan. An empty content is none.
 
+The plan holds its text as a document: the document that `make_prose_document` of the natural slice makes from the Markdown text, or `nothing` when the plan has no text. `set_work_plan_text!(plan, text)` makes it once, when the plan gets the text, and a text that is the text of the plan already keeps its document, so a caret in it stays. A conversation part holds its prose in the same way. The file of a plan writes the text as Markdown, the print of the document.
+
 A plan is read only. No view of it takes an edit, because the next update of the agent replaces the plan.
 
 ### The statuses
@@ -67,10 +69,12 @@ is_work_plan_step_blocked(plan, plan.steps[3])   # true; false after step 2 comp
 `WorkPlanToWidget` prints a plan by its content: its steps, else its text, else its file. A plan with none shows its steps, which say "no steps".
 
 - **A plan of steps** shows a line of its progress, a bar filled to the share of the completed steps, and the tree of its steps. The tree is a `DocumentTree` titled "Steps", whose root is the plan. The link of the plan keeps it, so its open nodes stay when the plan draws again.
-- **A plan with a text** shows the text as prose, through `make_prose_document` of the natural slice.
+- **A plan with a text** shows the document of its text as it is.
 - **A plan with a file** shows a button with the path. A press answers `OpenFileOperation(path)`. A prefix `file://` of the `uri` is dropped, and nothing else of a URI is read.
 
 The path `steps[i]…` of the plan is the path `children[3].child.root.steps[i]…` of the view. A part that the view builds after the print takes its paths from the layout. The tree document takes its part and no more, because its root is the plan.
+
+The path `text…` of the plan is the path `children[1]…` of the view. The view does not wire the document of the text, because it is a document of the plan: a click on the text gives a path of the plan, such as `.text.elements[1].content[1].content`, and `set_selection!` gives each node of the text its part, as it does for the prose of a conversation part. A Markdown printer reads the selection of each node, so a node that gets no part draws no ring.
 
 **The node of a step.** The label is the active title while the step is in progress and has one, else the title, then " · " and the status, or "blocked by step 2, 3" with the blockers that are not completed. The label of a plan is its title, else "Plan", then " · " and its progress.
 
