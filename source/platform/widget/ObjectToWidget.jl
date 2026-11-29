@@ -140,7 +140,7 @@ function print_document(p::ObjectToWidget, recursion, obj, ctx)
     iomap = ObjectToWidgetIoMap(p, obj, output, controls)
     set_output_path_computations!(output, obj, path -> map_reference_forward(p, iomap, path);
                                   dormant = false)
-    set_output_tree_path_computations!(output)
+    set_children_path_computations!((grid,), output, FieldReferenceStep("elements"))
     iomap
 end
 
@@ -190,9 +190,11 @@ function _struct_grid(p::ObjectToWidget, root, obj, basepath::Reference, steps::
     end
     # The controls fill the width that the form is offered, so the cards of the
     # nested values line up; with no width offered they keep their own.
-    GridLayout(children, 2;
-               horizontal_gap=p.column_gap, vertical_gap=p.row_gap,
-               vertical_align=:center, column_policies=Any[Content, Fill])
+    grid = GridLayout(children, 2;
+                      horizontal_gap=p.column_gap, vertical_gap=p.row_gap,
+                      vertical_align=:center, column_policies=Any[Content, Fill])
+    set_children_path_computations!(children, grid, FieldReferenceStep("children"))
+    grid
 end
 
 # The widget of one value at `path`, which the output reaches by `steps`.
@@ -204,7 +206,11 @@ function _print_value(p::ObjectToWidget, root, value, path::Reference, steps::Tu
     kind === :record && return _print_record_card(p, root, value, path, steps, controls, depth + 1)
     field = ObjectField(root, path)
     widget = p.make_widget(field)
-    push!(controls, (widget, path, steps, _find_object_field_slot(widget, field)))
+    slot = _find_object_field_slot(widget, field)
+    # The widget holds the field in its value slot, so the field takes the part of
+    # the paths of the widget below that slot.
+    slot === nothing || set_child_path_computations!(field, widget, FieldReferenceStep(String(slot)))
+    push!(controls, (widget, path, steps, slot))
     widget
 end
 
@@ -212,7 +218,9 @@ end
 function _print_record_card(p::ObjectToWidget, root, obj, path::Reference, steps::Tuple, controls, depth::Int)
     grid_steps = (steps..., FieldReferenceStep("content"), _FORM_GRID_STEPS...)
     grid = _struct_grid(p, root, obj, path, grid_steps, controls, depth)
-    _collapsible_card(p, _type_title(obj), WidgetComposite(Any[grid]))
+    content = WidgetComposite(Any[grid])
+    set_children_path_computations!((grid,), content, FieldReferenceStep("elements"))
+    _collapsible_card(p, _type_title(obj), content)
 end
 
 # A vector / tuple: its elements stacked vertically, in a collapsible card. Each
@@ -226,6 +234,7 @@ function _print_vector(p::ObjectToWidget, root, vec, path::Reference, steps::Tup
                                   item_steps, controls, depth))
     end
     body = VerticalLayout(items; horizontal_align=:left, gap=p.row_gap)
+    set_children_path_computations!(items, body, FieldReferenceStep("children"))
     _collapsible_card(p, _vector_title(vec), body)
 end
 
@@ -234,9 +243,11 @@ end
 # (emitted by WidgetCardToGraphicsCanvas) → the default handler flips
 # `card.collapsed`. The card reads that cell as it draws: it turns the chevron and
 # drops the body, so the toggle re-renders without reprinting the projection.
-_collapsible_card(p::ObjectToWidget, title::AbstractString, body) =
-    WidgetCard(; title = String(title),
-               content = body, collapsible = true)
+function _collapsible_card(p::ObjectToWidget, title::AbstractString, body)
+    card = WidgetCard(; title = String(title), content = body, collapsible = true)
+    set_child_path_computations!(body, card, FieldReferenceStep("content"))
+    card
+end
 
 _type_title(obj) = String(nameof(typeof(obj)))
 _vector_title(vec) = string(length(vec)) * (length(vec) == 1 ? " item" : " items")

@@ -159,6 +159,20 @@ end # @testset
 
 end # @testset
 
+@testset "each widget of the form takes the paths of the widget that holds it" begin
+
+    app = make_nested_object_to_widget_document_example()
+    editor, backend = _otw_editor(app)
+    form_output() = find_iomap_of_type(editor.iomap, ObjectToWidgetIoMap).output
+    @test isempty(collect_unwired_output_documents(form_output()))
+    _otw_click!(editor, backend, string(Char(0xe06d)); dx = 4, dy = 4)
+    @test isempty(collect_unwired_output_documents(form_output()))
+    _otw_click!(editor, backend, "MyApp")
+    _otw_type!(editor, backend, 'X')
+    @test isempty(collect_unwired_output_documents(form_output()))
+
+end # @testset
+
 @testset "a card keeps its collapse while a field is edited" begin
 
     app = make_nested_object_to_widget_document_example()
