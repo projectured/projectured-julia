@@ -21,20 +21,20 @@ function print_document(p::WorkPlanStepToWidget, recursion, step::WorkPlanStep, 
     blockers = HorizontalLayout(Any[]; vertical_align = :center, gap = p.gap)
     set_cell_computation!(getfield(blockers.children, :elements), () -> begin
         parts = _build_blocker_parts(step)
-        run_without_cell_tracking(() -> foreach(place -> _follow_layout_part!(blockers, parts[place], place),
-                                                eachindex(parts)))
+        foreach(place -> _follow_layout_part!(blockers, parts[place], place), eachindex(parts))
         Cell[Cell(part) for part in parts]
     end)
-    root = VerticalLayout(Any[
+    lines = Any[
         WidgetLabel(() -> step.title),
         WidgetLabel(() -> string("status ", _describe_step_state(step), " · priority ", step.priority)),
         _make_fact_label(() -> step.active_title, "while it runs: "),
         _make_fact_label(() -> step.description, ""),
         _make_fact_label(() -> step.reason, "reason: "),
-        blockers]; gap = p.gap, child_width = Fill)
+        blockers]
+    root = VerticalLayout(lines; gap = p.gap, child_width = Fill)
     iomap = ChildrenIoMap(p, step, root, Cell(Any[]))
     set_output_path_computations!(root, step, path -> map_reference_forward(p, iomap, path); dormant = false)
-    set_output_tree_path_computations!(root)
+    set_children_path_computations!(lines, root, FieldReferenceStep("children"))
     iomap
 end
 

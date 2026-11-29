@@ -32,8 +32,7 @@ function print_document(p::WorkPlanToWidget, recursion, plan::WorkPlan, context)
     content = Cell(@computation _get_work_plan_content(plan))
     set_cell_computation!(getfield(root.children, :elements), () -> begin
         parts = _build_work_plan_parts(plan, content[])
-        run_without_cell_tracking(() -> foreach(place -> _follow_layout_part!(root, parts[place], place),
-                                                eachindex(parts)))
+        foreach(place -> _follow_layout_part!(root, parts[place], place), eachindex(parts))
         Cell[Cell(part) for part in parts]
     end)
     iomap
@@ -51,9 +50,14 @@ function _build_work_plan_parts(plan::WorkPlan, content::Symbol)
     content === :text && return Any[make_prose_document(plan.text)]
     content === :uri && return Any[_make_file_link(plan.uri)]
     bar = WidgetProgressBar(() -> _compute_completed_share(plan); width = 0)
-    Any[WidgetLabel(() -> describe_work_plan_progress(plan)),
-        LayoutConstraint(bar; width = Fill),
-        LayoutConstraint(_get_work_plan_step_tree(plan); width = Fill, height = Fill)]
+    bar_part = LayoutConstraint(bar; width = Fill)
+    set_child_path_computations!(bar, bar_part, FieldReferenceStep("child"))
+    # The tree document takes its part of the paths of its constraint and goes no
+    # further: its root is the plan, whose paths are its own.
+    tree = _get_work_plan_step_tree(plan)
+    tree_part = LayoutConstraint(tree; width = Fill, height = Fill)
+    set_child_path_computations!(tree, tree_part, FieldReferenceStep("child"))
+    Any[WidgetLabel(() -> describe_work_plan_progress(plan)), bar_part, tree_part]
 end
 
 # The tree of the steps of a plan, made by the first view of the plan and kept in
@@ -89,18 +93,11 @@ _is_same_step(a::RangeReferenceStep, b::RangeReferenceStep) = a.start == b.start
 _is_same_step(a, b) = a == b
 
 # A part that a layout builds after the print holds its part of the paths of the
-# layout, and so do the documents below it. The tree document takes its part and
-# goes no further: its root is the plan, whose paths are its own.
-function _follow_layout_part!(layout, part, place::Int)
-    steps = (FieldReferenceStep("children"), ElementReferenceStep(place))
-    set_output_path_computations!(part, layout, path -> _find_path_below(path, steps))
-    if part isa LayoutConstraint && part.child isa DocumentTree
-        set_output_path_computations!(part.child, part, path -> _find_path_below(path, (FieldReferenceStep("child"),)))
-    else
-        set_output_tree_path_computations!(part)
-    end
-    part
-end
+# layout; the widgets below it hold theirs from the place where the part makes
+# them. A text of the plan is a prose document, whose nodes keep their own paths as
+# the nodes of a document do.
+_follow_layout_part!(layout, part, place::Int) =
+    set_child_path_computations!(part, layout, FieldReferenceStep("children"), ElementReferenceStep(place))
 
 # A path of the steps of the plan is the same path below the root of the tree
 # document. The plan itself is the whole view, and a part that the view drew is

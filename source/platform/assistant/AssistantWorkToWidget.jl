@@ -48,41 +48,29 @@ function print_document(p::AssistantWorkToWidget, recursion, work::AssistantWork
     set_output_path_computations!(root, work,
                                   path -> map_reference_forward(p, iomap, path);
                                   dormant = false)
-    _follow_page_column!(root)
     set_cell_computation!(getfield(column.children, :elements), () -> begin
         parts = _collect_work_page_parts(work)
         cards = Any[_build_work_page_card(p, work, part, clock) for part in parts]
-        run_without_cell_tracking() do
-            for place in eachindex(parts)
-                _follow_work_page_card!(column, cards[place], parts[place], place)
-            end
+        for place in eachindex(parts)
+            _follow_work_page_card!(column, cards[place], parts[place], place)
         end
         Cell[Cell(card) for card in cards]
     end)
     iomap
 end
 
-# A root that holds a scroll pane over a column, which fill the page; the column
-# and the root.
+# A root that holds a scroll pane over a column, which fill the page; the root and
+# the column. The constraint, the scroll pane and the column each hold their part
+# of the paths of the root, by the steps of `_PAGE_COLUMN_STEPS`.
 function _make_page_column(p)
     column = VerticalLayout(Any[]; gap = p.section_gap, child_width = Fill)
-    scroll = LayoutConstraint(WidgetScrollPane(column; grows = (width = false, height = true)); width = Fill, height = Fill)
-    (VerticalLayout(Any[scroll]; child_width = Fill), column)
-end
-
-# The constraint, the scroll pane and the column each hold their part of the paths
-# of the root.
-function _follow_page_column!(root)
-    constraint = root.children[1]
-    scroll = constraint.child
-    column = scroll.content
-    for (output, input, steps) in ((constraint, root, _PAGE_COLUMN_STEPS[1:2]),
-                                   (scroll, constraint, _PAGE_COLUMN_STEPS[3:3]),
-                                   (column, scroll, _PAGE_COLUMN_STEPS[4:4]))
-        set_output_path_computations!(output, input,
-                                      path -> _find_path_below(path, steps))
-    end
-    root
+    pane = WidgetScrollPane(column; grows = (width = false, height = true))
+    set_child_path_computations!(column, pane, _PAGE_COLUMN_STEPS[4])
+    constraint = LayoutConstraint(pane; width = Fill, height = Fill)
+    set_child_path_computations!(pane, constraint, _PAGE_COLUMN_STEPS[3])
+    root = VerticalLayout(Any[constraint]; child_width = Fill)
+    set_child_path_computations!(constraint, root, _PAGE_COLUMN_STEPS[1:2]...)
+    (root, column)
 end
 
 # The cards of the page, in order: each a kind, and the index of its plan in
@@ -108,8 +96,10 @@ function _build_work_page_card(p, work::AssistantWork, part, clock)
     kind = part.kind
     kind === :plan &&
         return make_embed_card(work.plans[part.index], _get_plan_card_title(work, part))
-    kind === :work && return make_embed_card(work.work_tree, "Work")
-    kind === :processes && return make_embed_card(work.process_tree, "Processes")
+    # The page made the trees, so a tree takes its part of the paths of its card, as
+    # the view of a plan leads the paths of its tree of steps.
+    kind === :work && return _make_tree_card(work.work_tree, "Work")
+    kind === :processes && return _make_tree_card(work.process_tree, "Processes")
     labels = kind === :job ? Any[
                  WidgetLabel(() -> compute_assistant_overview_title(a)),
                  WidgetLabel(() -> "First prompt: " *
@@ -123,8 +113,19 @@ function _build_work_page_card(p, work::AssistantWork, part, clock)
                  Any[WidgetLabel("The agent gives no process.";
                                  text_style = p.muted_color)] :
              Any[_build_notice_lines(p, work)]
-    WidgetCard(; title = _WORK_CARD_TITLES[kind],
-               content = VerticalLayout(labels; child_width = Fill))
+    content = VerticalLayout(labels; child_width = Fill)
+    set_children_path_computations!(labels, content, FieldReferenceStep("children"))
+    card = WidgetCard(; title = _WORK_CARD_TITLES[kind], content)
+    set_child_path_computations!(content, card, FieldReferenceStep("content"))
+    card
+end
+
+# The card of a tree that the page made, whose tree takes its part of the paths of
+# the card.
+function _make_tree_card(tree, title)
+    card = make_embed_card(tree, title)
+    set_child_path_computations!(tree, card, FieldReferenceStep("content"))
+    card
 end
 
 # The title of each card of the page that holds no document.
@@ -194,9 +195,10 @@ function _build_notice_lines(p, work::AssistantWork)
     lines = VerticalLayout(Any[]; child_width = Fill)
     set_cell_computation!(getfield(lines.children, :elements), () -> begin
         notices = reverse(collect(work.assistant.agent_work.notices))
-        isempty(notices) &&
-            return Cell[Cell(WidgetLabel("No notice."; text_style = p.muted_color))]
-        Cell[Cell(WidgetLabel(_format_agent_notice(notice))) for notice in notices]
+        labels = isempty(notices) ? Any[WidgetLabel("No notice."; text_style = p.muted_color)] :
+                 Any[WidgetLabel(_format_agent_notice(notice)) for notice in notices]
+        set_children_path_computations!(labels, lines, FieldReferenceStep("children"))
+        Cell[Cell(label) for label in labels]
     end)
     lines
 end
@@ -211,22 +213,12 @@ end
 
 # ── The paths of the cards ───────────────────────────────────────────────────
 
-# A card holds its part of the paths of the column, and the documents below it.
-# The card of a plan follows the paths of its plan (`make_embed_card`), which
-# holds its own. The page made the trees, so a tree takes its part of the paths
-# of its card, as the view of a plan leads the paths of its tree of steps.
+# A card holds its part of the paths of the column; the widgets below it hold
+# theirs from the place where the card makes them. The card of a plan follows the
+# paths of its plan (`make_embed_card`), which holds its own.
 function _follow_work_page_card!(column, card, part, place::Int)
     part.kind === :plan && return card
-    steps = (FieldReferenceStep("children"), ElementReferenceStep(place))
-    set_output_path_computations!(card, column, path -> _find_path_below(path, steps))
-    if part.kind === :work || part.kind === :processes
-        content = (FieldReferenceStep("content"),)
-        set_output_path_computations!(card.content, card,
-                                      path -> _find_path_below(path, content))
-    else
-        set_output_tree_path_computations!(card)
-    end
-    card
+    set_child_path_computations!(card, column, FieldReferenceStep("children"), ElementReferenceStep(place))
 end
 
 # The path in the tree of `kind` of a path from the page: a part of the work is the

@@ -48,11 +48,17 @@ function test_assistant_work()
                                      EmptyReference())
             @test _work_page_is(ProjecturedPlatform.AssistantModule._map_into_work_tree(:work, step),
                                 FieldReferenceStep("root"), step.head)
+            # Each widget of the page takes its paths where the printer makes it.
+            page = print_document(AssistantWorkToWidget(), nothing, work, nothing).output
+            @test isempty(first.(collect_unwired_output_documents(page)))
         end
 
         @testset "the pointer on a link of the page of the work of an agent draws the line under it" begin
             a, _ = _make_worked_assistant()
             editor, backend = _work_page_editor(Navigator(a.agent_work))
+            # Each widget of the page takes its paths where the printer makes it.
+            page = print_document(AgentWorkToWidget(), nothing, a.agent_work, nothing).output
+            @test isempty(first.(collect_unwired_output_documents(page)))
             drawing() = last(ProjecturedKernelExample.rendered_output(backend))
             # The links of the subagents stand in the last card of the page.
             texts = _work_page_texts(backend)

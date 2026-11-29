@@ -35,16 +35,13 @@ function print_document(p::AgentWorkToWidget, recursion, work::AgentWork, contex
     set_output_path_computations!(root, work,
                                   path -> map_reference_forward(p, iomap, path);
                                   dormant = false)
-    _follow_page_column!(root)
     set_cell_computation!(getfield(column.children, :elements), () -> begin
         parts = _collect_agent_page_parts(work)
         # The links follow the lists of the work, and their words follow each part.
         children = (collect(work.subagents), collect(work.background_tasks))
         cards = Any[_build_agent_page_card(p, work, part, children) for part in parts]
-        run_without_cell_tracking() do
-            for place in eachindex(parts)
-                _follow_agent_page_card!(column, cards[place], parts[place], place)
-            end
+        for place in eachindex(parts)
+            _follow_agent_page_card!(column, cards[place], parts[place], place)
         end
         Cell[Cell(card) for card in cards]
     end)
@@ -68,8 +65,11 @@ function _build_agent_page_card(p, work::AgentWork, part, children)
     lines = part.kind === :header ? _build_agent_header_lines(work) :
             _build_agent_link_lines(p, work, children...)
     title = part.kind === :header ? "Subagent" : "Subagents and background tasks"
-    WidgetCard(; title = title,
-               content = VerticalLayout(lines; child_width = Fill))
+    content = VerticalLayout(lines; child_width = Fill)
+    set_children_path_computations!(lines, content, FieldReferenceStep("children"))
+    card = WidgetCard(; title, content)
+    set_child_path_computations!(content, card, FieldReferenceStep("content"))
+    card
 end
 
 function _build_agent_header_lines(work::AgentWork)
@@ -105,7 +105,9 @@ function _build_agent_summary_lines(work::AgentWork)
         summary = strip(work.summary)
         isempty(summary) && return Cell[]
         texts = ["Summary:"; split(summary, r"\R")]
-        Cell[Cell(WidgetLabel(String(rstrip(text)))) for text in texts]
+        labels = Any[WidgetLabel(String(rstrip(text))) for text in texts]
+        set_children_path_computations!(labels, lines, FieldReferenceStep("children"))
+        Cell[Cell(label) for label in labels]
     end)
     lines
 end
@@ -190,14 +192,12 @@ _holds_agent_work(parent::AgentWork, work::AgentWork) =
 
 # ── The paths of the cards ───────────────────────────────────────────────────
 
-# A card holds its part of the paths of the column, and so do its lines; the card
-# of a plan and the card of the transcript follow their documents.
+# A card holds its part of the paths of the column; its lines hold theirs from the
+# place where the card makes them. The card of a plan and the card of the
+# transcript follow their documents.
 function _follow_agent_page_card!(column, card, part, place::Int)
     part.kind in (:plan, :transcript) && return card
-    steps = (FieldReferenceStep("children"), ElementReferenceStep(place))
-    set_output_path_computations!(card, column, path -> _find_path_below(path, steps))
-    set_output_tree_path_computations!(card)
-    card
+    set_child_path_computations!(card, column, FieldReferenceStep("children"), ElementReferenceStep(place))
 end
 
 # The steps from the work to the document that the card of `part` holds:

@@ -96,6 +96,8 @@ function test_work_plan()
         root = iomap.output
         parts = [child for child in root.children]
         @test length(parts) == 3
+        # Each widget of the plan takes its paths where the printer makes it.
+        @test isempty(collect_unwired_output_documents(root))
         @test parts[1].content == describe_work_plan_progress(plan)
         @test parts[2].child.value ≈ 2 / 7
         tree = parts[3].child
@@ -144,6 +146,12 @@ function test_work_plan()
         @test link isa WidgetButton && link.action.label == "/tmp/plan.md"
         open = read_bound_gesture(link, MouseClick(:left, 0, 0, 1, ModifierKeys(); time = 0.0), nothing)
         @test open isa OpenFileOperation && open.path == "/tmp/plan.md"
+        # The page of a step: each line, and each part of the line of the steps that the
+        # step waits for, takes its paths where the printer makes it.
+        step_page = ProjecturedPlatform.WorkPlanModule.WorkPlanStepToWidget()
+        step_root = print_document(step_page, nothing, plan.steps[3], nothing).output
+        @test length(collect(step_root.children[end].children)) == 2
+        @test isempty(collect_unwired_output_documents(step_root))
         # A plan with no content shows its steps, which say that there are none.
         empty = print_document(projection, nothing, WorkPlan("empty"), nothing).output
         @test collect(empty.children)[1].content == "no steps"
