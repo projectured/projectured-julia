@@ -361,6 +361,15 @@ the session read each diff.
   window after many parts ran in the same worker (101 s on a record of `main`).
   The part alone passes in 190 s, and its record matches the record of `main`. The
   run before the land checks it again.
+- The second land run, on d9987e424 over `main` 59c31c48a, in 1 h 36 min: 797
+  parts, 794 done, 3,566,455 pass, 0 fail, 0 error, 3,820 broken. Three parts did
+  not end: `test_window_frame_guards` and `test_file_workloads` crashed, and
+  `test_application` timed out. The worker of each got a signal 15 from outside the
+  supervisor; the worker of `test_application` then stopped in its exit
+  (`jl_exit_thread0_cb`) until the limit of 600 s. Each of the three opens a window.
+  The land runs of another branch on the same evening (`commands-land`,
+  `commands-land2`) lost the same kind of parts to a signal 15, while jobs of other
+  sessions held up to 33 GB of the 48 GB.
 
 ## Risks
 
