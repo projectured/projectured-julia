@@ -262,11 +262,16 @@ end
 _is_fence_length_part(part) =
     part isa Union{AbstractString, MarkdownCodeBlock, MarkdownFencedDocument}
 
-# The opening and the closing fence of a block whose body is `body`, of the
-# character `tick`; no closing line for an empty `tick`.
+# The opening fence of a block whose body is `body`, of the character `tick`.
 _make_fence(tick::String, body) = tick^_compute_fence_length(body)
-_make_closing_fence(tick::String, body) =
-    isempty(tick) ? "" : "\n" * _make_fence(tick, body)
+
+# The closing fence of a block whose body `get_body` gives: the lines of a break and
+# the fence, as a block whose text is computed, because the length of the fence
+# follows the body and a run holds no break. An empty `tick` gives an empty run,
+# as a block that shows no fence has no closing line.
+_make_closing_fence(tick::String, style::StyleText, get_body) =
+    isempty(tick) ? TextString("", style) :
+                    make_text_block(() -> "\n" * _make_fence(tick, get_body()), style)
 
 _get_fence_body(block::MarkdownCodeBlock) = block.code
 _get_fence_body(block::MarkdownFencedDocument) = block.document
@@ -299,8 +304,7 @@ end
                                            placeholder = "code", empty_thunk = () -> isempty(doc.code)));
                      open=TextString("\n", prj.fence_style)) ];
         open=TextString(() -> _make_fence(prj.fence_tick, doc.code), prj.fence_style),
-        close=TextString(() -> _make_closing_fence(prj.fence_tick, doc.code),
-                         prj.fence_style))
+        close=_make_closing_fence(prj.fence_tick, prj.fence_style, () -> doc.code))
 
 # ── MarkdownFencedDocumentToSyntaxNode (fenced; shared) ───────────────────────
 # The fence, its language, and the document between: the document prints through
@@ -322,8 +326,7 @@ end
           project(:document) ];
         open=TextString(() -> _make_fence(prj.fence_tick, doc.document), prj.fence_style),
         sep=TextString("\n", prj.fence_style),
-        close=TextString(() -> _make_closing_fence(prj.fence_tick, doc.document),
-                         prj.fence_style))
+        close=_make_closing_fence(prj.fence_tick, prj.fence_style, () -> doc.document))
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Rendered view (style = :rendered) — cascading inline styles via ambient context
