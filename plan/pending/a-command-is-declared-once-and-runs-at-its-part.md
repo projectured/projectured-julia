@@ -1,0 +1,285 @@
+# A command is declared once and runs at its part
+
+Status: PROPOSED, waits for the approval of the owner.
+
+Theme T4 of the review of the architecture
+([architecture-review/README.md](architecture-review/README.md)), plan 1 of 3. Findings II-1 and
+DD-6, and the part of II-2 and WS-2 that the menus need, in
+[input-interaction.md](architecture-review/input-interaction.md),
+[widget-set.md](architecture-review/widget-set.md) and
+[diagram-data-domains.md](architecture-review/diagram-data-domains.md).
+
+## 1. The goal
+
+A person asks for a command: by a key, by a menu, by a button, by the command palette, or through
+the assistant. The command is declared once, with its text and its keys, and the part that the
+person means does it. A menu names its command by a durable identity, never by a text, and an
+item that the part can not do now is grey.
+
+## 2. The decisions of the owner, 2026-11-29
+
+The design came from questions, one at a time, on the example of §3.
+
+1. Each command gets the part that it acts on, so that the key, the menu and the assistant run the
+   same command ("yes").
+2. `collect_part_commands` goes. A document gives commands to its parts only through its table.
+   This reverses the decision of 2026-10-21 ("agreed").
+3. Each command of the menu bar and the toolbar of the window becomes a command with an
+   operation, in place of a callback that takes the editor ("yes").
+4. A menu item can give its own short label. With no label, it shows the text of the command
+   ("yes"). The owner then rejected the lookup of a command by its text: "finding an operation by
+   its text is weird, it could be renamed only at one place. The menu should be built by identity
+   that is unique and durable."
+5. The route of an `Intent` carries the request to the part: "the route generally overrides where
+   an intent goes down for read". A part that the route passes reads the rest of the route as its
+   place. The "no" of the owner to an earlier proposal was about the lookup by text only.
+6. The route carries the identity of the command, not its key ("the identity").
+7. The identity is a type: "Is this new type the command type like ClosePaneTabCommand?" A key
+   belongs to a command, and a command belongs to a kind of part: "Of course a key can mean
+   different commands in different parts, a key just belongs to a command. The user would see all
+   the commands as they belong to parts with their bindings and could override the bindings."
+8. The line between a command and a gesture binding: a command is what a person can ask for
+   without the gesture. A binding that needs data from the hand, such as a typed character, a
+   point or a drag, stays a gesture binding with its own operation ("yes, that's the line"). "It's
+   not necessary to force Command where it doesn't fit."
+9. The form of the tables: the `@gestures` table of today, with the command between the gesture
+   and the text ("yes, looks good otherwise"). The owner asked for macros that remove the
+   boilerplate when commands are methods.
+10. The key settings of a person are a separate plan: "we can defer that but being prepared to
+    some degree is good".
+11. The File menu opens as a menu of the selected part of its window, through the context menu
+    window, as a context menu is a menu of the part under the pointer ("A, the selected part").
+12. A menu makes one walk when it opens. Each item keeps the operation and the keys of its
+    command, and an item with no operation is grey ("A, one walk when it opens").
+13. One command can belong to several kinds of part, with one method for each kind ("yes, A, one
+    command with a method per part"). The nearest part on the path answers.
+14. The split: plan 1 is this plan. Plan 2 takes the keys that 48 readers give a meaning in code,
+    one slice at a time. A later plan takes the key settings of a person ("write plan 1").
+
+## 3. Today
+
+The example, on main `1bb9fa0ab`. A window shows a pane tree with two groups. Group 1 holds the
+tabs `people.json` and `notes.md`, and the caret is in `people.json`. The command "close a tab" has
+four ways in, each with its own code:
+
+1. **Ctrl+W.** The row `KeyDown(:w; ctrl) => "Close the focused tab" => _close_tab(doc)` of the
+   pane tree answers. Its helper reads the focus, which the tree finds from its selection
+   (`get_pane_focus`, [PaneSurgery.jl:174](../../source/platform/pane/PaneSurgery.jl#L174)). Then
+   the shell replaces that answer with `InvokeActionOperation` of its own "Close tab"
+   ([WidgetToGraphics.jl:4711](../../source/platform/widget/WidgetToGraphics.jl#L4711)), whose
+   callback `_close_tab!(editor)` finds the tree again and makes the same operation.
+2. **File → Close tab.** The submenu opens with `OpenPopupOperation`, as a window of its own that
+   keeps no owner. Its item runs the same callback. The menu is made once, so the item is never
+   grey.
+3. **A right click on `notes.md`, then Close.** A right click does not move the selection, so the
+   row would close `people.json`. The tab menu makes its own operation for tab 2, and it finds the
+   key Ctrl+W by the text "Close the focused tab" (`find_bound_keys`,
+   [PaneTabMenu.jl:84](../../source/platform/pane/PaneTabMenu.jl#L84)).
+4. **The assistant closes `notes.md`.** `describe_commands(notes)` lists no command for it, so the
+   assistant uses its own verb `close_pane!`.
+
+The rest of the inventory (Sonnet, checked by samples):
+
+- **The copies of commands.** The tab menu repeats 6 rows of the pane tree, and the row menu of the
+  Explorer repeats 5 rows of the Explorer (`_collect_row_commands`,
+  [ExplorerRowMenu.jl:40](../../source/platform/explorer/ExplorerRowMenu.jl#L40)). The menu and
+  the buttons of a chart repeat its zoom keys, which are code in a reader (`_key_intent`,
+  [ChartPlotToGraphics.jl:2853](../../source/domain/chart/ChartPlotToGraphics.jl#L2853)).
+  `find_bound_keys` looks up a row by its text at 9 places: the Explorer, the navigator, the pane
+  tab menu, the filter row of a data frame and the pivot table.
+- **The commands of the window.** `make_window_command` makes 15 items and
+  `make_window_tool_command` about 14 buttons, each with a callback that takes the editor
+  ([WindowChrome.jl](../../source/platform/shell/WindowChrome.jl)). Five of them repeat a row:
+  Ctrl+T, Ctrl+W, the two splits and Ctrl+,. Ctrl+O, Ctrl+P and Ctrl+Q have no row.
+- **The commands of the assistant.** `_collect_part_commands`
+  ([PartCommands.jl](../../source/platform/gesturehelp/PartCommands.jl)) walks the documents from
+  the root to the part, reads the table of the part and `collect_part_commands` of each document
+  above it, and finds a command by its text. It runs a row as `binding.operation(document, nothing,
+  nothing)`, so a row acts at the stored selection of that document, not at the part that the
+  assistant names.
+- **The route.** A gesture can carry a route to one part. The containers pass it down by the
+  route, and where the route ends inside a document, the documents that the walk passed read the
+  gesture with their own tables, the deepest first (`read_routed_child` and `_read_outward`,
+  [ProjectionDefaults.jl:313](../../source/kernel/projection/ProjectionDefaults.jl#L313)). No
+  table gets the rest of the route. The reader of the pane tree
+  ([PaneToWidget.jl:796](../../source/platform/pane/PaneToWidget.jl#L796)) passes no route on to
+  a tab.
+- **The context menu window** keeps `source`, the path to the part that its menu belongs to, and
+  sends the edit of an item down that path (`_lift_menu_part_edit`,
+  [ContextMenuWindow.jl:206](../../source/platform/widget/ContextMenuWindow.jl#L206)).
+- **The tables.** 57 `@gestures` tables hold 275 rows. 173 rows read the selection, in 31 tables.
+
+## 4. The design
+
+Each item is a proposed decision. The approval of the plan approves them.
+
+- **D1. The command in the binding layer of the kernel.** `abstract type Command end`. A command
+  is a value, and its type is its identity. Its functions:
+  - `describe_command(command) -> String`: the text for a person.
+  - `get_command_domain(command) -> String`: the heading of a listing.
+  - `make_command_operation(command, document, place) -> Operation | Nothing`: what a kind of
+    document does for the command at `place`, a reference from the document. The default answers
+    `nothing`, so a document with no method declines.
+  - `make_command_operation(command, projection, iomap, place)`: the same for a stage.
+  - `@command ZoomInCommand "Zoom in"` declares a command that several kinds of part share, and
+    `@command MoveFocusToGroupCommand(direction::Symbol) "…"` one with fields.
+  - A command type is `<Verb><Noun>Command`. `naming-rules.md` gets this family.
+- **D2. A command binding.** `GestureBinding` gets a field `command`. For a gesture binding with its
+  own operation, the field is `nothing`. A command binding makes the command from the gesture,
+  which fills its fields from the variables of the pattern, and fires `make_command_operation`
+  with the place. The operation closure of a gesture binding keeps its three arguments, so the 51
+  bindings that are built by hand outside `@gestures` do not change in this plan.
+- **D3. The tables** (decisions 9 and 13):
+
+  ```julia
+  @gestures PaneTree begin
+      KeyDown(:w; ctrl) => ClosePaneTabCommand => "Close the tab" =>
+          make_pane_close_tab_operation(doc, place)
+      (KeyDown(:y; ctrl), KeyDown(:z; ctrl, shift)) => RedoChangeCommand => "Redo …" => …   # two keys
+      nothing => ClosePaneOtherTabsCommand => "Close the other tabs" => …                    # no key
+      when(KeyDown(k; ctrl, alt), k in (:left, :right, :up, :down)) =>
+          MoveFocusToGroupCommand(direction::Symbol = k) => "Move the focus to the group in that direction" =>
+          make_pane_move_focus_operation(doc, place, command.direction)
+      KeyDown(:equals; ctrl) => ZoomInCommand => …          # a shared command: no text here
+      MouseClick(:left, x, y) => "Put the caret here" => …  # no command: a gesture binding
+  end
+  ```
+
+  - An entry with a text declares its command: the macro writes the type, `describe_command`,
+    `get_command_domain`, which is the name of the type of the table, the method of
+    `make_command_operation` and the binding.
+  - An entry with no text names a command that `@command` declared: the macro writes the method
+    and the binding.
+  - The body sees `doc`, `place` and `command`. For a projection type, the body sees `p` and
+    `iomap` too, and the macro writes the method of a stage and `get_projection_gesture_bindings`.
+  - `override(...)` stays on the binding, because it says which level takes a key. A command that
+    a route carries meets no inner answer.
+  - A `when(...)` of a whole block becomes a condition of each command of the block, read with the
+    place.
+- **D4. The place** (decision 5):
+  - A key goes along the selection, so its place is the selection of the document whose table
+    answers, as `read_bound_gesture` reads it today.
+  - A gesture with a route: `_read_outward` gives each document that the walk passed the steps
+    below it as its place. This is the one change of the walk.
+  - A command is a payload of the readers beside `Event`, `Gesture` and `CollectIntents`
+    ([ProjectionDefaults.jl:238](../../source/kernel/projection/ProjectionDefaults.jl#L238)).
+    `read_gesture(document, command)` calls `make_command_operation`, so the method table is the
+    table of a command. The nearest part on the path that has a method answers.
+  - `read_rooted_command(editor, place, command) -> Operation | Nothing` routes a command from the
+    root of the editor, as `read_rooted_operation` routes an operation. With `place = nothing`, the
+    command goes along the selection.
+- **D5. The listing.** `Intent` and `GestureRow` carry the command. `CollectIntents` lists each
+  command once, with all its keys. F1 and the command palette work as today, and the palette runs
+  the operation of the entry that the person chooses. `collect_command_keys(type, command)` gives
+  the patterns that start a command in a kind of part. A button that shows its key uses it.
+- **D6. The menus** (decisions 11 and 12):
+  - `WidgetMenuItem(label; command)` gets the field `command`. With no label, the item shows
+    `describe_command(command)`.
+  - When the context menu window opens a menu that holds items with commands, it sends
+    `CollectIntents` down `source` once. Each item takes the entry of its command by identity,
+    the nearest first: the operation, rooted at the state, and the keys. An item with no entry is
+    grey. The choice of an item answers the kept operation.
+  - A menu of the menu bar opens its submenu through the context menu window, at the place under
+    its item, with the selection of the window as `source`.
+  - The tab menu has the tab under the pointer as its `source`, and the row menu of the Explorer
+    has the row.
+- **D7. The buttons.**
+  - A button of the window toolbar holds a command. A press answers `RunCommandOperation(command)`.
+    Its evaluation routes the command at the selection with `read_rooted_command` and posts the
+    answer.
+  - A button that a part draws over itself, such as the zoom buttons of a chart, calls the method
+    of its part and shows the keys from `collect_command_keys`.
+- **D8. The commands of the window and their parts:**
+
+  | Command | Kind of part | Operation |
+  | --- | --- | --- |
+  | open a tab, close the tab, the splits, the other commands of the tab menu | `PaneTree` | the pane surgery of today, at the place |
+  | open a file (Ctrl+O), go to a file (Ctrl+P) | `PaneTree` | `OpenFileDialogOperation()`, `OpenFileSearchOperation()`. The evaluation does what the callback does now, such as the read of the folders of the Explorer |
+  | reach a tool (the toolbar, Documents, Projections, About) | `PaneTree` | `ReachPaneToolCommand(type, make)`: the focus of the tab that holds a `type`, else `OpenPaneToolOperation(make)`, whose evaluation calls `make(editor)` |
+  | quit (Ctrl+Q) | `ScreenDocument` | `QuitEditorOperation()` |
+  | show the appearance (Ctrl+,) | `AppearanceDocument` | an operation whose evaluation shows the document. Today the row holds a callback |
+  | open the gesture help, open the command palette | the two decorators | read in their own readers, as F1 and Ctrl+Shift+P are |
+
+- **D9. The assistant** (decision 2). `describe_commands(part)` sends `CollectIntents` with a route
+  to the part, and lists each command with the name of its type and its keys.
+  `run_command!(part, command)` routes the command to the part with `read_rooted_command`. The
+  assistant removes the moves of the selection from the answer, so a command acts the same for a
+  person and for the assistant, and the selection of the person stays.
+- **D10. What goes:** `collect_part_commands` (the generic and the method of the Explorer),
+  `_collect_row_commands`, `_collect_part_commands`, `find_bound_keys`, the shortcut rule of the
+  shell, the callbacks of `make_window_command` and `make_window_tool_command`, and the copies of
+  the commands in the tab menu, the row menu of the Explorer and the menu and the buttons of the
+  charts.
+- **D11. Prepared for the key settings of a person** (decision 10). A key binding is data apart
+  from the method of its command. It names the command by its type, which a file of settings can
+  name too. A key finds its commands through `collect_document_gesture_bindings`, the one place
+  where the later plan puts the keys of the person.
+
+The plan removes exports (`collect_part_commands`, `find_bound_keys`) and changes the argument of
+`run_command!` from a text to a command. So the next release takes a minor step.
+
+## 5. The steps
+
+Each step is one commit on the branch, in a worktree of `workspace/bin/julia-worktree`. The test of
+each step is the narrowest suite that it reaches, by a request to the test session of the
+worktree.
+
+- [ ] **Step 1. The command in the kernel** (D1 to D5). The types and the functions of D1, the
+  command binding, the entries of `@gestures` with a command, `@command`, the place in
+  `_read_outward`, a command as a payload of the default reader, the listing, `collect_command_keys`
+  and `read_rooted_command`. Test: `test_gesture_binding`, `test_projection_defaults`, and a new
+  `CommandTest.jl` in `test/kernel/binding/` for a shared command, a command with a field, two
+  keys, a route that gives the place, and a block `when`.
+- [ ] **Step 2. The pane tree and its tab menu** (D6). The table of the pane tree with commands,
+  each helper with the place in place of the focus, the reader of the pane tree that passes a route
+  to the tab, `WidgetMenuItem(; command)`, the one walk of the context menu window, and the tab
+  menu with commands, also for "Move to new window", "Close others" and "Close to the right". A new
+  test of the example: Ctrl+W closes `people.json`, and Close in the menu of `notes.md` closes
+  `notes.md` while the selection stays. Test: `test_pane_gestures`, `test_context_menu_window`,
+  `test_widget_context_menu`, `test_pane_reader`.
+- [ ] **Step 3. The menu bar and the window toolbar** (D6, D7, D8). The menus of the bar through the
+  context menu window with the selection as `source`, the commands of D8, `RunCommandOperation`,
+  and the items and the buttons that hold commands. The shortcut rule of the shell goes. A test:
+  File → Close tab closes the focused tab, the item is grey in a group with no tab, and Ctrl+O and
+  Ctrl+Q reach their commands. Test: `test_window_shell`, `test_tab_window`, the application test.
+- [ ] **Step 4. The Explorer and the assistant** (D9, D10). The table of the Explorer with commands,
+  also for the four commands of the row menu that have no row today, the row menu with commands,
+  and `describe_commands` and `run_command!` with commands. `collect_part_commands`,
+  `_collect_row_commands` and `_collect_part_commands` go. A test: the assistant closes `notes.md`
+  with `run_command!(notes, ClosePaneTabCommand())` and the selection stays. Test:
+  `test_explorer`, `test_assistant_verbs`.
+- [ ] **Step 5. The charts and the appearance** (D3, D7). `ZoomInCommand` and `ZoomOutCommand` are
+  shared by the appearance, the chart and the sequence chart. `ShowAllDataCommand` is shared by
+  the two charts, and the appearance keeps "Reset the zoom" on the same key. The keys of
+  `_key_intent` become entries of the tables of `ChartPlot` and `SequenceChartPlot`, and the menus
+  and the buttons of the charts name the commands. Test: `test_chart_projection`,
+  `test_sequencechart_projection`, `test_appearance_wrapper`.
+- [ ] **Step 6. The undo and the other lookups by text** (D3, D7). The table of
+  `UndoBufferToAnyProjection` with `UndoChangeCommand` and `RedoChangeCommand`. The navigator, the
+  filter row of a data frame and the pivot table get commands for the rows that `find_bound_keys`
+  looked up, and their buttons show the keys from `collect_command_keys`. `find_bound_keys` goes.
+  Test: `test_undo_round_trip`, the navigator part, `test_dataframes` (the filter row), the pivot
+  part, `test_tooltip_note`.
+- [ ] **Step 7. The guides and the land.** `gesture.md` of the kernel, `context-menu.md`,
+  `widget.md`, `gesturehelp.md`, `explorer.md`, the pane and shell guides, the gestures guide and
+  the keyboard guide, and `naming-rules.md`. Then the run of all the parts before the land, the
+  fast parts of the repositories that develop this one, the land with the approval of the owner,
+  and the record of the compile lists.
+
+## 6. Not in this plan
+
+- **Plan 2:** the keys that 48 readers give a meaning in code, one slice at a time: the widget
+  controls, the wrappers, the text, math, the transform pane, and the rest of the inventory. Plan 2
+  also removes the field `name` of `GestureBinding` and `fire_named_gesture_binding` when each row
+  that can run by itself is a command. Until then the rows of the other tables keep their name, so
+  the palette still runs them.
+- **The 51 bindings that are built by hand** outside `@gestures`, except the undo: plan 2.
+- **The key settings of a person:** a later plan (decision 10, D11).
+- **The verbs of a program for the panes** (`close_pane!`, `open_pane!` and the others) stay. They
+  are the interface of a program, and the commands do not replace them.
+- **A tab as the owner of its own commands.** The owner said: "let's not move the operation yet to
+  the pane from the tree". The commands of a tab stay on the pane tree, with the tab as the place.
+
+## 7. What the work found
+
+(Empty until the work starts.)

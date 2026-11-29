@@ -444,6 +444,11 @@ This order is a recommendation. No part of it is decided.
 - **T3:** done, `plan/done/a-container-gives-events-to-its-children-by-one-reader.md`, landed and
   pushed (`c093e4848`, 2026-11-28). The table and the tree keep their grid protocol, which a later
   plan can join. The next theme in the order is T4.
+- **T4:** designed with the owner on 2026-11-29 by questions, and split into three plans. Plan 1,
+  `plan/pending/a-command-is-declared-once-and-runs-at-its-part.md`, is PROPOSED: a command is a
+  type that a kind of part does, a key belongs to a command, and a menu, a button and the
+  assistant route the command to its part. Plan 2 takes the keys that 48 readers give a meaning in
+  code. A later plan takes the key settings of a person.
 
 **The decisions of the owner, 2026-11-27.** The order of the work is T7, T3, T4, T5, then the
 small points.
