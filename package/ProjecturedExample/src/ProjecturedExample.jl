@@ -22,6 +22,7 @@ using ProjecturedDatabaseExample
 using ProjecturedGraphExample
 using ProjecturedChartExample
 using ProjecturedSequenceChartExample
+using ProjecturedMermaidExample
 using ProjecturedDBCatalogExample
 using ProjecturedFormulaExample
 using ProjecturedFSMExample
@@ -40,7 +41,7 @@ import ProjecturedPlatformExample: print_example, write_example_pdf
 for _src in (ProjecturedKernelExample, ProjecturedPlatformExample,
              ProjecturedJSONExample, ProjecturedYAMLExample, ProjecturedXMLExample, ProjecturedMarkdownExample, ProjecturedRSTExample, ProjecturedBookExample,
              ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedSQLExample, ProjecturedDatabaseExample, ProjecturedPlatformExample, ProjecturedGraphExample, ProjecturedChartExample,
-             ProjecturedSequenceChartExample, ProjecturedDBCatalogExample, ProjecturedFormulaExample, ProjecturedFSMExample, ProjecturedProcessExample, ProjecturedGitExample, ProjecturedPivotExample, ProjecturedConversationExample, ProjecturedWorkflowExample, ProjecturedResearchExample)
+             ProjecturedSequenceChartExample, ProjecturedMermaidExample, ProjecturedDBCatalogExample, ProjecturedFormulaExample, ProjecturedFSMExample, ProjecturedProcessExample, ProjecturedGitExample, ProjecturedPivotExample, ProjecturedConversationExample, ProjecturedWorkflowExample, ProjecturedResearchExample)
     _srcname = nameof(_src)
     for _n in names(_src)
         _n === _srcname && continue

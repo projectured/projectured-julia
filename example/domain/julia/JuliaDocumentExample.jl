@@ -51,6 +51,7 @@ make_julia_function_declaration_document_example() = JuliaFunctionDeclaration(Ju
 make_julia_interpolation_document_example() = JuliaInterpolation(JuliaIdentifier("x"))
 make_julia_let_document_example()        = JuliaLet([JuliaAssignment(JuliaIdentifier("x"), JuliaInteger(1))], JuliaBlock([JuliaIdentifier("x")]))
 make_julia_macro_call_document_example() = JuliaMacroCall("@show", [JuliaIdentifier("x")])
+make_julia_macro_literal_document_example() = JuliaMacroLiteral("r", "a+", "\"")
 make_julia_module_def_document_example() = JuliaModuleDefinition("M", JuliaBlock([JuliaInteger(1)]))
 make_julia_named_tuple_document_example() = JuliaNamedTuple([JuliaAssignment(JuliaIdentifier("a"), JuliaInteger(1))])
 make_julia_splat_document_example()      = JuliaSplat(JuliaIdentifier("xs"))

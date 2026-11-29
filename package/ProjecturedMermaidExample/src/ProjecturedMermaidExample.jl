@@ -48,6 +48,12 @@ include("../../../example/domain/mermaid/MermaidProjectionExample.jl")
 
 export make_mermaid_sequence_diagram_document_example, make_mermaid_flowchart_document_example,
        make_mermaid_state_diagram_document_example, make_mermaid_pie_chart_document_example
+export make_mermaid_participant_document_example, make_mermaid_message_document_example,
+       make_mermaid_note_document_example, make_mermaid_frame_document_example,
+       make_mermaid_node_document_example, make_mermaid_link_document_example,
+       make_mermaid_link_chain_document_example, make_mermaid_subgraph_document_example,
+       make_mermaid_state_document_example, make_mermaid_transition_document_example,
+       make_mermaid_state_note_document_example, make_mermaid_pie_slice_document_example
 export make_mermaid_projection_example
 
 end # module ProjecturedMermaidExample
