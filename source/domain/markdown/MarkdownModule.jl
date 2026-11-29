@@ -22,7 +22,7 @@ import ..SerializationModule: get_document_section, make_reference_leaf, find_re
                               get_file_format_extensions, get_file_format_languages,
                               get_file_format_domain, parse_document_string,
                               is_written_inline, make_inline_leaf
-import ..NaturalModule: make_syntax_projection, find_natural_file_format
+import ..NaturalModule: make_syntax_projection, find_natural_file_format, get_natural_entries
 import ..DisplayModule: make_workload_file
 import ..DocumentModule: get_view_state_fields
 import ..DomainModule: acquire_document!, release_document!

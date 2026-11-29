@@ -112,15 +112,17 @@ function _count_supertypes(type::Type)
 end
 
 """
-    get_natural_entries(; appearance) -> Vector{Pair{Type,Any}}
+    get_natural_entries(; appearance, excluded = Union{}) -> Vector{Pair{Type,Any}}
 
 A row for each type that has a method of [`make_syntax_projection`](@ref), built
 now with the `Appearance` of the editor, as the type-keyed pairs a dispatching
-projection is spliced from. A type comes before each of its supertypes.
+projection is spliced from. A type comes before each of its supertypes. A type
+below `excluded` gets no row, so the notation of a domain that holds the rows of
+the other domains leaves out its own.
 """
-get_natural_entries(; appearance::Appearance) =
+get_natural_entries(; appearance::Appearance, excluded::Type = Union{}) =
     Pair{Type,Any}[type => Base.invokelatest(make_syntax_projection, type; appearance)
-                   for type in _collect_syntax_projection_types()]
+                   for type in _collect_syntax_projection_types() if !(type <: excluded)]
 
 """
     has_natural_parser(format::Symbol) -> Bool
@@ -285,25 +287,6 @@ function _make_natural_chain(stage, rung::Symbol, target::Symbol, measure, appea
                        (RecursiveProjection(step) for step in steps)...)
 end
 
-# The first stage of a chain from the syntax rung. `stage`, the notation of
-# `domain`, prints the nodes of its domain; the notation of each other type that
-# has one prints the nodes of that type, so a document of another domain inside the
-# document, such as a block of a Markdown page, prints in its own notation; and
-# `stage` prints every other node, as it does alone.
-_make_natural_syntax_stage(domain::Type, stage, appearance::Appearance) =
-    TypeDispatchingProjection(Pair{Type,Any}[domain => stage;
-                                             get_natural_entries(; appearance);
-                                             Any => stage])
-
-# The type whose method of `make_syntax_projection` gives the notation of `type`:
-# the first type with a notation that holds it, as each comes before its supertypes.
-function _find_syntax_projection_type(type::Type)
-    for candidate in _collect_syntax_projection_types()
-        type <: candidate && return candidate
-    end
-    type
-end
-
 """
     make_natural_projection(document, target::Symbol; measure = nothing,
                             appearance = Appearance()) -> Projection | Nothing
@@ -313,8 +296,7 @@ The projection that takes `document` up to `target` — `:syntax`, `:text`,
 
 A `TextDocument` starts at the text rung. Any other document starts at the
 syntax rung, with the projection of its type
-([`make_syntax_projection`](@ref)), and a type with none has no path. A document
-of another domain inside it prints with the projection of its own type. The fixed
+([`make_syntax_projection`](@ref)), and a type with none has no path. The fixed
 steps above the rung follow it. A `:graphics` target needs `measure`. Each stage
 takes its scaled theme from `appearance`; the default is a new `Appearance`,
 which no tab edits.
@@ -325,10 +307,7 @@ function make_natural_projection(document, target::Symbol; measure = nothing,
         return _make_natural_chain(IdentityProjection(), :text, target, measure, appearance)
     type = typeof(document)
     _has_syntax_projection(type) || return nothing
-    stage = _make_natural_syntax_stage(_find_syntax_projection_type(type),
-                                       make_syntax_projection(type; appearance),
-                                       appearance)
-    _make_natural_chain(stage, :syntax, target, measure, appearance)
+    _make_natural_chain(make_syntax_projection(type; appearance), :syntax, target, measure, appearance)
 end
 
 """
@@ -336,18 +315,15 @@ end
 
 The string of `document` in a format whose string is the print of a syntax tree:
 the document in the syntax notation of `format` ([`make_syntax_projection`](@ref)),
-then as text, then as a string. A document of another domain inside it prints in
-the notation of its own type. A format whose string is something else declares a
-method of its own.
+then as text, then as a string. A format whose string is something else declares
+a method of its own.
 """
 function make_document_string(format::FileFormat, document)
     _has_syntax_projection(format) ||
         error("make_document_string: the documents of $(nameof(typeof(format))) have no syntax notation")
     appearance = Appearance()
-    stage = _make_natural_syntax_stage(get_file_format_domain(format),
-                                       make_syntax_projection(format; appearance),
-                                       appearance)
-    chain = _make_natural_chain(stage, :syntax, :string, nothing, appearance)
+    chain = _make_natural_chain(make_syntax_projection(format; appearance), :syntax, :string,
+                                nothing, appearance)
     chain === nothing && error("make_document_string: no step of the ladder prints a syntax tree as text")
     String(print_document(chain, document).output)
 end

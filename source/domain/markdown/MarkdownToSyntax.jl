@@ -752,6 +752,12 @@ end
 
 # ── What this domain's natural notation is ──────────────────────────────────
 # The source form, which a file, the text export and the tools write. A tab draws
-# the rendered page through the rows of the module.
-make_syntax_projection(::Type{<:MarkdownDocument}; appearance) =
-    MarkdownToSyntax(theme = get_scaled_theme!(appearance, MarkdownTheme))
+# the rendered page through the rows of the module. The body of a fence is a
+# document of another domain, so the notation also holds the notation of each
+# other domain, and the body prints in its own notation.
+function make_syntax_projection(::Type{<:MarkdownDocument}; appearance)
+    markdown = MarkdownToSyntax(theme = get_scaled_theme!(appearance, MarkdownTheme))
+    TypeDispatchingProjection(Pair{Type,Any}[MarkdownDocument => markdown;
+                                             get_natural_entries(; appearance, excluded = MarkdownDocument);
+                                             Any => markdown])
+end

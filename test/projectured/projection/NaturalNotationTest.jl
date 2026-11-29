@@ -51,9 +51,8 @@ function test_natural_notation()
     end
     try
         # The one stage of a chain that stops at the rung of the notation: the
-        # default of the dispatch that puts what a person arranged at a place, whose
-        # first row is the notation of the document.
-        get_stage(chain) = first(only(chain.projections).child.default.dispatch).second
+        # default of the dispatch that puts what a person arranged at a place.
+        get_stage(chain) = only(chain.projections).child.default
         make_stage(document) = get_stage(Base.invokelatest(make_natural_projection, document, :syntax))
 
         @testset "the most specific method gives the notation" begin
