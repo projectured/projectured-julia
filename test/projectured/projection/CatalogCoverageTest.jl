@@ -106,6 +106,10 @@ const _NO_ROUND_TRIP = Set{String}([
     "sql/raw_expression", "sql/raw_condition", "sql/joined_from_item",
     "sql/subquery_from_item", "sql/column_definition", "sql/update_assignment",
     "sql/column_reference", "sql/table_expression",
+    # A Mermaid text starts with the kind of its diagram, so a statement alone is no text.
+    "mermaid/participant", "mermaid/message", "mermaid/note", "mermaid/frame",
+    "mermaid/node", "mermaid/link", "mermaid/link_chain", "mermaid/subgraph",
+    "mermaid/state", "mermaid/transition", "mermaid/state_note", "mermaid/pie_slice",
     # These two are whole statements and still do not re-parse — the SQL parser
     # reads SELECT and rejects INSERT/UPDATE with "not a parseable statement".
     # A parser gap rather than a fragment, and the only entry here that names a
