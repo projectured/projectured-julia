@@ -115,6 +115,13 @@ end
     @test note(:count).hint === nothing
 end
 
+@testset "each widget of the settings holds its part of the paths of its printer" begin
+    settings = make_settings(SettingsTestProbeSettings())
+    group = find_settings_group(settings, SettingsTestProbeSettings)
+    @test isempty(collect_unwired_output_documents(print_document(SettingsGroupToWidget(), nothing, group, nothing).output))
+    @test isempty(collect_unwired_output_documents(print_document(SettingsToWidget(), nothing, settings, nothing).output))
+end
+
 @testset "a Settings holds one group of each type, and two are independent" begin
     settings = Settings()
     group = get_settings_group!(settings, SettingsTestProbeSettings)

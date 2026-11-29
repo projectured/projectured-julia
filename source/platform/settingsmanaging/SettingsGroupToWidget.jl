@@ -79,12 +79,13 @@ function print_document(p::SettingsGroupToWidget, recursion, group::SettingsGrou
     gaps = (column = unwrap_cell(p.column_gap), row = unwrap_cell(p.row_gap))
     summary = WidgetLabel(""; text_style = styles.caption)
     set_cell_computation!(getfield(summary, :content), () -> something(_format_group_summary(group), ""))
-    output = VerticalLayout(Any[summary, _make_group_grid(group, controls, styles, gaps)];
-                            gap = unwrap_cell(p.gap))
+    grid = _make_group_grid(group, controls, styles, gaps)
+    output = VerticalLayout(Any[summary, grid]; gap = unwrap_cell(p.gap))
     # Each kind of path of the group names a part of its widgets: the output holds
-    # its image, and each document below it the part of its parent's path.
+    # its image, and each widget below it the part of the paths of the widget that
+    # holds it, from the place where the printer makes it.
     set_output_path_computations!(output, group, path -> find_introduced_path(p, path))
-    set_output_tree_path_computations!(output)
+    set_children_path_computations!((summary, grid), output, FieldReferenceStep("children"))
     SettingsGroupToWidgetIoMap(p, group, output, controls)
 end
 
@@ -110,12 +111,17 @@ function _make_group_grid(group, controls, styles, gaps)
         push!(row_gaps, nothing)
         text = uppercasefirst(strip_code_marks(description.text))
         if !isempty(text)
-            push!(cells, LayoutConstraint(WidgetLabel(text; text_style = styles.caption); column_span = 3))
+            label = WidgetLabel(text; text_style = styles.caption)
+            constraint = LayoutConstraint(label; column_span = 3)
+            set_child_path_computations!(label, constraint, FieldReferenceStep("child"))
+            push!(cells, constraint)
             push!(row_gaps, _DESCRIPTION_GAP)
         end
     end
-    GridLayout(cells, 3; horizontal_gap = gaps.column, vertical_gap = gaps.row,
-               vertical_align = :center, row_gaps)
+    grid = GridLayout(cells, 3; horizontal_gap = gaps.column, vertical_gap = gaps.row,
+                      vertical_align = :center, row_gaps)
+    set_children_path_computations!(cells, grid, FieldReferenceStep("children"))
+    grid
 end
 
 # The summary of the type of `group`, and under it the note that the group takes

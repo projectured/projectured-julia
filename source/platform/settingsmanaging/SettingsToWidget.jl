@@ -74,20 +74,26 @@ function print_document(p::SettingsToWidget, recursion, settings::Settings, ctx)
         set_cell_computation!(getfield(button, :enabled), () -> !isempty(settings.file))
     end
     buttons = HorizontalLayout(Any[reset, save, load]; gap = unwrap_cell(p.button_gap))
-    output = WidgetScrollPane(VerticalLayout(Any[cards..., buttons]; gap = unwrap_cell(p.section_gap));
-                              grows = (width = false, height = true))
+    set_children_path_computations!((reset, save, load), buttons, FieldReferenceStep("children"))
+    column = VerticalLayout(Any[cards..., buttons]; gap = unwrap_cell(p.section_gap))
+    set_children_path_computations!((cards..., buttons), column, FieldReferenceStep("children"))
+    output = WidgetScrollPane(column; grows = (width = false, height = true))
     # Each kind of path of the settings names a part of the tab: the output holds
-    # its image, and each document below it the part of its parent's path.
+    # its image, and each widget below it the part of the paths of the widget that
+    # holds it, from the place where the printer makes it.
     set_output_path_computations!(output, settings, path -> find_introduced_path(p, path))
-    set_output_tree_path_computations!(output)
+    set_child_path_computations!(column, output, FieldReferenceStep("content"))
     SettingsToWidgetIoMap(p, settings, output, controls)
 end
 
 # A card of one group: its title, the summary of its type and its note, and its
 # rows. The note follows the `is_used` of the group.
 function _make_group_card(group, controls, styles, gaps)
-    card = WidgetCard(; title = get_document_title(group),
-                      content = WidgetComposite(Any[_make_group_grid(group, controls, styles, gaps)]))
+    grid = _make_group_grid(group, controls, styles, gaps)
+    content = WidgetComposite(Any[grid])
+    set_children_path_computations!((grid,), content, FieldReferenceStep("elements"))
+    card = WidgetCard(; title = get_document_title(group), content)
+    set_child_path_computations!(content, card, FieldReferenceStep("content"))
     set_cell_computation!(getfield(card, :description), () -> _format_group_summary(group))
     card
 end
