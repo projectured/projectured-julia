@@ -169,7 +169,8 @@ Each item here was a proposed decision of the assistant. The owner approved them
      `TypeDispatchingProjection` has no fallback. So a page that holds a JSON block does not print.
      The first stage now dispatches the stage of the domain, then the rows of
      `get_natural_entries`, then the stage for any other type. These are the rows that a tab
-     already uses. No reflection row is added, so a type with no row still fails.
+     already uses. No reflection row is added, so a type with no row still fails. (The second
+     run of the land, 2026-11-29, moved these rows into the Markdown notation, for their cost.)
   2. A row of the type table can not print the fence, because its body would dispatch back to
      itself, and the `collection(:elements)` of a template can not wrap one element. A page
      printer written by hand loses what the template reader does: it gives a key to the child that
@@ -544,8 +545,53 @@ not have ProjecturedMermaid in its dependencies"). So:
   `test_window_frame_guards`. The supervisor stops a worker with `SIGKILL`; the guard `earlyoom`
   of the machine sends `SIGTERM` when memory is low, and in the same hours the kernel ended
   processes of another job four times. They run again.
-- A marker of `test_formula_frame_guards` on `main` passed once: an allocation ratio under load.
-  The branch changes no formula. It runs again.
+- A marker of `test_formula_frame_guards` on `main` passed. The second run below found that the
+  branch is the cause.
+
+*Found in the second run (2026-11-29),* of the fixes above and the parts near them, on `main`
+`64d58600d`: the fixes pass, and three faults are new.
+- **The cost of a natural print.** The marker of the formula guard passed again, with the same
+  bytes: a frame of the formula task allocates 1.50 MB at 10 formulas and 4.02 MB at 1000, against
+  0.84 MB and 3.68 MB on `main` from 2026-11-22 to 2026-11-27. So the ratio of 2.67 passes the
+  bound of 3.0 only because each frame grew. The cause is fact 1 of D3: the key of a formula job
+  prints the code with `print_natural_text`, and each call built the notation of every domain,
+  0.68 MB of the 1.06 MB of one print of `A * 2`. Each test `make_natural_projection(x, :string)
+  !== nothing` of the conversation and of the application paid the same. *D3 changed in work
+  (2026-11-29, by the assistant):* only a page holds a fence, so the Markdown notation holds the
+  rows of the other domains (`get_natural_entries(; excluded = MarkdownDocument)`), and the
+  natural chain builds the notation of the domain alone, as on `main`. A print of a page still
+  builds every row. A row that builds its projection at the first node of its type would remove
+  that cost too, but it is a new projection of the algebra, so it is not in this plan.
+- **A state with no statement of its own.** In the click walk of the state diagram, an Alt+click
+  on the name of `Busy` gave the whole transition `Idle --> Busy` and no caret, and an Alt+double
+  click showed its ring on the edge, away from the point. *How D9 holds for such a state
+  (2026-11-29, by the assistant):* the name of the state is the field of the first statement that names it,
+  `source` or `target` of a transition or `state` of a note. A click on the name puts the caret in
+  that field, so the text edit of the field works in the drawing. A click elsewhere on the state
+  still selects the statement.
+- **A chart has no image of the whole.** In the click walk, the sequence diagram and the pie chart
+  have no forward image of the document, so the walk presses nothing. The chart and the sequence
+  chart of `main` map no part forward, only a caret in a text, by design; `pivot/chart_cell` and
+  `statistics/frame_time_series` have the `:no_image` marker for this cause. The two Mermaid
+  atoms get the same marker, which needs the word of the owner, because the fault is not of this
+  branch.
+- The Mermaid atoms added about 670 s to the click part of the other domains, 1551 s of its
+  limit of 1800 s, so they get a click part of their own.
+- One more worker ended by `SIGTERM`, in `test_text_runs_hold_no_break`, while its job used
+  9.4 GB of 17 GB. The system journal is not readable here, so the sender is not known.
+
+*Found in the run of these fixes (2026-11-29):* the formula guard, the window guards and the
+catalog pass, and three faults are new.
+- The caret on the name of `Busy` is right now, but an Alt+double click on it, which selects the
+  field `target`, shows no band. A document holds its part of the selection, and a printer reads
+  it there, but the `MermaidState` that the stage makes is in no document. So the stage wires its
+  selection and its part under the pointer from the field of its statement
+  (`set_output_path_computations!`), as a printer does for a part that it builds.
+- The layering guard asks for `using`, not `import`, for a name that a file does not extend:
+  `get_natural_entries` comes to the Markdown module through `PlatformModule`.
+- A Mermaid statement alone does not read back, because a Mermaid text starts with the kind of its
+  diagram. The twelve statement atoms join the fragments of `_NO_ROUND_TRIP`, as an entry of a
+  JSON object and an attribute of XML do.
 
 **Not in this plan:** a view of the text of a diagram on the rendered page, an edit in a drawing,
 the structural edits of the new documents (an insert, a delete or a move), the Mermaid statements and kinds that no measured fence uses, and the layered layout for the state
