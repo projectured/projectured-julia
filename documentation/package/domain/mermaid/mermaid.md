@@ -79,7 +79,7 @@ Each IO map keeps the path of the statement of each part. A click on an arrow, a
 
 ## Design decisions
 
-- **The reader reads only the measured statements.** A statement that the reader can not represent must not become a tree that saves a different text. So a fence of such a statement stays text. See [plan/pending/a-fence-holds-a-document-of-its-language.md](../../../../plan/pending/a-fence-holds-a-document-of-its-language.md).
+- **The reader reads only the measured statements.** A statement that the reader can not represent must not become a tree that saves a different text. So a fence of such a statement stays text. See [plan/done/a-fence-holds-a-document-of-its-language.md](../../../../plan/done/a-fence-holds-a-document-of-its-language.md).
 - **The text form prints the form of most measured fences.** The tree keeps no layout and no quotes. So the print of most fences gives their own text back.
 - **A statement names its participant, node or state by name.** The text names them so, and a rename of one statement does not change the others.
 

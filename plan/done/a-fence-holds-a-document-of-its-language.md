@@ -1,6 +1,7 @@
 # A fence holds a document of its language
 
-> **Kind:** plan · **Status:** approved by the owner on 2026-11-28; in work. Written at `main`
+> **Kind:** plan · **Status:** approved by the owner on 2026-11-28; landed on `main` `b111d032e`
+> on 2026-11-29, with the two markers of the click walk by the word of the owner. Written at `main`
 > `bbe7a71ca`. ·
 > **Stands on:** [markdown.md](../../documentation/package/domain/markdown/markdown.md),
 > [natural.md](../../documentation/package/platform/natural/natural.md),
@@ -617,6 +618,12 @@ catalog pass, and three faults are new.
 - After the land, `tool/record-test-calls.jl --changed` takes the test packages of Graph, Julia,
   Markdown, Mermaid and SequenceChart. The files of `ProjecturedFSMTest` do not change, but 117 of
   its 1081 calls no longer resolve, so that recording names it too.
+
+*The land (2026-11-29):* the owner approved the land with the two markers of the click walk.
+`main` moved from `64d58600d` to `b111d032e`. omnet-julia `6446d00f1` and inet-julia `e343b56`
+add `ProjecturedMermaid` to `environment/all`, each one resolved outside `julia-worktree run`, with
+no path of five `../`. The recorded calls of the six test packages are `2452f52ef`: 59 parts, 0
+fail, 0 error, 10 min on 8 cores.
 
 **Not in this plan:** a view of the text of a diagram on the rendered page, an edit in a drawing,
 the structural edits of the new documents (an insert, a delete or a move), the Mermaid statements and kinds that no measured fence uses, and the layered layout for the state
