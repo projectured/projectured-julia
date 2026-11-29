@@ -151,13 +151,14 @@ function _make_expression_bar(p, view)
     bar
 end
 
-# The glyph that reads the frame of `view` again: a flat toolbar item, whose
-# tooltip names the key of the view that does the same.
+# The glyph that reads the frame of `view` again: a flat toolbar item that does the
+# command of the view, whose tooltip names the key of the command.
 function _make_refresh_glyph(view)
-    refresh = (document, event, _) -> RefreshDataFrameViewOperation(view)
+    command = RefreshDataFrameViewCommand()
+    refresh = (document, event, _) -> make_command_operation(command, view, EmptyReference())
     gestures = GestureBinding[GestureBinding(MouseClickPattern(:left; modifiers = Symbol[]), refresh;
-                                             description = "Read the frame again", domain = "data frame")]
-    tooltip = TooltipNote(; title = "Refresh", keys = find_bound_keys(DataFrameView, "Read the frame again"),
+                                             description = describe_command(command), domain = "data frame")]
+    tooltip = TooltipNote(; title = "Refresh", keys = collect_command_keys(DataFrameView, command),
                           text = "Read the frame again.")
     WidgetToolbarItem("Refresh"; icon = :refresh, gestures, tooltip)
 end

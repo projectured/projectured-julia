@@ -94,14 +94,14 @@ function print_document(p::NavigatorToWidget, recursion, navigator::Navigator, c
                next = _make_action("Next", :chevron_down, () -> find_navigator_sibling(navigator, 1) !== nothing),
                open_tab = _make_action("Open in a tab", :external_link, () -> true),
                fold = Action("…"))
-    # Each button names the key of the navigator that does what it does.
-    note(title, binding, text) = TooltipNote(; title, keys = find_bound_keys(Navigator, binding), text)
+    # Each button names the keys of the command of the navigator that it does.
+    note(title, command, text) = TooltipNote(; title, keys = collect_command_keys(Navigator, command), text)
     # The buttons stand first, so a narrow bar keeps each of them in view. The label
     # of Open in a tab says what it does.
-    buttons = Any[WidgetToolbarItem(actions.back; tooltip = note("Back", "Go back", "Go to the page before.")),
-                  WidgetToolbarItem(actions.forward; tooltip = note("Forward", "Go forward", "Go to the next page.")),
+    buttons = Any[WidgetToolbarItem(actions.back; tooltip = note("Back", GoToPreviousPageCommand(), "Go to the page before.")),
+                  WidgetToolbarItem(actions.forward; tooltip = note("Forward", GoToNextPageCommand(), "Go to the next page.")),
                   WidgetToolbarItem(actions.parent;
-                                    tooltip = note("Parent", "Go to the parent page", "Go to the page that holds this page.")),
+                                    tooltip = note("Parent", GoToParentPageCommand(), "Go to the page that holds this page.")),
                   _make_sibling_button(navigator, actions.previous, -1, note),
                   _make_sibling_button(navigator, actions.next, 1, note),
                   WidgetToolbarItem(actions.open_tab)]
@@ -147,12 +147,12 @@ end
 # The button of Previous (`step = -1`) or Next (`1`), whose tooltip names the item
 # that it opens.
 function _make_sibling_button(navigator::Navigator, action::Action, step::Int, note::Function)
-    binding, title = step > 0 ? ("Go to the next item", "Next") : ("Go to the previous item", "Previous")
+    command, title = step > 0 ? (GoToNextItemCommand(), "Next") : (GoToPreviousItemCommand(), "Previous")
     where = step > 0 ? "after" : "before"
     button = WidgetToolbarItem(action)
     set_cell_computation!(getfield(button, :tooltip), function ()
         label = _find_sibling_label(navigator, step)
-        note(title, binding, label === nothing ? "No item stands $(where) this page in its list." :
+        note(title, command, label === nothing ? "No item stands $(where) this page in its list." :
                                                  "Go to $(label), the item $(where) this page in its list.")
     end)
     button
@@ -201,7 +201,8 @@ function _make_address_part(navigator::Navigator, crumbs, folded::Int, fold, add
     view = draft.view
     if view === :path
         draft.edited || return Any[WidgetToolbarItem(path; tooltip = TooltipNote(; title = "Path",
-                                       keys = find_bound_keys(Navigator, "Edit the address"), text = "Edit the path."))]
+                                       keys = collect_command_keys(Navigator, EditNavigatorAddressCommand()),
+                                       text = "Edit the path."))]
         draft.unreached_step == 0 && return Any[address_output]
         return Any[address_output, _make_unreached_icon(), WidgetLabel("step $(draft.unreached_step) reaches no part")]
     end

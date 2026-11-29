@@ -1,5 +1,5 @@
-# Fragment of `NavigatorModule` — the keys of a navigator. Each key of the table is
-# an `override`: it claims its chord also after the page answered it, as Back in a
+# Fragment of `NavigatorModule` — the commands of a navigator and their keys. Each
+# key of the table is an `override`: it claims its chord also after the page answered it, as Back in a
 # browser works on every page. A table of rows answers Return with any modifier,
 # for one. No other table of the repository binds these seven chords. Alt and an
 # arrow walk the structure of a document, so the navigator takes Ctrl. Ctrl+Page
@@ -26,18 +26,25 @@ const _NAVIGATOR_POINTER_BINDINGS = GestureBinding[
                    description = "Go forward", domain = "navigator")]
 
 @gestures Navigator begin
-    override(KeyDown(:left_bracket; ctrl)) => "Go back" => make_navigator_back_operation(doc)
-    override(KeyDown(:right_bracket; ctrl)) => "Go forward" => make_navigator_forward_operation(doc)
-    override(KeyDown(:up; ctrl)) => "Go to the parent page" => make_navigator_parent_operation(doc)
-    override(KeyDown(:page_down; ctrl, shift)) => "Go to the next item" => make_navigator_sibling_operation(doc, 1)
-    override(KeyDown(:page_up; ctrl, shift)) => "Go to the previous item" => make_navigator_sibling_operation(doc, -1)
-    override(KeyPress('\n'; ctrl)) => "Open as a page" => _open_selected_page(doc)
-    override(KeyDown(:l; ctrl)) => "Edit the address" => make_navigator_address_edit_operation(doc)
+    override(KeyDown(:left_bracket; ctrl)) => GoToPreviousPageCommand => "Go back" =>
+        make_navigator_back_operation(doc)
+    override(KeyDown(:right_bracket; ctrl)) => GoToNextPageCommand => "Go forward" =>
+        make_navigator_forward_operation(doc)
+    override(KeyDown(:up; ctrl)) => GoToParentPageCommand => "Go to the parent page" =>
+        make_navigator_parent_operation(doc)
+    override(KeyDown(:page_down; ctrl, shift)) => GoToNextItemCommand => "Go to the next item" =>
+        make_navigator_sibling_operation(doc, 1)
+    override(KeyDown(:page_up; ctrl, shift)) => GoToPreviousItemCommand => "Go to the previous item" =>
+        make_navigator_sibling_operation(doc, -1)
+    override(KeyPress('\n'; ctrl)) => OpenPartAsPageCommand => "Open as a page" => _open_place_page(doc, place)
+    override(KeyDown(:l; ctrl)) => EditNavigatorAddressCommand => "Edit the address" =>
+        make_navigator_address_edit_operation(doc)
     splice(_NAVIGATOR_POINTER_BINDINGS)
 end
 
-function _open_selected_page(navigator::Navigator)
-    address = find_navigator_selected_address(navigator)
+# The part at `place`, a path from the navigator, as the page of the navigator.
+function _open_place_page(navigator::Navigator, place)
+    address = _find_part_address(navigator, place)
     address === nothing ? nothing : make_navigator_open_operation(navigator, _find_part_page(navigator, address))
 end
 

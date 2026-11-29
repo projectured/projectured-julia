@@ -103,8 +103,8 @@ end
 # ── The keys ─────────────────────────────────────────────────────────────────
 
 # Alt+Left and Alt+Right: the selected item one place earlier or later in its zone.
-function _make_pivot_item_shift(pivot::PivotTable, step::Int)
-    found = _find_pivot_zone_item(pivot.selection)
+function _make_pivot_item_shift(pivot::PivotTable, place, step::Int)
+    found = _find_pivot_zone_item(place)
     found === nothing && return nothing
     field, index = found
     target = index + step
@@ -115,8 +115,8 @@ end
 # Alt+Up and Alt+Down: the selected dimension into the zone above or below, at
 # the same place or at the end. Down from the cell dimensions adds a measure of
 # its column and keeps the dimension.
-function _make_pivot_item_zone_move(pivot::PivotTable, step::Int)
-    found = _find_pivot_zone_item(pivot.selection)
+function _make_pivot_item_zone_move(pivot::PivotTable, place, step::Int)
+    found = _find_pivot_zone_item(place)
     found === nothing && return nothing
     field, index = found
     number = _get_pivot_zone_number(field)
@@ -193,10 +193,14 @@ function _make_pivot_run_toggle(pivot::PivotTable)
 end
 
 @gestures PivotTable begin
-    KeyDown(:left; alt) => "Move the field one place to the left" => _make_pivot_item_shift(doc, -1)
-    KeyDown(:right; alt) => "Move the field one place to the right" => _make_pivot_item_shift(doc, 1)
-    KeyDown(:up; alt) => "Move the field to the row above" => _make_pivot_item_zone_move(doc, -1)
-    KeyDown(:down; alt) => "Move the field to the row below" => _make_pivot_item_zone_move(doc, 1)
+    KeyDown(:left; alt) => MovePivotFieldLeftCommand => "Move the field one place to the left" =>
+        _make_pivot_item_shift(doc, place, -1)
+    KeyDown(:right; alt) => MovePivotFieldRightCommand => "Move the field one place to the right" =>
+        _make_pivot_item_shift(doc, place, 1)
+    KeyDown(:up; alt) => MovePivotFieldUpCommand => "Move the field to the row above" =>
+        _make_pivot_item_zone_move(doc, place, -1)
+    KeyDown(:down; alt) => MovePivotFieldDownCommand => "Move the field to the row below" =>
+        _make_pivot_item_zone_move(doc, place, 1)
     KeyDown(:delete) => "Take the field out of its row" => _make_pivot_item_removal(doc)
     KeyPress('\n') => "Open or close the run of rows" => _make_pivot_run_toggle(doc)
     splice(_PIVOT_MENU)

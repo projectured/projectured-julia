@@ -74,7 +74,7 @@ function test_sdl_keysym()
         iomap = print_document(projection, IdentityProjection(),
                                UndoBuffer(make_json_document_example()), PrinterContext())
         bindings = get_projection_gesture_bindings(projection, iomap)
-        undo = only(binding for binding in bindings if binding.name == "Undo")
+        undo = only(binding for binding in bindings if get_binding_command(binding) == UndoChangeCommand())
         @test matches_gesture_pattern(undo.pattern, event)
     end
 

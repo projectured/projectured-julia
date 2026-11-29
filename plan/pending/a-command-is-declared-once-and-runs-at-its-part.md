@@ -280,7 +280,12 @@ worktree.
   `_key_intent` become entries of the tables of `ChartPlot` and `SequenceChartPlot`, and the menus
   and the buttons of the charts name the commands. Test: `test_chart_projection`,
   `test_sequencechart_projection`, `test_appearance_wrapper`.
-- [ ] **Step 6. The undo and the other lookups by text** (D3, D7). The table of
+- [x] **Step 6. The undo and the other lookups by text** (D3, D7). Done: the commands of the
+  navigator, of the refresh of a data frame, of the moves of a pivot table and of the undo, and
+  `find_bound_keys` goes. Tests: `test_navigator_to_widget` (85), `test_navigator_gestures` (26),
+  `test_tooltip_note` (44), `test_data_frame_refresh` (16), `test_dataframes` (629),
+  `test_pivot_zone_edits` (59, 1 known broken), `test_undo_round_trip` (118),
+  `test_assistant_verbs` (136), `test_gesture_map`, `test_command_palette_decorator`. See §7. The table of
   `UndoBufferToAnyProjection` with `UndoChangeCommand` and `RedoChangeCommand`. The navigator, the
   filter row of a data frame and the pivot table get commands for the rows that `find_bound_keys`
   looked up, and their buttons show the keys from `collect_command_keys`. `find_bound_keys` goes.
@@ -481,4 +486,21 @@ worktree.
   with Shift), because the old reader declined a typed character with Ctrl, Alt or Meta.
 - **The key of Ctrl+0 shows as "Ctrl+Zero"**, the text of the pattern, as the gesture help writes it;
   the old menu of the sequence chart wrote "Ctrl+0" by hand.
+
+### Step 6
+
+- **The navigator has seven commands**, one for each key of its table. "Open as a page" reads its
+  place, and the six others act at the navigator. The side buttons of the mouse stay gesture
+  bindings: a pointer pattern is no key of a note, and the notes of the bar show the keys of the
+  commands.
+- **The refresh of a data frame** (`RefreshDataFrameViewCommand`, F5) and **the four moves of a field
+  of a pivot table** (`MovePivotField…Command`, Alt and an arrow) are commands. The moves read the
+  field at the place. The glyph of the refresh does the command of its view. The two modules follow
+  the export rule and nothing outside them names these commands, so they stay unexported.
+- **The undo keys are commands of a stage.** `UndoChangeCommand` and `RedoChangeCommand` are declared
+  with `@command`, the stage `UndoBufferToAnyProjection` does them with
+  `make_command_operation(command, p, iomap, place)`, and its table holds three command bindings
+  that call that method. The test of the keys of SDL finds the undo binding by its command.
+- **`find_bound_keys` goes**, with its export from the tooltip slice. A note finds the keys of a
+  command with `collect_command_keys(type, command)`.
 

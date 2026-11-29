@@ -139,10 +139,11 @@ end
     end
 end
 
-@testset "a note finds the keys that a gesture table binds to a command" begin
-    @test describe_gesture_pattern.(find_bound_keys(Navigator, "Go back")) == ["Ctrl+["]
-    @test describe_gesture_pattern.(find_bound_keys(Navigator, "Edit the address")) == ["Ctrl+L"]
-    @test isempty(find_bound_keys(Navigator, "a command that no key reaches"))
+@testset "a note finds the keys of a command in a kind of part" begin
+    @test describe_gesture_pattern.(collect_command_keys(Navigator, GoToPreviousPageCommand())) == ["Ctrl+["]
+    @test describe_gesture_pattern.(collect_command_keys(Navigator, EditNavigatorAddressCommand())) == ["Ctrl+L"]
+    # A command that the table of the navigator does not bind has no key there.
+    @test isempty(collect_command_keys(Navigator, ZoomInCommand()))
 end
 
 @testset "a condition of a decoration is a fact: its glyph, its words and its count" begin

@@ -191,9 +191,9 @@ end
 const _PIVOT_MOVE_HINT = "Drag the badge to another place, or select it and press the keys."
 
 _find_pivot_move_keys() =
-    vcat((find_bound_keys(PivotTable, description) for description in
-          ("Move the field one place to the left", "Move the field one place to the right",
-           "Move the field to the row above", "Move the field to the row below"))...)
+    vcat((collect_command_keys(PivotTable, command) for command in
+          (MovePivotFieldLeftCommand(), MovePivotFieldRightCommand(), MovePivotFieldUpCommand(),
+           MovePivotFieldDownCommand()))...)
 
 _describe_pivot_zone_item(dimension::PivotDimension) = dimension.column
 _describe_pivot_zone_item(measure::PivotMeasure) = describe_pivot_measure(measure)

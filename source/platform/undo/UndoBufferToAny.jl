@@ -138,26 +138,41 @@ end
 # ── Gestures ─────────────────────────────────────────────────────────────────
 
 """
+    UndoChangeCommand()
+    RedoChangeCommand()
+
+Take one step of the history back, and put one back: the commands of a buffer of
+the undo, which a stage of the projection does with its own method, because the
+buffer is the input of the stage.
+"""
+@command UndoChangeCommand "Undo the last change"
+@command RedoChangeCommand "Redo the last change that was undone"
+
+# A command answers `nothing` when its list is empty, so a key with nothing to do
+# falls through instead of being swallowed.
+function make_command_operation(::UndoChangeCommand, p::UndoBufferToAnyProjection, iomap, place)
+    buffer = _get_buffer(iomap.input)
+    length(buffer.undo_entries) == 0 ? nothing : UndoOperation(buffer)
+end
+
+function make_command_operation(::RedoChangeCommand, p::UndoBufferToAnyProjection, iomap, place)
+    buffer = _get_buffer(iomap.input)
+    length(buffer.redo_entries) == 0 ? nothing : RedoOperation(buffer)
+end
+
+"""
     get_projection_gesture_bindings(p::UndoBufferToAnyProjection, iomap)
 
-`Ctrl+Z` takes one step back, `Ctrl+Y` and `Ctrl+Shift+Z` put one back.
-
-A binding answers `nothing` when its list is empty, so a key with nothing to do
-falls through instead of being swallowed.
+`Ctrl+Z` takes one step back, `Ctrl+Y` and `Ctrl+Shift+Z` put one back: the keys of
+[`UndoChangeCommand`](@ref) and `RedoChangeCommand`, which the stage does.
 """
 function get_projection_gesture_bindings(p::UndoBufferToAnyProjection, iomap)
-    buffer = _get_buffer(iomap.input)
-    undo = (document, event, _) -> length(buffer.undo_entries) == 0 ? nothing : UndoOperation(buffer)
-    redo = (document, event, _) -> length(buffer.redo_entries) == 0 ? nothing : RedoOperation(buffer)
+    operation = (document, command, place) -> make_command_operation(command, p, iomap, place)
     GestureBinding[
-        GestureBinding(KeyDownPattern(:z; modifiers = [:ctrl]), undo;
-                       description = "Undo the last change", domain = "undo", name = "Undo"),
-        GestureBinding(KeyDownPattern(:y; modifiers = [:ctrl]), redo;
-                       description = "Redo the last change that was undone",
-                       domain = "undo", name = "Redo"),
-        GestureBinding(KeyDownPattern(:z; modifiers = [:ctrl, :shift]), redo;
-                       description = "Redo the last change that was undone",
-                       domain = "undo", name = "Redo"),
+        GestureBinding(KeyDownPattern(:z; modifiers = [:ctrl]), UndoChangeCommand(); domain = "undo", operation),
+        GestureBinding(KeyDownPattern(:y; modifiers = [:ctrl]), RedoChangeCommand(); domain = "undo", operation),
+        GestureBinding(KeyDownPattern(:z; modifiers = [:ctrl, :shift]), RedoChangeCommand(); domain = "undo",
+                       operation),
     ]
 end
 

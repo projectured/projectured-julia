@@ -312,7 +312,7 @@ const _DATA_FRAME_VIEW_MENU =
 @gestures DataFrameView begin
     KeyDown(:home; ctrl) => "Jump to the first row" => jump_to_row(doc, 1)
     KeyDown(:end; ctrl) => "Jump to the last row" => jump_to_row(doc, length(doc.kept_rows))
-    KeyDown(:f5) => "Read the frame again" => RefreshDataFrameViewOperation(doc)
+    KeyDown(:f5) => RefreshDataFrameViewCommand => "Read the frame again" => RefreshDataFrameViewOperation(doc)
     KeyDown(:f; ctrl) => "Find a value" => _make_find_field_selection(doc)
     # A key with Shift comes before the same key without it, which also
     # matches it.
