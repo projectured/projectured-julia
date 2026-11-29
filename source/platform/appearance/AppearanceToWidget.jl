@@ -231,27 +231,28 @@ end
 function print_document(p::AppearanceToWidget, recursion, appearance::Appearance, ctx)
     (controls, tables) = _make_view_controls(appearance)
     theme = controls.theme
-    groups = Any[HorizontalLayout(Any[controls.button("Save", SaveAppearanceOperation(appearance)),
-                                      controls.button("Load", LoadAppearanceOperation(appearance))];
-                                  gap = theme.button_gap),
-                 WidgetCard(; title = get_document_title(appearance.scale), description = _SCALE_SUMMARY,
-                            content = _make_scale_body(controls, appearance.scale; summary = false)),
-                 WidgetCard(; title = get_document_title(appearance.colors), description = _COLOR_SETTINGS_SUMMARY,
-                            content = _make_colors_body(controls, appearance.colors; summary = false))]
+    groups = Any[_make_wired_row(Any[controls.button("Save", SaveAppearanceOperation(appearance)),
+                                     controls.button("Load", LoadAppearanceOperation(appearance))];
+                                 gap = theme.button_gap),
+                 _make_wired_card(; title = get_document_title(appearance.scale), description = _SCALE_SUMMARY,
+                                  content = _make_scale_body(controls, appearance.scale; summary = false)),
+                 _make_wired_card(; title = get_document_title(appearance.colors), description = _COLOR_SETTINGS_SUMMARY,
+                                  content = _make_colors_body(controls, appearance.colors; summary = false))]
     heading = StyleText(theme.section_font, theme.muted_foreground)
     for group in _get_theme_groups(appearance)
         isempty(_collect_group_themes(group)) && continue
-        push!(groups, VerticalLayout(Any[WidgetLabel(group.title; text_style = heading),
-                                         _make_group_body(controls, group)];
-                                     gap = theme.title_gap, child_width = Fill))
+        push!(groups, _make_wired_column(Any[WidgetLabel(group.title; text_style = heading),
+                                             _make_group_body(controls, group)];
+                                         gap = theme.title_gap, child_width = Fill))
     end
     # Two groups are further apart than two cards of one group, so a heading
     # stands with the cards under it.
-    content = VerticalLayout(groups; gap = 2 * theme.section_gap, child_width = Fill)
+    content = _make_wired_column(groups; gap = 2 * theme.section_gap, child_width = Fill)
     # The pane scrolls the cell of the appearance: the next print, which a write of
     # the appearance starts, makes a new pane at the same place.
     pane = WidgetScrollPane(content; scroll_position = getfield(appearance, :scroll_position),
                             grows = (width = false, height = true))
+    set_child_path_computations!(content, pane, FieldReferenceStep("content"))
     _follow_tab_paths!(p, appearance, pane)
     child = print_document(p.scroll_pane, recursion, pane, ctx)
     AppearanceToWidgetIoMap(p, appearance, Cell(@computation child.output), child, tables.commands,
@@ -272,13 +273,39 @@ function _make_settings_body(controls, summary::Union{Nothing, String}, rows, re
     caption = StyleText(controls.theme.quiet_font, controls.theme.muted_foreground)
     parts = Any[rows, controls.button("Reset all", reset)]
     summary === nothing || pushfirst!(parts, WidgetLabel(summary; text_style = caption))
-    VerticalLayout(parts; gap = controls.theme.section_gap)
+    _make_wired_column(parts; gap = controls.theme.section_gap)
 end
 
 # The name of a row of a card: a scale, a colour setting, a field of a theme. It
 # takes the label font of the widget theme, as the name of a field of a form.
 _make_name_label(controls, name) =
     WidgetLabel(name; text_style = StyleText(controls.theme.label_font, controls.theme.foreground))
+
+# A horizontal row, a vertical column and a grid of `parts`, and a card with its
+# `content`, each of which wires its children where it makes them.
+function _make_wired_row(parts::Vector; options...)
+    row = HorizontalLayout(parts; options...)
+    set_children_path_computations!(parts, row, FieldReferenceStep("children"))
+    row
+end
+
+function _make_wired_column(parts::Vector; options...)
+    column = VerticalLayout(parts; options...)
+    set_children_path_computations!(parts, column, FieldReferenceStep("children"))
+    column
+end
+
+function _make_wired_grid(cells::Vector, columns::Integer; options...)
+    grid = GridLayout(cells, columns; options...)
+    set_children_path_computations!(cells, grid, FieldReferenceStep("children"))
+    grid
+end
+
+function _make_wired_card(; content, options...)
+    card = WidgetCard(; content, options...)
+    set_child_path_computations!(content, card, FieldReferenceStep("content"))
+    card
+end
 
 # The body of the scale `scale`: a row for the zoom and one for each scale, each
 # with its name, a − button, its value in percent, a + button and a reset button.
@@ -299,8 +326,8 @@ function _make_scale_body(controls, scale::AppearanceScale; summary::Bool = true
                               tooltip = _make_setting_note("Reset", "Set the $word back to its default.",
                                                            () -> [current(), "Default" => _get_percent_text(1.0)])))
     end
-    rows = GridLayout(cells, 5; horizontal_gap = controls.theme.label_gap,
-                      vertical_gap = controls.theme.form_row_gap, vertical_align = :center)
+    rows = _make_wired_grid(cells, 5; horizontal_gap = controls.theme.label_gap,
+                            vertical_gap = controls.theme.form_row_gap, vertical_align = :center)
     reset = CompoundOperation(Any[_make_step_operation(scale, field, 0)
                                   for (field, _) in _APPEARANCE_ROWS])
     _make_settings_body(controls, summary ? _SCALE_SUMMARY : nothing, rows, reset)
@@ -330,35 +357,32 @@ function _make_theme_card(controls, group::ThemeGroup, theme)
     name = string(nameof(T))
     body = Cell(nothing)
     children = CellVector(@computation(name in group.open_names ? Any[body[]] : Any[]))
-    set_cell_computation!(body, () -> _follow_section_body_paths!(children,
+    content = VerticalLayout(children, Cell(:left), Cell(controls.theme.form_row_gap),
+                             Cell(nothing), Cell(nothing), Cell(nothing))
+    set_cell_computation!(body, () -> _follow_section_body_paths!(content,
                                           _make_theme_body(controls, theme; summary = false)))
     summary = strip_code_marks(compute_docstring_summary(T))
     card = WidgetCard(; title = get_document_title(theme),
-                      description = isempty(summary) ? nothing : summary,
-                      content = VerticalLayout(children, Cell(:left), Cell(controls.theme.form_row_gap),
-                                               Cell(nothing), Cell(nothing), Cell(nothing)),
+                      description = isempty(summary) ? nothing : summary, content,
                       collapsible = true, collapsed = !(name in group.open_names))
+    set_child_path_computations!(content, card, FieldReferenceStep("content"))
     set_cell_computation!(getfield(card, :collapsed), () -> !(name in group.open_names))
     controls.folds[card] = (group, name)
     card
 end
 
-# The body of a card, which the card makes after the print, holds its part of the
-# paths of the vector that holds it, and so do the documents below it: the print
-# gave the paths only to the documents that were there. The cells that the wiring
-# reads are no inputs of the body.
-function _follow_section_body_paths!(children, body)
-    run_without_cell_tracking(() -> begin
-        set_output_path_computations!(body, children, _get_path_below_first_element)
-        set_output_tree_path_computations!(body)
-    end)
+# The body of a card, which the card makes after the print, takes the paths of the
+# first child of `content`, the layout of the card. The widgets below the body take
+# theirs where the helpers that make them wire them.
+function _follow_section_body_paths!(content, body)
+    set_child_path_computations!(body, content, FieldReferenceStep("children"), ElementReferenceStep(1))
     body
 end
 
 # The body of the heading `group`: a card for each of its themes.
 _make_group_body(controls, group::ThemeGroup) =
-    VerticalLayout(Any[_make_theme_card(controls, group, theme) for theme in _collect_group_themes(group)];
-                   gap = controls.theme.section_gap, child_width = Fill)
+    _make_wired_column(Any[_make_theme_card(controls, group, theme) for theme in _collect_group_themes(group)];
+                       gap = controls.theme.section_gap, child_width = Fill)
 
 # The body of `theme`: the summary of its type, on a page, and its controls. In
 # the tab, the card of the theme shows the summary.
@@ -367,13 +391,7 @@ function _make_theme_body(controls, theme; summary::Bool = true)
     content = _make_theme_section_content(controls, theme)
     isempty(text) && return content
     caption = StyleText(controls.theme.quiet_font, controls.theme.muted_foreground)
-    VerticalLayout(Any[WidgetLabel(text; text_style = caption), content]; gap = controls.theme.form_row_gap)
-end
-
-# The part of `path` below the first element of a vector, or `nothing`.
-function _get_path_below_first_element(path)
-    path isa ConcreteReference || return nothing
-    path.head == RangeReferenceStep(0, 1) ? path.tail : nothing
+    _make_wired_column(Any[WidgetLabel(text; text_style = caption), content]; gap = controls.theme.form_row_gap)
 end
 
 # The controls of `theme`: its presets, and for each field a row and the docstring
@@ -398,15 +416,17 @@ function _make_theme_section_content(controls, theme)
         push!(row_gaps, nothing)
         text = something(find_theme_field_text(T, field), "")
         if !isempty(text)
-            push!(cells, LayoutConstraint(WidgetLabel(strip_code_marks(text); text_style = caption);
-                                          column_span = 2))
+            label = WidgetLabel(strip_code_marks(text); text_style = caption)
+            constraint = LayoutConstraint(label; column_span = 2)
+            set_child_path_computations!(label, constraint, FieldReferenceStep("child"))
+            push!(cells, constraint)
             push!(row_gaps, 0)
         end
     end
-    push!(parts, GridLayout(cells, 2; horizontal_gap = controls.theme.label_gap,
-                            vertical_gap = controls.theme.section_gap, vertical_align = :center,
-                            row_gaps))
-    VerticalLayout(parts; gap = controls.theme.form_row_gap)
+    push!(parts, _make_wired_grid(cells, 2; horizontal_gap = controls.theme.label_gap,
+                                  vertical_gap = controls.theme.section_gap, vertical_align = :center,
+                                  row_gaps))
+    _make_wired_column(parts; gap = controls.theme.form_row_gap)
 end
 
 # The write that opens the card of the theme type named `name` under the heading
@@ -428,7 +448,7 @@ function _make_field_control(controls, theme, field::Symbol, value::ThemeLength)
                                        v -> _write_theme_field(theme, field,
                                                 kind(_replace_length_part(getproperty(theme, field).value, part, v)))))
     end
-    HorizontalLayout(parts; gap = controls.theme.label_gap, vertical_align = :center)
+    _make_wired_row(parts; gap = controls.theme.label_gap, vertical_align = :center)
 end
 
 _make_field_control(controls, theme, field::Symbol, value::StyleFont) =
@@ -443,7 +463,7 @@ function _make_field_control(controls, theme, field::Symbol, value::FontStep)
     font = _get_font_step_font(theme, value)
     gap = controls.theme.label_gap
     kinds = (:sans, :mono)
-    HorizontalLayout(Any[
+    _make_wired_row(Any[
         controls.choice(collect(String.(kinds)), index -> write(_with_font_step(read(); family = kinds[index]));
                         selected = findfirst(==(value.family), kinds)),
         controls.button("−", write(_with_font_step(value; weight = _step_font_weight(font, -1).weight));
@@ -464,7 +484,7 @@ function _make_field_control(controls, theme, field::Symbol, value::String)
     font = StyleFont(value, 13)
     write = family -> _write_theme_field(theme, field, family.family)
     gap = controls.theme.label_gap
-    HorizontalLayout(Any[
+    _make_wired_row(Any[
         controls.button("‹", write(_step_font_family(font, -1));
                         tooltip = _make_family_note("Previous", font, -1)),
         WidgetLabel(value),
@@ -482,7 +502,7 @@ _make_field_control(controls, theme, field::Symbol, value::ThemeColor) =
 # a new style with the other part as it is.
 function _make_field_control(controls, theme, field::Symbol, value::StyleText)
     read = () -> getproperty(theme, field)
-    VerticalLayout(Any[
+    _make_wired_column(Any[
         _make_color_control(controls, () -> read().color,
                             color -> _write_theme_field(theme, field, StyleText(read().font, color))),
         _make_font_control(controls, () -> read().font,
@@ -497,8 +517,8 @@ _make_field_control(controls, theme, field::Symbol, value::FontRole) =
 # A list of colours, such as the colours of the series of a chart, has a swatch
 # for each, in the colour that it gives; a person changes them in the colour theme.
 _make_field_control(controls, theme, field::Symbol, value::AbstractVector{<:ThemeColor}) =
-    HorizontalLayout(Any[WidgetSwatch(resolve_theme_color(color, controls.appearance)) for color in value];
-                     gap = controls.theme.item_gap, vertical_align = :center)
+    _make_wired_row(Any[WidgetSwatch(resolve_theme_color(color, controls.appearance)) for color in value];
+                    gap = controls.theme.item_gap, vertical_align = :center)
 
 # A text role has the controls of its colour over those of its font role, or over
 # those of its exact font.
@@ -506,7 +526,7 @@ function _make_field_control(controls, theme, field::Symbol, value::TextRole)
     read = () -> getproperty(theme, field)
     default = _get_default_field(controls, theme, field)
     font_control = value.font isa StyleFont ? _make_font_control : _make_font_theme_role_control
-    VerticalLayout(Any[
+    _make_wired_column(Any[
         _make_theme_color_control(controls, () -> read().color,
                                   color -> _write_theme_field(theme, field, TextRole(read().font, color)),
                                   default isa TextRole ? default.color : nothing),
@@ -517,11 +537,11 @@ end
 
 # A multiple of the natural line height has a spin box in percent.
 _make_field_control(controls, theme, field::Symbol, value::MultipleSpacing) =
-    HorizontalLayout(Any[controls.spin_box(round(Int, value.factor * 100),
-                                           v -> _write_theme_field(theme, field, MultipleSpacing(v / 100));
-                                           min = 50, max = 400),
-                         WidgetLabel("% of the natural line height")];
-                     gap = controls.theme.label_gap, vertical_align = :center)
+    _make_wired_row(Any[controls.spin_box(round(Int, value.factor * 100),
+                                          v -> _write_theme_field(theme, field, MultipleSpacing(v / 100));
+                                          min = 50, max = 400),
+                        WidgetLabel("% of the natural line height")];
+                    gap = controls.theme.label_gap, vertical_align = :center)
 
 _make_field_control(controls, theme, field::Symbol, value) = WidgetLabel(string(value))
 
@@ -566,7 +586,7 @@ function _make_font_theme_role_control(controls, read, write)
     font = resolve_font_role(role, controls.appearance)
     note(title, delta) = _make_setting_note(title, "Use the $(delta < 0 ? "previous" : "next") role of the font theme.",
         () -> ["Now" => String(role.role), "Becomes" => String(_step_font_role_name(role, delta).role)])
-    HorizontalLayout(Any[
+    _make_wired_row(Any[
         controls.button("‹", write(_step_font_role_name(role, -1)); tooltip = note("Previous", -1)),
         WidgetLabel(String(role.role)),
         controls.button("›", write(_step_font_role_name(role, 1)); tooltip = note("Next", 1)),
@@ -586,15 +606,15 @@ end
 function _make_font_control(controls, read, write)
     font = read()
     gap = controls.theme.label_gap
-    VerticalLayout(Any[
-        HorizontalLayout(Any[
+    _make_wired_column(Any[
+        _make_wired_row(Any[
             controls.button("‹", write(_step_font_family(font, -1));
                             tooltip = _make_family_note("Previous", font, -1)),
             WidgetLabel(font.family),
             controls.button("›", write(_step_font_family(font, 1));
                             tooltip = _make_family_note("Next", font, 1)),
         ]; gap, vertical_align = :center),
-        HorizontalLayout(Any[
+        _make_wired_row(Any[
             controls.button("−", write(_step_font_weight(font, -1));
                             tooltip = _make_weight_note("Lighter", font, -1)),
             WidgetLabel(_get_font_weight_name(font.weight)),
@@ -609,9 +629,9 @@ end
 # The controls of the colour that `read()` answers: its swatch and its text.
 # `write(color)` is the operation that sets a new colour.
 function _make_color_control(controls, read, write)
-    HorizontalLayout(Any[WidgetSwatch(read(); tooltip = _make_swatch_note(read, nothing)),
-                         controls.color_text(read, write)];
-                     gap = controls.theme.label_gap, vertical_align = :center)
+    _make_wired_row(Any[WidgetSwatch(read(); tooltip = _make_swatch_note(read, nothing)),
+                        controls.color_text(read, write)];
+                    gap = controls.theme.label_gap, vertical_align = :center)
 end
 
 # The note of a swatch of the colour that `read()` answers, made when the pointer
@@ -687,7 +707,7 @@ function _make_theme_color_control(controls, read, write, default)
         push!(parts, controls.button("Reset", write(default); tooltip = _make_setting_note(
             "Reset", "Set this colour back to its default.",
             () -> ["Now" => format_theme_color(color), "Default" => format_theme_color(default)])))
-    HorizontalLayout(parts; gap = controls.theme.label_gap, vertical_align = :center)
+    _make_wired_row(parts; gap = controls.theme.label_gap, vertical_align = :center)
 end
 
 # The note of a button that steps `color` to `target`.
@@ -792,8 +812,8 @@ function _make_color_settings(controls, colors::AppearanceColors)
               swatch === nothing ? WidgetLabel("") :
                                    WidgetSwatch(resolve_theme_color(swatch, appearance)))
     end
-    GridLayout(cells, 5; horizontal_gap = controls.theme.label_gap,
-               vertical_gap = controls.theme.form_row_gap, vertical_align = :center)
+    _make_wired_grid(cells, 5; horizontal_gap = controls.theme.label_gap,
+                     vertical_gap = controls.theme.form_row_gap, vertical_align = :center)
 end
 
 # A text that a colour text takes as typed: hex digits and `#`.
@@ -818,16 +838,17 @@ end
 # ── The paths of the tab ──────────────────────────────────────────────────────
 
 # The selection and the part under the pointer of `pane` are the paths in the
-# widget tree that `appearance` holds through `p`, and each document below the
-# pane holds the part of its parent's path below it. So a layout sends a key to
-# the colour text that holds the caret, and the text draws the caret.
+# widget tree that `appearance` holds through `p`. Each widget below the pane takes
+# the paths of the widget that holds it, from the place where the printer makes it.
+# So a layout sends a key to the colour text that holds the caret, and the text
+# draws the caret.
 function _follow_tab_paths!(p::AppearanceToWidget, appearance::Appearance, pane)
     set_cell_computation!(getfield(pane, :selection),
                           () -> map_selection_forward(appearance, path -> _get_tab_path(p, path)))
     hasfield(typeof(pane), :mouse_target) &&
         set_cell_computation!(getfield(pane, :mouse_target),
                               () -> map_mouse_target_forward(appearance, path -> _get_tab_path(p, path)))
-    set_output_tree_path_computations!(pane)
+    pane
 end
 
 # The path in the widget tree that `reference`, a path of the appearance or of one

@@ -111,13 +111,13 @@ print_document(p::ThemeToWidget, recursion, theme::Theme, ctx) =
     _print_part_view(p, recursion, theme, ctx, controls -> _make_theme_body(controls, theme))
 
 # The print of the view `p` of `document`: `build(controls)` makes its widgets, and
-# the recursion prints them. The widgets hold the paths of `document` that `p`
-# introduces, each document below the root the part of its parent's path.
+# the recursion prints them. The root holds the paths of `document` that `p`
+# introduces, and each widget below it takes the paths of the widget that holds it,
+# from the place where `build` makes it.
 function _print_part_view(p::AppearancePartToWidget, recursion, document, ctx, build)
     (controls, tables) = _make_view_controls(p.appearance)
     root = build(controls)
     set_output_path_computations!(root, document, path -> _get_tab_path(p, path))
-    set_output_tree_path_computations!(root)
     child = print_child(recursion, root, ctx)
     AppearancePartToWidgetIoMap(p, document, Cell(@computation child.output), child, tables.commands,
                                 tables.writes, tables.edits, tables.folds)

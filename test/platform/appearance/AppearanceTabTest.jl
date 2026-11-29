@@ -726,5 +726,26 @@ end
     @test Set(keys(_at_tables(iomap).writes)) == controls
 end
 
+@testset "each widget of the tab and of the part views takes its paths where the printer makes it" begin
+    appearance = Appearance()
+    get_scaled_theme!(appearance, FaultTheme)
+    get_scaled_theme!(appearance, WidgetTheme)
+    projection = NaturalToGraphics(; measure, appearance)
+    # The widgets that a card makes when it opens are checked after the draw.
+    function collect_unwired(document, ::Type{T}, root_of) where {T}
+        iomap = print_document(projection, nothing, document, offer)
+        _at_collect_texts(iomap.output)
+        collect_unwired_output_documents(root_of(_at_find_iomap(iomap, T)))
+    end
+    tab_root(found) = found.child_iomap.input
+    @test isempty(collect_unwired(appearance, AppearanceToWidgetIoMap, tab_root))
+    appearance.editor_themes.open_names = ["WidgetTheme"]
+    @test isempty(collect_unwired(appearance, AppearanceToWidgetIoMap, tab_root))
+    for part in (appearance.scale, appearance.colors, appearance.editor_themes,
+                 get_theme(appearance, WidgetTheme))
+        @test isempty(collect_unwired(part, AppearancePartToWidgetIoMap, tab_root))
+    end
+end
+
 end
 end
