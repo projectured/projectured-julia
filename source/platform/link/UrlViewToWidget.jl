@@ -37,10 +37,11 @@ function print_document(p::UrlViewToWidget, recursion, view::UrlView, context)
     line = UrlToSyntax(; host_style = get_syntax_style(p.syntax_theme, :typed_text),
                        piece_style = get_syntax_style(p.syntax_theme, :label_text))
     line_iomap = print_document(line, recursion, url, context)
-    pieces = GridLayout(Any[part for piece in _URL_PIECES
-                            for part in (WidgetLabel(String(piece)),
-                                         WidgetLabel(() -> _format_url_piece(getproperty(url, piece))))], 2;
-                        horizontal_gap = p.gap)
+    labels = Any[part for piece in _URL_PIECES
+                 for part in (WidgetLabel(String(piece)),
+                              WidgetLabel(() -> _format_url_piece(getproperty(url, piece))))]
+    pieces = GridLayout(labels, 2; horizontal_gap = p.gap)
+    set_children_path_computations!(labels, pieces, FieldReferenceStep("children"))
     open(_, _, _) = OpenUrlOperation(url)
     button = WidgetButton("Open in the browser";
                           gestures = GestureBinding[
@@ -53,7 +54,11 @@ function print_document(p::UrlViewToWidget, recursion, view::UrlView, context)
     root = VerticalLayout(Any[line_iomap.output, pieces, button]; horizontal_align = :left, gap = p.gap)
     iomap = UrlViewToWidgetIoMap(p, view, root, line_iomap)
     set_output_path_computations!(root, view, path -> map_reference_forward(p, iomap, path); dormant = false)
-    set_output_tree_path_computations!(root)
+    # The text line is the output of another projection: it takes the part of the
+    # paths of the root below its place, `_URL_LINE_STEPS`.
+    set_child_path_computations!(line_iomap.output, root, _URL_LINE_STEPS...)
+    set_child_path_computations!(pieces, root, FieldReferenceStep("children"), ElementReferenceStep(2))
+    set_child_path_computations!(button, root, FieldReferenceStep("children"), ElementReferenceStep(3))
     iomap
 end
 

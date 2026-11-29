@@ -169,14 +169,31 @@ function test_widget_menu_keys()
         @test map_reference_forward(own, own_iomap, Reference(FieldReferenceStep("query"))) == field
     end
 
+    @testset "each widget of a choice list takes its paths from the widget that holds it, after the rows change" begin
+        list = WidgetChoiceList(; prompt = "Add", footer = "2 kinds",
+                                find = query -> WidgetChoice[WidgetChoice(name) for name in ["Chart", "Code"]
+                                                             if occursin(lowercase(query), lowercase(name))],
+                                choose = value -> ReplaceReferencedValueOperation(nothing, EmptyReference(), value))
+        set_selection!(list, Reference(FieldReferenceStep("query"), RangeReferenceStep(0, 0)))
+        own = WidgetChoiceListToWidget()
+        output = print_document(own, nothing, list, PrinterContext()).output
+        @test isempty(collect_unwired_output_documents(output))
+        for query in ("c", "ch", "zzz")
+            list.query = query
+            @test isempty(collect_unwired_output_documents(output))
+        end
+    end
+
     @testset "a long list builds only the rows that it shows, and they follow the row" begin
         reads = Ref(0)
         choices = _MenuKeysCountedChoices(10_000, reads)
         list = WidgetChoiceList(; shown_rows = 12, find = query -> choices, choose = value -> nothing)
-        shown() = [item.action.label for item in WidgetModule._make_choice_widgets(list, nothing)[2].elements]
+        query_line = WidgetModule._make_choice_query_line(list)
+        column = VerticalLayout(Any[])
+        shown() = [item.action.label for item in WidgetModule._make_choice_widgets(list, query_line, nothing, column)[2].elements]
         # The index of the lit row among the rows that show, and its icon.
-        lit() = WidgetModule._make_choice_widgets(list, nothing)[2].highlighted
-        lit_icon() = WidgetModule._make_choice_widgets(list, nothing)[2].elements[lit()].action.icon
+        lit() = WidgetModule._make_choice_widgets(list, query_line, nothing, column)[2].highlighted
+        lit_icon() = WidgetModule._make_choice_widgets(list, query_line, nothing, column)[2].elements[lit()].action.icon
         @test shown() == ["row $index" for index in 1:12]
         # The lazy list builds the rows that show, and the link after the last one.
         @test reads[] <= 13

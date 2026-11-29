@@ -143,14 +143,14 @@ make_graphics_projection(::Type{WidgetChoiceList}; measure, appearance) =
 function print_document(p::WidgetChoiceListToWidget, recursion, list::WidgetChoiceList, ctx)
     width = list.fills_offer ? _get_choice_list_width(ctx) : nothing
     line = _make_choice_query_line(list)
-    column = VerticalLayout(CellVector(@computation _make_choice_widgets(list, line, width)),
+    column = VerticalLayout(CellVector(@computation _make_choice_widgets(list, line, width, column)),
                             Cell(:left), Cell(p.gap), Cell(nothing), Cell(nothing), Cell(nothing))
     output = GridLayout(Any[column], 1)
     iomap = SimpleIoMap(p, list, output)
     # A key goes to the field of the typed text by the selection, so the grid and
     # each container down to the field carry the place of the caret.
     set_output_path_computations!(output, list, path -> map_reference_forward(p, iomap, path); dormant = false)
-    set_output_tree_path_computations!(output)
+    set_child_path_computations!(column, output, FieldReferenceStep("children"), ElementReferenceStep(1))
     iomap
 end
 
@@ -160,7 +160,10 @@ end
 function _make_choice_query_line(list::WidgetChoiceList)
     field = WidgetText(""; placeholder = list.placeholder, quiet = true)
     set_cell_computation!(field, () -> list.query)
-    HorizontalLayout(Any[WidgetLabel(list.prompt * ": "), field]; vertical_align = :center)
+    prompt = WidgetLabel(list.prompt * ": ")
+    line = HorizontalLayout(Any[prompt, field]; vertical_align = :center)
+    set_children_path_computations!((prompt, field), line, FieldReferenceStep("children"))
+    line
 end
 
 # The steps from the grid of the list to the field of its typed text: the column,
@@ -200,21 +203,30 @@ end
 # The line of the typed text, and the menu of the rows that show, which lights the
 # row that Return chooses while it shows. The rows are a lazy list of the choices
 # with its head at the first row that shows, and the menu walks only the rows that
-# show.
-function _make_choice_widgets(list::WidgetChoiceList, line, width = nothing)
+# show. Each widget takes the paths of the widget that holds it: the line, the menu
+# and the footer from `column`, and each row from the menu.
+function _make_choice_widgets(list::WidgetChoiceList, line, width, column)
     minimum_width = width === nothing ? nothing : width[]
     query = list.query
     choices = list.find(query)
     count = length(choices)
     footer = list.footer isa Function ? list.footer() : list.footer
     under = footer === nothing ? Any[] : Any[WidgetLabel(String(footer))]
-    count == 0 && return Any[line, WidgetMenu(Any[WidgetMenuItem(list.empty; enabled = false)]; minimum_width),
-                             under...]
-    top = _clamp_choice_top(list, count, list.top)
-    rows = make_index_list(count, top, index -> _make_choice_item(list, choices[index]))
-    shown = min(list.shown_rows, count - top + 1)
-    highlighted = top <= list.row < top + shown ? list.row - top + 1 : 0
-    Any[line, WidgetMenu(take_first(rows, shown); highlighted, minimum_width), under...]
+    if count == 0
+        rows = Any[WidgetMenuItem(list.empty; enabled = false)]
+        menu = WidgetMenu(rows; minimum_width)
+    else
+        top = _clamp_choice_top(list, count, list.top)
+        index_list = make_index_list(count, top, index -> _make_choice_item(list, choices[index]))
+        shown = min(list.shown_rows, count - top + 1)
+        highlighted = top <= list.row < top + shown ? list.row - top + 1 : 0
+        rows = take_first(index_list, shown)
+        menu = WidgetMenu(rows; highlighted, minimum_width)
+    end
+    set_children_path_computations!(rows, menu, FieldReferenceStep("elements"))
+    widgets = Any[line, menu, under...]
+    set_children_path_computations!(widgets, column, FieldReferenceStep("children"))
+    widgets
 end
 
 # The first row that shows, so that the rows that show are in the list.
