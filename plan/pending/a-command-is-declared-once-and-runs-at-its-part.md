@@ -504,3 +504,13 @@ worktree.
 - **`find_bound_keys` goes**, with its export from the tooltip slice. A note finds the keys of a
   command with `collect_command_keys(type, command)`.
 
+### Step 7
+
+- **A command of the window with no selection goes to the content of the shell.** The tests of the
+  IDE of omnet-julia press a button of the toolbar in a window that no press reached yet, and a new
+  window has no selection, so `RunCommandOperation` found no part, where the old callback found the
+  tree. Now `RunCommandOperation` routes along the selection, else to the content of the only shell
+  of the document, which holds the pane tree; and a menu of the bar routes along the selection, else
+  to the content of the shell of its window (`_find_window_shell`). So a tool button and View →
+  Gesture log work in a new window, and Close tab stays greyed there, because no tab is the place.
+

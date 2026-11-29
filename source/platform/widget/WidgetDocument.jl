@@ -4027,18 +4027,32 @@ The press of a button that starts `command`, such as a button of the toolbar of 
 window: when the operation runs, the readers carry the command along the
 selection of the editor, and the nearest part on that path that has a method does
 it ([`read_rooted_command`](@ref)). So a button does what the key of the command
-does where the person works. A command that no part does now does nothing.
+does where the person works. While nothing is selected, as in a window that no
+press reached yet, the command goes to the content of the shell of the window,
+which holds its tabs, when the editor has one shell. A command that no part does
+now does nothing.
 """
 struct RunCommandOperation <: Operation
     command::Command
 end
 
 function evaluate_operation(editor, operation::RunCommandOperation)
-    selection = get_selection(getfield(editor, :document))
-    place = selection === nothing ? EmptyReference() : strip_reference_types(selection)
-    answer = read_rooted_command(editor, place, operation.command)
+    answer = read_rooted_command(editor, _find_command_place(getfield(editor, :document)),
+                                 operation.command)
     answer === nothing || evaluate_operation(editor, answer)
     nothing
+end
+
+# The place of a command of the window, from `root`: the selection, else the
+# content of the only shell of the document, else the root.
+function _find_command_place(root)
+    selection = get_selection(root)
+    selection === nothing || return strip_reference_types(selection)
+    shells = search_references(root, node -> node isa WidgetShell;
+                               walk = DocumentWalk(; descend = (parent, child) -> !(parent isa WidgetShell)),
+                               limit = 2)
+    length(shells) == 1 || return EmptyReference()
+    extend_reference(strip_reference_types(only(shells)), FieldReferenceStep("content"))
 end
 
 # The operations of this package name their SUBJECT and not a place: the action

@@ -191,14 +191,26 @@ end
 # ── The commands of the items ─────────────────────────────────────────────
 
 # `menu` with the source that its commands go along: a menu of the selected part
-# takes the selection of the state, the place that a key goes to, and its own
-# source while nothing is selected.
+# takes the selection of the state, the place that a key goes to. While nothing is
+# selected, it takes the content of the shell of the window of the menu, which
+# holds the tabs of the window, else its own source.
 function _with_menu_source(state::ContextMenuWindowState, menu::OpenContextMenuOperation)
     menu.selected || return menu
     selection = get_selection(state)
-    selection === nothing && return menu
-    OpenContextMenuOperation(menu.layers, strip_reference_types(selection), menu.point, menu.placement,
-                             menu.selected)
+    source = selection !== nothing ? strip_reference_types(selection) :
+             something(_find_shell_content_source(state, menu.source), menu.source)
+    OpenContextMenuOperation(menu.layers, source, menu.point, menu.placement, menu.selected)
+end
+
+# The content of the shell of the window that `source`, a path from the state
+# through its content, starts in, as a path from the state, or `nothing`.
+function _find_shell_content_source(state::ContextMenuWindowState, source::Reference)
+    steps = get_reference_steps(strip_reference_types(source))
+    (isempty(steps) || steps[1] != FieldReferenceStep("content")) && return nothing
+    shell = _find_window_shell(state.content, extend_reference(EmptyReference(), steps[2:end]...))
+    shell === nothing && return nothing
+    extend_reference(EmptyReference(), FieldReferenceStep("content"),
+                     get_reference_steps(strip_reference_types(shell))..., FieldReferenceStep("content"))
 end
 
 # `menu` with the command of each item done at the part of its layer, once, when

@@ -536,8 +536,8 @@ end
     end
     item(menu, label) = only(i for i in menu.elements if i isa WidgetMenuItem && i.action.label == label)
     @test tabs() == 1
-    # With no selection, a key reaches the shell and no tab, and so does the menu:
-    # Exit works, and Close tab is greyed.
+    # With no selection, the menu routes its commands to the content of the shell:
+    # Exit works, and Close tab, which needs a tab of the place, is greyed.
     popup = open_file_menu!()
     @test item(popup.content, "Exit").enabled
     @test !item(popup.content, "Close tab").enabled
@@ -565,6 +565,23 @@ end
     # Ctrl+O reaches the command of the tree, which opens the Open dialog.
     send!(window, KeyDown(:o, ModifierKeys(ctrl = true); time = time[] += 0.1))
     @test any(w -> w.id === :file_dialog, screen.windows)
+end
+
+@testset "a tool button of a window that has no selection opens its tool in the tabs of the window" begin
+    # No press reached the window yet, so nothing is selected: the command of the
+    # button goes to the content of the shell, which holds the tabs.
+    editor = build_editor(WidgetLabel("hi"), NaturalToGraphics(measure = FontFileMeasure());
+                          backend = HeadlessBackend(),
+                          devices = ProjecturedKernel.DeviceModule.Device[Keyboard(), Mouse()], shell = true)
+    run_frame!(editor)
+    @test get_selection(editor.document) === nothing
+    tree = evaluate_reference(editor.document, find_pane_tree_reference(; editor))
+    shell = only(search_documents(editor.document, node -> node isa WidgetShell))
+    button = only(item for item in shell.toolbar.elements if string(item.action.label) == "Selection")
+    evaluate_operation(editor, RunCommandOperation(button.command))
+    drain_operations!(editor)
+    @test count(tab -> get_wrapped_document(tab.content) isa SelectionInspector,
+                [tab for group in get_pane_groups(tree) for tab in group.tabs]) == 1
 end
 
 @testset "the shell is a document, and the wrapper puts the window inside it" begin
