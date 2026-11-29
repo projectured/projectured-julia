@@ -206,6 +206,24 @@ function test_assistant_verbs()
                        _run_assistant_code(editor, "describe_commands(get_edited_document(find_pane(\"people.json\")))"))
     end
 
+    @testset "change: the pane tree closes the tab of a part, and the selection stays" begin
+        open_pane!(PrimitiveString("notes"); title = "Notes", editor)
+        run_frame!(editor)
+        tree = get_window_tree(; editor)
+        holding() = count(tab -> get_pane_tab_title_string(tab) == "Notes",
+                          [tab for group in get_pane_groups(tree) for tab in group.tabs])
+        @test holding() == 1
+        notes = get_edited_document(find_pane("Notes"; editor))
+        selected = get_selection(editor.document)
+        @test occursin("ClosePaneTabCommand() — Close the tab", string(describe_commands(notes; editor)))
+        @test run_command!(notes, ClosePaneTabCommand(); editor) isa String
+        run_frame!(editor)
+        @test holding() == 0
+        @test get_selection(editor.document) == selected
+        @test_throws ArgumentError run_command!(get_edited_document(find_pane("people.json"; editor)),
+                                                RemoveExplorerEntryCommand(); editor)
+    end
+
     @testset "change: a plain field of a part, also one that holds nothing" begin
         open_pane!(WidgetCheckbox(true); title = "Box", editor)
         run_frame!(editor)
@@ -249,11 +267,20 @@ function test_assistant_verbs()
         title_at(k) = format_tree_node_label(get_document(content.entries[k]))
         k = findfirst(==("Dashboards"), [title_at(index) for index in 1:length(content.entries)])
         selected = get_selection(editor.document)
+        # The commands of the explorer that holds the entry follow those of the entry.
         described = split(string(describe_commands(content.entries[k]; editor)), '\n')
-        @test [first(split(line, ": ")) for line in described] ==
-              ["Open in a new tab", "Remove from explorer", "Move the entry earlier", "Move the entry later",
-               "New section"]
-        @test run_command!(content.entries[k], "Move the entry later"; editor) isa String
+        at = findfirst(line -> startswith(line, "The commands of the Explorer"), described)
+        @test at !== nothing
+        explorer_lines = described[(at + 1):end]
+        explorer_lines = explorer_lines[1:something(findfirst(line -> startswith(line, "The commands of"),
+                                                              explorer_lines), length(explorer_lines) + 1) - 1]
+        calls = [first(split(line, " — ")) for line in explorer_lines]
+        wanted = ["RemoveExplorerEntryCommand()", "MoveExplorerEntryEarlierCommand()", "MoveExplorerEntryLaterCommand()",
+                  "NewExplorerSectionCommand()", "OpenExplorerRowInTabCommand()"]
+        @test filter(in(wanted), calls) == wanted
+        # A command that only moves the selection, or opens a menu, is none for the assistant.
+        @test !("FocusExplorerFilterCommand()" in calls) && !("AddExplorerEntryCommand()" in calls)
+        @test run_command!(content.entries[k], MoveExplorerEntryLaterCommand(); editor) isa String
         run_frame!(editor)
         @test title_at(k + 1) == "Dashboards"
         @test get_selection(editor.document) == selected
@@ -261,7 +288,7 @@ function test_assistant_verbs()
         run_frame!(editor)
         @test title_at(k) == "Dashboards"
         count = length(content.entries)
-        _run_assistant_code(editor, "run_command!(find_explorer_content().entries[$k], \"Remove from explorer\")")
+        _run_assistant_code(editor, "run_command!(find_explorer_content().entries[$k], RemoveExplorerEntryCommand())")
         run_frame!(editor)
         @test length(content.entries) == count - 1
         @test get_selection(editor.document) == selected

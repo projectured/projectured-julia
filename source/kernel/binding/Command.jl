@@ -21,7 +21,10 @@ command: it stays a gesture binding with its own operation.
 A command type is a verb-first phrase that ends in `Command`, such as
 `ClosePaneTabCommand`. The table of one kind of part declares its own commands
 ([`@gestures`](@ref)), and [`@command`](@ref) declares a command that several
-kinds of part share.
+kinds of part share. An assistant runs a command at a part with `run_command!`,
+and `describe_commands` lists the commands of a part.
+
+For the assistant.
 """
 abstract type Command end
 

@@ -27,8 +27,13 @@ _nav_item_labels(menu) = [item.action.label for item in _nav_menu_items(menu)]
 _nav_find_item(menu, label) = only(filter(item -> item.action.label == label, _nav_menu_items(menu)))
 
 # The choice of an item: the window lifts its operation from the part of the menu.
+# The choice of `item` of the menu `opened`, as the context menu window makes it: an
+# item that names a command routes it to the part of the menu, and any other item
+# lifts its operation from that part.
 function _nav_choose!(editor, opened, item)
-    evaluate_operation(editor, read_rooted_operation(editor, opened.source, item.operation))
+    evaluate_operation(editor, item.command === nothing ?
+                                   read_rooted_operation(editor, opened.source, item.operation) :
+                                   read_rooted_command(editor, strip_reference_types(opened.source), item.command))
     drain_operations!(editor)
     run_frame!(editor)
 end

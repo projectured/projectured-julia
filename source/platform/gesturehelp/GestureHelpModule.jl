@@ -50,7 +50,7 @@ import ..ProjectionModule: print_document, read_intent, map_reference_forward, m
 import ..EditorModule: wrap_editor!, get_wrapper_layers, make_change
 
 export GestureRow, make_gesture_row, make_gesture_map, collect_gesture_rows
-export describe_commands, run_command!, collect_part_commands
+export strip_selection_moves, describe_commands, run_command!
 export GestureHelpTheme, ScaledGestureHelpTheme
 export GestureMapToSyntax, make_gesture_map_syntax_projection
 export CommandPaletteDecoratorProjection, CommandPaletteDecoratorIoMap,

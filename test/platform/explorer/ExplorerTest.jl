@@ -1002,9 +1002,7 @@ function test_explorer()
         _nav_press!(editor, backend, key(:delete))
         @test length(content.entries) == 1
         # "New section" adds a section at the end of a selected section.
-        run_gesture_command = binding -> binding.description == "New section"
-        binding = only(filter(run_gesture_command, collect_document_gesture_bindings(Explorer)))
-        evaluate_operation(editor, binding.operation(explorer, nothing, nothing))
+        evaluate_operation(editor, make_command_operation(NewExplorerSectionCommand(), explorer, get_selection(explorer)))
         @test content.entries[2] isa ExplorerSection && content.entries[2].title == "New section"
     end
 
@@ -1248,18 +1246,18 @@ function test_explorer()
         (_, menu) = row_menu("Inner")
         @test labels(menu) == ["Open in a new tab", "Remove from explorer", "Move the entry earlier",
                                "Move the entry later", "Rename", "New section", "Add…"]
-        # A verb that acts at the row gets the same commands, with no caret in the
-        # title and no menu of the kinds, and with the keys that run them.
-        inner_steps = (FieldReferenceStep("tree"), FieldReferenceStep("root"), FieldReferenceStep("entries"),
-                       ElementReferenceStep(2))
-        rows = collect_part_commands(explorer, inner_steps)
-        @test [row.description for row in rows] ==
-              ["Open in a new tab", "Remove from explorer", "Move the entry earlier", "Move the entry later",
-               "New section"]
-        @test [row.gesture for row in rows][2:4] ==
-              [describe_gesture_pattern(only(find_bound_keys(Explorer, name)))
-               for name in ("Remove from explorer", "Move the entry earlier", "Move the entry later")]
-        @test isempty(collect_part_commands(explorer, (FieldReferenceStep("filter"),)))
+        # Each item names a command of the explorer, which acts at the row that its
+        # place names, with the keys that start it.
+        @test _nav_find_item(menu, "Remove from explorer").command == RemoveExplorerEntryCommand()
+        inner_place = extend_reference(EmptyReference(), FieldReferenceStep("tree"), FieldReferenceStep("root"),
+                                       FieldReferenceStep("entries"), ElementReferenceStep(2))
+        @test all(command -> make_command_operation(command, explorer, inner_place) !== nothing,
+                  (OpenExplorerRowInTabCommand(), RemoveExplorerEntryCommand(), MoveExplorerEntryEarlierCommand(),
+                   MoveExplorerEntryLaterCommand(), NewExplorerSectionCommand()))
+        @test describe_gesture_pattern(only(collect_command_keys(Explorer, RemoveExplorerEntryCommand()))) ==
+              describe_gesture_pattern(KeyDownPattern(:delete))
+        @test make_command_operation(RemoveExplorerEntryCommand(), explorer,
+                                     extend_reference(EmptyReference(), FieldReferenceStep("filter"))) === nothing
         # A long list of children opens as a page.
         (opened, menu) = row_menu("long")
         @test "Open as a list" in labels(menu)

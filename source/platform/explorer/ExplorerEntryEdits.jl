@@ -188,21 +188,33 @@ function _make_filter_caret_operation(explorer::Explorer)
     ReplaceSelectionOperation(annotate_reference_types(explorer, caret))
 end
 
-# The keys work while the selection is on a row of the tree or of the tree of the
-# matches, so a key on the page goes to the page; a key that edits an entry finds
-# its entry in the tree only. The tree moves its selection with Up and Down
-# whatever the modifiers, so the keys that move an entry claim their chords.
+# For the assistant, an entry that a command adds selects nothing and shows no page.
+strip_selection_moves(operation::AddExplorerEntryOperation) =
+    AddExplorerEntryOperation(operation.document; section = operation.section, index = operation.index)
+
+# The commands work at a row of the tree or of the tree of the matches, so a key on
+# the page goes to the page; a command that edits an entry finds its entry in the
+# tree only. A key acts at the selected row, and the menu of a row and the assistant
+# at their row. The tree moves its selection with Up and Down whatever the
+# modifiers, so the keys that move an entry claim their chords.
 @gestures Explorer begin
     when(_find_shown_node_steps(doc, sel) !== nothing)
-    KeyDown(:insert) => "Add an entry" =>
-        _make_add_menu_operation(doc, _find_selected_place(doc, get_selection(doc)), nothing)
-    KeyDown(:f; ctrl) => "Put the keyboard in the filter" => _make_filter_caret_operation(doc)
-    KeyDown(:delete) => "Remove from explorer" => _make_remove_entry_operation(doc, get_selection(doc))
-    KeyDown(:f2) => "Rename" => _make_rename_operation(doc, get_selection(doc))
-    override(KeyDown(:up; ctrl, shift)) => "Move the entry earlier" =>
-        _make_move_entry_operation(doc, get_selection(doc), -1)
-    override(KeyDown(:down; ctrl, shift)) => "Move the entry later" =>
-        _make_move_entry_operation(doc, get_selection(doc), 1)
-    nothing => "New section" => _make_new_section_operation(doc, get_selection(doc))
+    KeyDown(:insert) => AddExplorerEntryCommand => "Add an entry" =>
+        _make_add_menu_operation(doc, _find_selected_place(doc, place), nothing)
+    KeyDown(:f; ctrl) => FocusExplorerFilterCommand => "Put the keyboard in the filter" =>
+        _make_filter_caret_operation(doc)
+    KeyDown(:delete) => RemoveExplorerEntryCommand => "Remove from explorer" =>
+        _make_remove_entry_operation(doc, place)
+    KeyDown(:f2) => RenameExplorerEntryCommand => "Rename" => _make_rename_operation(doc, place)
+    override(KeyDown(:up; ctrl, shift)) => MoveExplorerEntryEarlierCommand => "Move the entry earlier" =>
+        _make_move_entry_operation(doc, place, -1)
+    override(KeyDown(:down; ctrl, shift)) => MoveExplorerEntryLaterCommand => "Move the entry later" =>
+        _make_move_entry_operation(doc, place, 1)
+    nothing => NewExplorerSectionCommand => "New section" => _make_new_section_operation(doc, place)
+    nothing => OpenExplorerRowInTabCommand => "Open in a new tab" => _make_open_row_operation(doc, place)
+    nothing => AddExplorerRowEntryCommand => "Add the document of the row to the explorer" =>
+        _make_add_row_entry_operation(doc, place)
+    nothing => OpenExplorerRowAsListCommand => "Open the children of the row as a list" =>
+        _make_open_row_list_operation(doc, place)
     splice(_EXPLORER_POINTER_BINDINGS)
 end

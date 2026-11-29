@@ -38,7 +38,8 @@ get_document_decoration(section::ExplorerSection) =
 # holds, and the keys that rename it and add an entry.
 _make_section_note(section::ExplorerSection) =
     TooltipNote(; title = section.title, facts = ["Entries" => string(length(section.entries))],
-                keys = vcat(find_bound_keys(Explorer, "Rename"), find_bound_keys(Explorer, "Add an entry")))
+                keys = vcat(collect_command_keys(Explorer, RenameExplorerEntryCommand()),
+                            collect_command_keys(Explorer, AddExplorerEntryCommand())))
 
 # A person adds a new empty section by name, as an entry of a section or in a tab.
 get_insertion_aliases(::Type{ExplorerSection}) = ["section"]

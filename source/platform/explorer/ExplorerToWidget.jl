@@ -61,7 +61,7 @@ const _FILTER_FIELD_WIDTH = 80
 
 # What the field of the filter says when the pointer rests on it.
 _make_filter_field_note() =
-    TooltipNote(; title = "Filter", keys = find_bound_keys(Explorer, "Put the keyboard in the filter"),
+    TooltipNote(; title = "Filter", keys = collect_command_keys(Explorer, FocusExplorerFilterCommand()),
                 text = "Show the rows whose label holds these words.",
                 hint = "Return searches below the selected row. Escape clears the filter.")
 
@@ -76,7 +76,7 @@ function print_document(p::ExplorerToWidget, recursion, explorer::Explorer, cont
     set_cell_computation!(getfield(field, :content), () -> String(filter.text))
     add = Action("Add an entry"; icon = :plus)
     kinds = Action("Keep the rows of some kinds"; icon = :funnel)
-    add_note = TooltipNote(; title = "Add an entry", keys = find_bound_keys(Explorer, "Add an entry"),
+    add_note = TooltipNote(; title = "Add an entry", keys = collect_command_keys(Explorer, AddExplorerEntryCommand()),
                            text = "Add an entry after the selected one.",
                            facts = ["Kinds" => join(first.(_collect_entry_kinds()), ", ")])
     bar = GridLayout(Any[field, WidgetToolbarItem(add; tooltip = add_note),

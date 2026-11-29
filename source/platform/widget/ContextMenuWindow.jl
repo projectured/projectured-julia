@@ -149,6 +149,8 @@ function read_intent(p::ContextMenuWindowProjection, recursion, change::Intent,
     end
     menu, rest = _take_context_menu(_read_menu_content(p, recursion, change, iomap))
     rest = _lift_menu_part_edits(p, recursion, iomap, rest)
+    # An item that opens a menu of its own, such as Add… of a row, answers it lifted.
+    menu === nothing && ((menu, rest) = _take_context_menu(rest))
     own = if menu !== nothing
         _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, _with_menu_source(state, menu)))
     elseif event !== nothing && state.shown > 0 && !_is_menu_window_open(state)

@@ -50,7 +50,7 @@ import ..DomainModule: acquire_document!, release_document!, accepts_opened_file
                        get_insertion_aliases, make_insertion_document, get_document_decoration,
                        make_pasted_document_operation, compute_context_menu
 import ..GestureBindingModule: get_document_gesture_bindings_own
-import ..GestureHelpModule: collect_part_commands
+import ..GestureHelpModule: strip_selection_moves
 import ..NavigatorModule: find_navigator_address
 import ..OperationModule: evaluate_operation, make_inverse_operation, describe_operation, is_self_contained_operation
 import ..SerializationModule: pred_arguments, make_pred_document
@@ -70,6 +70,10 @@ export ExplorerSearch, StartExplorerSearchOperation
 export ExplorerSearchToWidget
 export DashboardCard, Dashboard
 export DashboardToWidget, DashboardCardToWidget
+export AddExplorerEntryCommand, FocusExplorerFilterCommand, RemoveExplorerEntryCommand,
+       RenameExplorerEntryCommand, MoveExplorerEntryEarlierCommand, MoveExplorerEntryLaterCommand,
+       NewExplorerSectionCommand, OpenExplorerRowInTabCommand, AddExplorerRowEntryCommand,
+       OpenExplorerRowAsListCommand
 export get_explorer_content_file, save_explorer_content!, load_explorer_content
 
 include("ExplorerFilter.jl")

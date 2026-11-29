@@ -260,7 +260,11 @@ worktree.
   and the items and the buttons that hold commands. The shortcut rule of the shell goes. A test:
   File → Close tab closes the focused tab, the item is grey in a group with no tab, and Ctrl+O and
   Ctrl+Q reach their commands. Test: `test_window_shell`, `test_tab_window`, the application test.
-- [ ] **Step 4. The Explorer and the assistant** (D9, D10). The table of the Explorer with commands,
+- [x] **Step 4. The Explorer and the assistant** (D9, D10). Done: the ten commands of the Explorer,
+  the row menu with commands, `describe_commands` and `run_command!` with commands, and
+  `strip_selection_moves`. Tests: `test_explorer` (544), `test_navigator_gestures` (26),
+  `test_context_menu_window` (83), `test_assistant_verbs` (with the close of a tab by the
+  assistant), `test_application` (425, 3 known broken). See §7. The table of the Explorer with commands,
   also for the four commands of the row menu that have no row today, the row menu with commands,
   and `describe_commands` and `run_command!` with commands. `collect_part_commands`,
   `_collect_row_commands` and `_collect_part_commands` go. A test: the assistant closes `notes.md`
@@ -420,4 +424,35 @@ worktree.
 - **The tests of the application** run a window item with `RunCommandOperation(item.command)`, and
   the four tests that open a menu of the bar build their scene inside the context menu window
   (`_app_make_scene(…; context_menu = true)`), as the window of the application is.
+
+### Step 4
+
+- **The Explorer has ten commands:** the seven rules of its table, which read the place in place of
+  the selection, and the three items of the row menu with no rule: Open in a new tab, Add the
+  document of the row to the explorer, and Open the children of the row as a list.
+- **The row menu belongs to the row.** Its source is the path of the row from the explorer, and its
+  items name the commands. The menu keeps the items that the row can have, as before: Remove and the
+  moves for an entry, Add to explorer for a node below an entry, New section and Add… for a section.
+  The rules of the document of the row stay items with their operations, relative to the row; a
+  command of that table is an item that names it.
+- **A chosen item that answers a menu opens it.** The context menu window took a menu from the
+  answer of its content and not from the operation that it lifts for an item, so Add… of a row
+  opened no menu of the kinds. Now the window takes the menu from the lifted answer too.
+- **`describe_commands(part)` walks the documents of the path of the part,** as the plan of D9 says
+  of a routed listing: a chain reads `CollectIntents` with no route (step 2), and the methods of the
+  documents answer the same. It lists the commands of the part first, or says "This … has no
+  command of its own now.", and then the commands of each document around it, under a heading.
+  A line is the call, the text and the keys: `ClosePaneTabCommand() — Close the tab: Ctrl+W`. A
+  command that only moves the selection or opens a menu is left out, as the old listing left out
+  Rename and Add… for the assistant.
+- **`run_command!(part, command)`** routes the command to the part with `read_rooted_command`, and
+  `strip_selection_moves` takes the moves of the selection and of the page out of the answer: a
+  move of the selection becomes nothing, and the add of an entry of the explorer keeps no selection
+  and no page. A visit of the navigator that the remove of an entry makes still moves the page.
+- **`run_command!(part, description)` stays for the rules of the part that are no command**, such as
+  "Insert a new element" of JSON, until plan 2. It no longer finds a command by its text.
+- **`collect_part_commands`, `_collect_row_commands` and the old `_collect_part_commands` go.**
+- **The assistant names a command by its type.** The docstring of `Command` has the mark "For the
+  assistant.", and a mark on a type offers each exported subtype, so the code of the assistant can
+  write `run_command!(part, RemoveExplorerEntryCommand())`.
 
