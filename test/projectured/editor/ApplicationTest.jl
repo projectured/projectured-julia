@@ -129,13 +129,19 @@ function _app_add_files_group!(document, root)
     document
 end
 
-function _app_make_scene(paths, dir; assistant = nothing, files::Bool = false, focus_file::Bool = false)
+# With `context_menu`, the scene is inside the context menu window, as the window
+# of the application is, so a menu of the bar opens in that window, and the root is
+# the state of the window; else the root is the scene.
+function _app_make_scene(paths, dir; assistant = nothing, files::Bool = false, focus_file::Bool = false,
+                         context_menu::Bool = false)
     document, projection = _app_make_window(paths; root = dir, assistant = assistant, files, focus_file)
     scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
     composed = make_window_scene_projection(projection;
         opened_window_projections = make_opened_window_projections())
-    iomap = print_document(composed, scene)
-    (document, scene, composed, iomap)
+    root = scene
+    context_menu && ((root, composed) = wrap_context_menu_window(scene, composed))
+    iomap = print_document(composed, root)
+    (document, scene, composed, iomap, root)
 end
 
 # An editor over that scene, for a case that presses a button of the window or
@@ -621,12 +627,12 @@ function test_application()
                 toolbar = only(search_documents(editor.document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Settings")
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 tabs = search_documents(editor.document,
                                         node -> node isa PaneTab && node.content === settings)
                 @test length(tabs) == 1
                 # A second press reaches the tab and opens no second one.
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 @test length(search_documents(editor.document,
                                               node -> node isa PaneTab &&
                                                       node.content === settings)) == 1
@@ -670,7 +676,7 @@ function test_application()
                     toolbar = only(search_documents(editor.document, node -> node isa WidgetToolbar))
                     button = only(item for item in toolbar.elements
                                   if string(item.action.label) == "Assistants")
-                    _app_apply!(editor, InvokeActionOperation(button.action))
+                    _app_apply!(editor, RunCommandOperation(button.command))
                     @test length(search_documents(editor.document,
                                                   node -> node isa PaneTab && node.content === list)) == 1
                     run_frame!(editor)
@@ -680,7 +686,7 @@ function test_application()
                     # An empty assistant in a new tab gets a row at once.
                     second = Assistant()
                     open_pane!(second; title = "Second", editor)
-                    _app_apply!(editor, InvokeActionOperation(button.action))
+                    _app_apply!(editor, RunCommandOperation(button.command))
                     run_frame!(editor)
                     drawn = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
                     @test any(item -> item[1] == "2 conversations · 0 running", drawn)
@@ -726,7 +732,7 @@ function test_application()
                     toolbar = only(search_documents(editor.document, node -> node isa WidgetToolbar))
                     button = only(item for item in toolbar.elements
                                   if string(item.action.label) == "Assistants")
-                    _app_apply!(editor, InvokeActionOperation(button.action))
+                    _app_apply!(editor, RunCommandOperation(button.command))
                     # The › of the row of the assistant of the window picks it.
                     texts = drawn()
                     rows = [item[3] for item in texts if item[1] == "Window assistant"]
@@ -936,11 +942,13 @@ function test_application()
             end
 
             @testset "Escape in a file selects its tab as a whole, after an open menu closes" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir; focus_file = true)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, root = _app_make_scene(paths[1:1], dir; focus_file = true,
+                                                                         context_menu = true)
+                editor = _app_make_editor(root, composed, iomap)
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
                     operation isa Operation && evaluate_operation(editor, operation)
+                    editor.iomap = print_document(composed, root)
                     operation
                 end
                 drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
@@ -995,7 +1003,7 @@ function test_application()
                 @test !any(text -> occursin("Gestures", text), drawn())
                 function walk(node)
                     if node isa WidgetMenuItem
-                        string(node.action.label) == "Gesture log" && return node.action
+                        string(node.action.label) == "Gesture log" && return node.command
                         node.submenu isa WidgetMenu && return walk(node.submenu)
                     elseif node isa WidgetMenu
                         for element in node.elements
@@ -1005,9 +1013,9 @@ function test_application()
                     end
                     nothing
                 end
-                action = walk(make_window_menu_bar())
-                @test action !== nothing
-                _app_apply!(editor, InvokeActionOperation(action))
+                command = walk(make_window_menu_bar())
+                @test command !== nothing
+                _app_apply!(editor, RunCommandOperation(command))
                 tabs = [tab for group in get_pane_groups(_app_window(document)) for tab in group.tabs]
                 @test count(tab -> tab.content === get_session_gesture_log(; editor), tabs) == 1
                 @test any(text -> occursin("Gestures", text), drawn())
@@ -1055,12 +1063,16 @@ function test_application()
             end
 
             @testset "a press on a menu name opens its menu as a window under the name" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
-                drawn = _app_drawn_at(print_document(composed, scene).output.windows[1].content)
+                # A menu of the bar is a menu of the selected part, which the context
+                # menu window opens.
+                document, scene, composed, iomap, root = _app_make_scene(paths[1:1], dir; context_menu = true)
+                editor = _app_make_editor(root, composed, iomap)
+                drawn = _app_drawn_at(get_iomap_output(iomap).windows[1].content)
                 # The pixel of the label, found where it is drawn.
                 (x, y) = only((x, y) for (text, x, y) in drawn if text == "File")
                 @test length(scene.windows) == 1
-                _app_fire(composed, iomap, MouseClick(:left, x + 2, y + 2, 1, ModifierKeys(); time = 0.0))
+                _app_apply!(editor, _app_fire(composed, iomap,
+                                              MouseClick(:left, x + 2, y + 2, 1, ModifierKeys(); time = 0.0)))
                 @test length(scene.windows) == 2
                 window, popup = scene.windows[1], scene.windows[2]
                 @test popup.content isa WidgetMenu
@@ -1084,9 +1096,14 @@ function test_application()
                 # A popup never takes the focus, so what closes it happens in the
                 # window under it: a press there, or an Escape, which must not reach
                 # the rule of the editor that quits.
-                document, scene, composed, _ = _app_make_scene(paths[1:1], dir)
-                fire(event) = _app_fire(composed, print_document(composed, scene), event)
-                drawn = _app_drawn_at(print_document(composed, scene).output.windows[1].content)
+                document, scene, composed, iomap, root = _app_make_scene(paths[1:1], dir; context_menu = true)
+                editor = _app_make_editor(root, composed, iomap)
+                fire(event) = begin
+                    operation = _app_fire(composed, print_document(composed, root), event)
+                    operation isa Operation && _app_apply!(editor, operation)
+                    operation
+                end
+                drawn = _app_drawn_at(get_iomap_output(iomap).windows[1].content)
                 (fx, fy) = only((x, y) for (text, x, y) in drawn if text == "File")
                 (vx, vy) = only((x, y) for (text, x, y) in drawn if text == "View")
                 labels(menu) = [string(item.action.label) for item in menu.elements
@@ -1100,21 +1117,26 @@ function test_application()
                 @test length(scene.windows) == 1
                 fire(MouseClick(:left, vx + 2, vy + 2, 1, ModifierKeys(); time = 0.0))
                 @test labels(scene.windows[2].content) == labels(view.submenu)
-                @test fire(KeyDown(:escape, ModifierKeys(); time = 0.0)) isa DoNothingOperation
+                # Escape closes the window of the menu and changes no document.
+                @test !is_undo_step(nothing, fire(KeyDown(:escape, ModifierKeys(); time = 0.0)))
                 @test length(scene.windows) == 1
             end
 
             @testset "the menu of a menu name draws its commands, and a press on one runs it" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
-                editor = _app_make_editor(scene, composed, iomap)
-                drawn = _app_drawn_at(print_document(composed, scene).output.windows[1].content)
+                document, scene, composed, iomap, root = _app_make_scene(paths[1:1], dir; context_menu = true)
+                editor = _app_make_editor(root, composed, iomap)
+                drawn = _app_drawn_at(get_iomap_output(iomap).windows[1].content)
                 (x, y) = only((x, y) for (text, x, y) in drawn if text == "File")
-                _app_fire(composed, iomap, MouseClick(:left, x + 2, y + 2, 1, ModifierKeys(); time = 0.0))
+                _app_apply!(editor, _app_fire(composed, iomap,
+                                              MouseClick(:left, x + 2, y + 2, 1, ModifierKeys(); time = 0.0)))
                 @test length(scene.windows) == 2
                 # The popup window draws the commands of the menu, in its own frame.
-                shown = print_document(composed, scene)
+                shown = print_document(composed, root)
                 items = _app_drawn_at(get_iomap_output(shown).windows[2].content)
-                @test [text for (text, _, _) in items] == ["New tab", "Open file…", "Go to file…", "Close tab", "Exit"]
+                # Each item draws the key of its command beside its label.
+                @test [text for (text, _, _) in items] ==
+                      ["New tab", "Ctrl+T", "Open file…", "Ctrl+O", "Go to file…", "Ctrl+P", "Close tab", "Ctrl+W",
+                       "Exit", "Ctrl+Q"]
                 # A press on a command in the popup window runs it and closes the popup.
                 (nx, ny) = only((x, y) for (text, x, y) in items if text == "New tab")
                 before = _app_count_tabs(_app_window(document))
@@ -1122,8 +1144,8 @@ function test_application()
                                      Intent(WindowInput(:widget_popup,
                                                         MouseClick(:left, nx + 2, ny + 2, 1, ModifierKeys(); time = 0.0))),
                                      shown)
-                @test length(scene.windows) == 1
                 _app_apply!(editor, change.operation)
+                @test length(scene.windows) == 1
                 @test _app_count_tabs(_app_window(document)) == before + 1
             end
 
@@ -1133,10 +1155,10 @@ function test_application()
                 drawn() = _app_drawn_strings(print_document(composed, scene).output.windows[1].content)
                 help = only(item for item in make_window_menu_bar().elements
                             if string(item.action.label) == "Help")
-                action(label) = only(item.action for item in help.submenu.elements
-                                     if string(item.action.label) == label)
+                command(label) = only(item.command for item in help.submenu.elements
+                                      if string(item.action.label) == label)
                 @test !any(text -> occursin("document types", text), drawn())
-                _app_apply!(editor, InvokeActionOperation(action("Documents")))
+                _app_apply!(editor, RunCommandOperation(command("Documents")))
                 tabs() = [tab for group in get_pane_groups(_app_window(document)) for tab in group.tabs]
                 # The tree opens in a navigator, so the tab shows it there.
                 shown(tab) = (content = get_wrapped_document(tab.content);
@@ -1146,7 +1168,7 @@ function test_application()
                 # built the groups.
                 @test any(text -> occursin("document types", text), drawn())
                 @test "Platform" in drawn()
-                _app_apply!(editor, InvokeActionOperation(action("About")))
+                _app_apply!(editor, RunCommandOperation(command("About")))
                 @test count(tab -> get_wrapped_document(tab.content) isa AboutPage, tabs()) == 1
                 @test "ProjecturEd" in drawn()
             end
@@ -1158,9 +1180,9 @@ function test_application()
                 editor = _app_make_editor(scene, composed, iomap)
                 help = only(item for item in make_window_menu_bar().elements
                             if string(item.action.label) == "Help")
-                projections = only(item.action for item in help.submenu.elements
+                projections = only(item.command for item in help.submenu.elements
                                    if string(item.action.label) == "Projections")
-                _app_apply!(editor, InvokeActionOperation(projections))
+                _app_apply!(editor, RunCommandOperation(projections))
                 drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
                 place(name) = first((x, y) for (text, x, y) in drawn() if text == name)
                 (x, y) = place("Platform")
@@ -1200,7 +1222,7 @@ function test_application()
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 (group, index) = get_pane_focus(tree)
                 # A tab of its own, and not a page in the navigator of the explorer.
                 @test get_wrapped_document(group.tabs[index].content) isa EvaluatorToplevel
@@ -1232,7 +1254,7 @@ function test_application()
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 (group, index) = get_pane_focus(_app_window(document))
                 evaluator = get_wrapped_document(group.tabs[index].content)
                 @test evaluator isa EvaluatorToplevel
@@ -1300,7 +1322,7 @@ function test_application()
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 (group, index) = get_pane_focus(_app_window(document))
                 evaluator = get_wrapped_document(group.tabs[index].content)
                 shown() = evaluator.elements[length(evaluator.elements)].form.value
@@ -1347,7 +1369,7 @@ function test_application()
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 (group, index) = get_pane_focus(_app_window(document))
                 evaluator = get_wrapped_document(group.tabs[index].content)
                 # A press on the box before "Structured forms" turns the option on,
@@ -1412,7 +1434,7 @@ function test_application()
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 (group, index) = get_pane_focus(_app_window(document))
                 evaluator = get_wrapped_document(group.tabs[index].content)
                 (sx, sy) = only(at("Structured forms"))
@@ -1479,7 +1501,7 @@ function test_application()
                     toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                     button = only(item for item in toolbar.elements
                                   if string(item.action.label) == "Evaluator")
-                    _app_apply!(editor, InvokeActionOperation(button.action))
+                    _app_apply!(editor, RunCommandOperation(button.command))
                     (group, index) = get_pane_focus(_app_window(document))
                     evaluator = get_wrapped_document(group.tabs[index].content)
                     # A tool that the toolbar opens leaves the complete selection
@@ -1539,7 +1561,7 @@ function test_application()
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 (group, index) = get_pane_focus(_app_window(document))
                 evaluator = get_wrapped_document(group.tabs[index].content)
                 # Switch to structured edit. The press on the box leaves the caret in
@@ -1593,7 +1615,7 @@ function test_application()
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
-                _app_apply!(editor, InvokeActionOperation(button.action))
+                _app_apply!(editor, RunCommandOperation(button.command))
                 (group, index) = get_pane_focus(_app_window(document))
                 evaluator = get_wrapped_document(group.tabs[index].content)
                 for code in ("GraphicsCircle(10, 10, 10)", "y = 2x + 1")
@@ -1655,7 +1677,7 @@ function test_application()
                 @test [string(item.action.label) for item in toolbar.elements][3] == "Assistant"
 
                 # While the assistant is open, the button reaches it and makes none.
-                _app_apply!(editor, InvokeActionOperation(button("Assistant").action))
+                _app_apply!(editor, RunCommandOperation(button("Assistant").command))
                 @test length(holding(Assistant)) == 1
                 (group, index) = only(holding(Assistant))
                 @test get_wrapped_document(group.tabs[index].content) === started
@@ -1664,7 +1686,7 @@ function test_application()
                 # of tokens and the greeting of the one the window opened with.
                 close!(Assistant)
                 @test isempty(holding(Assistant))
-                _app_apply!(editor, InvokeActionOperation(button("Assistant").action))
+                _app_apply!(editor, RunCommandOperation(button("Assistant").command))
                 (group, index) = only(holding(Assistant))
                 again = get_wrapped_document(group.tabs[index].content)
                 @test again !== started
@@ -1679,10 +1701,10 @@ function test_application()
                 # The Files tool opens over the folder the window lists, and comes back
                 # so after a close.
                 @test isempty(holding(WorkspaceExplorer))
-                _app_apply!(editor, InvokeActionOperation(button("Files").action))
+                _app_apply!(editor, RunCommandOperation(button("Files").command))
                 @test length(holding(WorkspaceExplorer)) == 1
                 close!(WorkspaceExplorer)
-                _app_apply!(editor, InvokeActionOperation(button("Files").action))
+                _app_apply!(editor, RunCommandOperation(button("Files").command))
                 (group, index) = only(holding(WorkspaceExplorer))
                 @test get_wrapped_document(group.tabs[index].content).workspace.folders[1].pathname == abspath(dir)
             end
@@ -1700,12 +1722,12 @@ function test_application()
                 action_at(x, y) = begin
                     operation = _app_plain(_app_fire(composed, iomap,
                                                      MouseClick(:left, x, y, ModifierKeys(); time = 0.0)))
-                    operation isa InvokeActionOperation ? string(operation.action.label) : nothing
+                    operation isa RunCommandOperation ? operation.command.type : nothing
                 end
-                row = findfirst(y -> action_at(12, y) == "Explorer", 0:2:120)
+                row = findfirst(y -> action_at(12, y) === Explorer, 0:2:120)
                 @test row !== nothing
                 y = (0:2:120)[row]
-                column = findfirst(x -> action_at(x, y) == "Message log", 0:3:600)
+                column = findfirst(x -> action_at(x, y) === MessageLog, 0:3:600)
                 @test column !== nothing
                 x = (0:3:600)[column]
 
@@ -2129,7 +2151,7 @@ function test_application()
                 toolbar = only(search_documents(w.document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
-                _app_apply!(w.editor, InvokeActionOperation(button.action))
+                _app_apply!(w.editor, RunCommandOperation(button.command))
                 # The new tab takes the focus along the caret of the evaluator's
                 # first form, so a text paste reaches the form with no click.
                 @test carets(w) == 1

@@ -7,18 +7,29 @@
 # item for a command that does not exist waits until the command does.
 
 """
+    make_window_command(label, command::Command; icon = nothing, tooltip = nothing,
+                        keys = Any[]) -> WidgetMenuItem
     make_window_command(label, callback; icon = nothing, shortcut = nothing,
                         tooltip = nothing) -> WidgetMenuItem
 
 One command for a band: what it says, and what it does when it is pressed.
 
-`callback` takes the editor and does the work, which is what makes an item
-honest — a band holds commands and never promises. A host builds its own
-commands with this and needs no widget package of its own.
+With a [`Command`](@ref), the item names the command, and the menu is a menu of
+the selected part: when the menu opens, the context menu window routes the
+command along the selection, and the item holds what the nearest part on that
+path makes of it, with the keys of the command in that part. An item whose
+command no part does now is greyed. `keys` are the keys that the item shows when
+the part has none.
+
+With a `callback`, which takes the editor and does the work, a host builds an
+item of its own that no part does.
 
 `tooltip` is what the item says about itself when the pointer rests on it, which
 is where a command with a short label says the whole of what it does.
 """
+make_window_command(label, command::Command; icon = nothing, tooltip = nothing, keys = Any[]) =
+    WidgetMenuItem(label; action = Action(label; icon = icon), command, tooltip, keys)
+
 make_window_command(label, callback; icon = nothing, shortcut = nothing,
                     tooltip = nothing) =
     WidgetMenuItem(label; action = Action(label; icon = icon, shortcut = shortcut,
@@ -38,24 +49,22 @@ Ctrl+P work wherever the focus is.
 
 The Open dialog starts in the folder of the file of the focused tab, else in the
 first folder of the Explorer, else in the current folder.
+
+Each item names a command of the part that does it: the pane tree opens and
+closes the tabs and the files, and the shell of the window quits. The menu is a
+menu of the selected part, so each item does what its key does where the person
+works, and shows that key.
 """
 make_window_file_menu() =
     WidgetMenuItem("File"; submenu = WidgetMenu(Any[
-        make_window_command("New tab", _open_tab!;
-                            shortcut = Shortcut(:t; ctrl = true)),
-        make_window_command("Open file…",
-                            editor -> open_file_dialog!(; directory = _find_open_dialog_folder(editor), editor);
-                            shortcut = Shortcut(:o; ctrl = true),
+        make_window_command("New tab", OpenPaneTabCommand()),
+        make_window_command("Open file…", OpenFileWithDialogCommand();
                             tooltip = "Open a file with the Open dialog."),
-        make_window_command("Go to file…", _open_file_search!;
-                            shortcut = Shortcut(:p; ctrl = true),
+        make_window_command("Go to file…", GoToFileCommand();
                             tooltip = "Find a file of the folders of the Explorer by its name, and open it."),
-        make_window_command("Close tab", _close_tab!;
-                            shortcut = Shortcut(:w; ctrl = true)),
+        make_window_command("Close tab", ClosePaneTabCommand()),
         WidgetSeparator(),
-        make_window_command("Exit", editor -> evaluate_operation(editor, QuitEditorOperation());
-                            shortcut = Shortcut(:q; ctrl = true),
-                            tooltip = "Close the window and quit."),
+        make_window_command("Exit", QuitEditorCommand(); tooltip = "Close the window and quit."),
     ]))
 
 """
@@ -79,23 +88,18 @@ and the scales, each with its buttons.
 """
 make_window_view_menu(; recorded = RECORDED_TOOLS) =
     WidgetMenuItem("View"; submenu = WidgetMenu(Any[
-        make_window_command("Split vertically",
-                            editor -> _split!(editor, :vertical);
-                            shortcut = Shortcut(:backslash; ctrl = true)),
-        make_window_command("Split horizontally",
-                            editor -> _split!(editor, :horizontal);
-                            shortcut = Shortcut(:backslash; ctrl = true, shift = true)),
-        (:gesture_log in recorded ? (make_window_command("Gesture log",
-                                         editor -> _reach_tool!(editor, GestureLog,
-                                                                _make_default_tool(GestureLog));
-                                         tooltip = "Every gesture of this session, and what each one did."),) :
-                    ())...,
-        make_window_command("Appearance",
-                            editor -> _reach_tool!(editor, Appearance, _make_appearance_tool);
-                            shortcut = Shortcut(:comma; ctrl = true),
-                            tooltip = "The zoom and the scales of this window."),
-        make_window_command("Settings",
-                            editor -> _reach_tool!(editor, Settings, _find_tool_settings);
+        make_window_command("Split vertically", SplitPaneRightCommand()),
+        make_window_command("Split horizontally", SplitPaneDownCommand()),
+        (:gesture_log in recorded ?
+            (make_window_command("Gesture log", ReachPaneToolCommand(GestureLog, _make_default_tool(GestureLog));
+                                 tooltip = "Every gesture of this session, and what each one did."),) :
+            ())...,
+        # The appearance of the editor wraps the whole editor, outside the window, so
+        # the item shows the key of the appearance itself.
+        make_window_command("Appearance", ReachPaneToolCommand(Appearance, _make_appearance_tool);
+                            tooltip = "The zoom and the scales of this window.",
+                            keys = collect_command_keys(AppearanceDocument, ShowAppearanceCommand())),
+        make_window_command("Settings", ReachPaneToolCommand(Settings, _find_tool_settings);
                             tooltip = "Change how this editor works."),
     ]))
 
@@ -117,12 +121,12 @@ own.
 **Gestures** and **Command palette** come first, each only when the wrapper of
 its name is on: `gesture_help` and `command_palette` say which are. Each does
 what its key does, F1 or Ctrl+Shift+P: it opens the tool, or closes it when it
-is open. The wrapper keeps its tool, so the command sends
-`ToggleGestureHelpOperation` or `ToggleCommandPaletteOperation` with a route into
-the content of the shell. The wrapper is around the shell, so it finds the
-operation on its way up and answers what its key answers. The item carries no
-shortcut, because the key reaches the wrapper itself, and its tooltip names the
-key from the binding of the wrapper.
+is open. The wrapper keeps its tool and opens or closes it while it reads the
+key, so the two items name no command, which the menu would route when it opens:
+each sends `ToggleGestureHelpOperation` or `ToggleCommandPaletteOperation` with a
+route into the content of the shell, and the wrapper, which is around the shell,
+finds the operation on its way up and answers what its key answers. Its tooltip
+names the key from the binding of the wrapper.
 """
 make_window_help_menu(; about = _ -> AboutPage(), gesture_help = false, command_palette = false) =
     WidgetMenuItem("Help"; submenu = WidgetMenu(Any[
@@ -140,14 +144,12 @@ make_window_help_menu(; about = _ -> AboutPage(), gesture_help = false, command_
                                                       text = "Find a command that works here, and run it.")),) :
                            ())...,
         make_window_command("Documents",
-                            editor -> _reach_tool!(editor, DocumentTypeList,
-                                                   _make_navigating_tool(DocumentTypeList));
+                            ReachPaneToolCommand(DocumentTypeList, _make_navigating_tool(DocumentTypeList));
                             tooltip = "Every document type that an empty tab can make, by package and by slice."),
         make_window_command("Projections",
-                            editor -> _reach_tool!(editor, ProjectionList,
-                                                   _make_navigating_tool(ProjectionList));
+                            ReachPaneToolCommand(ProjectionList, _make_navigating_tool(ProjectionList));
                             tooltip = "Every projection, by package and by slice: the views of a document, and the projections that combine them."),
-        make_window_command("About", editor -> _reach_tool!(editor, AboutPage, about);
+        make_window_command("About", ReachPaneToolCommand(AboutPage, about);
                             tooltip = "What this program is, and its version."),
     ]))
 
@@ -161,12 +163,11 @@ The menu bar both binaries share: [`make_window_file_menu`](@ref), then
 `gesture_help` and `command_palette`. Help is the last menu, as on a desktop. A
 host that wants another bar builds a `WidgetMenu` from the menus it wants.
 
-**A menu item here performs its command.** `WidgetShell` fires a menu shortcut
-**before the focused widget sees the key**, so an item that carries a shortcut it
-cannot perform does not merely say nothing — it takes the key away from whatever
-could have answered it. An item therefore goes on the bar only once it has a
-callback that does the work, and the callback is the pane slice's own verb, so
-the menu is a second way to reach one implementation and never a copy of it.
+**A menu item here names a command of a part.** The item says what the command
+is called and which part does it; the part does it with the method of its
+command, as its key does, so the menu is a second way to one implementation and
+never a copy of it. A menu of the bar is a menu of the selected part, and an
+item whose command no part on the path of the selection does now is greyed.
 
 What is not here yet, and why: **Save** and **Reload** belong to the file tab's
 own gesture table, and the clipboard's five to the clipboard wrapper. Each needs a
@@ -292,8 +293,9 @@ _make_recorded_tool_commands(recorded) = (
 A toolbar button for one tool of the window: a tab that holds a document of
 `type`.
 
-**A press reaches the tool, and makes one only when there is none.** It gives
-the focus to a tab that holds a `type`: the first one in the focused group, else
+**A press reaches the tool, and makes one only when there is none.** The button
+starts [`ReachPaneToolCommand`](@ref) along the selection: the pane tree gives
+the focus to a tab that holds a `type`, the first one in the focused group, else
 the first one in the window. When no tab holds one, it opens `make(editor)` in a
 new tab. So a second press never shows the same tool twice, and a person who
 wants a second one opens it with `Ctrl+T` and the name of the tool.
@@ -308,9 +310,8 @@ The button shows `icon` alone and says `tooltip`; see [`WidgetToolbarItem`](@ref
 """
 make_window_tool_command(label, type::Type; icon = nothing, tooltip = nothing,
                          make = _make_default_tool(type)) =
-    WidgetToolbarItem(label; action = Action(label; icon = icon,
-                                             callback = editor -> _reach_tool!(editor, type, make)),
-                             tooltip = tooltip)
+    WidgetToolbarItem(label; action = Action(label; icon = icon),
+                             command = ReachPaneToolCommand(type, make), tooltip = tooltip)
 
 _make_default_tool(type::Type) = editor -> run_with_evaluation_editor(() -> make_insertion_document(type), editor)
 
@@ -331,22 +332,6 @@ _make_navigating_tool(type::Type) = _ -> Navigator(make_insertion_document(type)
 # What a tool tab shows: the content of the navigator that a tool opens in, else
 # the document itself.
 _get_tool_document(document) = document isa Navigator ? document.content : document
-
-# The pane slice's own edits, in the pane tree that holds the focus. A menu
-# command is a second way to the one implementation. It runs while the editor
-# evaluates the command, so it posts its edit, made through the readers, and the
-# loop evaluates it at the top of the next frame.
-function _find_focused_tree(editor)
-    reference = find_pane_tree_reference(; editor)
-    reference === nothing ? nothing : (reference, evaluate_reference(editor.document, reference))
-end
-
-function _post_tree_operation!(editor, tree_reference, operation, description)
-    operation === nothing && return nothing
-    rooted = read_rooted_operation(editor, tree_reference, operation; description)
-    rooted === nothing || post_pane_operation!(editor, rooted)
-    nothing
-end
 
 # A command for a wrapper around the shell. The operation goes to the content of
 # the shell, so every reader around the shell reads it on its way up, and the
@@ -381,77 +366,6 @@ function _find_shell_reference(root)
     found = search_references(root, node -> node isa WidgetShell;
                               walk = DocumentWalk(; descend = (parent, child) -> !(parent isa WidgetShell)))
     length(found) == 1 ? only(found) : nothing
-end
-
-function _open_tab!(editor)
-    found = _find_focused_tree(editor)
-    found === nothing && return nothing
-    tree_reference, tree = found
-    group = get_pane_focused_group(tree)
-    group === nothing && return nothing
-    _post_tree_operation!(editor, tree_reference,
-                          make_pane_open_tab_operation(tree, group, default_new_pane_tab()),
-                          "Open a new tab")
-end
-
-function _close_tab!(editor)
-    found = _find_focused_tree(editor)
-    found === nothing && return nothing
-    tree_reference, tree = found
-    focus = get_pane_focus(tree)
-    focus === nothing && return nothing
-    group, index = focus
-    index == 0 && return nothing
-    _post_tree_operation!(editor, tree_reference, make_pane_close_tab_operation(tree, group, index),
-                          "Close the pane " * get_pane_tab_title_string(group.tabs[index]))
-end
-
-# A tool of the window, in a tab. A tab that already holds a `type` takes the
-# focus instead, so a press never shows one tool twice. A session log is the log
-# its recorder has written since the window opened, so it holds what happened
-# before the tab existed.
-function _reach_tool!(editor, type::Type, make)
-    found = _find_focused_tree(editor)
-    found === nothing && return nothing
-    tree_reference, tree = found
-    tool = _find_tool_tab(tree, type)
-    if tool === nothing
-        # A tab is titled by what it shows, and a navigator by its page.
-        post_pane_operation!(editor, make_open_pane_operation(make(editor); focus = true, editor))
-    else
-        group, index = tool
-        _post_tree_operation!(editor, tree_reference, make_pane_focus_operation(tree, group, index),
-                              "Focus the pane " * get_pane_tab_title_string(group.tabs[index]))
-    end
-    nothing
-end
-
-# The tab that holds a `type`: the first one in the focused group, which is the
-# one nearest to the person, else the first one in the window.
-function _find_tool_tab(tree, type::Type)
-    focused = get_pane_focused_group(tree)
-    groups = get_pane_groups(tree)
-    ordered = focused === nothing ? groups :
-              Any[focused, (group for group in groups if group !== focused)...]
-    for group in ordered
-        for (index, tab) in enumerate(group.tabs)
-            _get_tool_document(get_wrapped_document(tab.content)) isa type && return (group, index)
-        end
-    end
-    nothing
-end
-
-function _split!(editor, orientation::Symbol)
-    found = _find_focused_tree(editor)
-    found === nothing && return nothing
-    tree_reference, tree = found
-    group = get_pane_focused_group(tree)
-    group === nothing && return nothing
-    _post_tree_operation!(editor, tree_reference,
-                          make_pane_split_operation(tree, group; orientation,
-                                                    side = orientation === :vertical ? :right : :below,
-                                                    tab = default_new_pane_tab()),
-                          "Split the pane")
 end
 
 """

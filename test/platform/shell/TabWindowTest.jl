@@ -206,18 +206,18 @@ end
     editor, backend, screen = _tw_two_tab_editor()
     tree = get_window_tree(screen.windows[1].content)
     group = only(get_pane_groups(tree))
-    menu = ProjecturedPlatform.PaneModule._make_tab_menu(tree, group, 2)
+    menu = ProjecturedPlatform.PaneModule._make_tab_menu(tree)
     item = only(element for element in menu.elements
                 if element isa WidgetMenuItem && string(element.action.label) == "Move to new window")
-    @test item.enabled
-    evaluate_operation(editor, item.operation)
+    @test item.command == MovePaneTabToWindowCommand()
+    # The menu of tab 2 routes the command to that tab.
+    operation = make_command_operation(item.command, tree, get_pane_tab_reference(tree, group, 2))
+    @test operation !== nothing
+    evaluate_operation(editor, operation)
     run_frame!(editor)
     @test count(window -> window.style === :normal, screen.windows) == 2
     @test length(group.tabs) == 1
-    only_menu = ProjecturedPlatform.PaneModule._make_tab_menu(tree, group, 1)
-    only_item = only(element for element in only_menu.elements
-                     if element isa WidgetMenuItem && string(element.action.label) == "Move to new window")
-    @test !only_item.enabled
+    @test make_command_operation(item.command, tree, get_pane_tab_reference(tree, group, 1)) === nothing
 end
 
 # Whether `operation` is or holds an operation of type `T`.

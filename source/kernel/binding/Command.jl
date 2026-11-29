@@ -85,10 +85,10 @@ function _is_command_name(name)
 end
 
 # The type and the text of a command, as top-level code of the module that
-# declares it.
+# declares it. A docstring before the declaration documents the type.
 function _make_command_definition(name::Symbol, fields, text)
     quote
-        struct $(esc(name)) <: $(@__MODULE__).Command
+        Base.@__doc__ struct $(esc(name)) <: $(@__MODULE__).Command
             $(map(esc, fields)...)
         end
         $(@__MODULE__).describe_command(::Type{$(esc(name))}) = $text

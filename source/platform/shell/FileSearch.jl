@@ -47,20 +47,3 @@ _collect_entry_folders!(folders, workspace::Workspace) =
     (append!(folders, String[String(folder.pathname) for folder in workspace.folders]); folders)
 _collect_entry_folders!(folders, explorer::WorkspaceExplorer) =
     _collect_entry_folders!(folders, explorer.workspace)
-
-# The folder where the Open dialog starts: the folder of the file of the focused
-# tab, else the first folder of the Explorer, else the current folder.
-function _find_open_dialog_folder(editor)
-    tree_reference = find_pane_tree_reference(; editor)
-    if tree_reference !== nothing
-        tree = evaluate_reference(editor.document, tree_reference)
-        focus = get_pane_focus(tree)
-        if focus !== nothing && last(focus) > 0
-            group, index = focus
-            path = find_shown_file_path(group.tabs[index].content)
-            path === nothing || return dirname(path)
-        end
-    end
-    folders = _collect_explorer_folders(editor)
-    isempty(folders) ? pwd() : first(folders)
-end

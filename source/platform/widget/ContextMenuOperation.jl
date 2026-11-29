@@ -18,7 +18,11 @@ Open the menus of the parts under the pointer.
 - `placement` — `nothing`, or a function that takes the reference of the part
   from the screen and answers the placement of the window
   (`WindowDocument`), such as `make_shell_top_placement`. With `nothing` the
-  window stands at the point, else below the part.
+  window stands at the point, else below the part;
+- `selected` — whether the menu is a menu of the selected part, as a menu of the
+  menu bar of a window is: the window then routes the commands of its items
+  along the selection, and along `source` while nothing is selected, as a key
+  reaches only the parts around the selection.
 
 It collects (`is_collecting_operation`): each document around the part that
 answered reads the click too, and its menu is added after the nearer ones. A
@@ -32,9 +36,12 @@ struct OpenContextMenuOperation <: Operation
     source::Reference
     point::Union{Nothing,Tuple{Int,Int}}
     placement::Any
+    selected::Bool
 end
 
-OpenContextMenuOperation(layers, source, point) = OpenContextMenuOperation(layers, source, point, nothing)
+OpenContextMenuOperation(layers, source, point) = OpenContextMenuOperation(layers, source, point, nothing, false)
+OpenContextMenuOperation(layers, source, point, placement) =
+    OpenContextMenuOperation(layers, source, point, placement, false)
 
 is_collecting_operation(::OpenContextMenuOperation) = true
 
@@ -48,7 +55,8 @@ function join_collected_operations(inner::OpenContextMenuOperation, outer::OpenC
                                         for (title, menu, below) in outer.layers]
     OpenContextMenuOperation(vcat(inner.layers, layers), inner.source,
                              inner.point === nothing ? outer.point : inner.point,
-                             inner.placement === nothing ? outer.placement : inner.placement)
+                             inner.placement === nothing ? outer.placement : inner.placement,
+                             inner.selected)
 end
 
 # How many steps of `path` come after `prefix`, or `nothing` when `path` does not
@@ -65,12 +73,14 @@ end
 operation_reference(operation::OpenContextMenuOperation) = operation.source
 
 retarget_operation(operation::OpenContextMenuOperation, reference) =
-    OpenContextMenuOperation(operation.layers, reference, operation.point, operation.placement)
+    OpenContextMenuOperation(operation.layers, reference, operation.point, operation.placement,
+                             operation.selected)
 
 function map_operation_position(operation::OpenContextMenuOperation, move)
     operation.point === nothing && return operation
     x, y = move(operation.point...)
-    OpenContextMenuOperation(operation.layers, operation.source, (Int(x), Int(y)))
+    OpenContextMenuOperation(operation.layers, operation.source, (Int(x), Int(y)), operation.placement,
+                             operation.selected)
 end
 
 """

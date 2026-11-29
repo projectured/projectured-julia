@@ -53,7 +53,7 @@ end
         AdjustScaleOperation(doc.appearance.scale, :spacing_scale, 1)
     KeyDown(:left_bracket; ctrl, alt) => "Make the spacing smaller" =>
         AdjustScaleOperation(doc.appearance.scale, :spacing_scale, -1)
-    KeyDown(:comma; ctrl) => "Show the appearance" =>
+    KeyDown(:comma; ctrl) => ShowAppearanceCommand => "Show the appearance" =>
         InvokeActionOperation(Action("Show the appearance";
             callback = editor -> show_document!(doc.appearance; title = "Appearance", editor)))
 end

@@ -236,8 +236,16 @@ function _make_add_tab_operation(tree::PaneTree, place)
     AddExplorerEntryOperation(_get_tab_document(group.tabs[index]))
 end
 
+# Two commands of the tree whose operations the shell makes, because the shell
+# holds the dialog and the search of the files: the shell writes their methods,
+# and the table gives their keys.
+@command OpenFileWithDialogCommand "Open a file with the Open dialog"
+@command GoToFileCommand "Find a file of the folders of the Explorer by its name, and open it"
+
 @gestures PaneTree begin
     KeyDown(:t; ctrl) => OpenPaneTabCommand => "Open a new tab" => _open_tab(doc, place)
+    KeyDown(:o; ctrl) => OpenFileWithDialogCommand
+    KeyDown(:p; ctrl) => GoToFileCommand
     KeyDown(:w; ctrl) => ClosePaneTabCommand => "Close the tab" => _close_tab(doc, place)
     KeyDown(:d; ctrl, shift) => DuplicatePaneTabCommand => "Duplicate the tab" =>
         _duplicate_tab(doc, place)

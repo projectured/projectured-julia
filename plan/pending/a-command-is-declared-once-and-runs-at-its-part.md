@@ -247,7 +247,15 @@ worktree.
   test of the example: Ctrl+W closes `people.json`, and Close in the menu of `notes.md` closes
   `notes.md` while the selection stays. Test: `test_pane_gestures`, `test_context_menu_window`,
   `test_widget_context_menu`, `test_pane_reader`.
-- [ ] **Step 3. The menu bar and the window toolbar** (D6, D7, D8). The menus of the bar through the
+- [x] **Step 3. The menu bar and the window toolbar** (D6, D7, D8). Done: the menus of the bar
+  through the context menu window as menus of the selected part, the commands of the window, the
+  toolbar with `RunCommandOperation`, and the shell that reads a routed command. Tests:
+  `test_window_shell` (165, with File → Close tab, its grey state and Ctrl+O), `test_window_wrappers`
+  (74), `test_tab_window`, `test_context_menu_window`, `test_pane_reader`, `test_application`
+  (425, 3 known broken), `test_history_sweep` (169: the marker of the palette passes now and is a
+  `@test`), `test_gesture_map`, `test_command_palette`, `test_command_palette_decorator`,
+  `test_gesture_help`. Also in this step: the kernel fixes that the first broad run found (a
+  docstring before `@command`, and a bare `using` in the editor module). See §7. The menus of the bar through the
   context menu window with the selection as `source`, the commands of D8, `RunCommandOperation`,
   and the items and the buttons that hold commands. The shortcut rule of the shell goes. A test:
   File → Close tab closes the focused tab, the item is grey in a group with no tab, and Ctrl+O and
@@ -361,4 +369,55 @@ worktree.
   as the item did, and a content with no duplicate has no command.
 - **Five rules stay gesture bindings:** Ctrl+F, the Alt walk, the two Escapes and the double
   click. They move the selection by the key, or read the answer of the child.
+
+### Step 3
+
+- **A menu of the bar is a menu of the selected part.** An item whose submenu names a command opens
+  the submenu in the context menu window, `popup_gap` below its bottom left corner, as the popup
+  did. `OpenContextMenuOperation` has the flag `selected`: the window routes the command of each
+  item along the selection of its state, and along the path of the item of the bar while nothing
+  is selected. A key with no selection reaches only the parts around it, such as the shell, so the
+  menu does the same: Exit works, and Close tab is greyed.
+- **The shell reads a routed command that its band does not answer.** The route reader of
+  `WidgetShell` passes a change to its band and read no table of the shell, so Ctrl+Q of the shell
+  never answered a menu. Now a command that no part of the band does goes to the table of the shell
+  at the route.
+- **The commands of the window, and where they are:**
+  - the tabs and the splits: the commands of the pane tree of step 2;
+  - Ctrl+O and Ctrl+P: `OpenFileWithDialogCommand` and `GoToFileCommand`, declared with `@command`
+    in the pane slice, whose table gives their keys. The shell writes their methods on `PaneTree`,
+    because the shell holds the dialog and the search, and their operations
+    (`OpenFileDialogOperation`, `OpenFileSearchOperation`) do the work of the editor when they run;
+  - Ctrl+Q: `QuitEditorCommand` of `WidgetShell`, not of `ScreenDocument`. The screen reads the
+    input of its windows, which no key pattern matches, and the shell is the nearest part of the
+    window on the path of every key;
+  - the tools of the toolbar and of the View and Help menus: `ReachPaneToolCommand(type, make)`,
+    declared in the shell, with its method on `PaneTree` and `OpenPaneToolOperation(make)`, which
+    makes the tool when it runs;
+  - Ctrl+,: `ShowAppearanceCommand` of `AppearanceDocument`. The appearance wraps the whole editor,
+    outside the window, so no menu of the window reaches it: the item Appearance of the View menu
+    starts `ReachPaneToolCommand(Appearance, …)`, as before, and shows the keys of
+    `ShowAppearanceCommand`.
+- **Gestures and Command palette of the Help menu keep a callback.** Each wrapper opens or closes its
+  window while it reads its key, so a menu that routes a command when it opens would toggle the
+  window at the open. The two items send their toggle operation into the content of the shell, as
+  before, and name no command.
+- **`make_window_command(label, command)`** makes an item that names a command; the form with a
+  callback stays, because a host builds items that no part does, as the Project menu of the IDE of
+  omnet-julia does.
+- **A button of the toolbar** holds a command (`WidgetToolbarItem(; command)`), and a press answers
+  `RunCommandOperation(command)`, whose evaluation routes the command along the selection of the
+  editor and evaluates the answer.
+- **The shortcut rule of the shell stays.** It fires the `Action` of an item that carries a
+  shortcut, as Ctrl+S of the widget examples does. No item of the window carries a shortcut now, so
+  the rule no longer doubles a row of a table, which was the reason of D10 to remove it.
+- **Two kernel fixes from the first broad run.** A docstring before `@command` failed, because the
+  macro gave a block: the macro marks the struct with `Base.@__doc__`. The layering guard of the
+  kernel wants a bare `using ..GestureBindingModule` in the editor module, not a list of names.
+- **The marker of the palette in the history sweep passes now:** the palette leaves no step in the
+  undo of the window. It was marked on 2026-11-06 and not studied; it is a `@test` again.
+- **The File menu draws the keys of its commands** beside their labels, as a context menu does.
+- **The tests of the application** run a window item with `RunCommandOperation(item.command)`, and
+  the four tests that open a menu of the bar build their scene inside the context menu window
+  (`_app_make_scene(…; context_menu = true)`), as the window of the application is.
 

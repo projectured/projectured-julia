@@ -150,7 +150,7 @@ function read_intent(p::ContextMenuWindowProjection, recursion, change::Intent,
     menu, rest = _take_context_menu(_read_menu_content(p, recursion, change, iomap))
     rest = _lift_menu_part_edits(p, recursion, iomap, rest)
     own = if menu !== nothing
-        _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, menu))
+        _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, _with_menu_source(state, menu)))
     elseif event !== nothing && state.shown > 0 && !_is_menu_window_open(state)
         _forget_context_menu(state)
     end
@@ -180,12 +180,24 @@ function _read_routed_menu(p::ContextMenuWindowProjection, recursion, change::In
     answer isa Intent || return answer
     menu, rest = _take_context_menu(answer.operation)
     menu === nothing && return answer
+    menu = _with_menu_source(iomap.input, menu)
     opened = _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, menu))
     Intent(answer.gesture, _join_menu_operations(rest, opened),
            answer.description, answer.domain, answer.route)
 end
 
 # ── The commands of the items ─────────────────────────────────────────────
+
+# `menu` with the source that its commands go along: a menu of the selected part
+# takes the selection of the state, the place that a key goes to, and its own
+# source while nothing is selected.
+function _with_menu_source(state::ContextMenuWindowState, menu::OpenContextMenuOperation)
+    menu.selected || return menu
+    selection = get_selection(state)
+    selection === nothing && return menu
+    OpenContextMenuOperation(menu.layers, strip_reference_types(selection), menu.point, menu.placement,
+                             menu.selected)
+end
 
 # `menu` with the command of each item done at the part of its layer, once, when
 # the menu opens: the part of a layer is the source without the steps below that
@@ -198,7 +210,7 @@ function _read_menu_commands(p::ContextMenuWindowProjection, recursion, iomap::C
     layers = Tuple{String,Document,Int}[
         (title, _read_item_commands(p, recursion, iomap, content, steps[1:(length(steps) - below)]), below)
         for (title, content, below) in menu.layers]
-    OpenContextMenuOperation(layers, menu.source, menu.point, menu.placement)
+    OpenContextMenuOperation(layers, menu.source, menu.point, menu.placement, menu.selected)
 end
 
 function _read_item_commands(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,

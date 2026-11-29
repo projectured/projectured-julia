@@ -70,7 +70,7 @@ import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments, make_pred_document
 import ..StyleModule: get_theme_place
 import ..TreeModule: get_tree_children_steps
-export AppearanceDocument, make_appearance_document, find_editor_appearance
+export AppearanceDocument, make_appearance_document, ShowAppearanceCommand, find_editor_appearance
 export APPEARANCE_SCALES, AdjustZoomOperation, AdjustScaleOperation, copy_zoom_to_display!,
        ReplaceThemeValueOperation, SaveAppearanceOperation, LoadAppearanceOperation
 export AppearanceManagingProjection, AppearanceManagingIoMap, is_appearance_change

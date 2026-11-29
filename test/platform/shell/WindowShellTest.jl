@@ -9,16 +9,24 @@ _is_focused_at(tree, group, index) = begin
     focus !== nothing && focus[1] === group && focus[2] == index
 end
 
-# Every action the menu bar carries, at any depth.
-function _menu_actions()
-    found = Action[]
+# Every item of the menu bar, at any depth.
+function _menu_items()
+    found = WidgetMenuItem[]
     walk(node) = begin
-        node isa WidgetMenuItem && (push!(found, node.action);
+        node isa WidgetMenuItem && (push!(found, node);
                                     node.submenu isa WidgetDocument && walk(node.submenu))
         node isa WidgetMenu && foreach(walk, collect(node.elements))
     end
     walk(make_window_menu_bar())
     found
+end
+
+# The command of a menu item or a button, done by the pane tree at its selection,
+# as a press does it along the selection.
+function _run_window_command(editor, tree, command)
+    operation = make_command_operation(command, tree, get_selection(tree))
+    operation === nothing || evaluate_operation(editor, operation)
+    operation
 end
 
 # A backend that declares no output, so the window wrapper of `build_editor` puts
@@ -50,22 +58,14 @@ _submenu(menu, name) = begin
     isempty(found) ? nothing : first(found).submenu
 end
 
-@testset "a menu item performs its command" begin
-    # `WidgetShell` fires a menu shortcut before the focused widget sees the key,
-    # so an item that cannot perform its command takes the key from whatever
-    # could have answered it. Every item on the bar must carry a callback.
-    items = Action[]
-    walk(node) = begin
-        node isa WidgetMenuItem && (push!(items, node.action);
-                                    node.submenu isa WidgetDocument && walk(node.submenu))
-        node isa WidgetMenu && foreach(walk, collect(node.elements))
-    end
-    walk(make_window_menu_bar())
-    for action in items
-        action.shortcut === nothing && continue
-        @test action.callback !== nothing
-    end
-    @test !isempty(items)
+@testset "a menu item names the command of a part" begin
+    # Each item of the window names a command, which a part does with its method;
+    # the keys come from the table of that part, so no item carries a shortcut of
+    # its own that takes a key from the part that answers it.
+    leaves = [item for item in _menu_items() if item.submenu === nothing]
+    @test !isempty(leaves)
+    @test all(item -> item.command isa Command, leaves)
+    @test all(item -> item.action.shortcut === nothing && item.action.callback === nothing, leaves)
 end
 
 @testset "the bar holds one menu of each make function, in order" begin
@@ -73,10 +73,14 @@ end
     @test string(file.action.label) == "File"
     @test _labels(file.submenu) == ["New tab", "Open file…", "Go to file…", "Close tab", "Exit"]
     @test file.submenu.elements[5] isa WidgetSeparator
-    keys = Dict(string(item.action.label) => item.action.shortcut for item in file.submenu.elements
-                if item isa WidgetMenuItem)
-    @test describe_gesture_pattern(keys["Open file…"]) == describe_gesture_pattern(Shortcut(:o; ctrl = true))
-    @test describe_gesture_pattern(keys["Go to file…"]) == describe_gesture_pattern(Shortcut(:p; ctrl = true))
+    commands = Dict(string(item.action.label) => item.command for item in file.submenu.elements
+                    if item isa WidgetMenuItem)
+    @test commands["Open file…"] == OpenFileWithDialogCommand()
+    @test commands["Close tab"] == ClosePaneTabCommand()
+    @test describe_gesture_pattern(only(collect_command_keys(PaneTree, OpenFileWithDialogCommand()))) ==
+          describe_gesture_pattern(Shortcut(:o; ctrl = true))
+    @test describe_gesture_pattern(only(collect_command_keys(PaneTree, GoToFileCommand()))) ==
+          describe_gesture_pattern(Shortcut(:p; ctrl = true))
     @test string(view.action.label) == "View"
     @test _labels(view.submenu) ==
           ["Split vertically", "Split horizontally", "Gesture log", "Appearance", "Settings"]
@@ -122,10 +126,10 @@ end
                   document isa Navigator ? document.content : document)
     holding(type) = [shown(tab) for tab in group.tabs if shown(tab) isa type]
     for (item, type) in zip(help.submenu.elements, [DocumentTypeList, ProjectionList, AboutPage])
-        evaluate_operation(editor, InvokeActionOperation(item.action))
+        _run_window_command(editor, tree, item.command)
         @test length(holding(type)) == 1
         first_tab()
-        evaluate_operation(editor, InvokeActionOperation(item.action))
+        _run_window_command(editor, tree, item.command)
         @test length(holding(type)) == 1
         @test _is_focused_at(tree, group, findfirst(tab -> shown(tab) isa type, collect(group.tabs)))
     end
@@ -169,13 +173,13 @@ end
     editor = _ShellFakeEditor(tree)
     before = sum(length(group.tabs) for group in get_pane_groups(tree))
 
-    new_tab = only(a for a in _menu_actions() if string(a.label) == "New tab")
-    evaluate_operation(editor, InvokeActionOperation(new_tab))
+    new_tab = only(item for item in _menu_items() if string(item.action.label) == "New tab")
+    _run_window_command(editor, tree, new_tab.command)
     @test sum(length(group.tabs) for group in get_pane_groups(tree)) == before + 1
 
-    split = only(a for a in _menu_actions() if string(a.label) == "Split vertically")
+    split = only(item for item in _menu_items() if string(item.action.label) == "Split vertically")
     groups = length(get_pane_groups(tree))
-    evaluate_operation(editor, InvokeActionOperation(split))
+    _run_window_command(editor, tree, split.command)
     @test length(get_pane_groups(tree)) == groups + 1
 end
 
@@ -187,13 +191,13 @@ end
     editor = _ShellFakeEditor(tree)
     holding() = [(group, index) for group in get_pane_groups(tree)
                  for (index, tab) in enumerate(group.tabs) if tab.content isa GestureLog]
-    open_log = only(a for a in _menu_actions() if string(a.label) == "Gesture log")
+    open_log = only(item for item in _menu_items() if string(item.action.label) == "Gesture log")
 
-    evaluate_operation(editor, InvokeActionOperation(open_log))
+    _run_window_command(editor, tree, open_log.command)
     @test length(holding()) == 1
     # A second press gives the focus back to that tab and opens no other.
     first_tab()
-    evaluate_operation(editor, InvokeActionOperation(open_log))
+    _run_window_command(editor, tree, open_log.command)
     @test length(holding()) == 1
     (group, index) = only(holding())
     focus = get_pane_focus(tree)
@@ -212,7 +216,8 @@ end
     make = editor_seen -> (push!(given, editor_seen); GestureLog())
     button = make_window_tool_command("Gesture log", GestureLog; icon = :keyboard, make = make)
     @test button isa WidgetToolbarItem
-    press() = evaluate_operation(editor, InvokeActionOperation(button.action))
+    @test button.command isa ReachPaneToolCommand
+    press() = _run_window_command(editor, tree, button.command)
     holding() = [(group, index) for group in get_pane_groups(tree)
                  for (index, tab) in enumerate(group.tabs)
                  if get_wrapped_document(tab.content) isa GestureLog]
@@ -253,7 +258,7 @@ end
     apply_pane_operation!(tree, make_pane_focus_operation(tree, group, 1))
     editor = _ShellFakeEditor(tree)
     button = make_window_tool_command("Gesture log", GestureLog)
-    evaluate_operation(editor, InvokeActionOperation(button.action))
+    _run_window_command(editor, tree, button.command)
     @test length(group.tabs) == 2
     @test _is_focused_at(tree, group, 2)
 end
@@ -305,10 +310,10 @@ end
              FrameStatistics, FrameTimeSeries, SelectionInspector]
     holding(type) = count(tab -> get_wrapped_document(tab.content) isa type, group.tabs)
     for (item, type) in zip(bar.elements, types)
-        evaluate_operation(editor, InvokeActionOperation(item.action))
+        _run_window_command(editor, tree, item.command)
         @test holding(type) == 1
         first_tab()
-        evaluate_operation(editor, InvokeActionOperation(item.action))
+        _run_window_command(editor, tree, item.command)
         @test holding(type) == 1
     end
     @test length(group.tabs) == 1 + length(types)
@@ -322,7 +327,7 @@ end
         tree = PaneTree(PaneGroup(PaneTab[PaneTab("a", PrimitiveString("x"))]))
         apply_pane_operation!(tree, make_pane_focus_operation(tree, first(get_pane_groups(tree)), 1))
         files = only(filter(item -> string(item.action.label) == "Files", bar.elements))
-        evaluate_operation(_ShellFakeEditor(tree), InvokeActionOperation(files.action))
+        _run_window_command(_ShellFakeEditor(tree), tree, files.command)
         folders(tree)
     end
     @test press_files(make_window_toolbar()) == [pwd()]
@@ -494,9 +499,72 @@ end
     window = get_wrapped_document(editor.document).windows[1].id
     push_event!(editor.backend, WindowInput(window, KeyDown(:q, ModifierKeys(ctrl = true); time = 0.0)))
     @test EditorModule.run_read_stage!(editor)
-    @test editor.operation isa InvokeActionOperation
-    @test string(editor.operation.action.label) == "Exit"
+    @test editor.operation isa QuitEditorOperation
     @test_throws QuitEditorException EditorModule.run_evaluate_stage!(editor)
+    # The item Exit names the command that Ctrl+Q starts in the shell.
+    exit = only(item for item in _menu_items() if string(item.action.label) == "Exit")
+    @test exit.command == QuitEditorCommand()
+    @test describe_gesture_pattern(only(collect_command_keys(WidgetShell, QuitEditorCommand()))) ==
+          describe_gesture_pattern(Shortcut(:q; ctrl = true))
+end
+
+@testset "File → Close tab closes the focused tab and is greyed with no tab; Ctrl+O opens the dialog" begin
+    # The menu of the bar is a menu of the selected part: the context menu window
+    # routes the command of each item along the selection when the menu opens.
+    backend = HeadlessBackend()
+    editor = build_editor(WidgetLabel("hi"), NaturalToGraphics(measure = FontFileMeasure());
+                          backend, devices = ProjecturedKernel.DeviceModule.Device[Keyboard(), Mouse()],
+                          shell = true)
+    run_frame!(editor)
+    screen = get_wrapped_document(editor.document)
+    window = screen.windows[1].id
+    tree = evaluate_reference(editor.document, find_pane_tree_reference(; editor))
+    tabs() = sum(length(group.tabs) for group in get_pane_groups(tree))
+    time = Ref(1.0)
+    send!(id, event) = (push_event!(backend, WindowInput(id, event)); run_frame!(editor))
+    function click!(id, x, y)
+        send!(id, MouseMove(x, y; time = time[] += 0.1))
+        send!(id, MouseDown(:left, x, y, ModifierKeys(); time = time[] += 0.1))
+        send!(id, MouseUp(:left, x, y, ModifierKeys(); time = time[] += 0.05))
+    end
+    place_of(id, text) = _cm_place_of(_cm_drawn_window(editor, screen, id), text)
+    popups() = [w for w in screen.windows if w.style === :popup]
+    function open_file_menu!()
+        (x, y) = place_of(window, "File")
+        click!(window, x + 2, y + 2)
+        only(popups())
+    end
+    item(menu, label) = only(i for i in menu.elements if i isa WidgetMenuItem && i.action.label == label)
+    @test tabs() == 1
+    # With no selection, a key reaches the shell and no tab, and so does the menu:
+    # Exit works, and Close tab is greyed.
+    popup = open_file_menu!()
+    @test item(popup.content, "Exit").enabled
+    @test !item(popup.content, "Close tab").enabled
+    send!(window, KeyDown(:escape, ModifierKeys(); time = time[] += 0.1))
+    @test isempty(popups())
+    # A press in the tab selects it, as a person starts.
+    (x, y) = place_of(window, "hi")
+    click!(window, x + 2, y + 2)
+    @test get_selection(tree) !== nothing
+    popup = open_file_menu!()
+    close = item(popup.content, "Close tab")
+    @test close.command == ClosePaneTabCommand() && close.enabled
+    @test describe_gesture_pattern(only(close.keys)) == describe_gesture_pattern(Shortcut(:w; ctrl = true))
+    @test item(popup.content, "Exit").enabled
+    (x, y) = place_of(popup.id, "Close tab")
+    click!(popup.id, x + 2, y + 2)
+    @test tabs() == 0
+    @test isempty(popups())
+    # The group has no tab now, so the item is greyed, and New tab is not.
+    popup = open_file_menu!()
+    @test !item(popup.content, "Close tab").enabled
+    @test item(popup.content, "New tab").enabled
+    send!(window, KeyDown(:escape, ModifierKeys(); time = time[] += 0.1))
+    @test isempty(popups())
+    # Ctrl+O reaches the command of the tree, which opens the Open dialog.
+    send!(window, KeyDown(:o, ModifierKeys(ctrl = true); time = time[] += 0.1))
+    @test any(w -> w.id === :file_dialog, screen.windows)
 end
 
 @testset "the shell is a document, and the wrapper puts the window inside it" begin

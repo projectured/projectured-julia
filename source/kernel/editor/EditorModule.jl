@@ -48,7 +48,7 @@ using ..DocumentModule
 using ..EventModule
 using ..FaultModule
 using ..FeedModule
-using ..GestureBindingModule: Command, describe_command
+using ..GestureBindingModule
 using ..IntentModule
 using ..IoMapModule
 using ..OperationModule

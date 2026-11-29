@@ -62,10 +62,13 @@ using ..SettingsManagingModule
 using ..SettingsModule
 using ..SyntaxModule
 using ..TextModule
-using ..OperationModule: QuitEditorOperation
+using ..OperationModule: QuitEditorOperation, Operation
+using ..GestureBindingModule
 
 # Imported to extend: this module adds a method to each of these.
 import ..EditorModule: wrap_editor!, get_wrapper_layers, wrap_window_content
+import ..GestureBindingModule: make_command_operation
+import ..OperationModule: evaluate_operation, is_self_contained_operation
 
 
 
@@ -76,11 +79,13 @@ export make_window_menu_bar, make_window_file_menu, make_window_view_menu, make_
        make_window_tool_command
 export make_file_dialog, open_file_dialog!, save_file_dialog!, open_path_dialog!, open_file_search!
 export make_opened_window_projections
+export ReachPaneToolCommand, OpenPaneToolOperation, OpenFileDialogOperation, OpenFileSearchOperation
 
 include("WindowShell.jl")
 include("WindowChrome.jl")
 include("FileDialog.jl")
 include("FileSearch.jl")
+include("WindowCommands.jl")
 include("WindowShellWrapper.jl")
 
 end # module

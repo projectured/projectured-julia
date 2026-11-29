@@ -227,7 +227,7 @@ end
         _ww_focus_first_tab!(editor)
         button = only(item for item in editor.document.toolbar.elements
                       if string(item.action.label) == "Assistants")
-        evaluate_operation(editor, InvokeActionOperation(button.action))
+        evaluate_operation(editor, RunCommandOperation(button.command))
         drain_operations!(editor)
         @test only(collect_pane_tab_contents(tree, AssistantList)) === list
     finally

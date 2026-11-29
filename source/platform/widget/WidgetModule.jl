@@ -44,7 +44,8 @@ import ..DocumentModule: has_document_duplicate, get_wrapped_document, get_edite
                          get_document_title, is_walk_opaque, get_view_state_fields
 import ..DomainModule: accepts_pasted_text, compute_context_menu, accepts_opened_file
 import ..SerializationModule: pred_arguments
-import ..GestureBindingModule: get_instance_gesture_bindings, get_document_gesture_bindings_own, read_gesture
+import ..GestureBindingModule: get_instance_gesture_bindings, get_document_gesture_bindings_own, read_gesture,
+       make_command_operation
 import ..GraphicsModule: map_operation_position, find_first_baseline
 import ..OperationModule: evaluate_operation, is_self_contained_operation,
                           is_collecting_operation, join_collected_operations,
@@ -60,7 +61,7 @@ export Inset, Point2D, WidgetDocument, WidgetToolButton, WidgetMessageBox, Widge
        EndSplitterDragOperation, SetSplitterUnderPointerOperation, SetTableColumnWidthOperation, CommitTableCellOperation,
        DropTableCellOperation, EditTableCellOperation, read_table_column_drag, Shortcut,
        matches_action_shortcut,
-       InvokeActionOperation, resolve_action,
+       InvokeActionOperation, RunCommandOperation, QuitEditorCommand, resolve_action,
        make_numeric_validator, evaluate_operation, inset_default, inset_size,
        inset_width, inset_height, inset_top_left, inset_top_right, inset_bottom_left,
        inset_bottom_right, set_cell_computation!, make_pager_widget, make_filter_bar_widget, make_column_chooser_widget,

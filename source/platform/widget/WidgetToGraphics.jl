@@ -3883,6 +3883,12 @@ function _make_menu_item_choice(w::WidgetMenuItem)
     CompoundOperation(Any[chosen, CloseWindowOperation(:widget_popup)])
 end
 
+# Whether a menu holds an item that names a command, also in a submenu.
+_names_menu_command(menu::WidgetMenu) = any(_names_menu_command, collect(menu.elements))
+_names_menu_command(item::WidgetMenuItem) =
+    item.command !== nothing || (item.submenu !== nothing && _names_menu_command(item.submenu))
+_names_menu_command(element) = false
+
 # The keys of an item, as a person reads them: "Delete", "Shift+F10", with a
 # comma between two of them.
 _describe_menu_item_keys(w::WidgetMenuItem) =
@@ -3936,14 +3942,23 @@ end
 # does not answer comes back to the item, and the bar around it moves the menu. To
 # open a menu is no edit, so the mark of view state holds the whole answer: a
 # history reads the outermost operation, and the window opens the popup bare.
+#
+# A submenu whose items name commands, as a menu of the menu bar of a window does,
+# is a menu of the selected part: it opens in the context menu window, `popup_gap`
+# below the bottom left corner of the item, as the popup does, and the window
+# routes the command of each item along the selection when it opens the menu.
 function _open_submenu_popup(p::WidgetMenuItemToGraphicsCanvas, submenu, iomap::WidgetMenuItemToGraphicsCanvasIoMap)
-    opened = ReplaceViewStateOperation(
+    item = get_iomap_input(iomap)
+    opened = ReplaceViewStateOperation(_names_menu_command(submenu) ?
+        OpenContextMenuOperation(
+            Tuple{String,Document,Int}[(string(_menu_item_command(item).label), submenu, 0)], EmptyReference(),
+            (0, Int(unwrap_cell(iomap.control_height)) + Int(unwrap_cell(p.popup_gap))), nothing, true) :
         OpenPopupOperation(; id=:widget_popup, anchor_size=(iomap.control_width, iomap.control_height),
                            gap=p.popup_gap, auto_dismiss=true, content=submenu))
     submenu isa WidgetMenu && submenu.highlighted != 0 &&
         (opened = CompoundOperation(Any[opened, ReplaceViewStateOperation(
                                                     ReplaceReferencedValueOperation(submenu, "highlighted", 0))]))
-    ReplaceViewStateOperation(RecordPopupOpenerOperation(get_iomap_input(iomap), opened))
+    ReplaceViewStateOperation(RecordPopupOpenerOperation(item, opened))
 end
 
 # ── WidgetToolbarItem ───────────────────────────────────────────────────────
@@ -4048,7 +4063,9 @@ function read_gesture(p::WidgetToolbarItemToGraphicsCanvas, iomap::WidgetBoxIoMa
     operation === nothing || return operation
     @gesture_case evt begin
         MouseClick(button, x, y) =>
-            button === :left ? InvokeActionOperation(_toolbar_item_command(w)) : nothing
+            button !== :left ? nothing :
+            w.command === nothing ? InvokeActionOperation(_toolbar_item_command(w)) :
+            RunCommandOperation(w.command)
         MouseDown(button, x, y) => button === :left ? _write_view_state(w, "pressed", true) : nothing
         MouseUp(button, x, y)   => button === :left ? _write_view_state(w, "pressed", false) : nothing
         _ => nothing
@@ -4813,21 +4830,30 @@ end
 
 # A change with a route goes to the part of the shell that its route names, found as
 # the forward mapper finds it, with the point of a pointer gesture in the frame of
-# that band.
+# that band. A command that no part of the band does goes to the shell itself, at
+# the route, as a command reaches each document that its route passes.
 function _read_shell_route(recursion, change::Intent, iomap::WidgetChildrenIoMap)
+    answer = _read_shell_band_route(recursion, change, iomap)
+    answer isa Operation && return Intent(change.gesture, answer)
+    command = change.operation === nothing && change.gesture isa Command ? change.gesture : nothing
+    command === nothing && return Intent(change.gesture, nothing)
+    Intent(change.gesture, read_gesture(iomap.input, command; place = change.route))
+end
+
+function _read_shell_band_route(recursion, change::Intent, iomap::WidgetChildrenIoMap)
     head = change.route isa ConcreteReference ? get_reference_head(change.route) : nothing
-    head isa FieldReferenceStep || return Intent(change.gesture, nothing)
+    head isa FieldReferenceStep || return nothing
     target = _shell_field(iomap.input, head.name)
-    target === nothing && return Intent(change.gesture, nothing)
+    target === nothing && return nothing
     for entry in getfield(iomap, :child_iomaps)[]::Vector
         entry === nothing && continue
         (_, _, cim) = entry
         cim.input === target || continue
         inner = read_routed_entry_child(recursion, follow_intent_route(change, head), cim;
                                         entries = (entry,))
-        return Intent(change.gesture, reroot_operation(inner.operation, (head,)))
+        return reroot_operation(inner.operation, (head,))
     end
-    Intent(change.gesture, nothing)
+    nothing
 end
 
 # ── Routes through a container ─────────────────────────────────────────────

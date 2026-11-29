@@ -1023,6 +1023,10 @@ item writes it.
 
 An item that is not `focusable` is no stop of Tab, as a control of a row that the
 pointer shows: the keys reach what it does in another way, such as a menu.
+
+`command` is the [`Command`](@ref) that a press starts, or `nothing`. A press on an
+item with a command answers [`RunCommandOperation`](@ref), so the part at the
+selection does the command, as its key does.
 """
 @document struct WidgetToolbarItem <: WidgetDocument
     action::Any
@@ -1036,6 +1040,7 @@ pointer shows: the keys reach what it does in another way, such as a menu.
     style::Any
     pressed::Bool
     tooltip::Any
+    command::Any
 end
 
 function WidgetToolbarItem(content;
@@ -1046,10 +1051,10 @@ function WidgetToolbarItem(content;
                            enabled::Bool=true,
                            focusable::Bool=true,
                            margin=nothing, border=nothing, padding=nothing,
-                           style=nothing, tooltip=nothing)
+                           style=nothing, tooltip=nothing, command=nothing)
     WidgetToolbarItem(Cell(resolve_action(content, icon, action)), Cell(gestures),
                       Cell(visible), Cell(enabled), Cell(focusable), Cell(margin), Cell(border), Cell(padding),
-                      Cell(style), Cell(false), Cell(tooltip))
+                      Cell(style), Cell(false), Cell(tooltip), Cell(command))
 end
 get_instance_gesture_bindings(w::WidgetToolbarItem) = w.gestures
 
@@ -4015,6 +4020,27 @@ struct InvokeActionOperation <: Operation
     action::Action
 end
 
+"""
+    RunCommandOperation(command)
+
+The press of a button that starts `command`, such as a button of the toolbar of a
+window: when the operation runs, the readers carry the command along the
+selection of the editor, and the nearest part on that path that has a method does
+it ([`read_rooted_command`](@ref)). So a button does what the key of the command
+does where the person works. A command that no part does now does nothing.
+"""
+struct RunCommandOperation <: Operation
+    command::Command
+end
+
+function evaluate_operation(editor, operation::RunCommandOperation)
+    selection = get_selection(getfield(editor, :document))
+    place = selection === nothing ? EmptyReference() : strip_reference_types(selection)
+    answer = read_rooted_command(editor, place, operation.command)
+    answer === nothing || evaluate_operation(editor, answer)
+    nothing
+end
+
 # The operations of this package name their SUBJECT and not a place: the action
 # to invoke, the tabbed pane whose tab to close, the split whose divider moved.
 # There is nothing for a projection to re-root and nothing for one to place, so
@@ -4023,7 +4049,7 @@ end
 # `Projection` drops every one of them, and a control inside a card, a pane or a
 # page is dead while it looks and draws exactly right.
 OperationModule.is_self_contained_operation(::Union{
-    InvokeActionOperation, CloseTabOperation, OpenTabOperation,
+    InvokeActionOperation, RunCommandOperation, CloseTabOperation, OpenTabOperation,
     DragTabOperation, DropTabOperation, StartSplitterDragOperation,
     ResizeSplitPaneOperation, EndSplitterDragOperation,
     SetSplitterUnderPointerOperation}) = true
@@ -4237,8 +4263,17 @@ get_document_gesture_bindings_own(::Type{WidgetDocument}) =
 # outermost layer of a context menu, which F2 shows from any part of the window.
 compute_context_menu(shell::WidgetShell) = shell.context_menu
 
+# Ctrl+Q quits the editor from anywhere in the window: the shell is the nearest
+# part of the window on the path of every key. The screen reads the input of its
+# windows, which no key pattern matches, so the command is the shell's.
+@command QuitEditorCommand "Quit the editor"
+
+make_command_operation(::QuitEditorCommand, ::WidgetShell, place) = QuitEditorOperation()
+
 get_document_gesture_bindings_own(::Type{WidgetShell}) =
-    GestureBinding[make_context_menu_binding(compute_context_menu;
+    GestureBinding[GestureBinding(KeyDownPattern(:q; modifiers = [:ctrl]), QuitEditorCommand();
+                                  domain = "WidgetShell"),
+                   make_context_menu_binding(compute_context_menu;
                                              description = "Show the window menu")]
 
 # A right click over the child of a `WidgetContextMenu` opens the menu that the

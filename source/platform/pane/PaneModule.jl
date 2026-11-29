@@ -118,7 +118,8 @@ export OpenPaneTabCommand, ClosePaneTabCommand, DuplicatePaneTabCommand, SplitPa
        SplitPaneDownCommand, MoveFocusToGroupCommand, FocusNextGroupCommand,
        FocusPreviousGroupCommand, FocusNextTabCommand, FocusPreviousTabCommand,
        ToggleMaximizedGroupCommand, RenamePaneTabCommand, AddPaneTabToExplorerCommand,
-       MovePaneTabToWindowCommand, ClosePaneOtherTabsCommand, ClosePaneTabsToTheRightCommand
+       MovePaneTabToWindowCommand, ClosePaneOtherTabsCommand, ClosePaneTabsToTheRightCommand,
+       OpenFileWithDialogCommand, GoToFileCommand
 
 
 include("PaneDocument.jl")
