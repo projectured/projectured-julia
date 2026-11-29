@@ -295,7 +295,9 @@ worktree.
   `widget.md`, `gesturehelp.md`, `explorer.md`, the pane and shell guides, the gestures guide and
   the keyboard guide, and `naming-rules.md`. Then the run of all the parts before the land, the
   fast parts of the repositories that develop this one, the land with the approval of the owner,
-  and the record of the compile lists.
+  and the record of the compile lists. Done: the guides, and the run of all the parts (796 parts,
+  each `done`, 0 fail, 0 error, in the record of `7c203b232e68`). Open: the fast parts of
+  omnet-julia, the land, and the record of the compile lists.
 
 ## 6. Not in this plan
 
@@ -514,3 +516,35 @@ worktree.
   to the content of the shell of its window (`_find_window_shell`). So a tool button and View →
   Gesture log work in a new window, and Close tab stays greyed there, because no tab is the place.
 
+- **The faults of the first land run, fixed in 7c203b232.** Four layering fails: the chart and the
+  sequence chart imported `get_document_gesture_bindings_own`, which `@gestures` writes, and the
+  shell had a `using` with a list of symbols, so its known entry of the platform guard goes. The
+  test of the Duplicate item of the tab menu routes the command of the item along the source of the
+  menu, because the item names a command now. The navigator test makes the operation of
+  `OpenPartAsPageCommand` with `make_command_operation`. The docstring of `Command` has the lines
+  that the guard of the assistant documentation asks for. In omnet-julia, 93f2fa087: two presses of
+  the toolbar in the window tests of the IDE run `RunCommandOperation(button.command)`, and Ctrl+T
+  records a key, no `InvokeActionOperation`.
+- **The workers that ended by SIGTERM are not a fault of the branch.** Five workers ended so in each
+  of the two full runs, at different parts, and each of those parts passed when it ran again. The
+  second run ran under `strace` of the whole tree of the job: no process of the tree sent the
+  signal, and each victim only raised SIGTERM again after it printed its stacks. The machine runs
+  `earlyoom -m 10,5 -s 10,5`, and its swap is full, so earlyoom sends SIGTERM to the process with
+  the highest OOM score when less than 10 % of the memory (6.1 GB of 61 GB) is available.
+  bounded-run gives each job an OOM score adjustment of 500, so a worker of the job is the first
+  choice. The cgroup of the job counted no OOM kill. A run of all the parts must so keep the memory
+  of the machine below that limit, with the other programs on the machine.
+- **The memory cycle fails in a full run on a line one level above the known line of store 3.** In
+  both full runs, the growth of the files of the folder of the explorer went to
+  `FileSystemDirectory].key.elements`, the list, and not to `…key.elements.elements`, the vector in
+  it, which `_MC_KNOWN_GROWTH` names. The growth that does not change from run to run is the same
+  in the run where the part passed: `Cell` 449000 bytes, `ConcreteReference` 40008,
+  `Vector{WeakRef}` 77568 in the second half. What changes is the capacity of the lists of the
+  readers of the cells: `Memory{WeakRef}` 535 KB in the pass, 685 KB and 1.5 MB in the two fails.
+  That capacity depends on when the GC collects the dead readers. The test does not change.
+- **The land run of 7c203b232.** The second full run gave 791 parts `done`, the five crashes of
+  earlyoom and the fail of the memory cycle. The six parts ran again on a clean worktree with two
+  workers, each `done` with 0 fail, and the supervisor put their rows in the record in place of the
+  rows of the same parts. The stored record of `7c203b232e68` holds 796 parts, each `done`, 0 fail,
+  0 error, 3827 broken. An earlier rerun with three workers lost the appearance part to SIGTERM
+  again, and passed it with one worker.
