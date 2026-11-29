@@ -933,6 +933,12 @@ records it as an edit of the person.
 `keys` are the keys that do what the item does, each a `GesturePattern` or a
 text such as `"Delete"`. The item draws them at its right edge, quiet, so a
 person learns them from the menu.
+`command` is the [`Command`](@ref) that the item starts, or `nothing`. The item
+names its command by its identity, and the context menu window, when it opens the
+menu, routes the command to the part that the menu belongs to: the item then
+holds the operation that the part makes of it, as an operation from the window,
+and the keys that start the command in that part. An item whose command no part
+does now is greyed. `WidgetMenuItem(; command)` shows the text of the command.
 """
 @document struct WidgetMenuItem <: WidgetDocument
     action::Any
@@ -947,6 +953,7 @@ person learns them from the menu.
     padding::Union{Inset, Nothing}
     style::Any
     tooltip::Any
+    command::Any
 end
 
 function WidgetMenuItem(content;
@@ -959,13 +966,31 @@ function WidgetMenuItem(content;
                         visible::Bool=true,
                         enabled::Bool=true,
                         margin=nothing, border=nothing, padding=nothing,
-                        style=nothing, tooltip=nothing)
+                        style=nothing, tooltip=nothing, command=nothing)
     # See `WidgetButton`: `content` and `icon` are sugar that folds into the
     # item's `Action`.
     WidgetMenuItem(Cell(resolve_action(content, icon, action)), Cell(gestures), Cell(submenu), Cell(operation),
                    Cell(keys), Cell(visible), Cell(enabled), Cell(margin), Cell(border), Cell(padding),
-                   Cell(style), Cell(tooltip))
+                   Cell(style), Cell(tooltip), Cell(command))
 end
+
+WidgetMenuItem(; command::Command, keywords...) =
+    WidgetMenuItem(describe_command(command); command, keywords...)
+
+"""
+    with_menu_item_command_answer(item, operation, keys; submenu = item.submenu) -> WidgetMenuItem
+
+A copy of `item`, whose command a part answered with `operation` and whose command
+the part starts with `keys`, both found when the menu opened, with `submenu`. An
+item that names a command is greyed when `operation` is `nothing`, and keeps its
+own keys when the part has none.
+"""
+with_menu_item_command_answer(item::WidgetMenuItem, operation, keys; submenu = item.submenu) =
+    WidgetMenuItem(item.action; gestures = item.gestures, submenu, operation,
+                   keys = isempty(keys) ? item.keys : keys, visible = item.visible,
+                   enabled = item.enabled && (item.command === nothing || operation !== nothing),
+                   margin = item.margin, border = item.border, padding = item.padding,
+                   style = item.style, tooltip = item.tooltip, command = item.command)
 get_instance_gesture_bindings(w::WidgetMenuItem) = w.gestures
 
 # See the `WidgetButton` method: the label lives on the item's `Action`.

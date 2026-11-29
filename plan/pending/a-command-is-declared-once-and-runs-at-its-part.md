@@ -236,7 +236,11 @@ worktree.
   and `read_rooted_command`. Test: `test_gesture_binding`, `test_projection_defaults`, and a new
   `CommandTest.jl` in `test/kernel/binding/` for a shared command, a command with a field, two
   keys, a route that gives the place, and a block `when`.
-- [ ] **Step 2. The pane tree and its tab menu** (D6). The table of the pane tree with commands,
+- [x] **Step 2. The pane tree and its tab menu** (D6). Done: 16 commands of the pane tree, the tab
+  menu with commands and the tab as its source, the reader of the tree that passes a routed command
+  on, `WidgetMenuItem(; command)`, and the menu window that routes the command of each item when it
+  opens. Tests: `test_pane_gestures`, `test_pane_reader` (163), `test_context_menu_window` (83,
+  with the test of the example), `test_widget_context_menu`, `test_explorer` (543). See §7. The table of the pane tree with commands,
   each helper with the place in place of the focus, the reader of the pane tree that passes a route
   to the tab, `WidgetMenuItem(; command)`, the one walk of the context menu window, and the tab
   menu with commands, also for "Move to new window", "Close others" and "Close to the right". A new
@@ -324,3 +328,37 @@ worktree.
   the methods and the bindings of the undo by hand, if it needs commands at all.
 - **The export guard** (`test/suite/exports.jl`) reads `@command Name "text"`, and a rule
   `PATTERN => Name => "text" => body` of `@gestures`, as a definition of `Name`.
+
+### Step 2
+
+- **A menu routes the command of each item, once, when it opens.** This is decision 12 as the
+  owner gave it: "the context menu window sends each command of its items down `source` once". The
+  plan proposed one walk of `CollectIntents` for the whole menu, which does not work for two
+  reasons. A chain reads `CollectIntents` with no route (`_collect_intents` of `ChainingProjection`),
+  so the listing loses its route at the first chain, and the tree is behind one. And a listing can
+  not hold a command whose fields the item gives, such as the tool of the toolbar of the window.
+  The walk of a command follows the route through the chain: the deepest stage reads first, and
+  the stage of the tree answers.
+- **The keys of an item** come from the nearest document on the path of its part whose table binds
+  the command (`collect_command_keys`). A document walk finds them, because the answer of a routed
+  command is an operation and does not say which part answered.
+- **`RunMenuCommandOperation(operation, description)`** is the choice of an item that names a
+  command. It carries the operation that the window made when the menu opened, which is already an
+  operation from the state, so the window answers it as it is and lifts nothing. An item that names
+  a command and holds no operation is greyed, also in a menu that no window opened.
+- **The menu of a tab belongs to the tab.** `make_context_menu_operation` takes `source`, the path
+  from the document of the rule to the part of the menu, so the rule of the tree gives the tab as
+  the source, and the window routes each command there.
+- **The reader of the tree** (`PaneTreeToWidget`) gives a routed command and a routed
+  `CollectIntents` to the default reader of a stage, so the tree reads them with the rest of the
+  route as the place. `get_pane_focus(tree, place)` and `get_pane_focused_group(tree, place)` read
+  the tab and the group of a place.
+- **The texts say what the command does at its place:** "Close the tab", "Duplicate the tab" and
+  "Maximize the group, or give back the layout", in place of "the focused tab" and "the focused
+  group".
+- **The key and the item now do the same.** Ctrl+M declines in a window of one group also when a
+  split holds the group, as the item did. Ctrl+Shift+D copies the content when the operation runs,
+  as the item did, and a content with no duplicate has no command.
+- **Five rules stay gesture bindings:** Ctrl+F, the Alt walk, the two Escapes and the double
+  click. They move the selection by the key, or read the answer of the child.
+

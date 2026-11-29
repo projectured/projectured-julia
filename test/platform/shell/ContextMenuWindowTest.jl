@@ -257,6 +257,45 @@ end
     @test _cm_state(editor).shown == 0
 end
 
+@testset "Close in the menu of a tab closes that tab, and Ctrl+W closes the focused tab" begin
+    # The window shows a tree of one group with `people.json` and `notes.md`, and
+    # the caret is in `people.json`. The item names its command, and the window
+    # routes the command to the tab of the menu when the menu opens.
+    group = PaneGroup(PaneTab[PaneTab("people.json", WidgetLabel("people")),
+                              PaneTab("notes.md", WidgetLabel("notes"))])
+    tree = PaneTree(group)
+    projection = ChainingProjection(RecursiveProjection(PaneToWidget()),
+                                    make_widget_projection_example(measure = _cm_measure()))
+    editor, backend, scene = _cm_editor(tree; projection)
+    place = extend_reference(EmptyReference(),
+                             FieldReferenceStep("content"), FieldReferenceStep("content"),
+                             FieldReferenceStep("content"),
+                             FieldReferenceStep("windows"), ElementReferenceStep(1),
+                             FieldReferenceStep("content"))
+    @test evaluate_reference(editor.document, place) === tree
+    evaluate_operation(editor, read_rooted_operation(editor, place, make_pane_focus_operation(tree, group, 1)))
+    run_frame!(editor)
+    @test get_pane_focus(tree) == (group, 1)
+    # The tree finds the header under the pointer, so the pointer moves there first.
+    (x, y) = _cm_place_of(_cm_drawn_window(editor, scene, :W), "notes.md")
+    _cm_send!(editor, backend, MouseMove(x + 2, y + 2; time = 0.9))
+    _cm_click!(editor, backend, :right, x + 2, y + 2, 1.0)
+    window = only(_cm_menus(scene))
+    close = only(item for item in window.content.elements
+                 if item isa WidgetMenuItem && item.action.label == "Close")
+    @test close.command == ClosePaneTabCommand()
+    @test close.enabled
+    @test !isempty(close.keys) && close.keys == collect_command_keys(PaneTree, ClosePaneTabCommand())
+    (cx, cy) = _cm_place_of(_cm_drawn_window(editor, scene, window.id), "Close")
+    _cm_click!(editor, backend, :left, cx + 2, cy + 2, 2.0; window = window.id)
+    @test [get_pane_tab_title_string(tab) for tab in group.tabs] == ["people.json"]
+    @test get_pane_focus(tree) == (group, 1)
+    @test isempty(_cm_menus(scene))
+    # Ctrl+W goes along the selection, so it closes the focused tab.
+    _cm_send!(editor, backend, KeyDown(:w, ModifierKeys(ctrl = true); time = 3.0))
+    @test isempty(group.tabs)
+end
+
 @testset "a command runs the binding with no pointer, and the menu opens below" begin
     menu = _cm_menu("Cut", "Copy")
     wrap = WidgetContextMenu(WidgetButton("Run"; size = Point2D(80, 24)), menu)

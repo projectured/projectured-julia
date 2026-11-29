@@ -3752,8 +3752,11 @@ ProjectionModule.get_child_iomaps(iomap::WidgetMenuItemToGraphicsCanvasIoMap) =
 # A bound command (Stage 4) supplies the item's label, enabled-state, and callback,
 # so a menu item / toolbar button / shortcut can share one `Action`.
 _menu_item_command(w::WidgetMenuItem) = w.action::Action
+# An item that names a command holds an operation only after the context menu
+# window routed the command to its part, so with none it is greyed.
 _menu_item_enabled(w::WidgetMenuItem) =
-    !(w.enabled === false) && !(_menu_item_command(w).enabled === false)
+    !(w.enabled === false) && !(_menu_item_command(w).enabled === false) &&
+    (w.command === nothing || w.operation !== nothing)
 _menu_item_icon(w::WidgetMenuItem) = _menu_item_command(w).icon
 # The variant of the item: `submenu` for an item that opens a menu, the name of
 # the menu on a bar, and `nothing` for a command.
@@ -3867,13 +3870,16 @@ function map_reference_backward(::WidgetMenuItemToGraphicsCanvas, iomap, referen
 end
 
 # The answer to a choice of the enabled item `w`: its action, or the edit of the
-# part that its context menu belongs to when it holds one, and the close of the
-# popup that holds it.
+# part that its context menu belongs to when it holds one, or the operation that
+# the part made of its command when it names one, and the close of the popup that
+# holds it.
 function _make_menu_item_choice(w::WidgetMenuItem)
     command = _menu_item_command(w)
     operation = w.operation
-    chosen = operation === nothing ? InvokeActionOperation(command) :
-             EditMenuPartOperation(operation, string(command.label))
+    label = string(command.label)
+    chosen = w.command !== nothing ? RunMenuCommandOperation(operation, label) :
+             operation === nothing ? InvokeActionOperation(command) :
+             EditMenuPartOperation(operation, label)
     CompoundOperation(Any[chosen, CloseWindowOperation(:widget_popup)])
 end
 

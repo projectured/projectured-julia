@@ -114,6 +114,11 @@ export TabDocuments
 export OpenPaneWindowOperation, MovePaneTabToWindowOperation, MovePaneTabAcrossOperation,
        PaneTabLabelOperation,
        can_move_pane_tab_out
+export OpenPaneTabCommand, ClosePaneTabCommand, DuplicatePaneTabCommand, SplitPaneRightCommand,
+       SplitPaneDownCommand, MoveFocusToGroupCommand, FocusNextGroupCommand,
+       FocusPreviousGroupCommand, FocusNextTabCommand, FocusPreviousTabCommand,
+       ToggleMaximizedGroupCommand, RenamePaneTabCommand, AddPaneTabToExplorerCommand,
+       MovePaneTabToWindowCommand, ClosePaneOtherTabsCommand, ClosePaneTabsToTheRightCommand
 
 
 include("PaneDocument.jl")

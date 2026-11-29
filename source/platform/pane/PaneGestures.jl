@@ -14,55 +14,65 @@
 #
 # Nothing here builds an operation of its own — each rule calls a surgery builder,
 # which answers with a generic operation.
+#
+# Most rules are commands (`Command`): the menu of a tab, the menus of the window
+# and the assistant start them too. A command acts at its place, a reference from
+# the tree: the selection for a key, and the tab under the pointer for the menu of
+# a tab. So each body reads the focus from `place`, and not from the selection.
 
 # ── The rules' bodies ──────────────────────────────────────────────────────
 
-function _open_tab(tree::PaneTree)
-    group = get_pane_focused_group(tree)
+function _open_tab(tree::PaneTree, place)
+    group = get_pane_focused_group(tree, place)
     group === nothing && return nothing
     make_pane_open_tab_operation(tree, group, default_new_pane_tab())
 end
 
-function _close_tab(tree::PaneTree)
-    focus = get_pane_focus(tree)
+function _close_tab(tree::PaneTree, place)
+    focus = get_pane_focus(tree, place)
     focus === nothing && return nothing
     group, index = focus
     index == 0 && return nothing            # an empty group has no tab to close
     make_pane_close_tab_operation(tree, group, index)
 end
 
-function _duplicate_tab(tree::PaneTree)
-    focus = get_pane_focus(tree)
+# The copy of the content is made when the operation runs, so a menu that shows
+# the command and is not chosen copies nothing. A content of a kind with no
+# duplicate has no command.
+function _duplicate_tab(tree::PaneTree, place)
+    focus = get_pane_focus(tree, place)
     focus === nothing && return nothing
     group, index = focus
     index == 0 && return nothing            # an empty group has no tab to duplicate
-    make_pane_duplicate_tab_operation(tree, group, index)
+    tab = group.tabs[index]
+    has_document_duplicate(tab.content) || return nothing
+    DuplicatePaneTabOperation(tree, group, tab)
 end
 
-function _split(tree::PaneTree, orientation::Symbol, side::Symbol)
-    group = get_pane_focused_group(tree)
+function _split(tree::PaneTree, place, orientation::Symbol, side::Symbol)
+    group = get_pane_focused_group(tree, place)
     group === nothing && return nothing
     make_pane_split_operation(tree, group; orientation, side, tab = default_new_pane_tab())
 end
 
-function _move_focus(tree::PaneTree, direction::Symbol)
-    group = get_pane_focused_group(tree)
+function _move_focus(tree::PaneTree, place, direction::Symbol)
+    group = get_pane_focused_group(tree, place)
     group === nothing && return nothing
     target = get_pane_neighbour_group(tree, group, direction)
     target === nothing && return nothing
     make_pane_focus_operation(tree, target, get_pane_shown_tab_index(target))
 end
 
-function _traverse(tree::PaneTree, backward::Bool)
-    group = get_pane_focused_group(tree)
+function _traverse(tree::PaneTree, place, backward::Bool)
+    group = get_pane_focused_group(tree, place)
     target = get_pane_next_group(tree, group; backward)
     (target === nothing || target === group) && return nothing
     make_pane_focus_operation(tree, target, get_pane_shown_tab_index(target))
 end
 
 # The next or previous tab of the focused group, wrapping around.
-function _sibling_tab(tree::PaneTree, step::Int)
-    focus = get_pane_focus(tree)
+function _sibling_tab(tree::PaneTree, place, step::Int)
+    focus = get_pane_focus(tree, place)
     focus === nothing && return nothing
     group, index = focus
     n = length(group.tabs)
@@ -71,12 +81,13 @@ function _sibling_tab(tree::PaneTree, step::Int)
     make_pane_focus_operation(tree, group, mod1(index + step, n))
 end
 
-# The focused group fills the window, and the next press gives back the layout. A
-# tree of one group has nothing to hide.
-function _toggle_maximize(tree::PaneTree)
+# The group of the place fills the window, and the next press gives back the
+# layout. A window of one group has nothing to maximize, also when a split holds
+# it.
+function _toggle_maximize(tree::PaneTree, place)
     find_pane_maximized_group(tree) === nothing || return make_pane_restore_operation(tree)
-    tree.root isa PaneGroup && return nothing
-    group = get_pane_focused_group(tree)
+    length(get_pane_groups(tree)) < 2 && return nothing
+    group = get_pane_focused_group(tree, place)
     group === nothing && return nothing
     make_pane_maximize_operation(tree, group)
 end
@@ -127,9 +138,9 @@ end
 # text, and its answer comes back as a path in the name. This slice writes no
 # editing code: F2 puts the caret in the name, and Escape takes it out.
 
-# Put the caret at the end of the focused tab's name.
-function _rename(tree::PaneTree)
-    focus = get_pane_focus(tree)
+# Put the caret at the end of the name of the tab of the place.
+function _rename(tree::PaneTree, place)
+    focus = get_pane_focus(tree, place)
     focus === nothing && return nothing
     group, index = focus
     index == 0 && return nothing
@@ -215,9 +226,10 @@ end
 
 const _TAB_DOCUMENT_LAYERS = 8
 
-# The document of the focused tab, as a new entry of the explorer of the editor.
-function _make_add_tab_operation(tree::PaneTree)
-    focus = get_pane_focus(tree)
+# The document of the tab of the place, as a new entry of the explorer of the
+# editor.
+function _make_add_tab_operation(tree::PaneTree, place)
+    focus = get_pane_focus(tree, place)
     focus === nothing && return nothing
     (group, index) = focus
     index == 0 && return nothing
@@ -225,29 +237,42 @@ function _make_add_tab_operation(tree::PaneTree)
 end
 
 @gestures PaneTree begin
-    KeyDown(:t; ctrl) => "Open a new tab" => _open_tab(doc)
-    KeyDown(:w; ctrl) => "Close the focused tab" => _close_tab(doc)
-    KeyDown(:d; ctrl, shift) => "Duplicate the focused tab" => _duplicate_tab(doc)
-    KeyDown(:backslash; ctrl) =>
-        "Split vertically — the new pane on the right" => _split(doc, :vertical, :right)
-    KeyDown(:backslash; ctrl, shift) =>
-        "Split horizontally — the new pane below" => _split(doc, :horizontal, :below)
+    KeyDown(:t; ctrl) => OpenPaneTabCommand => "Open a new tab" => _open_tab(doc, place)
+    KeyDown(:w; ctrl) => ClosePaneTabCommand => "Close the tab" => _close_tab(doc, place)
+    KeyDown(:d; ctrl, shift) => DuplicatePaneTabCommand => "Duplicate the tab" =>
+        _duplicate_tab(doc, place)
+    KeyDown(:backslash; ctrl) => SplitPaneRightCommand =>
+        "Split vertically — the new pane on the right" => _split(doc, place, :vertical, :right)
+    KeyDown(:backslash; ctrl, shift) => SplitPaneDownCommand =>
+        "Split horizontally — the new pane below" => _split(doc, place, :horizontal, :below)
     when(KeyDown(k; ctrl, alt), k in (:left, :right, :up, :down)) =>
+        MoveFocusToGroupCommand(direction::Symbol = k) =>
         "Move the focus to the group in that direction" =>
-            _move_focus(doc, k)
-    override(KeyPress('\t'; ctrl)) => "Focus the next group" => _traverse(doc, false)
-    override(KeyPress('\t'; ctrl, shift)) => "Focus the previous group" => _traverse(doc, true)
-    KeyDown(:page_down; ctrl) => "Focus the next tab" => _sibling_tab(doc, 1)
-    KeyDown(:page_up; ctrl) => "Focus the previous tab" => _sibling_tab(doc, -1)
-    KeyDown(:m; ctrl) => "Maximize the focused group, or give back the layout" => _toggle_maximize(doc)
+            _move_focus(doc, place, command.direction)
+    override(KeyPress('\t'; ctrl)) => FocusNextGroupCommand => "Focus the next group" =>
+        _traverse(doc, place, false)
+    override(KeyPress('\t'; ctrl, shift)) => FocusPreviousGroupCommand => "Focus the previous group" =>
+        _traverse(doc, place, true)
+    KeyDown(:page_down; ctrl) => FocusNextTabCommand => "Focus the next tab" => _sibling_tab(doc, place, 1)
+    KeyDown(:page_up; ctrl) => FocusPreviousTabCommand => "Focus the previous tab" =>
+        _sibling_tab(doc, place, -1)
+    KeyDown(:m; ctrl) => ToggleMaximizedGroupCommand => "Maximize the group, or give back the layout" =>
+        _toggle_maximize(doc, place)
     override(MouseClick(:left, _, _, 2;), _is_selection_answer(answer)) =>
         "Maximize the group of the tab, or give back the layout" => _toggle_maximize_at(doc, answer)
     when(KeyDown(k; alt), k in (:left, :right, :up, :down)) =>
         "Walk from a whole tab to its neighbour or into its content" =>
             _walk_tab(doc, k)
-    KeyDown(:f2;) => "Put the caret in the tab name" => _rename(doc)
+    KeyDown(:f2;) => RenamePaneTabCommand => "Put the caret in the tab name" => _rename(doc, place)
     KeyDown(:f; ctrl) => "Find in the collection that holds the selection" => _make_first_find(doc)
-    nothing => "Add the tab to the explorer" => _make_add_tab_operation(doc)
+    nothing => AddPaneTabToExplorerCommand => "Add the tab to the explorer" =>
+        _make_add_tab_operation(doc, place)
+    nothing => MovePaneTabToWindowCommand => "Move the tab to a new window" =>
+        _make_move_to_window_operation(doc, place)
+    nothing => ClosePaneOtherTabsCommand => "Close the other tabs of the group" =>
+        _close_other_tabs(doc, place)
+    nothing => ClosePaneTabsToTheRightCommand => "Close the tabs to the right" =>
+        _close_tabs_to_the_right(doc, place)
     splice(_PANE_TAB_MENU_BINDINGS)
     # The two rules of Escape answer `nothing` unless the caret is in a name or the
     # selection is in the content of a tab: the rule body is the guard, because a

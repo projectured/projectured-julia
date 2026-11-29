@@ -166,15 +166,21 @@ end
 
 """
     get_pane_focus(tree) -> (group, index) | Nothing
+    get_pane_focus(tree, place) -> (group, index) | Nothing
 
 The focused group and the 1-based index of the tab the selection names, or `0`
 for that index when the selection names the group itself. `nothing` when the
 selection is not inside the tree.
+
+With `place`, a reference from the tree, the group and the tab that `place` names,
+in place of the selection: the tab that a command of the tree acts on. A key
+gives the selection as the place, and a menu gives the tab under the pointer.
 """
-function get_pane_focus(tree::PaneTree)
-    selection = get_selection(tree)
-    selection === nothing && return nothing
-    rest = _after_field(selection, "root")
+get_pane_focus(tree::PaneTree) = get_pane_focus(tree, get_selection(tree))
+
+function get_pane_focus(tree::PaneTree, place)
+    place === nothing && return nothing
+    rest = _after_field(place, "root")
     rest === nothing && return nothing
     found = _focus_walk(tree.root, rest)
     found === nothing ? nothing : (found[1], found[2])
@@ -245,11 +251,15 @@ end
 
 """
     get_pane_focused_group(tree) -> PaneGroup | Nothing
+    get_pane_focused_group(tree, place) -> PaneGroup | Nothing
 
-The focused group, or `nothing` when the selection is not inside the tree.
+The focused group, or `nothing` when the selection is not inside the tree. With
+`place`, the group that `place` names, as [`get_pane_focus`](@ref) reads it.
 """
-function get_pane_focused_group(tree::PaneTree)
-    focus = get_pane_focus(tree)
+get_pane_focused_group(tree::PaneTree) = get_pane_focused_group(tree, get_selection(tree))
+
+function get_pane_focused_group(tree::PaneTree, place)
+    focus = get_pane_focus(tree, place)
     focus === nothing ? nothing : focus[1]
 end
 

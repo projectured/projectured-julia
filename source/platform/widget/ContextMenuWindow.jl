@@ -150,7 +150,7 @@ function read_intent(p::ContextMenuWindowProjection, recursion, change::Intent,
     menu, rest = _take_context_menu(_read_menu_content(p, recursion, change, iomap))
     rest = _lift_menu_part_edits(p, recursion, iomap, rest)
     own = if menu !== nothing
-        _open_menu_window(p, iomap, menu)
+        _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, menu))
     elseif event !== nothing && state.shown > 0 && !_is_menu_window_open(state)
         _forget_context_menu(state)
     end
@@ -180,17 +180,96 @@ function _read_routed_menu(p::ContextMenuWindowProjection, recursion, change::In
     answer isa Intent || return answer
     menu, rest = _take_context_menu(answer.operation)
     menu === nothing && return answer
-    Intent(answer.gesture, _join_menu_operations(rest, _open_menu_window(p, iomap, menu)),
+    opened = _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, menu))
+    Intent(answer.gesture, _join_menu_operations(rest, opened),
            answer.description, answer.domain, answer.route)
 end
 
+# ── The commands of the items ─────────────────────────────────────────────
+
+# `menu` with the command of each item done at the part of its layer, once, when
+# the menu opens: the part of a layer is the source without the steps below that
+# part. Each item that names a command keeps what the part made of it, and the
+# keys of the command; an item whose command no part does now is greyed. A choice
+# of the item then answers what it keeps (`RunMenuCommandOperation`).
+function _read_menu_commands(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
+                             menu::OpenContextMenuOperation)
+    steps = get_reference_steps(strip_reference_types(menu.source))
+    layers = Tuple{String,Document,Int}[
+        (title, _read_item_commands(p, recursion, iomap, content, steps[1:(length(steps) - below)]), below)
+        for (title, content, below) in menu.layers]
+    OpenContextMenuOperation(layers, menu.source, menu.point, menu.placement)
+end
+
+function _read_item_commands(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
+                             menu::WidgetMenu, steps)
+    elements = collect(menu.elements)
+    read = Any[_read_item_commands(p, recursion, iomap, element, steps) for element in elements]
+    all(i -> read[i] === elements[i], eachindex(elements)) && return menu
+    WidgetMenu(read; orientation = menu.orientation, highlighted = menu.highlighted,
+               minimum_width = menu.minimum_width, visible = menu.visible, margin = menu.margin,
+               border = menu.border, padding = menu.padding, style = menu.style,
+               tooltip = menu.tooltip)
+end
+function _read_item_commands(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
+                             item::WidgetMenuItem, steps)
+    command = item.command
+    submenu = item.submenu
+    read = submenu === nothing ? nothing : _read_item_commands(p, recursion, iomap, submenu, steps)
+    command === nothing && read === submenu && return item
+    operation = command === nothing ? item.operation : _read_menu_command(p, recursion, iomap, command, steps)
+    keys = command === nothing ? item.keys : _find_menu_command_keys(iomap.input, command, steps)
+    with_menu_item_command_answer(item, operation, keys; submenu = read)
+end
+_read_item_commands(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap, element, steps) =
+    element
+
+# What the part at `steps`, a path from the state through its content, makes of
+# `command`, as an operation from the state: the readers of the content carry the
+# command down the path, and the nearest part that has a method does it at the
+# rest of the path. `nothing` when no part does it now.
+function _read_menu_command(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
+                            command::Command, steps)
+    (isempty(steps) || steps[1] != FieldReferenceStep("content")) && return nothing
+    place = extend_reference(EmptyReference(), steps[2:end]...)
+    answer = read_intent(p.inner, recursion,
+                         Intent(command, nothing, describe_command(command), "", place),
+                         iomap.child_iomap)
+    operation = answer isa Intent ? answer.operation : answer
+    operation isa Operation ? reroot_operation(operation, (FieldReferenceStep("content"),)) : nothing
+end
+
+# The keys that start `command` in the nearest document on `steps` from `state`
+# whose table has a binding of it, or none.
+function _find_menu_command_keys(state::ContextMenuWindowState, command::Command, steps)
+    nodes = Any[state]
+    node = state
+    for step in steps
+        node = try_evaluate_reference(node, extend_reference(EmptyReference(), step), nothing)
+        node === nothing && break
+        push!(nodes, node)
+    end
+    for node in Iterators.reverse(nodes)
+        node isa Document || continue
+        keys = collect_command_keys(typeof(node), command)
+        isempty(keys) || return keys
+    end
+    GesturePattern[]
+end
+
 # `operation` with each edit of a part that an item of the menu made lifted from
-# that part (`_lift_menu_part_edit`); an edit that no place lifts is dropped.
+# that part (`_lift_menu_part_edit`); an edit that no place lifts is dropped. The
+# choice of an item that names a command is the operation that the item keeps.
 _lift_menu_part_edits(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap, operation) =
     operation
 _lift_menu_part_edits(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
                       operation::EditMenuPartOperation) =
     _lift_menu_part_edit(p, recursion, iomap, operation)
+# The choice of an item that names a command: what the part made of the command
+# when the menu opened, which is an operation from the state already.
+_lift_menu_part_edits(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
+                      operation::RunMenuCommandOperation) =
+    operation.operation
 function _lift_menu_part_edits(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
                                operation::CompoundOperation)
     members = Any[_lift_menu_part_edits(p, recursion, iomap, member) for member in operation.operations]

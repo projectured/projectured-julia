@@ -802,6 +802,12 @@ function read_intent(p::PaneTreeToWidget, recursion, change::Intent,
     change.route isa ConcreteReference && change.operation !== nothing && change.gesture === nothing &&
         return Intent(nothing, reroot_operation(change.operation, Tuple(get_reference_steps(change.route))),
                       change.description, change.domain)
+    # A command, or a listing, that a route carries to a part of the tree, such as
+    # the command of an item of the menu of a tab: the tree does it at the rest of
+    # the route, as the default reader of a stage does.
+    change.route === nothing || change.operation !== nothing ||
+        !(change.gesture isa Union{Command, CollectIntents}) ||
+        return invoke(read_intent, Tuple{Projection,Any,Intent,Any}, p, recursion, change, iomap)
     state = getfield(tree, :drag)[]
     gesture = change.gesture
     state !== nothing && gesture isa Union{DragMove, DragEnd, DragCancel} &&

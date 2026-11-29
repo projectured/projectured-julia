@@ -640,30 +640,41 @@ function _header_point(proj, iomap, tree, group, index)
     nothing
 end
 
-# The layers of the context menu that an answer opens, or `nothing`.
-function _menu_layers(op)
-    op isa ReplaceViewStateOperation && return _menu_layers(get_wrapped_operation(op))
-    op isa OpenContextMenuOperation && return op.layers
+# The menu that an answer opens, or `nothing`.
+function _menu_opened(op)
+    op isa ReplaceViewStateOperation && return _menu_opened(get_wrapped_operation(op))
+    op isa OpenContextMenuOperation && return op
     if op isa CompoundOperation
         for member in op.operations
-            layers = _menu_layers(member)
-            layers === nothing || return layers
+            menu = _menu_opened(member)
+            menu === nothing || return menu
         end
     end
     nothing
 end
 
 # The menu named `title` that a right click at `point` opens after a move of the
-# pointer there, or `nothing`.
+# pointer there, or `nothing`. The command of each item is done at the source of
+# the menu, once, as the context menu window does when it opens the menu: the item
+# holds what the tree makes of the command, and the keys of the command.
 function _right_click_menu(proj, driver, point, title)
     _mtt_move!(driver, point..., 1.0)
     answer = read_intent(proj, nothing, Intent(MouseClick(:right, point..., ModifierKeys(); time = 0.0)),
                          driver.iomap)
-    layers = _menu_layers(answer isa Intent ? answer.operation : answer)
-    layers === nothing && return nothing
-    found = [layer[2] for layer in layers if layer[1] == title]
-    isempty(found) ? nothing : only(found)
+    opened = _menu_opened(answer isa Intent ? answer.operation : answer)
+    opened === nothing && return nothing
+    found = [layer[2] for layer in opened.layers if layer[1] == title]
+    isempty(found) && return nothing
+    WidgetMenu(Any[_read_menu_item_command(proj, driver.iomap, element, opened.source)
+                   for element in only(found).elements])
 end
+
+function _read_menu_item_command(proj, iomap, item::WidgetMenuItem, source)
+    item.command === nothing && return item
+    answer = read_intent(proj, nothing, Intent(item.command, nothing, "", "", source), iomap)
+    with_menu_item_command_answer(item, answer.operation, collect_command_keys(PaneTree, item.command))
+end
+_read_menu_item_command(proj, iomap, element, source) = element
 
 _menu_labels(menu) = [string(item.action.label) for item in menu.elements if item isa WidgetMenuItem]
 _menu_item(menu, label) = only(item for item in menu.elements
@@ -697,9 +708,10 @@ end
               for label in ("Duplicate", "Rename", "Split right", "Split down", "Move to new window",
                             "Add to explorer", "Close", "Close others"))
     @test isempty(_menu_item(menu, "Close others").keys) && isempty(_menu_item(menu, "Close to the right").keys)
-    # Each item shows the keys that do the same to the focused tab.
-    @test _menu_item(menu, "Close").keys == find_bound_keys(PaneTree, "Close the focused tab")
-    @test _menu_item(menu, "Duplicate").keys == find_bound_keys(PaneTree, "Duplicate the focused tab")
+    # Each item names a command of the tree, and shows the keys of the command.
+    @test _menu_item(menu, "Close").command == ClosePaneTabCommand()
+    @test _menu_item(menu, "Close").keys == collect_command_keys(PaneTree, ClosePaneTabCommand())
+    @test _menu_item(menu, "Duplicate").keys == collect_command_keys(PaneTree, DuplicatePaneTabCommand())
     @test !isempty(_menu_item(menu, "Close").keys) && !isempty(_menu_item(menu, "Duplicate").keys)
     @test isempty(_menu_item(menu, "Add to explorer").keys)
     # The right click does not open the tab.
@@ -861,9 +873,9 @@ end
     group = PaneGroup(PaneTab[PaneTab("files", OpenFileList())])
     tree = PaneTree(group)
     @test !has_document_duplicate(group.tabs[1].content)
-    menu = PaneModule._make_tab_menu(tree, group, 1)
-    @test !_menu_item(menu, "Duplicate").enabled
-    @test _menu_item(menu, "Close").enabled
+    tab = get_pane_tab_reference(tree, group, 1)
+    @test make_command_operation(DuplicatePaneTabCommand(), tree, tab) === nothing
+    @test make_command_operation(ClosePaneTabCommand(), tree, tab) !== nothing
 end
 
 @testset "a right click in the page of a tab opens no menu of the tab" begin
@@ -949,13 +961,15 @@ end
     @test opened isa OpenContextMenuOperation && any(layer[1] == title for layer in opened.layers)
     _nav_press!(editor, backend, MouseMove(x, y; time = 0.0))
     @test get_mouse_target(button) === nothing
-    # The menu of the first tab, and its Close, as the menu window lifts it.
+    # The menu of the first tab, and its Close, as the menu window routes the
+    # command of the item to the tab of the menu.
     answer = read_intent(editor.projection, nothing,
                          Intent(MouseClick(:right, x, y, 1, ModifierKeys(); time = 0.0)), editor.iomap).operation
     opened = answer isa WrappingOperation ? get_wrapped_operation(answer) : answer
     @test opened isa OpenContextMenuOperation
     menu = only(layer[2] for layer in opened.layers if layer[1] == title)
-    _nav_choose!(editor, opened, _menu_item(menu, "Close"))
+    evaluate_operation(editor, read_rooted_command(editor, opened.source, _menu_item(menu, "Close").command))
+    frame!()
     @test collect(group.tabs) == [second_tab]
     # A middle click on a tab that is not open closes it.
     open_tab!("third")

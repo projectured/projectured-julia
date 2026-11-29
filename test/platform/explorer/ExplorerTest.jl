@@ -1033,12 +1033,12 @@ function test_explorer()
         editor, backend = _nav_editor(document; tabs = true)
         tree = get_window_tree(editor.document)
         @test PaneModule._get_tab_document(only(only(get_pane_groups(tree)).tabs)) === document
-        binding = only(filter(binding -> binding.description == "Add the tab to the explorer",
-                              collect_document_gesture_bindings(PaneTree)))
+        command = AddPaneTabToExplorerCommand()
+        @test describe_command(command) == "Add the tab to the explorer"
         # With no focused tab the command adds nothing; a press in the tab focuses it.
-        @test binding.operation(tree, nothing, nothing) === nothing
+        @test make_command_operation(command, tree, get_selection(tree)) === nothing
         _nav_press!(editor, backend, _explorer_click(backend, "start"))
-        evaluate_operation(editor, binding.operation(tree, nothing, nothing))
+        evaluate_operation(editor, make_command_operation(command, tree, get_selection(tree)))
         @test last(get_session_explorer_content(; editor).entries) === document
     end
 

@@ -129,21 +129,45 @@ is_self_contained_operation(::EditMenuPartOperation) = true
 evaluate_operation(editor, ::EditMenuPartOperation) = nothing
 
 """
-    make_context_menu_operation(document, menu, gesture; title = nothing) -> Operation | Nothing
+    RunMenuCommandOperation(operation, description)
+
+The choice of an item of a context menu that names a command
+(`WidgetMenuItem(…; command)`): `operation` is what the part of the menu made of
+the command when the menu opened, as an operation from the state of the context
+menu window, and `description` is the label of the item. It travels to the window
+as it is, and the window answers `operation`, so a history records it as an edit
+of the person. One that reaches the root found no context menu window, and does
+nothing.
+"""
+struct RunMenuCommandOperation <: Operation
+    operation::Operation
+    description::String
+end
+
+is_self_contained_operation(::RunMenuCommandOperation) = true
+evaluate_operation(editor, ::RunMenuCommandOperation) = nothing
+
+"""
+    make_context_menu_operation(document, menu, gesture; title = nothing,
+                                source = EmptyReference()) -> Operation | Nothing
 
 The answer of a context menu binding: `menu` is the menu of `document`, or
 `nothing` when it has none. `gesture` is the right click, whose point
 places the window, or `nothing` when a command runs the binding or a button
 opens the menu, which then opens under the part. `title` names the part when
-F2 shows more than one menu; `nothing` takes the title of `document`.
+F2 shows more than one menu; `nothing` takes the title of `document`. `source`
+is the path from `document` to the part that the menu belongs to, such as the tab
+of a tree whose rule makes the menu of the tab: the window routes the command of
+each item there.
 """
-function make_context_menu_operation(document, menu, gesture; title = nothing)
+function make_context_menu_operation(document, menu, gesture; title = nothing,
+                                     source::Reference = EmptyReference())
     menu === nothing && return nothing
     point = gesture isa MouseClick ? (gesture.x, gesture.y) : nothing
     title === nothing && (title = something(get_document_title(document), String(nameof(typeof(document)))))
     ReplaceViewStateOperation(
         OpenContextMenuOperation(Tuple{String,Document,Int}[(String(title), menu, 0)],
-                                 EmptyReference(), point))
+                                 source, point))
 end
 
 """
