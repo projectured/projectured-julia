@@ -299,7 +299,14 @@ push of its branch, and runs first with a start by hand on that branch.
     and prints the tested commit, green or red, its distance from `HEAD`, and the count of the
     parts that run and that do not run. The supervisor has `--all`.
   - [ ] The test of the code on this machine.
-  - [ ] The fetch of the clone in `julia-worktree run`.
+  - [x] The fetch of the clone in `julia-worktree run` (`fetch_tested_commits`, in
+    `workspace/bin/julia-worktree`, which is in no repository, so the change is live for each
+    session at once). For each mounted repository `OWNER/NAME`, it clones or fetches
+    `OWNER/NAME-tested-commits` with depth 1 into `~/.cache/projectured-tested-commits/NAME`,
+    at most one time in 10 minutes, under a lock. A fetch that fails stops no run. Measured on
+    2026-12-01 with no repository of tested commits yet: the first run took 3.0 s for the two
+    clones that failed, and a run within the 10 minutes 0.15 s. The runner of `main` does not
+    read this folder.
   - Decisions of the work:
     - A repository with no clone of a repository of tested commits runs all the parts. So
       omnet-julia, which runs this runner from projectured-julia, keeps the run of all parts
