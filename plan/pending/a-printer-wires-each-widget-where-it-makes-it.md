@@ -370,6 +370,11 @@ the session read each diff.
   The land runs of another branch on the same evening (`commands-land`,
   `commands-land2`) lost the same kind of parts to a signal 15, while jobs of other
   sessions held up to 33 GB of the 48 GB.
+- The three parts again in fresh workers: all done, 492 pass, 0 fail, 0 error, 9
+  broken. `test_window_frame_guards` 36 pass in 190 s, `test_application` 425 pass
+  in 351 s, and `test_file_workloads` 31 pass in 252 s, after its first worker went
+  past its memory limit; its new worker peaks at 4.1 GB, and the record of `main`
+  at 7.7 GB.
 
 ## Risks
 
