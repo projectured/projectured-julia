@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every json test.
 """
 const test_json = TestSuite("ProjecturedJSON", [
-    test_json_layering,
+    TestPart(test_json_layering; reads = [:file_texts]),
     test_json_parser,
     test_json_document,
     test_json_placeholder_navigation,

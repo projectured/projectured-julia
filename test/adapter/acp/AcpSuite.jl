@@ -23,7 +23,7 @@ updates of an agent, the connection against a fake agent in this process, and
 the transport with a real child process.
 """
 const test_acp = TestSuite("ProjecturedACP", [
-    test_acp_layering,
+    TestPart(test_acp_layering; reads = [:file_texts]),
     test_acp_update,
     test_acp_connection,
     test_acp_transport,

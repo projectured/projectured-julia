@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every pivot test.
 """
 const test_pivot = TestSuite("ProjecturedPivot", [
-    test_pivot_layering,
+    TestPart(test_pivot_layering; reads = [:file_texts]),
     test_pivot_cross_table,
     test_pivot_table_projection,
     test_pivot_zone_edits,

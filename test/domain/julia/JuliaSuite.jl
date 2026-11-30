@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every julia test.
 """
 const test_julia = TestSuite("ProjecturedJulia", [
-    test_julia_layering,
+    TestPart(test_julia_layering; reads = [:file_texts]),
     test_julia_parser,
     test_julia_file_note,
     test_julia_expression,

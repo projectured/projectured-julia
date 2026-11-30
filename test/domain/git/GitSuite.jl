@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every git test.
 """
 const test_git = TestSuite("ProjecturedGit", [
-    test_git_layering,
+    TestPart(test_git_layering; reads = [:file_texts]),
     test_git_parse,
     test_git_reading,
     test_git_range,

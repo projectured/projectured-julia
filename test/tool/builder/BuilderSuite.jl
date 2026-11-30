@@ -26,7 +26,7 @@ Run the whole suite of `ProjecturedBuilder`: the layering guard, the binaries an
 the release copy.
 """
 const test_builder = TestSuite("ProjecturedBuilder", [
-    test_builder_layering,
+    TestPart(test_builder_layering; reads = [:file_texts]),
     test_build_executable,
     test_launcher_output,
     test_package_release,

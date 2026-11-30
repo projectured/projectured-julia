@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every sql test.
 """
 const test_sql = TestSuite("ProjecturedSQL", [
-    test_sql_layering,
+    TestPart(test_sql_layering; reads = [:file_texts]),
     test_sql_parser,
     test_sql_to_syntax,
     test_sql_theme,

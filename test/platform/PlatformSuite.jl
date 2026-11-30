@@ -224,7 +224,7 @@ examples, and the suites of the fault, file system, conversation, help, shell,
 undo, file change and display slices.
 """
 const test_platform = TestSuite("ProjecturedPlatform", [
-    test_platform_layering,
+    TestPart(test_platform_layering; reads = [:file_texts]),
     test_platform_slice_edges,
     TestPart(test_platform_examples; level = :slow),
     test_collection,

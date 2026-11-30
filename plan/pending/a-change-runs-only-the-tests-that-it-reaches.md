@@ -319,6 +319,36 @@ push of its branch, and runs first with a start by hand on that branch.
   commit that changes only comments selects no part; a changed test helper selects the parts that
   executed its changed lines; a changed `Project.toml` selects the tests of its package; and the
   tests of the runner hold each case on a fixture repository.
+  - [x] The code (commit of this line). `test/kernel/runner/CodeUnit.jl` parses the two texts
+    of a changed file into code units and compares them (`read_code_units`,
+    `compare_code_units`). `select_covered_parts` gives the parts, the files for the folders,
+    the kinds of the change, the other files, and whether all parts run. `TestPart` has the
+    keyword `reads`. `other_file_rule` is the table of P11.
+  - [x] The marks: the 38 layering guards, `test_tree`, `test_naming`, `test_arguments`,
+    `test_exports`, `test_documentation`, `test_style`, `test_package_graph`,
+    `test_packages_declare_triggers` and `test_essential_names` read `:file_texts`;
+    `test_export_collisions` reads `:module_names`.
+  - [ ] The test of the code on this machine (`test_changed_parts`, `test_supervised_runs`).
+  - Decisions of the work:
+    - The code of the program reads docstrings too, not only the tests: the help, the
+      settings, the appearance, the roster and the tool marks of the assistant. In the map of
+      2026-11-21, 240 of 782 parts execute a file that reads docstrings. So a changed
+      docstring keeps the rule of today in this step: the parts of the name for a function,
+      the folders of the file for another unit, and the parts with the mark `:docstrings`.
+      Step 4 replaces it: the table of names shows each function that calls a docstring
+      function of Julia, and a changed docstring chooses each part that executed one of them.
+    - `:module_names` means the names that a module exports or makes public, as `names(m)`
+      gives them. So a new function that no `export` names does not run
+      `test_export_collisions`, which takes 26 minutes.
+    - A part with `:file_texts` runs for each change of a file, also of a comment. The layering
+      guards take less than 2 s each, so this costs little.
+    - The table of the other files: a file at the top of the repository and a file of
+      `.github/` read as text too. A file of `environment/` reaches all parts, because the rule
+      of the folders gives no test there.
+    - The rule of the folders now places a file of a test package or of an example package
+      outside `test/`, such as its `Project.toml` or a document of an example: the folder of
+      the test package, and the tests of each package that uses it.
+    - A changed file with no lines in the diff, such as a picture, is a change too.
 - [ ] 4. **The table of names and the rule by names (P8, P9, O5).** Add the command of the worker,
   store the table in `TestedCommit.yml`, and select by names. **Done when:** on a fixture
   repository, a changed type selects the part that constructs it, the part that runs a function

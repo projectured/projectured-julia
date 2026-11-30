@@ -184,17 +184,27 @@ function _select_listed_parts!(output::IO, package::AbstractString, suite, parts
         reached = reached_test_paths(root, changed_files(root; base); slice_edges = edges)
         filter!(listed -> _is_reached(_part_path(listed.part, root), reached), parts)
     else
-        covered, fallback, uncovered = select_covered_parts(read_coverage_map(map_path), root, base)
-        reached = isempty(fallback) ? String[] : reached_test_paths(root, fallback; slice_edges = edges)
+        selection = select_covered_parts(read_coverage_map(map_path), root, base)
+        reached = reached_test_paths(root, selection.fallback; slice_edges = edges)
+        # A file of the table of the other files: its folders, or all the parts when they
+        # reach no test.
+        is_all = selection.is_all
+        for file in selection.others
+            found = reached_test_paths(root, [file]; slice_edges = edges)
+            isempty(found) ? (is_all = true) : union!(reached, found)
+        end
+        is_all && println(output, "$package: a change reaches all the parts.")
         # A part with no lines in the map goes by the folders of all the changes.
         known = read_coverage_map_parts(map_path)
         folders = reached_test_paths(root, changed_files(root; base); slice_edges = edges)
         filter!(parts) do listed
             key = listed.suite * "/" * listed.part.name
             path = _part_path(listed.part, root)
-            key in covered || key in failed || (!isempty(reached) && _is_reached(path, reached)) ||
+            is_all || key in selection.parts || key in failed || _is_reached(path, reached) ||
+                any(in(selection.kinds), listed.part.reads) ||
                 (!(key in known) && _is_reached(path, folders))
         end
+        uncovered = selection.uncovered
         isempty(uncovered) ||
             println(output, "No part executes the changed lines ", join(first(uncovered, 10), ", "),
                     length(uncovered) > 10 ? " and $(length(uncovered) - 10) more." : ".")

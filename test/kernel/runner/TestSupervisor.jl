@@ -14,6 +14,7 @@
 # ============================================================================
 
 include("GitText.jl")
+include("CodeUnit.jl")
 include("CoverageMap.jl")
 include("TestedCommit.jl")
 

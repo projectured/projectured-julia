@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every dbcatalog test.
 """
 const test_dbcatalog = TestSuite("ProjecturedDBCatalog", [
-    test_dbcatalog_layering,
+    TestPart(test_dbcatalog_layering; reads = [:file_texts]),
     test_db_catalog_column_to_sql,
     test_db_catalog_table_to_sql,
     test_db_catalog_schema_to_sql,

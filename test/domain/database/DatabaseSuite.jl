@@ -22,7 +22,7 @@ end
 Run this package's whole suite: the layering guard and every database test.
 """
 const test_database = TestSuite("ProjecturedDatabase", [
-    test_database_layering,
+    TestPart(test_database_layering; reads = [:file_texts]),
     test_database_documents,
 ])
 

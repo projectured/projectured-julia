@@ -23,7 +23,7 @@ end
 Run the whole suite of `ProjecturedConsole`: the layering guard and every test of the package.
 """
 const test_console = TestSuite("ProjecturedConsole", [
-    test_console_layering,
+    TestPart(test_console_layering; reads = [:file_texts]),
     test_console_backend,
 ])
 

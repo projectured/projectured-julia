@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every formula test.
 """
 const test_formula = TestSuite("ProjecturedFormula", [
-    test_formula_layering,
+    TestPart(test_formula_layering; reads = [:file_texts]),
     test_formula_to_syntax,
     test_formula_theme,
     test_formula_file,

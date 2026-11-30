@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every chart test.
 """
 const test_chart = TestSuite("ProjecturedChart", [
-    test_chart_layering,
+    TestPart(test_chart_layering; reads = [:file_texts]),
     TestPart(test_chart_projection; level = :slow),
     test_chart_scale,
     test_chart_theme,

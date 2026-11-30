@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every markdown test.
 """
 const test_markdown = TestSuite("ProjecturedMarkdown", [
-    test_markdown_layering,
+    TestPart(test_markdown_layering; reads = [:file_texts]),
     test_markdown_parser,
     test_markdown_page_wrap,
     test_markdown_embed_card,

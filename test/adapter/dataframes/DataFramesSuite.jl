@@ -25,7 +25,7 @@ factory, the view of a data frame, its columns, its filters, its order, its
 refresh, its duplicate, its theme, and a frame shown through the display.
 """
 const test_dataframes = TestSuite("ProjecturedDataFrames", [
-    test_dataframes_layering,
+    TestPart(test_dataframes_layering; reads = [:file_texts]),
     test_data_frame_example,
     test_data_frame_view,
     test_data_frame_table,

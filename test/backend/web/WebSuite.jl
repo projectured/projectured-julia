@@ -23,7 +23,7 @@ end
 Run the whole suite of `ProjecturedWeb`: the layering guard and every test of the package.
 """
 const test_web = TestSuite("ProjecturedWeb", [
-    test_web_layering,
+    TestPart(test_web_layering; reads = [:file_texts]),
     test_web_backend,
 ])
 

@@ -23,7 +23,7 @@ the relevance model with a stand-in for the network, and one live request that
 skips itself when no key is exported.
 """
 const test_openrouter = TestSuite("ProjecturedOpenRouter", [
-    test_openrouter_layering,
+    TestPart(test_openrouter_layering; reads = [:file_texts]),
     test_openrouter_relevance,
     test_openrouter_live,
 ])

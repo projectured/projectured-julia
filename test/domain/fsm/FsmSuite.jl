@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every fsm test.
 """
 const test_fsm = TestSuite("ProjecturedFSM", [
-    test_fsm_layering,
+    TestPart(test_fsm_layering; reads = [:file_texts]),
     test_fsm_document,
     test_fsm_diagram,
     test_fsm_to_julia_code,

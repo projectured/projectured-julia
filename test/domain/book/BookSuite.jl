@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every book test.
 """
 const test_book = TestSuite("ProjecturedBook", [
-    test_book_layering,
+    TestPart(test_book_layering; reads = [:file_texts]),
     test_book_to_syntax,
     test_book_theme,
 ])

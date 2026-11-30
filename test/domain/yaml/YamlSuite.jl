@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every yaml test.
 """
 const test_yaml = TestSuite("ProjecturedYAML", [
-    test_yaml_layering,
+    TestPart(test_yaml_layering; reads = [:file_texts]),
     test_yaml_parser,
     test_yaml_file_note,
     test_yaml_theme,

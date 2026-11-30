@@ -250,6 +250,11 @@ function _changed_lines(root::AbstractString, base::AbstractString)
             changes[file] = (base = entry.base, new = entry.new, is_new = a == 0 && b == 0)
         end
     end
+    # A changed file with no lines in the diff, such as a picture.
+    for path in split(_git_text(root, `diff --name-only --no-renames $base --`), '\n')
+        isempty(path) || haskey(changes, path) ||
+            (changes[String(path)] = (base = Int[], new = UnitRange{Int}[], is_new = false))
+    end
     # A file that git does not hold yet is new.
     for path in split(_git_text(root, `ls-files --others --exclude-standard`), '\n')
         isempty(path) || (changes[String(path)] = (base = Int[], new = UnitRange{Int}[], is_new = true))
@@ -322,19 +327,57 @@ function _definitions(text::AbstractString)
 end
 
 """
-    select_covered_parts(map, root, base) -> (parts, fallback, uncovered)
+    other_file_rule(file) -> Symbol
 
-The parts of the changes since `base` in the repository at `root`, by the coverage
-`map` of `base` (`read_coverage_map`): each part that executed a changed line; for a
-changed signature and for a new method, each part that executed a method of that name;
-and the parts of a changed test file stay with `fallback`. `fallback` holds the files
-whose changes the map can not place: a new file, and lines that no part executed
-outside a function. `uncovered` holds the `FILE:LINE` of the changed lines in a function
-that no part executes.
+What a change of `file`, a file of the repository that is not Julia, reaches:
+
+- `:file_texts`, only the parts that read the text of files: a file of `plan/`, of
+  `documentation/` or of `.github/`, a Markdown file, and a file at the top of the
+  repository;
+- `:folders`, the folders of the change ([`reached_test_paths`](@ref)): the `Project.toml`
+  of a package;
+- `:all`, all the parts: a file of `environment/`;
+- `:none`, no part: a list of recorded calls in `precompile/`, which only the load of a
+  package reads;
+- `:other`, the folders of the change when they reach a test, or else all the parts.
+"""
+function other_file_rule(file::AbstractString)
+    (startswith(file, "plan/") || startswith(file, "documentation/") || startswith(file, ".github/") ||
+     endswith(file, ".md") || !occursin('/', file)) && return :file_texts
+    startswith(file, "environment/") && return :all
+    startswith(file, "package/") && basename(file) == "Project.toml" && return :folders
+    occursin("/precompile/", file) && endswith(file, ".txt") && return :none
+    :other
+end
+
+"""
+    select_covered_parts(map, root, base) -> NamedTuple
+
+The parts of the changes since `base` in the repository at `root`, by the coverage `map`
+of `base` ([`read_coverage_map`](@ref)). Each changed Julia file is compared by its parsed
+code ([`compare_code_units`](@ref)), so a comment, a blank line and code that only moved
+choose no part:
+
+- a changed body of a function: each part that executed a changed line of it;
+- a changed signature, a method that came or went, and a changed docstring of a function:
+  each part that executed a method of that name;
+- a macro that changed, came or went: each definition that calls it counts as changed;
+- each other changed unit, such as a `struct`, a `const`, an `include` or a statement:
+  the folders of its file, in `fallback`;
+- a file under `test/` with a change of its code: also the parts that the file defines,
+  through `fallback`.
+
+The result also holds `kinds`, what changed that a part can read other than by a call
+(the `reads` of a [`TestPart`](@ref)): `:file_texts` for each changed file, and
+`:docstrings`, `:method_tables` and `:module_names`; `others`, the changed files that
+[`other_file_rule`](@ref) gives `:other`; `is_all`, true when a change reaches all the
+parts; and `uncovered`, the `FILE:LINE` of the changed lines of a function that no part
+executes.
 """
 function select_covered_parts(map, root::AbstractString, base::AbstractString)
-    parts, fallback, uncovered = Set{String}(), String[], String[]
-    changes = _changed_lines(root, base)
+    parts, fallback, uncovered, others = Set{String}(), String[], String[], String[]
+    kinds = Set{Symbol}()
+    is_all = false
     by_name = Dict{Symbol, Set{String}}()           # the parts of each function name
     definitions = Dict{String, Vector{Tuple{Symbol, Int, Int, Int}}}()
     function base_definitions(file)
@@ -358,32 +401,76 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString)
             found
         end
     end
-    for (file, change) in changes
-        endswith(file, ".jl") || continue
-        startswith(file, "test/") && (push!(fallback, file); continue)
-        change.is_new && (push!(fallback, file); continue)
-        lines = get(() -> get(map, joinpath(root, file), Dict{Int, Vector{String}}()), map, file)
-        defs = base_definitions(file)
-        for number in change.base
-            inside = findfirst(d -> d[2] <= number <= d[4], defs)
-            if inside !== nothing && number <= defs[inside][3]
-                union!(parts, parts_of_name(defs[inside][1]))      # the docstring or the signature
-            elseif haskey(lines, number)
-                union!(parts, lines[number])
-            elseif inside === nothing
-                file in fallback || push!(fallback, file)          # runs at load
-            else
-                push!(uncovered, string(file, ":", number))        # no part runs it
+    add_fallback!(file) = (file in fallback || push!(fallback, file); nothing)
+    chosen_macros = Set{Symbol}()
+    function choose_macro!(name::Symbol)
+        name in chosen_macros && return
+        push!(chosen_macros, name)
+        call = Symbol("@", name)
+        for line in split(_git_text(root, `grep -l -F $(string(call)) $base -- '*.jl'`), '\n')
+            isempty(line) && continue
+            file = String(last(split(line, ':'; limit = 2)))      # `BASE:FILE`
+            units = read_code_units(_git_text(root, `show $base:$file`))
+            units === nothing && (add_fallback!(file); continue)
+            for unit in units
+                _calls_macro(unit.code, call) || continue
+                unit.kind === :function && unit.name !== Symbol("") ?
+                    union!(parts, parts_of_name(unit.name)) : add_fallback!(file)
             end
         end
-        # A method that came, or a header that changed: each part that executed a method of
-        # its name. A change in the body of a method that stays keeps the lines above.
-        current = isfile(joinpath(root, file)) ? read(joinpath(root, file), String) : ""
-        for (name, first, header, _) in _definitions(current)
-            any(range -> !isempty(intersect(range, first:header)), change.new) || continue
-            any(d -> d[1] == name, defs) || continue
-            union!(parts, parts_of_name(name))
+    end
+    # A unit that came or went.
+    function choose_unit!(file, unit::CodeUnit)
+        unit.docstring === nothing || push!(kinds, :docstrings)
+        if unit.kind === :function
+            push!(kinds, :method_tables)
+            unit.name === Symbol("") ? add_fallback!(file) : union!(parts, parts_of_name(unit.name))
+        elseif unit.kind === :macro
+            choose_macro!(unit.name)
+        else
+            unit.kind in (:export, :module) && push!(kinds, :module_names)
+            add_fallback!(file)
         end
     end
-    (parts, sort!(unique!(fallback)), uncovered)
+    for (file, change) in _changed_lines(root, base)
+        push!(kinds, :file_texts)
+        if !endswith(file, ".jl")
+            rule = other_file_rule(file)
+            rule === :all && (is_all = true)
+            rule === :folders && add_fallback!(file)
+            rule === :other && push!(others, file)
+            continue
+        end
+        path = joinpath(root, file)
+        old_units = read_code_units(change.is_new ? "" : _git_text(root, `show $base:$file`))
+        new_units = read_code_units(isfile(path) ? read(path, String) : "")
+        if old_units === nothing || new_units === nothing
+            add_fallback!(file)                                  # a text that does not parse
+            continue
+        end
+        difference = compare_code_units(old_units, new_units)
+        isempty(difference.removed) && isempty(difference.added) && isempty(difference.changed) && continue
+        startswith(file, "test/") && add_fallback!(file)        # the parts that the file defines
+        lines = get(() -> get(map, joinpath(root, file), Dict{Int, Vector{String}}()), map, file)
+        foreach(unit -> choose_unit!(file, unit), difference.removed)
+        foreach(unit -> choose_unit!(file, unit), difference.added)
+        for (old, new) in difference.changed
+            is_documented = old.docstring != new.docstring
+            is_documented && push!(kinds, :docstrings)
+            if old.kind === :function
+                is_documented && union!(parts, parts_of_name(old.name))
+                old.code == new.code && continue
+                for number in change.base
+                    old.first <= number <= old.last || continue
+                    haskey(lines, number) ? union!(parts, lines[number]) :
+                                            push!(uncovered, string(file, ":", number))
+                end
+            elseif old.kind === :macro
+                choose_macro!(old.name)
+            elseif old.kind !== :module                          # the docstring of a module runs nothing
+                add_fallback!(file)
+            end
+        end
+    end
+    (; parts, fallback = sort!(fallback), uncovered, kinds, others = sort!(others), is_all)
 end

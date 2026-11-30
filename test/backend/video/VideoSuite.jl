@@ -18,7 +18,7 @@ end
 "Run this package's whole suite: the layering guard and every video test."
 
 const test_video = TestSuite("ProjecturedVideo", [
-    test_video_layering,
+    TestPart(test_video_layering; reads = [:file_texts]),
     test_record_video,
     test_video_pointer_shape,
     test_video_restamp_event,

@@ -24,7 +24,7 @@ answers, the meaning vectors against a stand-in server, and one live meaning tes
 that skips itself when the server or its meaning model is missing.
 """
 const test_ollama = TestSuite("ProjecturedOllama", [
-    test_ollama_layering,
+    TestPart(test_ollama_layering; reads = [:file_texts]),
     test_ollama_request,
     test_ollama_stream,
     test_ollama_backend,

@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every workflow test.
 """
 const test_workflow = TestSuite("ProjecturedWorkflow", [
-    test_workflow_layering,
+    TestPart(test_workflow_layering; reads = [:file_texts]),
     test_workflow_document,
     test_workflow_edits,
     test_workflow_stage_examples,

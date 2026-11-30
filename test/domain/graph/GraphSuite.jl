@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every graph test.
 """
 const test_graph = TestSuite("ProjecturedGraph", [
-    test_graph_layering,
+    TestPart(test_graph_layering; reads = [:file_texts]),
     test_graph_note,
     test_graph_projection,
     test_fruchterman_reingold_layout,

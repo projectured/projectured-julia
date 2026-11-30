@@ -24,7 +24,7 @@ this process, and the tests with `clangd`, which skip themselves when it is not
 installed.
 """
 const test_languageserver = TestSuite("ProjecturedLanguageServer", [
-    test_languageserver_layering,
+    TestPart(test_languageserver_layering; reads = [:file_texts]),
     test_language_server_connection,
     test_semantic_tokens,
     test_source_file,

@@ -25,7 +25,7 @@ end
 Run the whole suite of `ProjecturedMCP`: the layering guard and every test of the package.
 """
 const test_mcp = TestSuite("ProjecturedMCP", [
-    test_mcp_layering,
+    TestPart(test_mcp_layering; reads = [:file_texts]),
     test_mcp_resources,
     test_mcp_tools,
     test_mcp_frame_guards,

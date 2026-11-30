@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every research test.
 """
 const test_research = TestSuite("ProjecturedResearch", [
-    test_research_layering,
+    TestPart(test_research_layering; reads = [:file_texts]),
     test_research_document,
     test_research_edits,
     TestPart(test_research_to_widget; level = :slow),

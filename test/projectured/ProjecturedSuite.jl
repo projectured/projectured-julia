@@ -508,7 +508,7 @@ const test_integration = TestSuite("integration", [
     # ..XxxModule` can never become ambiguous. The per-package guards cannot
     # see this.
     test_export_collision_checker,
-    TestPart(test_export_collisions; level = :slow, limit = 3000),
+    TestPart(test_export_collisions; level = :slow, limit = 3000, reads = [:module_names]),
     # The corpus a search answers on when a window declares what it can draw:
     # thousands of names, with the questions a person asks of them.
     test_search_scale,
@@ -619,12 +619,12 @@ domain test packages, then [`test_integration`](@ref).
 """
 const test_all = TestSuite("Projectured", [
     # The static guards of the rules that a program can check.
-    test_tree,
-    test_naming,
-    test_arguments,
-    test_exports,
-    test_documentation,
-    test_style,
+    TestPart(test_tree; reads = [:file_texts]),
+    TestPart(test_naming; reads = [:file_texts]),
+    TestPart(test_arguments; reads = [:file_texts]),
+    TestPart(test_exports; reads = [:file_texts]),
+    TestPart(test_documentation; reads = [:file_texts]),
+    TestPart(test_style; reads = [:file_texts]),
     # The per-package suites: the kernel unit tests, the platform's documents and
     # projections, every domain, and the layering guard of each package.
     test_kernel,
@@ -679,11 +679,11 @@ integrations that the umbrella loads, in new processes in `environment/all`. An 
 package has no repository, so the release test of `Projectured` leaves them out.
 """
 const test_repository = TestSuite("repository", [
-    test_package_graph,
+    TestPart(test_package_graph; reads = [:file_texts]),
     test_umbrella_loads_integrations,
     test_integrations_load_with_extensions,
-    test_packages_declare_triggers,
-    test_essential_names,
+    TestPart(test_packages_declare_triggers; reads = [:file_texts]),
+    TestPart(test_essential_names; reads = [:file_texts]),
 ])
 
 """

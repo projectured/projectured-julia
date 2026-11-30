@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every Mermaid test.
 """
 const test_mermaid = TestSuite("ProjecturedMermaid", [
-    test_mermaid_layering,
+    TestPart(test_mermaid_layering; reads = [:file_texts]),
     test_mermaid_parser,
     test_mermaid_to_syntax,
     test_mermaid_drawing,

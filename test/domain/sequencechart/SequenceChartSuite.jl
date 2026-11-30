@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every sequencechart test.
 """
 const test_sequencechart = TestSuite("ProjecturedSequenceChart", [
-    test_sequencechart_layering,
+    TestPart(test_sequencechart_layering; reads = [:file_texts]),
     test_sequencechart_geometry,
     test_sequencechart_projection,
     test_sequencechart_diagram,

@@ -97,6 +97,9 @@ the files `changed` reaches, as paths from `root`:
   folders of each package of the repository that depends on it, also through
   other packages; the test folder of a package is `test/` and the folder of its
   source under `source/`, and that of a test package the folder of its files;
+- a changed file of a test package or of an example package outside `test/`, such
+  as its `Project.toml` or a document of an example, reaches the folder of the test
+  package and the test folders of each package that depends on it;
 - inside a source folder that `slice_edges` names, such as `"source/platform" =>
   PLATFORM_SLICE_EDGES`, a changed file of a slice reaches the test folder of the
   slice and those of the slices that use it, also through other slices, in place
@@ -121,7 +124,26 @@ function reached_test_paths(root::AbstractString, changed::AbstractVector{<:Abst
                     (owner = package)
             end
         end
-        owner === nothing && continue
+        if owner === nothing
+            # A file of a test package or of an example package, such as its `Project.toml`
+            # or a document of an example: the folder of a test package, and the tests of
+            # each package that uses it.
+            other = nothing
+            for package in packages
+                is_own = startswith(file, "package/$(package.name)/") ||
+                         (!isempty(package.folder) && startswith(file, package.folder * "/"))
+                is_own && (other === nothing || length(package.folder) > length(other.folder)) &&
+                    (other = package)
+            end
+            other === nothing && continue
+            startswith(other.folder, "test/") && push!(reached, other.folder)
+            for user in _package_users(packages, other.name)
+                folder = packages[findfirst(p -> p.name == user, packages)].folder
+                folder = startswith(folder, "source/") ? _test_folder_of(folder) : folder
+                isempty(folder) || push!(reached, folder)
+            end
+            continue
+        end
         sliced = nothing
         for (folder, edges) in slice_edges
             startswith(file, folder * "/") && (sliced = (folder, edges))

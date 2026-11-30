@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every process test.
 """
 const test_process = TestSuite("ProjecturedProcess", [
-    test_process_layering,
+    TestPart(test_process_layering; reads = [:file_texts]),
     test_process_document,
     test_process_debug,
     test_process_diagram,

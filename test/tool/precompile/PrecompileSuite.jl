@@ -27,7 +27,7 @@ the recording and of the measurement, and a probe package at each value of its
 two preferences.
 """
 const test_precompile = TestSuite("ProjecturedPrecompile", [
-    test_precompile_layering,
+    TestPart(test_precompile_layering; reads = [:file_texts]),
     test_precompile_recording,
     test_precompile_measurement,
     test_compile_ahead,

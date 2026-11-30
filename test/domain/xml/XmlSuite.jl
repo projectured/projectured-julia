@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every xml test.
 """
 const test_xml = TestSuite("ProjecturedXML", [
-    test_xml_layering,
+    TestPart(test_xml_layering; reads = [:file_texts]),
     test_xml_parser,
     test_xml_file_note,
     test_xml_to_syntax,

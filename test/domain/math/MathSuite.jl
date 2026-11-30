@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every math test.
 """
 const test_math = TestSuite("ProjecturedMath", [
-    test_math_layering,
+    TestPart(test_math_layering; reads = [:file_texts]),
     test_math_to_graphics,
     test_math_theme,
     test_math_parser,

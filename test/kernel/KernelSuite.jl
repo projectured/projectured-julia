@@ -46,7 +46,7 @@ Run the whole kernel suite: the static layering guard, the `check_layering`
 self-tests, and every kernel unit test.
 """
 const test_kernel = TestSuite("ProjecturedKernel", [
-    test_kernel_layering,
+    TestPart(test_kernel_layering; reads = [:file_texts]),
     test_layering_checkers,
     test_suite_runner,
     test_supervised_runs,

@@ -21,7 +21,7 @@ end
 Run this package's whole suite: the layering guard and every rst test.
 """
 const test_rst = TestSuite("ProjecturedRST", [
-    test_rst_layering,
+    TestPart(test_rst_layering; reads = [:file_texts]),
     test_rst_parser,
     test_rst_round_trip,
     test_rst_embed_card,

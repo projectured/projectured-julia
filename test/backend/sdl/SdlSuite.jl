@@ -45,7 +45,7 @@ end
 "Run the whole SDL backend suite."
 
 const test_sdl = TestSuite("ProjecturedSDL", [
-    test_sdl_layering,
+    TestPart(test_sdl_layering; reads = [:file_texts]),
     test_dirty_rect,
     test_laid_out_canvas,
     test_partial_paint,

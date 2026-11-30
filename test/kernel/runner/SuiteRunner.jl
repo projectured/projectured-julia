@@ -9,7 +9,8 @@
 # ============================================================================
 
 """
-    TestPart(run; name = String(nameof(run)), limit = 0, is_alone = false, level = :fast)
+    TestPart(run; name = String(nameof(run)), limit = 0, is_alone = false, level = :fast,
+             reads = Symbol[])
 
 One part of a [`TestSuite`](@ref): `run`, a function with no argument that runs
 tests, the name of the part, `limit`, the time in seconds that a worker process of
@@ -18,6 +19,11 @@ part that runs only when no other part runs, such as a part that needs every
 thread of the machine. A `limit` of 0 takes the limit of the run. `level` is
 `:fast`, or `:slow` for a part that runs only in a run of all the parts, such as
 a walk over every example; `level = :fast` in a run leaves the slow parts out.
+`reads` lists what the part reads of the code other than by a call, so that the
+runner chooses it when a thing of that kind changes: `:file_texts`, the text of the
+files, such as a guard that reads the source; `:docstrings`; `:method_tables`, the
+methods of a function; and `:module_names`, the names that a module exports or makes
+public.
 
 A plain function in the table of a suite becomes a part with the name of the
 function. A test that takes an argument becomes a part through a function with no
@@ -28,6 +34,7 @@ TestPart(() -> test_part_click(text_example); name = "test_part_click(text_examp
 TestPart(test_catalog; limit = 20 * 60)
 TestPart(test_frame_measurements; is_alone = true)
 TestPart(test_printers; level = :slow)
+TestPart(test_json_layering; reads = [:file_texts])
 ```
 """
 struct TestPart
@@ -36,12 +43,20 @@ struct TestPart
     limit::Float64
     is_alone::Bool
     level::Symbol
+    reads::Vector{Symbol}
 end
 
+"The kinds of what a part can read of the code other than by a call (`TestPart`, `reads`)."
+const TEST_PART_READ_KINDS = (:file_texts, :docstrings, :method_tables, :module_names)
+
 function TestPart(run; name::AbstractString = String(nameof(run)), limit::Real = 0,
-                  is_alone::Bool = false, level::Symbol = :fast)
+                  is_alone::Bool = false, level::Symbol = :fast, reads = Symbol[])
     level in (:fast, :slow) || throw(ArgumentError("the level of a part is :fast or :slow"))
-    TestPart(String(name), run, Float64(limit), is_alone, level)
+    for kind in reads
+        kind in TEST_PART_READ_KINDS ||
+            throw(ArgumentError("a part reads one of $(join(TEST_PART_READ_KINDS, ", ")), not $kind"))
+    end
+    TestPart(String(name), run, Float64(limit), is_alone, level, collect(Symbol, reads))
 end
 
 """

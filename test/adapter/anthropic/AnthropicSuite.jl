@@ -24,7 +24,7 @@ factory registration, the tool schema, one live request that skips itself when
 no key is exported, and the translation of a stream body into events.
 """
 const test_anthropic = TestSuite("ProjecturedAnthropic", [
-    test_anthropic_layering,
+    TestPart(test_anthropic_layering; reads = [:file_texts]),
     test_anthropic_model,
     test_anthropic_stream,
 ])
