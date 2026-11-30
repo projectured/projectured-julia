@@ -295,9 +295,10 @@ worktree.
   `widget.md`, `gesturehelp.md`, `explorer.md`, the pane and shell guides, the gestures guide and
   the keyboard guide, and `naming-rules.md`. Then the run of all the parts before the land, the
   fast parts of the repositories that develop this one, the land with the approval of the owner,
-  and the record of the compile lists. Done: the guides, and the run of all the parts (796 parts,
-  each `done`, 0 fail, 0 error, in the record of `7c203b232e68`). Open: the fast parts of
-  omnet-julia, the land, and the record of the compile lists.
+  and the record of the compile lists. Done: the guides, the run of all the parts (796 parts,
+  each `done`, 0 fail, 0 error, 3826 broken, in the record of `67ba4521d81f`), and the fast parts
+  of omnet-julia (265 parts against 93f2fa087; the 5 that did not pass, each `done` with 0 fail
+  and 0 error against 031fa7e20). Open: the land, and the record of the compile lists.
 
 ## 6. Not in this plan
 
@@ -560,3 +561,25 @@ worktree.
   rows of the same parts. The stored record of `7c203b232e68` holds 796 parts, each `done`, 0 fail,
   0 error, 3827 broken. An earlier rerun with three workers lost the appearance part to SIGTERM
   again, and passed it with one worker.
+- **The land run of 67ba4521d.** The full run gave 793 parts `done`. Three parts did not pass,
+  and the branch changes none of what they check: `test_window_frame_guards` ended by SIGTERM,
+  `test_editor_memory_cycle` found that the known growth of store 3 grew in one half only (the
+  folder line gained 3696 bytes, then 19264), and `test_system_process` did not see a stopped
+  `sleep` leave its tree in 10 s. The three ran again on the clean worktree with two workers, each
+  `done` with 0 fail. The stored record of `67ba4521d81f` holds 796 parts, each `done`, 0 fail,
+  0 error, 3826 broken: the memory cycle counts one known growth less than in the record of
+  `7c203b232e68`.
+- **The paste of the clipboard test of the IDE depended on the time of two tasks.** The fast run
+  of omnet-julia gave an unexpected pass in `test_ide_text_clipboard`: Ctrl+V with "Q" on the
+  clipboard replaced the copied range. In the 16 earlier records of the part, it did not. The copy
+  writes the system clipboard on a task with no wait (`start_os_clipboard_write!`), and the paste
+  reads it on a task with a wait of 50 ms (`start_document_read!`). The test put "Q" on the
+  clipboard while the write of the copy could still be pending, so the paste took the copied
+  "z!" in most runs. The two markers of 2026-11-21 had this cause. In omnet-julia, 031fa7e20: the
+  test waits, with a bound of 30 s, for the write of the copy and for the paste, and the two
+  markers are plain checks. The part passed in 4 of 4 runs.
+- **The fast run of omnet-julia.** Against 93f2fa087: 265 parts, 261 `done`, 4 ended by SIGTERM
+  (`test_ide_window_wrap`, `test_ide_atoms`, `test_ide_window_workload`, `test_legacy_page`), and
+  the unexpected pass above. Against 031fa7e20, those 5 parts ran again, each `done` with 0 fail
+  and 0 error. `test_ide_window_wrap` has 2 checks less than on main, because Ctrl+T records a
+  key now: three checks of the action became one.
