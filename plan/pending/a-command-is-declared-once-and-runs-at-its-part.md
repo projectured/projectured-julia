@@ -295,10 +295,11 @@ worktree.
   `widget.md`, `gesturehelp.md`, `explorer.md`, the pane and shell guides, the gestures guide and
   the keyboard guide, and `naming-rules.md`. Then the run of all the parts before the land, the
   fast parts of the repositories that develop this one, the land with the approval of the owner,
-  and the record of the compile lists. Done: the guides, the run of all the parts (796 parts,
-  each `done`, 0 fail, 0 error, 3826 broken, in the record of `67ba4521d81f`), and the fast parts
-  of omnet-julia (265 parts against 93f2fa087; the 5 that did not pass, each `done` with 0 fail
-  and 0 error against 031fa7e20). Open: the land, and the record of the compile lists.
+  and the record of the compile lists. Done: the guides, the run of all the parts on the branch
+  rebased over main 49b6e82e1 (798 parts, each `done`, 0 fail, 0 error, 3826 broken, in the record
+  of `ad094b295dcb`), and the fast parts of omnet-julia rebased over main b8e3fdfaa (265 parts,
+  each `done`, 0 fail, 0 error, in the record of `a9dd57217d6d`). Open: the land, and the record
+  of the compile lists.
 
 ## 6. Not in this plan
 
@@ -583,3 +584,16 @@ worktree.
   the unexpected pass above. Against 031fa7e20, those 5 parts ran again, each `done` with 0 fail
   and 0 error. `test_ide_window_wrap` has 2 checks less than on main, because Ctrl+T records a
   key now: three checks of the action became one.
+- **The rebase over main 49b6e82e1.** Main took 16 commits while the runs above went: the plan "a
+  printer wires each widget where it makes it" and a change of the Mermaid domain; omnet main took
+  b8e3fdfaa of the same plan. The branch rebased with no conflict: 67ba4521d is 55b05bf03,
+  7c203b232 is b57289eb4, 72c661474 is 452d46cf3, and in omnet-julia 93f2fa087 is 360f1647a and
+  031fa7e20 is a9dd57217. The 12 parts that the check of unwired widgets of main and the last fix
+  reach passed first. The full run gave 794 parts `done` and 4 that ended by SIGTERM while they
+  compiled, because the compile lists of the test packages no longer match after the rebase. Two
+  of them passed with two workers, and two with one worker. The fast run of omnet-julia gave 265
+  parts `done` and one fail of time in `test_simulator` (160 000 appends took 13.8 ms, more than
+  64 times the 0.11 ms of 10 000), which passed when it ran again; it passed in the 16 records
+  before. `test_task_group_pane` counts 65 pass and 9 broken, in the range of 64 to 68 and 8 to 12
+  of the records before, because its check of a running group repeats each 50 ms while the group
+  runs.
