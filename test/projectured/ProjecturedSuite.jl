@@ -502,7 +502,8 @@ test of `Projectured` runs them. CI runs them in a job of its own, with
 """
 const test_integration = TestSuite("integration", [
     # Every concrete-domain example through the printer.
-    TestPart(test_domain_examples; level = :slow),
+    make_example_walk_parts(test_domain_examples, "test_domain_examples"; items = domain_examples,
+                            level = :slow)...,
     # PAR-QUALIFIED-EXTENSION's precondition, and cross-package by nature: no
     # name is exported by two modules with different bindings, so bare `using
     # ..XxxModule` can never become ambiguous. The per-package guards cannot
@@ -521,7 +522,7 @@ const test_integration = TestSuite("integration", [
     test_projections,
     # The generated atomic-example catalog: printer/reader/repl/position-navigation
     # over every discovered `domain/name/variant` pair, routed by terminal.
-    TestPart(test_catalog; level = :slow, limit = 1800),
+    make_catalog_walk_parts(test_catalog, "test_catalog"; limit = 1800)...,
     # A click reaches the innermost part: the click test over the variant of the app
     # of each atom of the catalog, and over every example, in parts of about ten
     # minutes.
@@ -529,17 +530,17 @@ const test_integration = TestSuite("integration", [
     make_example_click_parts()...,
     # Is the catalog exhaustive? The printers are the list of what it owes.
     test_catalog_coverage,
-    TestPart(test_natural_renders_every_atom; level = :slow),
+    make_catalog_walk_parts(test_natural_renders_every_atom, "test_natural_renders_every_atom")...,
     test_natural_round_trips_every_atom,
     test_natural_notation,
     test_natural_registry,
-    TestPart(test_printers; level = :slow),
-    test_text_runs_hold_no_break,
-    test_text_blocks_hold_only_lines,
-    test_readers,
-    TestPart(test_position_navigations; level = :slow),
+    make_example_walk_parts(test_printers, "test_printers"; level = :slow)...,
+    make_example_walk_parts(test_text_runs_hold_no_break, "test_text_runs_hold_no_break")...,
+    make_example_walk_parts(test_text_blocks_hold_only_lines, "test_text_blocks_hold_only_lines")...,
+    make_example_walk_parts(test_readers, "test_readers")...,
+    make_example_walk_parts(test_position_navigations, "test_position_navigations"; level = :slow)...,
     test_position_navigations_complete,
-    TestPart(test_repls; level = :slow),
+    make_example_walk_parts(test_repls, "test_repls"; level = :slow)...,
     test_typeins,
     # Character-editing round trip over the generated text atoms (the tester the
     # catalog's default set omits); every text atom types cleanly under the default
@@ -599,12 +600,12 @@ const test_integration = TestSuite("integration", [
     TestPart(test_assistant_verbs; level = :slow),
     test_assistant_documentation,
     test_gallery_wrappers,
-    TestPart(test_mouse_clicks; level = :slow),
+    make_example_walk_parts(test_mouse_clicks, "test_mouse_clicks"; level = :slow)...,
     TestPart(test_click_roundtrips; level = :slow),
     TestPart(test_text_navigation_invariants_all; level = :slow),
     test_json_content_clicks_clean_all,
     test_collapse_roundtrip,
-    TestPart(test_tree_navigations; level = :slow),
+    make_example_walk_parts(test_tree_navigations, "test_tree_navigations"; level = :slow)...,
     test_tree_navigations_complete,
     test_table_navigation,
     test_table_cell_editing,

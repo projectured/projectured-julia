@@ -753,6 +753,30 @@ const _EXAMPLE_CLICK_GROUPS = (
 The parts of the suite that run [`test_part_clicks`](@ref): one for each group of
 `_EXAMPLE_CLICK_GROUPS`, and one for every other example.
 """
+"""
+    get_example_domain(name) -> String
+
+The domain of an example by its name: the word before the first `_`, such as `json` for
+`json_sorted`.
+"""
+get_example_domain(name::AbstractString) = String(first(split(name, '_')))
+
+"""
+    make_example_walk_parts(walk, title; items = examples, level = :fast, limit = 0)
+        -> Vector{TestPart}
+
+The parts of `walk`, a walk over the examples `items` that takes `only`, one for each
+domain of the examples ([`get_example_domain`](@ref)). The part `title(json)` runs
+`walk(; only = r"^json(_|\$)")`. So a change in one domain chooses the part of its domain
+of each walk, and a new example gets a part with no change here.
+"""
+function make_example_walk_parts(walk, title::AbstractString; items = examples, level::Symbol = :fast,
+                                 limit::Real = 0)
+    domains = sort!(unique(get_example_domain(example.name) for example in items))
+    [TestPart(() -> walk(; only = Regex("^" * domain * "(_|\$)")); name = "$title($domain)", level, limit)
+     for domain in domains]
+end
+
 function make_example_click_parts()
     pattern(starts) = Regex("^(" * join(starts, "|") * ")")
     parts = [TestPart(() -> test_part_clicks(; only = pattern(group));

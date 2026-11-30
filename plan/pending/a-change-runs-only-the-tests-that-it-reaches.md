@@ -407,6 +407,28 @@ push of its branch, and runs first with a start by hand on that branch.
 - [ ] 6. **The walks by domain (P13).** Take the walks from the record of step 1 that take the
   most time. **Done when:** a change of one line of the JSON domain selects no group of another
   domain of these walks, and each walk gives the same counts as before.
+  - [x] The code (commit of this line). The record of step 1 is not there yet, so the walks
+    come from the local records and the map of 2026-11-21: the parts that take the most time
+    and that execute the most lines. `make_example_walk_parts` splits `test_printers`,
+    `test_text_runs_hold_no_break`, `test_text_blocks_hold_only_lines`, `test_readers`,
+    `test_repls`, `test_position_navigations`, `test_tree_navigations`, `test_mouse_clicks` and
+    `test_domain_examples` into one part for each domain of the examples, such as
+    `test_printers(json)`. `make_catalog_walk_parts` splits `test_catalog` and
+    `test_natural_renders_every_atom` into one part for each domain of the atomic documents.
+    The regexes of the integration jobs of `CI.yml` and `TestedCommit.yml` accept the domain
+    after a name, so each part stays in its job.
+  - [ ] The run that shows the same counts, and the choice for a change of the JSON domain.
+  - Decisions of the work:
+    - The domain of an example is the word before the first `_` of its name. The parts come
+      from the list of the examples when the suite loads, so a new example or a new domain gets
+      a part with no change of the suite.
+    - `test_natural_renders_every_atom` takes `domain`, and its list of known faults narrows to
+      the same domain. Its two checks then run once for each domain, so its count of passes
+      grows from 2 to 2 for each domain. The other walks test only inside their loop, so their
+      counts stay.
+    - `test_history_sweep` is one scenario of the application window and walks no examples,
+      and `test_file_workloads` walks the file types of the workloads, not domains. Both stay
+      one part.
 - [ ] 7. **The land rule of projectured-julia (O4, P15).** Change "The cycle of a change" and
   "Main is green" in `CLAUDE.md` and the testing guide: before a land, a run with no option at
   both levels, and the load of every package; after the push, the run of GitHub for the tested

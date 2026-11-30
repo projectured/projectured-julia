@@ -65,13 +65,14 @@ screen, or the workload is compiling less than it appears to.
 `_NO_NATURAL_RENDER` names the ones the natural renderer legitimately has no
 route for; anything else that fails, fails here.
 """
-function test_natural_renders_every_atom()
+function test_natural_renders_every_atom(; domain::Union{Nothing, Symbol} = nothing)
     @testset "every atom renders naturally" begin
-        atoms = ProjecturedExample.atomic_documents()
+        atoms = [a for a in ProjecturedExample.atomic_documents() if domain === nothing || a.domain === domain]
         renders(a) = precompile_atoms([a]) == 1
         failed = Set(_round_trip_name(a) for a in atoms if !renders(a))
-        @test sort(collect(setdiff(failed, _NO_NATURAL_RENDER))) == String[]
-        @test sort(collect(setdiff(_NO_NATURAL_RENDER, failed))) == String[]
+        known = Set(name for name in _NO_NATURAL_RENDER if domain === nothing || startswith(name, "$domain/"))
+        @test sort(collect(setdiff(failed, known))) == String[]
+        @test sort(collect(setdiff(known, failed))) == String[]
     end
 end
 
