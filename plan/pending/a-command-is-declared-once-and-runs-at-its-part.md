@@ -597,3 +597,19 @@ worktree.
   before. `test_task_group_pane` counts 65 pass and 9 broken, in the range of 64 to 68 and 8 to 12
   of the records before, because its check of a running group repeats each 50 ms while the group
   runs.
+- **Main took three commits of the menus of the bar that use the popup of the bar.** After the two
+  runs above, main moved to 381a70a48. Three of its commits, by TÖRÖK Attila, build on the popup
+  that a name of the bar opens: 6c9b3684d sends the keys of a window to an open menu first and
+  records the name as the opener of the popup (`RecordPopupOpenerOperation`), so Left and Right
+  move to the next menu; 5d03809e0 switches the open menu when the pointer moves onto another name
+  (`SwitchPopupOperation`); d770567e2 closes the open menu on a click on its name
+  (`dismissed_opener` of the screen). The rebase stops in `_open_submenu_popup` of step 3, where
+  this branch opens a menu of the bar in the context menu window. The window manager applies
+  those features to an open that comes up through it, and the context menu window opens its
+  window above it, so its window keeps no opener, and none of the three works for a menu of the
+  bar of this branch. The rebase is aborted; the branch stays on 49b6e82e1 with its two records.
+  Open, for the owner: keep the menus of the bar in the context menu window and give its window
+  the name as its opener, so that the three features work there (recommended: the commands of the
+  items stay routed along the selection, and an item that no part does stays grey), or open the
+  menus of the bar as the popup of main again, where a click runs the command of an item along
+  the selection and no item is grey.
