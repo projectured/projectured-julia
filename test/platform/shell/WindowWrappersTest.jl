@@ -399,6 +399,31 @@ end
     @test only(popups()).content isa WidgetChoiceList
 end
 
+@testset "shell: a click on the name of the open menu closes it, and opens it again at the next click" begin
+    editor, backend = _ww_editor(PrimitiveString("x"); window = (; width = 800, height = 600),
+                                 shell = true, command_palette = true)
+    screen = get_wrapped_document(editor.document)
+    id = screen.windows[1].id
+    bar = only(document for document in search_documents(screen, node -> node isa WidgetMenu)
+               if document.orientation === :horizontal)
+    menu_of(label) = only(item.submenu for item in bar.elements if string(item.action.label) == label)
+    popups() = [window for window in screen.windows if window.style === :popup]
+    place(label) = _cm_place_of(_cm_drawn_window(editor, screen, id), label)
+    click!(label, time) = (point = place(label);
+                           _cm_click!(editor, backend, :left, point[1] + 2, point[2] + 2, time; window = id))
+    click!("File", 1.0)
+    @test only(popups()).content === menu_of("File")
+    click!("File", 2.0)
+    @test isempty(popups())
+    click!("File", 3.0)
+    @test only(popups()).content === menu_of("File")
+    # A click on another name closes the open menu and opens its own.
+    click!("View", 4.0)
+    @test only(popups()).content === menu_of("View")
+    click!("View", 5.0)
+    @test isempty(popups())
+end
+
 @testset "shell: the keys of the window go to an open menu of the bar first" begin
     editor, backend = _ww_editor(PrimitiveString("x"); window = (; width = 800, height = 600),
                                  shell = true, command_palette = true)

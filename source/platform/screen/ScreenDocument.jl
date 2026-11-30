@@ -2,7 +2,8 @@
 # windows, and the window document beneath it.
 
 """
-    ScreenDocument(; windows, pointer_shape = nothing, display_areas = NTuple{4,Int}[])
+    ScreenDocument(; windows, pointer_shape = nothing, display_areas = NTuple{4,Int}[],
+                     dismissed_opener = nothing)
 
 The windows that the editor shows, and `pointer_shape`, the shape that the
 pointer keeps over every window while a part says one, or `nothing`. A part says
@@ -15,11 +16,17 @@ the coordinates of the place of a window, the main display first. The backend
 writes it, as it writes the place and the size of a window, and a placement reads
 it to keep its window on a display. A backend that knows no displays leaves it
 empty.
+
+`dismissed_opener` is the opener of the popup that the last press closed, until
+the click of that press: that click opens nothing from the same opener, so a
+click on the name of the open menu closes the menu and does not open it again.
+It is view state.
 """
 @document struct ScreenDocument
     windows::CellVector = CellVector()
     pointer_shape::Union{Symbol,Nothing} = nothing
     display_areas::Vector{NTuple{4,Int}} = NTuple{4,Int}[]
+    dismissed_opener::Any = nothing
 end
 
 # `ScreenDocument()` (empty), `ScreenDocument([w, …])` and `ScreenDocument(w, …)`
@@ -28,7 +35,7 @@ end
 # already-wrapped `CellVector` form needs writing — a `CellVector` is a `Document`,
 # so this more specific method takes it as the *collection*, not as one element.
 ScreenDocument(windows::CellVector) =
-    ScreenDocument(windows, Cell(nothing), Cell(NTuple{4,Int}[]), Cell(nothing))
+    ScreenDocument(windows, Cell(nothing), Cell(NTuple{4,Int}[]), Cell(nothing), Cell(nothing))
 
 # ── WindowDocument ────────────────────────────────────────────────────────
 
@@ -108,6 +115,7 @@ end
 # Where a window stands is the state of a view of the screen, and a function that
 # a file can not write; so is the selection that the window gives back.
 get_view_state_fields(::Type{<:WindowDocument}) = (:placement, :selection_before, :opener)
+get_view_state_fields(::Type{<:ScreenDocument}) = (:dismissed_opener,)
 
 """
     is_window_placed(window::WindowDocument) -> Bool
