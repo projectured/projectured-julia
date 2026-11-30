@@ -1,0 +1,328 @@
+# A change runs only the tests that it reaches
+
+Status: PROPOSED, waits for the approval of the owner.
+
+## 1. The purpose
+
+The owner, 2026-11-30: "I want to speed up running the projectured test suite. I'd like to make
+testing incremental by default. There would be a baseline where we would know that all tests pass
+at a given git hash. The test suite should automatically know what tests need to be run for a
+given set of changes relative to the baseline. Then every now and then the baseline would be
+updated, preferable also using incremental techniques. There could be multiple baselines at
+multiple locations for supporting git branches. Just to be on the safe side, every once in a
+while a full test and a full baseline generation can also be done. The test selection resolution
+should be good enough, so that the amount of unnecessary testing is smaller than or comparable to
+the amount of necessary testing in an ideal world."
+
+The "baseline" of these words is the tested commit of this plan (O7).
+
+When this plan is done:
+
+- A run of the tests selects, with no option, the parts that the changes since a tested commit
+  reach.
+- GitHub runs all parts for each push to `main` of projectured-julia and of omnet-julia. It
+  stores the data of the run in a repository of tested commits.
+- A land needs only the selected parts on this machine. The run of all parts is the run of GitHub
+  after the push.
+- GitHub lists each part that the selection missed, so the error of the selection is a measured
+  number.
+
+## 2. The words of this plan
+
+- **Part.** One test function of a suite, for example `test_text()`. projectured-julia has about
+  790 parts.
+- **Runner.** `tool/run-tests.jl`. It runs the parts in worker processes, each with a time limit
+  and a memory limit.
+- **Record.** One line for each part of a run: the result, the counts, the time, the memory.
+- **Map.** For each source line, the parts that executed it. It comes from a run with
+  `--coverage`: a worker clears the line counters of Julia before a part and writes them after it.
+- **Tested commit.** A commit on which GitHub ran all parts and stored the data: the map, the
+  record and the other files of this plan. It is green or red (P1). "Tested" does not mean that
+  the parts passed, and a run on this machine makes no tested commit.
+- **Selection.** The parts that the runner chooses for the changes since a tested commit.
+- **Rule of the folders.** The coarse selection of today for a change that the map can not place:
+  the tests of the package of the changed file and of every package that uses it.
+
+## 3. What exists
+
+Measured on 2026-11-30 in the main checkout, unless a line gives another date.
+
+- **The selection by a map exists.** `test/kernel/runner/CoverageMap.jl` and the option
+  `--changed BASE` (plan `agents-work-fast`, decision A11, 2026-11-20). The runner selects each
+  part that executed a changed line. For a changed signature or a new method, it selects each part
+  that executed a method of that name. For a changed test file, a new file and a changed line
+  outside a function, it uses the rule of the folders.
+- **No tested commit exists yet.** One map is stored, of commit `7cd53ced0` (2026-11-21). It is
+  349 commits behind `main`. `fork_commits` walks back 200 commits, so the lookup finds no map,
+  and each `--changed main` run selects by the rule of the folders.
+- **A run with coverage is costly on this machine.** The code of the repository compiles again,
+  because the images of the packages hold no line counters. The map run of 2026-11-21 took
+  1 h 47 min on 10 cores, with a peak of 19 GB.
+- **The run before a land.** Four runs of all parts in the last days took 64 to 140 min on 10
+  cores. `main` gets about 3 lands each day.
+- **CI of projectured-julia.** The repository is public. One run has 42 jobs and takes 1 h 15 min
+  to 2 h 10 min. A new push cancels the run in progress, so 4 runs ended in the last 8 days. Each
+  job calls its suite as one function with `--code-coverage=@.`, so the coverage is for a package
+  and not for a part.
+- **omnet-julia.** The repository `omnetpp/omnetpp-julia` is private and has no CI workflow. Its
+  tests name projectured-julia by the folder beside it. One part needs up to 12 GB.
+
+The kinds of changes, from the parsed code of each changed file of the last 300 commits of `main`:
+
+| Fact | Commits |
+|---|---|
+| Commits that change code outside `test/` | 122 |
+| Only functions change | 37 (30 %) |
+| Something outside a function changes | 85 (70 %) |
+| An `export` list changes | 41 |
+| A type changes | 37 |
+| A constant changes | 37 |
+| A `using` or `import` line changes | 28 |
+| Only the docstring of a type changes | 22 |
+| A new file comes | 13 |
+| Only comments, blank lines or moved code change | 0 |
+
+What one changed line selects, from the map of `7cd53ced0` and its record, for the 74,381
+executed lines of `source/`:
+
+| Fact | Value |
+|---|---|
+| Parts that one changed line selects, middle case | 6 of 782 |
+| The same, mean | 26 |
+| The same, 90th percentile | 60 |
+| Time of those parts, middle case | 4 % of the time of all parts |
+| The same, mean | 11 % |
+| Share of the mean that 12 parts carry | 53 % |
+
+The 12 parts walk over all the examples, for example `test_catalog`, `test_printers` and
+`test_repls`. Each of them executes 15 % to 40 % of the lines, so almost every change selects them.
+
+Other facts:
+
+- **A rule by names is fine.** Computed from the same map: a change of the struct `TaskOutput`
+  selects 31 parts, of the constant `EDITOR_SYSTEM` 7 parts, of the struct `SequenceChartTheme`
+  23 parts, and of the kernel struct `Collection` 201 parts. The rule of the folders selects more
+  than 400 parts for the first two and all parts for the last.
+- **The constructor of a type is in the map.** 1610 of the 1635 type definitions of `source/` have
+  a part that executed a line of the definition.
+- **Few results change.** Between two full records of `main`, the counts of 2 to 60 parts change,
+  with a middle case of 32.
+- **Two gaps of the rule of today.** With a map, a changed file that is not Julia selects no part.
+  A changed test helper file selects only the parts that it defines.
+- **A map packs well.** The map is 7.3 MB as text and 0.56 MB with `gzip`.
+- **The organization `omnetpp` has the GitHub Team plan and no runner of its own.** Its 50
+  workflow files name only standard runners of GitHub, and each job of the latest runs is in the
+  runner group `GitHub Actions`. The plan lets a private repository use the standard and the
+  larger runners, and it includes $18 of runner time each month for all the private repositories
+  together. Each size of runner costs $0.18 for one core for one hour.
+- **A standard runner is too small for omnet-julia.** In a private repository it has 2 cores,
+  8 GB of memory and 14 GB of disk. In the record of omnet-julia at `93f2fa087bf2`, with 265
+  parts and no line count, the largest peak of one part is 7.9 GB (`test_routing_topology_graph`)
+  and the next is 6.0 GB (`test_campaign_greeting`). Each other part stays at 4.9 GB or less. The
+  4-core larger runner has 16 GB of memory and 150 GB of disk.
+- **GitHub limits a job.** One job runs for 6 hours at most, and the Team plan runs 60 standard
+  jobs at the same time.
+
+## 4. Decisions
+
+### 4.1 Decisions of the owner
+
+- **O1. The plan covers omnet-julia too.** The owner, 2026-11-30: "yes, cover omnet-julia too".
+- **O2. GitHub makes each tested commit, and a repository holds the data.** The owner, 2026-11-30:
+  "why don't we do this on github CI and store the results in a separate coverage repository where
+  agents can access the data? we could even store historic data for other git hashes on the main
+  repo, so agents could pick the most recent for their worktrees". This replaces a job on this
+  machine that derives the data of a commit after each land.
+- **O3. omnet-julia gets its tested commits on GitHub runners too.** The owner, 2026-11-30: "It's
+  option B". The option was: GitHub runners, with paid minutes and the larger runners.
+- **O4. The run before a land is incremental.** The owner, 2026-11-30: "incrementa, A". Before a
+  land, the session runs the selected parts for the changes since the newest tested commit, fast
+  and slow. The run of all parts is the run of GitHub after the push. The rule for a red run on
+  `main` stays: the session that pushed fixes it before more work lands.
+- **O5. A change outside a function selects by names.** The owner, 2026-11-30: "I agree, it's A".
+  The rule, as the owner read it:
+  - A change of a type, a constant, an `export` list or an `import` line has a name. The rule
+    selects each part that executed a line of a function whose code holds the name.
+  - For a type, it also selects each part that executed a line of its definition, because the
+    constructor counts there.
+  - It does the same for each other definition outside a function that holds the name, for
+    example a constant made from the type.
+  - It selects each part with a mark that says that the part reads the code itself.
+  - The rule is a guess. It is wrong for a part that uses a value of a changed type that was made
+    at load and that the part reaches through a table. It is wrong for code that finds a name at
+    run time, in a part with no mark.
+  - Two nets catch a wrong case. A land loads every package. GitHub compares each run of all
+    parts with the tested commit before it, and lists each part whose result changed but that
+    the rule did not select.
+- **O6. Each job of omnet-julia runs on the 4-core larger runner.** The owner, 2026-11-30: "ok,
+  4-core larger runner". It costs the same for each core as the standard runner, and its 16 GB
+  hold each part of the record.
+- **O7. The word is "tested commit".** The owner, 2026-11-30: "yes, tested commit, update the
+  plan". It replaces "baseline", the word of the purpose. A baseline is a role: the commit that
+  one change compares with. The thing that the repository holds is a commit with the data of its
+  run. Other test tools use "baseline" for a stored expected output or for a list of accepted
+  errors, and this repository uses it for the line that text stands on. The repositories are
+  `projectured-julia-tested-commits` and `omnetpp-julia-tested-commits`.
+
+### 4.2 Proposed decisions
+
+The assistant proposes each of these. The owner approves them with the plan.
+
+- **P1. A tested commit has one folder.** It holds the packed map, the packed table of names
+  (P8), the record, and a status file. The status file gives the commit, the date, the count of
+  parts, and each part with an unmarked `Fail`, an `Error`, or a result that is not `done`. A
+  tested commit is green when that list is empty, or else it is red. The folder of a tested
+  commit of omnet-julia also gives the commit of projectured-julia that the run used.
+- **P2. A workflow of its own makes a tested commit.** `.github/workflows/TestedCommit.yml` runs
+  on each push to `main`. It does not cancel a run in progress. GitHub then keeps only the newest
+  push that waits, so a group of pushes gives one tested commit, its last commit. The test job
+  of `CI.yml` then runs only for a pull request, so the tests do not run two times for a push.
+  The upload to Codecov moves to `TestedCommit.yml`.
+- **P3. Each job runs its suite through the runner.** A job calls `tool/run-tests.jl` with
+  `--coverage`, `--record` and the environment of its test package, so the lines are for each
+  part and each part has its time limit. A last job joins the files of all jobs into the folder
+  of the tested commit and pushes one commit to the repository of tested commits.
+- **P4. Two repositories of tested commits (O7).** `projectured/projectured-julia-tested-commits`
+  is public, as projectured-julia is. `omnetpp/omnetpp-julia-tested-commits` is private, because
+  its map holds the paths of private code. The description line of each repository says what a
+  folder holds and that the runner reads it. The folder of a tested commit has the first 12
+  characters of the commit as its name. The tree holds the 200 newest folders. A packed map is
+  about 0.6 MB, and the size of the table of names is not known yet. The join job removes older
+  folders from the tree, and the history keeps them.
+- **P5. The local store is a clone.** `~/.cache/projectured-test-coverage/<repository>` becomes a
+  clone of the repository of tested commits. The runner works with no network inside
+  `julia-worktree run`, so `julia-worktree run` fetches the clones before it enters the sandbox,
+  at most one time in 10 minutes. The record store stays local, because the memory limits of the
+  workers come from the peaks of this machine.
+- **P6. The lookup walks the first parents of `HEAD` with no limit.** It takes the newest commit
+  that is a tested commit in the clone. So a branch uses the tested commit of `main` before its
+  fork, and a branch with a tested commit of its own uses that one. A person starts
+  `TestedCommit.yml` by hand for a pushed branch. When no ancestor is a tested commit, the rule
+  of the folders selects, and the run says so.
+- **P7. The runner is incremental with no option.** `tool/run-tests.jl PACKAGE SUITE` selects by
+  the tested commit of P6. `--all` runs all parts. The first lines of the output give that
+  commit, the count of commits between it and `HEAD`, and the count of parts that do not run.
+  The functions of the REPL keep their meaning: `test_platform()` runs all its parts, and
+  `test_changed()` selects.
+- **P8. A table of names comes with the map.** A new command of the worker writes, for each
+  method of the repository and for each definition outside a function, its file, its lines, the
+  names that it defines and the names that it uses. A name is the module that owns the binding
+  and the name in it. For a method, the names come from its lowered code and from the types of
+  its signature, so a name that a macro writes counts. For a definition outside a function, they
+  come from its parsed expression. `TestedCommit.yml` stores the table.
+- **P9. A change is compared by its parsed code.** The runner parses the old and the new text of
+  each changed file and compares the expressions at the top of the file. A comment, a blank line
+  and moved code are no change. A changed body of a function keeps the rule of the lines. Each
+  other changed expression has a kind and a name, and selects by O5:
+  - a type, a constant, a name of an `export` list, a name of an `import` line: by O5;
+  - a macro: each definition whose text calls the macro counts as changed;
+  - a docstring of a type or of a module: only the parts with the mark for docstrings (P10);
+  - a new file: each of its definitions counts as a definition that came;
+  - a statement outside a function that defines no name: the rule of the folders.
+- **P10. A part says what it reads from the code itself.** `TestPart` gets a keyword that lists
+  what the part reads other than by a call: the names of modules, the method tables, the
+  docstrings, or the text of files. The runner selects a part with the mark when a thing of that
+  kind changes. The static guards, `test_export_collisions`, and the parts of `test_repository`
+  are the first parts with a mark. The name of the keyword follows the naming rules.
+- **P11. A test helper file selects by its lines, and a file that is not Julia by a table.** A
+  changed line of a file under `test/` selects each part that executed it, and the parts that the
+  file defines. A short table in the runner gives the rule for each kind of other file:
+  - `plan/`, `documentation/` and `*.md`: only the parts that read the text of files;
+  - a `Project.toml` and a file of `environment/`: the rule of the folders;
+  - a list of recorded calls, `precompile/workload.txt`: no part, because the load of the package
+    reads it;
+  - each other file, for example of `asset/` or of `example/`: the rule of the folders for a file
+    in the folder of a package, or else all parts.
+- **P12. A red tested commit adds its failed parts.** When the tested commit is red, each run
+  selects the parts that failed in it too, and the first lines of the output name them.
+- **P13. A walk over the examples is one part for each domain.** Some walks have groups already,
+  for example `test_catalog_clicks(appearance)`. The other large walks get one part for each
+  domain, by the names of the examples, so a change in one domain selects one group of each walk.
+- **P14. GitHub checks the selection at each tested commit.** Each job also asks the runner
+  which parts it selects for the changes since the tested commit before. The join job writes a
+  check file: the count and the time of the selected parts, the parts whose result or counts
+  changed, and the misses. A miss is a part that changed but was not selected. A miss does not
+  fail the run. A missed part that fails makes the tested commit red by P1. Each miss gets a fix
+  of the rule or a mark on the part.
+- **P15. The land becomes incremental after the check ran.** The texts of the land rule change
+  when 10 tested commits in a row have a check file and each miss in them has a fix or a mark.
+- **P16. omnet-julia.** Its `TestedCommit.yml` checks out projectured-julia at `main` beside it,
+  and its coverage holds the files of both repositories. It runs on each push to `main` of
+  omnet-julia, and one time each day when `main` of projectured-julia moved. A land of
+  projectured-julia then selects the parts of omnet-julia by the lines of the projectured files
+  in the map of the newest tested commit of omnet-julia, in place of all its fast parts. Each
+  job runs on the 4-core larger runner (O6). The record that gave this size has no line count,
+  so step 8 first measures the peak of each part with the line count on. If a part then needs
+  more than 16 GB, the step stops and asks the owner.
+
+## 5. Steps
+
+Do the work in worktrees that `workspace/bin/julia-worktree` makes, on the branch
+`tests-from-tested-commit` in each repository. Make one commit for each step. A workflow file runs
+only after a push, so each step that changes a workflow needs the approval of the owner for the
+push of its branch, and runs first with a start by hand on that branch.
+
+- [ ] 1. **The workflow `TestedCommit.yml` of projectured-julia (P1, P2, P3).** First measure: run
+  one small and one large test package through the runner in a job, and compare the time with
+  the job of today. Then write `TestedCommit.yml`: the jobs of the matrix of `CI.yml`, each
+  through the runner, and the join job. Change `CI.yml` so that its test job runs for a pull
+  request only. **Done when:** a push to `main` gives one commit in the repository of tested
+  commits with the map, the record and the status of the pushed commit, and a second push does
+  not cancel the first run.
+- [ ] 2. **The clone, the lookup, and the default (P4, P5, P6, P7, P12).** Change the store to a
+  clone, the lookup to the walk with no limit, and the runner to select with no option. Add the
+  fetch to `julia-worktree run`. **Done when:** in a new worktree, a run with no option prints the
+  tested commit that it uses, that commit is the newest tested commit at or before the fork, and
+  `--all` runs all parts.
+- [ ] 3. **The parsed change, the marks, and the other files (P9 without the names, P10, P11).** A
+  change outside a function still uses the rule of the folders in this step. **Done when:** a
+  commit that changes only comments selects no part; a changed test helper selects the parts that
+  executed its changed lines; a changed `Project.toml` selects the tests of its package; and the
+  tests of the runner hold each case on a fixture repository.
+- [ ] 4. **The table of names and the rule by names (P8, P9, O5).** Add the command of the worker,
+  store the table in `TestedCommit.yml`, and select by names. **Done when:** on a fixture
+  repository, a changed type selects the part that constructs it, the part that runs a function
+  that names it, and the part that reads a constant made from it. One more fixture part reads a
+  value of the type through a table made at load, and the test states that the rule misses it.
+- [ ] 5. **The check of the selection on GitHub (P14).** **Done when:** the folder of the tested
+  commit of a push holds the check file, and a test push that changes a type gives a check with
+  the selected parts and the list of misses.
+- [ ] 6. **The walks by domain (P13).** Take the walks from the record of step 1 that take the
+  most time. **Done when:** a change of one line of the JSON domain selects no group of another
+  domain of these walks, and each walk gives the same counts as before.
+- [ ] 7. **The land rule of projectured-julia (O4, P15).** Change "The cycle of a change" and
+  "Main is green" in `CLAUDE.md` and the testing guide: before a land, a run with no option at
+  both levels, and the load of every package; after the push, the run of GitHub for the tested
+  commit is the run of all parts. **Done when:** the condition of P15 holds, the texts say it,
+  and one land used the new rule.
+- [ ] 8. **omnet-julia (O1, O3, O6, P16).** Measure the peak of each part with the line count on,
+  on this machine. Then write its `TestedCommit.yml` on the 4-core larger runner, make the clone
+  of its repository of tested commits, and change its `CLAUDE.md` in the same way. **Done
+  when:** a push to `main` of omnet-julia gives a tested commit whose folder names the commits
+  of both repositories, a land of projectured-julia selects the parts of omnet-julia from it,
+  and the condition of P15 holds for omnet-julia.
+
+## 6. What only the owner can do
+
+- Make the two repositories of tested commits (P4), with a deploy key that `TestedCommit.yml` of
+  each repository can push with.
+- Add the 4-core larger Linux runner to the organization `omnetpp`, and set a limit for the cost
+  (O6). Only an owner of the organization can do this, and the account that this machine uses is
+  a member. The usage of this month and the limit of today are also visible only to an owner.
+- Approve each push of a branch that holds a workflow, and each land.
+
+## 7. Rules of the work
+
+- Every Julia process on this machine runs with `bounded-run`, in `julia-worktree run`, so no
+  part reaches a model.
+- A session does not land and does not push without the word of the owner.
+- A time from a record is no measurement for a report. The count of selected parts and the list
+  of misses do not depend on the load of the machine.
+
+## 8. Not in this plan
+
+- Data of a commit that this machine derives from the tested commit before it.
+- Line counters in the images of the packages, which is a change of Julia.
+- A runner of our own for GitHub.
+- One part for each single example.
+- The compile time of the parts, which is the plan `the-tests-start-from-a-compiled-image`.
