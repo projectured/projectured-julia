@@ -285,7 +285,7 @@ function run_supervisor_tests()
     @testset "a run with coverage writes a map, and a change runs the parts that execute it" begin
         repository = mktempdir()
         git(words...) = run(pipeline(`git -C $repository $words`; stdout = devnull, stderr = devnull))
-        git("init", "-q")
+        git("init", "-q", "-b", "main")
         git("config", "user.email", "test@example.com")
         git("config", "user.name", "test")
         lib = joinpath(repository, "CoveredLib.jl")
@@ -348,18 +348,21 @@ function run_supervisor_tests()
         write_coverage_map(coverage, relative; root = repository)
         @test get(get(read_coverage_map(relative), "CoveredLib.jl", Dict{Int, Vector{String}}()), 8,
                   String[]) == ["covered/beta_part"]
-        # The stored map of the newest commit before the fork.
-        withenv("PROJECTURED_TEST_COVERAGE_STORE" => mktempdir()) do
-            @test find_coverage_map(repository, "HEAD") == ("", "")
-            commit = readchomp(`git -C $repository rev-parse HEAD`)
-            stored = joinpath(test_coverage_store(), repository_name(repository), commit[1:12], "map.tsv")
-            mkpath(dirname(stored))
-            cp(relative, stored)
-            @test find_coverage_map(repository, "HEAD") == (stored, commit)
+        # The newest tested commit among the first parents of HEAD, in the clone of the store.
+        commit = readchomp(`git -C $repository rev-parse HEAD`)
+        store = mktempdir()
+        folder = joinpath(store, repository_name(repository), commit[1:12])
+        status(failed) = write_tested_commit_status!(joinpath(folder, "status.tsv"),
+            TestedCommitStatus(commit, "2026-12-01T10:00:00Z", 4, 1, Pair{String, String}[], failed))
+        withenv("PROJECTURED_TESTED_COMMITS" => store) do
+            @test find_tested_commit(repository) === nothing
+            join_coverage_maps!(joinpath(folder, "map.tsv.gz"), [relative])
+            status(String[])
+            @test find_tested_commit(repository) == (; folder, commit, distance = 0)
             write(joinpath(repository, "other.txt"), "other")
             git("add", "-A")
             git("commit", "-q", "-m", "other")
-            @test find_coverage_map(repository, "HEAD") == (stored, commit)
+            @test find_tested_commit(repository) == (; folder, commit, distance = 1)
             git("reset", "-q", "--hard", "HEAD~1")
         end
         function chosen(text)
@@ -376,6 +379,46 @@ function run_supervisor_tests()
         @test chosen(replace(source, "return -1" => "return -1 + 0")) == ["gamma_negative"]
         # A change of the signature of alpha runs each part that executes a method of alpha.
         @test chosen(replace(source, "function alpha(x)" => "function alpha(x::Integer)")) == ["alpha_part"]
+        # With no option, the newest tested commit chooses the parts, and says so.
+        function chosen_by_default(text; arguments = String[])
+            write(lib, text)
+            record = joinpath(mktempdir(), "record.tsv")
+            output = IOBuffer()
+            run_test_supervisor([arguments..., "--record", record, tests, "covered_suite"]; output)
+            (isfile(record) ? sort([r.part for r in read_part_records(record)]) : String[],
+             String(take!(output)))
+        end
+        beta_changed = replace(source, "return z * 3" => "return z * 3 + 0")
+        withenv("PROJECTURED_TESTED_COMMITS" => store) do
+            parts, text = chosen_by_default(beta_changed)
+            @test parts == ["beta_part"]
+            @test occursin("the tested commit $(commit[1:12]) chooses the parts; it is green and 0 commits before HEAD.", text)
+            @test occursin("1 of 4 parts run, and 3 do not run.", text)
+            # A red tested commit runs the parts that failed in it again.
+            status(["covered/gamma_negative"])
+            parts, text = chosen_by_default(beta_changed)
+            @test parts == ["beta_part", "gamma_negative"]
+            @test occursin("it is red", text)
+            @test occursin("the parts that failed in the tested commit run again: covered/gamma_negative.", text)
+            status(String[])
+            # --all runs all the parts.
+            @test first(chosen_by_default(beta_changed; arguments = ["--all"])) ==
+                  ["alpha_part", "beta_part", "gamma_negative", "gamma_positive"]
+        end
+        # With a clone that holds no first parent of HEAD, the folders of the changes since main
+        # choose, and a change outside each folder of a test reaches no part.
+        withenv("PROJECTURED_TESTED_COMMITS" => mktempdir()) do
+            mkpath(joinpath(get_tested_commit_store(), repository_name(repository)))
+            parts, text = chosen_by_default(beta_changed)
+            @test parts == String[]
+            @test occursin("no first parent of HEAD is a tested commit", text)
+        end
+        # With no clone for the repository, all the parts run.
+        withenv("PROJECTURED_TESTED_COMMITS" => mktempdir()) do
+            parts, text = chosen_by_default(beta_changed)
+            @test length(parts) == 4
+            @test occursin("no clone of a repository of tested commits", text)
+        end
         write(lib, source)
     end
 
@@ -459,6 +502,10 @@ function run_supervisor_tests()
         @test read_test_run_options(["--workers", "auto", "--memory-total", "10G", "--memory-from",
                                      "r.tsv", "P", "test_p"]) isa TestRunOptions
         @test read_test_run_options(["--workers", "auto", "P", "test_p"]).workers == 0
+        @test read_test_run_options(["--all", "P", "test_p"]).all
+        @test !read_test_run_options(["P", "test_p"]).all
+        @test read_test_run_options(["--coverage-map", "none", "P", "test_p"]).coverage_map == ""
+        @test run_test_supervisor(["--coverage-map", "auto", "P", "test_p"]; output = IOBuffer()) == 2
         @test read_test_run_options(["--memory-total", "10G", "P", "test_p"]).memory_total == 10 * 2^30
         @test options.memory_bytes == 800 * 2^20
         @test options.limit == 30.0

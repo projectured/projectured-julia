@@ -24,8 +24,10 @@ function test_supervised_runs()
     Core.eval(tests, :(using ProjecturedKernelTest: read_name_filter, read_part_records))
     Base.include(tests, joinpath(@__DIR__, "TestSupervisor.jl"))
     Base.include(tests, joinpath(@__DIR__, "TestSupervisorTest.jl"))
-    # The supervisors of the test must not grow or lower the cap of the job that runs it.
-    withenv("BOUNDED_RUN_JOB" => nothing, "BOUNDED_RUN_BIN" => nothing) do
+    # The supervisors of the test must not grow or lower the cap of the job that runs it, and
+    # they read the tested commits of their own fixtures only.
+    withenv("BOUNDED_RUN_JOB" => nothing, "BOUNDED_RUN_BIN" => nothing,
+            "PROJECTURED_TESTED_COMMITS" => mktempdir()) do
         Base.invokelatest(getglobal(tests, :run_supervisor_tests))
     end
 end

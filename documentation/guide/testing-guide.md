@@ -189,7 +189,7 @@ read this repository, and the suites of the CI that `test_all` does not call. Ru
 `bwrap --unshare-net`, so that no part reaches a model:
 
 ```bash
-julia --project=environment/all tool/run-tests.jl --workers 2 --record /var/tmp/all.tsv \
+julia --project=environment/all tool/run-tests.jl --all --workers 2 --record /var/tmp/all.tsv \
     ProjecturedTest test_all ProjecturedTest test_repository \
     ProjecturedOpenRouterTest test_openrouter ProjecturedConsoleTest test_console \
     ProjecturedPDFTest test_pdf ProjecturedWebTest test_web ProjecturedMCPTest test_mcp \
@@ -204,11 +204,13 @@ ends with the result `done`. So the land of a branch needs the same.
 
 `tool/run-tests.jl` runs the parts of one or more suites in worker processes.
 The script loads no package; each worker loads the test packages and runs one
-part at a time:
+part at a time. With no option, it runs only the parts that the changes since the
+newest tested commit reach ("The parts of what changed"), and `--all` runs all the
+parts:
 
 ```bash
 julia --project=environment/all tool/run-tests.jl ProjecturedPlatformTest test_platform
-julia --project=environment/all tool/run-tests.jl --only widget --record /var/tmp/w.tsv \
+julia --project=environment/all tool/run-tests.jl --all --only widget --record /var/tmp/w.tsv \
     ProjecturedPlatformTest test_platform
 ```
 
@@ -270,23 +272,33 @@ supervisor takes `--changed main`:
 It prints the changed files and the test folders that they reach. It is a quick
 check after a change. Run the whole suites before a land.
 
-The supervisor chooses more narrowly when a map of what each part runs is stored. A
-run with `--coverage FOLDER` writes, for each part, the lines that it executes, and at
-the end the map `FOLDER/map.tsv`. The map of a commit of `main` is stored in
-`~/.cache/projectured-test-coverage/<repository>/<the first 12 characters of the
-commit>/map.tsv`, or under the folder that `PROJECTURED_TEST_COVERAGE_STORE` names.
-With `--changed BASE`, the supervisor takes the stored map of the newest commit at or
-before the fork from `BASE`, and runs:
+The supervisor chooses more narrowly by a tested commit. A tested commit is a commit
+on which GitHub ran all the parts and stored the data of the run: the workflow
+`TestedCommit.yml` runs on each push to `main`, with the coverage of each part, and
+keeps the folder of the commit in the repository of tested commits. The folder holds
+the map of what each part runs (`map.tsv.gz`), the record of each part, and the
+status, green or red. The clone of that repository is in
+`~/.cache/projectured-tested-commits/<repository>`, or under the folder that
+`PROJECTURED_TESTED_COMMITS` names.
+
+With no option, the supervisor takes the newest tested commit among the first parents
+of `HEAD`, so a branch takes the tested commit of `main` before its fork. The first
+lines of the output name it, give the count of the commits after it, and the count of
+the parts that do not run. The changes since it choose:
 
 - each part that executed a changed line;
 - for a changed signature or docstring, and for a new method, each part that executed a
   method of that name;
 - for a changed test file, a new file, and a change outside a function, such as a
-  `struct` or a `const`, the parts of the folders of the changes, as above.
+  `struct` or a `const`, the parts of the folders of the changes, as above;
+- for a red tested commit, each part that failed in it too.
 
-The changes then count from the commit of the map, so an older map chooses more parts.
-When no map is stored, the folders of the changes choose the parts. `--coverage-map
-PATH` takes another map, and `--coverage-map none` the folders only.
+With no tested commit among the first parents, the folders of the changes since `main`
+choose the parts. With no clone for the repository, all the parts run. `--changed BASE`
+chooses by the changes since `BASE` in place of the tested commit: by the folders of the
+changes, or by the map of `BASE` that `--coverage-map PATH` names. A run with
+`--coverage FOLDER` writes, for each part, the lines that it executes, and at the end the
+map `FOLDER/map.tsv`.
 
 ### The stored records of main
 

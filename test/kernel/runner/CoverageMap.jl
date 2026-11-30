@@ -23,7 +23,7 @@ Call `work(io)` with a stream of the text of the file `path`, which `gzip` unpac
 when its name ends with `.gz`.
 """
 open_text_file(work, path::AbstractString) =
-    endswith(path, ".gz") ? open(work, pipeline(`gzip -dc $path`)) : open(work, path)
+    endswith(path, ".gz") ? work(IOBuffer(read(`gzip -dc $path`))) : open(work, path)
 
 """
     write_text_file!(work, path)
@@ -217,34 +217,6 @@ function read_coverage_map_parts(path::AbstractString)
         end
         Set{String}()
     end
-end
-
-"""
-    test_coverage_store() -> String
-
-The folder of the stored maps of the commits of `main`: the value of
-`PROJECTURED_TEST_COVERAGE_STORE` when it is set, or else
-`~/.cache/projectured-test-coverage`. The map of a commit is the file
-`<repository>/<the first 12 characters of the commit>/map.tsv` in it.
-"""
-test_coverage_store() =
-    get(ENV, "PROJECTURED_TEST_COVERAGE_STORE", joinpath(homedir(), ".cache", "projectured-test-coverage"))
-
-"""
-    find_coverage_map(root, base) -> (path, commit)
-
-The stored map (`test_coverage_store`) of the newest commit at or before the fork of
-`HEAD` from `base` in the repository at `root`, among the last 200 commits of the first
-parents, and that commit; `("", "")` when no map is stored. The changes since that
-commit then hold the changes of `main` after it too, so an older map chooses more parts.
-"""
-function find_coverage_map(root::AbstractString, base::AbstractString)
-    store = joinpath(test_coverage_store(), repository_name(root))
-    for commit in fork_commits(root, base)
-        path = joinpath(store, commit[1:12], "map.tsv")
-        isfile(path) && return (path, commit)
-    end
-    ("", "")
 end
 
 # The path relative to `root` of the file `key` of a map, or `nothing` for a file

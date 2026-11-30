@@ -31,8 +31,10 @@ The options of a run of [`run_test_supervisor`](@ref), with their defaults:
 processes (1); `memory_bytes`, the memory that a
 worker may use (8 GiB); `limit`, the seconds of a part that names no limit of its
 own (600); `only` and `skip`, the filters in the form of the command line;
-`changed`, a base commit whose changes choose the parts (none); `level`, the level
-of the parts (`all`, `fast` or `slow`; `all`);
+`all`, true to run all the parts and not only the parts that the changes since the
+newest tested commit reach (false); `changed`, a base commit whose changes choose the
+parts in place of the tested commit (none); `coverage_map`, a map of that base commit
+(none); `level`, the level of the parts (`all`, `fast` or `slow`; `all`);
 `record`, the path of the record file (none); `stay` and `send`, the folder of
 the requests of a session ([`run_test_session`](@ref)), to keep a worker open or to
 send it a request (none); `restart`, a request that starts new workers first;
@@ -48,10 +50,11 @@ Base.@kwdef mutable struct TestRunOptions
     memory_from::String = ""
     coverage::String = ""
     coverage_root::String = ""
-    coverage_map::String = "auto"
+    coverage_map::String = ""
     limit::Float64 = 600.0
     only::String = ""
     skip::String = ""
+    all::Bool = false
     changed::String = ""
     level::String = "all"
     record::String = ""
@@ -65,9 +68,16 @@ end
 const _RUN_TESTS_USAGE = """
     usage: julia --project=ENVIRONMENT tool/run-tests.jl [options] PACKAGE SUITE [PACKAGE SUITE ...]
 
-    Run each part of each SUITE of PACKAGE in a worker process, with a time limit
-    and a memory limit for each part. A PACKAGE that ends with .jl is a file that
-    the worker includes; its module has the name of the file.
+    Run the parts of each SUITE of PACKAGE that the changes since the newest tested commit
+    reach, each in a worker process, with a time limit and a memory limit for each part. A
+    tested commit is a commit on which GitHub ran all the parts and stored the data of the
+    run, in a repository whose clone is in ~/.cache/projectured-tested-commits (or
+    PROJECTURED_TESTED_COMMITS). The runner takes the newest of the first parents of HEAD.
+    Its map chooses each part that executed a changed line, the folders of the changes
+    choose what the map can not place, and the parts that failed in it run again. With no
+    tested commit among the first parents, the folders of the changes since main choose.
+    With no clone for the repository, all the parts run. A PACKAGE that ends with .jl is a
+    file that the worker includes; its module has the name of the file.
 
     options:
       --project PATH   the environment of the workers (default: the active project)
@@ -88,16 +98,15 @@ const _RUN_TESTS_USAGE = """
                        each line, of the loads too, into FOLDER/lcov.info
       --coverage-root PATH  the folder whose files the coverage holds (default: the folder
                        that holds this repository)
-      --coverage-map PATH  with --changed: choose the parts by this map of the base commit,
+      --coverage-map PATH  with --changed: choose the parts by this map of the commit BASE,
                        each part that executed a changed line, and by the folders of the
-                       changes what the map can not place; auto (the default): the stored
-                       map of the newest commit before the fork from BASE
-                       (~/.cache/projectured-test-coverage), or the folders of the changes
-                       when none is stored; none: the folders of the changes
+                       changes what the map can not place
       --limit SECONDS  the time of a part that names no limit of its own (default: 600)
       --only TEXT      run only the parts whose name holds TEXT; r"…" is a Regex
       --skip TEXT      leave out the parts whose name holds TEXT; r"…" is a Regex
-      --changed BASE   run only the parts that the changes since the commit BASE reach
+      --all            run all the parts, and not only the parts that the changes reach
+      --changed BASE   choose the parts by the changes since the commit BASE, in place of the
+                       tested commit: by the folders of the changes, or by --coverage-map
       --level LEVEL    run only the fast parts (fast), only the slow ones (slow), or all (all)
       --record PATH    add one line of tab-separated values for each part to PATH
       --stay FOLDER    keep the workers open, with Revise, and run each request that
@@ -115,6 +124,13 @@ function _read_size(text::AbstractString)
     round(Int, parse(Float64, m.captures[1]) * factor)
 end
 
+# The map of `--coverage-map`: `none` for the folders of the changes, or a path.
+function _read_coverage_map_option(value::AbstractString)
+    value == "auto" && error("--coverage-map auto is no option: with no --changed, the newest " *
+                             "tested commit chooses the parts")
+    value == "none" ? "" : abspath(value)
+end
+
 """
     read_test_run_options(arguments) -> TestRunOptions
 
@@ -127,8 +143,9 @@ function read_test_run_options(arguments::AbstractVector{<:AbstractString})
     k = 1
     while k <= length(words)
         word = words[k]
-        if word in ("--restart", "--stop")
-            word == "--restart" ? (options.restart = true) : (options.stop = true)
+        if word in ("--restart", "--stop", "--all")
+            word == "--restart" ? (options.restart = true) :
+            word == "--stop" ? (options.stop = true) : (options.all = true)
             k += 1
         elseif startswith(word, "--")
             k == length(words) && error("$word needs a value")
@@ -141,7 +158,7 @@ function read_test_run_options(arguments::AbstractVector{<:AbstractString})
             word == "--memory-from" ? (options.memory_from = value) :
             word == "--coverage" ? (options.coverage = abspath(value)) :
             word == "--coverage-root" ? (options.coverage_root = abspath(value)) :
-            word == "--coverage-map" ? (options.coverage_map = value in ("auto", "none") ? value : abspath(value)) :
+            word == "--coverage-map" ? (options.coverage_map = _read_coverage_map_option(value)) :
             word == "--limit" ? (options.limit = parse(Float64, value)) :
             word == "--only" ? (options.only = value) :
             word == "--skip" ? (options.skip = value) :
@@ -421,12 +438,14 @@ function _list_queued_parts(workers, options::TestRunOptions, events::Channel,
             push!(worker.loaded, package)
             println(output, "Loaded $package in $(fields[3]) s.")
         end
-        if !isempty(options.changed) && options.coverage_map != "none"
+        if options.all
+            _send(worker, "list", package, suite, options.only, options.skip, "", options.level)
+        elseif !isempty(options.changed)
             _send(worker, "select", package, suite, options.only, options.skip, options.changed,
                   options.level, options.coverage_map)
         else
-            _send(worker, "list", package, suite, options.only, options.skip, options.changed,
-                  options.level)
+            _send(worker, "select", package, suite, options.only, options.skip, "main",
+                  options.level, "tested")
         end
         while true
             fields = _wait_answer(_ -> nothing, worker, events, ("part", "listed", "failed"))
@@ -801,15 +820,6 @@ The folder of the stored records of the commits of `main`: the value of
 test_record_store() =
     get(ENV, "PROJECTURED_TEST_RECORDS", joinpath(homedir(), ".cache", "projectured-test-records"))
 
-# The columns and the rows of a record file.
-function _read_record_rows(path::AbstractString)
-    lines = filter(!isempty, readlines(path))
-    isempty(lines) && return (String[], Dict{String, String}[])
-    columns = String.(split(first(lines), '\t'))
-    (columns, [Dict(zip(columns, String.(split(line, '\t')))) for line in lines[2:end]])
-end
-
-_record_key(row) = get(row, "suite", "") * "/" * get(row, "part", "")
 _record_counts(row) =
     Tuple(get(row, column, "") for column in ("result", "pass", "fail", "error", "broken"))
 _counts_text(row) = "$(row["result"]): $(row["pass"]) pass, $(row["fail"]) fail, " *

@@ -140,7 +140,7 @@ On `main`, a run of all the parts gives no unmarked `Fail` and no `Error`, and e
   ```bash
   workspace/bin/bounded-run start <branch>-land --memory 8G --cores 10 --time 3h -- \
     workspace/bin/julia-worktree run $W -- julia --startup-file=no --project=environment/all \
-      tool/run-tests.jl --workers auto --threads 2 --memory-from auto --record /var/tmp/<name>.tsv \
+      tool/run-tests.jl --all --workers auto --threads 2 --memory-from auto --record /var/tmp/<name>.tsv \
       ProjecturedTest test_all ProjecturedTest test_repository \
       ProjecturedOpenRouterTest test_openrouter ProjecturedConsoleTest test_console \
       ProjecturedPDFTest test_pdf ProjecturedWebTest test_web ProjecturedMCPTest test_mcp \

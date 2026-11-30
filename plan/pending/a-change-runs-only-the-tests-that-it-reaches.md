@@ -294,6 +294,26 @@ push of its branch, and runs first with a start by hand on that branch.
   fetch to `julia-worktree run`. **Done when:** in a new worktree, a run with no option prints the
   tested commit that it uses, that commit is the newest tested commit at or before the fork, and
   `--all` runs all parts.
+  - [x] The code of the runner (commit of this line). `find_tested_commit` walks the first
+    parents of `HEAD` with no limit. The worker chooses the parts in `_select_listed_parts!`
+    and prints the tested commit, green or red, its distance from `HEAD`, and the count of the
+    parts that run and that do not run. The supervisor has `--all`.
+  - [ ] The test of the code on this machine.
+  - [ ] The fetch of the clone in `julia-worktree run`.
+  - Decisions of the work:
+    - A repository with no clone of a repository of tested commits runs all the parts. So
+      omnet-julia, which runs this runner from projectured-julia, keeps the run of all parts
+      until step 8, and so does projectured-julia until the owner makes its repository. P6
+      holds when the clone is there.
+    - The land command of `CLAUDE.md` and of the testing guide gets `--all` in this step. So
+      the land still runs all the parts until step 7 changes the rule.
+    - `--changed BASE` stays as an explicit base: the folders of the changes, or the map
+      that `--coverage-map PATH` names. `--coverage-map none` means the folders, and
+      `--coverage-map auto` is refused with the reason.
+    - The clones are in `~/.cache/projectured-tested-commits/<repository>`, or under
+      `PROJECTURED_TESTED_COMMITS`. The runner no longer reads the old store
+      `~/.cache/projectured-test-coverage`.
+    - A suite outside git runs all its parts.
 - [ ] 3. **The parsed change, the marks, and the other files (P9 without the names, P10, P11).** A
   change outside a function still uses the rule of the folders in this step. **Done when:** a
   commit that changes only comments selects no part; a changed test helper selects the parts that

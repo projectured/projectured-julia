@@ -148,7 +148,7 @@ jobs:
       - name: Test
         run: >-
           julia --startup-file=no --project="$PROJECT" tool/run-tests.jl
-          --workers auto --threads 2 --limit 1800
+          --all --workers auto --threads 2 --limit 1800
           --coverage "$RUNNER_TEMP/coverage" --coverage-root "$GITHUB_WORKSPACE"
           --record "$RUNNER_TEMP/job/record.tsv"
           ${{ matrix.only && format('--only ''{0}''', matrix.only) || '' }}

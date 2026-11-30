@@ -115,6 +115,98 @@ function run_covered(run_record, suite::AbstractString, name::AbstractString)
     record
 end
 
+# The top folder of the repository of the first part of `suite`.
+function _suite_root(suite)
+    first_part = _first_part(suite)
+    file = first_part === nothing ? "" : _method_file(first_part.run)
+    _git_text(isfile(file) ? dirname(file) : pwd(), `rev-parse --show-toplevel`)
+end
+
+# The table of the edges between the slices of the package, or an empty one.
+function _slice_edges(package::AbstractString)
+    package_module = getglobal(Main, _package_package_modulename(package))
+    isdefined(package_module, :TEST_SLICE_EDGES) ? getglobal(package_module, :TEST_SLICE_EDGES) :
+                                                   Dict{String, Any}()
+end
+
+"""
+    _select_listed_parts!(output, package, suite, parts, base, source) -> parts
+
+Keep in `parts`, the listed parts of `suite`, the parts that the changes reach, and print
+what chose them. `source` says where the choice comes from:
+
+- `tested`: the newest tested commit among the first parents of `HEAD`
+  ([`find_tested_commit`](@ref)). The changes since it choose the parts by its map, and the
+  parts that failed in it run too. When no first parent is a tested commit, the folders of
+  the changes since `base` choose. When the store holds no clone for the repository, all
+  parts run.
+- a map file of the commit `base` ([`write_coverage_map`](@ref)): the changes since `base`
+  choose by it.
+- empty: the folders of the changes since `base` choose ([`reached_test_paths`](@ref)).
+
+With a map, the folders choose what the map can not place, and each part that the map does
+not know.
+"""
+function _select_listed_parts!(output::IO, package::AbstractString, suite, parts,
+                               base::AbstractString, source::AbstractString)
+    root = _suite_root(suite)
+    edges = _slice_edges(package)
+    listed = length(parts)
+    map_path = source
+    failed = String[]
+    if isempty(root)
+        println(output, "$package: the suite is in no git repository, so all $listed parts run.")
+        return parts
+    end
+    if source == "tested"
+        store = joinpath(get_tested_commit_store(), repository_name(root))
+        if !isdir(store)
+            println(output, "$package: no clone of a repository of tested commits is in $store, ",
+                    "so all $listed parts run.")
+            return parts
+        end
+        found = find_tested_commit(root)
+        if found === nothing
+            map_path = ""
+            println(output, "$package: no first parent of HEAD is a tested commit in $store; ",
+                    "the folders of the changes since $base choose the parts.")
+        else
+            status = read_tested_commit_status(joinpath(found.folder, TESTED_COMMIT_FILES.status))
+            map_path = joinpath(found.folder, TESTED_COMMIT_FILES.map)
+            base = found.commit
+            failed = status.failed_parts
+            println(output, "$package: the tested commit $(base[1:12]) chooses the parts; it is ",
+                    is_tested_commit_green(status) ? "green" : "red", " and $(found.distance) ",
+                    found.distance == 1 ? "commit" : "commits", " before HEAD.")
+        end
+    end
+    if isempty(map_path)
+        reached = reached_test_paths(root, changed_files(root; base); slice_edges = edges)
+        filter!(listed -> _is_reached(_part_path(listed.part, root), reached), parts)
+    else
+        covered, fallback, uncovered = select_covered_parts(read_coverage_map(map_path), root, base)
+        reached = isempty(fallback) ? String[] : reached_test_paths(root, fallback; slice_edges = edges)
+        # A part with no lines in the map goes by the folders of all the changes.
+        known = read_coverage_map_parts(map_path)
+        folders = reached_test_paths(root, changed_files(root; base); slice_edges = edges)
+        filter!(parts) do listed
+            key = listed.suite * "/" * listed.part.name
+            path = _part_path(listed.part, root)
+            key in covered || key in failed || (!isempty(reached) && _is_reached(path, reached)) ||
+                (!(key in known) && _is_reached(path, folders))
+        end
+        isempty(uncovered) ||
+            println(output, "No part executes the changed lines ", join(first(uncovered, 10), ", "),
+                    length(uncovered) > 10 ? " and $(length(uncovered) - 10) more." : ".")
+    end
+    again = [listed.suite * "/" * listed.part.name for listed in parts
+             if listed.suite * "/" * listed.part.name in failed]
+    isempty(again) || println(output, "$package: the parts that failed in the tested commit run again: ",
+                              join(again, ", "), ".")
+    println(output, "$package: $(length(parts)) of $listed parts run, and $(listed - length(parts)) do not run.")
+    parts
+end
+
 # The answers `part … HOME LOCATOR` of `parts`, then `listed COUNT`.
 function _answer_parts(output::IO, package::AbstractString, parts)
     for listed in parts
@@ -166,6 +258,9 @@ with its fields separated by tabs, and answers with lines that start with
   keeps only the parts that the changes since `BASE` reach
   ([`reached_test_paths`](@ref)), with the `TEST_SLICE_EDGES` of the package when
   it has them. `LEVEL` is `all`, `fast` or `slow`.
+- `select PACKAGE SUITE ONLY SKIP BASE LEVEL SOURCE`: as `list`, and the parts that the
+  changes reach as [`_select_listed_parts!`](@ref) chooses them by `SOURCE`: `tested`,
+  the path of a map, or empty.
 - `list` gives each part two more fields, `HOME LOCATOR` ([`part_home`](@ref)):
   the package that defines the function of the part, and its name.
 - `run PACKAGE SUITE INDEX`: run the part at `INDEX`, with no standard input;
@@ -219,49 +314,19 @@ function _worker_command(output::IO, command, arguments)
             _worker_answer(output, "revised", "no")
         end
     elseif command == "list" || command == "select"
-        # `select` chooses the parts of the changes since `base` by a map of what each part
-        # runs (`auto`: the stored map of the fork, `select_covered_parts`), `list` and a
-        # `select` with no map by the folders of the changes (`reached_test_paths`).
+        # `list` with a `base` chooses the parts by the folders of the changes since `base`,
+        # and with no `base` lists all; `select` chooses them as `_select_listed_parts!` says.
         package, name, only_text, skip_text, base, level = arguments[1:6]
-        map_path = command == "select" ? arguments[7] : ""
         suite = _worker_suite(package, name)
         parts = list_parts(suite; only = read_name_filter(only_text),
                            skip = read_name_filter(skip_text), level = Symbol(level))
-        if !isempty(base)
-            package_module = getglobal(Main, _package_package_modulename(package))
-            edges = isdefined(package_module, :TEST_SLICE_EDGES) ?
-                getglobal(package_module, :TEST_SLICE_EDGES) : Dict{String, Any}()
-            first_part = _first_part(suite)
-            file = first_part === nothing ? "" : _method_file(first_part.run)
-            root = _git_text(isfile(file) ? dirname(file) : pwd(), `rev-parse --show-toplevel`)
-            if map_path == "auto"
-                map_path, map_base = find_coverage_map(root, base)
-                println(output, isempty(map_path) ?
-                    "$package: no map of a commit before the fork from $base is stored; the folders of the changes choose the parts." :
-                    "$package: the map of commit $(map_base[1:12]) chooses the parts.")
-                isempty(map_path) || (base = map_base)
-            end
-            if isempty(map_path)
-                reached = reached_test_paths(root, changed_files(root; base); slice_edges = edges)
-                filter!(listed -> _is_reached(_part_path(listed.part, root), reached), parts)
-            else
-                covered, fallback, uncovered =
-                    select_covered_parts(read_coverage_map(map_path), root, base)
-                reached = isempty(fallback) ? String[] :
-                          reached_test_paths(root, fallback; slice_edges = edges)
-                # A part with no lines in the map goes by the folders of all the changes.
-                known = read_coverage_map_parts(map_path)
-                folders = reached_test_paths(root, changed_files(root; base); slice_edges = edges)
-                filter!(parts) do listed
-                    key = listed.suite * "/" * listed.part.name
-                    path = _part_path(listed.part, root)
-                    key in covered || (!isempty(reached) && _is_reached(path, reached)) ||
-                        (!(key in known) && _is_reached(path, folders))
-                end
-                isempty(uncovered) ||
-                    println(output, "No part executes the changed lines ", join(first(uncovered, 10), ", "),
-                            length(uncovered) > 10 ? " and $(length(uncovered) - 10) more." : ".")
-            end
+        if command == "select"
+            parts = _select_listed_parts!(output, package, suite, parts, base, arguments[7])
+        elseif !isempty(base)
+            root = _suite_root(suite)
+            reached = reached_test_paths(root, changed_files(root; base);
+                                         slice_edges = _slice_edges(package))
+            filter!(listed -> _is_reached(_part_path(listed.part, root), reached), parts)
         end
         _answer_parts(output, package, parts)
     elseif command == "run"

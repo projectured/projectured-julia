@@ -45,6 +45,16 @@ is_tested_commit_green(status::TestedCommitStatus) =
 "The names of the files of the folder of a tested commit."
 const TESTED_COMMIT_FILES = (map = "map.tsv.gz", record = "record.tsv", status = "status.tsv")
 
+# The columns and the rows of a record file.
+function _read_record_rows(path::AbstractString)
+    lines = filter(!isempty, readlines(path))
+    isempty(lines) && return (String[], Dict{String, String}[])
+    columns = String.(split(first(lines), '\t'))
+    (columns, [Dict(zip(columns, String.(split(line, '\t')))) for line in lines[2:end]])
+end
+
+_record_key(row) = get(row, "suite", "") * "/" * get(row, "part", "")
+
 _is_failed_row(row) =
     get(row, "result", "") != "done" || get(row, "fail", "0") != "0" || get(row, "error", "0") != "0"
 
@@ -154,4 +164,39 @@ function remove_old_tested_commits!(store::AbstractString, count::Integer)
         rm(joinpath(store, name); recursive = true)
     end
     sort!(removed)
+end
+
+"""
+    get_tested_commit_store() -> String
+
+The folder of the clones of the repositories of tested commits: the value of
+`PROJECTURED_TESTED_COMMITS` when it is set, or else `~/.cache/projectured-tested-commits`.
+The clone for a repository is the folder with the name of the repository in it
+([`repository_name`](@ref)), and the folder of a tested commit in the clone has the first
+12 characters of the commit as its name.
+"""
+get_tested_commit_store() =
+    get(ENV, "PROJECTURED_TESTED_COMMITS", joinpath(homedir(), ".cache", "projectured-tested-commits"))
+
+"""
+    find_tested_commit(root) -> Union{Nothing, NamedTuple}
+
+The newest tested commit among the first parents of `HEAD` of the repository at `root`,
+in its clone in [`get_tested_commit_store`](@ref), as `(; folder, commit, distance)`: the
+folder of the tested commit, its full commit, and the count of the commits after it up to
+`HEAD`. So a branch finds the tested commit of `main` before its fork, or a tested commit of
+its own. `nothing` when no first parent is a tested commit.
+"""
+function find_tested_commit(root::AbstractString)
+    store = joinpath(get_tested_commit_store(), repository_name(root))
+    isdir(store) || return nothing
+    names = Set(readdir(store))
+    for (k, commit) in enumerate(first_parent_commits(root))
+        commit[1:12] in names || continue
+        folder = joinpath(store, commit[1:12])
+        isfile(joinpath(folder, TESTED_COMMIT_FILES.status)) &&
+            isfile(joinpath(folder, TESTED_COMMIT_FILES.map)) || continue
+        return (; folder, commit, distance = k - 1)
+    end
+    nothing
 end
