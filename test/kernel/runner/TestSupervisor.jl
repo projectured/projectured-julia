@@ -15,6 +15,7 @@
 
 include("GitText.jl")
 include("CoverageMap.jl")
+include("TestedCommit.jl")
 
 const _SUPERVISOR_PREFIX = "@@test-worker@@\t"
 
@@ -83,7 +84,8 @@ const _RUN_TESTS_USAGE = """
                        auto: the stored records of main (~/.cache/projectured-test-records)
       --coverage FOLDER  run the workers with code coverage of the files beside this
                        repository, and write the lines that each part executes into FOLDER,
-                       and at the end the map of them into FOLDER/map.tsv
+                       and at the end the map of them into FOLDER/map.tsv and the count of
+                       each line, of the loads too, into FOLDER/lcov.info
       --coverage-root PATH  the folder whose files the coverage holds (default: the folder
                        that holds this repository)
       --coverage-map PATH  with --changed: choose the parts by this map of the base commit,
@@ -355,10 +357,11 @@ function _run_request!(workers, options, events, columns, sink, output)
                        is_warm = !isempty(options.stay))
     _print_summary(output, records)
     if !isempty(options.coverage)
-        lines = write_coverage_map(options.coverage, joinpath(options.coverage, "map.tsv");
-                                   root = _git_text(pwd(), `rev-parse --show-toplevel`))
+        top = _git_text(pwd(), `rev-parse --show-toplevel`)
+        lines = write_coverage_map(options.coverage, joinpath(options.coverage, "map.tsv"); root = top)
         println(output, "The map of what each part runs: $lines lines, in ",
                 joinpath(options.coverage, "map.tsv"), ".")
+        write_coverage_lcov!(options.coverage, joinpath(options.coverage, "lcov.info"); root = top)
     end
     root = _git_text(pwd(), `rev-parse --show-toplevel`)
     isempty(root) || store_and_compare_records(records, columns, root; output)
@@ -754,6 +757,7 @@ function _keep_record!(records, values::Dict, columns::Vector{String}, options::
     push!(records, values)
     isempty(options.record) && return
     is_new = !isfile(options.record) || filesize(options.record) == 0
+    mkpath(dirname(abspath(options.record)))
     open(options.record, "a") do io
         is_new && println(io, join(columns, '\t'))
         println(io, join((get(values, column, "") for column in columns), '\t'))

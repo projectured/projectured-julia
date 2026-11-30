@@ -93,11 +93,18 @@ Run `run_record()`, the run of the part `name` of `suite`. When the environment 
 folder in PROJECTURED_TEST_COVERAGE, as `--coverage` of the runner does, the coverage data
 of Julia is cleared before the part and written after it into a file of `FOLDER/parts`,
 and `FOLDER/index.tsv` gets the line `FILE SUITE NAME`. So each file holds the lines that
-one part executed, and none that the load of the packages executed.
+one part executed, and none that the load of the packages executed. Before its first
+part, the worker writes the lines that the load executed into a file of `FOLDER/load`,
+which only the coverage of all the code reads (`write_coverage_lcov!`).
 """
 function run_covered(run_record, suite::AbstractString, name::AbstractString)
     folder = get(ENV, "PROJECTURED_TEST_COVERAGE", "")
     isempty(folder) && return run_record()
+    if _COVERAGE_COUNT[] == 0
+        mkpath(joinpath(folder, "load"))
+        ccall(:jl_write_coverage_data, Cvoid, (Cstring,),
+              joinpath(folder, "load", string(getpid(), ".info")))
+    end
     ccall(:jl_clear_coverage_data, Cvoid, ())
     record = run_record()
     mkpath(joinpath(folder, "parts"))

@@ -1,0 +1,248 @@
+# The tested commit of each push to main (plan a-change-runs-only-the-tests-that-it-reaches).
+#
+# A tested commit is a commit on which GitHub ran all the parts and stored the data of
+# the run. Each job runs all the parts of one test package through the runner, with the
+# coverage of each part and a record. The last job joins the files of the jobs into the
+# folder of the tested commit, which the repository of tested commits keeps, and the
+# runner of each checkout reads it to select the parts of a change.
+#
+# A new push does not cancel a run: GitHub keeps only the newest push that waits, so a
+# group of pushes gives one tested commit, its last commit.
+name: Tested commit
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['plan/**']
+  workflow_dispatch:
+
+concurrency:
+  group: tested-commit-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name || matrix.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      id-token: write          # the upload to Codecov through OIDC
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {package: ProjecturedKernelTest, run: test_kernel}
+          - {package: ProjecturedPlatformTest, run: test_platform}
+          - {package: ProjecturedJSONTest, run: test_json}
+          - {package: ProjecturedYAMLTest, run: test_yaml}
+          - {package: ProjecturedXMLTest, run: test_xml}
+          - {package: ProjecturedMarkdownTest, run: test_markdown}
+          - {package: ProjecturedRSTTest, run: test_rst}
+          - {package: ProjecturedBookTest, run: test_book}
+          - {package: ProjecturedMathTest, run: test_math}
+          - {package: ProjecturedJuliaTest, run: test_julia}
+          - {package: ProjecturedSQLTest, run: test_sql}
+          - {package: ProjecturedDatabaseTest, run: test_database}
+          - {package: ProjecturedDBCatalogTest, run: test_dbcatalog}
+          - {package: ProjecturedGraphTest, run: test_graph}
+          - {package: ProjecturedChartTest, run: test_chart}
+          - {package: ProjecturedSequenceChartTest, run: test_sequencechart}
+          - {package: ProjecturedFormulaTest, run: test_formula}
+          - {package: ProjecturedFSMTest, run: test_fsm}
+          - {package: ProjecturedProcessTest, run: test_process}
+          - {package: ProjecturedGitTest, run: test_git}
+          - {package: ProjecturedWorkflowTest, run: test_workflow}
+          - {package: ProjecturedResearchTest, run: test_research}
+          - {package: ProjecturedMermaidTest, run: test_mermaid}
+          - {package: ProjecturedAnthropicTest, run: test_anthropic}
+          - {package: ProjecturedOllamaTest, run: test_ollama}
+          - {package: ProjecturedLanguageServerTest, run: test_languageserver}
+          - {package: ProjecturedOpenRouterTest, run: test_openrouter}
+          - {package: ProjecturedDataFramesTest, run: test_dataframes}
+          - {package: ProjecturedConsoleTest, run: test_console}
+          - {package: ProjecturedPDFTest, run: test_pdf}
+          - {package: ProjecturedWebTest, run: test_web}
+          - {package: ProjecturedMCPTest, run: test_mcp}
+          - {package: ProjecturedSDLTest, run: test_sdl}
+          - {package: ProjecturedTulipTest, run: test_tulip}
+          - {package: ProjecturedVideoTest, run: test_video}
+          - {package: ProjecturedODBCTest, run: test_odbc}
+          - {package: ProjecturedBuilderTest, run: test_builder}
+          # test_integration in three jobs, each under the limit of the job: the
+          # largest part, the next eight largest, and the rest.
+          - {package: ProjecturedTest, run: test_integration, project: environment/all,
+             name: 'ProjecturedTest (integration 1 of 3)', only: 'r"^test_export_collisions$"'}
+          - {package: ProjecturedTest, run: test_integration, project: environment/all,
+             name: 'ProjecturedTest (integration 2 of 3)', only: 'r"^(test_catalog|test_application|test_tree_navigations|test_natural_renders_every_atom|test_domain_examples|test_position_navigations|test_window_frame_guards|test_file_workloads)$"'}
+          - {package: ProjecturedTest, run: test_integration, project: environment/all,
+             name: 'ProjecturedTest (integration 3 of 3)', skip: 'r"^(test_export_collisions|test_catalog|test_application|test_tree_navigations|test_natural_renders_every_atom|test_domain_examples|test_position_navigations|test_window_frame_guards|test_file_workloads)$"'}
+          - {package: ProjecturedTest, run: test_repository, project: environment/all}
+    env:
+      PROJECT: ${{ matrix.project || format('package/{0}', matrix.package) }}
+      SDL_VIDEODRIVER: offscreen   # SDL draws into memory; the runner has no display
+    steps:
+      - uses: actions/checkout@v7
+      # environment/all names AutoIntegration by the folder beside this
+      # repository.
+      - uses: actions/checkout@v7
+        if: matrix.project == 'environment/all'
+        with:
+          repository: projectured/AutoIntegration.jl
+          path: AutoIntegration.jl
+      - name: Place AutoIntegration beside the repository
+        if: matrix.project == 'environment/all'
+        run: mv AutoIntegration.jl ../AutoIntegration.jl
+      # environment/all names AgentClientProtocol by the folder beside this
+      # repository too.
+      - uses: actions/checkout@v7
+        if: matrix.project == 'environment/all'
+        with:
+          repository: projectured/AgentClientProtocol.jl
+          path: AgentClientProtocol.jl
+      - name: Place AgentClientProtocol beside the repository
+        if: matrix.project == 'environment/all'
+        run: mv AgentClientProtocol.jl ../AgentClientProtocol.jl
+      # And ClaudeCodeACP.
+      - uses: actions/checkout@v7
+        if: matrix.project == 'environment/all'
+        with:
+          repository: projectured/ClaudeCodeACP.jl
+          path: ClaudeCodeACP.jl
+      - name: Place ClaudeCodeACP beside the repository
+        if: matrix.project == 'environment/all'
+        run: mv ClaudeCodeACP.jl ../ClaudeCodeACP.jl
+      # And the fork of ModelContextProtocol, which ProjecturedMCP names by the
+      # folder beside this repository, so the tests of ProjecturedMCP need it too.
+      - uses: actions/checkout@v7
+        if: matrix.project == 'environment/all' || matrix.package == 'ProjecturedMCPTest'
+        with:
+          repository: projectured/ModelContextProtocol.jl
+          path: ModelContextProtocol.jl
+      - name: Place ModelContextProtocol beside the repository
+        if: matrix.project == 'environment/all' || matrix.package == 'ProjecturedMCPTest'
+        run: mv ModelContextProtocol.jl ../ModelContextProtocol.jl
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      # The coverage of the files of this repository leaves the compiled code of their
+      # images out, so the recorded calls of the test packages would only make their
+      # precompile longer. Each test package compiles with no list here, as its preference
+      # `precompile_calls` says (compile-ahead.md, Decision 11).
+      - name: Compile the test packages with no recorded calls
+        run: |
+          for project in package/*Test/Project.toml; do
+            name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$project")
+            printf '[%s]\nprecompile_calls = "none"\n\n' "$name"
+          done > "$PROJECT/LocalPreferences.toml"
+      - name: Instantiate
+        run: julia --project="$PROJECT" -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+      # Each part runs in a worker process with the coverage of the files of this
+      # repository, which writes the lines that the part executes. A worker compiles the
+      # code of the repository again, because the images of the packages hold no line
+      # counters, so a part gets more time than in a run with no coverage.
+      - name: Test
+        run: >-
+          julia --startup-file=no --project="$PROJECT" tool/run-tests.jl
+          --workers auto --threads 2 --limit 1800
+          --coverage "$RUNNER_TEMP/coverage" --coverage-root "$GITHUB_WORKSPACE"
+          --record "$RUNNER_TEMP/job/record.tsv"
+          ${{ matrix.only && format('--only ''{0}''', matrix.only) || '' }}
+          ${{ matrix.skip && format('--skip ''{0}''', matrix.skip) || '' }}
+          ${{ matrix.package }} ${{ matrix.run }}
+      - name: Keep the map of the job
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/job"
+          if [ -f "$RUNNER_TEMP/coverage/map.tsv" ]; then cp "$RUNNER_TEMP/coverage/map.tsv" "$RUNNER_TEMP/job/"; fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: tested-commit-job-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/job
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: codecov/codecov-action@v7
+        if: ${{ !cancelled() && hashFiles(format('{0}/coverage/lcov.info', runner.temp)) != '' }}
+        with:
+          files: ${{ runner.temp }}/coverage/lcov.info
+          flags: ${{ matrix.package }}
+          use_oidc: true
+          fail_ci_if_error: false
+
+  join:
+    name: Join
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read            # the end of each job of this run
+    env:
+      STORE: ${{ github.repository_owner }}/${{ github.event.repository.name }}-tested-commits
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: tested-commit-job-*
+          path: ${{ runner.temp }}/jobs
+      - name: List the end of each job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh api --paginate
+          "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs"
+          --jq '.jobs[] | select(.name != "Join") | [.name, (.conclusion // "none")] | @tsv'
+          > "$RUNNER_TEMP/jobs.tsv"
+      # The deploy key of the repository of tested commits is the secret
+      # TESTED_COMMITS_DEPLOY_KEY. With no key, the folder stays an artifact of the run.
+      - name: Fetch the repository of tested commits
+        env:
+          KEY: ${{ secrets.TESTED_COMMITS_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "No deploy key: the folder of the tested commit stays an artifact of this run."
+            mkdir -p "$RUNNER_TEMP/store"
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/tested_commits
+          chmod 600 ~/.ssh/tested_commits
+          ssh_command="ssh -i $HOME/.ssh/tested_commits -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          echo "GIT_SSH_COMMAND=$ssh_command" >> "$GITHUB_ENV"
+          echo "HAS_KEY=yes" >> "$GITHUB_ENV"
+          GIT_SSH_COMMAND="$ssh_command" git clone -q --depth 1 "git@github.com:$STORE.git" "$RUNNER_TEMP/store"
+      - name: Make the folder of the tested commit
+        run: >-
+          julia --startup-file=no tool/make-tested-commit.jl
+          --commit "$GITHUB_SHA" --date "$(git show -s --format=%cI HEAD)"
+          --jobs "$RUNNER_TEMP/jobs.tsv" --into "$RUNNER_TEMP/store"
+          $(find "$RUNNER_TEMP/jobs" -mindepth 1 -maxdepth 1 -type d)
+      - name: Push the tested commit
+        if: env.HAS_KEY == 'yes'
+        working-directory: ${{ runner.temp }}/store
+        run: |
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "The tested commit ${GITHUB_SHA::12} of $GITHUB_REPOSITORY, run $GITHUB_RUN_ID"
+          for attempt in 1 2 3 4 5; do
+            git push -q origin HEAD:main && exit 0
+            sleep $((attempt * 10))
+            git pull -q --rebase origin main
+          done
+          exit 1
+      - name: Name the folder of the tested commit
+        run: echo "FOLDER=${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tested-commit
+          path: ${{ runner.temp }}/store/${{ env.FOLDER }}
+          retention-days: 30

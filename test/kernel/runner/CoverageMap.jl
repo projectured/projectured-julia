@@ -10,45 +10,41 @@
 # (`reached_test_paths`).
 # ============================================================================
 
-"""
-    write_coverage_map(folder, path; root = "") -> Int
-
-Join the coverage files of `folder` (`FOLDER/index.tsv` and `FOLDER/parts`) into the
-map file `path`, and give the count of the source lines that a part executed. The
-first line of the map is `#parts` and the name `SUITE/NAME` of each part that wrote its
-coverage, and the position of a name is the number of its part. Each other line is
-`FILE FIRST LAST NUMBERS`: the lines `FIRST` to `LAST` of `FILE` are consecutive, and
-the parts of the comma-separated `NUMBERS` executed each of them. `FILE` is relative
-to `root` for a file in it, so the map of a commit serves each checkout of the commit.
-"""
-function write_coverage_map(folder::AbstractString, path::AbstractString; root::AbstractString = "")
-    lines = Dict{String, Dict{Int, Set{String}}}()
-    parts = Set{String}()
-    index = joinpath(folder, "index.tsv")
-    isfile(index) || error("no $index: the run had no --coverage")
+# The path of `source` relative to `root` when it is in `root`, or else `source`.
+function _root_relative(source::AbstractString, root::AbstractString)
     prefix = rstrip(root, '/') * "/"
-    for entry in eachline(index)
-        fields = split(entry, '\t')
-        length(fields) == 3 || continue
-        file, suite, name = fields
-        key = isempty(suite) ? String(name) : string(suite, "/", name)
-        push!(parts, key)
-        source = ""
-        for row in eachline(joinpath(folder, "parts", file))
-            if startswith(row, "SF:")
-                source = row[4:end]
-                !isempty(root) && startswith(source, prefix) && (source = source[length(prefix) + 1:end])
-            elseif startswith(row, "DA:")
-                number, count = split(row[4:end], ',')[1:2]
-                parse(Int, count) > 0 || continue
-                push!(get!(Set{String}, get!(Dict{Int, Set{String}}, lines, source), parse(Int, number)), key)
-            end
-        end
-    end
-    names = sort!(collect(parts))
-    numbers = Dict(name => k for (k, name) in enumerate(names))
+    !isempty(root) && startswith(source, prefix) ? source[length(prefix) + 1:end] : String(source)
+end
+
+"""
+    open_text_file(work, path)
+
+Call `work(io)` with a stream of the text of the file `path`, which `gzip` unpacks first
+when its name ends with `.gz`.
+"""
+open_text_file(work, path::AbstractString) =
+    endswith(path, ".gz") ? open(work, pipeline(`gzip -dc $path`)) : open(work, path)
+
+"""
+    write_text_file!(work, path)
+
+Call `work(io)` with a stream into the file `path`, which `gzip` packs when its name ends
+with `.gz`. It makes the folder of `path` when it is not there.
+"""
+function write_text_file!(work, path::AbstractString)
     mkpath(dirname(abspath(path)))
-    open(path, "w") do io
+    endswith(path, ".gz") || return open(work, path, "w")
+    open(pipeline(`gzip -c`; stdout = path), "w") do io
+        work(io)
+    end
+end
+
+# The lines of a map, `FILE => LINE => PARTS`, into the map file `path`, with the parts
+# `names` in the first line.
+function _write_map_lines(path::AbstractString, lines::Dict{String, Dict{Int, Set{String}}},
+                          names::Vector{String})
+    numbers = Dict(name => k for (k, name) in enumerate(names))
+    write_text_file!(path) do io
         println(io, "#parts\t", join(names, '\t'))
         for source in sort!(collect(keys(lines)))
             by_line = lines[source]
@@ -66,6 +62,117 @@ function write_coverage_map(folder::AbstractString, path::AbstractString; root::
             end
         end
     end
+end
+
+# The coverage files of `folder` that `FOLDER/index.tsv` names, as (file, part), and the
+# coverage files of the loads, as (file, "").
+function _coverage_files(folder::AbstractString)
+    index = joinpath(folder, "index.tsv")
+    isfile(index) || error("no $index: the run had no --coverage")
+    files = Tuple{String, String}[]
+    for entry in eachline(index)
+        fields = split(entry, '\t')
+        length(fields) == 3 || continue
+        file, suite, name = fields
+        push!(files, (joinpath(folder, "parts", file), isempty(suite) ? String(name) : string(suite, "/", name)))
+    end
+    loads = joinpath(folder, "load")
+    isdir(loads) && append!(files, [(joinpath(loads, file), "") for file in sort(readdir(loads))])
+    files
+end
+
+# Call `line(source, number, count)` for each line of the coverage file `path`.
+function _each_coverage_line(line, path::AbstractString)
+    source = ""
+    for row in eachline(path)
+        if startswith(row, "SF:")
+            source = row[4:end]
+        elseif startswith(row, "DA:")
+            number, count = split(row[4:end], ',')[1:2]
+            line(source, parse(Int, number), parse(Int, count))
+        end
+    end
+end
+
+"""
+    write_coverage_map(folder, path; root = "") -> Int
+
+Join the coverage files of `folder` (`FOLDER/index.tsv` and `FOLDER/parts`) into the
+map file `path`, and give the count of the source lines that a part executed. The
+first line of the map is `#parts` and the name `SUITE/NAME` of each part that wrote its
+coverage, and the position of a name is the number of its part. Each other line is
+`FILE FIRST LAST NUMBERS`: the lines `FIRST` to `LAST` of `FILE` are consecutive, and
+the parts of the comma-separated `NUMBERS` executed each of them. `FILE` is relative
+to `root` for a file in it, so the map of a commit serves each checkout of the commit.
+A `path` that ends with `.gz` is packed with `gzip`.
+"""
+function write_coverage_map(folder::AbstractString, path::AbstractString; root::AbstractString = "")
+    lines = Dict{String, Dict{Int, Set{String}}}()
+    parts = Set{String}()
+    for (file, key) in _coverage_files(folder)
+        isempty(key) && continue                         # a load is no part
+        push!(parts, key)
+        _each_coverage_line(file) do source, number, count
+            count > 0 || return
+            by_line = get!(Dict{Int, Set{String}}, lines, _root_relative(source, root))
+            push!(get!(Set{String}, by_line, number), key)
+        end
+    end
+    _write_map_lines(path, lines, sort!(collect(parts)))
+    sum(length, values(lines); init = 0)
+end
+
+"""
+    write_coverage_lcov!(folder, path; root = "") -> Int
+
+Add up the coverage files of `folder`, of the loads and of the parts, into one file
+`path` in the form `lcov`, and give the count of its files. `FILE` is relative to `root`
+for a file in it, as in [`write_coverage_map`](@ref). A service of coverage, such as
+Codecov, reads this file.
+"""
+function write_coverage_lcov!(folder::AbstractString, path::AbstractString; root::AbstractString = "")
+    counts = Dict{String, Dict{Int, Int}}()
+    for (file, _) in _coverage_files(folder)
+        _each_coverage_line(file) do source, number, count
+            by_line = get!(Dict{Int, Int}, counts, _root_relative(source, root))
+            by_line[number] = get(by_line, number, 0) + count
+        end
+    end
+    write_text_file!(path) do io
+        for source in sort!(collect(keys(counts)))
+            println(io, "SF:", source)
+            by_line = counts[source]
+            for number in sort!(collect(keys(by_line)))
+                println(io, "DA:", number, ",", by_line[number])
+            end
+            println(io, "LH:", count(>(0), values(by_line)))
+            println(io, "LF:", length(by_line))
+            println(io, "end_of_record")
+        end
+    end
+    length(counts)
+end
+
+"""
+    join_coverage_maps!(path, paths) -> Int
+
+Join the map files `paths` ([`write_coverage_map`](@ref)), each of other parts, into the
+map file `path`, and give the count of its lines. A line that two maps hold gets the
+parts of both. A path that ends with `.gz` is packed with `gzip`.
+"""
+function join_coverage_maps!(path::AbstractString, paths::AbstractVector{<:AbstractString})
+    lines = Dict{String, Dict{Int, Set{String}}}()
+    parts = Set{String}()
+    for source in paths
+        union!(parts, read_coverage_map_parts(source))
+        for (file, by_line) in read_coverage_map(source)
+            joined = get!(Dict{Int, Set{String}}, lines, file)
+            for (number, names) in by_line
+                union!(get!(Set{String}, joined, number), names)
+            end
+        end
+    end
+    _write_map_lines(path, lines, sort!(collect(parts)))
     sum(length, values(lines); init = 0)
 end
 
@@ -78,15 +185,17 @@ executed it. The lines of one run share one vector.
 function read_coverage_map(path::AbstractString)
     map = Dict{String, Dict{Int, Vector{String}}}()
     names = String[]
-    for row in eachline(path)
-        fields = split(row, '\t')
-        if fields[1] == "#parts"
-            names = String.(fields[2:end])
-        elseif length(fields) == 4
-            parts = [names[parse(Int, number)] for number in split(fields[4], ',') if !isempty(number)]
-            lines = get!(Dict{Int, Vector{String}}, map, fields[1])
-            for number in parse(Int, fields[2]):parse(Int, fields[3])
-                lines[number] = parts
+    open_text_file(path) do io
+        for row in eachline(io)
+            fields = split(row, '\t')
+            if fields[1] == "#parts"
+                names = String.(fields[2:end])
+            elseif length(fields) == 4
+                parts = [names[parse(Int, number)] for number in split(fields[4], ',') if !isempty(number)]
+                lines = get!(Dict{Int, Vector{String}}, map, fields[1])
+                for number in parse(Int, fields[2]):parse(Int, fields[3])
+                    lines[number] = parts
+                end
             end
         end
     end
@@ -101,11 +210,13 @@ that is not among them, such as a new part or a part that ended at its time limi
 no lines in the map.
 """
 function read_coverage_map_parts(path::AbstractString)
-    for row in eachline(path)
-        startswith(row, "#parts\t") && return Set{String}(split(row, '\t')[2:end])
-        break
+    open_text_file(path) do io
+        for row in eachline(io)
+            startswith(row, "#parts\t") && return Set{String}(split(row, '\t')[2:end])
+            break
+        end
+        Set{String}()
     end
-    Set{String}()
 end
 
 """

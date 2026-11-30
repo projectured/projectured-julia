@@ -337,6 +337,12 @@ function run_supervisor_tests()
         lines = get(map, lib, Dict{Int, Vector{String}}())
         @test get(lines, 4, String[]) == ["covered/alpha_part"]
         @test get(lines, 8, String[]) == ["covered/beta_part"]
+        # The coverage of all the code adds up the parts and the loads, by paths in the
+        # repository.
+        @test !isempty(readdir(joinpath(coverage, "load")))
+        lcov = read(joinpath(coverage, "lcov.info"), String)
+        @test occursin("SF:CoveredLib.jl\n", lcov)
+        @test occursin("\nDA:4,1\n", lcov) && occursin("\nDA:12,1\n", lcov)
         # A map relative to the repository serves each checkout of the commit.
         relative = joinpath(coverage, "relative.tsv")
         write_coverage_map(coverage, relative; root = repository)
@@ -371,6 +377,52 @@ function run_supervisor_tests()
         # A change of the signature of alpha runs each part that executes a method of alpha.
         @test chosen(replace(source, "function alpha(x)" => "function alpha(x::Integer)")) == ["alpha_part"]
         write(lib, source)
+    end
+
+    @testset "the files of the jobs make the folder of a tested commit" begin
+        jobs = [mktempdir() for _ in 1:3]
+        write(joinpath(jobs[1], "map.tsv"),
+              "#parts\ta/one\ta/two\nsource/A.jl\t3\t5\t1\nsource/A.jl\t7\t7\t1,2\n")
+        write(joinpath(jobs[2], "map.tsv"), "#parts\tb/three\nsource/A.jl\t7\t7\t1\nsource/B.jl\t1\t2\t1\n")
+        header = "repository\tcommit\tsuite\tpart\tpass\tfail\terror\tbroken\tresult\tseconds\n"
+        write(joinpath(jobs[1], "record.tsv"),
+              header * "r\tc\ta\tone\t3\t0\t0\t0\tdone\t1.0\nr\tc\ta\ttwo\t2\t1\t0\t0\tdone\t1.0\n")
+        write(joinpath(jobs[2], "record.tsv"), header * "r\tc\tb\tthree\t1\t0\t0\t0\ttimeout\t9.0\n")
+        # The third job ended before it kept a file.
+        store = mktempdir()
+        commit = "0123456789abcdef0123456789abcdef01234567"
+        folder = joinpath(store, commit[1:12])
+        status = make_tested_commit_folder!(folder, jobs,
+                                            ["one" => "success", "two" => "failure", "three" => "cancelled"];
+                                            commit, date = "2026-12-01T10:00:00+01:00")
+        @test !is_tested_commit_green(status)
+        @test (status.parts, status.jobs) == (3, 3)
+        @test status.failed_jobs == ["two" => "failure", "three" => "cancelled"]
+        @test status.failed_parts == ["a/two", "b/three"]
+        read_back = read_tested_commit_status(joinpath(folder, "status.tsv"))
+        @test (read_back.commit, read_back.date, read_back.parts, read_back.jobs,
+               read_back.failed_jobs, read_back.failed_parts) ==
+              (commit, status.date, 3, 3, status.failed_jobs, status.failed_parts)
+        # The joined map holds the lines of each job, and a line of two jobs has the parts of both.
+        map = read_coverage_map(joinpath(folder, "map.tsv.gz"))
+        @test sort(map["source/A.jl"][7]) == ["a/one", "a/two", "b/three"]
+        @test map["source/A.jl"][4] == ["a/one"]
+        @test map["source/B.jl"][2] == ["b/three"]
+        @test read_coverage_map_parts(joinpath(folder, "map.tsv.gz")) == Set(["a/one", "a/two", "b/three"])
+        @test countlines(joinpath(folder, "record.tsv")) == 4
+        # The tool makes the same folder from the command line, and keeps the newest folders.
+        passing = mktempdir()
+        write(joinpath(passing, "record.tsv"), header * "r\tc\ta\tone\t3\t0\t0\t0\tdone\t1.0\n")
+        write(joinpath(passing, "map.tsv"), "#parts\ta/one\nsource/A.jl\t3\t5\t1\n")
+        ends = joinpath(mktempdir(), "jobs.tsv")
+        write(ends, "one\tsuccess\n")
+        tool = joinpath(@__DIR__, "..", "..", "..", "tool", "make-tested-commit.jl")
+        output = read(`$(Base.julia_cmd()) --startup-file=no $tool --commit $("a" ^ 40) --date 2026-12-02T10:00:00Z
+                       --jobs $ends --into $store --keep 1 $passing`, String)
+        @test occursin("The tested commit aaaaaaaaaaaa: 1 parts of 1 jobs, green.", output)
+        @test occursin("Removed the folders of 1 older tested commits.", output)
+        @test readdir(store) == ["aaaaaaaaaaaa"]
+        @test is_tested_commit_green(read_tested_commit_status(joinpath(store, "aaaaaaaaaaaa", "status.tsv")))
     end
 
     @testset "the runner gives back the memory that its workers no longer hold" begin

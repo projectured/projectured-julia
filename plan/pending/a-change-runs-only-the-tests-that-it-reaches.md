@@ -271,6 +271,24 @@ push of its branch, and runs first with a start by hand on that branch.
   request only. **Done when:** a push to `main` gives one commit in the repository of tested
   commits with the map, the record and the status of the pushed commit, and a second push does
   not cancel the first run.
+  - [x] The code (commit of this line). `test/kernel/runner/TestedCommit.jl` makes the folder of a
+    tested commit (`make_tested_commit_folder!`), and `tool/make-tested-commit.jl` calls it in
+    the last job. `CoverageMap.jl` reads and writes a map packed with gzip, joins the maps of
+    the jobs (`join_coverage_maps!`), and writes the file for Codecov (`write_coverage_lcov!`).
+  - [ ] The test of the code on this machine.
+  - [ ] The run on GitHub, after the owner approves the push of the branch.
+  - Decisions of the work:
+    - The last job reads the end of each job from the API of GitHub. A job that did not end
+      with `success` makes the tested commit red, also when it kept no file.
+    - With no deploy key, the folder of the tested commit stays an artifact of the run. So the
+      first run on GitHub needs no repository of tested commits yet.
+    - A worker writes the lines that the load of the packages executed before its first part,
+      into `load/`. The map leaves them out. The file for Codecov adds them, so Codecov counts
+      the lines that run at load, as it does now.
+    - Codecov gets the coverage of `main` from `TestedCommit.yml`. The test job of `CI.yml`
+      keeps its upload for a pull request, so Codecov can still compare a pull request.
+    - A part that names no limit gets 1800 s in the run of GitHub, because each worker
+      compiles the code again with line counters. The run of step 1 shows if this is enough.
 - [ ] 2. **The clone, the lookup, and the default (P4, P5, P6, P7, P12).** Change the store to a
   clone, the lookup to the walk with no limit, and the runner to select with no option. Add the
   fetch to `julia-worktree run`. **Done when:** in a new worktree, a run with no option prints the
