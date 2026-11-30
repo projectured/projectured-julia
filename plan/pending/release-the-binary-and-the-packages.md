@@ -950,6 +950,12 @@ gets any 0.1.x at `pkg> up`, so a patch step would break that user.
       wires each widget where it makes it with `set_child_path_computations!`
       ([a-printer-wires-each-widget-where-it-makes-it.md](a-printer-wires-each-widget-where-it-makes-it.md)).
       The generator finds the lost name by itself, as above.
+- [ ] The next release gives `ProjecturedPlatform` its next minor version: the
+      field `text` of `WorkPlan` holds the document of the text of the plan, or
+      `nothing`, and no longer a `String`
+      ([a-printer-wires-each-widget-where-it-makes-it.md](a-printer-wires-each-widget-where-it-makes-it.md),
+      D9). The generator does not find a changed field type, so the release sets
+      this step by hand.
 
 ## Part G: a layout engine of our own, and the move of the port (R19, R26)
 

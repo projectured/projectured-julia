@@ -342,8 +342,10 @@ the session read each diff.
   `ProjecturedPlatform`, gives a plan the document of its text, or `nothing`; the
   constructor and the update of the agent go through it, and it keeps the document
   when the text is the print of it already. The field `text` of `WorkPlan` changes
-  its type from `String` to `Union{Nothing,Document}`, a change of the interface
-  that the minor step of D8 covers. The file of a plan writes
+  its type from `String` to `Union{Nothing,Document}`, a change of the interface of
+  `ProjecturedPlatform`. The generator of the release finds a lost name but not a
+  changed field type, so the release plan has a line of its own for the next minor
+  version of `ProjecturedPlatform`. The file of a plan writes
   `print_natural_text(plan.text)`. The test of the work plan checks the two path
   maps, that the view does not wire the document, the file form and
   `set_work_plan_text!`; its two markers for a session with Markdown become one,
