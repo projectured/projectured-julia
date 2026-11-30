@@ -11,7 +11,9 @@
 # - `names.tsv.gz`: the table of names (`compute_name_table`), packed with gzip;
 # - `record.tsv`: the record of each part;
 # - `status.tsv`: the commit, its date, the counts, and each job and each part
-#   that makes the tested commit red.
+#   that makes the tested commit red;
+# - `check.tsv`: the check of the choice of the parts for the changes since the
+#   tested commit before (`SelectionCheck`).
 #
 # The runner of a checkout reads the folder to select the parts of a change.
 # ============================================================================
@@ -45,7 +47,7 @@ is_tested_commit_green(status::TestedCommitStatus) =
 
 "The names of the files of the folder of a tested commit."
 const TESTED_COMMIT_FILES = (map = "map.tsv.gz", names = "names.tsv.gz", record = "record.tsv",
-                             status = "status.tsv")
+                             status = "status.tsv", check = "check.tsv")
 
 # The columns and the rows of a record file.
 function _read_record_rows(path::AbstractString)
@@ -56,6 +58,8 @@ function _read_record_rows(path::AbstractString)
 end
 
 _record_key(row) = get(row, "suite", "") * "/" * get(row, "part", "")
+_record_counts(row) =
+    Tuple(get(row, column, "") for column in ("result", "pass", "fail", "error", "broken"))
 
 _is_failed_row(row) =
     get(row, "result", "") != "done" || get(row, "fail", "0") != "0" || get(row, "error", "0") != "0"
@@ -183,19 +187,20 @@ get_tested_commit_store() =
     get(ENV, "PROJECTURED_TESTED_COMMITS", joinpath(homedir(), ".cache", "projectured-tested-commits"))
 
 """
-    find_tested_commit(root) -> Union{Nothing, NamedTuple}
+    find_tested_commit(root; revision = "HEAD") -> Union{Nothing, NamedTuple}
 
-The newest tested commit among the first parents of `HEAD` of the repository at `root`,
-in its clone in [`get_tested_commit_store`](@ref), as `(; folder, commit, distance)`: the
-folder of the tested commit, its full commit, and the count of the commits after it up to
-`HEAD`. So a branch finds the tested commit of `main` before its fork, or a tested commit of
-its own. `nothing` when no first parent is a tested commit.
+The newest tested commit among the first parents of `revision` of the repository at
+`root`, in its clone in [`get_tested_commit_store`](@ref), as `(; folder, commit,
+distance)`: the folder of the tested commit, its full commit, and the count of the commits
+after it up to `revision`. So a branch finds the tested commit of `main` before its fork, or
+a tested commit of its own. `nothing` when no first parent is a tested commit. `store`
+names another clone.
 """
-function find_tested_commit(root::AbstractString)
-    store = joinpath(get_tested_commit_store(), repository_name(root))
+function find_tested_commit(root::AbstractString; revision::AbstractString = "HEAD",
+                            store::AbstractString = joinpath(get_tested_commit_store(), repository_name(root)))
     isdir(store) || return nothing
     names = Set(readdir(store))
-    for (k, commit) in enumerate(first_parent_commits(root))
+    for (k, commit) in enumerate(first_parent_commits(root; revision))
         commit[1:12] in names || continue
         folder = joinpath(store, commit[1:12])
         isfile(joinpath(folder, TESTED_COMMIT_FILES.status)) &&
@@ -203,4 +208,76 @@ function find_tested_commit(root::AbstractString)
         return (; folder, commit, distance = k - 1)
     end
     nothing
+end
+
+"""
+    SelectionCheck
+
+The check of the choice of the parts at a tested commit: `previous`, the tested commit
+before it; `selected`, the parts that the runner chose for the changes since `previous`;
+`seconds`, the time of the selected parts and of all the parts in the record of this
+commit; `changed`, each part whose result or counts differ from the record of `previous`,
+or that it has not, as `SUITE/NAME => (old, new)`; `missed`, the changed parts that the
+runner did not choose; and `unchecked`, the jobs that gave no choice, whose parts the check
+leaves out. A miss is a fault of the choice: it needs a fix of the rule or a mark on the
+part.
+"""
+struct SelectionCheck
+    previous::String
+    selected::Set{String}
+    seconds::NamedTuple{(:selected, :all), Tuple{Float64, Float64}}
+    changed::Vector{Pair{String, Tuple{String, String}}}
+    missed::Vector{String}
+    unchecked::Vector{String}
+end
+
+"""
+    compute_selection_check(previous, previous_rows, rows, selected; unchecked = String[])
+        -> SelectionCheck
+
+The check of the parts `selected` for the changes since the tested commit `previous`,
+whose record has the rows `previous_rows`, by the record `rows` of the run of all the parts
+of the jobs that gave a choice. `unchecked` names the other jobs.
+"""
+function compute_selection_check(previous::AbstractString, previous_rows, rows, selected::Set{String};
+                                 unchecked::AbstractVector{<:AbstractString} = String[])
+    known = Dict(_record_key(row) => row for row in previous_rows)
+    text(row) = row === nothing ? "none" : join(_record_counts(row), " ")
+    changed = Pair{String, Tuple{String, String}}[]
+    for row in rows
+        key = _record_key(row)
+        old = get(known, key, nothing)
+        (old === nothing || _record_counts(old) != _record_counts(row)) &&
+            push!(changed, key => (text(old), text(row)))
+    end
+    sort!(changed; by = first)
+    seconds(keep) = sum((something(tryparse(Float64, get(row, "seconds", "")), 0.0) for row in rows
+                         if keep(_record_key(row))); init = 0.0)
+    SelectionCheck(String(previous), selected, (selected = seconds(in(selected)), all = seconds(_ -> true)),
+                   changed, [key for (key, _) in changed if !(key in selected)], String.(unchecked))
+end
+
+"""
+    write_selection_check!(path, check::SelectionCheck)
+
+Write `check` into the file `path`, one field on each line with tabs between the words:
+`previous`, `selected COUNT SECONDS`, `all SECONDS`, then `changed SUITE/NAME OLD NEW` for
+each changed part, `missed SUITE/NAME` for each miss, and `unchecked JOB` for each job with
+no choice.
+"""
+function write_selection_check!(path::AbstractString, check::SelectionCheck)
+    write_text_file!(path) do io
+        println(io, "previous\t", check.previous)
+        println(io, "selected\t", length(check.selected), '\t', round(check.seconds.selected; digits = 1))
+        println(io, "all\t", round(check.seconds.all; digits = 1))
+        for (key, (old, new)) in check.changed
+            println(io, "changed\t", key, '\t', old, '\t', new)
+        end
+        for key in check.missed
+            println(io, "missed\t", key)
+        end
+        for job in check.unchecked
+            println(io, "unchecked\t", job)
+        end
+    end
 end

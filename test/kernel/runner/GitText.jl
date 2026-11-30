@@ -38,11 +38,11 @@ function fork_commits(folder::AbstractString, base::AbstractString)
 end
 
 """
-    first_parent_commits(folder) -> Vector{String}
+    first_parent_commits(folder; revision = "HEAD") -> Vector{String}
 
-The commits of the first parents of `HEAD` of the repository of `folder`, newest first,
+The commits of the first parents of `revision` of the repository of `folder`, newest first,
 with no limit; none outside git.
 """
-first_parent_commits(folder::AbstractString) =
-    [String(commit) for commit in split(_git_text(folder, `rev-list --first-parent HEAD`), '\n')
+first_parent_commits(folder::AbstractString; revision::AbstractString = "HEAD") =
+    [String(commit) for commit in split(_git_text(folder, `rev-list --first-parent $revision`), '\n')
      if length(commit) >= 12]

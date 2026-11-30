@@ -37,7 +37,8 @@ own (600); `only` and `skip`, the filters in the form of the command line;
 newest tested commit reach (false); `changed`, a base commit whose changes choose the
 parts in place of the tested commit (none); `coverage_map`, a map of that base commit
 (none); `level`, the level of the parts (`all`, `fast` or `slow`; `all`);
-`record`, the path of the record file (none); `stay` and `send`, the folder of
+`record`, the path of the record file (none); `list`, the path of a file that gets the
+parts that the run chooses, and then no part runs (none); `stay` and `send`, the folder of
 the requests of a session ([`run_test_session`](@ref)), to keep a worker open or to
 send it a request (none); `restart`, a request that starts new workers first;
 `stop`, a request that ends the session; and `suites`, the pairs of a package
@@ -60,6 +61,7 @@ Base.@kwdef mutable struct TestRunOptions
     changed::String = ""
     level::String = "all"
     record::String = ""
+    list::String = ""
     stay::String = ""
     send::String = ""
     restart::Bool = false
@@ -111,6 +113,8 @@ const _RUN_TESTS_USAGE = """
                        tested commit: by the folders of the changes, or by --coverage-map
       --level LEVEL    run only the fast parts (fast), only the slow ones (slow), or all (all)
       --record PATH    add one line of tab-separated values for each part to PATH
+      --list PATH      write the parts that the run chooses into PATH, one SUITE/NAME on each
+                       line, and run none
       --stay FOLDER    keep the workers open, with Revise, and run each request that
                        FOLDER/requests receives, before each one with the changes of the files
       --send FOLDER    send the other arguments to the session of FOLDER as a request,
@@ -167,6 +171,7 @@ function read_test_run_options(arguments::AbstractVector{<:AbstractString})
             word == "--changed" ? (options.changed = value) :
             word == "--level" ? (options.level = value) :
             word == "--record" ? (options.record = value) :
+            word == "--list" ? (options.list = value) :
             word == "--stay" ? (options.stay = value) :
             word == "--send" ? (options.send = value) :
             error("no option $word")
@@ -360,6 +365,13 @@ function _run_request!(workers, options, events, columns, sink, output)
     records = Dict{String, String}[]
     queue = _list_queued_parts(workers, options, events, columns, sink, output)
     queue === nothing && return 2
+    if !isempty(options.list)
+        write_text_file!(options.list) do io
+            foreach(part -> println(io, _part_key(part)), queue)
+        end
+        println(output, "Wrote the $(length(queue)) chosen parts into $(options.list).")
+        return 0
+    end
     most = max(1, div(_usable_cpus(), options.threads))
     wanted = options.workers == 0 ? most : options.workers
     if wanted > most
@@ -858,8 +870,6 @@ The folder of the stored records of the commits of `main`: the value of
 test_record_store() =
     get(ENV, "PROJECTURED_TEST_RECORDS", joinpath(homedir(), ".cache", "projectured-test-records"))
 
-_record_counts(row) =
-    Tuple(get(row, column, "") for column in ("result", "pass", "fail", "error", "broken"))
 _counts_text(row) = "$(row["result"]): $(row["pass"]) pass, $(row["fail"]) fail, " *
                     "$(row["error"]) error, $(row["broken"]) broken"
 

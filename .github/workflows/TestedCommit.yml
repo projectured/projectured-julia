@@ -85,7 +85,10 @@ jobs:
       PROJECT: ${{ matrix.project || format('package/{0}', matrix.package) }}
       SDL_VIDEODRIVER: offscreen   # SDL draws into memory; the runner has no display
     steps:
+      # The whole history, so the runner finds the tested commit before this one.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       # environment/all names AutoIntegration by the folder beside this
       # repository.
       - uses: actions/checkout@v7
@@ -141,6 +144,25 @@ jobs:
           done > "$PROJECT/LocalPreferences.toml"
       - name: Instantiate
         run: julia --project="$PROJECT" -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+      # The check of the choice of the parts (plan a-change-runs-only-the-tests-that-it-reaches,
+      # P14): the runner writes the parts that it would choose for the changes since the
+      # tested commit before this one, from the clone of the repository of tested commits.
+      # A fault here does not stop the job; the last job names the jobs with no choice.
+      - name: Choose the parts of the changes since the tested commit before
+        continue-on-error: true
+        env:
+          STORE: ${{ github.repository_owner }}/${{ github.event.repository.name }}-tested-commits
+        run: |
+          mkdir -p "$RUNNER_TEMP/job"
+          echo "${{ matrix.name || matrix.package }}" > "$RUNNER_TEMP/job/job.txt"
+          store="$HOME/.cache/projectured-tested-commits/${{ github.event.repository.name }}"
+          git clone -q --depth 1 "https://github.com/$STORE.git" "$store" ||
+            echo "The repository of tested commits $STORE can not be read, so all parts are chosen."
+          julia --startup-file=no --project="$PROJECT" tool/run-tests.jl \
+            --list "$RUNNER_TEMP/job/selected.tsv" \
+            ${{ matrix.only && format('--only ''{0}''', matrix.only) || '' }} \
+            ${{ matrix.skip && format('--skip ''{0}''', matrix.skip) || '' }} \
+            ${{ matrix.package }} ${{ matrix.run }}
       # Each part runs in a worker process with the coverage of the files of this
       # repository, which writes the lines that the part executes. A worker compiles the
       # code of the repository again, because the images of the packages hold no line
@@ -169,7 +191,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - uses: codecov/codecov-action@v7
-        if: ${{ !cancelled() && hashFiles(format('{0}/coverage/lcov.info', runner.temp)) != '' }}
+        if: ${{ !cancelled() }}
         with:
           files: ${{ runner.temp }}/coverage/lcov.info
           flags: ${{ matrix.package }}
@@ -188,7 +210,10 @@ jobs:
     env:
       STORE: ${{ github.repository_owner }}/${{ github.event.repository.name }}-tested-commits
     steps:
+      # The whole history, so the tool finds the tested commit before this one.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
@@ -205,14 +230,18 @@ jobs:
           --jq '.jobs[] | select(.name != "Join") | [.name, (.conclusion // "none")] | @tsv'
           > "$RUNNER_TEMP/jobs.tsv"
       # The deploy key of the repository of tested commits is the secret
-      # TESTED_COMMITS_DEPLOY_KEY. With no key, the folder stays an artifact of the run.
+      # TESTED_COMMITS_DEPLOY_KEY. With no key, the clone is read over https when the
+      # repository is public, and the folder of the tested commit stays an artifact of the run.
       - name: Fetch the repository of tested commits
         env:
           KEY: ${{ secrets.TESTED_COMMITS_DEPLOY_KEY }}
         run: |
+          CLONE="$RUNNER_TEMP/tested-commits/${{ github.event.repository.name }}"
+          echo "CLONE=$CLONE" >> "$GITHUB_ENV"
+          mkdir -p "$(dirname "$CLONE")"
           if [ -z "$KEY" ]; then
             echo "No deploy key: the folder of the tested commit stays an artifact of this run."
-            mkdir -p "$RUNNER_TEMP/store"
+            git clone -q --depth 1 "https://github.com/$STORE.git" "$CLONE" || mkdir -p "$CLONE"
             exit 0
           fi
           mkdir -p ~/.ssh
@@ -221,16 +250,16 @@ jobs:
           ssh_command="ssh -i $HOME/.ssh/tested_commits -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           echo "GIT_SSH_COMMAND=$ssh_command" >> "$GITHUB_ENV"
           echo "HAS_KEY=yes" >> "$GITHUB_ENV"
-          GIT_SSH_COMMAND="$ssh_command" git clone -q --depth 1 "git@github.com:$STORE.git" "$RUNNER_TEMP/store"
+          GIT_SSH_COMMAND="$ssh_command" git clone -q --depth 1 "git@github.com:$STORE.git" "$CLONE"
       - name: Make the folder of the tested commit
         run: >-
           julia --startup-file=no tool/make-tested-commit.jl
           --commit "$GITHUB_SHA" --date "$(git show -s --format=%cI HEAD)"
-          --jobs "$RUNNER_TEMP/jobs.tsv" --into "$RUNNER_TEMP/store"
+          --jobs "$RUNNER_TEMP/jobs.tsv" --into "$CLONE"
           $(find "$RUNNER_TEMP/jobs" -mindepth 1 -maxdepth 1 -type d)
       - name: Push the tested commit
         if: env.HAS_KEY == 'yes'
-        working-directory: ${{ runner.temp }}/store
+        working-directory: ${{ env.CLONE }}
         run: |
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
@@ -246,5 +275,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: tested-commit
-          path: ${{ runner.temp }}/store/${{ env.FOLDER }}
+          path: ${{ env.CLONE }}/${{ env.FOLDER }}
           retention-days: 30

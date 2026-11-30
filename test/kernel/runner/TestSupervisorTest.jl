@@ -379,6 +379,13 @@ function run_supervisor_tests()
         @test chosen(replace(source, "return -1" => "return -1 + 0")) == ["gamma_negative"]
         # A change of the signature of alpha runs each part that executes a method of alpha.
         @test chosen(replace(source, "function alpha(x)" => "function alpha(x::Integer)")) == ["alpha_part"]
+        # --list writes the chosen parts and runs none.
+        listed = joinpath(mktempdir(), "selected.tsv")
+        write(lib, replace(source, "return z * 3" => "return z * 3 + 0"))
+        @test run_test_supervisor(["--changed", "HEAD", "--coverage-map", relative, "--list", listed,
+                                   tests, "covered_suite"]; output = IOBuffer()) == 0
+        @test readlines(listed) == ["covered/beta_part"]
+        write(lib, source)
         # With no option, the newest tested commit chooses the parts, and says so.
         function chosen_by_default(text; arguments = String[])
             write(lib, text)
@@ -527,6 +534,25 @@ function run_supervisor_tests()
         @test map["source/B.jl"][2] == ["b/three"]
         @test read_coverage_map_parts(joinpath(folder, "map.tsv.gz")) == Set(["a/one", "a/two", "b/three"])
         @test countlines(joinpath(folder, "record.tsv")) == 4
+        # The check of the choice: the parts whose result changed since this tested commit,
+        # and the ones of them that the runner did not choose.
+        previous_rows = last(_read_record_rows(joinpath(folder, "record.tsv")))
+        row(suite, part, result, pass, fail, seconds) =
+            Dict("suite" => suite, "part" => part, "result" => result, "pass" => pass, "fail" => fail,
+                 "error" => "0", "broken" => "0", "seconds" => seconds)
+        rows = [row("a", "one", "done", "3", "0", "2.0"), row("a", "two", "done", "3", "0", "4.0"),
+                row("b", "three", "timeout", "1", "0", "9.0"), row("c", "four", "done", "1", "0", "1.0")]
+        check = compute_selection_check(commit, previous_rows, rows, Set(["a/two"]); unchecked = ["job three"])
+        @test first.(check.changed) == ["a/two", "c/four"]
+        @test check.changed[2] == ("c/four" => ("none", "done 1 0 0 0"))
+        @test check.missed == ["c/four"]
+        @test check.seconds == (selected = 4.0, all = 16.0)
+        path = joinpath(mktempdir(), "check.tsv")
+        write_selection_check!(path, check)
+        @test readlines(path) == ["previous\t$commit", "selected\t1\t4.0", "all\t16.0",
+                                  "changed\ta/two\tdone 2 1 0 0\tdone 3 0 0 0",
+                                  "changed\tc/four\tnone\tdone 1 0 0 0", "missed\tc/four",
+                                  "unchecked\tjob three"]
         # The tool makes the same folder from the command line, and keeps the newest folders.
         passing = mktempdir()
         write(joinpath(passing, "record.tsv"), header * "r\tc\ta\tone\t3\t0\t0\t0\tdone\t1.0\n")

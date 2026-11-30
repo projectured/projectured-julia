@@ -382,6 +382,21 @@ push of its branch, and runs first with a start by hand on that branch.
 - [ ] 5. **The check of the selection on GitHub (P14).** **Done when:** the folder of the tested
   commit of a push holds the check file, and a test push that changes a type gives a check with
   the selected parts and the list of misses.
+  - [x] The code (commit of this line). The runner has `--list PATH`: it writes the chosen parts
+    and runs none. Each job of `TestedCommit.yml` clones the repository of tested commits over
+    https, writes its chosen parts before the run of all parts, and keeps them with its name.
+    `tool/make-tested-commit.jl` finds the tested commit before this one among the first
+    parents of its parent, and writes `check.tsv` (`compute_selection_check`,
+    `write_selection_check!`).
+  - [ ] The test of the code on this machine.
+  - [ ] The run on GitHub.
+  - Decisions of the work:
+    - The jobs and the last job check out the whole history, so the runner walks to the
+      tested commit before.
+    - A job whose choice failed is `unchecked` in the check file, and its parts are left out
+      of the check, so they give no false miss.
+    - `actionlint` is not on this machine, and its download was refused. So the first run on
+      GitHub is the first check of the workflow.
 - [ ] 6. **The walks by domain (P13).** Take the walks from the record of step 1 that take the
   most time. **Done when:** a change of one line of the JSON domain selects no group of another
   domain of these walks, and each walk gives the same counts as before.
