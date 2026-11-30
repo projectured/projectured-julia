@@ -4028,9 +4028,10 @@ window: when the operation runs, the readers carry the command along the
 selection of the editor, and the nearest part on that path that has a method does
 it ([`read_rooted_command`](@ref)). So a button does what the key of the command
 does where the person works. While nothing is selected, as in a window that no
-press reached yet, the command goes to the content of the shell of the window,
-which holds its tabs, when the editor has one shell. A command that no part does
-now does nothing.
+press reached yet, the command goes to the document that the content of the shell
+of the window stands for, which holds its tabs, when the editor has one shell. So
+the command passes the wrappers around the tabs, such as the undo history of the
+window. A command that no part does now does nothing.
 """
 struct RunCommandOperation <: Operation
     command::Command
@@ -4044,7 +4045,8 @@ function evaluate_operation(editor, operation::RunCommandOperation)
 end
 
 # The place of a command of the window, from `root`: the selection, else the
-# content of the only shell of the document, else the root.
+# document that the content of the only shell of the document stands for, inside
+# the wrappers around it such as the undo history of the window, else the root.
 function _find_command_place(root)
     selection = get_selection(root)
     selection === nothing || return strip_reference_types(selection)
@@ -4052,7 +4054,19 @@ function _find_command_place(root)
                                walk = DocumentWalk(; descend = (parent, child) -> !(parent isa WidgetShell)),
                                limit = 2)
     length(shells) == 1 || return EmptyReference()
-    extend_reference(strip_reference_types(only(shells)), FieldReferenceStep("content"))
+    _extend_to_wrapped_document(root, extend_reference(strip_reference_types(only(shells)),
+                                                       FieldReferenceStep("content")))
+end
+
+# `place`, a path from `root`, extended to the document that the node at `place`
+# stands for (`get_wrapped_document`), inside the wrappers around it, such as the
+# undo history of a window around its tabs.
+function _extend_to_wrapped_document(root, place::Reference)
+    node = evaluate_reference(root, place)
+    held = get_wrapped_document(node)
+    held === node && return place
+    inside = search_references(node, candidate -> candidate === held; limit = 1)
+    isempty(inside) ? place : concat_references(place, strip_reference_types(only(inside)))
 end
 
 # The operations of this package name their SUBJECT and not a place: the action

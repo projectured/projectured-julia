@@ -192,8 +192,8 @@ end
 
 # `menu` with the source that its commands go along: a menu of the selected part
 # takes the selection of the state, the place that a key goes to. While nothing is
-# selected, it takes the content of the shell of the window of the menu, which
-# holds the tabs of the window, else its own source.
+# selected, it takes the document that the content of the shell of the window of
+# the menu stands for, which holds the tabs of the window, else its own source.
 function _with_menu_source(state::ContextMenuWindowState, menu::OpenContextMenuOperation)
     menu.selected || return menu
     selection = get_selection(state)
@@ -202,15 +202,22 @@ function _with_menu_source(state::ContextMenuWindowState, menu::OpenContextMenuO
     OpenContextMenuOperation(menu.layers, source, menu.point, menu.placement, menu.selected)
 end
 
-# The content of the shell of the window that `source`, a path from the state
-# through its content, starts in, as a path from the state, or `nothing`.
+# The document that the content of the nearest shell on `source`, a path from the
+# state, stands for, inside the wrappers around it, as a path from the state, or
+# `nothing` when no shell is on the path. A menu of the bar has its source in the
+# bar, which is a part of the shell of its window.
 function _find_shell_content_source(state::ContextMenuWindowState, source::Reference)
     steps = get_reference_steps(strip_reference_types(source))
-    (isempty(steps) || steps[1] != FieldReferenceStep("content")) && return nothing
-    shell = _find_window_shell(state.content, extend_reference(EmptyReference(), steps[2:end]...))
-    shell === nothing && return nothing
-    extend_reference(EmptyReference(), FieldReferenceStep("content"),
-                     get_reference_steps(strip_reference_types(shell))..., FieldReferenceStep("content"))
+    node = state
+    shell_count = 0
+    for (count, step) in enumerate(steps)
+        node = try_evaluate_reference(node, extend_reference(EmptyReference(), step), nothing)
+        node === nothing && break
+        node isa WidgetShell && (shell_count = count)
+    end
+    shell_count == 0 && return nothing
+    _extend_to_wrapped_document(state, extend_reference(EmptyReference(), steps[1:shell_count]...,
+                                                        FieldReferenceStep("content")))
 end
 
 # `menu` with the command of each item done at the part of its layer, once, when

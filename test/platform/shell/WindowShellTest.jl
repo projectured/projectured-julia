@@ -567,12 +567,38 @@ end
     @test any(w -> w.id === :file_dialog, screen.windows)
 end
 
-@testset "a tool button of a window that has no selection opens its tool in the tabs of the window" begin
+@testset "the File menu of a window that has no selection reaches the tabs of the window (undo = $undo)" for undo in (false, true)
+    # No press reached the window yet, so nothing is selected: the menu routes its
+    # commands to the document that the content of the shell stands for, which
+    # holds the tabs, inside the undo history of the window when it has one. Open
+    # file… needs no tab, so only a route that reaches the pane tree enables it.
+    backend = HeadlessBackend()
+    editor = build_editor(WidgetLabel("hi"), NaturalToGraphics(measure = FontFileMeasure());
+                          backend, devices = ProjecturedKernel.DeviceModule.Device[Keyboard(), Mouse()],
+                          shell = true, undo)
+    run_frame!(editor)
+    @test get_selection(editor.document) === nothing
+    screen = get_wrapped_document(editor.document)
+    window = screen.windows[1].id
+    time = Ref(1.0)
+    send!(event) = (push_event!(backend, WindowInput(window, event)); run_frame!(editor))
+    (x, y) = _cm_place_of(_cm_drawn_window(editor, screen, window), "File")
+    send!(MouseMove(x + 2, y + 2; time = time[] += 0.1))
+    send!(MouseDown(:left, x + 2, y + 2, ModifierKeys(); time = time[] += 0.1))
+    send!(MouseUp(:left, x + 2, y + 2, ModifierKeys(); time = time[] += 0.05))
+    popup = only(w for w in screen.windows if w.style === :popup)
+    @test only(i for i in popup.content.elements
+               if i isa WidgetMenuItem && i.action.label == "Open file…").enabled
+end
+
+@testset "a tool button of a window that has no selection opens its tool in the tabs of the window (undo = $undo)" for undo in (false, true)
     # No press reached the window yet, so nothing is selected: the command of the
-    # button goes to the content of the shell, which holds the tabs.
+    # button goes to the document that the content of the shell stands for, which
+    # holds the tabs, inside the undo history of the window when it has one.
     editor = build_editor(WidgetLabel("hi"), NaturalToGraphics(measure = FontFileMeasure());
                           backend = HeadlessBackend(),
-                          devices = ProjecturedKernel.DeviceModule.Device[Keyboard(), Mouse()], shell = true)
+                          devices = ProjecturedKernel.DeviceModule.Device[Keyboard(), Mouse()],
+                          shell = true, undo)
     run_frame!(editor)
     @test get_selection(editor.document) === nothing
     tree = evaluate_reference(editor.document, find_pane_tree_reference(; editor))

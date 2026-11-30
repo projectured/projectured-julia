@@ -515,6 +515,18 @@ worktree.
   of the document, which holds the pane tree; and a menu of the bar routes along the selection, else
   to the content of the shell of its window (`_find_window_shell`). So a tool button and View →
   Gesture log work in a new window, and Close tab stays greyed there, because no tab is the place.
+- **The place with no selection is the document that the content of the shell stands for.** The
+  fast run of omnet-julia failed in the Assistants button of `test_ide_window_wrap`: the window has
+  the undo history (`undo = true`, as the application of projectured has too), so the content of the
+  shell is an `UndoBuffer` around the pane tree, the route ended at the buffer, and no part did the
+  command. Now both fallbacks extend the place to `get_wrapped_document` of the content, by a search
+  of that node inside the content (`_extend_to_wrapped_document`). The fallback of the menu never
+  reached the tabs: `_find_window_shell` needs the screen, and the content of the menu state is the
+  tooltip state, so the menu fell back to its source in the bar, where only the shell answers. The
+  old test checked only Exit and the greyed Close tab, which both hold there. Now the menu takes
+  the nearest shell on its source, which passes through the shell because the bar is a part of it.
+  The shell tests press the tool button and open the File menu with no selection, with and without
+  the undo history; Open file… needs no tab, so only a route that reaches the pane tree enables it.
 
 - **The faults of the first land run, fixed in 7c203b232.** Four layering fails: the chart and the
   sequence chart imported `get_document_gesture_bindings_own`, which `@gestures` writes, and the
