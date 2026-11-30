@@ -8,6 +8,7 @@
 # the first 12 characters of the commit:
 #
 # - `map.tsv.gz`: what each part runs (`write_coverage_map`), packed with gzip;
+# - `names.tsv.gz`: the table of names (`compute_name_table`), packed with gzip;
 # - `record.tsv`: the record of each part;
 # - `status.tsv`: the commit, its date, the counts, and each job and each part
 #   that makes the tested commit red.
@@ -43,7 +44,8 @@ is_tested_commit_green(status::TestedCommitStatus) =
     isempty(status.failed_jobs) && isempty(status.failed_parts)
 
 "The names of the files of the folder of a tested commit."
-const TESTED_COMMIT_FILES = (map = "map.tsv.gz", record = "record.tsv", status = "status.tsv")
+const TESTED_COMMIT_FILES = (map = "map.tsv.gz", names = "names.tsv.gz", record = "record.tsv",
+                             status = "status.tsv")
 
 # The columns and the rows of a record file.
 function _read_record_rows(path::AbstractString)
@@ -111,10 +113,10 @@ end
     make_tested_commit_folder!(folder, job_folders, jobs; commit, date) -> TestedCommitStatus
 
 Make the folder of a tested commit in `folder` from the files of the jobs that ran its
-parts. Each folder of `job_folders` can hold the map `map.tsv` and the record `record.tsv`
-of one job; `jobs` gives the end of each job, as `NAME => CONCLUSION`. The folder gets the
-joined map, the joined record and the status ([`TESTED_COMMIT_FILES`](@ref)), and the
-status is the result.
+parts. Each folder of `job_folders` can hold the map `map.tsv`, the table of names
+`names.tsv` and the record `record.tsv` of one job; `jobs` gives the end of each job, as
+`NAME => CONCLUSION`. The folder gets the joined map, the joined table of names, the joined
+record and the status ([`TESTED_COMMIT_FILES`](@ref)), and the status is the result.
 """
 function make_tested_commit_folder!(folder::AbstractString, job_folders::AbstractVector{<:AbstractString},
                                     jobs::AbstractVector{<:Pair}; commit::AbstractString,
@@ -122,6 +124,8 @@ function make_tested_commit_folder!(folder::AbstractString, job_folders::Abstrac
     mkpath(folder)
     maps = filter(isfile, [joinpath(job, "map.tsv") for job in job_folders])
     join_coverage_maps!(joinpath(folder, TESTED_COMMIT_FILES.map), maps)
+    join_name_tables!(joinpath(folder, TESTED_COMMIT_FILES.names),
+                      filter(isfile, [joinpath(job, "names.tsv") for job in job_folders]))
     columns = String[]
     rows = Dict{String, String}[]
     for record in filter(isfile, [joinpath(job, "record.tsv") for job in job_folders])

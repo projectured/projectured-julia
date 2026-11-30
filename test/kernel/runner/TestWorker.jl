@@ -153,6 +153,7 @@ function _select_listed_parts!(output::IO, package::AbstractString, suite, parts
     edges = _slice_edges(package)
     listed = length(parts)
     map_path = source
+    names_path = ""
     failed = String[]
     if isempty(root)
         println(output, "$package: the suite is in no git repository, so all $listed parts run.")
@@ -173,6 +174,7 @@ function _select_listed_parts!(output::IO, package::AbstractString, suite, parts
         else
             status = read_tested_commit_status(joinpath(found.folder, TESTED_COMMIT_FILES.status))
             map_path = joinpath(found.folder, TESTED_COMMIT_FILES.map)
+            names_path = joinpath(found.folder, TESTED_COMMIT_FILES.names)
             base = found.commit
             failed = status.failed_parts
             println(output, "$package: the tested commit $(base[1:12]) chooses the parts; it is ",
@@ -184,7 +186,8 @@ function _select_listed_parts!(output::IO, package::AbstractString, suite, parts
         reached = reached_test_paths(root, changed_files(root; base); slice_edges = edges)
         filter!(listed -> _is_reached(_part_path(listed.part, root), reached), parts)
     else
-        selection = select_covered_parts(read_coverage_map(map_path), root, base)
+        table = isfile(names_path) ? read_name_table(names_path) : nothing
+        selection = select_covered_parts(read_coverage_map(map_path), root, base; names = table)
         reached = reached_test_paths(root, selection.fallback; slice_edges = edges)
         # A file of the table of the other files: its folders, or all the parts when they
         # reach no test.
@@ -278,6 +281,9 @@ with its fields separated by tabs, and answers with lines that start with
   `PART_RECORD_COLUMNS`.
 - `call LOCATOR SUITEPATH NAME`: run the function that `LOCATOR` names as the part
   `NAME` of `SUITEPATH`, after a `load` of its home only; answer as `run` does.
+- `names PATH ROOT`: write the table of names of the code that the worker loaded from
+  the repository at `ROOT` into the file `PATH` ([`compute_name_table`](@ref)); answer
+  `named COUNT`.
 - `quit`: end the loop.
 
 When it starts, the worker answers `columns` and the names of
@@ -339,6 +345,11 @@ function _worker_command(output::IO, command, arguments)
             filter!(listed -> _is_reached(_part_path(listed.part, root), reached), parts)
         end
         _answer_parts(output, package, parts)
+    elseif command == "names"
+        path, root = arguments
+        rows = compute_name_table(root)
+        write_name_table!(path, rows)
+        _worker_answer(output, "named", length(rows))
     elseif command == "run"
         package, name, index = arguments
         suite = _worker_suite(package, name)

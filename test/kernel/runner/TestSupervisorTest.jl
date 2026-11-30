@@ -422,6 +422,80 @@ function run_supervisor_tests()
         write(lib, source)
     end
 
+    @testset "a changed type chooses its users by the table of names" begin
+        repository = mktempdir()
+        git(words...) = run(pipeline(`git -C $repository $words`; stdout = devnull, stderr = devnull))
+        git("init", "-q", "-b", "main")
+        git("config", "user.email", "test@example.com")
+        git("config", "user.name", "test")
+        shapes = joinpath(repository, "Shapes.jl")
+        source = """
+            module Shapes
+            struct Square
+                side::Int
+            end
+            area(s::Square) = s.side^2
+            const UNIT = Square(1)
+            unit_side() = UNIT.side
+            const REGISTRY = Any[]
+            register(x) = push!(REGISTRY, x)
+            register(Square(3))
+            registered_side() = REGISTRY[1].side
+            other(x) = x + 1
+            end
+            """
+        write(shapes, source)
+        tests = joinpath(repository, "ShapesTests.jl")
+        write(tests, """
+            isdefined(Main, :Shapes) || Base.include(Main, $(repr(shapes)))
+            module ShapesTests
+            using Test
+            using Main.ProjecturedKernelTest: TestPart, TestSuite
+            construct_part() = @test Main.Shapes.Square(2).side == 2
+            area_part() = @test Main.Shapes.area(Main.Shapes.UNIT) == 1
+            unit_part() = @test Main.Shapes.unit_side() == 1
+            registry_part() = @test Main.Shapes.registered_side() == 3
+            other_part() = @test Main.Shapes.other(1) == 2
+            const shapes_suite = TestSuite("shapes", [TestPart(construct_part), TestPart(area_part),
+                                                      TestPart(unit_part), TestPart(registry_part),
+                                                      TestPart(other_part)])
+            end
+            """)
+        git("add", "-A")
+        git("commit", "-q", "-m", "base")
+        coverage = mktempdir()
+        output = IOBuffer()
+        withenv("PROJECTURED_TEST_RECORDS" => mktempdir()) do
+            cd(repository) do
+                @test run_test_supervisor(["--all", "--coverage", coverage, "--coverage-root", repository,
+                                           tests, "shapes_suite"]; output) == 0
+            end
+        end
+        @test occursin("The table of names: ", String(take!(output)))
+        # The table: what each unit defines and uses, by the module that owns each name.
+        table = read_name_table(joinpath(coverage, "names.tsv"))
+        row(line) = only(r for r in table if r.file == "Shapes.jl" && r.first == line)
+        @test row(2).kind === :type && "Main.Shapes.Square" in row(2).defines
+        @test "Main.Shapes.area" in row(5).defines && "Main.Shapes.Square" in row(5).uses
+        @test "Main.Shapes.UNIT" in row(6).defines && "Main.Shapes.Square" in row(6).uses
+        @test "Main.Shapes.UNIT" in row(7).uses
+        @test row(10).kind === :statement && isempty(row(10).defines)
+        # A changed type chooses the part that constructs it, the part that runs a function
+        # that names it, and the part that reads a constant made from it.
+        map = read_coverage_map(joinpath(coverage, "map.tsv"))
+        write(shapes, replace(source, "side::Int" => "side::Int64"))
+        selection = select_covered_parts(map, repository, "HEAD"; names = table)
+        @test sort([last(split(part, '/')) for part in selection.parts]) ==
+              ["area_part", "construct_part", "unit_part"]
+        @test isempty(selection.fallback)
+        # The rule is a guess: it misses a part that reads a value of the type through a table
+        # that a statement filled at load, because the statement defines no name.
+        @test !("shapes/registry_part" in selection.parts)
+        # With no table, the change goes by the folders of the file.
+        @test select_covered_parts(map, repository, "HEAD").fallback == ["Shapes.jl"]
+        write(shapes, source)
+    end
+
     @testset "the files of the jobs make the folder of a tested commit" begin
         jobs = [mktempdir() for _ in 1:3]
         write(joinpath(jobs[1], "map.tsv"),

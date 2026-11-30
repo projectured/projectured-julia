@@ -15,6 +15,7 @@
 
 include("GitText.jl")
 include("CodeUnit.jl")
+include("NameTable.jl")
 include("CoverageMap.jl")
 include("TestedCommit.jl")
 
@@ -380,10 +381,46 @@ function _run_request!(workers, options, events, columns, sink, output)
         println(output, "The map of what each part runs: $lines lines, in ",
                 joinpath(options.coverage, "map.tsv"), ".")
         write_coverage_lcov!(options.coverage, joinpath(options.coverage, "lcov.info"); root = top)
+        _write_name_table(workers, options, events, columns, sink, output,
+                          joinpath(options.coverage, "names.tsv"), top)
     end
     root = _git_text(pwd(), `rev-parse --show-toplevel`)
     isempty(root) || store_and_compare_records(records, columns, root; output)
     all(r -> r["result"] == "done" && r["fail"] == "0" && r["error"] == "0", records) ? 0 : 1
+end
+
+# The table of names of the packages of the run, from a new worker that loads them with
+# no coverage, into the file `path`.
+function _write_name_table(workers, options::TestRunOptions, events, columns, sink, output::IO,
+                           path::AbstractString, root::AbstractString)
+    plain = deepcopy(options)
+    plain.coverage = ""
+    _ensure_job_room!(workers, options.memory_bytes, output)
+    number = maximum((w.number for w in workers); init = 0) + 1
+    worker = _start_worker(number, plain, events, sink, options.workers > 1)
+    push!(workers, worker)
+    try
+        _wait_ready(worker, events, columns) ||
+            return println(output, "The worker of the table of names ended before it was ready.")
+        for package in unique(first.(options.suites))
+            _send(worker, "load", package)
+            fields = _wait_answer(_ -> nothing, worker, events, ("loaded", "failed"))
+            (fields === nothing || fields[1] == "failed") &&
+                return println(output, "The worker of the table of names could not load $package: ",
+                               _answer_text(fields))
+        end
+        _send(worker, "names", path, root)
+        fields = _wait_answer(_ -> nothing, worker, events, ("named", "failed"))
+        if fields === nothing || fields[1] == "failed"
+            println(output, "The table of names failed: ", _answer_text(fields))
+        else
+            println(output, "The table of names: $(fields[2]) units, in $path.")
+        end
+    finally
+        _stop_worker!(worker)
+        timedwait(() -> !process_running(worker.process), 10.0)
+        worker.is_ended = true
+    end
 end
 
 # The next answer of `worker` whose first field is in `kinds`, with the

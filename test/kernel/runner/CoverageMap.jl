@@ -351,21 +351,33 @@ function other_file_rule(file::AbstractString)
 end
 
 """
-    select_covered_parts(map, root, base) -> NamedTuple
+    select_covered_parts(map, root, base; names = nothing) -> NamedTuple
 
 The parts of the changes since `base` in the repository at `root`, by the coverage `map`
-of `base` ([`read_coverage_map`](@ref)). Each changed Julia file is compared by its parsed
-code ([`compare_code_units`](@ref)), so a comment, a blank line and code that only moved
-choose no part:
+of `base` ([`read_coverage_map`](@ref)) and its table of names `names`
+([`read_name_table`](@ref)), when there is one. Each changed Julia file is compared by its
+parsed code ([`compare_code_units`](@ref)), so a comment, a blank line and code that only
+moved choose no part:
 
 - a changed body of a function: each part that executed a changed line of it;
-- a changed signature, a method that came or went, and a changed docstring of a function:
-  each part that executed a method of that name;
+- a changed signature and a method that came or went: each part that executed a method of
+  that name, and each part that executed a unit that reads the methods of that name;
 - a macro that changed, came or went: each definition that calls it counts as changed;
-- each other changed unit, such as a `struct`, a `const`, an `include` or a statement:
-  the folders of its file, in `fallback`;
+- with a table of names, a changed or removed type, constant or statement that defines a
+  name, and a name of a changed `export` or `import` line: each part that executed a line
+  of a unit whose code uses the name, and of the unit itself, so the constructor of a type
+  counts; a unit outside a function that uses the name counts as changed, so a constant
+  made from a type counts too;
+- with a table of names, a changed docstring: each part that executed a unit that reads
+  docstrings; with no table, the rule of a change of the unit;
+- each other changed unit, such as an `include`, or with no row in the table: the folders
+  of its file, in `fallback`;
 - a file under `test/` with a change of its code: also the parts that the file defines,
   through `fallback`.
+
+The rule by names is a guess. It misses a part that reaches a changed type only through a
+value that a load made and kept, such as a table of instances that the part reads, and a
+part that finds a name at run time, such as by `getglobal`, with no mark.
 
 The result also holds `kinds`, what changed that a part can read other than by a call
 (the `reads` of a [`TestPart`](@ref)): `:file_texts` for each changed file, and
@@ -374,7 +386,8 @@ The result also holds `kinds`, what changed that a part can read other than by a
 parts; and `uncovered`, the `FILE:LINE` of the changed lines of a function that no part
 executes.
 """
-function select_covered_parts(map, root::AbstractString, base::AbstractString)
+function select_covered_parts(map, root::AbstractString, base::AbstractString;
+                              names::Union{Nothing, AbstractVector} = nothing)
     parts, fallback, uncovered, others = Set{String}(), String[], String[], String[]
     kinds = Set{Symbol}()
     is_all = false
@@ -402,6 +415,70 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString)
         end
     end
     add_fallback!(file) = (file in fallback || push!(fallback, file); nothing)
+    # The table of names: its rows by file, by the name that they use, and by the kind of
+    # the code that they read.
+    rows_of_file = Dict{String, Vector{NameTableRow}}()
+    users_of = Dict{String, Vector{NameTableRow}}()
+    readers_of = Dict{Symbol, Vector{NameTableRow}}()
+    defined_by_symbol = Dict{Symbol, Vector{String}}()
+    for row in something(names, NameTableRow[])
+        push!(get!(Vector{NameTableRow}, rows_of_file, row.file), row)
+        for name in row.uses
+            push!(get!(Vector{NameTableRow}, users_of, name), row)
+            kind = get(NAME_TABLE_READERS, name, nothing)
+            kind === nothing || push!(get!(Vector{NameTableRow}, readers_of, kind), row)
+        end
+        for name in row.defines
+            push!(get!(Vector{String}, defined_by_symbol, Symbol(last(split(name, '.')))), name)
+        end
+    end
+    function row_parts!(row::NameTableRow)
+        lines = get(() -> get(map, joinpath(root, row.file), Dict{Int, Vector{String}}()), map, row.file)
+        for number in row.first:row.last
+            union!(parts, get(lines, number, String[]))
+        end
+    end
+    chosen_names = Set{String}()
+    function choose_name!(name::String)
+        name in chosen_names && return
+        push!(chosen_names, name)
+        for row in get(users_of, name, NameTableRow[])
+            row_parts!(row)
+            row.kind === :function || foreach(choose_name!, row.defines)
+        end
+    end
+    # A unit outside a function that changed or went: by the names that its row defines;
+    # false when the table has no such row.
+    function choose_by_names!(file, unit::CodeUnit)
+        names === nothing && return false
+        row = findfirst(row -> row.first == unit.first && row.kind === unit.kind,
+                        get(rows_of_file, file, NameTableRow[]))
+        row === nothing && return false
+        found = rows_of_file[file][row]
+        isempty(found.defines) && return false
+        row_parts!(found)
+        foreach(choose_name!, found.defines)
+        true
+    end
+    # The names that differ between the `export` and `import` lines of the old and the new
+    # text of a file: by each of them that the table defines; false when one is not there.
+    function choose_listed_names!(old_units, new_units)
+        names === nothing && return false
+        listed(units) = reduce(union!, (_code_symbols!(Set{Symbol}(), unit.code) for unit in units
+                                        if unit.kind in (:export, :import)); init = Set{Symbol}())
+        changed = symdiff(listed(old_units), listed(new_units))
+        found = [get(defined_by_symbol, symbol, String[]) for symbol in changed]
+        any(isempty, found) && return false
+        foreach(choose_name!, reduce(vcat, found; init = String[]))
+        true
+    end
+    function choose_readers!(kind::Symbol; of = nothing)
+        for row in get(readers_of, kind, NameTableRow[])
+            of === nothing || "Base.visit" in row.uses ||
+                any(name -> endswith(name, "." * string(of)), row.uses) || continue
+            row_parts!(row)
+        end
+    end
     chosen_macros = Set{Symbol}()
     function choose_macro!(name::Symbol)
         name in chosen_macros && return
@@ -419,16 +496,25 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString)
             end
         end
     end
-    # A unit that came or went.
-    function choose_unit!(file, unit::CodeUnit)
-        unit.docstring === nothing || push!(kinds, :docstrings)
+    # A unit that came or went; `is_old` for a unit of the text of `base`.
+    function choose_unit!(file, unit::CodeUnit, is_old::Bool)
+        unit.docstring === nothing || (push!(kinds, :docstrings); choose_readers!(:docstrings))
         if unit.kind === :function
             push!(kinds, :method_tables)
-            unit.name === Symbol("") ? add_fallback!(file) : union!(parts, parts_of_name(unit.name))
+            unit.name === Symbol("") && return add_fallback!(file)
+            union!(parts, parts_of_name(unit.name))
+            choose_readers!(:method_tables; of = unit.name)
         elseif unit.kind === :macro
             choose_macro!(unit.name)
+        elseif unit.kind in (:export, :import)
+            # The names of the lines choose below, for the whole file.
+            unit.kind === :export && (push!(kinds, :module_names); choose_readers!(:module_names))
+        elseif unit.kind in (:type, :constant) && !is_old && names !== nothing
+            # A new name: no unit of `base` uses it.
+        elseif unit.kind in (:type, :constant, :statement) && is_old
+            choose_by_names!(file, unit) || add_fallback!(file)
         else
-            unit.kind in (:export, :module) && push!(kinds, :module_names)
+            unit.kind === :module && (push!(kinds, :module_names); choose_readers!(:module_names))
             add_fallback!(file)
         end
     end
@@ -452,13 +538,17 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString)
         isempty(difference.removed) && isempty(difference.added) && isempty(difference.changed) && continue
         startswith(file, "test/") && add_fallback!(file)        # the parts that the file defines
         lines = get(() -> get(map, joinpath(root, file), Dict{Int, Vector{String}}()), map, file)
-        foreach(unit -> choose_unit!(file, unit), difference.removed)
-        foreach(unit -> choose_unit!(file, unit), difference.added)
+        foreach(unit -> choose_unit!(file, unit, true), difference.removed)
+        foreach(unit -> choose_unit!(file, unit, false), difference.added)
+        if any(unit -> unit.kind in (:export, :import), vcat(difference.removed, difference.added))
+            choose_listed_names!(difference.removed, difference.added) || add_fallback!(file)
+        end
         for (old, new) in difference.changed
             is_documented = old.docstring != new.docstring
             is_documented && push!(kinds, :docstrings)
+            is_documented && names !== nothing && choose_readers!(:docstrings)
             if old.kind === :function
-                is_documented && union!(parts, parts_of_name(old.name))
+                is_documented && names === nothing && union!(parts, parts_of_name(old.name))
                 old.code == new.code && continue
                 for number in change.base
                     old.first <= number <= old.last || continue
@@ -467,7 +557,11 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString)
                 end
             elseif old.kind === :macro
                 choose_macro!(old.name)
-            elseif old.kind !== :module                          # the docstring of a module runs nothing
+            elseif old.kind === :module || (is_documented && old.code == new.code && names !== nothing)
+                # Only a docstring changed, or the docstring of a module: its readers chose.
+            elseif old.kind in (:type, :constant, :statement)
+                choose_by_names!(file, old) || add_fallback!(file)
+            else
                 add_fallback!(file)
             end
         end

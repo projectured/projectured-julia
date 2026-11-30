@@ -354,6 +354,31 @@ push of its branch, and runs first with a start by hand on that branch.
   repository, a changed type selects the part that constructs it, the part that runs a function
   that names it, and the part that reads a constant made from it. One more fixture part reads a
   value of the type through a table made at load, and the test states that the rule misses it.
+  - [x] The code (commit of this line). `test/kernel/runner/NameTable.jl` computes the table in a
+    worker (`compute_name_table`, worker command `names`), writes, reads and joins it. At the
+    end of a run with `--coverage`, the supervisor starts one more worker with no coverage,
+    which loads the packages of the run and writes `FOLDER/names.tsv`. The folder of a tested
+    commit holds the joined table, `names.tsv.gz`. `select_covered_parts` takes the table
+    with the keyword `names`.
+  - [x] The fixture test in `test_supervised_runs`: "a changed type chooses its users by the
+    table of names".
+  - [ ] The test of the code on this machine.
+  - Decisions of the work:
+    - The table keeps the names of the modules of the repository, and of the functions of
+      Julia that read the code itself (`NAME_TABLE_READERS`): the docstring functions of
+      `Base.Docs`, `methods`, `hasmethod`, `which`, `applicable`, `Base.visit`, and `names`.
+      A unit that uses one of them is a reader of that kind.
+    - With a table, a changed docstring chooses each part that executed a reader of
+      docstrings, in place of the rule of step 3. A method that came or went chooses the
+      readers of method tables that use a name of that function, or `Base.visit`. A changed
+      `export` line or module chooses the readers of `names`.
+    - A changed `export` or `import` line chooses by the names that differ between the old
+      and the new lines of the file, so one new name in a long list chooses only its users.
+      A name that the table does not define, such as a whole module in `using X`, goes by the
+      folders.
+    - A new type or constant chooses no part: no unit of the tested commit uses its name.
+      This is a guess too. It misses a new name that hides an imported one in its module.
+    - A module is no row of the table: its units are.
 - [ ] 5. **The check of the selection on GitHub (P14).** **Done when:** the folder of the tested
   commit of a push holds the check file, and a test push that changes a type gives a check with
   the selected parts and the list of misses.

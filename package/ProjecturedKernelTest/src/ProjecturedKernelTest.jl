@@ -61,6 +61,7 @@ include("../../../test/kernel/layering/CheckLayering.jl")
 # supervisor compiles no test package.
 include("../../../test/kernel/runner/GitText.jl")
 include("../../../test/kernel/runner/CodeUnit.jl")
+include("../../../test/kernel/runner/NameTable.jl")
 include("../../../test/kernel/runner/CoverageMap.jl")
 include("../../../test/kernel/runner/TestedCommit.jl")
 include("../../../test/kernel/runner/SuiteRunner.jl")

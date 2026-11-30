@@ -154,11 +154,13 @@ jobs:
           ${{ matrix.only && format('--only ''{0}''', matrix.only) || '' }}
           ${{ matrix.skip && format('--skip ''{0}''', matrix.skip) || '' }}
           ${{ matrix.package }} ${{ matrix.run }}
-      - name: Keep the map of the job
+      - name: Keep the map and the table of names of the job
         if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/job"
-          if [ -f "$RUNNER_TEMP/coverage/map.tsv" ]; then cp "$RUNNER_TEMP/coverage/map.tsv" "$RUNNER_TEMP/job/"; fi
+          for file in map.tsv names.tsv; do
+            if [ -f "$RUNNER_TEMP/coverage/$file" ]; then cp "$RUNNER_TEMP/coverage/$file" "$RUNNER_TEMP/job/"; fi
+          done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
