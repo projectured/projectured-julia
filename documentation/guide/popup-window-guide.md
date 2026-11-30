@@ -26,7 +26,8 @@ one-word tooltip is small and a long menu grows taller to fit its items.
 
 While a menu of the menu bar is open, moving the pointer onto another name of the
 bar opens that name's menu in its place. With no menu open, moving the pointer
-over the bar opens nothing.
+over the bar opens nothing. A click on the name of the open menu closes the menu,
+and the next click opens it again.
 
 ## Keys while it is open
 

@@ -114,12 +114,16 @@ function read_intent(p::WindowManagingProjection, recursion, change::Intent, iom
     # A press in a window that is not a popup closes every popup, and the press
     # goes on to that window: a press on another menu name closes the open menu
     # and opens its own. The selection that a closed popup gives back comes first,
-    # so a selection that the press makes wins.
+    # so a selection that the press makes wins. The screen keeps the opener of the
+    # closed popup until the click of the press, which opens nothing from it: a
+    # click on the name of the open menu closes the menu.
     given_back = Any[]
     if window_input isa WindowInput && window_input.event isa MouseDown
         win = _find_window(iomap.input, window_input.window_id)
-        (win !== nothing && win.auto_dismiss === true) ||
-            (given_back = something(_close_popup_windows!(iomap), Any[]))
+        if !(win !== nothing && win.auto_dismiss === true)
+            _write_dismissed_opener!(iomap.input, _find_popup_opener(iomap.input))
+            given_back = something(_close_popup_windows!(iomap), Any[])
+        end
     end
     # A bare Escape closes the open popups and goes no further. The keyboard of a
     # `:popup` stays in the window under it, and there an `EscapeQuittingProjection`
@@ -139,6 +143,8 @@ function read_intent(p::WindowManagingProjection, recursion, change::Intent, iom
     inner = popup_key === nothing ? read_intent(p.inner, recursion, change, iomap.inner_iomap) :
             Intent(change.gesture, popup_key)
     answer = _apply_window_ops(iomap, change, inner)
+    window_input isa WindowInput && window_input.event isa MouseClick &&
+        _write_dismissed_opener!(iomap.input, nothing)
     isempty(given_back) ||
         (answer = Intent(answer.gesture, _join_window_answers(given_back, Any[answer.operation])))
     answer = Intent(answer.gesture, _take_pointer_shape(answer.operation, iomap.input))
@@ -197,6 +203,7 @@ function _apply_window_ops(iomap, change, inner)
     given_back, rest, taken = Any[], Any[], Any[]
     for o in _unwrap_popup_openers(operations)
         if o isa Pair
+            _is_dismissed_by_press(iomap.input, change, first(o)) && continue
             opened = last(o)
             selection = _apply_open!(iomap, opened)
             selection === nothing || push!(taken, selection)
@@ -232,6 +239,26 @@ function _unwrap_popup_openers(operations)
     end
     unwrapped
 end
+
+# The opener of the last popup of `screen` that dismisses itself, or `nothing`.
+function _find_popup_opener(screen)
+    for window in Iterators.reverse(collect(screen.windows))
+        window isa WindowDocument && window.auto_dismiss === true && return window.opener
+    end
+    nothing
+end
+
+# `screen` keeps `opener` as the opener of the popup that the last press closed.
+function _write_dismissed_opener!(screen, opener)
+    screen isa ScreenDocument && screen.dismissed_opener !== opener &&
+        (screen.dismissed_opener = opener)
+    nothing
+end
+
+# Whether `change` is the click of the press that closed the popup of `opener`.
+_is_dismissed_by_press(screen, change, opener) =
+    opener !== nothing && screen isa ScreenDocument && screen.dismissed_opener === opener &&
+    change.gesture isa WindowInput && change.gesture.event isa MouseClick
 
 # The window `id` of `screen` keeps `opener`, the document of the part that opened
 # it, or `nothing` when its open named none.
