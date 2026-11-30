@@ -728,6 +728,9 @@ function _open_native_window!(backend::SdlBackend, w::WindowDocument; hidden::Bo
     renderer == C_NULL && (renderer = SDL_CreateRenderer(win, -1, 0))
     @assert renderer != C_NULL "SDL renderer creation failed: $(unsafe_string(SDL_GetError()))"
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
+    # After the renderer: an OpenGL renderer makes the X11 window again, and the
+    # new one has no background.
+    _set_x11_window_background!(win, w.bg)
 
     # Report which SDL render driver we actually got: a *software* driver
     # (e.g. llvmpipe under a VM/headless GL) makes the per-frame full-window
@@ -5385,6 +5388,68 @@ function _refuse_key_focus!(win::Ptr{SDL_Window})
     nothing
 end
 
+# Give the X11 window of `win` the background `bg`, so the X server fills it with
+# that colour where the window holds no frame yet. SDL makes an X11 window with no
+# background, and a window that the compositor shows before its first frame
+# arrives shows black: a menu flashed black for a moment when it opened. The show
+# of a window on X11 is asynchronous, so the frame that the backend painted while
+# the window was hidden can come after the map. A window of another subsystem is
+# left as it is.
+#
+# The pixel is made from the masks of the visual of the window, and a bit of the
+# depth that no mask holds is alpha, as in the 32-bit visual of a compositor.
+function _set_x11_window_background!(win::Ptr{SDL_Window}, bg::NTuple{4,UInt8})
+    Xorg_libX11_jll.is_available() || return nothing
+    found = _find_native_window_handle(win)
+    (found === nothing || found.subsystem != _SDL_SYSWM_X11 || found.handle == C_NULL) &&
+        return nothing
+    display = found.handle
+    window = _get_x11_window_id(win)
+    window == 0 && return nothing
+    # XWindowAttributes: five ints, the depth, and then the pointer to the visual.
+    attributes = zeros(UInt8, 256)
+    depth, visual = GC.@preserve attributes begin
+        ccall((:XGetWindowAttributes, Xorg_libX11_jll.libX11), Cint,
+              (Ptr{Cvoid}, Culong, Ptr{UInt8}), display, window, pointer(attributes)) == 0 &&
+            return nothing
+        (Int(unsafe_load(Ptr{Cint}(pointer(attributes, 21)))),
+         unsafe_load(Ptr{Ptr{Culong}}(pointer(attributes, 25))))
+    end
+    visual == C_NULL && return nothing
+    # Visual: a pointer, the id, the class with its padding, then the red, the
+    # green and the blue mask.
+    red, green, blue = unsafe_load(visual, 4), unsafe_load(visual, 5), unsafe_load(visual, 6)
+    alpha = depth >= 32 ? ~(red | green | blue) & Culong(0xffffffff) : Culong(0)
+    pixel = _scale_to_mask(bg[1], red) | _scale_to_mask(bg[2], green) |
+            _scale_to_mask(bg[3], blue) | _scale_to_mask(0xff, alpha)
+    ccall((:XSetWindowBackground, Xorg_libX11_jll.libX11), Cint,
+          (Ptr{Cvoid}, Culong, Culong), display, window, pixel)
+    ccall((:XFlush, Xorg_libX11_jll.libX11), Cint, (Ptr{Cvoid},), display)
+    nothing
+end
+
+# The X11 window id of `win`, the second member of the X11 part of
+# `SDL_SysWMinfo`, after the `Display`; 0 when SDL gives none.
+function _get_x11_window_id(win::Ptr{SDL_Window})
+    buffer = zeros(UInt8, _SDL_SYSWMINFO_SIZE)
+    version = Ref{SDL_version}()
+    SDL_GetVersion(version)
+    buffer[1], buffer[2], buffer[3] = version[].major, version[].minor, version[].patch
+    GC.@preserve buffer begin
+        @ccall(LibSDL2.libsdl2.SDL_GetWindowWMInfo(win::Ptr{SDL_Window},
+                                                   pointer(buffer)::Ptr{UInt8})::Cint) == 0 &&
+            return Culong(0)
+        unsafe_load(Ptr{Culong}(pointer(buffer, 17)))
+    end
+end
+
+# A channel of 8 bits scaled to the bits of `mask`, in place.
+function _scale_to_mask(value::UInt8, mask::Culong)
+    mask == 0 && return Culong(0)
+    bits = count_ones(mask)
+    (Culong(value) * ((Culong(1) << bits) - 1) ÷ 0xff) << trailing_zeros(mask)
+end
+
 # ════════════════════════════════════════════════════════════════════════
 # Device I/O
 # ════════════════════════════════════════════════════════════════════════
@@ -6415,6 +6480,7 @@ function _update_window_geometry!(res::SdlWindowResources, w::WindowDocument,
     end
     if w.bg != res.bg
         res.bg = w.bg
+        _set_x11_window_background!(res.win, w.bg)
     end
     # A style change mid-life would need flag-bit toggles that SDL only partly
     # supports, so this records the latest value without applying it.
