@@ -1,6 +1,8 @@
 # A printer wires each widget where it makes it
 
-**Status:** approved by the owner on 2026-11-28 ("yes"), in work. The owner asked for it on 2026-11-28
+**Status:** done. Landed on `main` 23a349a16 of projectured-julia and b8e3fdfaa of
+omnet-julia on 2026-11-30 (the owner: "yes, land both"), and pushed by the owner
+the same day. Approved by the owner on 2026-11-28 ("yes"). The owner asked for it on 2026-11-28
 ("Yes", to the question: pause the plan "a print that no paint reaches can go" and
 write a plan in which the printers that walk their output wire each widget where
 they make it, so that the walk goes away). The work goes in a new worktree
@@ -183,7 +185,7 @@ records here what it found.
    (D7). Update the selection guide (the rule, with `set_child_path_computations!`),
    `mouse-target.md`, `settingsmanaging.md` and the guides of the changed printers,
    and add the line of D8 to the release plan.
-9. **The check before the land.** Run all the parts in the worktree, as "Main is
+9. ~~**The check before the land.**~~ **Done** (see "Step 9, the land run"). Run all the parts in the worktree, as "Main is
    green" in `CLAUDE.md` says, and the fast parts of omnet-julia against the branch.
    Record the calls of each test package whose files the land changes, after the
    land. Then ask the owner to land, with the list of the markers. After the land,
@@ -386,6 +388,15 @@ the session read each diff.
   load, because the manifest of `environment/all` of the omnet worktree, which git
   does not track, did not hold `ProjecturedMermaid` of `main`; the manifest of the
   main checkout of omnet-julia replaced it.
+- The land (2026-11-30): the owner said "yes, land both". `main` of projectured-julia
+  went from 59c31c48a to 23a349a16, and `main` of omnet-julia from 22c3b2cc7 to
+  b8e3fdfaa, each by a fast-forward. The owner pushed both. Another session pushed
+  49b6e82e1 on top six minutes later, which stopped the CI run of 23a349a16; the CI
+  run of 49b6e82e1 holds this work.
+- The calls after the land, recorded against 59c31c48a in 15 min on 8 cores:
+  `ProjecturedKernelTest` 4,798 calls, `ProjecturedResearchTest` 4,247 and
+  `ProjecturedWorkflowTest` 2,752, in a commit of their own. omnet-julia records no
+  list for the change of one file of its result view.
 
 ## Risks
 
