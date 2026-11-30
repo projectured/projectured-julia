@@ -375,6 +375,15 @@ the session read each diff.
   in 351 s, and `test_file_workloads` 31 pass in 252 s, after its first worker went
   past its memory limit; its new worker peaks at 4.1 GB, and the record of `main`
   at 7.7 GB.
+- The fast parts of omnet-julia, on b8e3fdfaa over omnet `main` 22c3b2cc7, against
+  the branch: 265 parts, all done, 43,035 pass, 0 fail, 0 error, 267 broken, in 51
+  min. `OmnetIde/test_ide_window_workload` passes in 106 s. Each part has the
+  broken count of the record of omnet `main` but `test_task_group_pane`, 11 against
+  10, with one more pass: its loop counts one pass and one broken check each time it
+  sees the group run, and other records give 8 to 12. The first try stopped at the
+  load, because the manifest of `environment/all` of the omnet worktree, which git
+  does not track, did not hold `ProjecturedMermaid` of `main`; the manifest of the
+  main checkout of omnet-julia replaced it.
 
 ## Risks
 
