@@ -1,6 +1,8 @@
 # A change runs only the tests that it reaches
 
-Status: PROPOSED, waits for the approval of the owner.
+Status: APPROVED, in progress. The owner, 2026-12-01: "implement the plan in worktree". The work
+runs on the branch `tests-from-tested-commit`, in the worktree
+`../projectured-julia-tests-from-tested-commit`.
 
 ## 1. The purpose
 
