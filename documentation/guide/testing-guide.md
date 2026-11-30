@@ -176,6 +176,13 @@ examples: `test_printers(only = "json")` walks the examples whose name holds
 `json`, and `test_catalog(only = "json/")` the JSON atoms of the catalog. A new
 walk filters its list with `select_by_name(examples; only, skip)`.
 
+In the suite of the umbrella, a large walk has one part for each domain, such as
+`test_printers(json)` and `test_catalog(json)`, so a change in one domain chooses the
+part of its domain and not the whole walk. `make_example_walk_parts` makes the parts of a
+walk over `examples`, by the word before the first `_` of the name of an example, and
+`make_catalog_walk_parts` the parts of a walk over the catalog, by the domain of an atom.
+A new example or a new domain gets its part with no change of the suite.
+
 Each part has a level, `:fast` or `:slow`. A slow part has
 `TestPart(test_printers; level = :slow)` in its table. `test_platform(level = :fast)`
 leaves the slow parts out, `level = :slow` runs only them, and the default,
@@ -234,6 +241,22 @@ supervisor may use, divided by the `--threads` of a worker; under
 `--memory`. A part that needs the machine to itself, such as a test that
 measures time or one that needs every thread, has `is_alone = true` in its entry:
 it waits until no other part runs, and no part starts beside it.
+
+A part that reads the code itself, and not only through a call, says so with `reads`
+in its entry, so that the supervisor chooses it when a thing of that kind changes:
+
+- `reads = [:file_texts]`: the text of the files, such as a layering guard or the
+  naming guard. Each change of a file chooses it, also a change of a comment.
+- `reads = [:docstrings]`, `[:method_tables]` or `[:module_names]`: the docstrings,
+  the methods of a function, or the names that a module exports or makes public.
+  `test_export_collisions` reads `:module_names`.
+
+The code of the program reads docstrings and method tables too, for example the help
+and the settings. The table of names of a tested commit finds each function that calls
+a function of Julia that reads them, so a part that executes one needs no mark.
+
+`--list PATH` writes the parts that a run chooses into `PATH`, one `SUITE/NAME` on each
+line, and runs none.
 
 ### The memory of the workers
 
