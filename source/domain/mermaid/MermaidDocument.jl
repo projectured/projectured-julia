@@ -12,7 +12,26 @@
     MermaidDocument
 
 The abstract supertype of the documents of a Mermaid diagram: the four kinds of
-diagram and their statements.
+diagram and their statements. The diagrams are `MermaidSequenceDiagram`,
+`MermaidFlowchart`, `MermaidStateDiagram` and `MermaidPieChart`. Their main
+statements are `MermaidParticipant`, `MermaidMessage`, `MermaidNode`, `MermaidLink`,
+`MermaidState`, `MermaidTransition` and `MermaidPieSlice`.
+
+Use it to recognise the documents of a Mermaid diagram when you walk a document: a
+part is one of them when `part isa MermaidDocument`. A `.mmd` file holds one
+diagram, and a `mermaid` fence of a Markdown page holds one too. Write a new diagram
+as its text with `parse_natural_text`.
+
+# Example
+
+    diagrams_1 = search_documents(get_edited_document(find_pane("notes.md")), part -> part isa MermaidDocument)
+    nodes_1 = search_documents(get_edited_document(find_pane("flow.mmd")), part -> part isa MermaidNode)
+    flow_1 = parse_natural_text(:mermaid, "flowchart LR\\n  A --> B")
+
+See also `search_documents`, `find_pane`, `parse_natural_text`, `describe_document`
+and `MermaidNode`.
+
+For the assistant.
 """
 abstract type MermaidDocument <: Document end
 
