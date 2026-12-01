@@ -299,7 +299,8 @@ push of its branch, and runs first with a start by hand on that branch.
     parents of `HEAD` with no limit. The worker chooses the parts in `_select_listed_parts!`
     and prints the tested commit, green or red, its distance from `HEAD`, and the count of the
     parts that run and that do not run. The supervisor has `--all`.
-  - [x] The test of the code on this machine: the choice by a tested commit, a red tested commit, `--all`, and a repository with no clone, in `test_supervised_runs`.
+  - [x] The test of the code on this machine: the choice by a tested commit, a red tested
+    commit, `--all`, and a repository with no clone, in `test_supervised_runs`.
   - [x] The fetch of the clone in `julia-worktree run` (`fetch_tested_commits`, in
     `workspace/bin/julia-worktree`, which is in no repository, so the change is live for each
     session at once). For each mounted repository `OWNER/NAME`, it clones or fetches
