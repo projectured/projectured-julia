@@ -223,7 +223,9 @@ opens of a page, a file or an address. A caret move follows almost every key and
 click, and a history full of caret moves is one a person can not use. A hover or
 a held button is marked as view state by the reader that writes it, and is no
 edit at all. An open, such as the click on a link, shows a document in a tab or
-outside the editor, and changes none. A `ToggleCollapseOperation` is the flip of a fold that a reader made
+outside the editor, and changes none. The switch of a popup and the record of the
+opener of a popup are what they hold, such as the open of a menu below the name
+of a menu bar. A `ToggleCollapseOperation` is the flip of a fold that a reader made
 of a click on a chevron, so it is view state by its kind. A compound that carries
 a write is kept; a compound of nothing but these is dropped.
 
@@ -235,15 +237,17 @@ is_undo_step(gesture, operation) = !(operation === nothing || _is_no_edit(operat
 # An operation that edits no document: one that does nothing, a move of the
 # selection or of the part under the pointer, a fold, a write of view state, a
 # write into a field that the type of its document declares view state, a timer, a
-# selection or a part to show, an open of a page, a file or an address, and a
-# compound of nothing else. A compound that holds one real write is an edit.
+# selection or a part to show, an open of a page, a file or an address, a switch of
+# a popup or a record of its opener around one of these, and a compound of nothing
+# else. A compound that holds one real write is an edit.
 _is_no_edit(operation) =
     operation isa Union{DoNothingOperation, ReplacePathOperation,
                         SelectNextInsertionOperation, ToggleCollapseOperation,
                         ReplaceViewStateOperation, SetTimerOperation,
                         SelectDocumentOperation, RevealPartOperation,
                         OpenPageOperation, OpenFileOperation, OpenUrlOperation} ||
-    (operation isa ShowSelectionOperation && _is_no_edit(operation.operation)) ||
+    (operation isa Union{ShowSelectionOperation, SwitchPopupOperation, RecordPopupOpenerOperation} &&
+     _is_no_edit(get_wrapped_operation(operation))) ||
     _writes_view_state_field(operation) ||
     (operation isa CompoundOperation && !isempty(operation.operations) &&
      all(_is_no_edit, operation.operations))

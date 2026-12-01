@@ -62,6 +62,10 @@ window opens below the part, with the left edges aligned, so it does not cover
 the part, `popup_gap` below it. A menu with a placement of its own opens where
 that placement puts it. Each place is a placement (`compute_anchored_place`), so
 a menu with no room below goes above, and slides inside the area of the display.
+A menu whose open names the part that opens it (`RecordPopupOpenerOperation`), as
+a name of a menu bar does, opens a window with that part as its opener: the window
+manager sends a Left or a Right that the menu does not answer to that part, and a
+click on that part closes the menu.
 The window takes the extent of the menu, up to
 the `context_menu_maximum_size` of the widget theme. `theme` is a `WidgetTheme`,
 scaled or not, or `nothing` for the default theme; the projection holds the
@@ -152,7 +156,7 @@ function read_intent(p::ContextMenuWindowProjection, recursion, change::Intent,
     # An item that opens a menu of its own, such as Add… of a row, answers it lifted.
     menu === nothing && ((menu, rest) = _take_context_menu(rest))
     own = if menu !== nothing
-        _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, _with_menu_source(state, menu)))
+        _open_context_menu(p, recursion, iomap, menu)
     elseif event !== nothing && state.shown > 0 && !_is_menu_window_open(state)
         _forget_context_menu(state)
     end
@@ -182,8 +186,7 @@ function _read_routed_menu(p::ContextMenuWindowProjection, recursion, change::In
     answer isa Intent || return answer
     menu, rest = _take_context_menu(answer.operation)
     menu === nothing && return answer
-    menu = _with_menu_source(iomap.input, menu)
-    opened = _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, menu))
+    opened = _open_context_menu(p, recursion, iomap, menu)
     Intent(answer.gesture, _join_menu_operations(rest, opened),
            answer.description, answer.domain, answer.route)
 end
@@ -368,6 +371,13 @@ end
 
 # The menu in `answer`, and what is left of `answer` without it.
 _take_context_menu(answer::OpenContextMenuOperation) = (answer, nothing)
+# The open of a menu that names the part that opens it: the menu with that name
+# around it, so the window of the menu names that part too.
+function _take_context_menu(answer::RecordPopupOpenerOperation)
+    menu, left = _take_context_menu(get_wrapped_operation(answer))
+    menu === nothing && return (nothing, answer)
+    (rewrap_operation(answer, menu), left)
+end
 # A wrapper, such as a write of view state or the record of an undo step: the menu
 # inside it, and the wrapper around what is left.
 function _take_context_menu(answer::WrappingOperation)
@@ -385,6 +395,16 @@ function _take_context_menu(answer::CompoundOperation)
     menu, _join_menu_operations(rest...)
 end
 _take_context_menu(answer) = (nothing, answer)
+
+# Open the window of `menu`, with the source that its commands go along, and the
+# command of each item read. A menu that names the part that opens it
+# (`RecordPopupOpenerOperation`) opens a window that names that part as its opener.
+_open_context_menu(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
+                   menu::OpenContextMenuOperation) =
+    _open_menu_window(p, iomap, _read_menu_commands(p, recursion, iomap, _with_menu_source(iomap.input, menu)))
+_open_context_menu(p::ContextMenuWindowProjection, recursion, iomap::ContextMenuWindowIoMap,
+                   menu::RecordPopupOpenerOperation) =
+    rewrap_operation(menu, _open_context_menu(p, recursion, iomap, get_wrapped_operation(menu)))
 
 # Open the window of `menu`, and keep what it shows. Its placement puts it, and
 # while the placement answers no place, the window stands at the point of the

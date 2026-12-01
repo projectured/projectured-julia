@@ -50,6 +50,22 @@ _ww_help_rows(screen) =
     [row.description for row in only(window.content for window in screen.windows
                                      if window.content isa GestureMap).rows]
 
+# The label of the name of `bar` whose menu the one popup of `screen` shows, or
+# `nothing`. A menu of the bar opens in the context menu window, which shows the
+# items of the menu with their commands read, and names the name as its opener.
+function _ww_open_bar_menu(screen, bar)
+    popups = [window for window in screen.windows if window.style === :popup]
+    length(popups) == 1 || return nothing
+    popup = only(popups)
+    index = findfirst(element -> element === popup.opener, collect(bar.elements))
+    index === nothing && return nothing
+    name = bar.elements[index]
+    labels(menu) = Any[element isa WidgetMenuItem ? string(element.action.label) : nameof(typeof(element))
+                       for element in menu.elements]
+    (popup.content isa WidgetMenu && labels(popup.content) == labels(name.submenu)) || return nothing
+    string(name.action.label)
+end
+
 # The texts drawn in `node` and below it.
 function _ww_drawn_texts(node, texts = String[])
     node = _cm_force(node)
@@ -360,7 +376,6 @@ end
     id = screen.windows[1].id
     bar = only(document for document in search_documents(screen, node -> node isa WidgetMenu)
                if document.orientation === :horizontal)
-    menu_of(label) = only(item.submenu for item in bar.elements if string(item.action.label) == label)
     popups() = [window for window in screen.windows if window.style === :popup]
     place(label) = _cm_place_of(_cm_drawn_window(editor, screen, id), label)
     move!(label, time) = (point = place(label);
@@ -375,16 +390,16 @@ end
     popup_place() = (run_frame!(editor); window = _cm_output_window(editor, screen, :widget_popup);
                      (Int(window.x), Int(window.y)))
     _cm_click!(editor, backend, :left, file[1] + 2, file[2] + 2, 2.0; window = id)
-    @test only(popups()).content === menu_of("File")
+    @test _ww_open_bar_menu(screen, bar) == "File"
     move!("View", 3.0)
-    @test only(popups()).content === menu_of("View")
+    @test _ww_open_bar_menu(screen, bar) == "View"
     moved_to = popup_place()
     _ww_press!(editor, backend, WindowInput(id, KeyDown(:escape, ModifierKeys(); time = 3.2)))
     _cm_click!(editor, backend, :left, view[1] + 2, view[2] + 2, 3.4; window = id)
-    @test only(popups()).content === menu_of("View")
+    @test _ww_open_bar_menu(screen, bar) == "View"
     @test popup_place() == moved_to
     move!("File", 4.0)
-    @test only(popups()).content === menu_of("File")
+    @test _ww_open_bar_menu(screen, bar) == "File"
     # A move within the name of the open menu keeps the same window open.
     opened = only(popups())
     move!("File", 4.1)
@@ -406,20 +421,19 @@ end
     id = screen.windows[1].id
     bar = only(document for document in search_documents(screen, node -> node isa WidgetMenu)
                if document.orientation === :horizontal)
-    menu_of(label) = only(item.submenu for item in bar.elements if string(item.action.label) == label)
     popups() = [window for window in screen.windows if window.style === :popup]
     place(label) = _cm_place_of(_cm_drawn_window(editor, screen, id), label)
     click!(label, time) = (point = place(label);
                            _cm_click!(editor, backend, :left, point[1] + 2, point[2] + 2, time; window = id))
     click!("File", 1.0)
-    @test only(popups()).content === menu_of("File")
+    @test _ww_open_bar_menu(screen, bar) == "File"
     click!("File", 2.0)
     @test isempty(popups())
     click!("File", 3.0)
-    @test only(popups()).content === menu_of("File")
+    @test _ww_open_bar_menu(screen, bar) == "File"
     # A click on another name closes the open menu and opens its own.
     click!("View", 4.0)
-    @test only(popups()).content === menu_of("View")
+    @test _ww_open_bar_menu(screen, bar) == "View"
     click!("View", 5.0)
     @test isempty(popups())
 end
@@ -431,18 +445,21 @@ end
     id = screen.windows[1].id
     bar = only(document for document in search_documents(screen, node -> node isa WidgetMenu)
                if document.orientation === :horizontal)
-    help = only(item.submenu for item in bar.elements if string(item.action.label) == "Help")
     popups() = [window for window in screen.windows if window.style === :popup]
     press!(key, time) = _ww_press!(editor, backend, WindowInput(id, KeyDown(key, ModifierKeys(); time)))
     open_help!(time) = (point = _cm_place_of(_cm_drawn_window(editor, screen, id), "Help");
                         _cm_click!(editor, backend, :left, point[1] + 2, point[2] + 2, time; window = id))
-    # The items that the keys light: the enabled commands, in order.
-    lit = [index for (index, item) in enumerate(help.elements)
-           if item isa WidgetMenuItem && item.submenu === nothing && item.enabled !== false]
-    palette = findfirst(index -> string(help.elements[index].action.label) == "Command palette", lit)
     selection = _ww_selection(editor)
     open_help!(1.0)
-    @test only(popups()).content === help && help.highlighted == 0
+    @test _ww_open_bar_menu(screen, bar) == "Help"
+    help = only(popups()).content
+    @test help.highlighted == 0
+    # The items that the keys light: the enabled items, in order. An item whose
+    # command no part does now holds no operation and is greyed.
+    lit = [index for (index, item) in enumerate(help.elements)
+           if item isa WidgetMenuItem && item.submenu === nothing && item.enabled !== false &&
+              (item.command === nothing || item.operation !== nothing)]
+    palette = findfirst(index -> string(help.elements[index].action.label) == "Command palette", lit)
     # Down lights the first item, and the selection of the window stays.
     press!(:down, 2.0)
     @test help.highlighted == lit[1]
@@ -462,7 +479,7 @@ end
     @test isempty(popups())
     # The menu opens again with no item lit.
     open_help!(5.0)
-    @test only(popups()).content === help && help.highlighted == 0
+    @test _ww_open_bar_menu(screen, bar) == "Help" && only(popups()).content.highlighted == 0
 end
 
 @testset "shell: Left and Right move the open menu along the bar" begin
@@ -474,7 +491,6 @@ end
                if document.orientation === :horizontal)
     names = [string(item.action.label) for item in bar.elements
              if item isa WidgetMenuItem && item.submenu !== nothing]
-    menu_of(label) = only(item.submenu for item in bar.elements if string(item.action.label) == label)
     popups() = [window for window in screen.windows if window.style === :popup]
     press!(key, time) = _ww_press!(editor, backend, WindowInput(id, KeyDown(key, ModifierKeys(); time)))
     place(label) = _cm_place_of(_cm_drawn_window(editor, screen, id), label)
@@ -488,7 +504,7 @@ end
     # Right opens the menu of the next name, where a click on that name opens it,
     # and the selection of the window stays.
     press!(:right, 2.0)
-    @test only(popups()).content === menu_of(names[2])
+    @test _ww_open_bar_menu(screen, bar) == names[2]
     @test _ww_selection(editor) == selection
     by_key = popup_place()
     press!(:escape, 2.5)
@@ -497,17 +513,17 @@ end
     # Each Right moves one name on, and past the last name it comes round to the first.
     for (step, name) in enumerate(vcat(names[3:end], names[1]))
         press!(:right, 3.0 + step / 10)
-        @test only(popups()).content === menu_of(name)
+        @test _ww_open_bar_menu(screen, bar) == name
     end
     # Left from the first name opens the menu of the last.
     press!(:left, 4.0)
-    @test only(popups()).content === menu_of(names[end])
+    @test _ww_open_bar_menu(screen, bar) == names[end]
     # A menu that the pointer opened moves on from its own name.
     point = place(names[2])
     _ww_press!(editor, backend, WindowInput(id, MouseMove(point[1] + 2, point[2] + 2; time = 5.0)))
-    @test only(popups()).content === menu_of(names[2])
+    @test _ww_open_bar_menu(screen, bar) == names[2]
     press!(:right, 5.1)
-    @test only(popups()).content === menu_of(names[3])
+    @test _ww_open_bar_menu(screen, bar) == names[3]
     # The command palette names no opener, so an arrow stays in it.
     press!(:escape, 6.0)
     _ww_press!(editor, backend, WindowInput(id, _ww_ctrl(:p; shift = true)))

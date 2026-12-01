@@ -212,6 +212,10 @@ function _apply_window_ops(iomap, change, inner)
             selection = _apply_open!(iomap, o)
             selection === nothing || push!(taken, selection)
             _write_window_opener!(iomap.input, o.id, nothing)
+        elseif o isa RecordPopupOpenerOperation
+            # The open of a window that a wrapper above makes, such as the context
+            # menu window, goes up with its opener.
+            _is_dismissed_by_press(iomap.input, change, o.opener) || push!(rest, o)
         elseif o isa CloseWindowOperation
             selection = _apply_close!(iomap, o)
             selection === nothing || push!(given_back, selection)
@@ -223,11 +227,14 @@ function _apply_window_ops(iomap, change, inner)
 end
 
 # `operations` with each `RecordPopupOpenerOperation` among them, or among the
-# members of a compound that one holds, as the pair of its opener and its open.
+# members of a compound that one holds, as the pair of its opener and its open. A
+# record that holds no window open stays as it is: a wrapper above opens its
+# window, as the context menu window opens the window of a menu of commands.
 function _unwrap_popup_openers(operations)
     unwrapped = Any[]
     for operation in operations
-        if operation isa RecordPopupOpenerOperation
+        if operation isa RecordPopupOpenerOperation &&
+           _find_window_open(get_wrapped_operation(operation)) !== nothing
             inner = get_wrapped_operation(operation)
             members = inner isa CompoundOperation ? inner.operations : Any[inner]
             for member in members
@@ -315,9 +322,10 @@ function _find_key_popup(screen, id::Symbol)
 end
 
 # `operation` with each `SwitchPopupOperation` in it decided against `screen`: the
-# open that it holds where the screen shows one of its replaced documents in the
-# window of that id, and nothing where it does not. A switch can sit inside the
-# compound of a move, with the parts that the pointer enters and leaves.
+# open that it holds where the last popup of the screen that dismisses itself was
+# opened by one of its replaced documents, and nothing where it was not. A switch
+# can sit inside the compound of a move, with the parts that the pointer enters and
+# leaves.
 _decide_popup_switches(screen, operation) = operation
 _decide_popup_switches(screen, operation::SwitchPopupOperation) =
     _is_popup_switch_allowed(screen, operation) ? get_wrapped_operation(operation) : nothing
@@ -332,12 +340,9 @@ function _decide_popup_switches(screen, operation::CompoundOperation)
 end
 
 function _is_popup_switch_allowed(screen, operation::SwitchPopupOperation)
-    opened = _find_window_open(get_wrapped_operation(operation))
-    opened === nothing && return false
-    window = _find_window(screen, opened.id)
-    window === nothing && return false
-    content = window.content
-    any(replaced -> replaced === content, operation.replaced)
+    screen isa ScreenDocument || return false
+    opener = _find_popup_opener(screen)
+    opener !== nothing && any(replaced -> replaced === opener, operation.replaced)
 end
 
 # The `OpenWindowOperation` that `operation` is or holds among its members, or

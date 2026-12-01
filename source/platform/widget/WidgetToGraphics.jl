@@ -4315,7 +4315,7 @@ function _read_menu_bar_move(iomap::WidgetChildrenIoMap, evt::MouseMove)
         item_iomap isa WidgetMenuItemToGraphicsCanvasIoMap || return nothing
         item = get_iomap_input(item_iomap)
         (item.visible !== false && item.submenu !== nothing && _menu_item_enabled(item)) || return nothing
-        others = Any[element.submenu for element in bar.elements
+        others = Any[element for element in bar.elements
                      if element isa WidgetMenuItem && element !== item && element.submenu !== nothing]
         isempty(others) && return nothing
         (x, y) = point

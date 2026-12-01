@@ -56,6 +56,10 @@ The design came from questions, one at a time, on the example of §3.
     command with a method per part"). The nearest part on the path answers.
 14. The split: plan 1 is this plan. Plan 2 takes the keys that 48 readers give a meaning in code,
     one slice at a time. A later plan takes the key settings of a person ("write plan 1").
+15. On 2026-12-01, after main took the three commits of TÖRÖK Attila for the menus of the bar
+    (§7, Step 7): "keep the intended behavior from Attila's commits and rework what is needed". The
+    menus of the bar stay in the context menu window (11), and the keys, the arrows, the move of
+    the pointer and the click on the open name work there as on main.
 
 ## 3. Today
 
@@ -607,9 +611,34 @@ worktree.
   this branch opens a menu of the bar in the context menu window. The window manager applies
   those features to an open that comes up through it, and the context menu window opens its
   window above it, so its window keeps no opener, and none of the three works for a menu of the
-  bar of this branch. The rebase is aborted; the branch stays on 49b6e82e1 with its two records.
-  Open, for the owner: keep the menus of the bar in the context menu window and give its window
-  the name as its opener, so that the three features work there (recommended: the commands of the
-  items stay routed along the selection, and an item that no part does stays grey), or open the
-  menus of the bar as the popup of main again, where a click runs the command of an item along
-  the selection and no item is grey.
+  bar of this branch. The rebase was aborted, and the owner chose (decision 15): keep the
+  behavior of the three commits, with the menus of the bar in the context menu window.
+- **The menus of the bar keep their name as the opener in the context menu window.** The branch
+  is rebased over main 381a70a48:
+  - `_open_submenu_popup` keeps the signature of main, and the open of both kinds of menu, the
+    popup and the menu of commands, names the item as its opener (`RecordPopupOpenerOperation`).
+  - The window manager applies a record of an opener that holds a window open, as before. A record
+    that holds no window open, such as the open of a context menu, goes up as it is, so the
+    context menu window opens the window inside it, and the evaluation of the record writes the
+    opener of the window. The click of the press that closed the popup of the same opener drops
+    the record, so a click on the open name closes the menu.
+  - `SwitchPopupOperation` is decided by the opener: `replaced` holds the other names of the bar,
+    and the switch applies while the last popup that dismisses itself was opened by one of them.
+    The rule of main compared the content of the window with the menus of the other names. That
+    can not work here, because the context menu window shows a copy of the menu with the commands
+    read. The window manager decides before the context menu window reads the commands, so a move
+    along the bar with no menu open reads no command.
+  - Up, Down, Home, End and Enter reach the menu through the key reader of the context menu
+    window; Left and Right, which the menu does not answer, go on to the window manager, which
+    sends them to the opener.
+  - The four tests of the bar in `test_window_wrappers` check the name whose menu is open
+    (`_ww_open_bar_menu`): the opener of the popup, and the labels of the items that it shows. The
+    test of the keys reads the lit item in the menu that the window shows, and counts an item with
+    a command and no operation as grey.
+  - Found fact: the undo rule (`_is_no_edit`) did not know `SwitchPopupOperation` and
+    `RecordPopupOpenerOperation`, the two wrappers of the three commits. So a move along a bar was a
+    step of the history (`test_history_sweep`, the examples `widget` and `widget_shell`), and the
+    buffer of the window wrapped the open of the menu of an option of the agent in
+    `RecordUndoOperation`, where the window manager did not find it (`test_application`). The code
+    of main is the same, so main has the two faults too; no run of main checked it. The rule now
+    takes each of the two wrappers as what it holds, as it takes `ShowSelectionOperation`.
