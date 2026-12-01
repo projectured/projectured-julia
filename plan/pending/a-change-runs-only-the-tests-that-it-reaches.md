@@ -313,7 +313,10 @@ push of its branch, and runs first with a start by hand on that branch.
     `workspace/bin/julia-worktree`, which is in no repository, so the change is live for each
     session at once). For each mounted repository `OWNER/NAME`, it clones or fetches
     `OWNER/NAME-tested-commits` with depth 1 into `~/.cache/projectured-tested-commits/NAME`,
-    at most one time in 10 minutes, under a lock. A fetch that fails stops no run. Measured on
+    at most one time in 10 minutes, under a lock. It uses the `core.sshCommand` of the
+    repository: the default key of this machine belongs to `projectured`, which can not read
+    the private repositories of `omnetpp`, and the checkout of omnet-julia names the key of
+    `levy` there. A fetch that fails stops no run. Measured on
     2026-12-01 with no repository of tested commits yet: the first run took 3.0 s for the two
     clones that failed, and a run within the 10 minutes 0.15 s. The runner of `main` does not
     read this folder.
@@ -512,6 +515,12 @@ holds, and each fix has a test where a test can show it:
 
 - Make the two repositories of tested commits (P4), with a deploy key that `TestedCommit.yml` of
   each repository can push with.
+  - 2026-12-01: `omnetpp/omnetpp-julia-tested-commits` is made, with its deploy key with write
+    access and the secret in `omnetpp/omnetpp-julia`, and it clones on this machine. The
+    other one was made as `levy/projectured-julia-tested-commits`, with no deploy key, but
+    the workflow and `julia-worktree` look for `projectured/projectured-julia-tested-commits`.
+    The secret of `projectured/projectured-julia` exists, so the join job fails at the
+    clone until that repository exists with the matching deploy key.
 - Add the 4-core larger Linux runner to the organization `omnetpp`, and set a limit for the cost
   (O6). Only an owner of the organization can do this, and the account that this machine uses is
   a member. The usage of this month and the limit of today are also visible only to an owner.
