@@ -258,8 +258,10 @@ jobs:
           --date "$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)"
           --jobs "$RUNNER_TEMP/jobs.tsv" --into "$CLONE"
           $(find "$RUNNER_TEMP/jobs" -mindepth 1 -maxdepth 1 -type d)
+      # Only a commit of main is a tested commit: a run on another branch keeps its folder
+      # as an artifact.
       - name: Push the tested commit
-        if: env.HAS_KEY == 'yes'
+        if: env.HAS_KEY == 'yes' && github.ref == 'refs/heads/main'
         working-directory: ${{ env.CLONE }}
         run: |
           git add -A
