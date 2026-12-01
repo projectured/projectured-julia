@@ -190,6 +190,38 @@ end
     quit_backend!(full)
 end
 
+@testset "a window of a new size copies only rectangles inside it" begin
+    # A menu of the bar shows the menu of the next name in the same window, which
+    # takes the size of that menu. A partial copy copies the rectangles of the last
+    # frames again, so a rectangle of the old size would copy the new picture onto
+    # the old size and stretch it.
+    SDL = ProjecturedSDL.SdlModule
+    backend = SdlBackend(partial_render = true, debug_dirty = false)
+    initialize_backend!(backend)
+    make_canvas(width, height) =
+        GraphicsCanvas(CellVector(Any[GraphicsRect(0, 0, width, height)]); w = width, h = height)
+    popup = WindowDocument(; id = :resized_copy_test, title = "resized_copy_test", x = 100, y = 100,
+                             width = 210, height = 164, maximum_size = (640, 800), style = :popup,
+                             content = make_canvas(210, 164))
+    screen = ScreenDocument([popup])
+    write_to_devices!(backend, Device[Display()], screen)   # opens, paints, shows
+    write_to_devices!(backend, Device[Display()], screen)   # the paint after the show
+    resource = backend.windows[:resized_copy_test]
+    @test first(resource.damage_history) == [(0, 0, 210, 164)]
+    popup.content = make_canvas(149, 145)
+    write_to_devices!(backend, Device[Display()], screen)
+    @test (resource.width, resource.height) == (149, 145)
+    # The history holds the frames of the new target only.
+    @test resource.damage_history == [[(0, 0, 149, 145)]]
+    # A rectangle past the window, as one of an older frame, is copied cut to it.
+    pushfirst!(resource.damage_history, [(0, 0, 210, 164)])
+    @test SDL._compute_window_damage(resource, NTuple{4,Int}[(140, 10, 151, 20)], NTuple{4,Int}[], 2) ==
+          [(0, 0, 149, 145)]
+    @test SDL._compute_window_damage(resource, NTuple{4,Int}[(140, 10, 151, 20)], NTuple{4,Int}[], 1) ==
+          [(140, 10, 149, 20)]
+    quit_backend!(backend)
+end
+
 @testset "the render settings switch the repaint of a backend that runs" begin
     # A backend that starts with the full repaint gets the partial repaint from
     # its settings, and then repaints as a backend that starts with it: a frame

@@ -2312,6 +2312,9 @@ function _ensure_ss_target!(res::SdlWindowResources)
         # dirty-unit bounds — repaint the whole window next frame.
         res.first_paint = true
         _forget_painted_geometry!(res)
+        # The frames before it painted a target of another size, so their
+        # rectangles say nothing of the buffers of the window at this size.
+        empty!(res.damage_history)
     end
     true
 end
@@ -4545,6 +4548,24 @@ function _walk_window_change!(res::SdlWindowResources, canvas::GraphicsCanvas)
     change
 end
 
+# The rectangles that a partial copy copies from the target of `res` to a back
+# buffer that the window showed `age` frames ago: the rectangles that this frame
+# painted (`rects`) and moved (`copied`), and those of the `age - 1` frames before
+# it. Each is cut to the window. SDL cuts the source of a copy to the target and
+# keeps its destination, so a rectangle past the edge of the window would stretch
+# the part of the target that it holds over the whole destination.
+function _compute_window_damage(res::SdlWindowResources, rects, copied, age::Int)
+    damage = _DirtyRegion()
+    window = (0, 0, res.width, res.height)
+    add!(rect) = _add_dirty_rect!(damage, _intersect_boxes(rect, window))
+    foreach(add!, rects)
+    foreach(add!, copied)
+    for i in 1:(age - 1), rect in res.damage_history[i]
+        add!(rect)
+    end
+    damage.rects
+end
+
 # Repaint `canvas` into the window, restricting the work to the invalidated
 # region when partial rendering is enabled, and answer whether the frame differs
 # from the one before, which the backend reports as a `DisplayUpdate`.
@@ -4625,13 +4646,7 @@ function _render_window!(backend::SdlBackend, res::SdlWindowResources,
         # trail. The current frame's dirty region is still shown by its outline.
         SDL_RenderCopy(renderer, res.target, C_NULL, C_NULL)
     else
-        damage = _DirtyRegion()
-        foreach(r -> _add_dirty_rect!(damage, r), rects)
-        foreach(r -> _add_dirty_rect!(damage, r), copied)
-        for i in 1:(age - 1), r in res.damage_history[i]
-            _add_dirty_rect!(damage, r)
-        end
-        for r in damage.rects
+        for r in _compute_window_damage(res, rects, copied, age)
             src = Ref(SDL_Rect(round(Int32, r[1] * rss), round(Int32, r[2] * rss),
                                round(Int32, (r[3] - r[1]) * rss), round(Int32, (r[4] - r[2]) * rss)))
             dst = Ref(SDL_Rect(round(Int32, r[1] * scale), round(Int32, r[2] * scale),
