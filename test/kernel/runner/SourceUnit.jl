@@ -4,12 +4,12 @@
 # The runner chooses the parts of a change. A comment, a blank line and code
 # that only moved change the text of a file but not its code, so they reach no
 # part that runs the code. This file parses the two texts of a changed file into
-# their code units, the expressions at the top of the file and of each module
+# their source units, the expressions at the top of the file and of each module
 # in it, and compares the units by their parsed form with no line numbers.
 # ============================================================================
 
 """
-    CodeUnit
+    SourceUnit
 
 One expression at the top of a Julia file, or at the top of a module in it:
 
@@ -25,7 +25,7 @@ One expression at the top of a Julia file, or at the top of a module in it:
 - `code`: its parsed form with no docstring and no line numbers;
 - `docstring`: the parsed form of its docstring, or `nothing`.
 """
-struct CodeUnit
+struct SourceUnit
     kind::Symbol
     key::String
     name::Symbol
@@ -146,27 +146,27 @@ function _has_syntax_error(expression)
 end
 
 """
-    read_code_units(text) -> Union{Vector{CodeUnit}, Nothing}
+    read_source_units(text) -> Union{Vector{SourceUnit}, Nothing}
 
-The code units of the Julia text `text`, in the order of the text; `nothing` when the
+The source units of the Julia text `text`, in the order of the text; `nothing` when the
 text does not parse. The units of a module follow the unit of the module, with the name
 of the module in their keys.
 """
-function read_code_units(text::AbstractString)
+function read_source_units(text::AbstractString)
     tree = try
         Meta.parseall(text)
     catch
         return nothing
     end
     _has_syntax_error(tree) && return nothing
-    units = CodeUnit[]
+    units = SourceUnit[]
     seen = Dict{String, Int}()
     last_line = count(==('\n'), text) + 1
     function add!(kind, key, name, scope, first, last, code, docstring)
         key = string(kind, " ", scope, key)
         occurrence = seen[key] = get(seen, key, 0) + 1
         occurrence > 1 && (key = string(key, " #", occurrence))  # the same key again, by its order
-        push!(units, CodeUnit(kind, key, name, scope, first, last, code, docstring))
+        push!(units, SourceUnit(kind, key, name, scope, first, last, code, docstring))
     end
     function walk(block, stop, prefix)
         arguments = block.args
@@ -203,20 +203,20 @@ function read_code_units(text::AbstractString)
 end
 
 """
-    compare_code_units(old, new) -> NamedTuple
+    compare_source_units(old, new) -> NamedTuple
 
-The difference of two lists of code units ([`read_code_units`](@ref)) of one file:
+The difference of two lists of source units ([`read_source_units`](@ref)) of one file:
 `removed`, the units of `old` whose key `new` has not; `added`, the units of `new` whose
 key `old` has not; and `changed`, the pairs `(old, new)` with the same key whose code or
 docstring differs. A unit that only moved, or whose comments or blank lines changed, is in
 none of them.
 """
-function compare_code_units(old::Vector{CodeUnit}, new::Vector{CodeUnit})
+function compare_source_units(old::Vector{SourceUnit}, new::Vector{SourceUnit})
     by_key = Dict(unit.key => unit for unit in new)
     old_keys = Set(unit.key for unit in old)
     removed = [unit for unit in old if !haskey(by_key, unit.key)]
     added = [unit for unit in new if !(unit.key in old_keys)]
-    changed = Tuple{CodeUnit, CodeUnit}[]
+    changed = Tuple{SourceUnit, SourceUnit}[]
     for unit in old
         other = get(by_key, unit.key, nothing)
         other === nothing && continue

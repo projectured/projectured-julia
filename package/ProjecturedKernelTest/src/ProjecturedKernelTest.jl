@@ -60,7 +60,7 @@ include("../../../test/kernel/layering/CheckLayering.jl")
 # the script and the test of the supervisor include it at run time, so a change of the
 # supervisor compiles no test package.
 include("../../../test/kernel/runner/GitText.jl")
-include("../../../test/kernel/runner/CodeUnit.jl")
+include("../../../test/kernel/runner/SourceUnit.jl")
 include("../../../test/kernel/runner/NameTable.jl")
 include("../../../test/kernel/runner/CoverageMap.jl")
 include("../../../test/kernel/runner/TestedCommit.jl")

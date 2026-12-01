@@ -300,7 +300,7 @@ end
 The parts of the changes since `base` in the repository at `root`, by the coverage `map`
 of `base` ([`read_coverage_map`](@ref)) and its table of names `names`
 ([`read_name_table`](@ref)), when there is one. Each changed Julia file is compared by its
-parsed code ([`compare_code_units`](@ref)), so a comment, a blank line and code that only
+parsed code ([`compare_source_units`](@ref)), so a comment, a blank line and code that only
 moved choose no part:
 
 - a changed body of a function: each part that executed a changed line of it;
@@ -336,10 +336,10 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString;
     kinds = Set{Symbol}()
     is_all = false
     by_name = Dict{Symbol, Set{String}}()           # the parts of each function name
-    definitions = Dict{String, Vector{CodeUnit}}()               # the functions of each file at `base`
+    definitions = Dict{String, Vector{SourceUnit}}()               # the functions of each file at `base`
     function base_definitions(file)
         get!(definitions, file) do
-            units = something(read_code_units(_git_text(root, `show $base:$file`)), CodeUnit[])
+            units = something(read_source_units(_git_text(root, `show $base:$file`)), SourceUnit[])
             filter(unit -> unit.kind === :function, units)
         end
     end
@@ -394,7 +394,7 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString;
     end
     # A unit outside a function that changed or went: by the names that its row defines;
     # false when the table has no such row.
-    function choose_by_names!(file, unit::CodeUnit)
+    function choose_by_names!(file, unit::SourceUnit)
         names === nothing && return false
         row = findfirst(row -> row.first == unit.first && row.kind === unit.kind,
                         get(rows_of_file, file, NameTableRow[]))
@@ -432,7 +432,7 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString;
         for line in split(_git_text(root, `grep -l -F $(string(call)) $base -- '*.jl'`), '\n')
             isempty(line) && continue
             file = String(last(split(line, ':'; limit = 2)))      # `BASE:FILE`
-            units = read_code_units(_git_text(root, `show $base:$file`))
+            units = read_source_units(_git_text(root, `show $base:$file`))
             units === nothing && (add_fallback!(file); continue)
             for unit in units
                 _calls_macro(unit.code, call) || continue
@@ -442,7 +442,7 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString;
         end
     end
     # A unit that came or went; `is_old` for a unit of the text of `base`.
-    function choose_unit!(file, unit::CodeUnit, is_old::Bool)
+    function choose_unit!(file, unit::SourceUnit, is_old::Bool)
         unit.docstring === nothing || (push!(kinds, :docstrings); choose_readers!(:docstrings))
         if unit.kind === :function
             push!(kinds, :method_tables)
@@ -473,13 +473,13 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString;
             continue
         end
         path = joinpath(root, file)
-        old_units = read_code_units(change.is_new ? "" : _git_text(root, `show $base:$file`))
-        new_units = read_code_units(isfile(path) ? read(path, String) : "")
+        old_units = read_source_units(change.is_new ? "" : _git_text(root, `show $base:$file`))
+        new_units = read_source_units(isfile(path) ? read(path, String) : "")
         if old_units === nothing || new_units === nothing
             add_fallback!(file)                                  # a text that does not parse
             continue
         end
-        difference = compare_code_units(old_units, new_units)
+        difference = compare_source_units(old_units, new_units)
         isempty(difference.removed) && isempty(difference.added) && isempty(difference.changed) && continue
         startswith(file, "test/") && add_fallback!(file)        # the parts that the file defines
         lines = get(() -> get(map, joinpath(root, file), Dict{Int, Vector{String}}()), map, file)

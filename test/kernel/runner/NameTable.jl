@@ -1,7 +1,7 @@
 # ============================================================================
 # The table of names of a commit.
 #
-# For each code unit of the repository (`CodeUnit.jl`): its file, its lines,
+# For each source unit of the repository (`SourceUnit.jl`): its file, its lines,
 # its kind, the names that it defines and the names that it uses. A name is the
 # module that owns the binding and the name in it, such as
 # `ProjecturedKernel.CellModule.Cell`. A worker writes the table for the code
@@ -14,8 +14,8 @@
 """
     NameTableRow
 
-One code unit in the table of names: `file`, its path in the repository; `first` and
-`last`, its lines; `kind`, the kind of the unit ([`CodeUnit`](@ref)); `defines`, the names
+One source unit in the table of names: `file`, its path in the repository; `first` and
+`last`, its lines; `kind`, the kind of the unit ([`SourceUnit`](@ref)); `defines`, the names
 that it defines; and `uses`, the names that it uses, of the repository and of
 [`NAME_TABLE_READERS`](@ref).
 """
@@ -137,7 +137,7 @@ end
     compute_name_table(root) -> Vector{NameTableRow}
 
 The table of names of the code that this session loaded from the repository at `root`:
-one row for each code unit, but a module, of each file under `root` that defines a
+one row for each source unit, but a module, of each file under `root` that defines a
 method. A method
 gives its unit the names of its lowered code and of its signature, and the name of its
 function; each other unit of such a file gives the names of its parsed code, in the module
@@ -146,7 +146,7 @@ the repository stays only when it is one of [`NAME_TABLE_READERS`](@ref).
 """
 function compute_name_table(root::AbstractString)
     prefix = rstrip(root, '/') * "/"
-    units = Dict{String, Vector{CodeUnit}}()
+    units = Dict{String, Vector{SourceUnit}}()
     module_of = Dict{Tuple{String, Int}, Module}()                 # of a unit, by its methods
     scope_module_of = Dict{Tuple{String, String}, Module}()        # of a scope of a file, by its methods
     defines = Dict{Tuple{String, Int}, Set{String}}()
@@ -157,7 +157,7 @@ function compute_name_table(root::AbstractString)
         startswith(file, prefix) && isfile(file) || return
         relative = file[length(prefix) + 1:end]
         found = get!(units, relative) do
-            something(read_code_units(read(file, String)), CodeUnit[])
+            something(read_source_units(read(file, String)), SourceUnit[])
         end
         # The innermost unit of the line: a module holds the units inside it, which follow it.
         k = findlast(unit -> unit.kind !== :module && unit.first <= method.line <= unit.last, found)

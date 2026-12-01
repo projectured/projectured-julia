@@ -328,9 +328,9 @@ push of its branch, and runs first with a start by hand on that branch.
   commit that changes only comments selects no part; a changed test helper selects the parts that
   executed its changed lines; a changed `Project.toml` selects the tests of its package; and the
   tests of the runner hold each case on a fixture repository.
-  - [x] The code (commit of this line). `test/kernel/runner/CodeUnit.jl` parses the two texts
-    of a changed file into code units and compares them (`read_code_units`,
-    `compare_code_units`). `select_covered_parts` gives the parts, the files for the folders,
+  - [x] The code (commit of this line). `test/kernel/runner/SourceUnit.jl` parses the two texts
+    of a changed file into source units and compares them (`read_source_units`,
+    `compare_source_units`). `select_covered_parts` gives the parts, the files for the folders,
     the kinds of the change, the other files, and whether all parts run. `TestPart` has the
     keyword `reads`. `other_file_rule` is the table of P11.
   - [x] The marks: the 38 layering guards, `test_tree`, `test_naming`, `test_arguments`,
@@ -339,6 +339,10 @@ push of its branch, and runs first with a start by hand on that branch.
     `test_export_collisions` reads `:module_names`.
   - [x] The test of the code on this machine (`test_changed_parts`, `test_supervised_runs`).
   - Decisions of the work:
+    - The type of a parsed expression is `SourceUnit`, not `CodeUnit`. The kernel exports
+      `CodeUnit`, a unit of code that the editor runs, and `ProjecturedKernelTest` uses its
+      module, so a type of the same name hid it from `test_background_work`. The run of all
+      parts on the branch found this.
     - The code of the program reads docstrings too, not only the tests: the help, the
       settings, the appearance, the roster and the tool marks of the assistant. In the map of
       2026-11-21, 240 of 782 parts execute a file that reads docstrings. So a changed
@@ -461,13 +465,13 @@ holds, and each fix has a test where a test can show it:
 - [x] An insertion before line 1 made a file new. Now a file is new when its old side in the
   diff is `/dev/null`.
 - [x] A constant or a statement with no method took the module of the first method of its
-  file. Now each code unit knows its scope, the modules around it in the file, and takes the
+  file. Now each source unit knows its scope, the modules around it in the file, and takes the
   module of the methods of the same scope. A unit with no such module gives no names, so a
   change of it goes by the folders.
 - [x] The workers of the fixtures of `test_supervised_runs` wrote their parts into the coverage
   of the job that runs it. Now the part clears `PROJECTURED_TEST_COVERAGE` for them.
 - [x] `function f end` got no name. Now it chooses the parts of `f`. The old parser of the
-  definitions in `CoverageMap.jl` is gone; `parts_of_name` reads the code units.
+  definitions in `CoverageMap.jl` is gone; `parts_of_name` reads the source units.
 - [x] The dates of the tested commits sorted as texts with offsets. Now the date is in UTC.
 - [x] A run with `--coverage` outside git wrote a table of every loaded file. Now it writes
   none.
