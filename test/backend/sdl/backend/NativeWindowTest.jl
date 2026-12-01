@@ -222,6 +222,52 @@ end
     quit_backend!(backend)
 end
 
+@testset "a window reads a resize only for a size that it does not have" begin
+    # SDL reports a resize for each size that the window system gives a window:
+    # also for the size that the backend asked for, and for an older size that a
+    # later one replaced before the event is read. Only a size that the window has
+    # now and that the backend did not give it reaches the editor.
+    SDL = ProjecturedSDL.SdlModule
+    backend = SdlBackend(partial_render = true, debug_dirty = false)
+    initialize_backend!(backend)
+    canvas = GraphicsCanvas(CellVector(Any[GraphicsRect(10, 10, 60, 20)]), layout_none)
+    window = WindowDocument(; id = :resize_news_test, title = "resize_news_test", x = 100, y = 100,
+                              width = 200, height = 100, style = :tooltip, content = canvas)
+    screen = ScreenDocument([window])
+    write_to_devices!(backend, Device[Display()], screen)
+    resource = backend.windows[:resize_news_test]
+    function take_resizes!()
+        resizes = WindowResize[]
+        for _ in 1:100
+            input = take_from_devices!(backend, Device[Display()])
+            input === nothing && break
+            input isa Tuple && (input = input[1])
+            input isa WindowInput && input.event isa WindowResize && push!(resizes, input.event)
+        end
+        resizes
+    end
+    take_resizes!()
+    unit_ratio = SDL._get_window_unit_ratio(resource, resource.ratio)
+    to_native(width, height) = (SDL._to_device(width, unit_ratio), SDL._to_device(height, unit_ratio))
+    push_resize!(width, height) =
+        _push_sdl_event!(_SDL.SDL_WindowEvent(UInt32(_SDL.SDL_WINDOWEVENT), UInt32(0), resource.sdl_id,
+                                              UInt8(_SDL.SDL_WINDOWEVENT_RESIZED), 0x00, 0x00, 0x00,
+                                              Int32(width), Int32(height)))
+    # The size that the backend gave the window.
+    push_resize!(to_native(200, 100)...)
+    @test isempty(take_resizes!())
+    # An older size, which the window no longer has.
+    push_resize!(to_native(260, 140)...)
+    @test isempty(take_resizes!())
+    @test (resource.width, resource.height) == (200, 100)
+    # A size that the window system gave the window.
+    _SDL.SDL_SetWindowSize(resource.win, Int32.(to_native(240, 120))...)
+    push_resize!(to_native(240, 120)...)
+    @test [(event.width, event.height) for event in take_resizes!()] == [(240, 120)]
+    @test (resource.width, resource.height) == (240, 120)
+    quit_backend!(backend)
+end
+
 @testset "the render settings switch the repaint of a backend that runs" begin
     # A backend that starts with the full repaint gets the partial repaint from
     # its settings, and then repaints as a backend that starts with it: a frame

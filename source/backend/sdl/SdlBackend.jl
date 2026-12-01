@@ -5698,7 +5698,15 @@ function _poll_window_input(backend::SdlBackend)
                 continue
             elseif sub == UInt8(SDL_WINDOWEVENT_LEAVE)
                 return (WindowInput(wid, WindowLeave(; time = event_time)), nothing)
-            elseif sub == UInt8(SDL_WINDOWEVENT_RESIZED)  # external/user only
+            elseif sub == UInt8(SDL_WINDOWEVENT_RESIZED)
+                # SDL reports a resize for each size that the window system gives a
+                # window: also a size that the backend asked for itself, and sizes
+                # that a later one replaced before the event is read. A size is news
+                # only when the window has it now and its resources do not.
+                res = get(backend.windows, wid, nothing)
+                res === nothing ||
+                    _is_new_native_size(res, Int(evt.window.data1), Int(evt.window.data2)) ||
+                    continue
                 # SDL reports window units; the document works in logical pixels.
                 unit_ratio = _get_window_unit_ratio(backend, wid)
                 nw = _to_logical(Int(evt.window.data1), unit_ratio)
@@ -5706,7 +5714,6 @@ function _poll_window_input(backend::SdlBackend)
                 # Mark the resource as already at this size so the reconciler's
                 # _update_window_geometry! doesn't issue a redundant
                 # SDL_SetWindowSize back at the OS (which would fight the drag).
-                res = get(backend.windows, wid, nothing)
                 if res !== nothing
                     res.width = nw
                     res.height = nh
@@ -5907,6 +5914,18 @@ function _native_window_size(res::SdlWindowResources)
     SDL_GetWindowSize(res.win, w, h)
     unit_ratio = _get_window_unit_ratio(res, res.ratio)
     (_to_logical(Int(w[]), unit_ratio), _to_logical(Int(h[]), unit_ratio))
+end
+
+# Whether a resize to `width` by `height` window units that SDL reports for the
+# window of `res` is news: SDL holds that size now, as the last size that the
+# window system gave the window, and `res` holds another one, the size that the
+# backend gave the window last.
+function _is_new_native_size(res::SdlWindowResources, width::Int, height::Int)
+    current_width, current_height = Ref{Cint}(0), Ref{Cint}(0)
+    SDL_GetWindowSize(res.win, current_width, current_height)
+    (width, height) == (Int(current_width[]), Int(current_height[])) || return false
+    unit_ratio = _get_window_unit_ratio(res, res.ratio)
+    (width, height) != (_to_device(res.width, unit_ratio), _to_device(res.height, unit_ratio))
 end
 
 # Pump the event queue, and drop the size changes belonging to the windows just
