@@ -446,7 +446,8 @@ end
 # screen origin of this window plus its position, and it takes the extent of
 # what it draws, up to the size of the popup. The mark that kept it out of a history is not needed above the
 # window, so a popup inside `ReplaceViewStateOperation` opens bare, and the
-# window manager finds it. Any other operation that holds a point, such as a
+# window manager finds it: the open, and the record of its opener or the switch of
+# a menu of the bar that holds the open. Any other operation that holds a point, such as a
 # tooltip, has it moved into the screen here too (`map_operation_position`), also
 # in the answer to a routed gesture, whose point each container on the route moved
 # into the frame of its child.
@@ -488,7 +489,8 @@ function _open_popup_window(op::WrappingOperation, window)
     inner = get_wrapped_operation(op)
     opened = _open_popup_window(inner, window)
     opened === inner && return op
-    (op isa ReplaceViewStateOperation && opened isa OpenWindowOperation) && return opened
+    (op isa ReplaceViewStateOperation &&
+     opened isa Union{OpenWindowOperation, RecordPopupOpenerOperation, SwitchPopupOperation}) && return opened
     rewrap_operation(op, opened)
 end
 

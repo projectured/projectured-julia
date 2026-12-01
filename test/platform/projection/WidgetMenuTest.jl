@@ -141,7 +141,8 @@ end
 # so a left press anywhere triggers it. To open a popup is not an edit, so the
 # popup comes marked as view state.
 
-# The open names the item as its opener, and is marked as view state inside that.
+# The open is marked as view state, and inside the mark it names the item as its
+# opener.
 _menu_popup(op) = op isa WrappingOperation ? _menu_popup(get_wrapped_operation(op)) : op
 
 # The IO map of `document` in the IO map tree of a print: the example projection
@@ -168,9 +169,12 @@ end
     item = WidgetMenuItem("File"; submenu = submenu)
     iomap = print_document(proj, item)
 
-    op = read_intent(proj, nothing, Intent(MouseClick(:left, 5, 5, ModifierKeys(); time = 0.0)), iomap).operation
-    @test op isa RecordPopupOpenerOperation && op.opener === item
-    @test get_wrapped_operation(op) isa ReplaceViewStateOperation
+    click = MouseClick(:left, 5, 5, ModifierKeys(); time = 0.0)
+    op = read_intent(proj, nothing, Intent(click), iomap).operation
+    @test op isa ReplaceViewStateOperation && !is_undo_step(click, op)
+    opener = get_wrapped_operation(op)
+    @test opener isa RecordPopupOpenerOperation && opener.opener === item
+    @test get_wrapped_operation(opener) isa ReplaceViewStateOperation
     popup = _menu_popup(op)
     @test popup isa OpenPopupOperation
     @test popup.id === :widget_popup

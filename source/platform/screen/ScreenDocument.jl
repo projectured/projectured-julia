@@ -310,7 +310,9 @@ no menu of the bar open opens nothing.
 
 It holds the open as a `WrappingOperation`, so every reader on the way up moves the
 place of the popup as it moves the place of a bare open. The window manager decides
-it against the windows of its screen.
+it against the windows of its screen. An opener marks it with
+`ReplaceViewStateOperation` around it, as it marks a bare open: a history reads the
+outermost operation, and the window opens the popup bare.
 """
 struct SwitchPopupOperation <: WrappingOperation
     replaced::Vector{Any}
@@ -331,7 +333,9 @@ not answer then goes to that part by its path. A name of a menu bar names itself
 so the arrows move the open menu along the bar.
 
 It holds the open as a `WrappingOperation`, so every reader on the way up moves the
-place of the popup as it moves the place of a bare open.
+place of the popup as it moves the place of a bare open. An opener marks it with
+`ReplaceViewStateOperation` around it, as it marks a bare open: a history reads the
+outermost operation, and the window opens the popup bare.
 """
 struct RecordPopupOpenerOperation <: WrappingOperation
     opener::Any

@@ -3929,7 +3929,9 @@ end
 # submenu draws, and goes above the item when the display has no room below. The
 # menu opens with no item lit, whatever the keys lit when it was open before. The
 # open names the item as the opener of the popup, so a Left or a Right that the menu
-# does not answer comes back to the item, and the bar around it moves the menu.
+# does not answer comes back to the item, and the bar around it moves the menu. To
+# open a menu is no edit, so the mark of view state holds the whole answer: a
+# history reads the outermost operation, and the window opens the popup bare.
 function _open_submenu_popup(p::WidgetMenuItemToGraphicsCanvas, submenu, iomap::WidgetMenuItemToGraphicsCanvasIoMap)
     opened = ReplaceViewStateOperation(
         OpenPopupOperation(; id=:widget_popup, anchor_size=(iomap.control_width, iomap.control_height),
@@ -3937,7 +3939,7 @@ function _open_submenu_popup(p::WidgetMenuItemToGraphicsCanvas, submenu, iomap::
     submenu isa WidgetMenu && submenu.highlighted != 0 &&
         (opened = CompoundOperation(Any[opened, ReplaceViewStateOperation(
                                                     ReplaceReferencedValueOperation(submenu, "highlighted", 0))]))
-    RecordPopupOpenerOperation(get_iomap_input(iomap), opened)
+    ReplaceViewStateOperation(RecordPopupOpenerOperation(get_iomap_input(iomap), opened))
 end
 
 # ── WidgetToolbarItem ───────────────────────────────────────────────────────
@@ -4279,8 +4281,9 @@ end
 # A move of the pointer onto a name of a menu bar that has a menu: the open of that
 # menu below the name, in place of the menu of another name of the bar, as a
 # `SwitchPopupOperation`. So while a menu of the bar is open, the menu follows the
-# pointer along the bar, and with none open a move opens nothing. `nothing` for a
-# vertical menu, and for a point on no enabled name that has a menu.
+# pointer along the bar, and with none open a move opens nothing. The mark of view
+# state holds the switch, as it holds the open of a click. `nothing` for a vertical
+# menu, and for a point on no enabled name that has a menu.
 function _read_menu_bar_move(iomap::WidgetChildrenIoMap, evt::MouseMove)
     bar = iomap.input
     (bar.orientation === :horizontal && !_outside_widget(iomap, evt)) || return nothing
@@ -4296,7 +4299,8 @@ function _read_menu_bar_move(iomap::WidgetChildrenIoMap, evt::MouseMove)
         isempty(others) && return nothing
         (x, y) = point
         opened = _open_submenu_popup(item_iomap.projection, item.submenu, item_iomap)
-        return SwitchPopupOperation(others, shift_operation_position(opened, evt.x - x, evt.y - y))
+        return ReplaceViewStateOperation(
+            SwitchPopupOperation(others, shift_operation_position(opened, evt.x - x, evt.y - y)))
     end
     nothing
 end

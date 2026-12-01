@@ -190,11 +190,16 @@ end
     sub  = WidgetMenu([WidgetMenuItem("Leaf")])
     item = WidgetMenuItem("File"; action = (_e) -> error("must not fire"), submenu = sub)
     iio  = print_document(proj, item)
-    # The open names the item as its opener, and to open a popup is not an edit, so
-    # the popup comes marked as view state inside that.
-    answer = read_intent(proj, nothing, Intent(MouseClick(:left, 2, 2, ModifierKeys(); time = 0.0)), iio).operation
-    @test answer isa RecordPopupOpenerOperation && answer.opener === item
-    marked = get_wrapped_operation(answer)
+    # To open a popup is not an edit, so the whole answer comes marked as view state,
+    # and a history records no step. Inside the mark, the open names the item as its
+    # opener.
+    click = MouseClick(:left, 2, 2, ModifierKeys(); time = 0.0)
+    answer = read_intent(proj, nothing, Intent(click), iio).operation
+    @test answer isa ReplaceViewStateOperation
+    @test !is_undo_step(click, answer)
+    opener = get_wrapped_operation(answer)
+    @test opener isa RecordPopupOpenerOperation && opener.opener === item
+    marked = get_wrapped_operation(opener)
     @test marked isa ReplaceViewStateOperation
     @test get_wrapped_operation(marked) isa OpenPopupOperation
 end
