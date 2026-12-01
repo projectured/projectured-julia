@@ -516,11 +516,13 @@ holds, and each fix has a test where a test can show it:
 - Make the two repositories of tested commits (P4), with a deploy key that `TestedCommit.yml` of
   each repository can push with.
   - 2026-12-01: `omnetpp/omnetpp-julia-tested-commits` is made, with its deploy key with write
-    access and the secret in `omnetpp/omnetpp-julia`, and it clones on this machine. The
-    other one was made as `levy/projectured-julia-tested-commits`, with no deploy key, but
-    the workflow and `julia-worktree` look for `projectured/projectured-julia-tested-commits`.
-    The secret of `projectured/projectured-julia` exists, so the join job fails at the
-    clone until that repository exists with the matching deploy key.
+    access and the secret in `omnetpp/omnetpp-julia`, and it clones on this machine.
+    `projectured/projectured-julia-tested-commits` is made too, by the account `projectured`,
+    with its deploy key with write access and the secret in `projectured/projectured-julia`
+    (09:36 UTC), and it clones on this machine. A first try made the repository under the
+    active `gh` account `levy`: `gh repo create OWNER/NAME` with a user `OWNER` that is not the
+    active account makes the repository under the active account. Only the owner can delete
+    `levy/projectured-julia-tested-commits`.
 - Add the 4-core larger Linux runner to the organization `omnetpp`, and set a limit for the cost
   (O6). Only an owner of the organization can do this, and the account that this machine uses is
   a member. The usage of this month and the limit of today are also visible only to an owner.
