@@ -423,7 +423,26 @@ push of its branch, and runs first with a start by hand on that branch.
     `test_natural_renders_every_atom` into one part for each domain of the atomic documents.
     The regexes of the integration jobs of `CI.yml` and `TestedCommit.yml` accept the domain
     after a name, so each part stays in its job.
-  - [ ] The run that shows the same counts, and the choice for a change of the JSON domain.
+  - [x] The run that shows the same counts. The run of all parts on the branch on 2026-12-01
+    (1307 parts, each `done`) gives each split walk the counts of the record of
+    `d9987e424af2`, the newest full record of an ancestor: `test_printers` 1128911 passes,
+    `test_readers` 32660, `test_repls` 31833 and 369 broken, `test_position_navigations` 9410
+    and 13 broken, `test_tree_navigations` 96, `test_domain_examples` 1243342. `test_catalog`
+    has 845972 passes, 9 more, and the same 2527 broken: it checks only for each example, so
+    the 9 come from the 13 newer commits of `main`, which changed the menus of the widgets.
+    `test_natural_renders_every_atom` has 126 passes, 2 for each of its 63 parts.
+  - [ ] The choice for a change of the JSON domain. It needs a map that holds the new parts:
+    the map of the first tested commit. Then `tool/run-tests.jl --list` for a change of one line
+    in `source/domain/json` shows the parts.
+  - The run of all parts found 3 parts that did not pass:
+    - `test_background_work`: a fault of the branch, fixed by the name `SourceUnit` (step 3).
+    - `test_application` ("a press on the bar of an agent starts it…", `ApplicationTest.jl:1037`)
+      and `test_history_sweep` (the widget example answers a move of the pointer over the bar
+      with an open of a menu, which counts as an undo step): faults of `main`. The CI run of
+      `main` at `d770567e2` fails with the same fault of `test_application`; the job of
+      `test_history_sweep` was cancelled there. `5d03809e0` makes the bar answer a move. This
+      branch changes no code of the widgets and neither test. The branch can land only after
+      `main` is green again.
   - Decisions of the work:
     - The domain of an example is the word before the first `_` of its name. The parts come
       from the list of the examples when the suite loads, so a new example or a new domain gets
