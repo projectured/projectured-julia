@@ -360,6 +360,18 @@ end
     @test get_document_native_type(DmCollection([])) === nothing
 end
 
+@testset "each registry function has one method for `Union{}`" begin
+    # `Union{}` is a subtype of every family, so the methods of two schemas both
+    # match it. The method for `Union{}` alone is more specific than all of them.
+    for accessor in (get_document_family, get_document_cell_type,
+                     get_document_native_type, get_document_schema_name,
+                     DocumentModule._declared_value_types)
+        method = which(accessor, (Type{Union{}},))
+        @test method.sig == Tuple{typeof(accessor), Type{Union{}}}
+        @test_throws ArgumentError accessor(Union{})
+    end
+end
+
 @testset "the layout list says which layouts a schema emits" begin
     # The default list is what a declaration always emitted.
     @test get_document_native_type(DmRuleY(1, 2)) === MDmRuleY

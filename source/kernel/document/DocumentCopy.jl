@@ -263,6 +263,12 @@ end
 # to each source cell's own value type.
 _declared_value_types(::Type) = nothing
 
+# `Union{}` matches the method of every `@document` type, and none of those methods
+# is more specific than another. This method is its one most specific match, for
+# the reason that the layout registry gives in `DocumentDefaults.jl`.
+_declared_value_types(::Type{Union{}}) =
+    throw(ArgumentError("_declared_value_types: `Union{}` is no document type"))
+
 # The value type for a rebuilt kinded field cell: `Any` for the reactive kind
 # (parity with the untyped `Cell`); otherwise the declared type when `v` conforms,
 # else `v`'s own concrete type.

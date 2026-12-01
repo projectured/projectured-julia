@@ -89,6 +89,20 @@ get_document_native_type(::Type{T}) where {T} = nothing
 get_document_schema_name(x) = get_document_schema_name(typeof(x))
 get_document_schema_name(::Type{T}) where {T} = nameof(T)
 
+# `Union{}` is a subtype of every family, so it matches the `::Type{<:AFoo}` method
+# of every schema, and none of those methods is more specific than another. Each
+# method here is the one most specific match for `Union{}`. With it, a method lookup
+# of Julia does not compare the methods of the schemas with each other, which takes
+# minutes for a thousand schemas when Julia writes an image.
+get_document_family(::Type{Union{}}) =
+    throw(ArgumentError("get_document_family: `Union{}` is no document type"))
+get_document_cell_type(::Type{Union{}}) =
+    throw(ArgumentError("get_document_cell_type: `Union{}` is no document type"))
+get_document_native_type(::Type{Union{}}) =
+    throw(ArgumentError("get_document_native_type: `Union{}` is no document type"))
+get_document_schema_name(::Type{Union{}}) =
+    throw(ArgumentError("get_document_schema_name: `Union{}` is no document type"))
+
 get_document_schema_type(x) = get_document_schema_type(typeof(x))
 get_document_schema_type(::Type{T}) where {T} =
     T isa DataType && isconcretetype(T) ? _apply_schema_parameters(get_document_cell_type(T), T) : T
