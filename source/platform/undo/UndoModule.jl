@@ -54,7 +54,6 @@ using ..ProjectionAlgebraModule
 using ..NaturalModule
 using ..LayoutModule
 using ..WidgetModule
-using ..ScreenModule
 using ..LinkModule
 
 # Imported to extend: this module adds a method to each of these.

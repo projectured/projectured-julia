@@ -614,7 +614,7 @@ worktree.
   bar of this branch. The rebase was aborted, and the owner chose (decision 15): keep the
   behavior of the three commits, with the menus of the bar in the context menu window.
 - **The menus of the bar keep their name as the opener in the context menu window.** The branch
-  is rebased over main 381a70a48:
+  is rebased over main 381a70a48, and then over main bf839dfae:
   - `_open_submenu_popup` keeps the signature of main, and the open of both kinds of menu, the
     popup and the menu of commands, names the item as its opener (`RecordPopupOpenerOperation`).
   - The window manager applies a record of an opener that holds a window open, as before. A record
@@ -639,6 +639,9 @@ worktree.
     `RecordPopupOpenerOperation`, the two wrappers of the three commits. So a move along a bar was a
     step of the history (`test_history_sweep`, the examples `widget` and `widget_shell`), and the
     buffer of the window wrapped the open of the menu of an option of the agent in
-    `RecordUndoOperation`, where the window manager did not find it (`test_application`). The code
-    of main is the same, so main has the two faults too; no run of main checked it. The rule now
-    takes each of the two wrappers as what it holds, as it takes `ShowSelectionOperation`.
+    `RecordUndoOperation`, where the window manager did not find it (`test_application`). Main had
+    the two faults too, and main 165a6bdfe fixed them while this branch was in test: the mark of view
+    state goes around each of the two wrappers, and the window drops it where it converts the open
+    inside. The branch is rebased over main bf839dfae and follows that form: its own change of the
+    undo rule is gone. The open of a menu of commands keeps the mark around its record too; the
+    window drops it, because the move of the point of the menu into the screen changes the open.
