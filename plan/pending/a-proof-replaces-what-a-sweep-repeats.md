@@ -1,0 +1,281 @@
+# A proof replaces what a sweep repeats
+
+Status: PROPOSED, an outline. The decisions and the steps wait for the owner.
+
+## 1. The purpose
+
+The owner, 2026-12-01: "My goal with this is that the code behaves correctly and the tests
+framework runs faster because the proof runs faster then the tests."
+
+A sweep checks one law at each place of each example. Many of those checks run the same code
+with other data. When the law is established once for that code, the sweep needs one check for
+each place, or one check for each kind of place.
+
+When this plan is done:
+
+- Each law of §4 is established once: by a proof, or by a test of the one piece of code that
+  makes the law true for each projection.
+- Each sweep of §5 runs only the checks that the law does not cover.
+- A run of the sweeps as they are today stays possible. It measures what the smaller sweeps miss.
+
+This plan is an outline. It names the laws, the parts and the tools. It does not yet give the
+exact statement of a law or the size of a step.
+
+## 2. The words of this plan
+
+- **Sweep.** A part that runs one driver over each example of a list, such as
+  `test_position_navigations()` over `examples`.
+- **Law.** A statement that holds for every document, every position or every event.
+- **Proof.** A check by a program that a law holds for all values, and not only for the values of
+  the examples. §6 lists the tools.
+- **Generator.** One piece of code that makes both directions of each instance from one
+  description. `@projection_template` is the generator of the template projections.
+- **Local check.** A test of one projection alone, with stand-ins for its children that keep the
+  law.
+- **Model.** A copy of a function in the language of a proof tool, written by hand.
+
+## 3. What exists
+
+Read on 2026-12-01 in a cloud session that has no Julia. That session measured no time of a
+part. Each time of this plan comes from the table of 2026-09-25 in
+[testing-guide.md](../../documentation/guide/testing-guide.md), "The time and the memory of each
+part".
+
+- **The sweeps are a large share.** Nine sweeps over `examples` take 21 to 22 minutes of the 70
+  to 72 minutes that the 82 parts take in sum. `test_catalog()` takes 9 to 11 minutes more.
+- **The share of run time is not known.** The guide says that most of the time of a part was
+  compile before the test packages recorded their calls. The table can be older than those
+  records. The column `compile_seconds` of the record of `main` gives the share.
+- **Most checks of navigation rest on one law.** It is the round trip of the reference maps
+  (§4.1). The recursion contract of
+  [projection-system.md](../../documentation/package/kernel/projection-system.md) gives the
+  induction: each level maps its own step and gives the tail to the child.
+- **The template is a generator, and its engine is not proved.** 217 projections are written
+  with `@projection_template`. The engine, `source/kernel/projection/ProjectionTemplate.jl`, has
+  seven kinds of wiring. Each kind has a `_map_forward` and a `_map_backward` method, and a
+  person wrote the two apart. So the law of the 217 projections is the law of that one file, and
+  nothing establishes it there.
+- **Other pairs are written by hand.** A count by `grep` gives about 340 forward and about 310
+  backward methods in `source/`. `source/platform/projection/generic/Reversing.jl` is a small
+  one.
+- **Two sweeps assert less than a third one.** `test_printers()`, `test_readers()` and
+  `test_repls()` walk the same list, `examples`. The guide says that `test_repl` is strictly
+  stronger than `test_reader`, and its cycle prints and walks the output. `test_repls()` skips
+  the examples `focusing` and `xml`.
+- **One semantics has two implementations.** `test/kernel/reference/ReferenceRulesTest.jl`
+  (1192 lines) keeps the compiled matcher of `@reference_case` and the interpreted matcher of
+  `ReferenceRules` in step.
+- **One experiment ran.** The appendix gives it. Z3 decided ten claims on the box functions of
+  `source/backend/sdl/SdlBackend.jl` in 0.14 s. It proved nine and refuted one.
+
+## 4. The laws
+
+Each statement here is a sketch. Step 2 of §8 writes the first one exactly.
+
+### 4.1 The round trip of the reference maps
+
+`map_reference_backward(map_reference_forward(r))` gives `r`, for each reference `r` that has an
+image. Two references are equal here when `strip_reference_types` gives the same path for both.
+The statement must also say what holds for a `ProjectionReferenceStep`, which names a part that
+the projection printed.
+
+### 4.2 The splice of a text
+
+An insert, a backspace and a delete at the boundary `k` of a string of length `n` give the
+expected string and the expected caret, for each `k` and each `n`.
+
+### 4.3 The hit test inverts the layout of a text
+
+A click inside the cell of a character gives a caret in that cell or beside it. The statement
+needs an assumption on the font: each glyph has a positive advance.
+
+### 4.4 The carets of a text are a line
+
+A step to the right and a step to the left are inverse, away from the two ends. The statement
+must name the caret at a line boundary, where one logical caret has two places.
+
+## 5. The parts and the estimate
+
+The column "After" is a judgment from what each part asserts. It is not a measurement. It
+assumes that the run time of the part is most of its time, which §3 says is not known.
+
+| Part | Now (s) | Technique | After (s) | Confidence |
+|---|---|---|---|---|
+| `test_catalog` | 556–666 | A, B | 300–450 | low |
+| `test_position_navigations` | 379–392 | A | 60–130 | medium |
+| `test_platform` | 250–365 | case by case | no estimate | |
+| `test_typeins` | 175–212 | C | 45–70 | medium |
+| `test_application` | 158–174 | none | the same | |
+| `test_text_navigation_invariants_all` | 128–150 | A, F | 20–40 | medium to low |
+| `test_repls` | 129–149 | D | 50–80 | low |
+| `test_natural_renders_every_atom` | 110–146 | none | the same | |
+| `test_natural_round_trips_every_atom` | 80–117 | G | no estimate | |
+| `test_evaluator_toplevel` | 58–101 | none | the same | |
+| `test_kernel` | 91–99 | G | no estimate | |
+| `test_click_roundtrips` | 90–99 | E, A | 25–40 | low to medium |
+| `test_readers` | 88–95 | B | about 5 | medium to high |
+| `test_tree_navigations` | 90–93 | A | 20–40 | low to medium |
+| `test_domain_examples` | 83–93 | B, when the lists overlap | not checked | |
+| `test_printers` | 83–86 | B | about 5 | medium to high |
+| `test_sql`, `test_projections`, `test_chart`, `test_graph` | 34–82 each | not studied | | |
+| `test_mouse_clicks` | 71–72 | E | 20–35 | low |
+
+The ten parts with an estimate take about 32 minutes in sum now, and 9 to 15 minutes after.
+The other 61 parts take less than 60 s each, and this plan did not study them.
+
+The techniques:
+
+- **A, the round trip.** Establish §4.1 for the engine of the templates, and for each pair by
+  hand with a local check. A sweep then checks each position once. It does not try each key from
+  each state with a new print.
+- **B, implied.** Do not run a sweep that asserts less than another sweep of the same list. Run
+  it when the stronger sweep fails, to name the fault. This needs no proof.
+- **C, the splice.** Establish §4.2 once. A sweep then types only at the two ends of each
+  string.
+- **D, the classes of the events.** Group the events by the gesture bindings, and send one event
+  of each group. This is a smaller test, not a proof that no event throws.
+- **E, the geometry.** Establish §4.3. A sweep then clicks once in each run of a text.
+- **F, the line of the carets.** Establish §4.4 on the text document. The walks to the right and
+  to the left then run on the few examples that have a line boundary.
+- **G, one description.** Make both sides from one description: the printer and the parser of a
+  format from one grammar, and one of the two matchers from the other. The test of the two
+  sides against each other is then not needed.
+
+## 6. The tools
+
+- **A solver for integers**, such as Z3. It proves a claim on integers and boxes for all values.
+  It reads a model. From Julia: the packages `Z3.jl` and `Satisfiability.jl`, not tried here.
+- **A proof assistant**, such as Lean 4, Rocq or Isabelle, or the verifier Dafny. It proves a law
+  by induction, such as §4.1. It reads a model, so a test must tie the model to the code.
+- **The compiler of Julia**: `Base.infer_effects`, `@inferred`, and the package JET.jl. It proves
+  that a call throws nothing, for given argument types. The vectors of `Any` and the closures of
+  the cells can defeat it. Not tried here.
+- **A generator.** It is no proof. It moves the law of each instance to the law of one piece of
+  code. Three things stay open after it: the generator is right, each instance keeps the
+  conditions of the generator, and no instance goes around it.
+
+## 7. Proposed decisions
+
+- **D1.** Technique B is the first step. It needs no law and no tool.
+- **D2.** The first law is §4.1, for the wirings `NodeWiring` and `AtomicWiring` of the engine.
+- **D3.** A sweep becomes smaller only after its law is established. Before that, the smaller
+  sweep asserts less than the sweep of today.
+- **D4.** The sweeps of today stay as parts that no land runs. A run of all of them, at times,
+  lists each fault that a smaller sweep missed.
+- **D5.** A static guard lists each pair of reference maps that no generator makes, so a new pair
+  by hand gets a local check.
+- **D6.** One composed example for each domain stays in each sweep. It shows that the macro uses
+  the generator and that the model matches the code.
+
+## 8. Steps
+
+1. Read the record of `main` and write the run time and the compile time of each part of §5 into
+   this plan. Drop a part whose run time is small.
+2. Write the law of §4.1 exactly, with the references that have no image.
+3. Apply technique B to `test_printers()` and `test_readers()`.
+4. Choose the tool for §4.1 after the answers of §9. Establish the law for the two wirings of D2,
+   then for the other five.
+5. Write the local check, and run it on each pair by hand.
+6. Make the three navigation sweeps smaller: technique A.
+7. Establish §4.2 and make `test_typeins()` smaller: technique C.
+8. Establish §4.3 and §4.4, and make the click sweeps and the walks smaller: techniques E and F.
+9. Decide on D and G after the measurements of the steps before.
+
+## 9. Questions for the owner
+
+1. Is a proof of a model enough, with a test that ties the model to the code? Or must the proof
+   read the Julia code? The first answer allows a proof assistant. The second allows only the
+   compiler and a run of the code on symbolic values.
+2. Can the engine and the pairs by hand be written again as rules that work in both directions,
+   with one `match` and one `build` function? Then the law of each rule follows from one lemma on
+   those two functions.
+3. Are some wirings not symmetric by nature? The candidates are the introduced steps and the
+   removal of the type checkpoints.
+4. Does a proof count for the test check of the audit of [SEALING.md](../../SEALING.md)?
+   `ProjectionTemplate.jl` is not sealed. A proof of a sealed file stays valid while the seal
+   holds.
+5. Where does a proof tool run: on each machine, or only on GitHub?
+
+## 10. Not in this plan
+
+- The checks that no law of §4 covers: a stale output (`test_reactivity()`), the memory, a time,
+  a pixel of a native backend, and a scenario of the application.
+- The selection of the parts by a change. That is the plan
+  [a-change-runs-only-the-tests-that-it-reaches.md](a-change-runs-only-the-tests-that-it-reaches.md).
+  That plan runs fewer parts. This plan makes a part smaller. Neither needs the other.
+- A fix for the finding of the appendix.
+
+## Appendix. The experiment of 2026-12-01
+
+The script is a model in Python of four functions of `SdlBackend.jl`: `_intersect_boxes`,
+`_is_empty_box`, `_is_rect_covered` and `_has_overlap`. A box is `(x0, y0, x1, y1)`, and it holds
+the pixel `(x, y)` when `x0 <= x < x1` and `y0 <= y < y1`. Z3 gets the negation of each claim. An
+answer `unsat` proves the claim for all integers. An answer `sat` gives values that refute it.
+
+Proved, each in less than 4 ms:
+
+1. A pixel is in `_intersect_boxes(a, b)` exactly when it is in `a` and in `b`.
+2. A box that is not empty holds the pixel of its corner.
+3. A box that holds a pixel is not empty.
+4. When `_is_rect_covered(inner, outer)` is true, each pixel of `inner` is in `outer`.
+5. For two boxes that are not empty, `_has_overlap(a, b)` is true exactly when their
+   intersection is not empty.
+6. A rectangle that `_compute_window_damage` keeps lies inside the window.
+7. The cut of `_compute_window_damage` loses no pixel of the window.
+8. A rectangle that `_add_dirty_rect!` drops, because another one covers it, adds no pixel.
+9. The index map `n + 1 - i` of `ReversingProjection` stays in `1..n` and is its own inverse.
+
+Refuted:
+
+10. The comment of `_has_overlap` says "True when the rectangles `a` and `b` share a pixel".
+    For the empty box `a = (0, 0, 1, 0)` and `b = (0, -1, 1, 1)` the function answers true, and
+    `a` holds no pixel. Claim 5 shows that the comment is true when no box is empty. The callers
+    in `_extend_over_scaled_viewports!` and `_merge_crossing_boxes!` take boxes that passed
+    `_is_empty_box`, there or in `_add_dirty_rect!`. The four other callers are not traced.
+
+Two limits of the experiment. The model is a transcription by hand of ten lines, so the proof
+holds for the Julia code only as far as the transcription is right. The tests that these claims
+can replace take milliseconds, so this experiment shows a gain in what is known, and no gain in
+time.
+
+```python
+from z3 import Ints, And, Not, If, Implies, Solver, unsat
+
+def box(n): return list(Ints(f"{n}1 {n}2 {n}3 {n}4"))
+mx = lambda a, b: If(a >= b, a, b)
+mn = lambda a, b: If(a <= b, a, b)
+
+# The model of SdlBackend.jl.
+intersect = lambda a, b: [mx(a[0], b[0]), mx(a[1], b[1]), mn(a[2], b[2]), mn(a[3], b[3])]
+is_empty  = lambda b: Not(And(b[2] > b[0], b[3] > b[1]))
+covered   = lambda i, o: And(o[0] <= i[0], o[1] <= i[1], o[2] >= i[2], o[3] >= i[3])
+overlap   = lambda a, b: And(a[0] < b[2], b[0] < a[2], a[1] < b[3], b[1] < a[3])
+# The meaning: the box b holds the pixel (x, y).
+has = lambda x, y, b: And(b[0] <= x, x < b[2], b[1] <= y, y < b[3])
+
+def is_proved(formula):
+    solver = Solver()
+    solver.add(Not(formula))
+    return solver.check() == unsat
+
+a, b, r = box("a"), box("b"), box("r")
+x, y, W, H, n, i = Ints("x y W H n i")
+c = intersect(a, b)
+window = [0, 0, W, H]
+d = intersect(r, window)
+j = n + 1 - i
+claims = [
+    has(x, y, c) == And(has(x, y, a), has(x, y, b)),                                  # 1
+    Implies(Not(is_empty(a)), has(a[0], a[1], a)),                                    # 2
+    Implies(has(x, y, a), Not(is_empty(a))),                                          # 3
+    Implies(And(covered(a, b), has(x, y, a)), has(x, y, b)),                          # 4
+    Implies(And(Not(is_empty(a)), Not(is_empty(b))), overlap(a, b) == Not(is_empty(c))),  # 5
+    Implies(And(W >= 0, H >= 0, Not(is_empty(d))),
+            And(0 <= d[0], d[0] < d[2], d[2] <= W, 0 <= d[1], d[1] < d[3], d[3] <= H)),   # 6
+    Implies(And(has(x, y, r), has(x, y, window)), And(has(x, y, d), Not(is_empty(d)))),   # 7
+    Implies(And(covered(r, b), has(x, y, r)), has(x, y, b)),                          # 8
+    Implies(And(1 <= i, i <= n), And(1 <= j, j <= n, n + 1 - j == i)),                # 9
+    overlap(a, b) == Not(is_empty(c)),                                                # 10
+]
+print([is_proved(claim) for claim in claims])
+```
