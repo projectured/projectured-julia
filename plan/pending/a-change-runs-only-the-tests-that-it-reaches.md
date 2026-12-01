@@ -282,6 +282,10 @@ push of its branch, and runs first with a start by hand on that branch.
     hand only when its file is on the default branch. So the first run needs one commit that
     adds the branch to `on.push.branches`, and a commit before the land removes it. With no
     deploy key, that run keeps the folder as an artifact and pushes to no repository.
+    The owner approved the push on 2026-12-01. The trigger is commit `7bf6e3c3b`, and the run is
+    https://github.com/projectured/projectured-julia/actions/runs/46615930461. The join job
+    pushes a tested commit only for a run on `main` (commit `09488dd29`), so a run on the
+    branch never stores a commit of the branch, also when the key exists.
   - Decisions of the work:
     - The last job reads the end of each job from the API of GitHub. A job that did not end
       with `success` makes the tested commit red, also when it kept no file.
@@ -469,6 +473,9 @@ push of its branch, and runs first with a start by hand on that branch.
   when:** a push to `main` of omnet-julia gives a tested commit whose folder names the commits
   of both repositories, a land of projectured-julia selects the parts of omnet-julia from it,
   and the condition of P15 holds for omnet-julia.
+  - Rights, checked 2026-12-01: members of `omnetpp` can make a private repository, and its
+    maker can add its deploy key. The secret `TESTED_COMMITS_DEPLOY_KEY` of
+    `omnetpp/omnetpp-julia` needs an admin of that repository, and `levy` is not one.
   - Before the owner makes `omnetpp/omnetpp-julia-tested-commits`, the land command in the
     `CLAUDE.md` of omnet-julia gets `--all`. Its runner is the runner of projectured-julia, and
     `julia-worktree run` clones the new repository, so with no `--all` its land would choose
