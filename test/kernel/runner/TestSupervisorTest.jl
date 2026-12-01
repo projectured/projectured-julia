@@ -337,11 +337,11 @@ function run_supervisor_tests()
         lines = get(map, lib, Dict{Int, Vector{String}}())
         @test get(lines, 4, String[]) == ["covered/alpha_part"]
         @test get(lines, 8, String[]) == ["covered/beta_part"]
-        # The coverage of all the code adds up the parts and the loads, by paths in the
-        # repository.
+        # The coverage of all the code adds up the parts and the loads. This run is not in the
+        # repository of the fixture, so the file keeps its whole path.
         @test !isempty(readdir(joinpath(coverage, "load")))
         lcov = read(joinpath(coverage, "lcov.info"), String)
-        @test occursin("SF:CoveredLib.jl\n", lcov)
+        @test occursin("SF:$lib\n", lcov)
         @test occursin("\nDA:4,1\n", lcov) && occursin("\nDA:12,1\n", lcov)
         # A map relative to the repository serves each checkout of the commit.
         relative = joinpath(coverage, "relative.tsv")

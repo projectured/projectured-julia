@@ -275,7 +275,8 @@ push of its branch, and runs first with a start by hand on that branch.
     tested commit (`make_tested_commit_folder!`), and `tool/make-tested-commit.jl` calls it in
     the last job. `CoverageMap.jl` reads and writes a map packed with gzip, joins the maps of
     the jobs (`join_coverage_maps!`), and writes the file for Codecov (`write_coverage_lcov!`).
-  - [ ] The test of the code on this machine.
+  - [x] The test of the code on this machine: `test_supervised_runs` and `test_changed_parts`,
+    143 checks pass (2026-12-01).
   - [ ] The run on GitHub, after the owner approves the push of the branch.
   - Decisions of the work:
     - The last job reads the end of each job from the API of GitHub. A job that did not end
@@ -335,7 +336,7 @@ push of its branch, and runs first with a start by hand on that branch.
     `test_exports`, `test_documentation`, `test_style`, `test_package_graph`,
     `test_packages_declare_triggers` and `test_essential_names` read `:file_texts`;
     `test_export_collisions` reads `:module_names`.
-  - [ ] The test of the code on this machine (`test_changed_parts`, `test_supervised_runs`).
+  - [x] The test of the code on this machine (`test_changed_parts`, `test_supervised_runs`).
   - Decisions of the work:
     - The code of the program reads docstrings too, not only the tests: the help, the
       settings, the appearance, the roster and the tool marks of the assistant. In the map of
@@ -369,7 +370,7 @@ push of its branch, and runs first with a start by hand on that branch.
     with the keyword `names`.
   - [x] The fixture test in `test_supervised_runs`: "a changed type chooses its users by the
     table of names".
-  - [ ] The test of the code on this machine.
+  - [x] The test of the code on this machine: the fixture test passes, 11 checks.
   - Decisions of the work:
     - The table keeps the names of the modules of the repository, and of the functions of
       Julia that read the code itself (`NAME_TABLE_READERS`): the docstring functions of
@@ -395,7 +396,7 @@ push of its branch, and runs first with a start by hand on that branch.
     `tool/make-tested-commit.jl` finds the tested commit before this one among the first
     parents of its parent, and writes `check.tsv` (`compute_selection_check`,
     `write_selection_check!`).
-  - [ ] The test of the code on this machine.
+  - [x] The test of the code on this machine: the check and `--list`.
   - [ ] The run on GitHub.
   - Decisions of the work:
     - The jobs and the last job check out the whole history, so the runner walks to the
