@@ -442,6 +442,12 @@ push of its branch, and runs first with a start by hand on that branch.
   when:** a push to `main` of omnet-julia gives a tested commit whose folder names the commits
   of both repositories, a land of projectured-julia selects the parts of omnet-julia from it,
   and the condition of P15 holds for omnet-julia.
+  - Before the owner makes `omnetpp/omnetpp-julia-tested-commits`, the land command in the
+    `CLAUDE.md` of omnet-julia gets `--all`. Its runner is the runner of projectured-julia, and
+    `julia-worktree run` clones the new repository, so with no `--all` its land would choose
+    parts by the folders before any tested commit of omnet-julia exists. Checked on
+    2026-12-01: omnet-julia calls none of the functions of the runner that this plan changes
+    or removes, and it makes each `TestPart` with keywords.
 
 ### 5.1 The review of steps 1 to 6
 
