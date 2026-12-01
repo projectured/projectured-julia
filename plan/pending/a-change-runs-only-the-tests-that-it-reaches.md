@@ -277,7 +277,11 @@ push of its branch, and runs first with a start by hand on that branch.
     the jobs (`join_coverage_maps!`), and writes the file for Codecov (`write_coverage_lcov!`).
   - [x] The test of the code on this machine: `test_supervised_runs` and `test_changed_parts`,
     143 checks pass (2026-12-01).
-  - [ ] The run on GitHub, after the owner approves the push of the branch.
+  - [ ] The run on GitHub, after the owner approves the push of the branch. A push of the branch
+    alone starts no run: the workflow runs on a push to `main`, and GitHub starts a workflow by
+    hand only when its file is on the default branch. So the first run needs one commit that
+    adds the branch to `on.push.branches`, and a commit before the land removes it. With no
+    deploy key, that run keeps the folder as an artifact and pushes to no repository.
   - Decisions of the work:
     - The last job reads the end of each job from the API of GitHub. A job that did not end
       with `success` makes the tested commit red, also when it kept no file.
