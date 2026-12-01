@@ -1,6 +1,7 @@
 # A proof replaces what a sweep repeats
 
-Status: PROPOSED, an outline. The decisions and the steps wait for the owner.
+Status: PROPOSED, an outline. The owner made the two decisions of §7.1. The proposed decisions
+and the steps wait for the owner.
 
 ## 1. The purpose
 
@@ -182,7 +183,22 @@ The techniques:
   code. Three things stay open after it: the generator is right, each instance keeps the
   conditions of the generator, and no instance goes around it.
 
-## 7. Proposed decisions
+## 7. Decisions
+
+### 7.1 Decisions of the owner
+
+The owner, 2026-12-01, on the two questions that this plan asked: "Yes to both, add them as
+decisions".
+
+- **O1.** A compound atom has three forms where its type allows each count: no child, one
+  child, two children. The catalog then reaches the separators, and the cover of the examples
+  is smaller. The catalog has more examples after this, so `test_catalog()` takes longer until
+  O2 and the cover make it smaller.
+- **O2.** Each of the printer, the reader and the repl driver runs on one variant of an atom,
+  when the measure by lines shows that the other variants reach no other line. A variant that
+  reaches a line of its own keeps its run.
+
+### 7.2 Proposed decisions
 
 - **D1.** Technique B is the first step. It needs no law and no tool.
 - **D2.** The first law is §4.1, for the wirings `NodeWiring` and `AtomicWiring` of the engine.
@@ -203,9 +219,10 @@ The techniques:
    this plan. Drop a part whose run time is small.
 2. Write the law of §4.1 exactly, with the references that have no image.
 3. Apply technique B to `test_printers()` and `test_readers()`.
-4. Measure the overlap of the catalog and the examples, by lines and by combinations: technique
-   H. Write the cover, and each combination that no example reaches, into this plan. Then run
-   the four shared drivers on the catalog and on the cover.
+4. Add the forms of O1 to the compound atoms. Then measure the overlap of the catalog and the
+   examples, by lines and by combinations: technique H. Write the cover, and each combination
+   that no example reaches, into this plan. Apply O2 to each variant that the measure by lines
+   allows. Then run the four shared drivers on the catalog and on the cover.
 5. Choose the tool for §4.1 after the answers of §9. Establish the law for the two wirings of D2,
    then for the other five.
 6. Write the local check, and run it on each pair by hand.
@@ -228,10 +245,6 @@ The techniques:
    `ProjectionTemplate.jl` is not sealed. A proof of a sealed file stays valid while the seal
    holds.
 5. Where does a proof tool run: on each machine, or only on GitHub?
-6. Does a compound atom get a form with no child and a form with two children? The catalog then
-   reaches the separators, and the cover of the examples is smaller.
-7. Does each of the printer, the reader and the repl driver run on one variant of an atom, when
-   the measure by lines shows that the other variants reach no other line?
 
 ## 10. Not in this plan
 
