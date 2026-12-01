@@ -19,6 +19,8 @@ One expression at the top of a Julia file, or at the top of a module in it:
   the module, and the name, or the signature of a method, or the whole code of a
   statement;
 - `name`: the name that the unit defines, or `Symbol("")`;
+- `scope`: the names of the modules around the unit in the file, each with a `.` after
+  it, such as `"Outer.Inner."`, or `""` at the top of the file;
 - `first` and `last`: its lines, up to the line before the next unit;
 - `code`: its parsed form with no docstring and no line numbers;
 - `docstring`: the parsed form of its docstring, or `nothing`.
@@ -27,6 +29,7 @@ struct CodeUnit
     kind::Symbol
     key::String
     name::Symbol
+    scope::String
     first::Int
     last::Int
     code::Any
@@ -49,8 +52,10 @@ function _remove_line_numbers(expression)
     Expr(expression.head, arguments...)
 end
 
-# The name of the function that a signature defines, or `nothing`.
+# The name of the function that a signature defines, or `nothing`. The signature of
+# `function f end` is the name alone.
 function _signature_name(signature)
+    signature isa Symbol && return signature
     signature isa Expr || return nothing
     signature.head === :where && return _signature_name(signature.args[1])
     signature.head === :(::) && length(signature.args) == 2 && return _signature_name(signature.args[1])
@@ -98,8 +103,6 @@ function _definition_of(expression)
         signature = expression.args[1]
         name = something(_signature_name(signature), Symbol(""))
         return (:function, string(_remove_line_numbers(signature)), name)
-    elseif head === :function && length(expression.args) == 1 && expression.args[1] isa Symbol
-        return (:function, string(expression.args[1]), expression.args[1])   # `function f end`
     elseif head === :macro
         name = _signature_name(expression.args[1])
         return (:macro, string(name), something(name, Symbol("")))
@@ -159,11 +162,11 @@ function read_code_units(text::AbstractString)
     units = CodeUnit[]
     seen = Dict{String, Int}()
     last_line = count(==('\n'), text) + 1
-    function add!(kind, key, name, first, last, code, docstring)
-        key = string(kind, " ", key)
+    function add!(kind, key, name, scope, first, last, code, docstring)
+        key = string(kind, " ", scope, key)
         occurrence = seen[key] = get(seen, key, 0) + 1
         occurrence > 1 && (key = string(key, " #", occurrence))  # the same key again, by its order
-        push!(units, CodeUnit(kind, key, name, first, last, code, docstring))
+        push!(units, CodeUnit(kind, key, name, scope, first, last, code, docstring))
     end
     function walk(block, stop, prefix)
         arguments = block.args
@@ -180,7 +183,7 @@ function read_code_units(text::AbstractString)
             end
             if expression isa Expr && expression.head === :module
                 name = expression.args[2]
-                add!(:module, string(prefix, name), name isa Symbol ? name : Symbol(""), first, last,
+                add!(:module, string(name), name isa Symbol ? name : Symbol(""), prefix, first, last,
                      nothing, docstring)
                 walk(expression.args[3], last, string(prefix, name, "."))
                 continue
@@ -188,10 +191,10 @@ function read_code_units(text::AbstractString)
             code = _remove_line_numbers(expression)
             definition = _definition_of(expression)
             if definition === nothing
-                add!(:statement, string(prefix, code), Symbol(""), first, last, code, docstring)
+                add!(:statement, string(code), Symbol(""), prefix, first, last, code, docstring)
             else
                 kind, key, name = definition
-                add!(kind, string(prefix, key), name, first, last, code, docstring)
+                add!(kind, key, name, prefix, first, last, code, docstring)
             end
         end
     end

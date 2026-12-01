@@ -231,13 +231,15 @@ end
 function _changed_lines(root::AbstractString, base::AbstractString)
     changes = Dict{String, NamedTuple{(:base, :new, :is_new), Tuple{Vector{Int}, Vector{UnitRange{Int}}, Bool}}}()
     file = ""
+    is_new = false                  # the old side of the file of the diff is /dev/null
     for line in split(_git_text(root, `diff -U0 --no-color --no-renames $base --`), '\n')
         if startswith(line, "--- ")
             file = ""
+            is_new = line == "--- /dev/null"
         elseif startswith(line, "+++ ")
             path = line[5:end]
             file = path == "/dev/null" ? "" : replace(path, r"^b/" => "")
-            isempty(file) || (changes[file] = (base = Int[], new = UnitRange{Int}[], is_new = false))
+            isempty(file) || (changes[file] = (base = Int[], new = UnitRange{Int}[], is_new))
         elseif startswith(line, "@@") && !isempty(file)
             m = match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
             m === nothing && continue
@@ -247,7 +249,7 @@ function _changed_lines(root::AbstractString, base::AbstractString)
             # A line that went or changed; for a line that came, the two lines around it.
             append!(entry.base, b > 0 ? (a:a + b - 1) : (a:a + 1))
             d > 0 && push!(entry.new, c:c + d - 1)
-            changes[file] = (base = entry.base, new = entry.new, is_new = a == 0 && b == 0)
+            changes[file] = (base = entry.base, new = entry.new, is_new = entry.is_new)
         end
     end
     # A changed file with no lines in the diff, such as a picture.
@@ -266,64 +268,6 @@ function _changed_lines(root::AbstractString, base::AbstractString)
         changes[String(path)] = (base = collect(1:count), new = UnitRange{Int}[], is_new = false)
     end
     changes
-end
-
-# The functions that `text` defines, as (name, first line, last line of the header, last
-# line), in modules too. The header is the docstring and the signature: the lines before
-# the first line of the body.
-function _definitions(text::AbstractString)
-    found = Tuple{Symbol, Int, Int, Int}[]
-    tree = try
-        Meta.parseall(text)
-    catch
-        return found
-    end
-    last_line = count(==('\n'), text) + 1
-    function name_of(signature)
-        signature isa Expr || return nothing
-        signature.head === :where && return name_of(signature.args[1])
-        signature.head === :(::) && length(signature.args) == 2 && return name_of(signature.args[1])
-        signature.head === :call || return nothing
-        callee = signature.args[1]
-        callee isa Symbol && return callee
-        callee isa Expr && callee.head === :. && callee.args[end] isa QuoteNode && return callee.args[end].value
-        nothing
-    end
-    function definition_of(ex)
-        ex isa Expr || return nothing
-        ex.head === :macrocall && return definition_of(ex.args[end])
-        is_definition = ex.head === :function ||
-            (ex.head === :(=) && ex.args[1] isa Expr && ex.args[1].head in (:call, :where))
-        is_definition || return nothing
-        name = name_of(ex.args[1])
-        name === nothing && return nothing
-        body = length(ex.args) >= 2 ? ex.args[2] : nothing
-        line = body isa Expr && body.head === :block ?
-            findfirst(a -> a isa LineNumberNode, body.args) : nothing
-        (name, line === nothing ? 0 : body.args[line].line)
-    end
-    function walk(block, stop)
-        arguments = block.args
-        for (k, ex) in enumerate(arguments)
-            ex isa LineNumberNode && continue
-            start = k > 1 && arguments[k - 1] isa LineNumberNode ? arguments[k - 1].line : 0
-            start == 0 && continue
-            next = findnext(a -> a isa LineNumberNode, arguments, k + 1)
-            finish = next === nothing ? stop : arguments[next].line - 1
-            if ex isa Expr && ex.head === :module
-                walk(ex.args[3], finish)
-            else
-                definition = definition_of(ex)
-                if definition !== nothing
-                    name, body = definition
-                    header = body > start ? body - 1 : start
-                    push!(found, (name, start, min(header, finish), finish))
-                end
-            end
-        end
-    end
-    tree isa Expr && walk(tree, last_line)
-    found
 end
 
 """
@@ -392,10 +336,11 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString;
     kinds = Set{Symbol}()
     is_all = false
     by_name = Dict{Symbol, Set{String}}()           # the parts of each function name
-    definitions = Dict{String, Vector{Tuple{Symbol, Int, Int, Int}}}()
+    definitions = Dict{String, Vector{CodeUnit}}()               # the functions of each file at `base`
     function base_definitions(file)
         get!(definitions, file) do
-            _definitions(_git_text(root, `show $base:$file`))
+            units = something(read_code_units(_git_text(root, `show $base:$file`)), CodeUnit[])
+            filter(unit -> unit.kind === :function, units)
         end
     end
     function parts_of_name(name)
@@ -404,9 +349,9 @@ function select_covered_parts(map, root::AbstractString, base::AbstractString;
             for (key, lines) in map
                 file = _map_file(key, root)
                 file !== nothing && endswith(file, ".jl") || continue
-                for (n, first, _, last) in base_definitions(file)
-                    n == name || continue
-                    for number in first:last
+                for unit in base_definitions(file)
+                    unit.name == name || continue
+                    for number in unit.first:unit.last
                         union!(found, get(lines, number, String[]))
                     end
                 end

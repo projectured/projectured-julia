@@ -254,7 +254,8 @@ jobs:
       - name: Make the folder of the tested commit
         run: >-
           julia --startup-file=no tool/make-tested-commit.jl
-          --commit "$GITHUB_SHA" --date "$(git show -s --format=%cI HEAD)"
+          --commit "$GITHUB_SHA"
+          --date "$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)"
           --jobs "$RUNNER_TEMP/jobs.tsv" --into "$CLONE"
           $(find "$RUNNER_TEMP/jobs" -mindepth 1 -maxdepth 1 -type d)
       - name: Push the tested commit

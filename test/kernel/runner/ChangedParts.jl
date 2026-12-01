@@ -185,9 +185,14 @@ function changed_files(root::AbstractString; base::AbstractString = "main")
     sort!(unique!(String.(filter(!isempty, listed))))
 end
 
-# The path of the file of a part from `root`, or "" when it is outside `root`.
+# The path of the file of a part from `root`, or "" when it is outside `root`. A part whose
+# function is a closure over a test function, such as the part of a walk for one domain,
+# belongs to the file of that test function.
 function _part_path(part::TestPart, root::AbstractString)
-    file = _method_file(part.run)
+    run = part.run
+    captured = [getfield(run, name) for name in fieldnames(typeof(run))]
+    walk = findfirst(value -> value isa Function && !isempty(_method_file(value)), captured)
+    file = walk === nothing ? _method_file(run) : _method_file(captured[walk])
     isempty(file) && return ""
     path = relpath(file, root)
     startswith(path, "..") ? "" : path

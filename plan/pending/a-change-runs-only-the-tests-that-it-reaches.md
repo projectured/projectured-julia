@@ -443,6 +443,31 @@ push of its branch, and runs first with a start by hand on that branch.
   of both repositories, a land of projectured-julia selects the parts of omnet-julia from it,
   and the condition of P15 holds for omnet-julia.
 
+### 5.1 The review of steps 1 to 6
+
+A review agent read the diff of steps 1 to 6 on 2026-12-01 and found nine faults. Each one
+holds, and each fix has a test where a test can show it:
+
+- [x] Two new docstrings stood between an old docstring and its function, so `ProjecturedTest`
+  did not load. The new helpers now come before the docstring of the old ones.
+- [x] A part that a closure runs, such as `test_mouse_clicks(json)`, belonged to the file of the
+  closure. Now it belongs to the file of the test function that the closure holds.
+- [x] An insertion before line 1 made a file new. Now a file is new when its old side in the
+  diff is `/dev/null`.
+- [x] A constant or a statement with no method took the module of the first method of its
+  file. Now each code unit knows its scope, the modules around it in the file, and takes the
+  module of the methods of the same scope. A unit with no such module gives no names, so a
+  change of it goes by the folders.
+- [x] The workers of the fixtures of `test_supervised_runs` wrote their parts into the coverage
+  of the job that runs it. Now the part clears `PROJECTURED_TEST_COVERAGE` for them.
+- [x] `function f end` got no name. Now it chooses the parts of `f`. The old parser of the
+  definitions in `CoverageMap.jl` is gone; `parts_of_name` reads the code units.
+- [x] The dates of the tested commits sorted as texts with offsets. Now the date is in UTC.
+- [x] A run with `--coverage` outside git wrote a table of every loaded file. Now it writes
+  none.
+- [ ] A test job reads the repository of tested commits over https with no key, so for a
+  private repository the check sees no choice. Step 8 gives the jobs of omnet-julia the key.
+
 ## 6. What only the owner can do
 
 - Make the two repositories of tested commits (P4), with a deploy key that `TestedCommit.yml` of

@@ -405,6 +405,7 @@ end
 # no coverage, into the file `path`.
 function _write_name_table(workers, options::TestRunOptions, events, columns, sink, output::IO,
                            path::AbstractString, root::AbstractString)
+    isempty(root) && return println(output, "The run is in no git repository, so it writes no table of names.")
     plain = deepcopy(options)
     plain.coverage = ""
     _ensure_job_room!(workers, options.memory_bytes, output)

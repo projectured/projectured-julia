@@ -326,12 +326,6 @@ const _CATALOG_CLICK_GROUPS = (
 )
 
 """
-    make_catalog_click_parts() -> Vector{TestPart}
-
-The parts of the suite that run [`test_catalog_clicks`](@ref): one for each group of
-`_CATALOG_CLICK_GROUPS`, and one for every other domain.
-"""
-"""
     make_catalog_walk_parts(walk, title; level = :slow, limit = 0) -> Vector{TestPart}
 
 The parts of `walk`, a walk over the atomic documents of the catalog that takes `domain`,
@@ -343,6 +337,12 @@ function make_catalog_walk_parts(walk, title::AbstractString; level::Symbol = :s
     [TestPart(() -> walk(; domain); name = "$title($domain)", level, limit) for domain in domains]
 end
 
+"""
+    make_catalog_click_parts() -> Vector{TestPart}
+
+The parts of the suite that run [`test_catalog_clicks`](@ref): one for each group of
+`_CATALOG_CLICK_GROUPS`, and one for every other domain.
+"""
 function make_catalog_click_parts()
     pattern(domains) = Regex("^(" * join(domains, "|") * ")/")
     parts = [TestPart(() -> test_catalog_clicks(; only = pattern(group));

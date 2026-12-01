@@ -449,6 +449,10 @@ function run_supervisor_tests()
             register(Square(3))
             registered_side() = REGISTRY[1].side
             other(x) = x + 1
+            module Inner
+            const LIMIT = 3
+            limit() = LIMIT
+            end
             end
             """
         write(shapes, source)
@@ -463,9 +467,10 @@ function run_supervisor_tests()
             unit_part() = @test Main.Shapes.unit_side() == 1
             registry_part() = @test Main.Shapes.registered_side() == 3
             other_part() = @test Main.Shapes.other(1) == 2
+            limit_part() = @test Main.Shapes.Inner.limit() == 3
             const shapes_suite = TestSuite("shapes", [TestPart(construct_part), TestPart(area_part),
                                                       TestPart(unit_part), TestPart(registry_part),
-                                                      TestPart(other_part)])
+                                                      TestPart(other_part), TestPart(limit_part)])
             end
             """)
         git("add", "-A")
@@ -487,6 +492,8 @@ function run_supervisor_tests()
         @test "Main.Shapes.UNIT" in row(6).defines && "Main.Shapes.Square" in row(6).uses
         @test "Main.Shapes.UNIT" in row(7).uses
         @test row(10).kind === :statement && isempty(row(10).defines)
+        # A constant of an inner module has the module of the methods of its scope.
+        @test row(14).defines == ["Main.Shapes.Inner.LIMIT"] && "Main.Shapes.Inner.LIMIT" in row(15).uses
         # A changed type chooses the part that constructs it, the part that runs a function
         # that names it, and the part that reads a constant made from it.
         map = read_coverage_map(joinpath(coverage, "map.tsv"))
@@ -500,6 +507,8 @@ function run_supervisor_tests()
         @test !("shapes/registry_part" in selection.parts)
         # With no table, the change goes by the folders of the file.
         @test select_covered_parts(map, repository, "HEAD").fallback == ["Shapes.jl"]
+        write(shapes, replace(source, "const LIMIT = 3" => "const LIMIT = 4"))
+        @test select_covered_parts(map, repository, "HEAD"; names = table).parts == Set(["shapes/limit_part"])
         write(shapes, source)
     end
 

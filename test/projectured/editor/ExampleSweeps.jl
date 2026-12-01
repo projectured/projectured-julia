@@ -748,12 +748,6 @@ const _EXAMPLE_CLICK_GROUPS = (
 )
 
 """
-    make_example_click_parts() -> Vector{TestPart}
-
-The parts of the suite that run [`test_part_clicks`](@ref): one for each group of
-`_EXAMPLE_CLICK_GROUPS`, and one for every other example.
-"""
-"""
     get_example_domain(name) -> String
 
 The domain of an example by its name: the word before the first `_`, such as `json` for
@@ -777,6 +771,12 @@ function make_example_walk_parts(walk, title::AbstractString; items = examples, 
      for domain in domains]
 end
 
+"""
+    make_example_click_parts() -> Vector{TestPart}
+
+The parts of the suite that run [`test_part_clicks`](@ref): one for each group of
+`_EXAMPLE_CLICK_GROUPS`, and one for every other example.
+"""
 function make_example_click_parts()
     pattern(starts) = Regex("^(" * join(starts, "|") * ")")
     parts = [TestPart(() -> test_part_clicks(; only = pattern(group));

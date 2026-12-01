@@ -22,7 +22,8 @@
     TestedCommitStatus
 
 What the file `status.tsv` of a tested commit says: `commit`, the full hash; `date`, the
-time of the commit; `parts`, the count of the parts that have a record; `jobs`, the count
+time of the commit in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, so that the order of the texts is the
+order of the times; `parts`, the count of the parts that have a record; `jobs`, the count
 of the jobs; `failed_jobs`, each job that did not end with `success`, as `NAME =>
 CONCLUSION`; and `failed_parts`, each part with an unmarked `Fail`, an `Error`, or a
 result that is not `done`, as `SUITE/NAME`. A tested commit is green when both lists are

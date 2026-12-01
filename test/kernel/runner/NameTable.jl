@@ -148,7 +148,7 @@ function compute_name_table(root::AbstractString)
     prefix = rstrip(root, '/') * "/"
     units = Dict{String, Vector{CodeUnit}}()
     module_of = Dict{Tuple{String, Int}, Module}()                 # of a unit, by its methods
-    file_module_of = Dict{String, Module}()                        # of a file, by its first method
+    scope_module_of = Dict{Tuple{String, String}, Module}()        # of a scope of a file, by its methods
     defines = Dict{Tuple{String, Int}, Set{String}}()
     uses = Dict{Tuple{String, Int}, Set{String}}()
     owners = Set{Module}()
@@ -163,7 +163,7 @@ function compute_name_table(root::AbstractString)
         k = findlast(unit -> unit.kind !== :module && unit.first <= method.line <= unit.last, found)
         k === nothing && return
         get!(module_of, (relative, k), method.module)
-        get!(file_module_of, relative, method.module)
+        get!(scope_module_of, (relative, found[k].scope), method.module)
         push!(owners, Base.moduleroot(method.module))
         _lowered_names!(get!(Set{String}, uses, (relative, k)), method)
         _type_names!(get!(Set{String}, uses, (relative, k)), method.sig)
@@ -176,7 +176,9 @@ function compute_name_table(root::AbstractString)
     rows = NameTableRow[]
     for (file, found) in units, (k, unit) in enumerate(found)
         unit.kind === :module && continue
-        owner = get(module_of, (file, k), get(file_module_of, file, nothing))
+        # A unit with no method takes the module of the methods of its scope; with none,
+        # it gives no names, so a change of it goes by the folders of its file.
+        owner = get(module_of, (file, k), get(scope_module_of, (file, unit.scope), nothing))
         used = get!(Set{String}, uses, (file, k))
         defined = get!(Set{String}, defines, (file, k))
         if unit.kind !== :function && owner !== nothing
@@ -184,7 +186,8 @@ function compute_name_table(root::AbstractString)
                 isdefined(owner, symbol) || continue
                 push!(used, _qualified_name(Base.binding_module(owner, symbol), symbol))
             end
-            unit.name === Symbol("") || push!(defined, _qualified_name(owner, unit.name))
+            unit.name !== Symbol("") && isdefined(owner, unit.name) &&
+                push!(defined, _qualified_name(owner, unit.name))
         end
         push!(rows, NameTableRow(file, unit.first, unit.last, unit.kind,
                                  sort!(collect(defined)), sort!(filter(is_kept, collect(used)))))

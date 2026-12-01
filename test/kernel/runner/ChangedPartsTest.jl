@@ -120,6 +120,9 @@ function test_changed_parts()
         selection = lib("    return y * 2\n", "    # a comment\n\n    return y * 2\n")
         @test isempty(selection.parts) && isempty(selection.fallback)
         @test selection.kinds == Set([:file_texts]) && !selection.is_all
+        # A line at the top of a file that is there is no new file.
+        selection = chosen("source/Lib.jl", "# The library.\n" * source)
+        @test isempty(selection.parts) && isempty(selection.fallback)
         selection = lib("beta(x) = x - 1\n", "")
         @test names(selection) == ["beta_part"]                # a method that went
         moved = replace(replace(source, "beta(x) = x - 1\n" => ""), "gamma(x)" => "beta(x) = x - 1\ngamma(x)")
@@ -133,6 +136,9 @@ function test_changed_parts()
         # A new method chooses the parts of its name, and changes a method table.
         selection = lib("beta(x) = x - 1\n", "beta(x) = x - 1\nalpha(x, y) = x + y\n")
         @test names(selection) == ["alpha_part"] && :method_tables in selection.kinds
+        # `function f end` is a method table of its name.
+        selection = lib("beta(x) = x - 1\n", "beta(x) = x - 1\nfunction beta end\n")
+        @test names(selection) == ["beta_part"] && isempty(selection.fallback)
         # A changed macro chooses each definition that calls it.
         @test names(lib(":(\$(esc(e)) * 2)", ":(\$(esc(e)) * 3)")) == ["gamma_part"]
         # A changed struct and a changed export list go by the folders of the file.
@@ -165,12 +171,14 @@ function test_changed_parts()
             Base.include_string(holder, "$name() = @test true", joinpath(root, path))
         end
         part(name) = Base.invokelatest(getglobal, holder, name)
+        # A part that a closure over a test function runs belongs to the file of that function.
+        walk = part(:test_tree)
         suite = TestSuite("all", [part(:test_text), TestSuite("json", [part(:test_json)]),
-                                  part(:test_tree)])
+                                  TestPart(() -> walk(); name = "test_tree(json)")])
         names(chosen) = chosen === nothing ? String[] :
             [entry isa TestSuite ? entry.name * "/" * join(names(entry), ",") : entry.name
              for entry in chosen.entries]
-        @test names(select_changed_parts(suite, root, ["test/platform/tree"])) == ["test_tree"]
+        @test names(select_changed_parts(suite, root, ["test/platform/tree"])) == ["test_tree(json)"]
         chosen = select_changed_parts(suite, root, ["test/domain/json", "test/platform/text"])
         @test names(chosen) == ["test_text", "json/test_json"]
         @test select_changed_parts(suite, root, ["test/kernel"]) === nothing
