@@ -33,6 +33,10 @@ exact statement of a law or the size of a step.
 - **Local check.** A test of one projection alone, with stand-ins for its children that keep the
   law.
 - **Model.** A copy of a function in the language of a proof tool, written by hand.
+- **Combination.** A parent projection, a child projection of it, and the count of the children
+  of the parent as one of three classes: none, one, more than one.
+- **Cover.** A smallest set of examples that reaches each combination that the whole list
+  reaches.
 
 ## 3. What exists
 
@@ -65,6 +69,21 @@ part".
 - **One semantics has two implementations.** `test/kernel/reference/ReferenceRulesTest.jl`
   (1192 lines) keeps the compiled matcher of `@reference_case` and the interpreted matcher of
   `ReferenceRules` in step.
+- **The catalog and the examples run the same four drivers.** `CATALOG_TESTERS` of
+  `test/platform/editor/CatalogRunner.jl` is `test_printer`, `test_reader`, `test_repl` and
+  `test_position_navigation`. The sweeps of `examples` run the same four. So a projection of a
+  plain example, such as `json`, runs under each driver in both lists.
+- **The variants of an atom hold each other.** The printer, the reader and the repl driver run
+  on each variant of an atom. The guide says that the catalog finds the single step projection,
+  then one to `:text`, then one to `:graphics`. So the projection of the atom runs for each
+  variant, and the later stages run once for each atom.
+- **Neither list holds the other.** The catalog has an atom for each type that has a printer,
+  and `test_catalog_coverage` guards that. A compound atom has one child, such as
+  `JsonArray(JsonNumber(1))`, so its print has no separator. Only the examples reach a
+  separator, a deeper nesting, and the generic projections such as `reversing`, `filtering`
+  and `lazy`. Five drivers run only on `examples`.
+- **Nothing measures the overlap.** Twelve names of `examples` start with `json`, eight with
+  `chart` and six with `formula`. Their pipelines are not compared.
 - **One experiment ran.** The appendix gives it. Z3 decided ten claims on the box functions of
   `source/backend/sdl/SdlBackend.jl` in 0.14 s. It proved nine and refuted one.
 
@@ -101,13 +120,13 @@ assumes that the run time of the part is most of its time, which §3 says is not
 
 | Part | Now (s) | Technique | After (s) | Confidence |
 |---|---|---|---|---|
-| `test_catalog` | 556–666 | A, B | 300–450 | low |
-| `test_position_navigations` | 379–392 | A | 60–130 | medium |
+| `test_catalog` | 556–666 | A, B, H | 300–450 | low |
+| `test_position_navigations` | 379–392 | A, H | 60–130 | medium |
 | `test_platform` | 250–365 | case by case | no estimate | |
 | `test_typeins` | 175–212 | C | 45–70 | medium |
 | `test_application` | 158–174 | none | the same | |
 | `test_text_navigation_invariants_all` | 128–150 | A, F | 20–40 | medium to low |
-| `test_repls` | 129–149 | D | 50–80 | low |
+| `test_repls` | 129–149 | D, H | 50–80 | low |
 | `test_natural_renders_every_atom` | 110–146 | none | the same | |
 | `test_natural_round_trips_every_atom` | 80–117 | G | no estimate | |
 | `test_evaluator_toplevel` | 58–101 | none | the same | |
@@ -121,7 +140,8 @@ assumes that the run time of the part is most of its time, which §3 says is not
 | `test_mouse_clicks` | 71–72 | E | 20–35 | low |
 
 The ten parts with an estimate take about 32 minutes in sum now, and 9 to 15 minutes after.
-The other 61 parts take less than 60 s each, and this plan did not study them.
+The other 61 parts take less than 60 s each, and this plan did not study them. No estimate
+counts technique H, because its step measures the overlap first.
 
 The techniques:
 
@@ -140,6 +160,14 @@ The techniques:
 - **G, one description.** Make both sides from one description: the printer and the parser of a
   format from one grammar, and one of the two matchers from the other. The test of the two
   sides against each other is then not needed.
+- **H, the cover.** Measure the overlap of the catalog and the examples in two ways. By lines:
+  the coverage map gives each line that a sweep of `examples` executes and `test_catalog()`
+  does not. Those lines are not redundant, so this is an upper bound of the overlap. By
+  combinations: a walk of the IO map of each example collects its combinations, and a greedy
+  choice gives a cover. The four drivers that both lists run then run on the catalog and on the
+  cover. The same walk lists each combination that no example reaches. This needs no law, and
+  it asserts less than today: a fault that needs three levels is outside the measure. D4
+  measures what that costs.
 
 ## 6. The tools
 
@@ -166,6 +194,8 @@ The techniques:
   by hand gets a local check.
 - **D6.** One composed example for each domain stays in each sweep. It shows that the macro uses
   the generator and that the model matches the code.
+- **D7.** The measure of technique H comes before a change of a list. No example leaves a sweep
+  on a guess.
 
 ## 8. Steps
 
@@ -173,13 +203,16 @@ The techniques:
    this plan. Drop a part whose run time is small.
 2. Write the law of §4.1 exactly, with the references that have no image.
 3. Apply technique B to `test_printers()` and `test_readers()`.
-4. Choose the tool for §4.1 after the answers of §9. Establish the law for the two wirings of D2,
+4. Measure the overlap of the catalog and the examples, by lines and by combinations: technique
+   H. Write the cover, and each combination that no example reaches, into this plan. Then run
+   the four shared drivers on the catalog and on the cover.
+5. Choose the tool for §4.1 after the answers of §9. Establish the law for the two wirings of D2,
    then for the other five.
-5. Write the local check, and run it on each pair by hand.
-6. Make the three navigation sweeps smaller: technique A.
-7. Establish §4.2 and make `test_typeins()` smaller: technique C.
-8. Establish §4.3 and §4.4, and make the click sweeps and the walks smaller: techniques E and F.
-9. Decide on D and G after the measurements of the steps before.
+6. Write the local check, and run it on each pair by hand.
+7. Make the three navigation sweeps smaller: technique A.
+8. Establish §4.2 and make `test_typeins()` smaller: technique C.
+9. Establish §4.3 and §4.4, and make the click sweeps and the walks smaller: techniques E and F.
+10. Decide on D and G after the measurements of the steps before.
 
 ## 9. Questions for the owner
 
@@ -195,6 +228,10 @@ The techniques:
    `ProjectionTemplate.jl` is not sealed. A proof of a sealed file stays valid while the seal
    holds.
 5. Where does a proof tool run: on each machine, or only on GitHub?
+6. Does a compound atom get a form with no child and a form with two children? The catalog then
+   reaches the separators, and the cover of the examples is smaller.
+7. Does each of the printer, the reader and the repl driver run on one variant of an atom, when
+   the measure by lines shows that the other variants reach no other line?
 
 ## 10. Not in this plan
 
@@ -202,7 +239,8 @@ The techniques:
   a pixel of a native backend, and a scenario of the application.
 - The selection of the parts by a change. That is the plan
   [a-change-runs-only-the-tests-that-it-reaches.md](a-change-runs-only-the-tests-that-it-reaches.md).
-  That plan runs fewer parts. This plan makes a part smaller. Neither needs the other.
+  That plan runs fewer parts. This plan makes a part smaller. Only the measure by lines of
+  technique H needs the map of that plan.
 - A fix for the finding of the appendix.
 
 ## Appendix. The experiment of 2026-12-01
