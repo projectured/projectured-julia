@@ -12,7 +12,7 @@ name: Tested commit
 
 on:
   push:
-    branches: [main]
+    branches: [main, tests-from-tested-commit]
     paths-ignore: ['plan/**']
   workflow_dispatch:
 
