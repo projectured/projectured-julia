@@ -300,9 +300,9 @@ worktree.
   the keyboard guide, and `naming-rules.md`. Then the run of all the parts before the land, the
   fast parts of the repositories that develop this one, the land with the approval of the owner,
   and the record of the compile lists. Done: the guides, the run of all the parts on the branch
-  rebased over main 49b6e82e1 (798 parts, each `done`, 0 fail, 0 error, 3826 broken, in the record
-  of `ad094b295dcb`), and the fast parts of omnet-julia rebased over main b8e3fdfaa (265 parts,
-  each `done`, 0 fail, 0 error, in the record of `a9dd57217d6d`). Open: the land, and the record
+  rebased over main 56b217851 (798 parts, each `done`, 0 fail, 0 error, 3827 broken, in the record
+  of `d98462c32e20`), and the fast parts of omnet-julia rebased over main fa364c804 (265 parts,
+  each `done`, 0 fail, 0 error, in the record of `a874f01b3288`). Open: the land, and the record
   of the compile lists.
 
 ## 6. Not in this plan
@@ -664,3 +664,9 @@ worktree.
   functions of the assistant. Omnet main moved to fa364c804, with three changes for the master of
   Julia. Both branches rebased with no conflict: be2631ae2 is 5b77e0cb5, and in omnet-julia
   a9dd57217 is a874f01b3.
+- **The runs on main 56b217851.** The full run of `d98462c32` gave 798 parts, each `done`, 0 fail,
+  0 error, 3827 broken. The memory cycle counts one known growth more than the record of main,
+  because the growth of store 3 moves between the root and the line of the folder. The fast run of
+  omnet-julia a874f01b3 against it gave 265 parts, each `done`, 0 fail, 0 error, 265 broken. Then
+  main took two plans and the compile list of `ProjecturedKernelTest`, with no change of the code.
+  The branch rebased over main ca9328393 with no conflict, and d98462c32 is 172cbd6f4.
