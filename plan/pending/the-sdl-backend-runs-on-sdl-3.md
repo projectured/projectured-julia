@@ -1,8 +1,8 @@
 # The SDL backend runs on SDL 3
 
 Status: DECIDED, 2026-12-02. The owner chose D1 (a), D2 (a), D3 (b), D4 (a) with
-Wayland right after, D5 (a) and (b) later, D6 (a) after the probe of step 0.3, and
-D7 (a) (§4). Step 0 is next.
+Wayland right after, D5 (a) and (b) later, D6 (a), which the probe of step 0.3 confirmed
+(§3.7), and D7 (a) (§4). Steps 0.1 and 0.2 are next.
 
 ## 1. The purpose
 
@@ -189,6 +189,42 @@ The preference can not go into the app package, because the builder writes its
 `LocalPreferences.toml` again at each start. The packages above `SDL2_jll` compile
 again, once on the way in and once on the way back.
 
+### 3.7 The popup windows on the machine of the owner, step 0.3, 2026-12-02
+
+A probe called the SDL 3.4.20 of Fedora directly under `x11` and under `wayland`, on
+KDE with two displays. It made a toplevel window of 600×400 and popup windows of it,
+and it read the place of each popup from SDL and the colour of the screen at its
+centre, from a screenshot that it deleted at once.
+
+- **The frame.** `SDL_GetWindowPosition` of a popup answers its offset from its
+  parent, on both drivers. The colour of the screen confirmed each place.
+- **A submenu follows its menu.** A submenu is a popup of the menu. When
+  `SDL_SetWindowPosition` moved the menu, the submenu moved with it, on both drivers.
+- **The focus.** A menu with `SDL_WINDOW_NOT_FOCUSABLE` and a tooltip left the key
+  focus in the toplevel window, on both drivers (D5 a). A menu without it took the
+  focus, and the toplevel window had it back when the menu went (D5 b).
+- **Past the bottom and the right of the display, under `x11`.** A menu at the
+  offset (20, 1920) slid up until its bottom met the bottom of the display, over
+  the panel. A menu at the offset (1920, 40) slid left until its right side met the
+  right side of the display of its parent; it did not go to the other display. A
+  menu that crossed the bottom of the display from inside a window 1000 high slid
+  the same way. None moved to the other side of its anchor.
+- **The same under `wayland`.** SDL moves an offset that lies outside the parent to
+  the edge of the parent: (20, 1920) became (20, 400), just below the window, and
+  (1920, 40) became (600, 40), just right of it. A menu that crossed the bottom of
+  the display from inside a window 1000 high (offset (20, 950), 300 high) stood at
+  (20, 716): the compositor slid it up, and did not move it above its anchor. Its
+  bottom then met the top of the panel if the window stood under a title bar of 28
+  pixels, as under `x11`; a Wayland client can not know the place of its window, so
+  this is not certain. Under `wayland` the usable bounds of a display are the whole
+  display.
+- **A show twice under `x11`.** Each popup window got `SHOWN`, `HIDDEN` and `SHOWN`
+  when it was made. Under `wayland` it got one `SHOWN`.
+
+So D6 (a) stands: on X11 the backend keeps its own placement, which SDL would
+otherwise spread over the panel, and on Wayland the compositor slides a menu inside
+the usable area and never flips it.
+
 ## 4. Decisions of the owner
 
 Each decision names the ways, and the first way is the recommendation.
@@ -272,8 +308,7 @@ the whole display (§3.4).
 Recommended: (a), and (b) later if the slide on Wayland disturbs. Step 0.3 checks on
 KDE what the compositor does with the positioner.
 
-**Decided: (a)**, 2026-12-02, unless the probe of step 0.3 shows a reason against
-it.
+**Decided: (a)**, 2026-12-02. The probe of step 0.3 confirmed it (§3.7).
 
 **D7. How the tests and the workload get popups.**
 
@@ -309,7 +344,7 @@ Wayland, follows on `main` right after the land, and the plan stays in
 2. **Fault 1 of §3.6.** Step 0.1 shows H1 in the tests that compare a partial paint
    with a full paint. Only if those tests pass does the owner run the IDE through
    sdl2-compat with the partial render off, for the second suspect.
-3. **A popup window on this machine.** A probe of about 100 lines calls the SDL 3 of
+3. **Done 2026-12-02, §3.7. A popup window on this machine.** A probe of about 100 lines calls the SDL 3 of
    Fedora directly: a toplevel window, a popup menu below a point of it, a submenu of
    the popup, a move of the popup with `SDL_SetWindowPosition`, a popup at the right
    and at the bottom edge of a display. It runs under `wayland` and `x11` on KDE. It
@@ -383,7 +418,7 @@ run but do the wrong thing.
    web, console and video backends ignore the field.
 2. The backend makes a window with a parent through `SDL_CreatePopupWindow`, at the
    place of the window minus the place of the parent. The place of a popup window
-   moves with `SDL_SetWindowPosition` in the frame of the parent (step 0.3 checks
+   moves with `SDL_SetWindowPosition` in the frame of the parent (§3.7 confirms
    this). A popup whose parent changes is destroyed and made again.
 3. A tooltip is a popup window with `SDL_WINDOW_TOOLTIP`. A menu and a dropdown list
    are popup windows with `SDL_WINDOW_POPUP_MENU`, and with
@@ -395,6 +430,12 @@ run but do the wrong thing.
 6. SDL destroys the popup windows of a window that it destroys. The backend closes
    the popup windows of a window before the window, or forgets their records when
    it closes the parent, so it never destroys a window twice.
+7. Under `x11` SDL shows each new popup window, hides it and shows it again (§3.7).
+   The list of §6 watches for a flash when a menu opens.
+8. Under `wayland` SDL moves an offset that lies outside the parent to the edge of
+   the parent (§3.7). A popup that the placement puts past the edge of its parent,
+   such as a submenu at the right of a menu that ends at the right of the window,
+   stands at that edge, so step 5 checks the submenus near the edges of a window.
 
 ### Step 5. Wayland
 
