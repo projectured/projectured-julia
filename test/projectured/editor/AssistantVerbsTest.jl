@@ -599,7 +599,9 @@ end
                 parameter !== Union{} && parameter <: Document || continue
                 types = copy(parameters)
                 types[position] = ReferencedDocument{parameter}
-                @test hasmethod(value, Tuple{types...}) ||
+                # A parameter can hold a type variable of the method, as `CellVector{T}`, so the
+                # question is the tuple type under the type variables of the method.
+                @test hasmethod(value, Base.rewrap_unionall(Tuple{types...}, method.sig)) ||
                       error(string(nameof(entry.module_), ".", name, " takes a ", parameter, " as argument ",
                                    position, " and no part: ", method))
             end
