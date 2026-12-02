@@ -1,6 +1,7 @@
 # The SDL backend runs on SDL 3
 
-Status: DECIDED, 2026-12-02. The owner chose D1 (a), D2 (a), D3 (b), D4 (a) with
+Status: DECIDED, 2026-12-02. The owner chose D1 (a) with (c) until the recipes are in
+the registry, D2 (a), D3 (b), D4 (a) with
 Wayland right after, D5 (a) and (b) later, D6 (a), which the probe of step 0.3 confirmed
 (§3.7), and D7 (a) (§4). Steps 0.1 and 0.2 are next.
 
@@ -241,7 +242,7 @@ Each decision names the ways, and the first way is the recommendation.
 
 Recommended: (a), with (c) for the work until the JLLs are in the registry.
 
-**Decided: (a)**, 2026-12-02.
+**Decided: (a), with (c) until the recipes are in the registry**, 2026-12-02.
 
 **D2. Where the bindings come from.**
 
@@ -545,8 +546,7 @@ A test of the SDL suite fails for each of these but H8: the tests push text even
   The backend never loads both (D3 b), but a probe of the port that compares the two
   does, and calls each through its own library.
 - The wait for the recipes of D1 (a) has no known length. The work of steps 1 to 3
-  uses the libraries of the system meanwhile (D1 c), if the owner agrees; otherwise
-  step 2 waits for the recipes.
+  uses the libraries of the system meanwhile (D1 c).
 - The port branch lives long (D3 b), and `main` moves under it. It rebases on
   `main` at each step, and the parts that `main` changes in the backend are ported
   again.
