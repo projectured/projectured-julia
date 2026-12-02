@@ -645,3 +645,22 @@ worktree.
     inside. The branch is rebased over main bf839dfae and follows that form: its own change of the
     undo rule is gone. The open of a menu of commands keeps the mark around its record too; the
     window drops it, because the move of the point of the menu into the screen changes the open.
+- **The runs on main 6b59ace39.** The full run of `be2631ae2` gave 798 parts, and three of them did
+  not pass. `test_editor_memory_cycle` named the known growth of store 3 one line up, as above:
+  `Memory{WeakRef}` gained 766 KB in the second half. `test_catalog_clicks(julia, rst, xml, json,
+  yaml, syntax)` and `test_part_clicks(fsm)` ran past their bound of 1800 s. Their stacks showed
+  work in a click, not a wait. The test packages compiled more while they ran, because the compile
+  lists of main do not resolve on the branch: 652 of the 3560 recorded calls of `ProjecturedJulia`.
+  The three parts ran again on the clean worktree with two workers, each `done` with 0 fail. The
+  stored record of `be2631ae2c4e` holds 798 parts, each `done`, 0 fail, 0 error, 3826 broken.
+- **The fast run of omnet-julia against it.** The first try lost 4 processes to the cap of its job,
+  9 GB beside two land runs of another session, in the precompile of `OmnetPresentationExample`. No
+  image of the depot was broken. The second try with 14 GB gave 265 parts `done` and one fail of
+  time in `test_simulator`: 160 000 appends took 14.6 ms, more than 64 times the 0.11 ms of 10 000.
+  The part passed alone. The stored record of `a9dd57217d6d` holds 265 parts, each `done`, 0 fail,
+  0 error, 265 broken.
+- **The rebase over main 56b217851.** Main moved during those runs. Projectured main took a method
+  for `Union{}` of each function that the document macro extends, and a change of the check of the
+  functions of the assistant. Omnet main moved to fa364c804, with three changes for the master of
+  Julia. Both branches rebased with no conflict: be2631ae2 is 5b77e0cb5, and in omnet-julia
+  a9dd57217 is a874f01b3.
