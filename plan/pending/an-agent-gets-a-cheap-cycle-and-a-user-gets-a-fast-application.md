@@ -896,7 +896,7 @@ hash of its code, and each docstring: 298 modules, 127,952 global names, 45,564 
 | Load from text | 19.2 s | 199 s and 205 s (two runs) |
 | Lowering in the load from text | 17.9 s in 6,077 calls | 171 s and 175 s in 89,598 calls |
 | Load with the record | 26.7 s | 205 s and 211 s (two runs) |
-| Load from stored forms | 2.5 s | 76 s and 39.5 s (two runs; the cause of the spread is not known) |
+| Load from stored forms | 2.5 s | 39.5 s, 44.3 s and 36.9 s (three runs) |
 | Lowering in the load from stored forms | 0.24 s in 1,358 calls | 9.4 s in 54,628 calls |
 | Lines of the description | 27,637 | 260,809 |
 | Lines that differ, text against record, with no number of a generated name | 0 | 0 |
@@ -914,8 +914,11 @@ The source of the 124 packages is 22.8 MB of text in 2,011 files (465,978 lines)
 3. A form can lower more code when it runs: `@eval` and `eval` in a loop, `include_string`,
    and the default constructors of a `struct`. 2,958 forms do it, in 54,628 calls. The
    stored form does not hold that code, so the load from stored forms lowers for 9.4 s.
-4. The load from stored forms of all packages is: 3.9 s for the read of the store, 9.4 s
-   for the lowering of fact 3, 16.6 s of compile, and the rest for the evaluation.
+4. The load from stored forms of all packages, in the run of 39.5 s, is: 3.9 s for the
+   read of the store, 9.4 s for the lowering of fact 3, 16.6 s of compile, and the rest for
+   the evaluation. One run before the three of the table took 76 s. It was the first load
+   from stored forms of all packages, with no measure of the compile time, and its cause is
+   not known.
 5. The stored forms give no machine code. The 23 fast parts of the JSON suite take 202 s
    (185 s of compile) in the process from stored forms and 176 s (161 s of compile) in the
    process from text. The same parts take 13 s in the record of `main`, which is of Julia
@@ -988,12 +991,11 @@ What this means for the design (a proposal of the session, not decided):
 3. A form whose macro has a side effect at expansion time, and a form that lowers code
    when it runs, need a rule. The first kind is 1 form of 36,279. The second kind is 8 % of
    the forms.
-4. A load from stored forms is not a start for the user or for an agent: 40 s to 76 s for
+4. A load from stored forms is not a start for the user or for an agent: 37 s to 44 s for
    all packages, and no machine code. It is a way to make the loaded program once, which a
    copy or an image then keeps.
 
-Method: `tool/probe-lowered-forms.jl` on the local branch `p3-lowered-forms` of
-projectured-julia (not on `main`, not pushed). Run it with
+Method: `tool/probe-lowered-forms.jl` of projectured-julia. Run it with
 `julia --startup-file=no --threads=1 --project=environment/all tool/probe-lowered-forms.jl record <folder> --dump --late Projectured <packages>`,
 then `replay <folder> --dump --test ProjecturedJSONTest test_json`, then
 `compare <folder>/record.dump <folder>/replay.dump --locals`.
