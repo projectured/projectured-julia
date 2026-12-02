@@ -50,35 +50,44 @@ function __init__()
     nothing
 end
 
-# Pixel size of the primary monitor from xrandr's RandR 1.5
-# `--listmonitors`. SDL can fold a multi-monitor X screen into a single
-# "display" whose bounds span every monitor, hiding the per-monitor layout;
-# xrandr still reports each monitor's own pixel size. Returns `(width,
-# height)` for the monitor flagged primary (`*`), falling back to the first
-# listed monitor. Returns `nothing` when DISPLAY is unset, xrandr is missing
-# or unparseable, or — with `require_multi=true` — fewer than two monitors
-# are present (so genuinely single-monitor setups keep SDL's usable bounds).
-function _x11_primary_monitor_size(; require_multi::Bool=false)
-    haskey(ENV, "DISPLAY") || return nothing
-    try
-        out = readchomp(pipeline(`xrandr --listmonitors`, stderr=devnull))
-        mons = Tuple{Int,Int}[]
-        primary = nothing
-        for line in split(out, '\n')
-            # e.g. " 0: +*DP-2 5120/600x2880/340+0+0  DP-2"
-            m = match(r"^\s*\d+:\s+\+(\*?)\S+\s+(\d+)/\d+x(\d+)/\d+", line)
-            m === nothing && continue
-            wh = (parse(Int, m.captures[2]), parse(Int, m.captures[3]))
-            push!(mons, wh)
-            m.captures[1] == "*" && primary === nothing && (primary = wh)
-        end
-        isempty(mons) && return nothing
-        require_multi && length(mons) < 2 && return nothing
-        return primary === nothing ? mons[1] : primary
+# The monitors of the X11 screen, `(x, y, width, height)` in device pixels, the
+# primary first, from `xrandr --listmonitors` (RandR 1.5): the SDL2 of
+# `SDL2_jll` is built with no XRandR and no Xinerama, so it reports one display
+# that spans every monitor, and xrandr still lists each monitor with its place
+# and its size. `nothing` when the video driver of SDL is not X11, xrandr is
+# missing, or its answer lists no monitor.
+function _read_x11_monitors()
+    _is_x11_video() || return nothing
+    text = try
+        readchomp(pipeline(`xrandr --listmonitors`, stderr=devnull))
     catch
-        # xrandr not installed, no RandR 1.5, or parse failure — fall through.
         return nothing
     end
+    monitors = _parse_xrandr_monitors(text)
+    isempty(monitors) ? nothing : monitors
+end
+
+# Whether SDL draws with its X11 video driver.
+function _is_x11_video()
+    driver = SDL_GetCurrentVideoDriver()
+    driver != C_NULL && unsafe_string(driver) == "x11"
+end
+
+# The monitors that the text of `xrandr --listmonitors` lists, `(x, y, width,
+# height)`, the primary (`*`) first, then the others in their order. A line is
+# like ` 0: +*DP-2 5120/600x2880/340+0+0  DP-2`.
+function _parse_xrandr_monitors(text::AbstractString)
+    monitors = NTuple{4,Int}[]
+    primary = 0
+    for line in split(text, '\n')
+        m = match(r"^\s*\d+:\s+\+(\*?)\S+\s+(\d+)/\d+x(\d+)/\d+\+(-?\d+)\+(-?\d+)", line)
+        m === nothing && continue
+        push!(monitors, (parse(Int, m.captures[4]), parse(Int, m.captures[5]),
+                         parse(Int, m.captures[2]), parse(Int, m.captures[3])))
+        m.captures[1] == "*" && primary == 0 && (primary = length(monitors))
+    end
+    primary > 1 && pushfirst!(monitors, popat!(monitors, primary))
+    monitors
 end
 
 # Start the video subsystem of SDL when it does not run, and answer whether it
@@ -119,9 +128,12 @@ function get_sdl_display_size(; display::Integer=0)
     # primary-monitor size. Only when SDL reports a single display (so we do
     # not override a setup where SDL already enumerates monitors correctly).
     if display == 0 && SDL_GetNumVideoDisplays() <= 1
-        mon = _x11_primary_monitor_size(; require_multi=true)
-        mon === nothing || return (_to_logical(mon[1], _PROBED_DISPLAY_DENSITY[]),
-                                   _to_logical(mon[2], _PROBED_DISPLAY_DENSITY[]))
+        monitors = _read_x11_monitors()
+        if monitors !== nothing && length(monitors) >= 2
+            _, _, width, height = monitors[1]
+            return (_to_logical(width, _PROBED_DISPLAY_DENSITY[]),
+                    _to_logical(height, _PROBED_DISPLAY_DENSITY[]))
+        end
     end
 
     rect = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
@@ -6409,11 +6421,19 @@ end
 
 # The usable area of each display, `(x, y, width, height)` in logical pixels at the
 # zoom 1, the main display first. With one display there is none: the work area of
-# `backend.display` serves, as `get_sdl_display_size` finds it, also where SDL folds
-# several monitors of X11 into one display.
+# `backend.display` serves, as `get_sdl_display_size` finds it. Where SDL folds
+# several monitors of X11 into one display, each monitor that xrandr lists is an
+# area, whole, because xrandr knows no panel: so a popup opens on the monitor of its
+# window, and not on the primary one.
 function _read_display_areas(backend::SdlBackend)
     count = SDL_GetNumVideoDisplays()
-    count <= 1 && return NTuple{4,Int}[]
+    if count <= 1
+        monitors = _read_x11_monitors()
+        (monitors === nothing || length(monitors) < 2) && return NTuple{4,Int}[]
+        density = _PROBED_DISPLAY_DENSITY[]
+        return NTuple{4,Int}[Tuple(_to_logical(value, density) for value in monitor)
+                             for monitor in monitors]
+    end
     unit_ratio = _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[])
     areas = NTuple{4,Int}[]
     for index in 0:(count - 1)

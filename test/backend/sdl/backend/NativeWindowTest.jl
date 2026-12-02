@@ -695,6 +695,24 @@ end
     quit_backend!(backend)
 end
 
+@testset "each monitor that xrandr lists is a display area, the primary first" begin
+    SDL = ProjecturedSDL.SdlModule
+    # Two monitors, the first one lower than the top of the screen and the second
+    # one turned on its side.
+    listed = """
+        Monitors: 2
+         0: +*OUT-A 1600/400x900/230+0+300  OUT-A
+         1: +OUT-B 1200/300x1600/400+1600+0  OUT-B"""
+    @test SDL._parse_xrandr_monitors(listed) == [(0, 300, 1600, 900), (1600, 0, 1200, 1600)]
+    # The primary comes first wherever xrandr lists it.
+    listed = """
+        Monitors: 2
+         0: +DP-1 2560/600x1440/340+0+0  DP-1
+         1: +*DP-2 1920/530x1080/300+2560+0  DP-2"""
+    @test SDL._parse_xrandr_monitors(listed) == [(2560, 0, 1920, 1080), (0, 0, 2560, 1440)]
+    @test isempty(SDL._parse_xrandr_monitors("Monitors: 0"))
+end
+
 @testset "a frame gives the placements the size that the display holds" begin
     # A frame asks SDL and `xrandr` nothing. The backend reads the size when it
     # starts and again at a display event.
