@@ -4,8 +4,9 @@
 > plan.** The owner asked for the collection on 2026-12-01: "let's just gather our knowledge and
 > write it down, start with what we have so far and we will work from that". The owner made the
 > twelve decisions of section 12 on 2026-12-01. Of the five proofs that the design stands on,
-> P1 and P2 are done and hold (section 12.20); P3, P4 and P5 are not started. A plan comes
-> after the proofs. Each number names what was measured, when, and by which session. A proposal
+> P1 and P2 are done and hold (section 12.20). P4 holds on the test project of the compiler
+> server, with two faults and five parts that are not proven (section 12.21). P3 and P5 are
+> not started. A plan comes after the proofs. Each number names what was measured, when, and by which session. A proposal
 > is marked as a proposal. Add a fact with its date; do not remove a fact that a later one
 > corrects, but mark it.
 
@@ -760,3 +761,101 @@ The fast parts on Julia 1.15.0-DEV.911, in worker processes, with no network:
 3. The slower `methods(f)` of the master of Julia is JuliaLang/julia issue 65399, posted by
    the owner on 2026-12-01. It is a regression of 1.14: 1.13.1 is fast, 1.14.0-beta2 and the
    nightly are slow, and only a function with a fallback method shows it.
+
+### 12.21 The result of P4 (measured 2026-12-02)
+
+The claim holds on the test project: a process that has the definitions and no machine
+code runs its workload with machine code from the store and compiles no function of the
+workload. Two faults came out of it, and five parts of the claim are not proven.
+
+Measured on Julia 1.15.0-DEV.911 with the series (`d7634dd080`) and CompilerServer.jl
+`74d817a` of the branch `test-project-builds`, with one change of mine: `install_apart`
+can install a part of the pieces of a store. The project is the generated test project of
+the compiler server at the size `medium`: three packages, 7,118 lines. The workload is the
+three reports and one run of the application. Each kind of process is new, has one thread,
+and ran three times. A time is the median of the three.
+
+| | Package files with the code (stock) | The process compiles | Each piece at the start | A piece at the first call |
+| --- | --- | --- | --- | --- |
+| Functions of the workload that the process compiles | 5 | 4,548 | 0 | 0 |
+| Pieces that the process takes from the store | none | none | 5,168 of 5,168 | 840 of 5,168 |
+| Time before the workload | 0 | 0 | 1.13 s | 0.38 s |
+| Time of the workload | 0.053 s | 6.12 s | 0.046 s | 0.457 s |
+| Memory that the process wrote after the load and keeps after a collection | 18 MB | 351 MB | 150 MB | 109 MB |
+| Checksums of the output | the reference | the same | the same | the same |
+| Stack trace in the output | the reference | the same | 3 frames are absent | 3 frames are absent |
+
+1. The question at the first call needs no change of Julia. The runtime calls a Julia
+   function when a method instance has no code (`jl_type_infer`), and it takes a code
+   instance with code as the answer (`jl_compile_method_very_internal`).
+   `jl_set_typeinf_func` replaces that function. The test function looks in the store,
+   installs the piece and each piece that it calls directly, and answers. The runtime asked
+   223 times and got 223 answers.
+2. The runtime asks with the exact argument types when the caller knows the callee, and
+   the store holds that form. A lookup must try the exact method instance first and the
+   wider one of dynamic dispatch second.
+3. A process that asks at the first call takes 16 % of the pieces. The process that
+   compiles makes code for 4,548 functions for the same workload. The cause is not checked.
+4. A piece costs less than a compile and more than a package file. A compile costs 1.35 ms
+   for each function. A piece costs 0.22 ms when the process installs all at the start,
+   and 0.49 ms at a first call (1.8 ms for each question, 70 ms for the largest). A package
+   file with the same code adds 0.04 s to the load of the three packages.
+5. Of the 1.13 s for all pieces at the start, the link of the machine code is 0.22 s. The
+   read of the records and the make of the code instances are 0.89 s.
+6. The 0.38 s before the workload of the last column is the read of each record, because
+   the test has no index from a method instance to a piece. An index removes it.
+7. The process that asks at the first call compiles 8 small functions of the code that
+   answers (4 ms). They are no functions of the workload. In a product that code is in an
+   image.
+8. The store of this workload: 5,168 pieces, 34.4 MB of machine code, 88 MB on disk. The
+   compile of the pieces took 15.4 s in one process.
+9. The small size of the project gives the same result: 1,039 functions and 1.60 s in the
+   process that compiles; 0 functions, 0.085 s and 0.16 s with 249 of 1,236 pieces at the
+   first call.
+
+Two faults:
+
+1. **A stack trace has no frame of code from a piece.** The frames of `trace`,
+   `trace_thrower` and the inlined `parse` are absent, and the frames of the system image
+   are there. A throw and a catch through that code work. `jl_install_objects` gives each
+   object to the JIT with no linker information, so the JIT does not register the debug
+   information of the object (`JLDebuginfoPlugin::notifyEmitted` in `src/jitlayers.cpp`).
+   A test failure then shows a stack trace with holes.
+2. **The check of an install stops for code that the process defined itself.** The check
+   of Julia for loaded code (`scan_new_method!`) fails with the assertion
+   `!image_backedges_only` for a method that no inference of this process read and that
+   reads a global made after the world of the system image. So the pieces work for the
+   code of a package file. For definitions that a process makes from text or from lowered
+   forms, the compiler server has a way for its file of changes: it sets the first world of
+   each such global back. This test did not use that way.
+
+One more fact, on the generator of the test project: `GEN_WORKLOAD=no` does not give a
+package file with no code of the workload. The writer of a package file infers the
+top-level block of the workload as a whole, also when its condition is false, and it
+compiles what the C entry calls: 362 of 378 functions of `GenLow` stay (size `small`). The
+test used a copy of the project with no workload block and no C entry.
+
+Not proven:
+
+1. A process with no compiler library. The install uses the JIT linker of LLVM
+   (`jl_install_objects` is in the codegen library). The claim holds as "compiles
+   nothing", not as "has no LLVM".
+2. A question that the store can not answer. The test function then calls the compiler of
+   the process. A question to the system is not written.
+3. Real code. The functions of the generated project are small. The ratio of a piece to a
+   compile on projectured is not measured.
+4. Pieces and copies together. A copy by `fork` shares the pieces that the loaded process
+   installed before the copy. A piece that a copy installs is its own. Neither is measured.
+5. Pieces for code that the process defined itself (fault 2), which P3 needs.
+
+What this means for the design (a proposal of the session, not decided):
+
+1. The cycle of an agent needs the pieces in the loaded process before it makes a copy, or
+   each copy pays 0.49 ms for each piece that its part calls.
+2. The start of the application for the user needs an image made from pieces (section
+   12.4). With pieces alone, the workload ends 0.84 s to 1.17 s after the load. With a
+   package file that holds the same code, it ends after 0.053 s.
+
+Method: `docs/probe/first_call.jl` on the local branch `p4-code-from-the-store` of
+CompilerServer.jl (commit `a5a8ff0`, on top of `74d817a`; not pushed). Run it with
+`julia --startup-file=no --threads=1 --project=<CompilerServer.jl> docs/probe/first_call.jl <work folder> medium 3`.
