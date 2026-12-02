@@ -1,6 +1,8 @@
 # The SDL backend runs on SDL 3
 
-Status: PROPOSED, waits for the decisions of the owner (§4).
+Status: DECIDED, 2026-12-02. The owner chose D1 (a), D2 (a), D3 (b), D4 (a) with
+Wayland right after, D5 (a) and (b) later, D6 (a) after the probe of step 0.3, and
+D7 (a) (§4). Step 0 is next.
 
 ## 1. The purpose
 
@@ -57,8 +59,8 @@ When this plan is done:
   popup relative to the top left corner of the parent.
 - **Bindings.** The Julia declarations of the C functions, types and constants that
   the backend calls.
-- **Peer package.** A second backend package that lives next to `ProjecturedSDL`
-  until it replaces it (§4, D3).
+- **The port branch.** The branch on which `ProjecturedSDL` moves to SDL 3 in place
+  (§4, D3).
 
 ## 3. What is there now
 
@@ -203,6 +205,8 @@ Each decision names the ways, and the first way is the recommendation.
 
 Recommended: (a), with (c) for the work until the JLLs are in the registry.
 
+**Decided: (a)**, 2026-12-02.
+
 **D2. Where the bindings come from.**
 
 - (a) Generated with Clang.jl from the headers, kept to the functions, types and
@@ -210,7 +214,7 @@ Recommended: (a), with (c) for the work until the JLLs are in the registry.
   with `juliac --trim`, because each call names its library as a constant.
 - (b) A third-party package. None is maintained (§3.1).
 
-Recommended: (a).
+Recommended: (a). **Decided: (a)**, 2026-12-02.
 
 **D3. How `main` stays green during the port.**
 
@@ -221,7 +225,10 @@ Recommended: (a).
 - (b) The port in place, on a branch that lands at the end. No copy, and one land
   that changes the whole backend at once.
 
-Recommended: (a).
+Recommended: (a). **Decided: (b)**, 2026-12-02. So the two backends never live in
+one package graph, and no test compares them on one machine; the reference
+screenshots of SDL 2 are the comparison. The branch does not pass the SDL suite
+from the start of step 3 until parts 1 to 3 of it are done (step 3).
 
 **D4. The first milestone.**
 
@@ -230,7 +237,8 @@ Recommended: (a).
   the IDE all the time.
 - (b) Wayland first.
 
-Recommended: (a).
+Recommended: (a). **Decided: (a)**, 2026-12-02, with Wayland right after: the
+plan is not done until step 5 is (§5, the order).
 
 **D5. The focus of a popup.**
 
@@ -240,6 +248,8 @@ Recommended: (a).
   window directly, and the forward of the keys in the screen layer goes.
 
 Recommended: (a) for the port. (b) is a later choice.
+
+**Decided: (a) for the port, and (b) after it**, 2026-12-02 (§7).
 
 **D6. Who keeps a popup on the display.**
 
@@ -262,6 +272,9 @@ the whole display (§3.4).
 Recommended: (a), and (b) later if the slide on Wayland disturbs. Step 0.3 checks on
 KDE what the compositor does with the positioner.
 
+**Decided: (a)**, 2026-12-02, unless the probe of step 0.3 shows a reason against
+it.
+
 **D7. How the tests and the workload get popups.**
 
 The `offscreen` and `dummy` drivers make no popup window (§3.4).
@@ -275,13 +288,18 @@ The `offscreen` and `dummy` drivers make no popup window (§3.4).
   server, and the precompile workload still runs under `dummy`.
 - (c) The fallback of (a) only. No real popup window is tested by a program.
 
-Recommended: (a).
+Recommended: (a). **Decided: (a)**, 2026-12-02.
 
 **The plan of a Cairo and GLFW backend.** [cairo-glfw-backend.md](cairo-glfw-backend.md)
 has not started (its status of 2026-08-12). This plan does not depend on it, and it
 does not depend on this plan.
 
 ## 5. The steps
+
+**The order.** Steps 0 to 4, then 6 to 8, on the port branch of D3. The branch
+lands at parity on X11 and offscreen, with the `x11` driver set (D4). Step 5,
+Wayland, follows on `main` right after the land, and the plan stays in
+`plan/pending/` until step 5 is done.
 
 ### Step 0. Measurements that need no port
 
@@ -322,13 +340,15 @@ and the offsets of `SDL_Event` and of each struct against the header.
 
 ### Step 3. The port
 
-The peer package of D3 takes the backend in this order. Each part ends with the
-tests of that part green under `SDL_VIDEODRIVER=offscreen`.
+On the port branch (D3), `ProjecturedSDL` moves to SDL 3 in place, in this order.
+A window or a renderer of SDL 2 can not be handed to SDL 3, so the SDL suite runs
+again only when parts 1 to 3 are done. From then on each part ends with its tests
+green under `SDL_VIDEODRIVER=offscreen`.
 
 1. Start, quit, hints, timers and the wait for an event. Each test of a result
    changes, because SDL 3 answers `true` on success where SDL 2 answered `0` (H7 of
    the function map). SDL picks Wayland when the compositor offers it (H10), so by D4
-   the backend sets the `x11` driver until step 5.
+   the backend sets the `x11` driver until step 5, which follows the land.
 2. Surfaces, textures, the renderer, and the supersample target. The backend sets the
    blend mode and the scale mode of each texture that it makes, because SDL 3 blends
    a target and filters each texture linearly by default (H2, H4). It flushes the
@@ -394,12 +414,11 @@ run but do the wrong thing.
 
 ### Step 6. Remove SDL 2
 
-The default backend switches to the peer package. Then `ProjecturedSDL` on SDL 2,
-the workarounds of §3.3, the sdl2-specific stand-ins of the builder, and the
-dependencies on `SDL2_jll`, `SDL2_ttf_jll`, `SDL2_image_jll` and
-`SimpleDirectMediaLayer` go. The peer package takes the name `ProjecturedSDL`, or
-keeps its own, by the naming rules. The table of package-rules.md and
-`test_package_graph()` follow.
+On the port branch, the workarounds of §3.3, the sdl2-specific stand-ins of the
+builder, and the dependencies on `SDL2_jll`, `SDL2_ttf_jll`, `SDL2_image_jll` and
+`SimpleDirectMediaLayer` go. The table of package-rules.md and
+`test_package_graph()` follow. After step 8 the branch lands, after a run of all
+the parts, in this repository and in omnet-julia.
 
 ### Step 7. The binary
 
@@ -456,7 +475,7 @@ Not part of this plan. Each one is a plan of its own if the owner wants it.
   portal on Linux.
 - `SDL_GetSystemTheme` for a part of the system colours.
 - The clipboard by MIME type.
-- A menu that takes the focus (D5 b).
+- A menu that takes the focus (D5 b). The owner wants it after the port.
 
 ## 8. Risks
 
@@ -482,10 +501,14 @@ A test of the SDL suite fails for each of these but H8: the tests push text even
 
 - SDL 2 and SDL 3 export many functions with the same names. The probe of the
   function map loaded both in one process and called each through its own library.
-  Whether the two whole backends can live in one process is not known. Step 2 checks
-  it; if they can not, under D3 (a) the tests of the two backends run in separate
-  workers.
-- The wait for the recipes of D1 (a) has no known length.
+  The backend never loads both (D3 b), but a probe of the port that compares the two
+  does, and calls each through its own library.
+- The wait for the recipes of D1 (a) has no known length. The work of steps 1 to 3
+  uses the libraries of the system meanwhile (D1 c), if the owner agrees; otherwise
+  step 2 waits for the recipes.
+- The port branch lives long (D3 b), and `main` moves under it. It rebases on
+  `main` at each step, and the parts that `main` changes in the backend are ported
+  again.
 - GNOME, macOS and Windows have no person that checks them yet (§6).
 - The function map marks five behaviours that only a run can show: the size of a
   colour cursor on Wayland and macOS, glyph placement against SDL2_ttf, the buffer
