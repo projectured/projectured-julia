@@ -153,6 +153,17 @@ function test_plot_geometry()
                 ts = PlotModule.compute_nice_ticks(lo, hi, target)
                 @test length(ts) >= target - 2
             end
+            # The nice step nearest the interval can be wider than the range, or fall
+            # so that one multiple of it lies in the range; a range still gets two
+            # ticks when two or more are asked for.
+            for (lo, hi, target) in ((0.0, 701.3, 2), (0.0, 0.7013, 2), (0.0, 800.0, 2), (0.0, 3672.0, 2),
+                                     (0.0, 1.8, 2), (0.6, 1.4, 3), (0.1, 0.9, 2))
+                ts = PlotModule.compute_nice_ticks(lo, hi, target)
+                @test length(ts) >= 2
+                @test all(t -> lo - 1e-9 <= t <= hi + 1e-9, ts)
+            end
+            @test PlotModule.compute_nice_ticks(0.0, 701.3, 2) == [0.0, 500.0]
+            @test length(PlotModule.compute_nice_ticks(0.6, 1.4, 1)) == 1
 
             # Every tick lands inside the requested range, whatever the range.
             for (lo, hi) in ((0.0, 1.0), (-5.0, 5.0), (1e-4, 3e-4), (0.0, 1e7))

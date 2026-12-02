@@ -320,6 +320,21 @@ function test_chart_projection()
             @test "50" in ylabels
             @test !("100" in ylabels)
 
+            # A low plot asks for two ticks, and the nice step nearest a range from 0
+            # to about 700 is 1000; the y axis still labels two ticks, in
+            # milliseconds and in seconds, for markers and for pins.
+            arrival = collect(range(37.9, 38.8; length = 14))
+            delay = [9.0, 9.6, 10.2, 10.9, 270, 276, 282, 289, 434, 450, 451, 451, 648, 650]
+            for values in (delay, delay ./ 1000), s in (ChartScatterSeries("delay", arrival, values),
+                                                        ChartLineSeries("delay", arrival, values; draw_style=:pins))
+                c = Chart("", [s]; x_axis=ChartAxis(; title="arrival time (s)"),
+                          y_axis=ChartAxis(; title="delay", min=0))
+                g = _chart_layout(c; height=200)
+                @test length(g.ylabels) == 2 && g.ylabels[1] == "0"
+                texts = [String(e.text) for e in collect(_chart_canvas(c; height=200).elements) if e isa GraphicsText]
+                @test all(label -> label in texts, g.ylabels)
+            end
+
             # Hidden labels remove the tick text but keep the frame. (The title
             # and the legend are not tick labels, so both are off here.)
             c = Chart("", [ChartLineSeries("a", x, x)];

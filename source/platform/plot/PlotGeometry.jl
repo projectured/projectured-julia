@@ -306,8 +306,9 @@ end
 """
     compute_nice_ticks(lo, hi, target) -> Vector{Float64}
 
-Round tick positions covering `[lo, hi]`, aiming for about `target` of them.
-Returns the two endpoints for a degenerate range.
+Round tick positions covering `[lo, hi]`, aiming for about `target` of them, and
+two at least when `target` asks for two or more. Returns the two endpoints for a
+degenerate range.
 """
 function compute_nice_ticks(lo::Real, hi::Real, target::Integer=6)
     lo = Float64(lo); hi = Float64(hi)
@@ -318,16 +319,37 @@ function compute_nice_ticks(lo::Real, hi::Real, target::Integer=6)
     # third of the ticks that were asked for.
     step = compute_nice_number((hi - lo) / max(target - 1, 1), true)
     step > 0 || return Float64[lo, hi]
-    first_tick = ceil(lo / step) * step
-    ticks = Float64[]
-    t = first_tick
     # Guard against a pathological step that would loop forever on huge ranges.
     limit = target * 10 + 10
+    ticks = _compute_ticks_at_step(lo, hi, step, limit)
+    # The nearest nice step can be 5/3 of the interval, so it can leave one tick or
+    # none in the range, as 1000 does in 0..700. Each smaller nice step is at most
+    # half the one before, so two of them leave two ticks at least.
+    for _ in 1:2
+        length(ticks) >= min(target, 2) && break
+        step = _compute_smaller_nice_number(step)
+        ticks = _compute_ticks_at_step(lo, hi, step, limit)
+    end
+    isempty(ticks) ? Float64[lo, hi] : ticks
+end
+
+# The multiples of `step` from `lo` to `hi`, `limit` of them at most.
+function _compute_ticks_at_step(lo::Float64, hi::Float64, step::Float64, limit::Integer)
+    ticks = Float64[]
+    t = ceil(lo / step) * step
     while t <= hi + step * 1e-9 && length(ticks) < limit
         push!(ticks, abs(t) < step * 1e-9 ? 0.0 : t)
         t += step
     end
-    isempty(ticks) ? Float64[lo, hi] : ticks
+    ticks
+end
+
+# The nice number below the nice number `step`: 500 below 1000, 200 below 500 and
+# 100 below 200.
+function _compute_smaller_nice_number(step::Float64)
+    e = floor(log10(step))
+    f = step / exp10(e)
+    (f >= 7 ? 5.0 : f >= 3.5 ? 2.0 : f >= 1.5 ? 1.0 : 0.5) * exp10(e)
 end
 
 """
