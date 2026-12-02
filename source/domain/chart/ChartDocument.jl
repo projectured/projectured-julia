@@ -40,9 +40,10 @@ So a `nothing` `color_cycle`, the default, takes the `series_colors` of the
 theme, which follow the colour settings of the appearance.
 
 `marker_limit`, `scatter_fold_threshold` and `bin_fold_px` are the scalability
-knobs: how many visible points still get individual markers, when a scatter
-cloud folds to a density grid, and how narrow a bar/bin may get before adjacent
-ones fold into an envelope.
+knobs: how many visible points of a line still get individual markers (a line
+series of `draw_style = :none` draws all of its markers), when a scatter cloud
+folds to a density grid, and how narrow a bar/bin may get before adjacent ones
+fold into an envelope.
 """
 @document struct ChartStyle <: ChartDocument
     background::Any = nothing

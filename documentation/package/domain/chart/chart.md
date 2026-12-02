@@ -144,7 +144,7 @@ The cost of a chart depends on the size of its plot rectangle, not on the length
 - **Bar and bin folding.** Bars narrower than `bin_fold_px` merge into min and max envelopes.
 - **Strip folding.** Equal neighbour values merge into runs. Runs narrower than a pixel fold into one span with the state that holds it longest. This is the one output that is not exact, because a span below a pixel has no one colour.
 - **Matrix folding.** Cells under 3 pixels fold into blocks that show their greatest value, and blocks of one shade along a row merge. A smooth matrix of four million cells draws under 4,000 elements; a matrix of random values draws at most one block for each 3 by 3 pixels of the plot.
-- **Label thinning and markers.** A dense category axis draws every k-th label. Markers draw only while fewer than `marker_limit` points are visible.
+- **Label thinning and markers.** A dense category axis draws every k-th label. The markers of a line draw only while fewer than `marker_limit` points are visible; a line series of `draw_style = :none` draws its markers at each of its decimated points, as nothing else draws them.
 
 `test_chart_scale()` holds a million-sample line, a million-point scatter, a million-sample strip, a ten-thousand-category bar chart, a ten-thousand-bin histogram and a four-million-cell matrix each under 4,000 graphics elements. A click finds a sample with a binary search too, so it costs the same on a million samples as on a hundred.
 

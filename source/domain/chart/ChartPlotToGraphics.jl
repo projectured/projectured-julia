@@ -1240,8 +1240,10 @@ function _line_elements!(out, g, index::Int, s::ChartLineSeries)
     s.interval_style === :whisker && _interval_whiskers!(out, g, s, color)
     shape = get_series_symbol(s.symbol, index, style.symbol_cycle)
     # Markers only while they still read as individual points; past that they
-    # merge into a smear and the line already carries the shape.
-    if shape !== :none && length(pts) <= style.marker_limit
+    # merge into a smear and the line already carries the shape. A series that
+    # draws no line has nothing but its markers, so it draws them all; the
+    # decimation bounds them by the width of the plot.
+    if shape !== :none && (s.draw_style === :none || length(pts) <= style.marker_limit)
         for (x, y) in pts
             _marker!(out, shape, x, y, s.symbol_size, color)
         end

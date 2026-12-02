@@ -268,6 +268,13 @@ function test_chart_projection()
             els = _series_elements(_chart_canvas(c))
             @test isempty([e for e in els if e isa GraphicsPolyline])
             @test _count_kind(els, GraphicsCircle) == 11
+            # Nothing but its markers draws the points of such a series, so they draw
+            # past the marker limit, and its values hold the range of the y axis.
+            many = collect(1.0:1.0:200.0)
+            c = Chart("s", [ChartLineSeries("a", many, many; draw_style=:none, symbol=:circle)])
+            @test _count_kind(_series_elements(_chart_canvas(c)), GraphicsCircle) == 200
+            g = _chart_layout(c)
+            @test g.view.y_min < 1 && g.view.y_max > 200
         end
 
         @testset "markers" begin
