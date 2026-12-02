@@ -5,8 +5,9 @@
 > write it down, start with what we have so far and we will work from that". The owner made the
 > twelve decisions of section 12 on 2026-12-01. Of the five proofs that the design stands on,
 > P1 and P2 are done and hold (section 12.20). P4 holds on the test project of the compiler
-> server, with two faults and five parts that are not proven (section 12.21). P3 and P5 are
-> not started. A plan comes after the proofs. Each number names what was measured, when, and by which session. A proposal
+> server, with two faults and five parts that are not proven (section 12.21). P3 holds on
+> the 124 packages of projectured that load from source, with six parts that are not proven
+> (section 12.22). P5 is not started. A plan comes after the proofs. Each number names what was measured, when, and by which session. A proposal
 > is marked as a proposal. Add a fact with its date; do not remove a fact that a later one
 > corrects, but mark it.
 
@@ -859,3 +860,140 @@ What this means for the design (a proposal of the session, not decided):
 Method: `docs/probe/first_call.jl` on the local branch `p4-code-from-the-store` of
 CompilerServer.jl (commit `a5a8ff0`, on top of `74d817a`; not pushed). Run it with
 `julia --startup-file=no --threads=1 --project=<CompilerServer.jl> docs/probe/first_call.jl <work folder> medium 3`.
+
+### 12.22 The result of P3 (measured 2026-12-02)
+
+The claim holds: each top-level form of projectured can be stored as its lowered form, and
+a new process that evaluates the stored forms has the same program as a load from text.
+Of the 260,809 lines that describe the program, 15 differ, of three kinds, and no kind
+changes what the program does. The stored forms remove the lowering and not the compile.
+Six parts are not proven.
+
+Measured on Julia 1.15.0-DEV.911 with the series (`d7634dd080`), on projectured-julia
+`ca9328393`, with the environment `environment/all` and one thread. The manifest names 126
+packages by a path. The probe loads 124 of them from source, in three ways, each in a new
+process:
+
+- **Text.** Julia evaluates the entry file of each package (`Base.include`).
+- **Record.** The probe reads each top-level form, lowers it with `Core._lower`, stores the
+  result with the `Serialization` library, and evaluates it.
+- **Stored forms.** A new process reads each stored form and evaluates it. It parses no
+  text and lowers no stored form.
+
+The other 2 packages (`Cairo_jll`, `alsa_plugins_jll`) are below a package that the
+manifest names with no path. Julia loads them from a package file in each way.
+
+The description of a program has one line for each module, each global name with its kind
+and its value, each type with its fields, each method with its signature, its place and a
+hash of its code, and each docstring: 298 modules, 127,952 global names, 45,564 types,
+80,800 methods and 6,195 docstrings for the 124 packages.
+
+| | The kernel set: 4 packages | All: 124 packages |
+| --- | --- | --- |
+| Top-level forms | 4,862 | 36,279 |
+| Forms that the store holds as text | 0 | 0 |
+| Size of the store | 26.3 MB | 229 MB; 29 MB after `zstd -3` |
+| Load from text | 19.2 s | 199 s and 205 s (two runs) |
+| Lowering in the load from text | 17.9 s in 6,077 calls | 171 s and 175 s in 89,598 calls |
+| Load with the record | 26.7 s | 205 s and 211 s (two runs) |
+| Load from stored forms | 2.5 s | 76 s and 39.5 s (two runs; the cause of the spread is not known) |
+| Lowering in the load from stored forms | 0.24 s in 1,358 calls | 9.4 s in 54,628 calls |
+| Lines of the description | 27,637 | 260,809 |
+| Lines that differ, text against record, with no number of a generated name | 0 | 0 |
+| Lines that differ, record against stored forms | 0 | 15 |
+| Fast test parts with equal counts, stored forms against text | 85 of 85: 5,326 pass, 5 broken | 23 of 23 of the JSON suite: 1,443 pass |
+
+The source of the 124 packages is 22.8 MB of text in 2,011 files (465,978 lines).
+
+1. No form needs its text. The 36,279 lowered forms are 34,638 pieces of code, 1,533
+   `export` expressions, 1 `public` expression and 107 strings. `using` and `import` lower
+   to code. A `module` expression and a block of forms from a macro come back not lowered,
+   and the probe takes them part by part.
+2. The lowering is 86 % of a load from text on this build of Julia (175 s of 205 s). The
+   time has the macro expansion in it. The parse is 2.2 s and the compile is 18 s.
+3. A form can lower more code when it runs: `@eval` and `eval` in a loop, `include_string`,
+   and the default constructors of a `struct`. 2,958 forms do it, in 54,628 calls. The
+   stored form does not hold that code, so the load from stored forms lowers for 9.4 s.
+4. The load from stored forms of all packages is: 3.9 s for the read of the store, 9.4 s
+   for the lowering of fact 3, 16.6 s of compile, and the rest for the evaluation.
+5. The stored forms give no machine code. The 23 fast parts of the JSON suite take 202 s
+   (185 s of compile) in the process from stored forms and 176 s (161 s of compile) in the
+   process from text. The same parts take 13 s in the record of `main`, which is of Julia
+   1.13.1 with package files. The 85 fast parts of the kernel suite take 210 s (189 s of
+   compile) from stored forms, against 34 s in that record.
+6. The three ways use the same memory: 1.7 to 1.8 GB resident after the load of all
+   packages.
+7. 1,187 forms hold an object that has an identity: an `Array` (21,626 times), a `Regex`
+   (404), an `Atomic` (334) or a `RefValue` (3). A stored form gives a new object with the
+   same content. The description and the tests show no difference from it.
+
+The 15 lines that differ between the record and the stored forms:
+
+1. **12 lines: 6 methods differ only in the number in the name of a local variable.** A
+   macro expansion gives a local variable a name as `#361#_m`, with a number from a counter
+   of the lowering code that no process can read or set. The 6 methods come from an `@eval`
+   loop that expands the macro `@reference_case` when the form runs
+   (`source/domain/markdown/MarkdownToSyntax.jl:515`, `source/domain/rst/RstToSyntax.jl:972`).
+   With that number left out, the lines are equal.
+2. **2 lines: one method holds a `Dict` that lists its items in another order.** It is
+   `Base.Enums.namemap` of the `@enum` `SqlTokenKind` (`source/domain/sql/SqlParser.jl:75`).
+   The macro puts the `Dict` into the code. After the store and the read it has the same
+   items in another order of slots.
+3. **1 line: the global name `#__main_is_entrypoint__#` of `ClaudeCodeACP` is absent with
+   stored forms.** The macro `Base.@main` evaluates code in the module while it expands.
+   The stored form is the result of the expansion, so the side effect does not occur
+   again. A macro with a side effect at expansion time is not safe to store this way.
+
+What a process must do beside the evaluation of the stored forms. Each line is a fact that
+the probe needed for an equal program:
+
+1. Set two counters before each form: the counter of the module for the names of anonymous
+   functions and closures, and the counter of `gensym`. With no set, a form that makes
+   code when it runs takes a name that a later stored form holds. The module counter is a
+   field of the module object with no function to set it. The probe writes the memory.
+2. Do what the load of Julia does around a package: give the module that holds the root
+   modules the identity of the package, set the path of the package, make the root module,
+   and run the package callbacks after it.
+3. Run `__init__` of each module when the outermost module ends, in the order in which the
+   modules ended.
+4. Evaluate each step in the newest world, because a global name has a world age.
+5. Keep the nest of `include`: a form that calls `include` when it runs reads the forms of
+   the next file from the store.
+6. Load the umbrella package `Projectured` after each other package. When it loads, its
+   package callback loads each package of the environment that is not loaded.
+
+Not proven:
+
+1. A change of one form in a loaded program. The test makes a whole program from stored
+   forms. It does not replace one form.
+2. The six extension modules of `ProjecturedIntegrations`. No way of the probe loads them.
+3. The other test suites. Only the fast parts of the kernel suite and of the JSON suite ran
+   in a process from stored forms, and `test_supervised_runs` did not run.
+4. A store that another worktree or another build of Julia reads. The record and the read
+   were in the same worktree on the same build.
+5. An object with an identity that two forms share (fact 7).
+6. The cause of the time of the lowering (fact 2). A load from text on stock Julia 1.13.1
+   is not measured with the same probe.
+
+One more fact, on a test run in the process of the probe: `test_editor_held_frames` has 18
+checks and `test_kernel_frame_guards` has 10, against 56 and 13 in the record of `main`.
+The counts are the same from text and from stored forms, with no failure, so the cause is
+the run in one process and not the stored forms.
+
+What this means for the design (a proposal of the session, not decided):
+
+1. The lowered form can be the stored unit of a top-level form (decision 8, rule 4a).
+2. The equality of two lowered forms must not read the number in the name of a local
+   variable of a macro, or the system must own that counter too.
+3. A form whose macro has a side effect at expansion time, and a form that lowers code
+   when it runs, need a rule. The first kind is 1 form of 36,279. The second kind is 8 % of
+   the forms.
+4. A load from stored forms is not a start for the user or for an agent: 40 s to 76 s for
+   all packages, and no machine code. It is a way to make the loaded program once, which a
+   copy or an image then keeps.
+
+Method: `tool/probe-lowered-forms.jl` on the local branch `p3-lowered-forms` of
+projectured-julia (not on `main`, not pushed). Run it with
+`julia --startup-file=no --threads=1 --project=environment/all tool/probe-lowered-forms.jl record <folder> --dump --late Projectured <packages>`,
+then `replay <folder> --dump --test ProjecturedJSONTest test_json`, then
+`compare <folder>/record.dump <folder>/replay.dump --locals`.
