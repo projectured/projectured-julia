@@ -3,7 +3,7 @@
 Status: DECIDED, 2026-12-02. The owner chose D1 (a) with (c) until the recipes are in
 the registry, D2 (a), D3 (b), D4 (a) with
 Wayland right after, D5 (a) and (b) later, D6 (a), which the probe of step 0.3 confirmed
-(§3.7), and D7 (a) (§4). Steps 0.1 and 0.2 are next.
+(§3.7), and D7 (a) (§4). Step 0.1 has a first run (§3.8); its baseline is next.
 
 ## 1. The purpose
 
@@ -225,6 +225,26 @@ centre, from a screenshot that it deleted at once.
 So D6 (a) stands: on X11 the backend keeps its own placement, which SDL would
 otherwise spread over the panel, and on Wayland the compositor slides a menu inside
 the usable area and never flips it.
+
+### 3.8 The SDL suite through sdl2-compat, step 0.1, 2026-12-02 (first run)
+
+`test_sdl()` ran with `SDL_VIDEODRIVER=offscreen` on the sdl2-compat 2.32.74 of
+Fedora, by the recipe of §3.6. It linked SDL 2.32.74. Before this run, no clean run
+of the suite on `SDL2_jll` at the same commit had been made; a clean run of both was
+started and has not yet been read. Each failure below needs that baseline before it
+counts as a difference of SDL 3.
+
+- **H1 shows.** About 25 checks of `PartialPaintTest` and one of
+  `LaidOutCanvasTest` fail: a partial paint differs from the full paint, each time
+  with a scale, a viewport or a clip away from the origin. This is fault 1 of §3.6,
+  so step 0.2 is not needed for it.
+- **H6 shows.** Six checks of `InputCoalescingTest` fail on the wheel events that the
+  tests push in the layout of SDL 2: a turn arrives with no count, and the fraction of
+  a touchpad turn is lost (−1.5 arrives as −1.0).
+- **No window.** Each of the five testsets of `test_native_window` fails with "SDL
+  window creation failed" and an empty error of SDL under `offscreen`. The process
+  then died of a segmentation fault in `libSDL3`, called from sdl2-compat, so the
+  parts after `test_native_window` did not run. A second run skips that part.
 
 ## 4. Decisions of the owner
 
