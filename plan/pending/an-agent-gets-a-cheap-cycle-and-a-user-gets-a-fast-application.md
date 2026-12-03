@@ -9,11 +9,12 @@
 > the 124 packages of projectured that load from source, with six parts that are not proven
 > (section 12.22). P5 holds for an edit of function bodies, with three facts that the design
 > must handle and seven parts that are not proven (section 12.23). The five proofs are done.
-> A plan comes after them, on the word of the owner. Each number names what was measured, when, and by which session. A proposal
+> A plan comes after them, on the word of the owner. On 2026-12-03 the owner added a statement
+> on the peak memory of a compile (section 1, statement 3). Each number names what was measured, when, and by which session. A proposal
 > is marked as a proposal. Add a fact with its date; do not remove a fact that a later one
 > corrects, but mark it.
 
-## 1. The two requirements
+## 1. The requirements
 
 The owner, 2026-12-01:
 
@@ -33,6 +34,37 @@ Two more statements of the owner from the same day:
 - The aim is that the fast way works in most cases with no change of stock Julia.
 - The owner does not like the way that defines a changed method a second time in a different
   module (section 5, fact 4).
+
+A third statement of the owner, 2026-12-03, on the memory of a compile:
+
+3. **The peak memory of a compile.** "can we reduce the peak memory usage of the compilation of
+   omnet IDE with the new compiler server? With the first compile it's not only slow but also
+   runs above 20GB which on my colleagues machine is simply too much." And, when asked for the
+   memory of that machine: "It doesn't matter how much he has, we should bring this down,
+   incremental or not, the compilation peak should be much smaller to be able to run multiple
+   tests, ides, etc. on the same machine". The owner also said: "Yes, add the peak memory
+   tracking". The requirement is for a build of an executable and for a build of package
+   binaries. The owner gave no number.
+
+What is measured (each number is the largest resident size of one process, unless the line
+says "job"; the sessions of the compiler server measured them, file `STATUS.md` of
+CompilerServer.jl):
+
+| Build | Peak memory |
+| --- | --- |
+| The executable of the omnet IDE, stock build of the whole image | more than 20 GB: the kernel stopped the build in jobs of 19 and 20 GB, also with 2 image threads (2026-11-21) |
+| The executable of projectured, stock build (PackageCompiler, one pass) | 16.2 GB (2026-11-23) |
+| The executable of projectured, first build with the compiler server | 14.0 to 16.3 GB; the job needs 29 GB, because a copy of the process writes the image and the file cache counts (2026-11-25) |
+| The package binaries of projectured, 149 files, 5 writers at the same time | 8.0 GB for the job (2026-11-23) |
+| A process that has projectured loaded and compiles nothing | 1.0 GB from package binaries; 2.7 to 3.1 GB from an image |
+
+So a compile holds 5 to 16 times the memory of the loaded program. Not known: which phase of
+a build holds the peak for the omnet IDE (the typed code, the LLVM work, the write of the
+image), and the largest writer of its package binaries. A proposal of the session of
+2026-12-03, not a decision: with one piece of machine code for one typed code in the store
+(decision 5), a build can compile in batches, write each piece to its file and release the
+memory, and link the executable from the files; then the peak is the loaded program and one
+batch.
 
 ## 2. The picture
 
@@ -168,6 +200,9 @@ One part is necessary for both: a correct apply of an edit to loaded code, also 
    tests that the edit reaches?
 6. Which version of Julia is the goal? The tests of projectured run on 1.13.1, and the
    compiler server is made on the master of Julia.
+7. Which phase of a build holds the peak memory for the omnet IDE, and how large is the
+   largest writer of its package binaries? Only the total is known (section 1, statement 3 of
+   2026-12-03).
 
 ## 10. Where the knowledge is
 
