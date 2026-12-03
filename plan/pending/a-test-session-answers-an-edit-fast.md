@@ -1,0 +1,243 @@
+# A test session answers an edit fast
+
+Status (2026-12-03): APPROVED, in progress. The owner, 2026-12-03: "I agree with the proposals,
+implement". The work runs on the branch `worktree-compiles-none`, in the worktree
+`../projectured-julia-worktree-compiles-none`.
+
+## 1. The purpose
+
+The owner, 2026-12-03: "Currently both test time and test peak memory usage are problems." And,
+after the facts of the run before a land and of the sessions: "The test sessions slow down
+development. We should reduce that first. Let's write a plan".
+
+A test session is the tool of an agent in a worktree: edit, send a request, read the result.
+When a request takes a minute, the agent tests each change. When it takes 25 or 50 minutes, the
+agent waits, and the work of a day is a few changes.
+
+## 2. The words of this plan
+
+- **Session.** One run of `tool/run-tests.jl --stay` for one worktree. It keeps its workers.
+- **Request.** One call of `tool/run-tests.jl --send`. It names parts, or it asks for the parts
+  of the changes (`--changed main`).
+- **Wait.** The time from the request to its result.
+- **Worker.** One Julia process of a session. It loads one test package and runs its parts.
+- **Load.** What a new worker does before its first part. Julia compiles again each package
+  whose files changed, and each package above it.
+- **Rule of the folders.** The selection for `--changed` when no map is stored: the tests of the
+  package of a changed file and of each package that uses it.
+
+## 3. What was measured
+
+The source is the stored results of four sessions on this machine, from 2026-11-27 to
+2026-12-03: the worktrees `json-no-selection` (156 requests), `print-in-a-cell` (23),
+`content-print-no-view` (7) and `chart-ticks-and-markers` (6). The wait of a request is the time
+in its name to the time of its end file. The machine has 32 cores and 61 GB, and other jobs ran
+on it. The logs go away with the depots, so the numbers are here.
+
+192 requests waited 39.4 hours in sum.
+
+| Kind of request | Requests | Wait in sum | Middle wait | Longest |
+|---|---|---|---|---|
+| Few parts, under 5 minutes | 107 | 1.4 h (3 %) | 14 s | 4.8 min |
+| Few parts, 5 minutes or more | 47 | 19.8 h (50 %) | 24.5 min | 69 min |
+| About 700 of the 800 parts | 22 | 18.2 h (46 %) | 51 min | 96 min |
+| No part | 16 | 0.1 h | 1 s | 3.5 min |
+
+- **The fast case works.** A request for 1 part to a warm worker takes 14 s in the middle case.
+- **The load.** The logs print 55 loads. 35 are loads of `ProjecturedTest`: 22 minutes in the
+  middle case, 64 minutes at most, 11.6 hours in sum. 27 loads took more than 5 minutes.
+- **The 47 slow requests of few parts.** Their parts are 4 in the middle case.
+  - 18 hold a printed load of 5 minutes or more: 9.9 hours of wait, 7.4 hours of it load.
+  - In 7, one slow part is half of the wait or more: 1.8 hours.
+  - For 22, the log does not say what the request waited for: 8.0 hours. In 3 of them a worker
+    stopped at its memory limit, and in 3 Revise did not apply a change. A new worker starts
+    then, and the log prints no load for it. Two examples: 1 part of 2.1 minutes waited 26.8
+    minutes after a memory stop, and 4 parts of 0.7 minutes waited 24.5 minutes.
+- **The 22 requests of about 700 parts.** Each used the rule of the folders, because no map of
+  a commit before the fork is stored. The stored map is of `7cd53ced0`, 390 commits behind
+  `main`, and the lookup walks 200 commits. The parts took 22.7 hours in sum, and 79 % of that
+  was compile. 7 of the requests also hold a load of 5 minutes or more.
+- **Memory.** A worker stopped at its limit of 8 GB in 12 requests. The peak of the job of a
+  session was 14.8, 25.0 and 25.3 GB (three sessions). All jobs of the machine share 48 GB.
+- **Stale lists.** A branch that changes a package makes the recorded calls of the packages
+  above it stale. The first request of `content-print-no-view` printed 104 warnings of the form
+  "1699 of the 15397 recorded calls of ProjecturedPlatform no longer resolve".
+
+### The load with no recorded calls (measured 2026-12-03)
+
+A worktree of `main` `f067d2a50`, stock Julia 1.13.1, `precompile_calls = "none"` for each of
+the 122 packages of the repository in `environment/all/LocalPreferences.toml`. The change of
+the preference makes each package compile again, as an edit in the lowest package does. Other
+jobs ran on the machine, a land run of 17 to 22 GB among them.
+
+| What | Cores | Time | Peak of the job |
+|---|---|---|---|
+| `using ProjecturedTest`, all packages compile again | 8 | 272 s | 3.7 GB |
+| The 23 parts of `test_json`, a new process, one worker | 4 | 197 s, 190 s of it compile | 1.6 GB |
+| The 87 parts of `test_kernel`, a new process, one worker | 4 | 396 s, 268 s of it compile | 2.6 GB |
+
+- Each part ended with the counts of `main`: 1,443 and 5,470 pass, 0 fail, 0 error.
+- The same load with the recorded calls was not measured on that day: its job of 20 GB found
+  no room on the machine in 15 minutes. The numbers to compare with are older or from other
+  conditions: 22 minutes in the middle case for the loads of the sessions (this section), 9 min
+  46 s and 16.8 GB for the test images alone (2026-11-22), 7.6 s for the parts of `test_json`
+  with their list (2026-11-21), 133 s for the parts of the kernel with theirs (2026-11-22).
+- So `"none"` moves the compile. A new worker is ready in about 4.5 minutes with 3.7 GB, in
+  place of about 22 minutes and up to 17 GB. Each part that it runs then compiles what it
+  uses: the parts of `test_json` take about 3 minutes in place of 8 s.
+
+## 4. The causes
+
+1. **A new worker waits for the compile of the packages.** After an edit in a low package, each
+   package above it compiles again, with its recorded calls. A session starts a new worker at
+   its start, for a test package that has no worker, after a memory stop, after a change that
+   Revise can not apply, and when the session ended a worker to get room.
+2. **A request for the parts of a change runs about 700 parts.** `CLAUDE.md` tells an agent to
+   send `--changed main --level fast` after each change. With no usable map this is the rule of
+   the folders, and a change of a low package selects almost all parts.
+3. **Most of the time of those parts is compile**, 79 %.
+4. **A worker grows to its limit**, stops, and the next worker pays cause 1.
+
+## 5. What exists
+
+- **The preference of a package** (`compile-ahead.md`, U3, U4, Decision 6). `precompile_calls`
+  is `"recorded"` by default. With `"none"` a package loads fast and compiles later, as needed.
+- **The lists of the test packages** (Decision 11, the answers of the owner of 2026-11-21). The
+  image of a test package holds the compiled code of its parts. The decision names its cost: "a
+  longer precompile of the test package after a change below it". Measured on 2026-11-22, for
+  all the test images and not for the packages below them: 9 min 46 s and a peak of 16.8 GB
+  with the lists, 232 s and a peak of 2.0 GB with `"none"`. CI uses `"none"`.
+- **The gain of a list.** The parts of `test_json` in a new process: 118 s with no list, 7.6 s
+  with the list (2026-11-21).
+- **The plan of the tested commits**
+  ([a-change-runs-only-the-tests-that-it-reaches.md](a-change-runs-only-the-tests-that-it-reaches.md),
+  approved on 2026-12-01, in work in another session on the branch `tests-from-tested-commit`;
+  no step is marked done there on 2026-12-03). It is the cure of cause 2. With a usable map,
+  one changed line selects 6 of 782 parts in the middle case, 4 % of the time of all parts. A
+  map made on this machine took 1 h 47 min with a peak of 19 GB (2026-11-21).
+- **The design of an incremental and reactive system**
+  ([an-agent-gets-a-cheap-cycle-and-a-user-gets-a-fast-application.md](an-agent-gets-a-cheap-cycle-and-a-user-gets-a-fast-application.md),
+  §12, in work in another session). It is the way to a wait of seconds. Its proof P1
+  (2026-12-01): a copy of a loaded test process, made by `fork` in 6 to 13 ms, runs each of 383
+  fast parts with the right counts. But a copy compiles its part again, and 97 % of the time
+  of a fast part of the platform is compile. So the copies pay off only when a process gets
+  machine code from a store, which is its proof P4.
+- **The compiler server today** (the answer of its session, 2026-12-03, from `STATUS.md` of
+  `CompilerServer.jl-test-project`). A test worker can not use it today:
+  - No image with the test packages was built. The image of the application holds 39 of the
+    128 dependencies of `environment/all`.
+  - A process that starts with the image and gets the edits of a worktree is checked on a small
+    test project only. On projectured it is not measured.
+  - It needs the master of Julia with a series of our commits (1.15.0-DEV). The tests run on
+    stock 1.13.1 today. The fast parts are green on that Julia since 2026-12-02.
+  - The first build of the application image takes 28 minutes with stored parts of an earlier
+    build and 45 to 52 minutes with none, and its job needs a limit of 29 GB. An edit of a
+    struct, a macro, a new module or an export takes the whole image: about 15 minutes, 16 GB.
+  - A new body of a kernel function gives a new executable in 6.6 to 15.9 s. But one edit of
+    two kernel functions ends the code of 41,164 callers (its proof P5, 2026-12-03), and a
+    process compiles at the first call what the small file does not hold.
+  - No plan of the whole system exists there. A step starts only on the word of the owner.
+- **The peak memory of a compile is a requirement.** The owner, 2026-12-03, as that session
+  reports it: "the compilation peak should be much smaller to be able to run multiple tests,
+  ides, etc. on the same machine".
+- **Who cures what.** Cause 2 has its plan and its session. The wait of seconds has its design
+  and its session. No plan covers cause 1 and cause 4 for the sessions of today.
+
+## 6. Decisions
+
+### 6.1 Decisions of the owner
+
+- **O1. The packages of a worktree session compile with `"none"`.** The owner, 2026-12-03: "yes,
+  use none in the worktree sessions". The question was: in the test session of a worktree, can
+  the packages compile with `precompile_calls = "none"`? The example of the question: after an
+  edit of one kernel line, a new worker is ready in about 4.5 minutes in place of about 22, and
+  the 23 parts of `test_json` then take 3 min 17 s in place of 8 s. A request to a warm worker
+  stays at 14 s.
+- **O2. After a change, an agent asks for the parts that it names.** The owner, 2026-12-03: "yes,
+  agreed". The question was: `CLAUDE.md` tells an agent to send `--changed main --level fast`
+  after each change; with no usable map this runs about 700 parts, 51 minutes in the middle
+  case of the 22 requests of §3, and with O1 a new worker compiles more in such a request; does
+  the rule change to a request for the parts that the agent names after a change, and one
+  request `--changed main` before the land? The recommendation was: yes, until the plan of the
+  tested commits gives a map. That plan then makes `--changed` the small request again.
+
+### 6.2 Decisions approved with the plan
+
+The assistant proposed each of these. The owner approved them with the plan on 2026-12-03.
+
+- **P1. The unit is the worktree, not the session.** A probe and the run before a land are new
+  processes of the same worktree. With the recorded calls, each of them compiles every package
+  again with its lists after a low edit, also beside a session that uses `"none"`. So each
+  Julia process that `julia-worktree run` starts for a worktree compiles the packages of the
+  repository with `"none"`: a worker of the session, a probe, the recorder of the calls, and the
+  run before a land. `main`, the seed, CI and the binary keep what they have today.
+  - What this costs the run before a land is not measured. The nearest numbers are of
+    2026-11-22, a run of all parts on `main` with new lists: the lists took 60 minutes from the
+    sum of the times of the parts (12,396 s to 8,809 s), and the compile of the test images
+    with the lists took 9 min 46 s with a peak of 16.8 GB. On a branch the lists are partly
+    stale, so they save less. Step 4 measures the run.
+  - Rejected: an option of the runner, for the session only. A probe and the run before a land
+    then still compile the lists, about 22 minutes and up to 17 GB after each low edit.
+- **P2. The preference comes from an environment in the load path.** The value must reach each
+  process of a worktree, for each `--project`, and no process of `main`. So the repository
+  holds one more environment folder, `environment/worktree`. Its `Project.toml` names each
+  package of the repository under `[extras]` and gives it `precompile_calls = "none"` under
+  `[preferences]`. `julia-worktree run` puts this folder first in `JULIA_LOAD_PATH`, for the
+  worktree and for each worktree of `--with` that has the folder. Julia 1.13.1 reads the
+  preferences of a package from each environment of the load path that names the package under
+  `deps`, `extras` or `weakdeps`, and the first environment wins (`Base.collect_preferences`). A
+  guard test checks that the file names each package of `package/`. Nobody tried this yet:
+  step 1 checks it first.
+  - Rejected: a `LocalPreferences.toml` that the tool writes into `environment/all`. It reaches
+    only the processes of that project, the tool must know the names and the preference of
+    each repository, and the file stays in the worktree with no mark in git.
+- **P3. The seed holds the compiled files of both values.** With P1, a new worktree with no
+  change compiles every package at its first load, because the seed holds only the files of
+  `"recorded"`: about 4.5 minutes in place of 5 s. So `julia-worktree seed` compiles the main
+  checkouts two times, with and without the environment of P2. The name of a compiled file
+  holds the hash of the preferences of its package (`Base.compilecache_path`), so both files
+  stay in one depot. Step 2 checks that.
+- **P4. `compile-ahead.md` holds the decision.** It gets one more decision: in a worktree, each
+  package compiles with `"none"`, with the numbers of §3. Decision 11 keeps its text for `main`.
+
+## 7. Steps
+
+Do the work in a worktree that `workspace/bin/julia-worktree` makes, on the branch
+`worktree-compiles-none`. Make one commit for each step. `workspace/bin/julia-worktree` is not
+in a repository: keep a copy of the file of before until the plan lands.
+
+- [ ] 1. **A process of a worktree compiles with `"none"` (O1, P1, P2).** First check P2 with a
+  folder that is not in git: the reader of `source/tool/precompile/` gives `"none"` for a
+  package of the platform and for a test package, in a worker of a session, in a probe with
+  `--project=package/ProjecturedKernelTest`, and in `tool/record-test-calls.jl --list`; and it
+  gives `"recorded"` in the main checkout. Then add `environment/worktree`, its guard test, and
+  the load path in `julia-worktree run`. **Done when:** in a new worktree with one changed line
+  of the kernel, a new worker of a session loads `ProjecturedTest`, the log holds no warning of
+  a stale list, and the plan holds the time and the peak of that load.
+- [ ] 2. **The seed holds both (P3).** **Done when:** after one run of `julia-worktree seed`, a
+  new worktree with no change loads `ProjecturedJSONTest` in seconds through `julia-worktree
+  run`, the main checkout loads it in seconds with no compile, and the plan holds the time and
+  the peak of the seed run of before and of after.
+- [ ] 3. **The texts (O2, P4).** `compile-ahead.md`, the section "The compiled code of the tests"
+  of the testing guide, "The cycle of a change" of `CLAUDE.md`, and the help text of
+  `julia-worktree`. The rule of O2 goes into `CLAUDE.md` and into the testing guide in this
+  step. **Done when:** each text says what a process of a worktree compiles, no text says that
+  a worker of a worktree starts from the recorded calls, and "The cycle of a change" gives the
+  request of O2.
+- [ ] 4. **The run before the land of this plan is the measure of P1.** It runs all the parts in
+  the worktree of this plan, so it runs with `"none"`. Write its time on the clock, the sum of
+  the times of its parts, their compile, and the peak of its job into the plan, beside the run
+  of `326abbbb515e`: 123 minutes, 352 minutes, 162 minutes, 26 GB. **Done when:** the plan
+  holds the four numbers. If the time on the clock is more than 150 minutes, the report of the
+  land says so and asks the owner about the run before a land.
+
+## 8. Not in this plan
+
+- Why a worker grows to its limit of 8 GB. It needs a heap snapshot first. With O1, a stop of
+  a worker costs about 4.5 minutes in place of about 22.
+- The selection of the parts of a change: the plan of the tested commits.
+- A wait of seconds for each request: the compiler server and its design.
+- The packages of omnet-julia and of the other repositories.
+- The time of the run before a land: the click sweeps, `test_export_collisions`, and the compile
+  of the platform parts.
+- The proofs of [a-proof-replaces-what-a-sweep-repeats.md](a-proof-replaces-what-a-sweep-repeats.md).
