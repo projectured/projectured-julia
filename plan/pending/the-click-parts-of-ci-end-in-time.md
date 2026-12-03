@@ -172,3 +172,13 @@ cores, while other sessions ran their jobs.
   they take about 75 minutes, and the split keeps the other parts out of the process that
   compiled them, where two of them took five and six times as long in all (15 and 220
   times as long in the time that is no compile).
+- **Q2. Does step 3 land, or does the plan "a reference that does not reach throws
+  nothing" take its place?** That plan came to `main` in `2937256cb` while this branch was
+  measured, approved by the owner and not started. It removes the same cause for every
+  document: one step method with a default in place of `has_reference_step_child`, so a
+  walk throws nothing. Step 3 adds one method of `has_reference_step_child` for
+  `TextString`, which that plan would replace. Recommended (the assistant): land step 3
+  now only if the CI of `main` is to pass before that plan lands, as it makes the
+  click parts of the fsm and the formula examples 4.8 and 6.7 times faster in the CI
+  command; otherwise leave it out, and steps 1 and 2 land alone. Step 3 is one commit,
+  `d2d846a83`, with its guide sentence in `1f294f7cd`.
