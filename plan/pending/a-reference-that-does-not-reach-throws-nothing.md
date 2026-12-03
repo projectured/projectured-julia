@@ -1,0 +1,177 @@
+# A reference that does not reach throws nothing
+
+Status (2026-12-03): APPROVED, not started. The owner, 2026-12-03: "I approve the plan". The
+proposals of §6.2 are approved with it.
+
+## 1. The purpose
+
+A walk of a path that accepts a miss must answer with no throw. Today it throws and catches,
+and a throw costs more in each process that has compiled more code. The owner, 2026-12-03,
+about the slow click walks: "I think the test slowing down on throws is also wrong. It could
+happen again."
+
+## 2. The words of this plan
+
+- **Miss.** A step of a path does not reach a place in a document.
+- **Default.** The value that the caller of a walk gives for a miss. It is never `nothing` by
+  rule, because `nothing` is a value of a document: a field can hold it.
+- **Step method.** A method of `evaluate_reference_step` for one kind of step.
+
+## 3. What was measured
+
+The plan "a test session answers an edit fast", step 4, found the cost (2026-12-03, Julia
+1.13.1, the worktree at `precompile_calls = "none"`, 4 cores):
+
+- One click walk of the catalog example `json/object` catches 16 throws: each one a
+  `getindex` on `TextString` or `TextBlock`, which have no element by number. `julia/for`
+  catches 22, `syntax/leaf` 6.
+- After the process compiled 30,000 more small functions, one throw through 200 different
+  functions took 146 ms in place of 12 ms, and the warm walk of `json/object` took 2.35 s in
+  place of 0.56 s. 16 times about 120 ms is the time that the walk gained.
+- So the click group `test_catalog_clicks(julia, rst, xml, json, yaml, syntax)` takes 523 s in
+  a new worker, and it passed its limit of 1800 s in a worker that ran 33 parts before it.
+- In plain Julia 1.13.1, one throw through 222 frames takes 0.43 ms after 20 compiled
+  functions, 15 ms after 10,000, 57 ms after 20,000, 118 ms after 40,000 and 260 ms after
+  80,000. The cause is in libunwind: for each frame it searches its list of compiled code
+  entry by entry. The fix of Julia is not in this plan (§8).
+
+## 4. The cause in the code
+
+`try_evaluate_reference`, `get_valid_reference_prefix` and `annotate_reference_types` ask
+`has_reference_step_child(step, document)` before each step, and then call the step method.
+`has_reference_step_child` has methods only for an element step on an array or a string, and
+for a field step. For any other pair it answers `true`, and "the evaluation decides": the step
+method throws, and the `catch` of the walk gives the default.
+
+```julia
+text = TextString("abc")                       # has no element by number
+try_evaluate_reference(text, path"[2]", missing)
+# now:      the check answers true → text[3] throws MethodError → caught → missing
+# expected: missing, with no throw
+```
+
+## 5. What exists
+
+The inventory of 2026-12-03 (the worktree of `worktree-compiles-none`, on `main` `7a04d3929`).
+No file that this plan changes is sealed: each kernel file is `⬜` in `SEALING.md`.
+
+- **Step methods with two arguments:** the element step (any document, and a string), the
+  field step (any document, and `ContentView` in `Viewing.jl`), the projection step, the output
+  step, the region step, the point step, the three text steps (range, span, column), the chart
+  sample step, the sequence chart row step (four documents), and four toy steps of the tests.
+- **`has_reference_step_child`:** 7 methods, 3 calls in the walks, 1 in `Viewing.jl`, 11 checks
+  in `ReferenceEvaluationTest.jl`.
+- **Other callers of the two-argument step:** 27 in `source/` and 4 in `test/`, as
+  `PathChain.jl`, `ProjectionDefaults.jl`, `WidgetToGraphics.jl`. They keep the form that
+  throws.
+- **`try_evaluate_reference`:** about 185 calls in 82 files. About 45 of them pass no default,
+  75 pass `nothing`, 32 `missing`, and the rest a sentinel of their own.
+- **The types that index by number and are not an array or a string:** `CellVector`,
+  `CellVectorView`, `ListNode`, `PrimitiveString`, `ReferencedDocument`, `WidgetTableRows`,
+  `WidgetTableColumns`, `PivotCells`, `PivotCellRow`, `DataFrameViewRows`, `DataFrameViewRow`,
+  `DataFrameViewColumns` and `_Repeated`. Six of them have no `length`, and `ListNode`, and
+  the table lists with no count, have no end.
+- **Plans that touch the same code:** "a projection step evaluates to what it names" decides
+  what the projection step gives; with this plan its step method gives the default in place of
+  a throw. The kernel audit `kernel-audit/11-reference.md` and the table of steps in
+  `architecture-review/reference-selection.md` name `has_reference_step_child`.
+
+## 6. Decisions
+
+### 6.1 Decisions of the owner
+
+- **O1. One step method with a default, and the walk takes the default.** The owner,
+  2026-12-03: "I agree with the reference API change, much better". The owner had asked:
+  "would having an additional argument for evaluate reference help instead? What to do when
+  the reference doesn't match, throw or return nothing?" The API:
+
+  ```julia
+  evaluate_reference_step(step, document, default)   # the child, or `default` on a miss
+  evaluate_reference(document, path, default)         # a miss gives `default`: no throw, no catch
+  evaluate_reference(document, path)                  # a miss throws: a path that must resolve
+  ```
+
+  `has_reference_step_child` and the `catch` of the walks go away, and
+  `evaluate_reference(document, path, default)` takes the place of `try_evaluate_reference`. A
+  first proposal, a check of its own for each type with a guard test, was too complicated.
+- **O2. The element step reads `get`.** The owner, 2026-12-03: "I agree with the get use in the
+  reference API". `length` can not give the end of a list with no end:
+
+  ```julia
+  function evaluate_reference_step(step::ARangeReferenceStep, document, default)
+      is_position_reference_step(step) && return Position(step.start)
+      index = step.start + 1
+      applicable(get, document, index, default) || return default
+      unwrap_cell(get(document, index, default))
+  end
+  ```
+
+  Arrays, tuples and dictionaries answer `get` in Base. A string keeps a method of its own,
+  because it counts characters. Each projectured type of §5 that indexes by number gets
+  `Base.get`, which gives the default where the type knows its end.
+
+### 6.2 Decisions approved with the plan
+
+The assistant proposed each of these. The owner approved them with the plan on 2026-12-03.
+
+
+- **P1. A miss of a path that must resolve throws one exception of the kernel.**
+  `evaluate_reference(document, path)` and `evaluate_reference_step(step, document)` call the
+  form with a default and throw `ReferenceNotReachedException(step, document type)` on a miss.
+  Today they throw what the document throws: `BoundsError`, `KeyError`, `MethodError`. No test
+  expects one of those from a walk.
+- **P2. A step kind with no step method still throws `MethodError`.** A missing method is a
+  fault of the code, not a miss. `TypeReferenceTest.jl` checks this today, and it keeps its
+  check.
+- **P3. A dictionary under an element step reads the key `i`**, as `dict[i]` does today.
+- **P4. The calls with no default get `nothing` written out.** They keep what they answer
+  today. Each of them can choose a better default later; this plan does not choose for them.
+
+## 7. Steps
+
+Do the work in a worktree that `workspace/bin/julia-worktree` makes, on the branch
+`reference-miss-throws-nothing`. Make one commit for each step. Each step passes its tests
+before its commit.
+
+- [ ] 1. **`Base.get` for each type of §5 that indexes by number.** **Done when:** each of the
+  13 types answers `get(document, i, default)`: the element for an index that it holds, and
+  `default` past its end, with no throw; a test of the lowest test package of each type checks
+  both.
+- [ ] 2. **The step methods and the walks (O1, O2, P1-P3).** Each step kind of §5 gets its
+  method with a default in place of the one with two arguments. The kernel gives the
+  two-argument form and `evaluate_reference(document, path, default)`. The three walks lose
+  their `catch` and ask the step method with a private sentinel. `has_reference_step_child` and
+  `_is_walk_passthrough` go. `try_evaluate_reference` stays as a forward to the new form, for
+  step 3. **Done when:** `test_reference_evaluation` checks a miss of each kernel step kind with
+  no throw: a toy document whose `getindex` counts its calls is not called;
+  `test_kernel()`, `test_platform(only = "reference")`, `test_chart()` and
+  `test_sequencechart()` pass.
+- [ ] 3. **The callers (P4).** Write `nothing` into each call of `try_evaluate_reference` with
+  two arguments, then rename it to `evaluate_reference` with `workspace/bin/julia-rename.jl`
+  (`--report` first), and remove the forward. **Done when:** no file names
+  `try_evaluate_reference`, and `test_changed(level = :fast)` against `main` passes.
+- [ ] 4. **The texts.** `documentation/package/kernel/reference.md`, the docstrings and the
+  comments of the reference files, and the package documents that show the step method: text,
+  chart, sequence chart, architecture. **Done when:** no text names `has_reference_step_child`
+  or "the evaluation decides", and each text shows the step method with a default.
+- [ ] 5. **The measure and the run before the land.** In the worktree, at the packages of the
+  branch: the warm click walk of `json/object` after 30,000 more compiled functions, beside the
+  0.56 s and 2.35 s of §3; the click group of §3 in a worker after the same 33 parts. Then all
+  the parts, as `CLAUDE.md` says. **Done when:** the walk takes no more than 1.2 times its time
+  in a new process, the click group ends in its limit, and the run of all the parts has no
+  unmarked `Fail` or `Error`.
+
+### What the work found
+
+(empty)
+
+## 8. Not in this plan
+
+- **The fix of Julia.** libunwind searches its list of compiled code entry by entry for each
+  frame of a backtrace (`local_find_proc_info`), and Julia registers each compiled object as one
+  entry (`_U_dyn_register` in `src/debuginfo.cpp`). The owner, 2026-12-03: "We can fix Julia and
+  should file a bug report too." That is a plan of its own, with the bug report first.
+- **Other throws on a normal path.** This plan removes the throws of the reference walks. A
+  throw elsewhere keeps its cost until Julia is fixed.
+- **The plan "a test session answers an edit fast".** Its run before the land waits for this
+  plan: its click group passed its limit because of these throws.
