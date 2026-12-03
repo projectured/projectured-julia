@@ -295,15 +295,16 @@ worktree.
   looked up, and their buttons show the keys from `collect_command_keys`. `find_bound_keys` goes.
   Test: `test_undo_round_trip`, the navigator part, `test_dataframes` (the filter row), the pivot
   part, `test_tooltip_note`.
-- [ ] **Step 7. The guides and the land.** `gesture.md` of the kernel, `context-menu.md`,
+- [x] **Step 7. The guides and the land.** `gesture.md` of the kernel, `context-menu.md`,
   `widget.md`, `gesturehelp.md`, `explorer.md`, the pane and shell guides, the gestures guide and
   the keyboard guide, and `naming-rules.md`. Then the run of all the parts before the land, the
   fast parts of the repositories that develop this one, the land with the approval of the owner,
   and the record of the compile lists. Done: the guides, the run of all the parts on the branch
   rebased over main 56b217851 (798 parts, each `done`, 0 fail, 0 error, 3827 broken, in the record
   of `d98462c32e20`), and the fast parts of omnet-julia rebased over main fa364c804 (265 parts,
-  each `done`, 0 fail, 0 error, in the record of `a874f01b3288`). Open: the land, and the record
-  of the compile lists.
+  each `done`, 0 fail, 0 error, in the record of `a874f01b3288`), the land with the approval of the
+  owner (projectured-julia `40397f7b5`, omnet-julia `a874f01b3`, both pushed on 2026-12-02), and
+  the record of the compile lists of the four test packages that the land changed (`ecc277666`).
 
 ## 6. Not in this plan
 
@@ -670,3 +671,15 @@ worktree.
   omnet-julia a874f01b3 against it gave 265 parts, each `done`, 0 fail, 0 error, 265 broken. Then
   main took two plans and the compile list of `ProjecturedKernelTest`, with no change of the code.
   The branch rebased over main ca9328393 with no conflict, and d98462c32 is 172cbd6f4.
+- **The land.** The owner approved the land and the push of both repositories on 2026-12-02.
+  Between the last check and the fast-forward, another session landed two commits on the main
+  checkout, a probe tool and a plan, so the fast-forward failed. That session pushed them in less
+  than a minute. The branch rebased over main fe7872769 with no conflict, then main moved to
+  `40397f7b5` and omnet main to `a874f01b3`, and both were pushed.
+- **The record of the compile lists.** `tool/record-test-calls.jl --changed fe7872769` recorded
+  `ProjecturedKernelTest` (4889 calls), `ProjecturedChartTest` (5147), `ProjecturedSDLTest` (9544)
+  and `ProjecturedSequenceChartTest` (3682). The record run had a display, and in
+  `test_sdl_pointer_shape` SDL made no system cursor for 7 shapes: "each shape has a cursor, made
+  once" gave 7 fails. The land run uses the offscreen driver, where the test asserts no cursor. The
+  plan does not change the SDL backend, so the fail comes from the cursors of the display of the
+  record run, and the lists hold each call of the part.
