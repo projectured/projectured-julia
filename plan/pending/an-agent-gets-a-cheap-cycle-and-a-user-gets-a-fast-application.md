@@ -1,13 +1,15 @@
 # An agent gets a cheap cycle and a user gets a fast application
 
-> **Status (2026-12-02): a collection of what is known, and a design of twelve decisions. No
+> **Status (2026-12-03): a collection of what is known, and a design of twelve decisions. No
 > plan.** The owner asked for the collection on 2026-12-01: "let's just gather our knowledge and
 > write it down, start with what we have so far and we will work from that". The owner made the
 > twelve decisions of section 12 on 2026-12-01. Of the five proofs that the design stands on,
 > P1 and P2 are done and hold (section 12.20). P4 holds on the test project of the compiler
 > server, with two faults and five parts that are not proven (section 12.21). P3 holds on
 > the 124 packages of projectured that load from source, with six parts that are not proven
-> (section 12.22). P5 is not started. A plan comes after the proofs. Each number names what was measured, when, and by which session. A proposal
+> (section 12.22). P5 holds for an edit of function bodies, with three facts that the design
+> must handle and seven parts that are not proven (section 12.23). The five proofs are done.
+> A plan comes after them, on the word of the owner. Each number names what was measured, when, and by which session. A proposal
 > is marked as a proposal. Add a fact with its date; do not remove a fact that a later one
 > corrects, but mark it.
 
@@ -999,3 +1001,167 @@ Method: `tool/probe-lowered-forms.jl` of projectured-julia. Run it with
 `julia --startup-file=no --threads=1 --project=environment/all tool/probe-lowered-forms.jl record <folder> --dump --late Projectured <packages>`,
 then `replay <folder> --dump --test ProjecturedJSONTest test_json`, then
 `compare <folder>/record.dump <folder>/replay.dump --locals`.
+
+### 12.23 The result of P5 (measured 2026-12-03)
+
+The claim holds for an edit of function bodies: Julia ends the typed code of each caller
+above the edit, and almost each of these callers gets the same typed code again. In 17 of
+the 18 commits that reach code of the workload, the probe finds 0 to 7 callers with new
+typed code, where Julia ends the typed code of 2 to 41,164 callers. Three facts came out
+that the design must handle, and seven parts are not proven.
+
+Measured on Julia 1.15.0-DEV.911 with the series (`d7634dd080`), on projectured-julia
+`f06ac5df7`, with the environment `environment/all` and one thread. One process loads the
+124 packages from text (200 s to 250 s) and runs a workload, so that it holds typed code and
+machine code: the fast parts of the suites of the kernel (86 parts), JSON (23), Markdown
+(12), reStructuredText (8), math (4), pivot (11), sequence chart (9) and chart (8), and 25
+chosen parts of the platform suite. That is 196 parts and 10,789 checks, with no failure.
+The process holds 6.1 GB to 6.4 GB before the first edit.
+
+The edits are commits of the history. Of the last 400 commits that change a file under
+`source`:
+
+| Commits | What the commit changes |
+| --- | --- |
+| 204 | a form that defines no function, such as a type, a constant or an `export` |
+| 125 | a function comes or goes, or its signature changes |
+| 54 | only the code of function bodies; 21 of them have the same functions at the tested commit, and 33 changed again later |
+| 15 | a source file comes or goes |
+| 2 | only a docstring, or a file that is gone at the tested commit |
+
+For each of the 21 commits, the probe makes three edits in the process. **Back** evaluates
+the functions of before the commit. **Forward** evaluates the functions of the commit: this
+is the real edit. **Control** evaluates the functions of the commit again, which changes no
+code. The **cone** of an edit is each method instance whose typed code Julia ends: the
+instances of the edited functions, and each caller above them. For each caller, the probe
+infers the typed code after optimization in the world before the edit and in the world after
+it, and compares the two texts with no line number. After each edit it gives each member of
+the cone its typed code again.
+
+The forward edit of each commit, in the order of the size of the cone:
+
+| Commit | Functions | Cone | Callers | New | New in a name only | New in the control | With machine code | Of these new |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `87867bd46` | 2 | 41,735 | 41,164, of which 10,000 compared | 7 | 0 | 0 | 14,424 | 177 |
+| `c675b7aec` | 1 | 1,646 | 1,643 | 0 | 0 | 0 | 581 | 2 |
+| `71376740f` | 6 | 526 | 520 | 3 | 0 | 3 | 269 | 6 |
+| `3d224f547` | 6 | 288 | 7 | 0 | 0 | 0 | 34 | 30 |
+| `88d5a916d` | 2 | 214 | 171 | 57 | 34 | 0 | 82 | 25 |
+| `b86d5551c` | 2 | 124 | 118 | 1 | 0 | 0 | 81 | 4 |
+| `f002fcf3f` | 2 | 105 | 105 | 0 | 0 | 0 | 72 | 0 |
+| `62a0f2121` | 2 | 53 | 41 | 0 | 0 | 0 | 34 | 9 |
+| `5d973238a` | 1 | 42 | 39 | 0 | 7 | 0 | 24 | 2 |
+| `6ce00c76e` | 4 | 39 | 7 | 0 | 0 | 0 | 27 | 22 |
+| `bffbff7ac` | 2 | 35 | 21 | 0 | 0 | 0 | 21 | 7 |
+| `35bbdc09f` | 1 | 29 | 22 | 0 | 0 | 0 | 8 | 3 |
+| `447a39704` | 8 | 29 | 21 | 0 | 0 | 0 | 11 | 4 |
+| `513426395` | 1 | 19 | 15 | 3 | 0 | 0 | 6 | 4 |
+| `59627a4ad` | 1 | 17 | 14 | 0 | 0 | 0 | 6 | 1 |
+| `e50f0b7be` | 1 | 9 | 6 | 0 | 0 | 0 | 6 | 3 |
+| `1c3521931` | 2 | 4 | 0 | 0 | 0 | 0 | 4 | 4 |
+| `e2f67864e` | 2 | 2 | 2 | 0 | 0 | 0 | 2 | 0 |
+| `9b0fc31e4`, `ecd1b8985`, `8f570904e` | 1 each | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+"New" is a caller whose typed code differs in more than a generated name. "New in a name
+only" is a caller whose typed code differs only in the number of a generated name (fact 6).
+"Of these new" counts the instances of the edited functions and the new callers that had
+machine code.
+
+1. Julia ends the typed code of 43,916 callers in the 18 commits that reach code of the
+   workload. The probe compared 12,752 of them. 68 have new typed code because of the edit,
+   and 57 of the 68 are in one commit. 41 more differ only in a generated name.
+2. A new caller is at the first or the second call above the edited function. This holds
+   for each of the 68. The cone goes up to 50 calls.
+3. The largest cone is the edit of two functions of the kernel (`87867bd46`, in
+   `DocumentMacro.jl` and `ReferencedDocument.jl`): 571 instances of the two functions and
+   41,164 callers, of which 14,424 instances had machine code. Of 10,000 callers taken at
+   random, 7 have new typed code, and 0 in the control. Three more runs gave 11, 10 and 17
+   of 10,000. That is 30 to 70 of the 41,164 callers.
+4. The time for that edit, on this build. The inference of each member of the cone again
+   takes 47.6 s (47 s to 59 s in five runs). The inference of the 578 instances that are
+   new takes 0.04 s. The machine code of the 177 new instances that had machine code takes
+   0.09 s. The machine code of 3,405 callers with the same typed code takes 165 s and makes
+   5,653 pieces, because a compile of a function also compiles what it calls: 29 ms for a
+   piece. For all 14,424 pieces that gives about 420 s. The last number is a calculation.
+5. One commit does not fit the low numbers (`88d5a916d`): 57 of its 171 callers have new
+   typed code. It edits a function with keyword arguments that Julia copies into its
+   callers. The 57 are at the first call (46) and at the second call (11). This is what
+   the claim says: a change goes up as far as the body was copied.
+6. A function that Julia makes by itself gets a new identity at each evaluation of the
+   form, also when the text is the same. Three forms of this came out. The body function of
+   keyword arguments gets a new name from the counter of the module (`#f#12`). A closure in
+   a named function gets the first free name (`#f##8`, then `#f##12`), and its type is a new
+   type. The typed code of a caller holds the worlds of the name of such a function. So a
+   caller that holds a copy of the code differs in the control too: 98 callers in two
+   commits. With the counter of the module set back before the evaluation, as P3 does, the
+   body function keeps its name; the closure does not.
+7. The typed code of a caller is not a function of the program alone. In
+   `_start_editor_task` the call `Task(::Any, ::Int64)` is a copy of the body in one
+   inference and a call in the next, with no change of the program. Julia makes the copy
+   only when its cache holds the source of the callee at that time. This gives 3 callers
+   with new typed code in the control of `71376740f`, and 1 of 10,000 in one run of the
+   kernel commit.
+8. A caller can be in the cone with no instance of the edited function below it. For
+   `f002fcf3f` Julia ends the typed code of 105 callers and the edited functions have no
+   instance: the callers asked the method table for a call that the new method can match.
+   Each of the 105 has the same typed code.
+9. Where the callers have the same typed code, the compile is the cost that the claim
+   removes: 72.8 s for 263 instances against 0.05 s for the 6 new ones (`71376740f`), and
+   11.1 s for 579 against 0.004 s for 2 (`c675b7aec`). Where a large function holds a copy
+   of the edit, the new code is the cost: 29.4 s for 4 instances of `513426395`, one of
+   which is the test function `test_external_agent_turn`.
+10. The master of Julia has a store of machine code on disk since 2026-11: the JIT keeps
+    each compiled object in the depot under the content of its LLVM code (`src/objcache.cpp`,
+    on by default, off with `JULIA_OBJCACHE=0`). It is not a part of the series. With the
+    store off, the workload takes 1,103 s and with a filled store 478 s. For the kernel
+    commit, the machine code of the callers with the same typed code takes 251 s for 5,765
+    pieces with the store off (43.5 ms for a piece, about 630 s for all 14,424).
+    With the log of the store, the load and the workload ask the store 40,971 times and
+    each answer is a hit. The compile after the forward edit asks 3,961 times, with 1,840
+    hits and 2,121 misses. The misses are the larger objects (51 MB against 15 MB), and
+    their compile takes 144 s of the 173 s. Each compiled caller has the same typed code,
+    so the LLVM code of a caller holds a thing that the edit changes. The cause is not
+    checked.
+11. Three of the 21 commits have an empty cone: the workload does not use the function. The
+    size of a cone is the typed code that the process holds, so each number here is for
+    this workload.
+12. Each edit adds code to the process. The three edits of the kernel commit, with the
+    compile, bring it from 6.2 GB to 12.9 GB.
+
+Not proven:
+
+1. An edit that is no edit of function bodies. 346 of the 400 commits add or remove a
+   function, or change a type, a constant, a macro or an export.
+2. The application and the whole test suite. The workload is 196 fast parts, so a cone here
+   is smaller than the cone for all that the system must keep ready.
+3. That equal typed code gives equal machine code. The probe compares the text of typed
+   code. It did not compare machine code, and it did not use the store of the compiler
+   server. The JIT of Julia does not give equal LLVM code for 54 % of the compiles of
+   callers with equal typed code (fact 10).
+4. The time of the system. The times are those of the inference and of the JIT of Julia in
+   this process, for the instances that are new.
+5. Which callers hold a copy. The edges that Julia keeps do not tell a copy from a call, so
+   the probe infers each member of the cone to find the new ones. A system that infers only
+   where a copy was made needs that fact, and no part of this test gives it.
+6. A function that a macro calls. One of the two functions of the kernel commit is in
+   `DocumentMacro.jl`. The probe does not expand again the forms that used the macro.
+7. Stock Julia 1.13.1.
+
+What this means for the design (a proposal of the session, not decided):
+
+1. Rule 2 of decision 5 holds on real code: the equality of typed code removes more than
+   99.9 % of the cone of the kernel commit.
+2. The system must own each name and each type that a form makes by itself, and not only
+   the counter of the module (decision 4). If not, an evaluation of a function with
+   keyword arguments or a closure gives new typed code in each caller that holds a copy.
+3. The key of typed code must not hold the worlds of a name, and the inference of the
+   system must not depend on what its cache holds (fact 7).
+4. The system must record which bodies a typed code copied (not proven 5). With that, an
+   edit of the kernel commit needs under 1 s of inference and compile for what is new,
+   against 48 s of inference and 420 s to 630 s of compile for the whole cone.
+
+Method: `tool/probe-edit-cone.jl` of projectured-julia, which takes the load from
+`tool/probe-lowered-forms.jl`. Run it with
+`julia --startup-file=no --threads=1 --project=environment/all tool/probe-edit-cone.jl measure <folder> --commits 400 --compile 100000 --late Projectured --test ProjecturedKernelTest test_kernel --skip test_supervised_runs <more suites> <packages>`,
+and with `--compare 10000 --commit 87867bd46` for the kernel commit.
+`tool/probe-edit-cone.jl list --commits 400` gives the table of the commits.
