@@ -58,10 +58,59 @@ CompilerServer.jl):
 | The package binaries of projectured, 149 files, 5 writers at the same time | 8.0 GB for the job (2026-11-23) |
 | A process that has projectured loaded and compiles nothing | 1.0 GB from package binaries; 2.7 to 3.1 GB from an image |
 
-So a compile holds 5 to 16 times the memory of the loaded program. Not known: which phase of
-a build holds the peak for the omnet IDE (the typed code, the LLVM work, the write of the
-image), and the largest writer of its package binaries. A proposal of the session of
-2026-12-03, not a decision: with one piece of machine code for one typed code in the store
+So a compile holds 5 to 16 times the memory of the loaded program. Not known when this was
+written: which phase of a build holds the peak for the omnet IDE (the typed code, the LLVM
+work, the write of the image), and the largest writer of its package binaries. The measure
+below answers it.
+
+**The first build of the omnet IDE, by phase (measured 2026-12-03 by a subagent of the session
+of that day).** omnet-julia `a874f01b3` and projectured-julia `f067d2a50`, each in a worktree;
+the Julia of `merged-next` (1.13.4, `89bce12ae2`), which `julia` names in the omnet-julia
+checkout; an empty compiled cache; Pkg offline; each job with 8 cores and a limit of 32 GiB with
+no swap; the default count of precompile tasks (9 on 8 cores); PackageCompiler gave 8 image
+threads, one for each core of the job. GiB is 2^30 bytes. "Process" is the resident size of one
+process; "job anon" is the memory of the job with no file cache. The samples, the logs and the
+tables are in `/var/tmp/ide-build-memory`.
+
+- **The package binaries** (what `bin/omnet_ide` does before it starts the program): 506 s for
+  134 packages; the job 8.7 GiB with the file cache, 7.5 GiB anon; 9 writers at most at once.
+  The largest writer is ProjecturedPlatform, 7.26 GiB, and it runs alone for 134 s of its
+  160 s, because the packages above it wait for it. The next largest: OmnetIde 5.4,
+  OmnetIdeBuild 3.5, OmnetLegacyResultPresentation 3.5, OmnetLegacyFormat 3.4, ProjecturedJulia
+  3.3 GiB. So one writer at a time still needs about 7.3 GiB and 0.5 GiB for Pkg.
+- **The executable** (`bin/build_omnet_ide`, a whole first build): 2,086 s; the job anon
+  29.9 GiB, and with the file cache it reached the limit of 32 GiB. Almost all of it is one
+  process, the one that writes the system image (29.6 GiB at its peak):
+
+  | Phase of the process that writes the image | Seconds | The process at the end of the phase |
+  | --- | --- | --- |
+  | Load of the packages | 80 | 2.4 GiB |
+  | 28,646 statements of the trace | 20 | 2.4 GiB |
+  | Type inference and the collection of 481,758 code instances | 502 | 6.7 GiB |
+  | The LLVM code of the whole program (`jl_emit_native`) | 43 | 14.9 GiB |
+  | The data of the image | 24 | 17.6 GiB |
+  | The split of the LLVM module | 25 | 16.8 GiB |
+  | **LLVM optimization, 8 threads** | 66 | **27.3 GiB** |
+  | **The object files, 8 threads** | 94 | **29.5 GiB** |
+  | The archive, the end | 5 | 20.0 GiB |
+
+  Before the process that writes the image, a process that runs the workload of the IDE for
+  the trace takes 853 s and 4.2 GiB, and the writers of the package files with no code take
+  311 s and 7.7 GiB for the job. The link of `sys.so`, of the executable and the prelink take
+  19 s and less than 2 GiB each.
+- **What this means.** The peak is the last 2.7 minutes of one process: the 8 LLVM threads
+  add 12.8 GiB to the 16.8 GiB that the process holds when they start. The 16.8 GiB are the
+  typed code (6.7), the LLVM code of the whole program (+8.2) and the data of the image
+  (+2.7). PackageCompiler gives one image thread for each processor that the process can use,
+  so a build that no job limits to 8 cores asks for 32 threads on this machine. The cost of a
+  thread is not measured; if it grows in a line, it is about 1.6 GiB (a reading of one build).
+- Seen in the measure: some recorded calls on `main` no longer resolve, so their packages
+  compile less ahead of time (ProjecturedJulia 652 of 3,560 calls, OmnetLegacyResultPresentation
+  315 of 2,712, ProjecturedMarkdown 102 of 983). The workload of the trace printed "The agent
+  did not stop" (a `MethodError` for `stop_agent_connection!(::Nothing)`), and the build went
+  on.
+
+A proposal of the session of 2026-12-03, not a decision: with one piece of machine code for one typed code in the store
 (decision 5), a build can compile in batches, write each piece to its file and release the
 memory, and link the executable from the files; then the peak is the loaded program and one
 batch.
@@ -202,7 +251,9 @@ One part is necessary for both: a correct apply of an edit to loaded code, also 
    compiler server is made on the master of Julia.
 7. Which phase of a build holds the peak memory for the omnet IDE, and how large is the
    largest writer of its package binaries? Only the total is known (section 1, statement 3 of
-   2026-12-03).
+   2026-12-03). **Answered 2026-12-03** in section 1: the LLVM optimization and the object
+   files of the process that writes the image, 29.6 GiB with 8 threads; the largest writer of
+   the package binaries is ProjecturedPlatform, 7.26 GiB.
 
 ## 10. Where the knowledge is
 
