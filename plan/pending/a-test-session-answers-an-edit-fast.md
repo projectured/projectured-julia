@@ -206,7 +206,8 @@ Do the work in a worktree that `workspace/bin/julia-worktree` makes, on the bran
 `worktree-compiles-none`. Make one commit for each step. `workspace/bin/julia-worktree` is not
 in a repository: keep a copy of the file of before until the plan lands.
 
-- [ ] 1. **A process of a worktree compiles with `"none"` (O1, P1, P2).** First check P2 with a
+- [x] 1. **A process of a worktree compiles with `"none"` (O1, P1, P2).** Done 2026-12-03; the
+  facts are under "What the work found". First check P2 with a
   folder that is not in git: the reader of `source/tool/precompile/` gives `"none"` for a
   package of the platform and for a test package, in a worker of a session, in a probe with
   `--project=package/ProjecturedKernelTest`, and in `tool/record-test-calls.jl --list`; and it
@@ -230,6 +231,76 @@ in a repository: keep a copy of the file of before until the plan lands.
   of `326abbbb515e`: 123 minutes, 352 minutes, 162 minutes, 26 GB. **Done when:** the plan
   holds the four numbers. If the time on the clock is more than 150 minutes, the report of the
   land says so and asks the owner about the run before a land.
+
+### What the work found
+
+- **Step 1, the check of P2 (2026-12-03, the worktree at `main` `f2957cebb`, 5 cores).** Three
+  processes of the worktree printed the preference of a package and the name of its compiled
+  file:
+  - `--project=environment/all`, with the load path of the tool: the kernel, the platform and
+    `ProjecturedJSONTest` read `"none"`. The load took 141 s.
+  - `--project=package/ProjecturedKernelTest`: the kernel and its test package read `"none"`.
+    A new worktree has no `package/*/Manifest.toml`, because git ignores it, so this project
+    needs `Pkg.instantiate()` first. That is so before this plan too.
+  - `--project=environment/all` with no `JULIA_LOAD_PATH`, as in the main checkout: the kernel
+    and the platform read `"recorded"`, from other compiled files. The load took 270 s,
+    because the seed is behind `main`.
+- **Step 1, the measure (2026-12-03, 6 cores, three other jobs on the machine).** A session
+  in the worktree, and one blank line added to `source/kernel/cell/CellInterface.jl`, which is
+  not sealed. The first request asked for `test_worktree_environment` of `ProjecturedTest`. It
+  waited 439 s: "Loaded ProjecturedTest in 402.6 s". The peak of the job of the session was
+  2.8 GB, and the log held no warning of a stale list. With the recorded calls, the loads of
+  `ProjecturedTest` in the sessions of §3 took 22 minutes in the middle case and 64 minutes at
+  most, with jobs of up to 25 GB.
+- **Step 1, the place on the load path (changes P2).** The environment comes last on the load
+  path, after the default entries of Julia, and not first. Julia merges the preferences of each
+  environment of the load path, and an environment before another one wins. So in the last
+  place the environment gives `"none"` to each package that no other environment sets, and an
+  explicit setting in the project of a worktree still wins. The builder needs that: it writes
+  `precompile_calls` of each package of a build into the active project of the build, so a
+  binary built in a worktree keeps the value of its build. In the first place, the environment
+  would have given that binary `"none"` with no message. A person who wants `"recorded"` or
+  `"live"` for one package in a worktree writes it into `environment/all/LocalPreferences.toml`.
+  The default environment of the user, `~/.julia/environments/v1.13`, names three packages of
+  the repository and sets no preference. `julia-worktree run` writes `JULIA_LOAD_PATH` as an
+  empty entry, which Julia expands to its default load path, then the folder.
+- **Step 1, the recording and the measures of compile ahead (keeps Decision 7 of
+  `compile-ahead.md`).** A recording traces the workload of one package at `"none"`. It put its
+  own environment first on the load path of its processes and then the load path that it
+  inherits. In a worktree, the packages below the recorded one would then also get `"none"`, so
+  the trace would see the calls that their images hold on `main`, and a list recorded in a
+  worktree would hold more calls than one recorded in the main checkout. The recording after a
+  land runs in a worktree, so this is the case of each recording. A measure of compile ahead
+  has the same need: the first window, the gestures, the images of an environment and the
+  session of the README measure what the recorded calls give. The gesture measure runs a
+  written binary package, whose project sets the preference of each package, so it needs no
+  change. So each of the other processes
+  starts with the default load path of Julia, `DEFAULT_JULIA_LOAD_PATH` of
+  `ProjecturedPrecompile`, and a recording puts its own environment before it. The review of
+  the change found this: a first version left out only `environment/worktree` of its own
+  repository, which kept the environment of a projectured-julia worktree that an omnet-julia
+  worktree mounts. An empty `JULIA_LOAD_PATH` gives an empty load path, not the default; the
+  value is one separator, which Julia expands to its default load path.
+- **Step 1, the processes that set their own load path.** The checks of a built binary set
+  `JULIA_LOAD_PATH` to an empty value, so the binary loads nothing from an environment. Three
+  tests start a process with their own load path and so without the environment:
+  `test_umbrella_loads_integrations` and `test_essential_names` (`"@:@stdlib"`),
+  `test_standard_library` and a part of `test_code_execution` (`"@"`). In a worktree with an
+  edit below a package, such a process compiles the package with its recorded calls, as before
+  this plan.
+- **Step 2, the check comes after the land.** `julia-worktree seed` compiles the main checkouts,
+  and its second pass reads `environment/worktree` from the main checkout of the repository.
+  The main checkout gets the folder with the land, so the check of step 2 runs right after the
+  land: one run of `julia-worktree seed`, then a new worktree of `main`. Until that run, a new
+  worktree compiles each package at `"none"` at its first load, about 4.5 minutes. The seed
+  keeps both kinds of file: the name of a compiled file holds a hash of the active project and
+  of the preferences that the package read, so the two files of a package do not replace each
+  other, and Julia keeps up to 10 files of a package in a depot.
+- **Step 1, the environment.** It names the 122 packages of `package/`, the two stand-ins of
+  binary packages (`Cairo_jll`, `alsa_plugins_jll`) included. A package that does not read the
+  preference does not compile again because of it: the hash of the preferences in the name of
+  a compiled file covers only the preferences that the package read while it compiled. The
+  static guards, `tree.jl` included, accept the new folder.
 
 ## 8. Not in this plan
 

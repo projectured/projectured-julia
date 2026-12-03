@@ -147,6 +147,7 @@ include("SearchCorpusTest.jl")
 include("CallSiteTest.jl")
 include("SearchRankingTest.jl")
 include("PackageGraphTest.jl")
+include("WorktreeEnvironmentTest.jl")
 include("FirstWindowTest.jl")
 include("GestureCompileTest.jl")
 include("IntegrationLoadingTest.jl")
@@ -674,12 +675,13 @@ test_changed(; base::AbstractString = "main", keywords...) =
     test_repository()
 
 The tests of the umbrella that read this repository and not only its packages:
-the package graph, from the `Project.toml` files under `package/`, and the
-integrations that the umbrella loads, in new processes in `environment/all`. An installed
+the package graph and the environment of a worktree, from the `Project.toml`
+files under `package/`, and the integrations that the umbrella loads, in new processes in `environment/all`. An installed
 package has no repository, so the release test of `Projectured` leaves them out.
 """
 const test_repository = TestSuite("repository", [
     test_package_graph,
+    test_worktree_environment,
     test_umbrella_loads_integrations,
     test_integrations_load_with_extensions,
     test_packages_declare_triggers,
@@ -701,7 +703,7 @@ const test_table = TestSuite("Table", [
 
 export test_all, test_integration, test_repository, test_umbrella_loads_integrations, test_integrations_load_with_extensions,
        test_packages_declare_triggers, test_essential_names, test_documents, test_projections, test_domain_examples,
-       test_package_graph, test_tree, test_naming,
+       test_package_graph, test_worktree_environment, test_tree, test_naming,
        test_arguments, test_exports, test_documentation, test_style
 export test_kernel, test_platform, test_domain
 export test_first_window_compiles_little, test_gestures_compile_little

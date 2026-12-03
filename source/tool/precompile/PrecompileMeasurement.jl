@@ -37,7 +37,8 @@ no image of an earlier build is reused, and answer `(; name, seconds, bytes)`
 for each package, the slowest first, and last for all of them, with the wall
 time of the build. The depot takes the packages, the artifacts and the
 registries of the first depot of this process, so the build downloads nothing.
-The table goes to `io`.
+The build has the default load path of Julia, so each package reads the
+preferences of `environment`, also in a worktree. The table goes to `io`.
 """
 function measure_package_images(environment::AbstractString; io::IO = stdout)
     depot = mktempdir()
@@ -48,6 +49,7 @@ function measure_package_images(environment::AbstractString; io::IO = stdout)
     command = addenv(`$(Base.julia_cmd()) --startup-file=no --project=$environment
                       -e "using Pkg; Pkg.precompile()"`,
                      "JULIA_DEPOT_PATH" => depot * (Sys.iswindows() ? ";" : ":"),
+                     "JULIA_LOAD_PATH" => DEFAULT_JULIA_LOAD_PATH,
                      "JULIA_PKG_OFFLINE" => "true")
     output = IOBuffer()
     start = time()

@@ -23,7 +23,7 @@ using TOML
 
 export @compile_ahead,
        PRECOMPILE_CALLS_VALUES, PRECOMPILE_FAILURE_VALUES, PRECOMPILE_STALE_SHARE,
-       get_precompile_calls, get_precompile_failure,
+       get_precompile_calls, get_precompile_failure, DEFAULT_JULIA_LOAD_PATH,
        compile_recorded_calls, read_recorded_calls, report_precompile_failure!,
        collect_traced_calls, write_recorded_calls!, collect_package_closures,
        is_compiling_package, has_package_workload, collect_compiling_packages,

@@ -52,3 +52,15 @@ function _get_preference_value(package::Module, key::String, default::String, va
     error("The preference `", key, "` of ", nameof(package), " is ", repr(value),
           ", and it must be one of ", join(repr.(values), ", "), ".")
 end
+
+"""
+    DEFAULT_JULIA_LOAD_PATH
+
+The value of the variable `JULIA_LOAD_PATH` that gives a new process the default
+load path of Julia: one separator, which Julia expands to its default entries. An
+empty value gives an empty load path. A process that records or measures what the
+packages compile ahead starts with it, so that each package reads the preferences
+of the active project and not those of `environment/worktree`, which
+`julia-worktree run` puts last on the load path of each process of a worktree.
+"""
+const DEFAULT_JULIA_LOAD_PATH = Sys.iswindows() ? ";" : ":"

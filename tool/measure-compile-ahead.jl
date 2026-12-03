@@ -24,7 +24,7 @@
 
 using ProjecturedPrecompile: measure_package_images, measure_process_median,
                              measure_binary_build, record_repository_calls!,
-                             record_application_calls!
+                             record_application_calls!, DEFAULT_JULIA_LOAD_PATH
 
 const ROOT = let given = filter(argument -> startswith(argument, "--root="), ARGS)
     normpath(isempty(given) ? joinpath(@__DIR__, "..") : abspath(last(given)[8:end]))
@@ -77,7 +77,8 @@ println("MEASUREMENT the part of the first frame that compiles: ", compile)
 function measure_readme_session(; runs::Integer = 3)
     print_heading("The session of the README (the median of $runs runs)")
     command = addenv(`$JULIA --startup-file=no --project=$(joinpath(ROOT, "environment", "readme-data-frame"))
-                      -e $README_SESSION`, "SDL_VIDEODRIVER" => "offscreen")
+                      -e $README_SESSION`, "SDL_VIDEODRIVER" => "offscreen",
+                     "JULIA_LOAD_PATH" => DEFAULT_JULIA_LOAD_PATH)
     measure_process_median(command; runs)
     nothing
 end

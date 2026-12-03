@@ -69,6 +69,12 @@ function test_precompile_recording()
                 @test closures["High"] == Set(["High", "Low", "Base64"])
                 @test closures["Base64"] == Set(["Base64"])
             end
+            @testset "a process of a recording or a measure gets the default load path" begin
+                preferences = joinpath(folder, "preferences")
+                @test Base.parse_load_path(DEFAULT_JULIA_LOAD_PATH) == Base.DEFAULT_LOAD_PATH
+                @test Base.parse_load_path(string(preferences, DEFAULT_JULIA_LOAD_PATH)) ==
+                      [preferences; Base.DEFAULT_LOAD_PATH]
+            end
             @testset "the owner of a call" begin
                 closures = Dict("Kernel" => Set(["Kernel"]),
                                 "Platform" => Set(["Platform", "Kernel"]),

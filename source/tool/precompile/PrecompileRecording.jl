@@ -225,7 +225,11 @@ Run `run_package_workload()` of `package` in a new process under
 `--trace-compile`, and answer the calls that it compiled, as
 [`collect_traced_calls`](@ref) keeps them. The process loads `package` at
 `precompile_calls = "none"`, because a call that the image already holds does
-not compile again and the trace would not see it. A first process with no trace
+not compile again and the trace would not see it. The processes start with the
+default load path of Julia, [`DEFAULT_JULIA_LOAD_PATH`](@ref), after that
+environment, so the other packages keep the preferences of the environment, also
+in a worktree, and a list is the same in a worktree and in the main checkout. A
+first process with no trace
 builds the images, so that the trace holds no call of the build. With
 `display = false` the processes open no display: SDL runs on its dummy video
 driver. When the workload fails, the recording keeps the calls that it compiled
@@ -242,7 +246,7 @@ function trace_package_calls(package::AbstractString;
                              threads::Integer = 2)
     trace = tempname() * ".jl"
     preferences = _write_none_environment!(mktempdir(), package, _get_package_uuid(root, package))
-    load_path = join([preferences; LOAD_PATH], Sys.iswindows() ? ';' : ':')
+    load_path = string(preferences, DEFAULT_JULIA_LOAD_PATH)
     julia = `$(Base.julia_cmd()) --startup-file=no --project=$environment --threads=$threads`
     variables = Pair{String,String}["JULIA_LOAD_PATH" => load_path]
     display || push!(variables, "SDL_VIDEODRIVER" => "dummy")

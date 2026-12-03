@@ -72,11 +72,14 @@ _make_absolute_path_line(line, root) =
 # fresh process with the project `project`, or `nothing` when the session printed
 # no result. The binary alone, with the flags of a user's session: a test runs
 # with bounds checks and often with coverage, and under those flags Julia compiles
-# the packages again instead of using their images.
+# the packages again instead of using their images. The process has the default
+# load path of Julia, `DEFAULT_JULIA_LOAD_PATH` of ProjecturedPrecompile, so each
+# package compiles its recorded calls, also in a worktree.
 function _measure_first_window_compile_seconds(project::String)
     julia = first(Base.julia_cmd().exec)
     command = addenv(`$julia --startup-file=no --project=$project -e $_FIRST_WINDOW_SESSION`,
-                     "SDL_VIDEODRIVER" => "offscreen")
+                     "SDL_VIDEODRIVER" => "offscreen",
+                     "JULIA_LOAD_PATH" => (Sys.iswindows() ? ";" : ":"))
     output, errors = IOBuffer(), IOBuffer()
     run(pipeline(ignorestatus(command); stdout = output, stderr = errors))
     found = match(r"FIRST WINDOW COMPILED ([0-9.e+-]+)", String(take!(output)))
