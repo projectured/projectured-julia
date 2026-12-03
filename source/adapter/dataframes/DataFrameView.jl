@@ -148,22 +148,28 @@ struct DataFrameViewColumns <: Document
     view::DataFrameView
 end
 
+_has_view_row(rows::DataFrameViewRows, r::Integer) = 1 <= r <= nrow(rows.view.frame)
+
 function Base.getindex(rows::DataFrameViewRows, r::Integer)
+    _has_view_row(rows, r) || throw(BoundsError(rows, r))
     view = rows.view
-    1 <= r <= nrow(view.frame) || throw(BoundsError(rows, r))
     get!(() -> DataFrameViewRow(view, Int(r)), rows.rows, Int(r))
 end
+Base.get(rows::DataFrameViewRows, r::Integer, default) = _has_view_row(rows, r) ? rows[r] : default
 
 # One cell for each column of the frame. The inverse of a write of a whole cell
 # checks its column against this number.
 Base.length(row::DataFrameViewRow) = ncol(row.view.frame)
 
+_has_view_column(row::DataFrameViewRow, c::Integer) = 1 <= c <= length(row)
+
 function Base.getindex(row::DataFrameViewRow, c::Integer)
     frame = row.view.frame
-    1 <= c <= ncol(frame) || throw(BoundsError(row, c))
+    _has_view_column(row, c) || throw(BoundsError(row, c))
     edit = _find_cell_edit(row.view, row.row, names(frame)[c])
     edit === nothing ? frame[row.row, c] : edit.document
 end
+Base.get(row::DataFrameViewRow, c::Integer, default) = _has_view_column(row, c) ? row[c] : default
 
 # A write of the whole cell in column `c` replaces the document of its entry, as
 # a key that turns a number into a type-in does. Only an open cell holds a
@@ -178,11 +184,14 @@ function Base.setindex!(row::DataFrameViewRow, document, c::Integer)
     row
 end
 
+_has_view_column(columns::DataFrameViewColumns, c::Integer) = 1 <= c <= ncol(columns.view.frame)
+
 function Base.getindex(columns::DataFrameViewColumns, c::Integer)
-    frame_names = names(columns.view.frame)
-    1 <= c <= length(frame_names) || throw(BoundsError(columns, c))
-    DataFrameColumn(columns.view, frame_names[c])
+    _has_view_column(columns, c) || throw(BoundsError(columns, c))
+    DataFrameColumn(columns.view, names(columns.view.frame)[c])
 end
+Base.get(columns::DataFrameViewColumns, c::Integer, default) =
+    _has_view_column(columns, c) ? columns[c] : default
 
 # Each holds the view, which holds it, so each prints by its kind alone.
 Base.show(io::IO, ::DataFrameViewRows) = print(io, "DataFrameViewRows(…)")

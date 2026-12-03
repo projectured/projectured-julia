@@ -296,6 +296,8 @@ Base.length(s::PrimitiveString) = length(something(s.value, ""))
 
 Base.getindex(s::PrimitiveString, i::Integer) = collect(something(s.value, ""))[i]
 
+Base.get(s::PrimitiveString, i::Integer, default) = 1 <= i <= length(s) ? s[i] : default
+
 function Base.getindex(s::PrimitiveString, r::UnitRange{Int})
     PrimitiveString(String(collect(something(s.value, ""))[r]))
 end

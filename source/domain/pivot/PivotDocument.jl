@@ -318,18 +318,25 @@ gives the document of the cell in column `c`.
     row::Int
 end
 
+_has_pivot_row(cells::PivotCells, r::Integer) =
+    1 <= r <= get_pivot_row_count(cells.pivot.cross_table)
+
 function Base.getindex(cells::PivotCells, r::Integer)
+    _has_pivot_row(cells, r) || throw(BoundsError(cells, r))
     pivot = cells.pivot
-    1 <= r <= get_pivot_row_count(pivot.cross_table) || throw(BoundsError(cells, r))
     get!(() -> PivotCellRow(pivot, Int(r), nothing), cells.rows, Int(r))
 end
+Base.get(cells::PivotCells, r::Integer, default) = _has_pivot_row(cells, r) ? cells[r] : default
 
 Base.length(row::PivotCellRow) = get_pivot_column_count(row.pivot.cross_table)
 
+_has_pivot_column(row::PivotCellRow, c::Integer) = 1 <= c <= length(row)
+
 function Base.getindex(row::PivotCellRow, c::Integer)
-    1 <= c <= length(row) || throw(BoundsError(row, c))
+    _has_pivot_column(row, c) || throw(BoundsError(row, c))
     get_pivot_cell_document(row.pivot, row.row, Int(c))
 end
+Base.get(row::PivotCellRow, c::Integer, default) = _has_pivot_column(row, c) ? row[c] : default
 
 # Each holds the pivot, which holds it, so each prints by its kind alone.
 Base.show(io::IO, ::PivotCells) = print(io, "PivotCells(…)")

@@ -16,6 +16,13 @@ existing(v) = [(step.stop, child) for (step, child) in child_reference_steps(v)]
 same(pairs, expected) = length(pairs) == length(expected) &&
     all(i -> pairs[i][1] == expected[i][1] && pairs[i][2] === expected[i][2], eachindex(pairs))
 
+@testset "get answers the view of an element, and the default past the ends" begin
+    fresh = CellVectorView(CellVector(Document[leaf_a, leaf_b, leaf_c]))
+    @test get(fresh, 2, :miss) === fresh[2]
+    @test get(fresh, 3, :miss) === fresh[3]
+    @test get(fresh, 4, :miss) === :miss && get(fresh, 0, :miss) === :miss
+end
+
 @testset "A list view is the view of its list" begin
     @test view isa ContentView && view.viewed === list
     @test make_content_view(list) isa CellVectorView && make_content_view(list).viewed === list

@@ -133,7 +133,7 @@ Do the work in a worktree that `workspace/bin/julia-worktree` makes, on the bran
 `reference-miss-throws-nothing`. Make one commit for each step. Each step passes its tests
 before its commit.
 
-- [ ] 1. **`Base.get` for each type of §5 that indexes by number.** **Done when:** each of the
+- [x] 1. **Done 2026-12-04.** **`Base.get` for each type of §5 that indexes by number.** **Done when:** each of the
   13 types answers `get(document, i, default)`: the element for an index that it holds, and
   `default` past its end, with no throw; a test of the lowest test package of each type checks
   both.
@@ -163,7 +163,18 @@ before its commit.
 
 ### What the work found
 
-(empty)
+- `ReferencedDocument` already had a `get(x, key, default)` that read `x[key]` after the probe, so
+  the document read twice. It now probes once with a private sentinel and wraps the value in
+  `_make_referenced_value`, which `getindex` shares. A document with no `get` method for the key
+  (`applicable` is false) answers `default`.
+- `ListNode.getindex` now reads `find_list_node`, which already counted as `getindex` did, so `get`
+  and `getindex` share it. `ListNode` has no `length` and gets none.
+- One `CellVector` method covers `ReactiveCellVector` too: it checks `1 <= i <= length(cv)`.
+- The private predicates are `_has_table_place` (both widget table types), `_has_pivot_row`,
+  `_has_pivot_column`, `_has_view_row`, and `_has_view_column` (one method for the row of a view,
+  one for the columns of a view).
+- A test of `get` on a `CellVectorView` needs its own view: a read of an element makes that
+  element's view, and the shared view of `CellVectorViewTest.jl` checks that none exists.
 
 ## 8. Not in this plan
 

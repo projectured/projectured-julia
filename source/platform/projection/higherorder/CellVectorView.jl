@@ -83,6 +83,9 @@ function Base.getindex(view::CellVectorView, index::Integer)
     _get_element_view(view, view.viewed[index], index)
 end
 
+Base.get(view::CellVectorView, index::Integer, default) =
+    1 <= index <= length(view) ? view[index] : default
+
 Base.getindex(view::CellVectorView, indices::AbstractVector{<:Integer}) = Any[view[index] for index in indices]
 
 function Base.iterate(view::CellVectorView, index::Int = 1)

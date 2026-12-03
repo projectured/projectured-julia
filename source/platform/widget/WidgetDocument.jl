@@ -3117,15 +3117,22 @@ WidgetTableRows(count::Union{Nothing,Integer} = nothing) =
 WidgetTableColumns(count::Union{Nothing,Integer} = nothing) =
     WidgetTableColumns(count === nothing ? nothing : Int(count), Dict{Int,WidgetTableColumn}())
 
+# A table with no count has rows, and columns, without an end.
+_has_table_place(count::Union{Nothing,Int}, i::Integer) = count === nothing || 1 <= i <= count
+
 function Base.getindex(rows::WidgetTableRows, r::Integer)
-    (rows.count === nothing || 1 <= r <= rows.count) || throw(BoundsError(rows, r))
+    _has_table_place(rows.count, r) || throw(BoundsError(rows, r))
     get!(WidgetTableRow, rows.reached, Int(r))
 end
+Base.get(rows::WidgetTableRows, r::Integer, default) =
+    _has_table_place(rows.count, r) ? rows[r] : default
 
 function Base.getindex(columns::WidgetTableColumns, c::Integer)
-    (columns.count === nothing || 1 <= c <= columns.count) || throw(BoundsError(columns, c))
+    _has_table_place(columns.count, c) || throw(BoundsError(columns, c))
     get!(WidgetTableColumn, columns.reached, Int(c))
 end
+Base.get(columns::WidgetTableColumns, c::Integer, default) =
+    _has_table_place(columns.count, c) ? columns[c] : default
 
 Base.show(io::IO, rows::WidgetTableRows) = print(io, "WidgetTableRows(", rows.count, ")")
 Base.show(io::IO, columns::WidgetTableColumns) = print(io, "WidgetTableColumns(", columns.count, ")")

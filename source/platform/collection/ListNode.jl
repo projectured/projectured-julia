@@ -182,21 +182,21 @@ Access the value at index `i` relative to `head`:
 - 0 = head.prev, -1 = head.prev.prev, ...
 """
 function Base.getindex(head::ListNode, i::Integer)
-    if i >= 1
-        node = head
-        for _ in 1:(i - 1)
-            node.next === nothing && throw(BoundsError(head, i))
-            node = node.next::ListNode
-        end
-        return node.value
-    else
-        node = head
-        for _ in 1:(1 - i)
-            node.prev === nothing && throw(BoundsError(head, i))
-            node = node.prev::ListNode
-        end
-        return node.value
-    end
+    node = find_list_node(head, i)
+    node === nothing && throw(BoundsError(head, i))
+    node.value
+end
+
+"""
+    get(head::ListNode, i::Integer, default)
+
+The value at index `i` relative to `head`, as `getindex` reads it, or `default`
+when the chain ends before `i`. A list has no end in general, so it has no
+`length`: the chain is walked to `i`.
+"""
+function Base.get(head::ListNode, i::Integer, default)
+    node = find_list_node(head, i)
+    node === nothing ? default : node.value
 end
 
 """

@@ -253,6 +253,7 @@ end
 
 Base.getindex(cv::ReactiveCellVector, i::Integer)        = _elems(cv)[i][]      # the stored value
 Base.getindex(cv::CellVector, i::Integer) = unwrap_cell(_plain(cv)[i])
+Base.get(cv::CellVector, i::Integer, default) = 1 <= i <= length(cv) ? cv[i] : default
 # The raw slot Cell — reactive instantiations only.
 """
     get_cell_at(collection, index...) -> cell

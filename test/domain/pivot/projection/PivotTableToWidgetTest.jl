@@ -84,6 +84,11 @@ cell = only(t for t in found if t[3] == expected && t[2] == place_of("DE")[2])
 @test pivot.cells[1][1] isa WidgetLabel
 @test length(pivot.cells[1]) == 2
 @test_throws BoundsError pivot.cells[5]
+# `get` answers what the index answers, and the default where the index throws.
+@test get(pivot.cells, 1, :miss) === pivot.cells[1]
+@test get(pivot.cells, 5, :miss) === :miss && get(pivot.cells, 0, :miss) === :miss
+@test get(pivot.cells[1], 2, :miss) === pivot.cells[1][2]
+@test get(pivot.cells[1], 3, :miss) === :miss && get(pivot.cells[1], 0, :miss) === :miss
 
 # ── A press ──────────────────────────────────────────────────────────────────
 

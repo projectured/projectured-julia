@@ -49,6 +49,11 @@ reflect_kid(node, i) = node.children[i]
 reflect_tail(node) = (k = node.children; k[length(k)])
 
 function test_document_reflection()
+@testset "get of the repeated child answers its value at any index" begin
+    repeated = ProjecturedPlatform.ReflectionModule._Repeated(:value)
+    @test get(repeated, 1, :miss) === repeated[1] === :value
+    @test get(repeated, 1_000, :miss) === :value
+end
 @testset "DocumentReflection" begin
 
 obj = ReflectNested("root", ReflectLeafy(1, "x"), collect(1:1000))

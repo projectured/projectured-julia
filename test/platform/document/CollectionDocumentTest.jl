@@ -677,4 +677,26 @@ end # @testset "ReactiveCollection"
     end
 
 end # @testset "CellVector protocol"
+
+@testset "get answers an element by its index, and the default where the index throws" begin
+    plain = CellVector(Any[10, 20, 30])
+    @test get(plain, 2, :miss) == 20 && get(plain, 3, :miss) == 30
+    @test get(plain, 4, :miss) === :miss && get(plain, 0, :miss) === :miss
+    reactive = copy_document(ReactiveCell, CellVector(Any[10, 20]))
+    @test get(reactive, 1, :miss) == 10 && get(reactive, 2, :miss) == 20
+    @test get(reactive, 3, :miss) === :miss && get(reactive, -1, :miss) === :miss
+    @test get(CellVector(Any[]), 1, :miss) === :miss
+
+    head = ListNode(10)
+    second = ListNode(20)
+    head.next = second
+    second.prev = head
+    @test get(head, 1, :miss) == 10 && get(head, 2, :miss) == 20
+    @test get(head, 3, :miss) === :miss && get(head, 0, :miss) === :miss
+    @test get(second, 0, :miss) == 10 && get(second, -1, :miss) === :miss
+    @test get(second, 2, :miss) === :miss
+    @test get(head, 1, :miss) == head[1] && get(second, 0, :miss) == second[0]
+    @test_throws BoundsError head[3]
+    @test_throws BoundsError second[-1]
+end
 end # test_collection

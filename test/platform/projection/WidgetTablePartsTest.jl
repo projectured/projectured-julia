@@ -52,6 +52,18 @@ end
 end
 
 function test_widget_table_list()
+@testset "get answers the row and the column of a table, and the default past a counted end" begin
+    counted = WidgetTableRows(2)
+    @test get(counted, 2, :miss) === counted[2]
+    @test get(counted, 3, :miss) === :miss && get(counted, 0, :miss) === :miss
+    open = WidgetTableRows(nothing)
+    @test get(open, 1_000_000, :miss) === open[1_000_000]
+    @test get(open, 1_000_000, :miss) isa WidgetTableRow
+    columns = WidgetTableColumns(3)
+    @test get(columns, 3, :miss) === columns[3]
+    @test get(columns, 4, :miss) === :miss && get(columns, 0, :miss) === :miss
+    @test get(WidgetTableColumns(nothing), 500, :miss) isa WidgetTableColumn
+end
 @testset "a table whose rows are a list" begin
 
 det = FixedMeasure(8, 12, 4, 0)

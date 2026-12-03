@@ -268,6 +268,7 @@ struct _Repeated
     value::Any
 end
 Base.getindex(r::_Repeated, ::Int) = r.value
+Base.get(r::_Repeated, ::Int, default) = r.value
 
 # ── a read off the loop ───────────────────────────────────────────────────────
 #

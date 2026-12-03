@@ -191,18 +191,26 @@ _make_key_step(document, key) =
         (key isa Union{AbstractString, Symbol} ? FieldReferenceStep(String(key)) : nothing) :
         (key isa Integer ? ElementReferenceStep(Int(key)) : nothing)
 
-function Base.getindex(x::ReferencedDocument, key)
-    value = get_document(x)[key]
+function _make_referenced_value(x::ReferencedDocument, key, value)
     step = _make_key_step(get_document(x), key)
     step === nothing ? _find_referenced_value(x, value) : _make_stepped_value(x, step, value)
 end
+
+Base.getindex(x::ReferencedDocument, key) = _make_referenced_value(x, key, get_document(x)[key])
 
 # What the document's own `get` answers for a missing key, apart from every value it
 # can hold.
 struct _MissingKey end
 
-Base.get(x::ReferencedDocument, key, default) =
-    get(get_document(x), key, _MissingKey()) isa _MissingKey ? default : x[key]
+# The value at `key` that the document holds, wrapped as `getindex` wraps it, or
+# `default` for a key the document does not hold. A document with no `get` of its own
+# for the key answers `default`.
+function Base.get(x::ReferencedDocument, key, default)
+    inner = get_document(x)
+    applicable(get, inner, key, _MissingKey()) || return default
+    value = get(inner, key, _MissingKey())
+    value isa _MissingKey ? default : _make_referenced_value(x, key, value)
+end
 
 function Base.values(x::ReferencedDocument)
     document = get_document(x)

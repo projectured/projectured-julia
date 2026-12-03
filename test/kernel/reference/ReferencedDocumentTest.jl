@@ -48,6 +48,20 @@ end
 function test_referenced_document()
 @testset "ReferencedDocument" begin
 
+    @testset "get wraps the value that the index wraps, and answers the default for a key that is missing" begin
+        tree = ReferencedDocument(_make_referenced_tree(), EmptyReference())
+        children = tree.children
+        @test get(children, 2, :miss) isa ReferencedDocument
+        @test get_document(get(children, 2, :miss)) === get_document(children[2])
+        @test get(children, 3, :miss) === :miss && get(children, 0, :miss) === :miss
+        dict = ReferencedDocument(ReferencedHolder(Dict("a" => ReferencedLeaf("x", nothing))), EmptyReference()).content
+        @test get_document(get(dict, "a", :miss)) === get_document(dict["a"])
+        @test get(dict, "b", :miss) === :miss
+        # A document with no `get` of its own answers the default.
+        bag = ReferencedDocument(ReferencedBag(Any[]), EmptyReference())
+        @test get(bag, 1, :miss) === :miss
+    end
+
     @testset "a read answers a referenced document or a plain leaf" begin
         root = _make_referenced_tree()
         tree = ReferencedDocument(root, EmptyReference())

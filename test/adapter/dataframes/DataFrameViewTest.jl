@@ -85,6 +85,18 @@ the table shows and no others, and Ctrl+Home and Ctrl+End that jump to the first
 and the last row.
 """
 function test_data_frame_view()
+    @testset "get answers a row, a cell and a column, and the default past the ends" begin
+        view = DataFrameView(make_data_frame_example(rows = 3))
+        rows, columns = view.rows, view.columns
+        @test get(rows, 3, :miss) === rows[3] && get(rows, 4, :miss) === :miss
+        @test get(rows, 0, :miss) === :miss
+        row = rows[1]
+        last_column = length(row)
+        @test get(row, last_column, :miss) == row[last_column]
+        @test get(row, last_column + 1, :miss) === :miss && get(row, 0, :miss) === :miss
+        @test get(columns, 1, :miss) == columns[1]
+        @test get(columns, last_column + 1, :miss) === :miss && get(columns, 0, :miss) === :miss
+    end
     @testset "a data frame drawn as a table" begin
         projection = NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0))
         context() = with_exact_size(PrinterContext(); width = Cell(Int32(600)),

@@ -20,6 +20,12 @@ function _cursor_at(s)
 end
 
 function test_primitive()
+@testset "get answers the character at a position, and the default past the ends" begin
+    s = PrimitiveString("aé")
+    @test get(s, 1, :miss) == 'a' && get(s, 2, :miss) == s[2] == 'é'
+    @test get(s, 3, :miss) === :miss && get(s, 0, :miss) === :miss
+    @test get(PrimitiveString(nothing), 1, :miss) === :miss
+end
 @testset "PrimitiveReplaceRange" begin
 
 # ── ReplaceStringRangeOperation ─────────────────────────────────────────
