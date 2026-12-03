@@ -332,10 +332,6 @@ end
 
 DocumentModule.is_walk_opaque(::DocumentLocator) = true
 
-# What `try_evaluate_reference` answers when the reference reaches no node, apart
-# from every value a node can hold.
-struct _NotReached end
-
 """
     find_referenced_document(locator::DocumentLocator) -> ReferencedDocument or nothing
 

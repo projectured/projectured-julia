@@ -14,7 +14,7 @@
 
 A reference step from `owner`, a document, to `node`, a document that a
 projection drew for `owner` at `output_path` in its output. It evaluates to
-`node`, and only from `owner`, so a path that another document reads fails.
+`node`, and only from `owner`: from another document it reaches no place.
 """
 struct OutputReferenceStep <: ReferenceStep
     owner::Any
@@ -24,11 +24,8 @@ end
 
 get_reference_step_kind(::OutputReferenceStep) = :structural
 
-function evaluate_reference_step(step::OutputReferenceStep, document)
-    document === step.owner ||
-        throw(ArgumentError("the drawn object belongs to another document"))
-    step.node
-end
+evaluate_reference_step(step::OutputReferenceStep, document, default) =
+    document === step.owner ? step.node : default
 
 Base.:(==)(a::OutputReferenceStep, b::OutputReferenceStep) =
     a.owner === b.owner && a.node === b.node && a.output_path == b.output_path

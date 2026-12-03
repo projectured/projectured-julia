@@ -36,7 +36,7 @@ Base.:(==)(a::RulesToyStep, b::RulesToyStep) = a.tag == b.tag
 Base.show(io::IO, s::RulesToyStep) = print(io, ".rulestoy(", s.tag, ")")
 
 ReferenceModule.get_reference_step_kind(::RulesToyStep) = :structural
-ReferenceModule.evaluate_reference_step(::RulesToyStep, document) = document
+ReferenceModule.evaluate_reference_step(::RulesToyStep, document, default) = document
 
 ReferenceModule.build_reference_step(::Val{:rulestoy}, tagex) = :($RulesToyStep($tagex))
 

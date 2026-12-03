@@ -211,31 +211,28 @@ get_range_ends(step::ReferenceStep) =
 get_reference_step_kind(::ARangeReferenceStep) = :structural
 
 # A zero-width cursor evaluates to a `Position` (a caret between elements); a
-# single element / range descends into the item at start+1. Cells are
-# transparent to a step: a step that lands on a cell descends into its value,
-# because the rest of the path is recorded against the value. A `Vector{Cell}`
-# answers a cell from `getindex`, so the element step unwraps it too.
-function evaluate_reference_step(step::ARangeReferenceStep, document)
+# single element / range descends into the item at start+1. The element is what
+# `get(document, start + 1, default)` reads, so a document with elements by number
+# answers a miss with no throw, and a document with no such `get` has no element.
+# Cells are transparent to a step: a step that lands on a cell descends into its
+# value, because the rest of the path is recorded against the value. A
+# `Vector{Cell}` answers a cell, so the element step unwraps it too.
+function evaluate_reference_step(step::ARangeReferenceStep, document, default)
     is_position_reference_step(step) && return Position(step.start)
-    unwrap_cell(document[step.start + 1])
+    index = step.start + 1
+    applicable(get, document, index, _NotReached()) || return default
+    element = get(document, index, _NotReached())
+    element isa _NotReached ? default : unwrap_cell(element)
 end
 
 # A string counts characters, not bytes: `[i]` is the i-th character, as every
 # text offset of a reference counts. `nextind(document, 0, i)` is the byte index
 # of that character, and an index past the last character does not resolve.
-function evaluate_reference_step(step::ARangeReferenceStep, document::AbstractString)
+function evaluate_reference_step(step::ARangeReferenceStep, document::AbstractString, default)
     is_position_reference_step(step) && return Position(step.start)
+    0 <= step.start < length(document) || return default
     document[nextind(document, 0, step.start + 1)]
 end
-
-# A cursor always reaches its `Position`. An element step reaches an array or a
-# string when its index is inside the length, counted in characters for a string.
-# On any other document the evaluation decides.
-has_reference_step_child(step::ARangeReferenceStep, document::AbstractArray) =
-    is_position_reference_step(step) || checkbounds(Bool, document, step.start + 1)
-
-has_reference_step_child(step::ARangeReferenceStep, document::AbstractString) =
-    is_position_reference_step(step) || 0 <= step.start < length(document)
 
 # ── FieldReferenceStep ────────────────────────────────────────────────────────
 
@@ -253,11 +250,6 @@ end
 # entry this way (the reference grammar has no dedicated key step), so navigation
 # must follow it back. A path records a key that is a name, a `String` or a
 # `Symbol`, by its text, so try it as both. Results are cell-unwrapped.
-function _get_field(document::AbstractDict, name)
-    haskey(document, name) && return unwrap_cell(document[name])
-    unwrap_cell(document[Symbol(name)])
-end
-_get_field(document, name) = unwrap_cell(getfield(document, Symbol(name)))
 
 function Base.show(io::IO, s::AFieldReferenceStep)
     print(io, ".", s.name)
@@ -268,14 +260,18 @@ Base.hash(s::AFieldReferenceStep, h::UInt) = hash(s.name, hash(:FieldReferenceSt
 
 get_reference_step_kind(::AFieldReferenceStep) = :structural
 
-evaluate_reference_step(step::AFieldReferenceStep, document) =
-    _get_field(document, step.name)
+function evaluate_reference_step(step::AFieldReferenceStep, document::AbstractDict, default)
+    haskey(document, step.name) && return unwrap_cell(document[step.name])
+    haskey(document, Symbol(step.name)) && return unwrap_cell(document[Symbol(step.name)])
+    default
+end
 
-has_reference_step_child(step::AFieldReferenceStep, document::AbstractDict) =
-    haskey(document, step.name) || haskey(document, Symbol(step.name))
-
-has_reference_step_child(step::AFieldReferenceStep, document) =
-    hasfield(typeof(document), Symbol(step.name))
+# A field that the type declares, and that holds a value.
+function evaluate_reference_step(step::AFieldReferenceStep, document, default)
+    name = Symbol(step.name)
+    hasfield(typeof(document), name) && isdefined(document, name) || return default
+    unwrap_cell(getfield(document, name))
+end
 
 # ── TypeReferenceStep ─────────────────────────────────────────────────────────
 
@@ -313,6 +309,23 @@ Base.showerror(io::IO, e::ReferenceTypeMismatchException) =
     print(io, "ReferenceTypeMismatchException: expected node of type ", e.expected,
           ", got ", e.actual)
 
+"""
+    ReferenceNotReachedException(step, document_type)
+
+Thrown by [`evaluate_reference`](@ref) and by `evaluate_reference_step(step, document)`
+when `step` reaches no place in a document of `document_type`: a missing field, an index
+past the end, an element step into a document with no elements. A walk that accepts
+such a miss passes a default and gets it back, with no throw.
+"""
+struct ReferenceNotReachedException <: Exception
+    step::Any
+    document_type::Any
+end
+
+Base.showerror(io::IO, e::ReferenceNotReachedException) =
+    print(io, "ReferenceNotReachedException: the step ", e.step, " reaches no place in a ",
+          e.document_type)
+
 function Base.show(io::IO, s::ATypeReferenceStep)
     print(io, "::", s.type)
 end
@@ -320,11 +333,20 @@ end
 Base.:(==)(a::ATypeReferenceStep, b::ATypeReferenceStep) = a.type === b.type
 Base.hash(s::ATypeReferenceStep, h::UInt) = hash(s.type, hash(:TypeReferenceStep, h))
 
-# ── Whether a step reaches a place ────────────────────────────────────────
+# ── A step that must reach a place ────────────────────────────────────────
 
-# A step of a kind with no method of its own lets its evaluation decide. So a
-# `TypeReferenceStep` still reaches the `MethodError` of its evaluation.
-has_reference_step_child(::ReferenceStep, document) = true
+# What a step method gives back for a place that it does not reach, apart from
+# every value a node can hold.
+struct _NotReached end
+
+# Each step kind answers with a default; the form with no default throws on a miss.
+# A step kind with no method of its own throws the `MethodError` of the form with a
+# default, as a `TypeReferenceStep` does.
+function evaluate_reference_step(step::ReferenceStep, document)
+    child = evaluate_reference_step(step, document, _NotReached())
+    child isa _NotReached && throw(ReferenceNotReachedException(step, typeof(document)))
+    child
+end
 
 # ── Cross-type step equality ──────────────────────────────────────────────
 

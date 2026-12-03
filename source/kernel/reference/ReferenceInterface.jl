@@ -76,48 +76,30 @@ present" invariant.
 function get_reference_step_kind end
 
 """
+    evaluate_reference_step(step, document, default) -> child | default
     evaluate_reference_step(step, document) -> child
 
-Take one step of an address, and answer what is there.
+Take one step of an address, and answer what is there: the child that `step`
+reaches in `document`, or `default` when the document has no such place.
 
 Use it to walk a path by hand, or to write a step of your own: every kind of
-step answers for itself. A step answers the child it reaches, and throws when
-the document has no such place.
+step answers for itself with one method, the form with a default, and answers a
+miss with no throw. A throw records a backtrace of the whole stack, and a walk
+that meets a miss on each click pays that each time. The form with no default is
+for a place that must exist: it throws `ReferenceNotReachedException` on a miss.
 
 # Example
 
-    child = evaluate_reference_step(step, document)
+    child = evaluate_reference_step(step, document, nothing)
 
 See also `Reference`, `ReferenceStep` and `get_reference_step_kind`.
 
-Navigate through `step`. For a `:structural` step, return the descended
-value (throws on descent failure). Some step types descend to a document
-child (`FieldReferenceStep`, `RangeReferenceStep`); others descend to a synthetic
-value that stands in for the reference target — a coordinate pair, a projection's
-output path, a character range.
+Some step types descend to a document child (`FieldReferenceStep`,
+`RangeReferenceStep`); others descend to a synthetic value that stands in for the
+reference target — a coordinate pair, a projection's output path, a character
+range.
 """
 function evaluate_reference_step end
-
-"""
-    has_reference_step_child(step, document) -> Bool
-
-Whether `step` reaches a place in `document`, without the step.
-
-Use it before `evaluate_reference_step` in a walk that answers "no child" for a
-path that does not fit. A step that throws records a backtrace of the whole
-stack, and a print deep in a tree pays that for each child. A field step answers
-whether the struct has the field or the dict has the key, and an element step
-whether the index is inside the length. A step of a kind with no method of its
-own answers `true`, and its evaluation decides.
-
-# Example
-
-    child = has_reference_step_child(step, document) ?
-            evaluate_reference_step(step, document) : nothing
-
-See also `evaluate_reference_step` and `try_evaluate_reference`.
-"""
-function has_reference_step_child end
 
 """
     build_reference_step(::Val{name}, escaped_args...) -> Expr

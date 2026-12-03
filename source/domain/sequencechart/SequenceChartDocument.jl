@@ -1021,22 +1021,19 @@ function get_frame_row(f::SequenceChartFrames, k::Integer)
 end
 
 # The step type is domain-agnostic; what a row *is* depends on the table holding
-# it, so the evaluation lives here rather than in the step's own file.
-ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep,
-                                        document::SequenceChartEvents) =
-    get_event_row(document, step.index)
+# it, so the evaluation lives here rather than in the step's own file. A row is
+# never `nothing`, so `nothing` from a row lookup is a miss, and a document that is
+# not a table of rows holds none.
+_find_sequence_chart_row(document::SequenceChartEvents, index) = get_event_row(document, index)
+_find_sequence_chart_row(document::SequenceChartArrows, index) = get_arrow_row(document, index)
+_find_sequence_chart_row(document::SequenceChartBandSeries, index) = get_band_row(document, index)
+_find_sequence_chart_row(document::SequenceChartFrames, index) = get_frame_row(document, index)
+_find_sequence_chart_row(document, index) = nothing
 
-ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep,
-                                        document::SequenceChartArrows) =
-    get_arrow_row(document, step.index)
-
-ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep,
-                                        document::SequenceChartBandSeries) =
-    get_band_row(document, step.index)
-
-ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep,
-                                        document::SequenceChartFrames) =
-    get_frame_row(document, step.index)
+function ReferenceModule.evaluate_reference_step(step::SequenceChartRowReferenceStep, document, default)
+    row = _find_sequence_chart_row(document, step.index)
+    row === nothing ? default : row
+end
 
 # ── References ───────────────────────────────────────────────────────────
 #

@@ -8,12 +8,11 @@
 # - `get_valid_reference_prefix` — follow as far as the document still allows
 # - `annotate_reference_types`   — follow, recording each node's type as it goes
 #
-# A walk that answers for a path that does not fit — `try_evaluate_reference`,
-# `get_valid_reference_prefix` and `annotate_reference_types` — asks
-# `has_reference_step_child` before each step, so a miss throws nothing. A throw
+# A walk that answers for a path that does not fit — `evaluate_reference` with a
+# default, `get_valid_reference_prefix` and `annotate_reference_types` — passes a
+# default to each step, so a miss throws nothing and no walk catches. A throw
 # records a backtrace of the whole stack, and a print deep in a tree walks paths
-# for each child. The `catch` of each walk stays for a document that answers no
-# check and then throws.
+# for each child.
 #
 # The type protocol around them (`get_reference_node_type`, `strip_reference_types`,
 # `fold_reference_types`, `is_fully_typed_reference`) is the same concept from the other
@@ -32,18 +31,35 @@ _has_recorded_type(document, type) =
     (type isa Union{DataType, UnionAll} && get_document_family(document) === get_document_family(type))
 
 """
-    evaluate_reference(document, path::Reference)
+    evaluate_reference(document, path::Reference) -> node
+    evaluate_reference(document, path, default) -> node | default
 
 Navigate into `document` by following each step in `path` in order.
 Returns the sub-document reached at the end of the path.
 
-Use it to read the part of a document that a reference names.
+With no default, the path must resolve: a step that reaches no place throws
+`ReferenceNotReachedException`, and a node whose recorded type does not hold throws
+`ReferenceTypeMismatchException`. With a default, a path that does not resolve gives
+`default`, with no throw. A path is not a guarantee: it can name a node that no
+longer exists (the document changed under a stale selection), or one that never
+existed in `document` (a projection-introduced position with no input pre-image). A
+`nothing` path is no selection, and gives `default`. `nothing` is a value that a node
+can hold, so a caller that must tell a miss from a reached `nothing` passes another
+default.
+
+A step kind with no method of `evaluate_reference_step` throws its `MethodError` in
+both forms, because it is a fault of the program. A `TypeReferenceStep` left in a
+path is one: the path was never folded.
+
+Use it to read the part of a document that a reference names, and with a default
+when the part may be gone.
 
 # Example
 
     part_1 = evaluate_reference(document_1, reference_1)
+    part_2 = evaluate_reference(document_1, reference_2, nothing)
 
-See also `try_evaluate_reference` and `is_valid_reference`.
+See also `is_valid_reference`.
 
 For the assistant.
 """
@@ -66,69 +82,27 @@ function evaluate_reference(document, path::ConcreteReference)
     evaluate_reference(child, rest)
 end
 
-"""
-    try_evaluate_reference(document, path::Reference, default = nothing) -> node | default
+evaluate_reference(document, path::EmptyReference, default) =
+    _has_recorded_type(document, path.type) ? document : default
 
-`evaluate_reference` for a path that may not resolve: `default` when the path does
-not resolve.
-
-A path is not a guarantee. It can name a node that no longer exists (the document
-changed under a stale selection), or one that never existed in `document` at all (a
-projection-introduced position with no input pre-image). A caller that is *asking
-whether* the path resolves — a gesture precondition deciding whether it has a target —
-wants an answer, not an exception.
-
-Two exceptions still go to the caller, because neither says that the path does not
-resolve: an exception that is not a fault (`is_fault_exception`), and a
-`MethodError` of `evaluate_reference_step` itself, which comes from a step with no
-method — a fault of the program. Every method of that function takes a document of
-any type, so such an error names a missing step method. A `TypeReferenceStep` left
-in a path is one: the path was never folded.
-
-Use it to read a part that a stored reference names when the part may be gone.
-
-# Example
-
-    part_1 = try_evaluate_reference(document_1, reference_1)
-
-See also `evaluate_reference` and `is_valid_reference`.
-
-For the assistant.
-"""
-function try_evaluate_reference end
-
-function try_evaluate_reference(document, path::Reference, default = nothing)
-    try
-        _evaluate_reference_or(document, path, default)
-    catch exception
-        _is_walk_passthrough(exception) && rethrow()
-        default
-    end
-end
-
-# `evaluate_reference`, which answers `default` with no throw where a recorded type
-# does not hold or a step does not reach a place.
-function _evaluate_reference_or(document, path::EmptyReference, default)
+function evaluate_reference(document, path::ConcreteReference, default)
     _has_recorded_type(document, path.type) || return default
-    document
+    child = evaluate_reference_step(path.head, document, _NotReached())
+    child isa _NotReached ? default : evaluate_reference(child, path.tail, default)
 end
-
-function _evaluate_reference_or(document, path::ConcreteReference, default)
-    _has_recorded_type(document, path.type) || return default
-    has_reference_step_child(path.head, document) || return default
-    _evaluate_reference_or(evaluate_reference_step(path.head, document), path.tail, default)
-end
-
-# Whether an exception of a step goes on to the caller of a walker that answers a
-# default for a path that does not resolve: an exception that means stop, or a step
-# with no method of `evaluate_reference_step`.
-_is_walk_passthrough(exception) =
-    !is_fault_exception(exception) ||
-    (exception isa MethodError && exception.f === evaluate_reference_step)
 
 # A selection is `nothing` when there is none, and "no selection" resolves to no node —
 # so callers asking about a document's current selection need no separate guard.
-try_evaluate_reference(document, ::Nothing, default = nothing) = default
+evaluate_reference(document, ::Nothing, default) = default
+
+"""
+    try_evaluate_reference(document, path, default = nothing) -> node | default
+
+`evaluate_reference(document, path, default)`.
+"""
+function try_evaluate_reference end
+
+try_evaluate_reference(document, path, default = nothing) = evaluate_reference(document, path, default)
 
 # ── Document-aware validity ──────────────────────────────────────────────
 
@@ -154,15 +128,9 @@ function get_valid_reference_prefix(document, path::ConcreteReference)
     _has_recorded_type(document, path.type) || return EmptyReference()
     step = path.head
     rest = path.tail
-    # Descend one level. A step that does not reach a place truncates, and so does
-    # a step whose evaluation throws on a document that answers no check.
-    has_reference_step_child(step, document) || return EmptyReference()
-    child = try
-        evaluate_reference_step(step, document)
-    catch exception
-        _is_walk_passthrough(exception) && rethrow()
-        return EmptyReference()
-    end
+    # Descend one level. A step that does not reach a place truncates.
+    child = evaluate_reference_step(step, document, _NotReached())
+    child isa _NotReached && return EmptyReference()
     ConcreteReference(path.type, step, get_valid_reference_prefix(child, rest))
 end
 
@@ -262,15 +230,8 @@ function annotate_reference_types(document, path::ConcreteReference)
     # Descend one step to type the rest. A zero-width cursor descends to a
     # `Position` (so its terminal records `::Position`); a structural step that
     # cannot be followed leaves the rest untyped.
-    child = if has_reference_step_child(step, document)
-        try
-            evaluate_reference_step(step, document)
-        catch exception
-            _is_walk_passthrough(exception) && rethrow()
-            nothing
-        end
-    end
-    annotated_rest = child === nothing ? rest : annotate_reference_types(child, rest)
+    child = evaluate_reference_step(step, document, _NotReached())
+    annotated_rest = child isa _NotReached ? rest : annotate_reference_types(child, rest)
     ConcreteReference(nodetype, step, annotated_rest)
 end
 

@@ -137,7 +137,7 @@ before its commit.
   13 types answers `get(document, i, default)`: the element for an index that it holds, and
   `default` past its end, with no throw; a test of the lowest test package of each type checks
   both.
-- [ ] 2. **The step methods and the walks (O1, O2, P1-P3).** Each step kind of §5 gets its
+- [x] 2. **Done 2026-12-04.** **The step methods and the walks (O1, O2, P1-P3).** Each step kind of §5 gets its
   method with a default in place of the one with two arguments. The kernel gives the
   two-argument form and `evaluate_reference(document, path, default)`. The three walks lose
   their `catch` and ask the step method with a private sentinel. `has_reference_step_child` and
@@ -148,8 +148,11 @@ before its commit.
   `test_sequencechart()` pass.
 - [ ] 3. **The callers (P4).** Write `nothing` into each call of `try_evaluate_reference` with
   two arguments, then rename it to `evaluate_reference` with `workspace/bin/julia-rename.jl`
-  (`--report` first), and remove the forward. **Done when:** no file names
-  `try_evaluate_reference`, and `test_changed(level = :fast)` against `main` passes.
+  (`--report` first), and remove the forward. Each caller that catches a miss of
+  `evaluate_reference` or `evaluate_reference_step` gets the form with a default and loses its
+  `catch` (found in step 2: 25 places in 19 files). **Done when:** no file names
+  `try_evaluate_reference`, no `catch` around a reference walk remains for a miss, and
+  `test_changed(level = :fast)` against `main` passes.
 - [ ] 4. **The texts.** `documentation/package/kernel/reference.md`, the docstrings and the
   comments of the reference files, and the package documents that show the step method: text,
   chart, sequence chart, architecture. **Done when:** no text names `has_reference_step_child`
@@ -175,6 +178,31 @@ before its commit.
   one for the columns of a view).
 - A test of `get` on a `CellVectorView` needs its own view: a read of an element makes that
   element's view, and the shared view of `CellVectorViewTest.jl` checks that none exists.
+- **The callers of the two-argument step catch a miss too (corrects §5).** 25 places in 19
+  files wrap `evaluate_reference` or `evaluate_reference_step` in a `catch` of their own, to
+  answer a miss: for example `read_routed_child` and `read_gesture_outward` of
+  `ProjectionDefaults.jl`, which run on each click, `_find_path_child` of `PathChain.jl`, and
+  `search_documents` of `ReferenceSearch.jl`. Each throw there has the cost of §3. They move to
+  the form with a default in step 3. Until then they keep working: `is_fault_exception` is true
+  for `ReferenceNotReachedException`, so their `catch` takes it as it took `BoundsError`.
+- The chart sample step and the sequence chart row step answered `nothing` for a miss. A sample
+  and a row are never `nothing`, so their step methods turn it into the default, and a document
+  that is not a series or a table of rows gives the default. Two checks of
+  `SequenceChartProjectionTest.jl` expected `nothing` from `evaluate_reference` with no default
+  for a row out of range; they pass a default now, and one more checks the throw. No source
+  relied on the old answer.
+- **Step 2, the code.** The field step reaches a field that the type declares and that holds a
+  value (`hasfield` and `isdefined`), and a key of a dictionary as a `String` or a `Symbol`. The
+  output step gives the default from a document that is not its owner, in place of an
+  `ArgumentError`. The sentinel `_NotReached` of `ReferencedDocument.jl` moved beside the step
+  methods, and the walks share it. `annotate_reference_types` now types the rest of a path below
+  a field that holds `nothing`: the old walk took a reached `nothing` for a miss. No code sorts a
+  miss by the type of its exception, so `ReferenceNotReachedException` in place of
+  `BoundsError`, `KeyError` or `ArgumentError` changes no caller.
+- **Step 2, the tests (2026-12-04, the worktree at `"none"`, 4 workers, 7 GB each).** The
+  reference parts of the kernel: 6 parts, 1,874 pass. `test_kernel`, `test_platform`,
+  `test_chart` and `test_sequencechart`: 406 parts, 246,343 pass, 0 fail, 50 broken, as on
+  `main`, and the 2 errors of the two sequence chart checks above, which pass after the change.
 
 ## 8. Not in this plan
 

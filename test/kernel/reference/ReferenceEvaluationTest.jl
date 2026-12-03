@@ -37,7 +37,7 @@ struct EC end
 # A step type that defines no `==` of its own.
 mutable struct EvaluationToyStep <: ReferenceStep end
 ReferenceModule.get_reference_step_kind(::EvaluationToyStep) = :structural
-ReferenceModule.evaluate_reference_step(::EvaluationToyStep, document) = document
+ReferenceModule.evaluate_reference_step(::EvaluationToyStep, document, default) = document
 
 # A step type with no method of `evaluate_reference_step`, and one whose
 # evaluation is stopped.
@@ -45,16 +45,19 @@ struct EvaluationMethodlessStep <: ReferenceStep end
 ReferenceModule.get_reference_step_kind(::EvaluationMethodlessStep) = :structural
 struct EvaluationStoppedStep <: ReferenceStep end
 ReferenceModule.get_reference_step_kind(::EvaluationStoppedStep) = :structural
-ReferenceModule.evaluate_reference_step(::EvaluationStoppedStep, document) =
+ReferenceModule.evaluate_reference_step(::EvaluationStoppedStep, document, default) =
     throw(InterruptException())
 
-# A step that reaches no place and whose evaluation is stopped: a walker that asks
-# before it steps answers its default, and a walker that steps is stopped.
-struct EvaluationRefusedStep <: ReferenceStep end
-ReferenceModule.get_reference_step_kind(::EvaluationRefusedStep) = :structural
-ReferenceModule.has_reference_step_child(::EvaluationRefusedStep, document) = false
-ReferenceModule.evaluate_reference_step(::EvaluationRefusedStep, document) =
-    throw(InterruptException())
+# A step that reaches no place in any document.
+struct EvaluationMissStep <: ReferenceStep end
+ReferenceModule.get_reference_step_kind(::EvaluationMissStep) = :structural
+ReferenceModule.evaluate_reference_step(::EvaluationMissStep, document, default) = default
+
+# A document that counts each read by `getindex`, which fails, and has no `get`.
+mutable struct EvaluationCountedDocument
+    reads::Int
+end
+Base.getindex(document::EvaluationCountedDocument, ::Integer) = (document.reads += 1; error("a read"))
 
 function test_reference_evaluation()
 @testset "ReferenceEvaluation" begin
@@ -78,27 +81,39 @@ function test_reference_evaluation()
         @test_throws InterruptException annotate_reference_types(root, stopped)
     end
 
-    @testset "a walker asks before it steps" begin
-        refused = Reference(EvaluationRefusedStep())
-        @test try_evaluate_reference(root, refused, :none) === :none
-        @test get_valid_reference_prefix(root, refused) isa EmptyReference
-        annotated = annotate_reference_types(root, refused)
+    @testset "a step that reaches no place gives the default of each walker" begin
+        missed = Reference(EvaluationMissStep())
+        @test evaluate_reference(root, missed, :none) === :none
+        @test try_evaluate_reference(root, missed, :none) === :none
+        @test get_valid_reference_prefix(root, missed) isa EmptyReference
+        annotated = annotate_reference_types(root, missed)
         @test annotated isa ConcreteReference && annotated.tail.type === nothing
+        @test_throws ReferenceNotReachedException evaluate_reference(root, missed)
     end
 
-    @testset "a step says whether it reaches a place" begin
-        @test has_reference_step_child(FieldReferenceStep("left"), root)
-        @test !has_reference_step_child(FieldReferenceStep("missing"), root)
-        @test has_reference_step_child(FieldReferenceStep("a"), Dict("a" => 1))
-        @test has_reference_step_child(FieldReferenceStep("a"), Dict(:a => 1))
-        @test !has_reference_step_child(FieldReferenceStep("b"), Dict(:a => 1))
-        @test has_reference_step_child(ElementReferenceStep(2), Any[1, 2])
-        @test !has_reference_step_child(ElementReferenceStep(3), Any[1, 2])
-        @test has_reference_step_child(ElementReferenceStep(3), "héé")
-        @test !has_reference_step_child(ElementReferenceStep(4), "héé")
-        @test has_reference_step_child(PositionReferenceStep(9), Any[1, 2])
-        @test has_reference_step_child(EvaluationToyStep(), root)
-        # The walkers answer what they answer when the step throws.
+    @testset "a step answers its default for a place that it does not reach" begin
+        @test evaluate_reference_step(FieldReferenceStep("left"), root, :none) === root.left
+        @test evaluate_reference_step(FieldReferenceStep("missing"), root, :none) === :none
+        @test evaluate_reference_step(FieldReferenceStep("a"), Dict("a" => 1), :none) == 1
+        @test evaluate_reference_step(FieldReferenceStep("a"), Dict(:a => 1), :none) == 1
+        @test evaluate_reference_step(FieldReferenceStep("b"), Dict(:a => 1), :none) === :none
+        @test evaluate_reference_step(ElementReferenceStep(2), Any[1, 2], :none) == 2
+        @test evaluate_reference_step(ElementReferenceStep(3), Any[1, 2], :none) === :none
+        @test evaluate_reference_step(ElementReferenceStep(3), "héé", :none) == 'é'
+        @test evaluate_reference_step(ElementReferenceStep(4), "héé", :none) === :none
+        @test evaluate_reference_step(PositionReferenceStep(9), Any[1, 2], :none) == Position(9)
+        @test evaluate_reference_step(EvaluationToyStep(), root, :none) === root
+        # The form with no default is for a place that must exist.
+        @test evaluate_reference_step(ElementReferenceStep(2), Any[1, 2]) == 2
+        @test_throws ReferenceNotReachedException evaluate_reference_step(ElementReferenceStep(3), Any[1, 2])
+        @test_throws ReferenceNotReachedException evaluate_reference(root, Reference(FieldReferenceStep("missing")))
+        # A field that holds `nothing` is a place: the step reaches `nothing`, not the default.
+        @test evaluate_reference((parent = nothing,), Reference(FieldReferenceStep("parent")), :none) === nothing
+        @test evaluate_reference((parent = nothing,), Reference(FieldReferenceStep("child")), :none) === :none
+        # A document with no `get` has no element by number, and the step does not index it.
+        counted = EvaluationCountedDocument(0)
+        @test evaluate_reference(counted, Reference(ElementReferenceStep(1)), :none) === :none
+        @test counted.reads == 0
         @test try_evaluate_reference(Dict(:a => 1), Reference(FieldReferenceStep("a"))) == 1
         @test try_evaluate_reference(Dict(:a => 1), Reference(FieldReferenceStep("b")), :none) === :none
         @test try_evaluate_reference("héé", Reference(ElementReferenceStep(3))) == 'é'

@@ -43,15 +43,11 @@ DocumentModule.get_edited_field(::ContentView) = :viewed
 
 SelectionModule.has_dormant_selection(::ContentView) = true
 
-function ReferenceModule.evaluate_reference_step(step::AFieldReferenceStep, view::ContentView)
+function ReferenceModule.evaluate_reference_step(step::AFieldReferenceStep, view::ContentView, default)
     hasfield(typeof(view), Symbol(step.name)) ||
-        return evaluate_reference_step(step, getproperty(view, :viewed))
-    invoke(evaluate_reference_step, Tuple{AFieldReferenceStep, Any}, step, view)
+        return evaluate_reference_step(step, getproperty(view, :viewed), default)
+    invoke(evaluate_reference_step, Tuple{AFieldReferenceStep, Any, Any}, step, view, default)
 end
-
-ReferenceModule.has_reference_step_child(step::AFieldReferenceStep, view::ContentView) =
-    hasfield(typeof(view), Symbol(step.name)) ||
-    has_reference_step_child(step, getproperty(view, :viewed))
 
 """
     make_content_view(content) -> ContentView or nothing

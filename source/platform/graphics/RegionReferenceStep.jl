@@ -21,7 +21,7 @@ end
 ReferenceModule.get_reference_step_kind(::RegionReferenceStep) = :structural
 
 # Every reference descends to a value; a region step's value is its box.
-ReferenceModule.evaluate_reference_step(step::RegionReferenceStep, document) =
+ReferenceModule.evaluate_reference_step(step::RegionReferenceStep, document, default) =
     (step.x, step.y, step.width, step.height)
 
 Base.:(==)(a::RegionReferenceStep, b::RegionReferenceStep) =

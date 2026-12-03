@@ -1264,7 +1264,7 @@ function test_sequencechart_diagram()
             end
             # A row reference names a frame, as it names an arrow.
             @test evaluate_reference(chart, get_frame_reference(chart, 1)) == (1, 11, "alt", "[ok]")
-            @test evaluate_reference(chart, get_frame_reference(chart, 9)) === nothing
+            @test evaluate_reference(chart, get_frame_reference(chart, 9), :none) === :none
             parts = get_sequence_chart_parts(chart)
             @test length(parts) == 7
             @test get_sequence_chart_part_index(chart, get_frame_reference(chart, 2)) == 7
@@ -1558,9 +1558,10 @@ function test_sequencechart_selection()
                   (1.0, 2, 0, "recv")
             @test evaluate_reference(chart, get_arrow_reference(chart, 1)) ==
                   (1, 2, 0, "req")
-            # Out of range is nothing, not an error: a reference can outlive the
-            # rows it named.
-            @test evaluate_reference(chart, get_event_reference(chart, 99)) === nothing
+            # A reference can outlive the rows it named: out of range, it reaches no
+            # place, and a walk with a default gives the default.
+            @test evaluate_reference(chart, get_event_reference(chart, 99), :none) === :none
+            @test_throws ReferenceNotReachedException evaluate_reference(chart, get_event_reference(chart, 99))
         end
 
         @testset "a row step hashes as it compares" begin

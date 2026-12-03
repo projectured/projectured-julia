@@ -157,7 +157,7 @@ normalize_named_node_reference(reference) =
 
 # A projection step descends to the location the projection introduced —
 # reified as the output path within that projection's output.
-ReferenceModule.evaluate_reference_step(step::ProjectionReferenceStep, document) = step.output_path
+ReferenceModule.evaluate_reference_step(step::ProjectionReferenceStep, document, default) = step.output_path
 
 Base.:(==)(a::ProjectionReferenceStep, b::ProjectionReferenceStep) =
     a.projection === b.projection && a.output_path == b.output_path

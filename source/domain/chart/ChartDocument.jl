@@ -827,7 +827,8 @@ scatter point, the `(lower, upper, value)` of a histogram bin, the value of a
 bar. `nothing` when the index is out of range.
 
 This is what a `ChartSampleReferenceStep` evaluates to — every reference in the
-tree descends to a value, and this is a sample's.
+tree descends to a value, and this is a sample's. A step whose index is out of
+range reaches no place.
 """
 get_chart_sample(::Any, ::Integer) = nothing
 
@@ -914,9 +915,12 @@ function _find_link_text(links, index::Integer)
 end
 
 # The step type is domain-agnostic; what a sample *is* depends on the series
-# holding it, so the evaluation lives here rather than in the step's own file.
-ReferenceModule.evaluate_reference_step(step::ChartSampleReferenceStep, document) =
-    get_chart_sample(document, step.index)
+# holding it, so the evaluation lives here rather than in the step's own file. A
+# sample is never `nothing`, so `nothing` from `get_chart_sample` is a miss.
+function ReferenceModule.evaluate_reference_step(step::ChartSampleReferenceStep, document, default)
+    sample = get_chart_sample(document, step.index)
+    sample === nothing ? default : sample
+end
 
 """
     make_chart_sample_reference(chart, series_index, sample_index) -> Reference

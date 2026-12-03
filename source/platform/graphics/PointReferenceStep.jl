@@ -10,7 +10,7 @@ ReferenceModule.get_reference_step_kind(::PointReferenceStep) = :structural
 
 # Every reference descends to a value; a point step's value is its
 # coordinate pair.
-ReferenceModule.evaluate_reference_step(step::PointReferenceStep, document) = (step.x, step.y)
+ReferenceModule.evaluate_reference_step(step::PointReferenceStep, document, default) = (step.x, step.y)
 
 Base.:(==)(a::PointReferenceStep, b::PointReferenceStep) = a.x == b.x && a.y == b.y
 Base.hash(s::PointReferenceStep, h::UInt) =
