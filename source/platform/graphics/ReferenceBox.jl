@@ -26,13 +26,26 @@ show: each viewport cuts it to its own box, and a box that they do not show at
 all is `nothing`, as for a part scrolled out of view.
 
 Use it to put a window at a part that a command names, such as a tooltip that
-opens with no pointer.
+opens with no pointer. A walk that boxes every node of a tree carries a
+[`BoxPlace`](@ref) down instead, so it does not step from the root for each node.
 """
 function find_reference_box(document, reference::Reference; measure::TextMeasure = FontFileMeasure(),
                             visible::Bool = false)
-    box, clip = _find_box_and_clip(document, reference, measure)
-    (box === nothing || !visible || clip === nothing) && return box
-    clip === false ? nothing : _cut_box(box, clip)
+    node = _box_value(document)
+    place = BoxPlace()
+    while reference isa ConcreteReference
+        node isa GraphicsText &&
+            return _cut_to_place(_make_text_box(place.frame, node, reference, measure), place, visible)
+        step = get_reference_head(reference)
+        step isa RegionReferenceStep &&
+            return _cut_to_place(_make_region_box(place.frame, node, step), place, visible)
+        child = evaluate_reference_step(step, node, _NOT_REACHED)
+        child === _NOT_REACHED && return nothing
+        place = compute_child_box_place(place, node, step; measure)
+        node = _box_value(child)
+        reference = get_reference_tail(reference)
+    end
+    compute_node_box(node, place; measure, visible)
 end
 
 # What a reference walk gives for a place that it does not reach, apart from every
@@ -40,31 +53,65 @@ end
 struct _NotReached end
 const _NOT_REACHED = _NotReached()
 
-# The box of the node that `reference` reaches, and the box that the viewports on
-# the way leave visible: `nothing` when no viewport is on the way, and `false` when
-# the viewports show none of it.
-function _find_box_and_clip(document, reference::Reference, measure::TextMeasure)
-    node = _box_value(document)
-    frame = (0.0, 0.0, 1.0, 1.0)       # origin x, origin y, scale x, scale y
-    clip = nothing
-    while reference isa ConcreteReference
-        node isa GraphicsText && return (_make_text_box(frame, node, reference, measure), clip)
-        step = get_reference_head(reference)
-        step isa RegionReferenceStep && return (_make_region_box(frame, node, step), clip)
-        child = evaluate_reference_step(step, node, _NOT_REACHED)
-        child === _NOT_REACHED && return (nothing, clip)
-        child = _box_value(child)
-        if node isa GraphicsViewport && step isa FieldReferenceStep && step.name == "content"
-            view = _make_node_box(frame, node, measure)
-            clip === false ||
-                (clip = clip === nothing ? view : something(_cut_box(view, clip), false))
-        end
-        frame = _enter_box_frame(frame, node, step)
-        node = child
-        reference = get_reference_tail(reference)
+"""
+    BoxPlace()
+
+Where a node of a printed graphics document stands: the frame that its place is
+given in, and the box that the viewports above it show. `BoxPlace()` is the place
+of the root. [`compute_child_box_place`](@ref) gives the place of a child from the
+place of its node, and [`compute_node_box`](@ref) the box of a node at its place.
+
+[`find_reference_box`](@ref) carries a place from the root along a reference. A
+walk over a printed tree carries it from each node to its children, so it boxes
+every node it passes in one walk, each with the box that `find_reference_box`
+gives for the reference of the node.
+"""
+struct BoxPlace
+    # The origin x, the origin y, the scale x and the scale y of the frame.
+    frame::NTuple{4,Float64}
+    # The box that the viewports above show: `nothing` when no viewport is above,
+    # and `false` when they show none of it.
+    clip::Any
+end
+
+BoxPlace() = BoxPlace((0.0, 0.0, 1.0, 1.0), nothing)
+
+"""
+    compute_child_box_place(place, node, step; measure = FontFileMeasure()) -> BoxPlace
+
+The place of the child of `node` that `step` reaches, where `place` is the place of
+`node`: a node that has a place moves the frame of its children by that place, and
+a viewport moves its content by its `transform` as well and cuts what the content
+shows to its own box.
+"""
+function compute_child_box_place(place::BoxPlace, node, step; measure::TextMeasure = FontFileMeasure())
+    clip = place.clip
+    if node isa GraphicsViewport && step isa FieldReferenceStep && step.name == "content"
+        view = _make_node_box(place.frame, node, measure)
+        clip === false || (clip = clip === nothing ? view : something(_cut_box(view, clip), false))
     end
-    node isa GraphicsText && return (_make_text_box(frame, node, EmptyReference(), measure), clip)
-    (_make_node_box(frame, node, measure), clip)
+    BoxPlace(_enter_box_frame(place.frame, node, step), clip)
+end
+
+"""
+    compute_node_box(node, place; measure = FontFileMeasure(), visible = false) -> NamedTuple | Nothing
+
+The box of `node` at `place`, as [`find_reference_box`](@ref) gives it for a
+reference that ends at `node`: a text has the box of what it draws, and with
+`visible = true` the box is the part of it that the viewports above show, or
+`nothing` when they show none of it.
+"""
+function compute_node_box(node, place::BoxPlace; measure::TextMeasure = FontFileMeasure(), visible::Bool = false)
+    node = _box_value(node)
+    box = node isa GraphicsText ? _make_text_box(place.frame, node, EmptyReference(), measure) :
+                                  _make_node_box(place.frame, node, measure)
+    _cut_to_place(box, place, visible)
+end
+
+# `box` as the viewports above `place` show it, with `visible`; `box` itself without.
+function _cut_to_place(box, place::BoxPlace, visible::Bool)
+    (box === nothing || !visible || place.clip === nothing) && return box
+    place.clip === false ? nothing : _cut_box(box, place.clip)
 end
 
 # The part of `box` inside `clip`, or `nothing` when it lies outside; a box of no

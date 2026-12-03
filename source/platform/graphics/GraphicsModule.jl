@@ -34,7 +34,7 @@ import ..ProjectionModule: print_document, read_intent, map_operation_backward, 
 import ..GestureBindingModule: read_gesture
 
 export PointReferenceStep, RegionReferenceStep, find_reference_point, find_reference_box,
-       find_node_reference
+       BoxPlace, compute_child_box_place, compute_node_box, find_node_reference
 export compute_part_at_point, is_outward_gesture, read_child_part_gesture,
        read_container_gesture, read_child_move, read_child_leave, get_child_frame_offset,
        read_routed_child_in_frame, read_routed_entry_child

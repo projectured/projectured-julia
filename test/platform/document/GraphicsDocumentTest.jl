@@ -231,4 +231,55 @@ end
     @test build_polyline_arrowhead([(0, 0), (4, 0)], 10) == [(4.0, 0.0), (-6.0, 5.0), (-6.0, -5.0)]
 end
 
+@testset "a place carried down a tree boxes each node as its reference from the root does" begin
+    # A canvas at (2, 1) holds a viewport at (10, 20), 25 × 30, which shows its content
+    # moved by (-4, 2) and scaled by 1.5; the content is a canvas at (7, 8).
+    font = StyleFont("Ubuntu Mono", 20)
+    inner = GraphicsCanvas([GraphicsRect(5, 6, 30, 40), GraphicsText("ab", 3, 4; font),
+                            GraphicsRect(200, 200, 5, 5)]; x = 7, y = 8)
+    viewport = GraphicsViewport(10, 20, 25, 30, inner;
+                                transform = make_affine_translate(-4, 2) ∘ make_affine_scale(1.5))
+    root = GraphicsCanvas([viewport, GraphicsRect(100, 0, 10, 10)]; x = 2, y = 1)
+    value(node) = node isa AbstractCell ? value(node[]) : node
+    # Each node below `node` that is no canvas and no viewport, with its reference
+    # from the root and the place that the walk carried down to it.
+    function collect_leaves!(found, node, reference, place)
+        node = value(node)
+        if node isa GraphicsCanvas
+            elements = value(getfield(node, :elements))
+            inside = compute_child_box_place(place, node, FieldReferenceStep("elements"))
+            for k in 1:length(elements)
+                steps = extend_reference(EmptyReference(), FieldReferenceStep("elements"), ElementReferenceStep(k))
+                collect_leaves!(found, elements[k], concat_references(reference, steps),
+                                compute_child_box_place(inside, elements, ElementReferenceStep(k)))
+            end
+        elseif node isa GraphicsViewport
+            collect_leaves!(found, getfield(node, :content),
+                            concat_references(reference, extend_reference(EmptyReference(), FieldReferenceStep("content"))),
+                            compute_child_box_place(place, node, FieldReferenceStep("content")))
+        else
+            push!(found, (node = node, reference = reference, place = place))
+        end
+        found
+    end
+    leaves = collect_leaves!([], root, EmptyReference(), BoxPlace())
+    @test length(leaves) == 4
+    for leaf in leaves, visible in (false, true)
+        @test compute_node_box(leaf.node, leaf.place; visible) == find_reference_box(root, leaf.reference; visible)
+    end
+    # The content of the viewport has its origin at (2 + 10 - 4, 1 + 20 + 2) and the
+    # scale 1.5, so the first rect is at (8 + 1.5 × (7 + 5), 23 + 1.5 × (8 + 6)), and the
+    # viewport shows its part inside (12, 21, 25, 30).
+    rect = leaves[1]
+    @test compute_node_box(rect.node, rect.place) == (x = 26, y = 44, width = 45, height = 60)
+    @test compute_node_box(rect.node, rect.place; visible = true) == (x = 26, y = 44, width = 11, height = 7)
+    # The viewport shows none of the far rect, and the rect beside the viewport has no
+    # viewport above it.
+    far = leaves[3]
+    @test compute_node_box(far.node, far.place) !== nothing
+    @test compute_node_box(far.node, far.place; visible = true) === nothing
+    beside = leaves[4]
+    @test compute_node_box(beside.node, beside.place; visible = true) == (x = 102, y = 1, width = 10, height = 10)
+end
+
 end # test_graphics

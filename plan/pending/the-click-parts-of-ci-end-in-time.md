@@ -53,12 +53,17 @@ cores, while other sessions ran their jobs.
 
 ## 3. The steps
 
-- [ ] 1. **A place carried down a tree boxes each node.** `GraphicsModule` gets
+- [x] 1. **A place carried down a tree boxes each node.** `GraphicsModule` gets
   `BoxPlace`, `compute_child_box_place` and `compute_node_box`: the frame and the clip that
   `find_reference_box` carries from the root, as a value that a walk carries from a node to
   its children. `find_reference_box` is built on them, so the rules of a box stay in one
   place. Check: a test boxes each node of a tree with a viewport, a transform and a clip
   both ways and gets the same boxes; `test_graphics`.
+
+  Done: `ReferenceBox.jl`; the testset "a place carried down a tree boxes each node as its
+  reference from the root does" of `GraphicsDocumentTest.jl`; `graphics.md` ("The box of
+  a part"). `test_graphics`: 96 pass, 0 fail, 0 error. The static guards of
+  `test/suite` exit 0 and list only what main lists.
 - [ ] 2. **The click walk does each piece of its work once.** `_pc_collect_elements!`
   carries a `BoxPlace` instead of a reference; the layout after a point that moved no text
   is the layout before the next point, so the walk keeps it; `_pc_send!` stops after the
