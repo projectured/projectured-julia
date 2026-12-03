@@ -622,12 +622,17 @@ end
 Test.record(set::QuietTestSet, result) = (push!(set.results, result); result)
 Test.finish(set::QuietTestSet) = set
 
-function run_fast_parts(run::Run, package_name::String, suite_name::String, file::String, skipped::Vector{String})
+# Run the fast parts of the suite `suite_name` of the package `package_name`, less
+# each part that `skipped` names. When `selected` is not empty, run a part only
+# when its name holds one of the texts of `selected`.
+function run_fast_parts(run::Run, package_name::String, suite_name::String, file::String, skipped::Vector{String};
+                        selected::Vector{String} = String[])
     find_root(name) = Base.root_module(only(key for key in keys(run.packages) if key.name == name))
     runner = find_root("ProjecturedKernelTest")
     suite = getglobal(find_root(package_name), Symbol(suite_name))
     suite isa runner.TestSuite || (suite = runner.TestSuite(suite_name, [runner.TestPart(suite)]))
-    parts = [listed for listed in runner.list_parts(suite; level = :fast) if !(listed.part.name in skipped)]
+    parts = [listed for listed in runner.list_parts(suite; level = :fast)
+             if !(listed.part.name in skipped) && (isempty(selected) || any(text -> occursin(text, listed.part.name), selected))]
     open(file, "w") do io
         println(io, "suite\tpart\tpass\tfail\terror\tbroken\tseconds\tcompile_seconds")
         for listed in parts
@@ -750,4 +755,5 @@ end
 # The `include` of each module goes through the probe.
 (into::Base.IncludeInto)(path::AbstractString) = include_into(into.m, path)
 
-exit(run_command(ARGS))
+# A script that includes this file takes the load and the test run from it.
+abspath(PROGRAM_FILE) == (@__FILE__) && exit(run_command(ARGS))
