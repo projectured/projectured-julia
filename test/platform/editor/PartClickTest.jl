@@ -32,57 +32,67 @@ _pc_read_value(value) = value isa AbstractCell ? _pc_read_value(value[]) : value
 
 _pc_strip_types(reference) = reference isa Reference ? strip_reference_types(reference) : reference
 
-_pc_extend_reference(reference, steps...) =
-    concat_references(reference, extend_reference(EmptyReference(), steps...))
-
 _pc_is_in_box(box, x, y) = box.x <= x < box.x + box.width && box.y <= y < box.y + box.height
 
 _pc_get_center(box) = (box.x + box.width ÷ 2, box.y + box.height ÷ 2)
 
 _pc_is_within(prefix, path) = prefix == path || is_reference_prefix(prefix, path)
 
-# A drawn element: the node, its reference in the output of the editor, its box in
-# the frame of its window, and the canvases and viewports above it.
+# A drawn element: the node, its box in the frame of its window, and the canvases
+# and viewports above it.
 struct _PcElement
     node::Any
-    reference::Reference
     box::NamedTuple
     above::Vector{Any}
+end
+
+# Every element that the first window of `output` draws, with `keep` as
+# `_pc_collect_elements!` takes it. The walk starts at the place that
+# `find_reference_box` reaches at `windows[1].content`.
+function _pc_collect_window_elements(output, window_box; keep = _ -> true)
+    screen = _pc_read_value(output)
+    windows = _pc_read_value(screen.windows)
+    window = _pc_read_value(windows[1])
+    place = compute_child_box_place(BoxPlace(), screen, FieldReferenceStep("windows"))
+    place = compute_child_box_place(place, windows, ElementReferenceStep(1))
+    place = compute_child_box_place(place, window, FieldReferenceStep("content"))
+    _pc_collect_elements!(_PcElement[], window_box, _pc_read_value(window.content), place, Any[]; keep)
 end
 
 # Every element that draws something, in the order of the paint, so the last one
 # whose box holds a point is the one on top there. A `GraphicsPointerShape` sets
 # the shape of the pointer over its box and draws nothing. `keep` leaves out an
-# element before its box is measured.
-function _pc_collect_elements!(found, output, window_box, node, reference, above, depth = 0;
-                               keep = _ -> true)
+# element before its box is measured. The walk carries the place of each node to
+# its children, so the box of an element is the one that `find_reference_box`
+# gives for its path, with no walk from the root for each element.
+function _pc_collect_elements!(found, window_box, node, place, above, depth = 0; keep = _ -> true)
     depth > 40 && return found
     node = _pc_read_value(node)
     if node isa GraphicsCanvas
         inner = vcat(above, Any[node])
         elements = _pc_read_value(getfield(node, :elements))
         elements isa Union{AbstractVector, CellVector} || return found
+        list_place = compute_child_box_place(place, node, FieldReferenceStep("elements"))
         for k in 1:length(elements)
             element = _pc_read_value(elements[k])
             element isa ListNode && continue
-            _pc_collect_elements!(found, output, window_box, element,
-                                  _pc_extend_reference(reference, FieldReferenceStep("elements"),
-                                                       ElementReferenceStep(k)),
+            _pc_collect_elements!(found, window_box, element,
+                                  compute_child_box_place(list_place, elements, ElementReferenceStep(k)),
                                   inner, depth + 1; keep)
         end
     elseif node isa GraphicsViewport
-        _pc_collect_elements!(found, output, window_box, getfield(node, :content),
-                              _pc_extend_reference(reference, FieldReferenceStep("content")),
+        _pc_collect_elements!(found, window_box, getfield(node, :content),
+                              compute_child_box_place(place, node, FieldReferenceStep("content")),
                               vcat(above, Any[node]), depth + 1; keep)
     elseif node isa GraphicsDocument && !(node isa GraphicsPointerShape) && keep(node)
         box = try
-            find_reference_box(output, reference; visible = true)
+            compute_node_box(node, place; visible = true)
         catch
             nothing
         end
         (box === nothing || box.width <= 0 || box.height <= 0) && return found
-        push!(found, _PcElement(node, reference, (x = box.x - window_box.x, y = box.y - window_box.y,
-                                                  width = box.width, height = box.height), above))
+        push!(found, _PcElement(node, (x = box.x - window_box.x, y = box.y - window_box.y,
+                                       width = box.width, height = box.height), above))
     end
     found
 end
@@ -136,12 +146,9 @@ function _pc_is_caret_part_at_point(session, whole, part, x, y)
 end
 
 # The marks of the selection that the output draws now.
-function _pc_collect_selection_marks(session)
-    output = _pc_read_value(get_iomap_output(session.editor.iomap))
-    window = _pc_read_value(_pc_read_value(output.windows)[1])
-    _pc_collect_elements!(_PcElement[], output, session.window_box, _pc_read_value(window.content),
-                          session.window_reference, Any[]; keep = _pc_is_selection_mark)
-end
+_pc_collect_selection_marks(session) =
+    _pc_collect_window_elements(get_iomap_output(session.editor.iomap), session.window_box;
+                                keep = _pc_is_selection_mark)
 
 # Whether the element is the glyph of an icon font: a text of only characters of
 # the private use area of Unicode, where an icon font such as Lucide keeps its
@@ -330,8 +337,11 @@ function _pc_is_action(operation)
     !(operation isa ReplacePathOperation || operation isa DoNothingOperation)
 end
 
-# One event, then frames until the editor is idle: the last operation that a
-# frame applied, or `nothing`.
+# One event, then frames until the editor is idle, at most four: the last operation
+# that a frame applied, or `nothing`. The editor is idle when no wake, no timer and
+# no input of the backend waits. A frame reads each input and each due timer before
+# it prints, and the times of the events lie in the past, so a timer that the input
+# sets is read in the same frame, and one frame is enough for most events.
 function _pc_send!(session, event)
     editor = session.editor
     push_event!(editor.backend, WindowInput(session.window_id, event))
@@ -339,7 +349,9 @@ function _pc_send!(session, event)
     for _ in 1:4
         run_frame!(editor)
         editor.operation === nothing || (applied = editor.operation)
+        is_idle = !editor.wake_pending[] && isempty(editor.timers) && isempty(editor.backend.events)
         editor.wake_pending[] = false
+        is_idle && break
     end
     applied
 end
@@ -566,17 +578,22 @@ function walk_part_clicks(document, projection; width = 1200, height = 800, limi
     # A walk that presses no element checks nothing, so it gives the reason as a line.
     isempty(shown) && return ["$label: the document draws no element in the window, so no element is pressed"]
     k = 0
+    # The texts that the window draws before the point. A point that moved no text
+    # leaves them as they were, so they are the texts before the next point too.
+    layout = nothing
     while k < min(length(shown), limit)
         k += 1
         element = shown[k]
         x, y = _pc_get_center(element.box)
         throws(exception) = "$label ($x, $y): throws " * first(sprint(showerror, exception), 300) *
                             _pc_format_origin(catch_backtrace())
-        layout = try
-            _pc_get_text_layout(session)
-        catch exception
-            push!(failures, throws(exception) * ", so the walk stops")
-            break
+        if layout === nothing
+            layout = try
+                _pc_get_text_layout(session)
+            catch exception
+                push!(failures, throws(exception) * ", so the walk stops")
+                break
+            end
         end
         try
             _pc_check_point!(session, element)
@@ -599,6 +616,7 @@ function walk_part_clicks(document, projection; width = 1200, height = 800, limi
             break
         end
         moved || continue
+        layout = nothing
         if remake === nothing
             push!(failures, "$label ($x, $y): a press moves what is drawn, so the walk stops")
             break
@@ -632,10 +650,7 @@ function _pc_open_session(document, projection, width, height, label, counts, fa
     output = _pc_read_value(get_iomap_output(editor.iomap))
     window = _pc_read_value(_pc_read_value(output.windows)[1])
     window_box = (x = Int(_pc_read_value(window.x)), y = Int(_pc_read_value(window.y)))
-    window_reference = extend_reference(EmptyReference(), FieldReferenceStep("windows"), ElementReferenceStep(1),
-                                        FieldReferenceStep("content"))
-    elements = _pc_collect_elements!(_PcElement[], output, window_box, _pc_read_value(window.content),
-                                     window_reference, Any[])
+    elements = _pc_collect_window_elements(output, window_box)
     parts = _pc_collect_parts(editor, document, base, output)
     index = findfirst(part -> part.path == base, parts)
     if index === nothing
@@ -645,17 +660,15 @@ function _pc_open_session(document, projection, width, height, label, counts, fa
     node = parts[index].node
     shown = filter(element -> element.node === node || any(above -> above === node, element.above), elements)
     session = (; editor, root, document, base, output, window_id = _pc_read_value(window.id), window_box,
-               window_reference, elements, parts, failures, counts, label, clock = Ref(time() - 1.0e6))
+               elements, parts, failures, counts, label, clock = Ref(time() - 1.0e6))
     (session, shown)
 end
 
 # Each text that the window draws now, with its box: two of them differ when a press
 # moved what is drawn. A light or a mark of the selection moves no text.
 function _pc_get_text_layout(session)
-    output = _pc_read_value(get_iomap_output(session.editor.iomap))
-    window = _pc_read_value(_pc_read_value(output.windows)[1])
-    texts = _pc_collect_elements!(_PcElement[], output, session.window_box, _pc_read_value(window.content),
-                                  session.window_reference, Any[]; keep = node -> node isa GraphicsText)
+    texts = _pc_collect_window_elements(get_iomap_output(session.editor.iomap), session.window_box;
+                                        keep = node -> node isa GraphicsText)
     [(String(_pc_read_value(text.node.text)), text.box) for text in texts]
 end
 

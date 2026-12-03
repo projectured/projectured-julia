@@ -64,11 +64,21 @@ cores, while other sessions ran their jobs.
   reference from the root does" of `GraphicsDocumentTest.jl`; `graphics.md` ("The box of
   a part"). `test_graphics`: 96 pass, 0 fail, 0 error. The static guards of
   `test/suite` exit 0 and list only what main lists.
-- [ ] 2. **The click walk does each piece of its work once.** `_pc_collect_elements!`
+- [x] 2. **The click walk does each piece of its work once.** `_pc_collect_elements!`
   carries a `BoxPlace` instead of a reference; the layout after a point that moved no text
   is the layout before the next point, so the walk keeps it; `_pc_send!` stops after the
   first frame after which no wake, no timer and no input waits, at most four frames.
   Check: the walk gives the same lines and the same counts as before on 23 examples and
   atoms.
+
+  Done: `PartClickTest.jl`. The 23 examples and atoms (`fsm_toggle`, `formula_queue`,
+  `research`, `widget`, `widget_toggle_group`, `widget_split_pane`, `json`, `natural`,
+  `xml`, `graph`, `syntax`, `pivot`, `filesystem`, and the atoms `appearance/appearance`,
+  `appearance/document`, `widget/dialog`, `pane/split`, `task/group`, `graph/graph`,
+  `json/object`, `rst/directive_option`, `math/fraction`, `filesystem/directory`) give
+  the same lines in the same order, the same counts and the same number of new editors
+  on `f067d2a50` and on the branch: 1,512 points, 77 new editors, 321 lines. A walk with
+  no coverage, the first walk of each in one process: `appearance/document/natural` 445 s
+  before, 185 s after; `research` 177 s, 96 s; `widget` 60 s, 39 s.
 - [ ] 3. **Measure before and after**, as CI runs the parts: the four parts of section 2
   in one process with coverage.
