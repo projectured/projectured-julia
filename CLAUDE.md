@@ -90,7 +90,7 @@ Pick the narrowest scope that exercises your change:
 - One package's whole suite: `test_kernel()`, `test_platform()`, and one per domain — `test_json()`, `test_sql()`, … Each is its own test package (`package/Projectured<Name>Test`) that only depends on the packages below it, so these also run in an environment without SDL/ODBC/Tulip installed (`julia --project=package/ProjecturedKernelTest`, etc.). Each includes its package's static layering guard (`test_kernel_layering()`, `test_json_layering()`, …).
 - The reactive primitive only: `test_cell()`.
 - One part or a group of parts by name: `test_platform(only = "widget")`, and a walk over the examples by the names of its examples: `test_printers(only = "json")`.
-- After a change, before a broader run: `test_changed(level = :fast)` runs the fast parts of `test_all` that the changes since `main` reach. In a worktree, a request to the test session does the same in seconds ("The cycle of a change" below).
+- Before the run of all the parts: `test_changed(level = :fast)` runs the fast parts of `test_all` that the changes since `main` reach. Until the map of a tested commit chooses the parts by line, a change in a low package reaches almost all parts, about 700. So after a change, name the parts instead ("The cycle of a change" below).
 - Before a land: all the parts in worker processes, with a time and a memory limit for each part, as "Main is green" below says.
 - Want errors back as a `Vector{String}` instead of `@testset` output (less noise, keeps going on failure): the walker helpers `walk_printer_output(doc, proj)`, `walk_repl_loop(doc, proj)`, `explore_position_selections(doc, proj)`.
 
@@ -102,7 +102,7 @@ Always narrow down tests to the smallest reasonable scope — never default to `
 
 ## The cycle of a change
 
-Work in a worktree that `workspace/bin/julia-worktree` makes. Its depot holds the compiled files of `main`, so only the packages that the branch changes compile. A test session keeps its workers open with Revise, so a change needs no new load.
+Work in a worktree that `workspace/bin/julia-worktree` makes. Its depot holds the compiled files of `main`, so only the packages that the branch changes compile. Each process of the worktree compiles the packages with no recorded calls, because `julia-worktree run` puts `environment/worktree` on its load path ([compile-ahead.md](documentation/design/compile-ahead.md), Decision 12). So after a change in a low package, a new worker is ready in 4.5 to 7 minutes in place of about 22, and each part compiles the code that it uses. A test session keeps its workers open with Revise, so a change needs no new load.
 
 1. Make the worktree and its depot:
 
@@ -119,14 +119,14 @@ Work in a worktree that `workspace/bin/julia-worktree` makes. Its depot holds th
      tool/run-tests.jl --stay $S --workers auto --threads 2 --memory-from auto
    ```
 
-3. After each change, send a request. The workers apply the change with Revise and run each fast part that executes a changed line:
+3. After each change, send a request for the parts that the change reaches. The workers apply the change with Revise:
 
    ```bash
    workspace/bin/julia-worktree run $W -- julia --startup-file=no tool/run-tests.jl \
-     --send $S --changed main --level fast ProjecturedTest test_all
+     --send $S --only <part> <test package> <suite>
    ```
 
-   The client of `--send` loads no package and needs no job of its own. Narrow a request with `--only` when you know the part.
+   The client of `--send` loads no package and needs no job of its own. Before the run of all the parts, send one request `--changed main --level fast ProjecturedTest test_all`. Until the map of a tested commit chooses the parts by line, it runs about 700 parts (plan `a-change-runs-only-the-tests-that-it-reaches`).
 4. Run each other Julia command of the worktree with `julia-worktree run $W -- julia ...`, in a job of `bounded-run`.
 5. Before a land, run all the parts in the worktree, as "Main is green" says. Do not run the tests of `main` beside the branch.
 6. When the work lands, send `--stop` to the session. Then remove the worktree, its depot and its branch.
@@ -149,7 +149,7 @@ On `main`, a run of all the parts gives no unmarked `Fail` and no `Error`, and e
   ```
 
   The land needs 0 unmarked `Fail`, 0 `Error`, and the result `done` for each part. The supervisor stores the record of the run. When the land moves `main` to the commit of the run, it is the record of `main`: later runs compare with it and take the memory of their workers from it.
-- After the land, record again the calls of each test package whose files the land changed, in the background, and land the new lists as a commit of their own. The image of a test package holds the recorded calls of its parts, so a stale list makes the tests compile again:
+- After the land, record again the calls of each test package whose files the land changed, in the background, and land the new lists as a commit of their own. In the main checkout, the image of a test package holds the recorded calls of its parts, so a stale list makes the tests there compile again:
 
   ```bash
   workspace/bin/bounded-run start <branch>-record --memory 16G --cores 8 --time 3h -- \

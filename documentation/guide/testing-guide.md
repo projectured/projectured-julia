@@ -267,8 +267,9 @@ supervisor takes `--changed main`:
   and of the slices that use it, by `PLATFORM_SLICE_EDGES`, in place of all the
   tests of the platform.
 
-It prints the changed files and the test folders that they reach. It is a quick
-check after a change. Run the whole suites before a land.
+It prints the changed files and the test folders that they reach. With no stored
+map, a change in a low package reaches almost all parts. So a worktree runs it once
+before the run of all the parts, and after a change it names the parts with `only`.
 
 The supervisor chooses more narrowly when a map of what each part runs is stored. A
 run with `--coverage FOLDER` writes, for each part, the lines that it executes, and at
@@ -351,6 +352,18 @@ A list records again as U5 of that design says, and after each land that changes
 the files of its package. A stale list does not change the result of a test: a call
 that it does not hold compiles while the part runs, and a list of which more than
 10 % no longer resolves gives a warning when its package loads.
+
+In a worktree, each package compiles with no recorded calls, as Decision 12 of that
+design says. `julia-worktree run` puts the environment `environment/worktree` last on
+the load path of each process of a worktree, and that environment gives each package
+of the repository `precompile_calls = "none"`. After an edit in a low package, a new
+worker that loads `ProjecturedTest` is ready in 4.5 to 7 minutes with a peak of at
+most 3.7 GB, where the recorded calls took about 22 minutes and up to 17 GB. Each part
+then compiles the code that it uses: the parts of `test_json` take 197 s in a new
+process. A worker of a session keeps the code that its parts compiled. A preference
+that the project of the worktree sets wins. A recording and a measure of compile ahead
+start their processes with the default load path of Julia, so they record and measure
+the recorded calls also in a worktree.
 
 ## Per-package tests
 

@@ -33,7 +33,7 @@ While the package precompiles, the call reads two preferences of the package. Ea
 | `precompile_calls` | `"none"`, `"recorded"`, `"live"` | `"recorded"` |
 | `precompile_failure` | `"error"`, `"warning"`, `"silent"` | `"warning"` |
 
-At `"recorded"` the package compiles each call of each file `precompile/*.txt` in its folder. At `"live"` it runs its workload. At `"none"` it does nothing. In both cases that compile, the newly compiled code stays in the image, the code of other packages included, as `@compile_workload` of PrecompileTools keeps it. An unknown value stops the build with a message that names the allowed values.
+At `"recorded"` the package compiles each call of each file `precompile/*.txt` in its folder. At `"live"` it runs its workload. At `"none"` it does nothing. In both cases that compile, the newly compiled code stays in the image, the code of other packages included, as `@compile_workload` of PrecompileTools keeps it. An unknown value stops the build with a message that names the allowed values. In a worktree, the environment `environment/worktree` gives each package `"none"`, because `julia-worktree run` puts it last on the load path; a preference that the project of the worktree sets wins ([compile-ahead.md](../../../design/compile-ahead.md), Decision 12).
 
 ### A failure
 
@@ -41,7 +41,7 @@ A failed workload, or a list of which more than 10 % of the calls no longer reso
 
 ### The recording
 
-A recording runs `run_package_workload()` of a package in a new process under `--trace-compile`, with `precompile_calls = "none"` for that package. A call that the image already holds does not compile again, so a recording on top of a recorded image would write a shorter list each time. A temporary environment first on the load path sets the preference, and the image of `"none"` is cached apart from the others. With no display, SDL runs on its dummy video driver. When the workload fails, the recording keeps the calls that it compiled before the failure and shows the failure in a warning, as the default of `precompile_failure` does for a build.
+A recording runs `run_package_workload()` of a package in a new process under `--trace-compile`, with `precompile_calls = "none"` for that package. A call that the image already holds does not compile again, so a recording on top of a recorded image would write a shorter list each time. A temporary environment first on the load path sets the preference, and the image of `"none"` is cached apart from the others. The processes of a recording start with the default load path of Julia, `DEFAULT_JULIA_LOAD_PATH`, after that environment, so the other packages keep the preferences of the environment and not those of `environment/worktree`, and a list recorded in a worktree is the same as one recorded in the main checkout. `measure_package_images` starts its build with the same load path. With no display, SDL runs on its dummy video driver. When the workload fails, the recording keeps the calls that it compiled before the failure and shows the failure in a warning, as the default of `precompile_failure` does for a build.
 
 The trace keeps each call once, sorted, and it drops a call that names `Main` or that does not parse. Julia prints a value in a type parameter with the names of its fields, for example `Rational{Int64}(num=1, den=1)` in each type of Unitful, and that text does not read back. The trace removes the names, and the positional form means the same value. There are three scopes:
 

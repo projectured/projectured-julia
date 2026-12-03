@@ -191,3 +191,19 @@ run of `test_json` in a new process took 124 s, of which 111 s was compile; with
 the recorded calls of its parts in an image, it took 13 s, of which 0.5 s was
 compile (2026-11-21). The cost is a longer precompile of the test package after
 a change below it, and a list to record again.
+
+**Decision 12.** In a worktree, each package of the repository compiles with
+`precompile_calls = "none"` (U3). The environment `environment/worktree` names each
+package with that preference, and `julia-worktree run` puts it last on the load path
+of each process of a worktree, so a preference that the project of the worktree sets
+wins. After an edit in a low package each package above it compiles again: a new
+process that loads `ProjecturedTest` waited 22 minutes in the middle case of the test
+sessions with the recorded calls, and it is ready in 4.5 to 7 minutes with `"none"`,
+with a peak of at most 3.7 GB (2026-12-03, 8 and 6 cores). Each part then compiles the
+code that it uses: the parts of `test_json` take 197 s in a new process, where their
+list gives 7.6 s. The main checkout, CI and a binary keep their preferences: the
+builder writes the preference of each package of a build into the project of the
+build. A recording and a measure of compile ahead start their processes with the
+default load path of Julia, `DEFAULT_JULIA_LOAD_PATH`, so that a list and a measure
+are the same in a worktree and in the main checkout (Decision 7). The seed depot of `julia-worktree` holds the compiled files of both
+values, so a new worktree with no change compiles nothing.

@@ -219,7 +219,8 @@ in a repository: keep a copy of the file of before until the plan lands.
   new worktree with no change loads `ProjecturedJSONTest` in seconds through `julia-worktree
   run`, the main checkout loads it in seconds with no compile, and the plan holds the time and
   the peak of the seed run of before and of after.
-- [ ] 3. **The texts (O2, P4).** `compile-ahead.md`, the section "The compiled code of the tests"
+- [x] 3. **The texts (O2, P4).** Done 2026-12-03: also the package document of the precompile
+  tool, and the help text of `julia-worktree`. `compile-ahead.md`, the section "The compiled code of the tests"
   of the testing guide, "The cycle of a change" of `CLAUDE.md`, and the help text of
   `julia-worktree`. The rule of O2 goes into `CLAUDE.md` and into the testing guide in this
   step. **Done when:** each text says what a process of a worktree compiles, no text says that
