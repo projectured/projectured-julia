@@ -24,13 +24,14 @@ const _MC_KNOWN_GROWTH = Pair{Union{String, Regex}, String}[
         "the Back list of the navigator keeps one visit for each page that a cycle " *
         "opened, with no limit (`Navigator.back`): about 8 KB in each cycle",
     # Store 3, and the objects that two holders reach.
-    r"^\(the root\)$|FileSystemDirectory\]\.key\.elements\.elements$|WorkspaceFolder\]\.key\.directory$" =>
+    r"^\(the root\)$|FileSystemDirectory\]\.key\.elements(\.elements)?$|WorkspaceFolder\]\.key\.directory$" =>
         "about 3 KB to 5 KB more in each cycle that no growing holder below the root " *
         "explains: the holders that gain less than the margin, and each object that two " *
         "holders reach, such as the cells of a file of the folder of the explorer that a " *
         "cycle opened. In some runs the list of the files of the folder keeps a part of " *
         "them alone, so this growth moves between the root and the line of the folder " *
-        "from run to run",
+        "from run to run. The line of the folder is the list of its files, or the store " *
+        "of that list when the store alone gains more than the margin in each half",
 ]
 
 const _MC_CYCLE_COUNT = 230
