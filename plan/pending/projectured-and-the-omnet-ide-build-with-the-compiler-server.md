@@ -500,9 +500,33 @@ and one report with the measured memory and one request for a land come after st
   `popfirst!`) are not in the loaded process; that was so before this step also (step 14).
   The bundle functions of PackageCompiler are not exported, so the compat entry of
   PackageCompiler (2.4.5) fixes them.
-- [ ] **4 (CS). No fork for a build that ends after the save.** The loaded process of a first
+- [x] **4 (CS). No fork for a build that ends after the save.** The loaded process of a first
   build, and the process that starts from the image of before, write the image themselves. A
   process that stays keeps its fork. Check: the job holds one large process in the save.
+
+  Done on 2026-12-04, commit `6d3f40e` of the compiler server. The two processes of a build
+  call the image writer of Julia themselves (`image_write`), and then they end. A process
+  that stays (a server, the measure `bench/fork_image.jl`) saves with a fork as before
+  (`image_save`), because the image writer changes the process that calls it. An error of
+  the image writer is now the error of the process, with its message in the log of the
+  process. The unit tests pass (330 of 330: the two checks of the text of a fork failure
+  left with that text), and the three gates pass.
+
+  **The first build of `medium`** (the same job: 8 cores, 16 GiB), with an empty store:
+
+  | Measure | Step 3 | Step 4 |
+  |---|---|---|
+  | Wall time of the build | 166 s | 162 s: the app folder 4 s, the loaded process 150 s (load 14 s, prepare 122 s, save 11 s), the link 5 s, the results 2 s |
+  | Processor time of the job | 411 s | 412 s |
+  | Peak of the job | 8,432 MiB | 5,143 MiB, in the save step |
+  | Largest process | 4,782 MiB, the fork | 4,764 MiB, the loaded process |
+  | Collector time | 40 s | 21 s |
+
+  The check: at the peak of the job, the job holds the loaded process (4,764 MiB) and the
+  process of the command (283 MiB), and no other process. The next large process is the
+  linker (3,185 MiB), which starts after the loaded process ends. The collector time of step
+  3 held the time of the loaded process two times, because a fork starts with the count of
+  its parent.
 - [ ] **5 (CS). Typed code in groups.** The driver of the loaded process infers a group of
   functions, the provider takes or makes their parts, and the typed code of the group goes
   before the next group. Check: the live data of the loaded process stays near its value after
