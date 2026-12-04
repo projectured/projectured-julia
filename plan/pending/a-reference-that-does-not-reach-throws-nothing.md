@@ -238,15 +238,18 @@ before its commit.
   `source/` finds no other type with an integer `getindex` and no `get`: the 6 others are
   `AbstractVector`, which Base gives `get`. With the fix, the 4 parts and
   `test_document_contract` pass: 33,236 pass, 0 fail, 0 error.
-- **The repositories that develop this one.** `omnet-julia` (3 files: 4 calls, 3 imports) and
-  `inet-julia` (1 call, 1 import) name `try_evaluate_reference`, and the main checkout of each
-  loads the main checkout of this repository. So each gets a branch
-  `reference-miss-throws-nothing` with the rename, and lands with this one. The two-argument
-  calls get `nothing`. `_find_drawn_widget` of omnet caught a miss of
+- **The repositories that develop this one.** `omnet-julia` (3 files: 4 calls, 3 imports) names
+  `try_evaluate_reference`, and its main checkout loads the main checkout of this repository.
+  So it gets a branch `reference-miss-throws-nothing` with the rename, which lands with this
+  one. The two-argument calls get `nothing`. `_find_drawn_widget` caught a miss of
   `evaluate_reference_step`; it takes the form with `nothing` and loses its `catch`. No step
-  kind of the two repositories has an `evaluate_reference_step` method, and no type that a
-  walk reaches indexes by number with no `get`. The field step reads a declared field with
-  `getfield`, as on `main`, so no field of the two repositories changes its answer.
+  kind of omnet has an `evaluate_reference_step` method, and no type that a walk reaches
+  indexes by number with no `get`. The field step reads a declared field with `getfield`, as
+  on `main`, so no field of omnet changes its answer.
+- **`inet-julia` is deferred.** The owner, 2026-12-04: "You should not work on the Inet project
+  now that is deferred." It names `try_evaluate_reference` in one call
+  (`source/common/lookup/FindModuleInterface.jl`) and one import (`source/common/lookup/Lookup.jl`),
+  so its `main` stops loading `InetCommon` when this plan lands. This plan makes no change there.
 - **Step 4, the texts.** The docstrings and comments of the reference files changed in steps 2
   and 3. `reference.md` describes the step method with a default, the two forms of
   `evaluate_reference`, `ReferenceNotReachedException`, the rules of the field and the element
