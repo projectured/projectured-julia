@@ -756,6 +756,11 @@ Set the option `option_id` of the session of the external agent of `assistant`
 to `value`, such as the model or how much it reasons. The agent answers with all
 its options, and they replace `agent_options`. It does nothing while no session
 is open.
+
+A pick of the mode of the tools is the mode of each next session too: the
+assistant keeps it in `agent_mode`, and the setting `agent_mode` of the editor
+takes it, so it goes into the settings file for the next start. A mode that the
+agent changes by itself, as when a plan ends, changes neither.
 """
 struct SetAgentOptionOperation <: Operation
     assistant::Assistant
@@ -767,6 +772,7 @@ function evaluate_operation(editor, operation::SetAgentOptionOperation)
     a = operation.assistant
     session = a.agent_session
     (session isa ExternalAgentSession && !isempty(session.session_id)) || return nothing
+    _is_agent_mode_option(a, operation.option_id) && _keep_agent_mode!(editor, a, operation.value)
     errormonitor(@async try
         Base.invokelatest(set_agent_option!, session.connection, session.session_id,
                           operation.option_id, operation.value;
@@ -774,6 +780,26 @@ function evaluate_operation(editor, operation::SetAgentOptionOperation)
     catch exception
         @warn "The agent did not set its option." option = operation.option_id exception
     end)
+    nothing
+end
+
+# Whether the option `option_id` of the agent of `a` is its mode of the tools.
+_is_agent_mode_option(a::Assistant, option_id::AbstractString) =
+    any(option -> option.id == option_id && option.category === :mode, a.agent_options)
+
+# The mode `mode` that the person picked becomes the mode of each next session of
+# `a`, and the value of the setting `agent_mode` of the settings of `editor`, when
+# it holds one.
+function _keep_agent_mode!(editor, a::Assistant, mode::String)
+    a.agent_mode = mode
+    settings = hasproperty(editor, :document) ? find_document_settings(editor.document) : nothing
+    settings === nothing && return nothing
+    for group in get_settings_groups(settings)
+        find_setting_description(get_settings_group_type(group), :agent_mode) === nothing && continue
+        getproperty(group, :agent_mode) == mode ||
+            evaluate_operation(editor, ApplySettingOperation(group, :agent_mode, mode))
+        return nothing
+    end
     nothing
 end
 

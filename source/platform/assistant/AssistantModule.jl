@@ -65,6 +65,7 @@ using ..RosterModule
 using ..ScreenModule
 using ..SelectionModule
 using ..SerializationModule
+using ..SettingsModule
 using ..StyleModule
 using ..SystemProcessModule
 using ..TaskModule

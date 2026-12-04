@@ -115,7 +115,8 @@ its default asks the agent `claude-agent-acp` for the summary of its reasoning,
 and an agent that does not read it, as the built-in one, ignores it.
 `agent_mode` is the mode of the tools that each session of the agent starts in,
 `"auto"` by default ([`DEFAULT_AGENT_MODE`](@ref)). The assistant sets it when a
-session opens and the agent offers that mode. Empty leaves the mode to the
+session opens and the agent offers that mode, and a mode that the person picks in
+the bar of the agent becomes its `agent_mode`. Empty leaves the mode to the
 agent. The package `ProjecturedACP` must be
 loaded. `agent_session` is the live link to
 the agent, an `ExternalAgentSession`: `nothing` until the first turn starts it,

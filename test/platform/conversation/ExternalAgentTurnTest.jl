@@ -556,6 +556,26 @@ function test_external_agent_turn()
             @test isempty(a.agent_options)
         end
 
+        @testset "a mode that the person picks is the mode of each next session, and the setting" begin
+            connection = ScriptedAgentConnection([Any[LlmTextStart(), LlmTextDelta("One."), LlmTextStop()]];
+                                                 options = make_scripted_agent_options())
+            a = _make_agent_assistant(connection)
+            settings = make_settings()
+            start = get_settings_group!(settings, StartSettings)
+            editor = (document = SettingsDocument(settings, a),)
+            evaluate_operation((document = a,), StartExternalAgentOperation(a))
+            @test timedwait(() -> length(a.agent_options) == 3, 10.0; pollint = 0.01) === :ok
+            # A pick of another option keeps the mode.
+            evaluate_operation(editor, SetAgentOptionOperation(a, "effort", "max"))
+            @test a.agent_mode == start.agent_mode == DEFAULT_AGENT_MODE
+            evaluate_operation(editor, SetAgentOptionOperation(a, "mode", "plan"))
+            @test a.agent_mode == start.agent_mode == "plan"
+            @test timedwait(() -> a.agent_options[3].current_value == "plan", 10.0; pollint = 0.01) === :ok
+            # An editor with no settings keeps the mode in the assistant alone.
+            evaluate_operation((document = a,), SetAgentOptionOperation(a, "mode", "default"))
+            @test a.agent_mode == "default" && start.agent_mode == "plan"
+        end
+
         @testset "a session starts in the mode of the assistant when the agent offers it" begin
             with_auto_mode(options) = AgentOption[option.category === :mode ?
                 AgentOption(option.id, option.name, option.description, option.category, option.current_value,
@@ -592,6 +612,8 @@ function test_external_agent_turn()
             a = _make_agent_assistant(connection)
             _submit_to_agent!(a, "Plan")
             @test a.agent_options[3].current_value == "plan"
+            # A mode that the agent changes by itself is not the mode of the next session.
+            @test a.agent_mode == DEFAULT_AGENT_MODE
             parts = collect(collect(a.conversation.turns)[end].parts)
             @test length(parts) == 1
             @test occursin("I plan. Done.", AssistantModule._part_text(only(parts)))

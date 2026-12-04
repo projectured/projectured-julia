@@ -102,7 +102,7 @@ const PLATFORM_SLICE_EDGES = Dict{String, Vector{String}}(
                      "style", "syntax", "text", "tooltip", "widget"],
     "assistant" => ["collection", "conversation", "domain", "focus", "graphics", "layout",
                     "natural", "navigator", "pane", "primitive", "projection", "roster", "screen",
-                    "serialization", "style", "systemprocess", "task", "terminal", "text",
+                    "serialization", "settings", "style", "systemprocess", "task", "terminal", "text",
                     "tooltip", "tree", "widget", "workplan"],
     "terminal" => ["domain", "layout", "natural", "primitive", "projection", "style", "widget"],
     "conversation" => ["collection", "domain", "focus", "layout", "natural", "primitive",

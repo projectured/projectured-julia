@@ -5,7 +5,7 @@
 # the screen.
 
 using Test
-import ProjecturedPlatform.ApplicationModule: RestoreExplorerContentOperation
+import ProjecturedPlatform.ApplicationModule: RestoreExplorerContentOperation, _make_assistant_factory
 
 using ProjecturedConsole.ConsoleModule: ConsoleBackend
 using ProjecturedExample: paths
@@ -445,6 +445,13 @@ function test_application()
             # The mode of the tools of an external agent is auto unless a setting names another.
             @test make_application_assistant(:acp).agent_mode == "auto"
             @test make_application_assistant(:acp; agent_mode = "plan").agent_mode == "plan"
+            # The assistant that the toolbar makes takes the mode that the settings of
+            # the editor hold now, and the mode of the first one in an editor with none.
+            factory = _make_assistant_factory(make_application_assistant(:acp; agent_mode = "plan"))
+            mode_settings = make_settings()
+            get_settings_group!(mode_settings, StartSettings).agent_mode = "default"
+            @test factory((document = SettingsDocument(mode_settings, Assistant()),)).agent_mode == "default"
+            @test factory((document = Assistant(),)).agent_mode == "plan"
             @test_throws ErrorException make_application_assistant(:unknown)
             @test occursin("ANTHROPIC_API_KEY", get_application_greeting_text(:anthropic))
             # The greeting is Markdown, so it draws in the theme of a reply, and

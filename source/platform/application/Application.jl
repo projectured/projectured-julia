@@ -348,14 +348,25 @@ function make_application_window(paths::AbstractVector;
     (parts.document, parts.projection)
 end
 
+# The assistant that the toolbar makes when no tab holds one: the backend, the model
+# and the agent of `assistant`, and the mode of the agent that the settings of the
+# editor hold now, which a pick in the bar of an agent changes.
 _make_assistant_factory(::Nothing) = nothing
 _make_assistant_factory(assistant::Assistant) =
-    _ -> make_application_assistant(assistant.backend; model = assistant.model,
-                                    context = assistant.context,
-                                    agent_command = assistant.agent_command,
-                                    agent_session_meta = assistant.agent_session_meta,
-                                    agent_mode = assistant.agent_mode,
-                                    system = assistant.system)
+    editor -> make_application_assistant(assistant.backend; model = assistant.model,
+                                         context = assistant.context,
+                                         agent_command = assistant.agent_command,
+                                         agent_session_meta = assistant.agent_session_meta,
+                                         agent_mode = _find_agent_mode(editor, assistant.agent_mode),
+                                         system = assistant.system)
+
+# The mode of the agent in the start settings of `editor`, or `agent_mode` when
+# the editor holds none.
+function _find_agent_mode(editor, agent_mode::AbstractString)
+    settings = hasproperty(editor, :document) ? find_document_settings(editor.document) : nothing
+    start = settings === nothing ? nothing : find_settings_group(settings, StartSettings)
+    start === nothing ? String(agent_mode) : start.agent_mode
+end
 
 # The pane stage leaves what a tab holds as it is, and the renderer draws it. A
 # file tab, the Files pane and the assistant each register their own natural
