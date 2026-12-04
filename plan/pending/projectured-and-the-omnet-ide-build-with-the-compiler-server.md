@@ -155,7 +155,8 @@ pointers. It is open, in review, and marked for a backport to 1.14 (checked agai
 - On 2026-12-04 another session added commit 33 by the word of the owner: `122a8d4d33`, a fix
   for JuliaLang/julia issue 65482 (a throw gets slower with each compiled function). It
   changes `src/debuginfo.cpp` (244 new lines with its test). `docs/julia-changes.md` lists it
-  as row 27 after step 1. The branch is not pushed.
+  as row 27 after step 1. The branch `pr-linked-products` is on the fork `levy/julia` at
+  that commit.
 - The upstream master of 2026-12-04 (`d1e406a112`) is 251 commits after the base. 46 of them
   touch files that our commits change.
 - The fast test parts passed on our Julia of the master base: 699 of 699 parts of projectured
@@ -217,7 +218,12 @@ repository `julia`), **CS** = CompilerServer.jl,
 
 - [x] **1 (J, CS). Our Julia moves to `release-1.14` (D11).** Done on 2026-12-04 on the
   branches of the three worktrees, with one check of a time of omnet that fails at some
-  times on stock Julia also (below). Not landed: each land needs the word of the owner.
+  times on stock Julia also (below). Landed and pushed on 2026-12-04 by the word of the
+  owner ("Land and push all"): the Julia branch `linked-products-1.14` (`4a2d85356f`) is on
+  the fork `levy/julia`; `main` of CompilerServer.jl is at `2317b86`, local and on GitHub;
+  the plan commits are on `main` of projectured. So `main` of CompilerServer.jl needs the
+  Julia build of that branch (the worktree `julia-linked-products-1.14`). The worktrees
+  and the depots of the plan stay for the next steps.
   The task: Put the series on the tag
   `v1.14.0-beta2`, one commit for each change, and update `docs/julia-changes.md`. Check:
   Julia builds; the Julia tests of the files that the series changes give the results of the
