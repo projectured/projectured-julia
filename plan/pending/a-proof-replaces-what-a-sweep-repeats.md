@@ -85,6 +85,30 @@ part".
   and `lazy`. Five drivers run only on `examples`.
 - **Nothing measures the overlap.** Twelve names of `examples` start with `json`, eight with
   `chart` and six with `formula`. Their pipelines are not compared.
+- **The time of 2026-12-03 (read on 2026-12-04).** The record of a run of all the parts with
+  the recorded calls (`d04691e117c3`, before the fix "a reference that does not reach throws
+  nothing"): 804 parts, 280 minutes in sum, 164 of them compile. The run of the checks, which
+  alone a proof can remove, is the time less the compile:
+
+  | Part | Minutes | Compile | Run of the checks |
+  |---|---|---|---|
+  | `test_catalog_clicks` (8 parts) | 86.4 | 31.9 | 54.5 |
+  | `test_part_clicks` (5 parts) | 32.3 | 9.7 | 22.6 |
+  | `test_export_collisions` | 29.5 | 29.4 | 0.0 |
+  | `test_catalog` | 16.3 | 15.3 | 1.1 |
+  | `test_history_sweep` | 5.7 | 0.4 | 5.3 |
+  | `test_tree_navigations` | 4.8 | 0.5 | 4.3 |
+  | `test_repls` | 3.2 | 2.3 | 0.9 |
+  | `test_position_navigations` | 2.7 | 0.6 | 2.1 |
+  | `test_printers` | 1.7 | 1.6 | 0.1 |
+
+  So the click sweeps are the largest run of checks, 77 minutes, and the sweeps of the table of
+  §5 take a few minutes each now. A click walk presses a plain click, an Alt+click, an Alt+double
+  click and a move at the centre of each element that an atom draws, at most 200, and each press
+  goes through the whole editor. Each answer rests on three pieces of code that are the same for
+  each element: the hit test (a point gives an element), the backward map (§4.1: an element
+  gives the part that printed it) and the rule of the gesture. The run of all the parts at
+  `"none"` on 2026-12-03 gave the click sweeps 144 minutes, 55 of them compile.
 - **One experiment ran.** The appendix gives it. Z3 decided ten claims on the box functions of
   `source/backend/sdl/SdlBackend.jl` in 0.14 s. It proved nine and refuted one.
 
@@ -197,6 +221,12 @@ decisions".
 - **O2.** Each of the printer, the reader and the repl driver runs on one variant of an atom,
   when the measure by lines shows that the other variants reach no other line. A variant that
   reaches a line of its own keeps its run.
+- **O3. A proof reads only the Julia code.** The owner, 2026-12-04, on question 1 of §9: "Only
+  the Julia code". So no proof reads a copy of the code that a person wrote, and a solver or a
+  proof assistant on such a model is not a tool of this plan. The tools are the compiler of
+  Julia (types and effects), a run of the Julia code itself, and construction: one description
+  that gives both directions, so that the law holds by how the code is built (technique G, and
+  question 2 of §9).
 
 ### 7.2 Proposed decisions
 
@@ -235,7 +265,8 @@ decisions".
 
 1. Is a proof of a model enough, with a test that ties the model to the code? Or must the proof
    read the Julia code? The first answer allows a proof assistant. The second allows only the
-   compiler and a run of the code on symbolic values.
+   compiler and a run of the code on symbolic values. **Answered** 2026-12-04: only the Julia
+   code (O3).
 2. Can the engine and the pairs by hand be written again as rules that work in both directions,
    with one `match` and one `build` function? Then the law of each rule follows from one lemma on
    those two functions.
