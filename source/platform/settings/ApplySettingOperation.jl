@@ -101,8 +101,10 @@ end
 `write`, a `ReplaceReferencedValueOperation` of one setting of a settings group,
 and then the apply of the group. The evaluation checks the value against the
 description of the setting, converts it, writes it, and applies the group to the
-editor and to its backend with [`apply_settings_to_editor!`](@ref). A value that
-does not fit changes nothing, and the evaluation writes a warning to the log.
+editor and to its backend with [`apply_settings_to_editor!`](@ref). When the
+settings of the editor hold the group and have a file, it writes the setting into
+that file too ([`write_setting_to_file!`](@ref)). A value that does not fit
+changes nothing, and the evaluation writes a warning to the log.
 
 The inverse writes the old value and then applies the group, so the targets get
 the old value back. The `settings` wrapper makes this operation from a normal edit
@@ -170,7 +172,18 @@ function evaluate_operation(editor, operation::ApplySettingOperation)
     evaluate_operation(editor,
                        ReplaceReferencedValueOperation(group, write.reference, value))
     apply_settings_to_editor!(editor, group)
+    path = _find_settings_file(editor, group)
+    path === nothing || write_setting_to_file!(group, description.name, path)
     nothing
+end
+
+# The settings file of `editor` when its settings hold `group` and have a file,
+# else `nothing`.
+function _find_settings_file(editor, group::SettingsGroup)
+    hasproperty(editor, :document) || return nothing
+    settings = find_document_settings(editor.document)
+    settings === nothing || isempty(settings.file) || !is_settings_group(settings, group) ?
+        nothing : settings.file
 end
 
 function make_inverse_operation(document, operation::ApplySettingOperation)

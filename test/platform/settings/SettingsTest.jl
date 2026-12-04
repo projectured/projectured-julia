@@ -71,6 +71,21 @@ struct SettingsTestEditor
     backend::SettingsTestTarget
 end
 
+# The root document of an editor that holds its settings, and an editor with that
+# root, as the `settings` wrapper makes them.
+struct SettingsTestRoot
+    settings::Settings
+end
+SettingsModule.get_document_settings(root::SettingsTestRoot) = root.settings
+
+struct SettingsTestRootEditor
+    backend::SettingsTestTarget
+    document::Any
+end
+
+# The tables of the TOML file `path`.
+_read_settings_test_file(path) = SettingsModule.TOML.parsefile(path)
+
 function test_settings()
 @testset "the settings of an editor" begin
 
@@ -371,6 +386,72 @@ end
     @test target.applied == [(false, 4)]            # one change, one apply
     evaluate_operation(editor, back)
     @test group.count == 1
+    rm(folder; recursive = true)
+end
+
+@testset "a setting writes its one key into a file, and keeps the rest of the file" begin
+    folder = mktempdir()
+    path = joinpath(folder, "nested", "settings.toml")
+    group = SettingsTestProbeSettings(count = 3, mode = :slow)
+    write_setting_to_file!(group, :mode, path)
+    @test _read_settings_test_file(path) == Dict("settings_test_probe" => Dict("mode" => "slow"))
+    write(path, "[settings_test_probe]\nname = \"kept\"\n\n[other]\nx = 1\n")
+    write_setting_to_file!(group, :count, path)
+    @test _read_settings_test_file(path) ==
+          Dict("settings_test_probe" => Dict("name" => "kept", "count" => 3), "other" => Dict("x" => 1))
+    # A file that does not read stays as it is.
+    write(path, "not = = toml")
+    @test_logs (:warn, r"can not be read") write_setting_to_file!(group, :count, path)
+    @test read(path, String) == "not = = toml"
+    rm(folder; recursive = true)
+end
+
+@testset "a change of a setting goes into the file of the settings of the editor" begin
+    folder = mktempdir()
+    path = joinpath(folder, "settings.toml")
+    settings = make_settings()
+    settings.file = path
+    group = get_settings_group!(settings, SettingsTestProbeSettings)
+    # A value that the command line gave for one run is in the group, not in the file.
+    group.name = "from the command line"
+    editor = SettingsTestRootEditor(SettingsTestTarget(), SettingsTestRoot(settings))
+    evaluate_operation(editor, ApplySettingOperation(group, :count, 3))
+    @test _read_settings_test_file(path) == Dict("settings_test_probe" => Dict("count" => 3))
+    evaluate_operation(editor, make_inverse_operation(nothing, ApplySettingOperation(group, :count, 4)))
+    @test _read_settings_test_file(path)["settings_test_probe"]["count"] == 3
+    # A value that does not fit writes nothing.
+    @test_logs (:warn, r"can not take") evaluate_operation(editor, ApplySettingOperation(group, :count, 9))
+    @test _read_settings_test_file(path)["settings_test_probe"]["count"] == 3
+    # Settings with no file, a group of other settings, and an editor with no
+    # settings write no file.
+    settings.file = ""
+    evaluate_operation(editor, ApplySettingOperation(group, :count, 1))
+    settings.file = path
+    stranger = SettingsTestProbeSettings()
+    evaluate_operation(editor, ApplySettingOperation(stranger, :count, 1))
+    evaluate_operation(SettingsTestEditor(SettingsTestTarget()), ApplySettingOperation(group, :count, 1))
+    @test _read_settings_test_file(path)["settings_test_probe"]["count"] == 3
+    @test find_document_settings(SettingsTestRoot(settings)) === settings
+    @test find_document_settings(nothing) === nothing
+    rm(folder; recursive = true)
+end
+
+@testset "the way back of a load writes back only what the load changed" begin
+    folder = mktempdir()
+    path = joinpath(folder, "settings.toml")
+    write(path, "[settings_test_probe]\ncount = 4\n")
+    settings = make_settings()
+    settings.file = path
+    group = get_settings_group!(settings, SettingsTestProbeSettings)
+    group.name = "from the command line"
+    editor = SettingsTestRootEditor(SettingsTestTarget(), SettingsTestRoot(settings))
+    load = LoadSettingsOperation(settings, path)
+    back = make_inverse_operation(nothing, load)
+    evaluate_operation(editor, load)
+    @test group.count == 4
+    evaluate_operation(editor, back)
+    @test group.count == 2
+    @test _read_settings_test_file(path) == Dict("settings_test_probe" => Dict("count" => 2))
     rm(folder; recursive = true)
 end
 

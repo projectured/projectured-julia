@@ -7,8 +7,9 @@ groups of documents, one group for each part that acts on them.
 A slice declares a group with `@settings`, and a `Settings` holds the groups of
 one editor. A setting changes through `ApplySettingOperation`, which writes the
 value and then applies the group with `apply_settings!`: the slice or the package
-that owns a target, such as a backend, copies the values there. The editor and
-the kernel read no setting.
+that owns a target, such as a backend, copies the values there. When the settings
+of the editor have a file, the change goes into that file too, so it holds at the
+next start. The editor and the kernel read no setting.
 
 - [`SettingsGroup.jl`](SettingsGroup.jl) — `SettingsGroup`, `SettingDescription`
   and the macro `@settings`.
@@ -38,14 +39,14 @@ export SettingsGroup, SettingDescription, get_setting_descriptions, get_settings
        get_settings_group_type, find_setting_description, convert_setting_value, @settings
 export Settings, compute_loaded_settings_types, make_settings, get_settings_group!,
        find_settings_group, set_settings_group!, get_settings_groups, is_settings_group,
-       get_setting_cell
+       get_setting_cell, get_document_settings, find_document_settings
 export apply_settings!, is_settings_target, is_settings_group_applied,
        is_settings_group_read_at_start, is_settings_group_used, read_settings!,
        read_settings_from_editor!, apply_settings_to_editor!, ApplySettingOperation,
        is_setting_write
 export get_setting_environment_names, read_settings_environment!
 export get_configuration_folder, get_settings_file, write_settings_file!,
-       read_settings_file!, SaveSettingsOperation, LoadSettingsOperation
+       write_setting_to_file!, read_settings_file!, SaveSettingsOperation, LoadSettingsOperation
 
 include("SettingsGroup.jl")
 include("Settings.jl")

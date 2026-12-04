@@ -263,6 +263,10 @@ end
     @test isfile(settings.file)
     fault = get_settings_group!(settings, FaultSettings)
     evaluate_operation(editor, ApplySettingOperation(fault, :is_sound_enabled, false))
+    # The change is in the file at once, and Load reads what another hand wrote there.
+    @test occursin("is_sound_enabled = false", read(settings.file, String))
+    write(settings.file, replace(read(settings.file, String),
+                                 "is_sound_enabled = false" => "is_sound_enabled = true"))
     run_frame!(editor)
     (_, lx, ly) = only(text for text in _stab_texts(backend) if text[1] == "Load")
     _stab_press!(editor, backend, _stab_click(lx + 2, ly + 6))

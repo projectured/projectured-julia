@@ -31,9 +31,9 @@ supersample = 2
 
 `read_settings_file!` reads a file into the groups while an editor is built. A key that is missing keeps its value. A table or a key that is not known, and a value that does not fit, write one warning each to the log, and none of them stops the read. `write_settings_file!` writes the values of the groups.
 
-`SaveSettingsOperation(settings, path)` writes the file; it changes no document, so a history keeps no step for it. `LoadSettingsOperation(settings, path)` reads the file and evaluates an `ApplySettingOperation` for each value that differs; its way back writes every setting back to its value before the load and applies it. The Save and Load buttons of the settings tab make them with `Settings.file`, and they are off when the settings have no file.
+`SaveSettingsOperation(settings, path)` writes the file; it changes no document, so a history keeps no step for it. `LoadSettingsOperation(settings, path)` reads the file and evaluates an `ApplySettingOperation` for each value that differs; its way back writes each setting that the load changes back to its value before the load and applies it. The Save and Load buttons of the settings tab make them with `Settings.file`, and they are off when the settings have no file.
 
-The application fills its settings with `make_application_settings`, from the weakest source: the defaults, the file, the environment variables, and the fault policy of the command line, which is the whole policy for that run. The editor never saves on its own.
+The application fills its settings with `make_application_settings`, from the weakest source: the defaults, the file, the environment variables, and the fault policy of the command line, which is the whole policy for that run. A change of one setting writes that setting into the file at once: the evaluation of `ApplySettingOperation` finds the `Settings` of the editor (`find_document_settings`, through the seam `get_document_settings` of its root document) and, when they hold the group and have a file, calls `write_setting_to_file!(group, name, path)`, which writes the one key and keeps the rest of the file. So a value that the environment or the command line gave for one run reaches the file only through Save, which writes every value.
 
 ## Why a wrapping operation
 

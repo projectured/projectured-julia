@@ -533,8 +533,10 @@ end
 The settings of the application window, from the weakest source: the defaults,
 the file `file`, the environment variables, and the command line: `fault_policy`
 and the values of the `StartSettings` that the keywords give. A keyword that is
-`nothing` gives nothing. `file` is also where Save and Load of the settings tab
-write and read; `nothing` reads and names no file.
+`nothing` gives nothing. `file` is also where each change of a setting goes, so
+it holds at the next start, and where Save and Load of the settings tab write and
+read; `nothing` reads and names no file. A value of the environment or the
+command line reaches the file only when a person saves the whole settings.
 """
 function make_application_settings(file::Union{AbstractString,Nothing};
                                    fault_policy::Union{FaultPolicy,Nothing} = nothing,

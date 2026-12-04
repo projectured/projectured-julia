@@ -14,6 +14,7 @@ part of the document, so a view can show them and a reference can name them.
 end
 
 get_wrapped_document(document::SettingsDocument) = get_wrapped_document(document.content)
+get_document_settings(document::SettingsDocument) = document.settings
 
 """
     make_settings_document(document, settings) -> SettingsDocument
@@ -41,15 +42,8 @@ under the `content` of the documents around it, such as the `AppearanceDocument`
 Use [`describe_settings`](@ref) to read the settings of the window as text.
 """
 function find_editor_settings(; editor = get_evaluation_editor())
-    run_on_editor_task!(editor; description = "find_editor_settings") do
-        document = editor.document
-        for _ in 1:8
-            document isa SettingsDocument && return document.settings
-            hasproperty(document, :content) || return nothing
-            document = document.content
-        end
-        nothing
-    end
+    run_on_editor_task!(() -> find_document_settings(editor.document), editor;
+                        description = "find_editor_settings")
 end
 
 # A file keeps that it shows the settings of the editor, whose values the settings

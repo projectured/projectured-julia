@@ -17,8 +17,10 @@ caller that gives none, the start step first reads each group from the editor
 and its backend with [`read_settings!`](@ref), so a value that the caller gave a
 target directly stays.
 
-`file` is the settings file that Save and Load of a view use, or empty for
-settings with no file, such as those of a test.
+`file` is the settings file of the editor, or empty for settings with no file,
+such as those of a test. A change of one setting writes that setting into the
+file at once ([`write_setting_to_file!`](@ref)), and Save and Load of a view
+write and read the whole file.
 """
 @document struct Settings
     groups::CellVector = CellVector(Any[])
@@ -134,3 +136,30 @@ The cell that holds the setting `name` of `group`. A part that reads the setting
 where it acts holds this cell, so a change reaches it with no apply.
 """
 get_setting_cell(group::SettingsGroup, name::Symbol) = getfield(group, name)
+
+"""
+    get_document_settings(document) -> Settings or nothing
+
+The `Settings` that `document` holds as the root of an editor, or `nothing` for a
+document that holds none. The default answers `nothing`; the slice that declares
+the root document of the settings adds the method.
+"""
+get_document_settings(document) = nothing
+
+"""
+    find_document_settings(document) -> Settings or nothing
+
+The `Settings` of the editor whose root document is `document`: those that
+`document` holds, or those of a document under the `content` of the documents
+around it, such as the `AppearanceDocument`. `nothing` when no document there
+holds settings.
+"""
+function find_document_settings(document)
+    for _ in 1:8
+        settings = get_document_settings(document)
+        settings === nothing || return settings
+        hasproperty(document, :content) || return nothing
+        document = document.content
+    end
+    nothing
+end

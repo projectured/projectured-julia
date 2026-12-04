@@ -42,6 +42,43 @@ function write_settings_file!(settings::Settings, path::AbstractString)
     nothing
 end
 
+"""
+    write_setting_to_file!(group, name, path) -> nothing
+
+Write the setting `name` of `group`, with the value that the group holds, into
+the TOML file `path`, and keep every other table and key of the file as it is.
+The file and its folder are made when they are missing. A file that does not read
+stays as it is, and a warning says why.
+
+Only the setting that changed reaches the file, so a value that the environment
+or the command line gave for one run stays out of it.
+"""
+function write_setting_to_file!(group::SettingsGroup, name::Symbol, path::AbstractString)
+    tables = if isfile(path)
+        try
+            TOML.parsefile(path)
+        catch exception
+            @warn "The settings file $path can not be read, so the setting $name stays out of it: " *
+                  sprint(showerror, exception)
+            return nothing
+        end
+    else
+        Dict{String,Any}()
+    end
+    table_name = get_settings_name(get_settings_group_type(group))
+    table = get(tables, table_name, nothing)
+    if !(table isa AbstractDict)
+        table = Dict{String,Any}()
+        tables[table_name] = table
+    end
+    table[String(name)] = _make_file_value(getproperty(group, name))
+    mkpath(dirname(path))
+    open(path, "w") do io
+        TOML.print(io, tables; sorted = true)
+    end
+    nothing
+end
+
 _make_file_value(value::Symbol) = String(value)
 _make_file_value(value) = value
 
@@ -115,7 +152,8 @@ is_self_contained_operation(::SaveSettingsOperation) = true
 
 Read the file `path` into `settings`: an `ApplySettingOperation` for each value
 that differs, so each change reaches the place where it acts. Its way back writes
-every setting back to the value that it had before, and applies it.
+each setting that the load changes back to the value that it had before, and
+applies it.
 """
 struct LoadSettingsOperation <: Operation
     settings::Settings
@@ -130,12 +168,14 @@ function evaluate_operation(editor, operation::LoadSettingsOperation)
     nothing
 end
 
+# The way back of a load writes back only the settings that the load changes, so
+# a value that the environment or the command line gave for one run does not reach
+# the file.
 make_inverse_operation(document, operation::LoadSettingsOperation) =
-    CompoundOperation(Any[ApplySettingOperation(group, description.name,
-                                                getproperty(group, description.name))
-                          for group in get_settings_groups(operation.settings)
-                          for description in
-                              get_setting_descriptions(get_settings_group_type(group))])
+    CompoundOperation(Any[ApplySettingOperation(group, name, getproperty(group, name))
+                          for (group, name, value) in
+                              _read_settings_values(operation.settings, operation.path)
+                          if getproperty(group, name) != value])
 
 describe_operation(operation::LoadSettingsOperation) =
     "load the settings from " * operation.path
