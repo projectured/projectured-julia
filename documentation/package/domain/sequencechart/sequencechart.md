@@ -89,7 +89,7 @@ Two visible results follow:
 
 ### Selection and navigation
 
-A row of a table has no document of its own. `SequenceChartRowReferenceStep`, written `.row(k)`, names a row inside the event table, the arrow table or a band. It is the same idiom as the sample step of the chart; [chart.md](../chart/chart.md#a-reference-step-into-a-column) describes it. `evaluate_reference_step` gathers the row back out of the columns. `get_event_reference`, `get_arrow_reference` and `get_band_reference` build the typed paths.
+A row of a table has no document of its own. `SequenceChartRowReferenceStep`, written `.row(k)`, names a row inside the event table, the arrow table or a band. It is the same idiom as the sample step of the chart; [chart.md](../chart/chart.md#a-reference-step-into-a-column) describes it. `evaluate_reference_step(step, document, default)` gathers the row back out of the columns, and gives `default` for a row out of range or for a document that is not a table of rows. `get_event_reference`, `get_arrow_reference` and `get_band_reference` build the typed paths.
 
 A click selects the most specific thing under the pointer: an event before an arrow, an arrow before a frame, a frame before a band, a band before a lane. A click in the box of a note selects the first event of the note. A click on the box, the tab or the line of a section of a frame selects the frame, `.chart.frames.row(k)`, and a click inside the box and off its lines goes to what the frame holds. `get_frame_reference` builds the path of a frame. A selected frame, and the frame under the pointer, draw their box again, thicker.
 

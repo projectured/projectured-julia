@@ -71,7 +71,7 @@ A `ChartMatrixSeries` draws a value for each pair of a row and a category: one c
 
 A column has no document for each sample, so no field or element step can name one sample. `ChartSampleReferenceStep`, written `.sample(i)`, names a position inside the opaque column instead. It is a `:structural` step, as `PointReferenceStep` is for a pixel inside a graphics element.
 
-The step file registers the step with the reference DSLs through `build_reference_step` and `match_reference_step`, so `@reference_case` can match `::Chart.series[i].sample(k)`. The domain supplies `evaluate_reference_step`, because what a sample is depends on the series: `get_chart_sample` returns an `(x, y)` pair, a `(lower, upper, value)` bin, a bar value, a `(lower, upper, state_name)` strip segment in data coordinates, or a `(row, column, value)` cell of a matrix.
+The step file registers the step with the reference DSLs through `build_reference_step` and `match_reference_step`, so `@reference_case` can match `::Chart.series[i].sample(k)`. The domain supplies `evaluate_reference_step`, because what a sample is depends on the series: `get_chart_sample` returns an `(x, y)` pair, a `(lower, upper, value)` bin, a bar value, a `(lower, upper, state_name)` strip segment in data coordinates, or a `(row, column, value)` cell of a matrix. Its method takes the default of the walk, `evaluate_reference_step(step, document, default)`, and gives it for an index out of range.
 
 ```julia
 make_chart_sample_reference(chart, 1, 5)   # ::Chart.series[1]::ChartLineSeries.sample(5)

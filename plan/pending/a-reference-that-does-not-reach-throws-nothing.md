@@ -153,7 +153,7 @@ before its commit.
   `catch` (found in step 2: 25 places in 19 files). **Done when:** no file names
   `try_evaluate_reference`, no `catch` around a reference walk remains for a miss, and
   `test_changed(level = :fast)` against `main` passes.
-- [ ] 4. **The texts.** `documentation/package/kernel/reference.md`, the docstrings and the
+- [x] 4. **Done 2026-12-04.** **The texts.** `documentation/package/kernel/reference.md`, the docstrings and the
   comments of the reference files, and the package documents that show the step method: text,
   chart, sequence chart, architecture. **Done when:** no text names `has_reference_step_child`
   or "the evaluation decides", and each text shows the step method with a default.
@@ -222,6 +222,22 @@ before its commit.
   FSM, formula, git, process, XML, YAML): 104 parts, 4,732 pass, 0 fail, 0 error, 4 broken. The
   static guards of `test/suite/` all pass. The umbrella tests of `test/projectured/` (two files
   renamed in) are not run in this step.
+- **Step 3, the review.** Two of the new sentinels stood between a function and its text: in
+  `OutputSelection.jl` the docstring of `map_held_node_backward` documented the sentinel, and in
+  `ReferenceBox.jl` the comment of `_find_box_and_clip` described it. Both sentinels moved
+  above that text, and the comment of each sentinel was wrapped to the line width of 90
+  characters. The fix is part of the commit of step 3.
+- **Step 4, the texts.** The docstrings and comments of the reference files changed in steps 2
+  and 3. `reference.md` describes the step method with a default, the two forms of
+  `evaluate_reference`, `ReferenceNotReachedException`, the rules of the field and the element
+  step, and the measured cost of a throw; `chart.md` and `sequencechart.md` say that the
+  method gives the default for an index out of range. `architecture.md` and `text.md` name the
+  method only, and they stay true.
+- **The recorded calls name the removed functions.** 687 lines of 43 lists
+  (`package/*/precompile/workload.txt`) name `try_evaluate_reference` or
+  `has_reference_step_child`. `compile_recorded_calls` skips a call that no longer resolves
+  and warns only when the skipped share of a list passes `PRECOMPILE_STALE_SHARE`, so they
+  break no build. The recording after the land replaces them, as `CLAUDE.md` says.
 
 ## 8. Not in this plan
 

@@ -28,7 +28,7 @@ ReferenceModule.jl       (ReferenceModule)             — the aggregator
         │                        Reference abstract types, the Reference
         │                        union, and the open generics higher packages
         │                        add methods to (get_reference_step_kind, evaluate_reference_step,
-        │                        has_reference_step_child, and the reference-step DSL seams)
+        │                        and the reference-step DSL seams)
         ├─ ReferenceStep.jl    — the kernel step types (RangeReferenceStep,
         │                        FieldReferenceStep, TypeReferenceStep) and the Position
         │                        a cursor evaluates to, each packaged with its
@@ -329,8 +329,11 @@ A `FieldReferenceStep` does not need two checkpoints (a start and an end): a ste
 roles — so a k-step path has k+1 typed nodes (every boundary plus the terminal).
 
 - `evaluate_reference(document, path)` throws `ReferenceTypeMismatchException(expected,
-  actual)` when a node's recorded type no longer matches the document reached.
+  actual)` when a node's recorded type no longer matches the document reached, and
+  `ReferenceNotReachedException(step, document_type)` when a step reaches no place.
   (`evaluate_reference` is itself the document-aware validator.)
+- `evaluate_reference(document, path, default)` gives `default` in both cases, with no
+  throw.
 - `get_valid_reference_prefix(document, path)` walks the path and returns the
   **longest prefix that still resolves** — it stops at the first node whose type
   mismatches (or an unfollowable structural step), dropping the invalid
@@ -343,17 +346,30 @@ form of the same document type, with the same `get_document_family`. A path reco
 the cell layout, so the mutable form of a document, such as one that a view shows in
 a pane, resolves the path too.
 
-A walk that answers for a path that does not fit — `try_evaluate_reference`,
-`get_valid_reference_prefix` and `annotate_reference_types` — asks
-`has_reference_step_child(step, document)` before each step, and a "no" ends the
-walk with no exception. A field step answers whether the struct has the field or
-the dict has the key, as a `String` or a `Symbol`. An element step answers whether
-its index is inside the length of an array or of a string, counted in characters
-for a string, and a cursor always answers `true`. A step of any other kind answers
-`true`, and its evaluation decides. The reason is cost: a throw records a
-backtrace of the whole stack, and a print deep in a tree walks a path for each
-child. A step type of a higher package that can miss adds a method, so that its
-walks throw nothing either.
+Each step kind has one method, `evaluate_reference_step(step, document, default)`: the
+child that the step reaches, or `default` when the document has no such place, with no
+throw. A walk that answers for a path that does not fit — `evaluate_reference` with a
+default, `get_valid_reference_prefix` and `annotate_reference_types` — passes a private
+sentinel to each step, so a miss ends the walk and no walk catches. The reason is cost:
+a throw records a backtrace of the whole stack, and that backtrace costs more in a
+process that has compiled more code (about 12 ms for 200 frames in a new test worker,
+and 146 ms after 30,000 more compiled functions). A print deep in a tree walks a path
+for each child, and a click walks one for each part under the pointer.
+
+- A field step reaches a field that the type declares and that holds a value, or a key
+  of a dictionary, as a `String` or a `Symbol`.
+- An element step reads `get(document, index, default)`: an array, a tuple and a
+  dictionary answer it in Base, and a projectured collection type with elements by
+  number has its own `Base.get`, which knows its end. A document with no such `get` has
+  no element by number. A string counts characters, and a cursor always reaches its
+  `Position`.
+- The form with no default, `evaluate_reference_step(step, document)`, throws
+  `ReferenceNotReachedException` on a miss; it is for a place that must exist.
+- A step kind with no method throws a `MethodError` in every walk: that is a fault of
+  the program, not a miss.
+
+`nothing` is a value that a node can hold, so a caller that must tell a reached
+`nothing` from a miss passes another default, such as `missing` or a private sentinel.
 
 Checkpoints are created programmatically, not by hand:
 
