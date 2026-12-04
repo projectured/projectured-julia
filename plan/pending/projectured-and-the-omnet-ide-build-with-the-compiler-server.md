@@ -2,7 +2,8 @@
 
 **Status: pending, in work.** The owner and the assistant agreed the design by six questions
 on 2026-12-04. The owner approved the plan on the same day and gave the word for the start of
-step 1 ("Yes to both, continue").
+step 1 ("Yes to both, continue"). After the first try of step 1 on Julia master, the owner
+changed the base of our Julia to `release-1.14` on the same day (D11).
 
 ## 1. The problem
 
@@ -14,13 +15,13 @@ libraries, 31,202 lines of the reactive compiler beside them, and a fork of Pack
 - A first build of the omnet IDE needs 29.9 GiB of memory for the executable (measured
   2026-12-03, 8 cores). That is too much for the machine of a colleague.
 
-CompilerServer.jl does the same work as a separate package, on a Julia master with 1,991 new
+CompilerServer.jl does the same work as a separate package, on a Julia 1.14 with 2,231 new
 lines. It is not as good as the merged branch on each measure yet, so the builds can not move
 today.
 
 ## 2. The goal
 
-The two builds use CompilerServer.jl on a minimally changed Julia master. The switch occurs
+The two builds use CompilerServer.jl on a minimally changed Julia 1.14 (D11). The switch occurs
 when the compiler server is not worse than the merged branch on each measure of section 5, and
 a first build of the omnet IDE holds the two memory numbers.
 
@@ -30,7 +31,7 @@ a first build of the omnet IDE holds the two memory numbers.
 |---|---|---|
 | D1 | Both builds move as soon as possible. The limit is: not worse than the merged branch. | "we should switch the projectured and omnet IDE build to the compiler server as soon as possible, all it needs is it should be not worse then the current merged compiler branch" |
 | D2 | The compiler server stays a separate project. All complex code goes there. | "The compiler server is a separate project and it should stay like that, all fancy code goes there." |
-| D3 | Our Julia holds only the necessary changes, on Julia master, so that a move to a newer upstream is easy. In the long term the changes go to stock Julia. | "We will keep a minimally modified Julia project with all the absolutely necessary changes. This should be minimal, so we can easily update to upstream changes." "Let's base this work on the Julia master branch" |
+| D3 | Our Julia holds only the necessary changes, so that a move to a newer upstream is easy. D11 replaces its base, which was Julia master. In the long term the changes go to stock Julia. | "We will keep a minimally modified Julia project with all the absolutely necessary changes. This should be minimal, so we can easily update to upstream changes." "Let's base this work on the Julia master branch" |
 | D4 | The memory fix does not use fewer threads, and it does not make the build much slower. | "I don't want to make the build slower by reducing the number of threads" |
 | D5 | The two known gaps block the switch: the start time, and the edit of an `export` line. | "A, both block" |
 | D6 | The memory goal is a condition of the switch. | "B, it's a condition, there should be a reason why we switch and it would be a good reason to do so" |
@@ -38,6 +39,15 @@ a first build of the omnet IDE holds the two memory numbers.
 | D8 | The memory work has an order: four changes with no change of Julia come first, then a measure of the omnet IDE. The link work and the image data direct to a file follow only as far as the two numbers need them. | "A, do the four first, then measure the IDE" |
 | D9 | The upstream image format is the limit for the start time. Our Julia carries no start change of its own. | "A, the upstream format is the limit" |
 | D10 | Of the edit gap, an exported name that comes and an exported name that leaves block the switch. A new module and a new global variable stay on the whole image. The merged branch can give ideas. | "A, the first two rows block"; "you can take ideas from existing commits of the merged branch for the various cases if needed or if it helps" |
+| D11 | (2026-12-04, after the first try of step 1) The base of our Julia is the branch `release-1.14`, not master. The start speed comes when Julia 1.15 is a release. | "I also agree, let's switch to release-1.14, it's less fragile, we will get the startup speed with 1.15 when it becomes a release" |
+
+**Open after D11, a question for the owner.** D5 says that the start gap blocks the switch. D9
+says that the upstream image format is the limit, and section 10 said that the series carries
+the commits of JuliaLang/julia #64840 while upstream does not have them. D11 says that the
+start speed comes with the 1.15 release. The assistant reads D11 so: the series carries no
+commit of #64840, and the switch does not wait for the start speed. The owner did not say
+this in these words. A fact for the answer: #64840 is open on 2026-12-04 and has the label
+"backport 1.14", so the start speed can come to 1.14 too.
 
 ## 4. The facts
 
@@ -130,14 +140,17 @@ pages, and a name that leaves an `export` line.
 Julia master corrects each pointer of the image at each start. The merged branch does this one
 time in the build (our prelink: 920 new lines on a master of 2026-09-07). The upstream pull
 request JuliaLang/julia #64840 is a new image format that needs no correction for most
-pointers. It is open, in review, and marked for a backport to 1.14. On a smaller program
+pointers. It is open, in review, and marked for a backport to 1.14 (checked again on
+2026-12-04: not in master, not in `release-1.14`). On a smaller program
 (2026-11-12) the start took 243 ms on master, 26 ms with #64840 and 15 ms with our prelink.
 
 ### 4.6 Our Julia and upstream
 
-- The checkout is `/home/projectured/workspace/julia-compiler-server`, branch
-  `pr-linked-products`: 32 commits on the upstream master `2aa7c9fd5b` (2026-11-21), 1,991 new
-  lines in 27 files. `docs/julia-changes.md` of the compiler server lists them.
+- When the owner approved the plan, the checkout was
+  `/home/projectured/workspace/julia-compiler-server`, branch `pr-linked-products`: 32
+  commits on the upstream master `2aa7c9fd5b` (2026-11-21), 1,991 new lines in 27 files.
+  `docs/julia-changes.md` of the compiler server lists them. After D11 our Julia is the
+  series on `v1.14.0-beta2` (step 1).
 - On 2026-12-04 another session added commit 33 by the word of the owner: `122a8d4d33`, a fix
   for JuliaLang/julia issue 65482 (a throw gets slower with each compiled function). It
   changes `src/debuginfo.cpp` (244 new lines with its test). `docs/julia-changes.md` does not
@@ -174,7 +187,7 @@ them.
 | | Proposed decision | Reason |
 |---|---|---|
 | P1 | This file is the one plan. Each step names its repository. A step is done in a worktree and a branch of that repository. | The work is in four repositories; the plan folder of projectured-julia can name the omnet IDE. |
-| P2 | The base of our Julia moves two times at most: at the start (step 1), and for the start time (step 14). | D3 asks for the newest master. Two small moves are safer than one large move that also brings a new image format. |
+| P2 | (proposed again on 2026-12-04, after D11) The base of our Julia is the tag `v1.14.0-beta2`. It moves along the branch `release-1.14`, to a later beta, a release candidate or the release, when a step needs a fix of upstream, and one time before the switch. The move to 1.15 is a later plan. Master is the base of a pull request only. | D11. A tag is a point that stock Julia also has as a binary, so a measure can compare our Julia with stock. |
 | P3 | The four memory changes go in this order: one inference run, no fork, typed code in groups, the heap limit. | Each one removes work or data that the next one must not pay for. The limit comes last, because its value follows the live data. |
 | P4 | A first build has one loaded process and no run of PackageCompiler for an image. The app folder comes from the bundle functions of PackageCompiler. When the first prepare made a part, the provider runs one more time, and inference does not. | A first build must write the bytes of a rebuild, and only the provider depends on which parts are new. |
 | P5 | A build process sets its own heap limit from its live data (`jl_gc_set_max_memory`, which stock Julia exports), and gives freed memory of the C allocator back after the LLVM work. A measure fixes the factor. | A fixed number is wrong for a small and for a large project. |
@@ -190,16 +203,101 @@ them.
 
 ## 7. The steps
 
-The repositories: **J** = our Julia (`julia-compiler-server`), **CS** = CompilerServer.jl,
+The repositories: **J** = our Julia (`julia-linked-products-1.14`, a worktree of the
+repository `julia`), **CS** = CompilerServer.jl,
 **P** = projectured-julia, **O** = omnet-julia.
 
 ### The base
 
-- [ ] **1 (J, CS). Our Julia moves to the upstream master of the day.** Rebase the series,
-  one commit for each change, and update `docs/julia-changes.md`. Check: Julia builds; the
-  Julia tests of the files that the series changes give the results of the plain master
-  commit; the unit tests and the gates of the compiler server pass; the fast test parts of
+- [ ] **1 (J, CS). Our Julia moves to `release-1.14` (D11).** Put the series on the tag
+  `v1.14.0-beta2`, one commit for each change, and update `docs/julia-changes.md`. Check:
+  Julia builds; the Julia tests of the files that the series changes give the results of the
+  plain tag; the unit tests and the gates of the compiler server pass; the fast test parts of
   projectured and of omnet pass on the new build.
+
+  **In work (2026-12-04).** The facts so far:
+
+  - The work is in three worktrees: `julia-linked-products-1.14` (branch
+    `linked-products-1.14` of our Julia), `CompilerServer.jl-julia-release-1-14` (branch
+    `julia-release-1-14`) and `projectured-julia-builds-with-the-compiler-server` (branch
+    `builds-with-the-compiler-server`, for this file).
+  - The base is the tag `v1.14.0-beta2` (`ae67d51790`, 2026-11-30). The branch `release-1.14`
+    left master on 2026-10-17 (`08e5253dc0`). Its tip of 2026-12-01 (`16f9eb4bc9`) is the tag
+    and one commit that changes only the CI. Julia 1.14 has no final release on 2026-12-04.
+  - The 33 commits of the series stay 33 commits: 29 files, 2,231 lines added and 85 removed.
+    30 of them applied with no conflict. Three had a conflict:
+    - The commits 12 (`--deterministic-object-ids`) and 26 (`--trace-image-objects`) add an
+      option after an option of master that 1.14 does not have (`coverage_exclude`). Commit
+      26 also puts the log of the objects into the 1.14 form of `record_object_change`.
+    - Commit 32 (the record of what code uses) leaves out its line in
+      `jl_apply_generic_cached`, a function that 1.14 does not have. The other places of the
+      record are the same as on master.
+  - The branch `pr-linked-products` (the series on the master of 2026-11-21) is pushed to
+    `levy/julia`. The series on 1.14 is a new local branch. The owner says how it lands.
+  - **The lowering of Julia is Julia code by default in 1.14 also** (JuliaLang/julia #63890,
+    2026-11-23; `JULIA_USE_FLISP_LOWERING=true` gives the lowering of before). It is the one
+    upstream change that CompilerServer.jl must follow on 1.14. It needs no change of Julia.
+    Three effects:
+    - The generator of a generated function is a `Base.SyntaxGeneratedFunctionStub`, and its
+      function takes the syntax context as its first argument. Before the change, an install
+      gave the old code after an edit of the body of a generator. Now one function
+      (`rc_generator_function`) gives the function of each kind of stub to the source hash of
+      a part, to the oracle, to the delete of a method and to the print of a trial.
+    - A variable of a macro expansion at the top level is no hidden global (`#1#count`). The
+      lowering puts its value, or its box, into the code of the method that reads it. So the
+      rule that a file of changes leaves out a hidden global has no case with the new
+      lowering. The rule stays for the lowering of before. Its test now makes the hidden
+      globals by their names, and checks the expansions with the facts that hold with each
+      lowering.
+    - The lowering is code of the image that each evaluation of a form runs. So the record of
+      what a form used holds the code of the lowering. The test of the record replaced
+      `basename`, which the lowering calls, so each form depended on the edit. The test now
+      changes `cbrt` and `factorial_lookup`, which the lowering does not call. **A fact for
+      the time of an edit (M4):** an edit that makes code of the lowering invalid touches
+      each form of the record, so the trial then spares no candidate.
+
+  **The first try, on the upstream master of the day (2026-12-04), a record.** D3 named
+  master before D11, so the step first moved the series to `d1e406a112`, 251 commits after
+  the base of before (`2aa7c9fd5b`, 2026-11-21). The result stays as two branches, for the
+  move to 1.15 and for a pull request: `linked-products-next` of our Julia (33 commits, 29
+  files, 2,232 lines added and 85 removed; eleven commits had a conflict and three more
+  needed a change by hand; it builds as `1.15.0-DEV.1165`), and `julia-master-of-the-day` of
+  CompilerServer.jl (commit `384e43c`; its unit tests pass there with each lowering, 329 of
+  329; its gates did not run after the last correction). Five upstream changes of the 251
+  commits broke CompilerServer.jl. The lowering above is one. The other four are not in
+  1.14, and each one comes with the move to 1.15:
+
+  - **The image function is split** (JuliaLang/julia #65269, `ecd377e007`). The selection and
+    the inference of the code of an image is `jl_collect_and_infer_code`, and
+    `jl_create_native` takes the list of that step and only makes native code. The hook of
+    change 4 and the provider of change 6 stay in `jl_create_native` and take the list as an
+    argument. Upstream removed the list `jl_ci_order`, so change 16 gives a code instance
+    with no function its place in the work list of the native step. CompilerServer.jl puts
+    its driver in place under the new names (`jl_set_collect_and_infer_func`,
+    `Compiler.collect_and_infer_code`). With the split, the serializer takes the code
+    instances of an image from the first step, so change 16 and the list of the method
+    caches of CompilerServer.jl can be simpler. Not tried.
+  - **The memory of the machine code of the JIT is a shared file by default**
+    (JuliaLang/julia #60915, 2026-11-24). A fork shares that file with its parent, so code
+    that the child compiles goes into the parent. A process that starts with
+    `JULIA_CGMEMMGR_MAP_TYPE=selfmem` has the form of before, and the fork of
+    CompilerServer.jl works. The branch sets the variable for each process that it starts.
+    **Open for 1.15:** a program that a person starts from an image needs the variable in
+    its environment.
+  - **A function compiles at its first call** (the deferred compile of upstream). The first
+    call of a fork compiled in the fork through the handle of the parent, and the fork ended
+    with a segmentation fault. On the branch the parent calls that function once before the
+    fork. A hint to compile (`precompile`) is not enough: a process in the output mode of an
+    image build only notes it.
+  - **A second definition of a C entry point is an error** (JuliaLang/julia #65017,
+    2026-12-01). The driver of CompilerServer.jl gave its selection to the pass of each
+    world, so the alias of a `@ccallable` entry was in the list two times, and the save of
+    the first image of each of the three gates failed. On the branch the driver keeps the
+    alias of the first pass, as the stock driver does.
+  - **A fact for the steps 3 and 5 on 1.15:** the upstream commit `c1eb34c13e`
+    (JuliaLang/julia #65296, 2026-12-01) gives the passes of the two worlds of an image one
+    cache of typed code, and the stock driver lists each code instance one time. The driver
+    of CompilerServer.jl has a cache for each pass. Not in 1.14.
 
 ### The memory
 
@@ -244,9 +342,10 @@ and the peak of a first build of the test project `medium` in a job of 8 cores.
   tests of the builder (`test_builder`); `bin/build_projectured` on our Julia gives a program
   that runs; an edit and a second build give a file of changes; the table of the options of
   P8 is in this plan.
-- [ ] **14 (J, CS). The start.** If #64840 is in upstream master, the base moves as in step 1.
-  If not, the series carries its commits. Then measure the start of the projectured program
-  against the merged branch (M5), and report.
+- [ ] **14 (J, CS). The start.** If #64840 is in `release-1.14`, the base moves along the
+  branch (P2). Then measure the start of the projectured program against the merged branch
+  (M5), and report. The answer of the owner to the question after D11 says what the step does
+  when #64840 is not in `release-1.14`.
 - [ ] **15 (CS, P). Code that compiles when the program runs, and run speed** (M6): the
   program of each system runs the same recorded workload. The measures are the count of
   functions that compile, the wall time, and the largest resident size.
@@ -288,7 +387,7 @@ and the peak of a first build of the test project `medium` in a job of 8 cores.
 - Each Julia run and each long run is a job of `workspace/bin/bounded-run`.
 - No job starts from the tree of our Julia while another session builds it.
 - A land on `main` and a push need the word of the owner each time, in each repository.
-- A new change of Julia needs the decision of the owner first. D9 decides the carry of
-  #64840; step 10 is not decided.
+- A new change of Julia needs the decision of the owner first. The carry of #64840 is the
+  open question after D11; step 10 is not decided.
 - Each step ends with a commit in its repository and a mark in this file, with the facts that
   the work found.
