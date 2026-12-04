@@ -1,7 +1,10 @@
 # A proof replaces what a sweep repeats
 
-Status: PROPOSED, an outline. The owner made the two decisions of §7.1. The proposed decisions
-and the steps wait for the owner.
+Status: PROPOSED, an outline, with one approved part. The owner made the decisions of §7.1. The
+design of the template engine as rules (§11) is APPROVED (2026-12-04, with P-R1 and P-R2); its
+steps (§11.6) start after the land of
+[a-test-session-answers-an-edit-fast.md](a-test-session-answers-an-edit-fast.md). The other
+proposed decisions and the other steps of §8 wait for the owner.
 
 ## 1. The purpose
 
@@ -361,7 +364,7 @@ Between them:
 
 ### 11.4 Where the maps of today are not mirrors
 
-- **P-R1, a range of a collection (proposed).** A node, a mixed node and a section take only the
+- **P-R1, a range of a collection (approved 2026-12-04: "Yes, approve P-R1 and P-R2").** A node, a mixed node and a section take only the
   start of a range step: `after.head.start + 1`. So the caret between two elements
   (`.coll{k:k}`) and a range of several elements (`.coll{s:e}`) both map to the one element
   after `s`, and the backward map gives that element. The round trip fails for both. The pairs
@@ -370,7 +373,7 @@ Between them:
   this already, for example `::FileSystemDirectory.elements{s:e}` in
   `source/platform/filesystem/FileSystemToSyntax.jl`. The sweeps show each caller that used the
   old answer.
-- **P-R2, the type steps (proposed).** The forward maps add type steps and the backward maps of
+- **P-R2, the type steps (approved 2026-12-04).** The forward maps add type steps and the backward maps of
   the nodes remove them (`_strip_checkpoints`). The pairs hold no type step (§11.2), and the law
   compares paths without types (§4.1).
 
