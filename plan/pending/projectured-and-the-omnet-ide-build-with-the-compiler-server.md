@@ -414,9 +414,40 @@ repository `julia`), **CS** = CompilerServer.jl,
 Each of the steps 3 to 6 keeps the gates of the compiler server green, and records the time
 and the peak of a first build of the test project `medium` in a job of 8 cores.
 
-- [ ] **2 (CS). The memory of a build is a measure of the package.** The memory marks
+The owner asked for the steps 2 to 6 together on 2026-12-04 ("Agreed" to that proposal):
+they go on the branch `julia-release-1-14` of the compiler server, one commit for each step,
+and one report with the measured memory and one request for a land come after step 6.
+
+- [x] **2 (CS). The memory of a build is a measure of the package.** The memory marks
   (resident, live, collector time, at each step of each process) become a log that is off by
   default. The script of section 4.3 goes to `bench/`, and its first record is the baseline.
+
+  Done on 2026-12-04, commit `4c32be2` of the compiler server. The log is `src/memory.jl`:
+  the option `memory_log` of `executable_build` names its file, and the command gives it to
+  each process of the build. The script is `bench/build_memory.jl`; its modes are `natural`,
+  `collected` (a full collection at each mark, so the log shows the data that a process
+  needs) and `hint=SIZE`. The unit tests pass (332 of 332).
+
+  **The baseline** is a first build of `medium` on our Julia `1.14.0-beta2.34`, in a job
+  with 8 cores and a limit of 16 GiB, with the code of step 2
+  (`bench/record/build-memory-medium.tsv`):
+
+  | Measure | Value |
+  |---|---|
+  | Wall time of the build | 305 s: the normal build 208 s (two passes), the loaded process 89 s, the link 5 s, the results 2 s |
+  | Processor time of the job | 581 s |
+  | Peak of the job (the sum of the proportional sizes) | 9,722 MiB, in the save step |
+  | Largest process (resident anonymous memory) | 4,955 MiB, the fork that writes the image |
+  | Collector time in the processes of the build | 61 s |
+
+  The build with a collection at each mark gives the data that the loaded process needs:
+  117 MiB after the load, 926 MiB when the driver is done (the typed code of all
+  functions), 1,068 MiB after the emission of its new parts. Its resident size is 4.2 to
+  4.4 GiB from the end of the driver on. So about 3 GiB of the 4.4 GiB are heap that the
+  collector keeps, as on master (section 4.3).
+
+  A fact for a small machine: a first build of the test project `small` in a job with 4
+  cores stopped at a limit of 8 GiB, in the save step.
 - [ ] **3 (CS). One inference run in a first build** (P4). The normal build leaves the first
   build. Check: the three gates; the first build of `medium` takes less time than the baseline.
 - [ ] **4 (CS). No fork for a build that ends after the save.** The loaded process of a first
