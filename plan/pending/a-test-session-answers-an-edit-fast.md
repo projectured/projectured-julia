@@ -410,7 +410,33 @@ in a repository: keep a copy of the file of before until the plan lands.
   - The error came from the change of the Julia: `bundle_licence_texts!` read `LICENSE.md` only
     beside `bin`, where an installed Julia has it. `merged` runs from the `usr` folder of its
     source tree and has it one folder higher. `find_julia_licence` reads both places
-    (`8db3bdc4d`); the suite of the builder then gave 686 pass, 0 fail, 0 error.
+    (`7b7bdd133` on `main`); the suite of the builder then gave 686 pass, 0 fail, 0 error.
+- **The land, 2026-12-04.** `main` moved from `cf1e76810` to `78fe68339` and was pushed. The
+  record of the calls after the land changed only the list of `ProjecturedPrecompileTest`.
+- **Step 2, the check after the land: the seed does not hold both.** One run of `julia-worktree
+  seed` on `78fe68339`: 58.5 minutes, a peak of 14.0 GB (projectured 1 955 s, projectured with
+  `environment/worktree` 261 s, omnet 1 295 s). The run before the land, on `3754dab5d`: 54
+  minutes, a peak of 14.0 GB (projectured 2 069 s, omnet 1 172 s).
+  - A new worktree of `main` with no change loads `ProjecturedJSONTest` in 3.8 s, a peak of
+    318 MB, with `precompile_calls = "none"`. That half holds.
+  - The main checkout through `julia-worktree run`, in a copy of the seed, loads it in 160 s, a
+    peak of 2.8 GB: it compiles `ProjecturedJSONTest` again. That half does not hold.
+  - The cause: Julia names a compiled file by a hash of the active project, the Julia, the
+    flags, the CPU target, and the preferences that **the package itself** reads
+    (`compilecache_path` in `base/loading.jl`). A package that reads no `precompile_calls`, such
+    as `ProjecturedKernelExample` (its `.reads` file is empty), gets one name for both values.
+    The second pass of the seed compiles it again against the `"none"` file of
+    `ProjecturedKernel` and writes it under that name, so the file of the first pass is gone.
+    Then the omnet pass finds it stale and compiles it and each package above it again, 39
+    projectured packages in place of 10 before the land. Each `"recorded"` file of the first
+    pass that the omnet environment does not hold, such as `ProjecturedJSONTest`, stays stale.
+  - So P3 is true only for a package that reads the preference. A worktree with no change is
+    fast, the main checkout outside `julia-worktree` uses its own depot, and an omnet worktree
+    uses the files of the omnet pass. What compiles again is the `"recorded"` form of a
+    projectured package that the omnet environment does not hold, in each worktree that loads
+    it with the default load path: a record of the calls, a measure of compile ahead, a run of
+    the main checkout through `julia-worktree`.
+  - Step 2 waits for a decision of the owner on the remedy.
 
 ## 8. Not in this plan
 
