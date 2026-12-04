@@ -197,7 +197,7 @@ them.
 | P2 | (proposed again on 2026-12-04, after D11) The base of our Julia is the tag `v1.14.0-beta2`. It moves along the branch `release-1.14`, to a later beta, a release candidate or the release, when a step needs a fix of upstream, and one time before the switch. The move to 1.15 is a later plan. Master is the base of a pull request only. | D11. A tag is a point that stock Julia also has as a binary, so a measure can compare our Julia with stock. |
 | P3 | The four memory changes go in this order: one inference run, no fork, typed code in groups, the heap limit. | Each one removes work or data that the next one must not pay for. The limit comes last, because its value follows the live data. |
 | P4 | A first build has one loaded process and no run of PackageCompiler for an image. The app folder comes from the bundle functions of PackageCompiler. When the first prepare made a part, the provider runs one more time, and inference does not. | A first build must write the bytes of a rebuild, and only the provider depends on which parts are new. |
-| P5 | A build process sets its own heap limit from its live data (`jl_gc_set_max_memory`, which stock Julia exports), and gives freed memory of the C allocator back after the LLVM work. A measure fixes the factor. | A fixed number is wrong for a small and for a large project. |
+| P5 | A build process sets its own heap limit from its live data (`jl_gc_set_max_memory`, which stock Julia exports), and gives freed memory of the C allocator back after the LLVM work. A measure fixes the factor. **Changed in step 6 (proposed by the assistant on 2026-12-04, after the measure): the build sets no heap limit.** After step 5 no factor lowers the peak of the job or the largest process, and each factor costs collector time. | A fixed number is wrong for a small and for a large project. |
 | P6 | The steps 9 and 10 run only when the measure of step 8 shows that a number of D7 does not hold. Step 10 is a change of Julia and needs the decision of the owner at that time. | D8. |
 | P7 | The builder gets a third way, chosen from the Julia that runs it, as today: a Julia with the hooks of the compiler server builds with the compiler server. So the two systems build side by side, and the switch is a change of the juliaup override. | The owner can go back with one command until step 19. |
 | P8 | Each option of the build command gets one of three states: it works as today, it works through the compiler server, or it stops with a message. No default build uses an option that stops. | The parser refuses an unknown option today. |
@@ -602,8 +602,59 @@ and one report with the measured memory and one request for a land come after st
   inlined. Julia reads such code in three places (a nested constant evaluation, the inline
   of a finalizer, a forced inline). This is the rule of stock Julia for a function of
   another package file. On the two test projects it changes the code of no function.
-- [ ] **6 (CS). A heap limit from the live data** (P5). Check: the peak of the job and the
+- [x] **6 (CS). A heap limit from the live data** (P5). Check: the peak of the job and the
   largest process on `medium`; the build time is not longer than the baseline of step 2.
+
+  Measured on 2026-12-04, commit `937fdf5` of the compiler server: the measure, in
+  `docs/architecture.md`, and the new record of the memory measure. **The build has no
+  heap limit: a change of P5, proposed by the assistant.** The measure fixes the factor, as
+  P5 says, and no factor gives a gain.
+
+  The limit as P5 says it was built and measured: the loaded process sets
+  `jl_gc_set_max_memory` to a factor times its live data (at least 768 MiB) at the start of
+  the prepare and after each group, and it calls `malloc_trim`. A first build of `medium`
+  with the code of step 5 (8 cores, 16 GiB):
+
+  | Limit | Largest size of the loaded process | Collector time of the build | Full collections of the loaded process | Wall time of the build |
+  |---|---|---|---|---|
+  | None (three runs) | 2,530, 2,786 and 2,857 MiB | 13 to 15 s | 11 to 12 | 144 s, 154 s; 186 s on a machine with more load |
+  | 4 times the live data | 2,616 MiB | 26 s | 46 | 164 s |
+  | 3 times | 2,406 MiB | 45 s | 66 | 217 s, on a machine with more load |
+  | 2 times | 2,161 MiB | 84 s | 124 | 244 s, on a machine with more load |
+
+  **The check.** The peak of the job is 3,559 to 3,766 MiB in each run, in the link step,
+  and the largest process is the linker (3,189 to 3,203 MiB) in each run. So the limit
+  changes neither measure of the check. Each build time is under the baseline of step 2
+  (305 s).
+
+  **The cause.** After step 5 the largest size of the loaded process comes from the work on
+  one group. The typed code of a group lives until its group is done. So the limit frees
+  memory only with a full collection inside a group, and each one marks all the live
+  data. The collector gives few freed pages back to the system: a full collection after
+  each group leaves the process at 2,443 MiB before the save. `malloc_trim` alone shows no
+  gain (2,786 MiB).
+
+  **What the numbers say for the next steps.** The linker is the largest process of a
+  first build now, so step 9 (less memory in the link) is the next lever for M1. The next
+  lever for the loaded process is the size of a group. The measure on projectured (step 7)
+  shows if the size of the loaded process follows the size of the program or the size of a
+  group; if it follows the program, the limit is the tool for it.
+
+  The code of the limit is not lost: the branch `heap-limit-from-live-data` of the compiler
+  server holds it as one commit on step 5 (`a4e6618`, factor 3; its unit tests pass, its
+  gates did not run). It lands only with the word of the owner.
+
+  **The steps 3 to 6 together, a first build of `medium`** (8 cores, 16 GiB, our Julia
+  `1.14.0-beta2.34`):
+
+  | Measure | Baseline (step 2) | Now (step 5) |
+  |---|---|---|
+  | Wall time of the build | 305 s | 144 s |
+  | Processor time of the job | 581 s | 397 s |
+  | Peak of the job | 9,722 MiB | 3,740 MiB |
+  | Largest process | 4,955 MiB, the fork that writes the image | 3,189 MiB, the linker |
+  | Largest Julia process | 4,955 MiB | 2,530 to 2,857 MiB |
+  | Collector time | 61 s | 13 s |
 - [ ] **7 (CS, P). The measure on projectured.** A first build with the compiler server and
   one with the merged branch: time, peak of the job, largest process, and the memory by kind.
   The package of the binary comes from `bin/build_projectured --no-compile`.
