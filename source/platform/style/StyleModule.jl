@@ -83,7 +83,7 @@ export Inset, Point2D, inset_default,
        AffineTransform, affine_identity, make_affine_translate, make_affine_scale,
        apply_affine_transform, compute_affine_inverse, is_affine_axis_aligned
 export ImageDocument, get_shown_picture, is_picture_file_path, find_held_picture,
-       set_cell_computation!, read_image_size, get_image_natural_size, ImageFileFormat, ImageFile
+       set_cell_computation!, read_image_size, read_gif_frame_box, get_image_natural_size, ImageFileFormat, ImageFile
 export StyleStroke, make_style_stroke
 export StyleText, make_style_text
 export FontRole, TextRole, ThemeText, ThemeFont

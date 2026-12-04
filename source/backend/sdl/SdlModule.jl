@@ -2,7 +2,7 @@
     SdlModule
 
 The SDL backend: a native window for each window document of a screen, drawn
-with the renderer of SDL and with SDL_ttf, the input of the keyboard and the
+with the renderer of SDL 3 and with SDL3_ttf, the input of the keyboard and the
 mouse, and an offscreen renderer that writes an image or the frames of a video.
 It extends the generic functions of `BackendModule`, so a caller reaches it
 through them. `run_sdl_window_workload` runs the gestures of the window on it,
@@ -10,8 +10,7 @@ with each input in the event queue of SDL.
 """
 module SdlModule
 
-using SimpleDirectMediaLayer
-using SimpleDirectMediaLayer.LibSDL2
+using ProjecturedSDL3Library.Sdl3LibraryModule
 # The locale data of Xlib, which SDL needs to give a window its title.
 using Xorg_libX11_jll: Xorg_libX11_jll
 

@@ -7,17 +7,14 @@ version = "0.1.0"
 ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
 ProjecturedPlatform = "b21cb890-5227-4e91-ae0e-8ab4d844f9f7"
 ProjecturedPrecompile = "8baac0ef-e501-42fc-bcd5-0b2a8f58a069"
-SDL2_jll = "ab825dc5-c88e-5901-9575-1e5e20358fcf"
-SimpleDirectMediaLayer = "98e33af6-2ee5-5afd-9e75-cbc738b767c4"
+ProjecturedSDL3Library = "819a1ab9-1c24-4c42-b0e4-048c476fe2b5"
 Xorg_libX11_jll = "4f6342f7-b3d2-589e-9d20-edeb45f2b2bc"
 
 [sources]
 ProjecturedKernel = {path = "../ProjecturedKernel"}
 ProjecturedPlatform = {path = "../ProjecturedPlatform"}
 ProjecturedPrecompile = {path = "../ProjecturedPrecompile"}
-
-[compat]
-SDL2_jll = "2.32.10"
+ProjecturedSDL3Library = {path = "../ProjecturedSDL3Library"}
 
 # AutoIntegration loads this package when Projectured and SimpleDirectMediaLayer are loaded,
 # unless the environment of the user sets it to "manual".

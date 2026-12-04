@@ -10,18 +10,18 @@ using ProjecturedKernel.EventModule: KeyDown, KeyPress, KeyUp, MouseButtons, Mou
 
 # The SDL bindings, reached through the backend package: this test package
 # depends on `ProjecturedSDL`, not on SDL itself.
-const _SDL = ProjecturedSDL.SdlModule.SimpleDirectMediaLayer.LibSDL2
+const _SDL = ProjecturedSDL.SdlModule.Sdl3LibraryModule
 
-const _SDL_KEYDOWN         = 0x00000300
-const _SDL_KEYUP           = 0x00000301
-const _SDL_MOUSEMOTION     = 0x00000400
-const _SDL_MOUSEBUTTONDOWN = 0x00000401
-const _SDL_MOUSEBUTTONUP   = 0x00000402
-const _SDL_MOUSEWHEEL      = 0x00000403
+const _SDL_KEYDOWN         = _SDL.SDL_EVENT_KEY_DOWN
+const _SDL_KEYUP           = _SDL.SDL_EVENT_KEY_UP
+const _SDL_MOUSEMOTION     = _SDL.SDL_EVENT_MOUSE_MOTION
+const _SDL_MOUSEBUTTONDOWN = _SDL.SDL_EVENT_MOUSE_BUTTON_DOWN
+const _SDL_MOUSEBUTTONUP   = _SDL.SDL_EVENT_MOUSE_BUTTON_UP
+const _SDL_MOUSEWHEEL      = _SDL.SDL_EVENT_MOUSE_WHEEL
 const _SDL_BUTTON_LEFT     = 0x01
 const _SDL_BUTTON_X1       = 0x04         # the back side button
 const _SDL_BUTTON_LMASK    = 0x00000001   # the left button in the `state` of a motion
-const _SDLK_LCTRL          = Int32(1073742048)
+const _SDLK_LCTRL          = _SDL.SDLK_LCTRL
 const _KMOD_LCTRL          = 0x0040
 
 # Write one event of type `T` into an `SDL_Event` blob and push it on the queue.
@@ -29,66 +29,58 @@ function _push_sdl_event!(payload::T) where {T}
     event = Ref{_SDL.SDL_Event}()
     GC.@preserve event begin
         base = Base.unsafe_convert(Ptr{_SDL.SDL_Event}, event)
+        Libc.memset(base, 0, sizeof(_SDL.SDL_Event))
         unsafe_store!(convert(Ptr{T}, base), payload)
         _SDL.SDL_PushEvent(event)
     end
 end
 
 _push_motion!(x, y; buttons::UInt32 = UInt32(0)) =
-    _push_sdl_event!(_SDL.SDL_MouseMotionEvent(_SDL_MOUSEMOTION, UInt32(0), UInt32(0),
-                                               UInt32(0), buttons,
-                                               Int32(x), Int32(y), Int32(0), Int32(0)))
+    _push_sdl_event!(_SDL.SDL_MouseMotionEvent(_SDL_MOUSEMOTION, UInt32(0), UInt64(0), UInt32(0),
+                                               UInt32(0), buttons, Float32(x), Float32(y),
+                                               0.0f0, 0.0f0))
 
 _push_button_down!(x, y; button::UInt8 = _SDL_BUTTON_LEFT) =
-    _push_sdl_event!(_SDL.SDL_MouseButtonEvent(_SDL_MOUSEBUTTONDOWN, UInt32(0), UInt32(0),
-                                               UInt32(0), button, UInt8(1),
-                                               UInt8(1), UInt8(0), Int32(x), Int32(y)))
+    _push_sdl_event!(_SDL.SDL_MouseButtonEvent(_SDL_MOUSEBUTTONDOWN, UInt32(0), UInt64(0), UInt32(0),
+                                               UInt32(0), button, true, UInt8(1), UInt8(0),
+                                               Float32(x), Float32(y)))
 
 _push_button_up!(x, y; button::UInt8 = _SDL_BUTTON_LEFT) =
-    _push_sdl_event!(_SDL.SDL_MouseButtonEvent(_SDL_MOUSEBUTTONUP, UInt32(0), UInt32(0),
-                                               UInt32(0), button, UInt8(0),
-                                               UInt8(1), UInt8(0), Int32(x), Int32(y)))
+    _push_sdl_event!(_SDL.SDL_MouseButtonEvent(_SDL_MOUSEBUTTONUP, UInt32(0), UInt64(0), UInt32(0),
+                                               UInt32(0), button, false, UInt8(1), UInt8(0),
+                                               Float32(x), Float32(y)))
 
 _push_window_event!(kind) =
-    _push_sdl_event!(_SDL.SDL_WindowEvent(UInt32(_SDL.SDL_WINDOWEVENT), UInt32(0), UInt32(0),
-                                          UInt8(kind), UInt8(0), UInt8(0), UInt8(0),
-                                          Int32(0), Int32(0)))
+    _push_sdl_event!(_SDL.SDL_WindowEvent(kind, UInt32(0), UInt64(0), UInt32(0), Int32(0), Int32(0)))
 
-# A wheel turn of `dy` steps, as SDL reports it: a positive `dy` is a turn away from
-# the user. `precise` is the turn with its fraction, which a touchpad gives, and 0
-# leaves it out. The fields of the event differ between the versions of the SDL
-# bindings, so each field that the turn does not name is 0.
+# A wheel turn of `dy` notches, as SDL reports it: a positive `dy` is a turn away
+# from the user. `precise` is the turn with its fraction, which a touchpad gives;
+# a wheel with no fraction turns by its whole notches.
 function _push_wheel!(dy; precise = 0)
     T = _SDL.SDL_MouseWheelEvent
-    values = Dict(:type => _SDL_MOUSEWHEEL, :y => dy, :preciseY => precise)
+    values = Dict(:type => _SDL_MOUSEWHEEL, :y => precise == 0 ? dy : precise, :integer_y => dy)
     fields = (fieldtype(T, name)(get(values, name, 0)) for name in fieldnames(T))
     _push_sdl_event!(T(fields...))
 end
 
 # A key event of the left Ctrl key, with the modifier mask `mod` that SDL gives it.
 _push_ctrl_key!(type, mod) =
-    _push_sdl_event!(_SDL.SDL_KeyboardEvent(type, UInt32(0), UInt32(0),
-                                            type == _SDL_KEYDOWN ? UInt8(1) : UInt8(0),
-                                            UInt8(0), UInt8(0), UInt8(0),
-                                            _SDL.SDL_Keysym(_SDL.SDL_SCANCODE_LCTRL,
-                                                            _SDLK_LCTRL, UInt16(mod),
-                                                            UInt32(0))))
+    _push_sdl_event!(_SDL.SDL_KeyboardEvent(type, UInt32(0), UInt64(0), UInt32(0), UInt32(0),
+                                            _SDL.SDL_SCANCODE_LCTRL, _SDLK_LCTRL, UInt16(mod),
+                                            UInt16(0), type == _SDL_KEYDOWN, false))
 
 # A key event of the Return key, with the modifier mask `mod`; `repeat` marks a
 # key-down that the operating system repeats while the key is held.
 _push_return_key!(type, mod; repeat::Bool = false) =
-    _push_sdl_event!(_SDL.SDL_KeyboardEvent(type, UInt32(0), UInt32(0),
-                                            type == _SDL_KEYDOWN ? UInt8(1) : UInt8(0),
-                                            UInt8(repeat), UInt8(0), UInt8(0),
-                                            _SDL.SDL_Keysym(_SDL.SDL_SCANCODE_RETURN,
-                                                            Int32(13), UInt16(mod),
-                                                            UInt32(0))))
+    _push_sdl_event!(_SDL.SDL_KeyboardEvent(type, UInt32(0), UInt64(0), UInt32(0), UInt32(0),
+                                            _SDL.SDL_SCANCODE_RETURN, _SDL.SDLK_RETURN, UInt16(mod),
+                                            UInt16(0), type == _SDL_KEYDOWN, repeat))
 
 # Start from an empty queue and an expired rate limit, so each case sees only
 # what it pushed.
 function _reset_input!(backend)
     _SDL.SDL_PumpEvents()
-    _SDL.SDL_FlushEvents(UInt32(0), typemax(UInt32))
+    _SDL.SDL_FlushEvents(_SDL.SDL_EVENT_FIRST, _SDL.SDL_EVENT_LAST)
     backend.last_hover_motion = 0.0
 end
 
@@ -330,19 +322,19 @@ function test_input_coalescing()
 
     @testset "a window that loses the focus says so, and one that gains it says nothing" begin
         _reset_input!(backend)
-        _push_window_event!(_SDL.SDL_WINDOWEVENT_FOCUS_LOST)
+        _push_window_event!(_SDL.SDL_EVENT_WINDOW_FOCUS_LOST)
         input = take_from_devices!(backend, Device[])
         @test input isa WindowInput
         @test input.event isa WindowDefocus
         _reset_input!(backend)
-        _push_window_event!(_SDL.SDL_WINDOWEVENT_FOCUS_GAINED)
+        _push_window_event!(_SDL.SDL_EVENT_WINDOW_FOCUS_GAINED)
         @test take_from_devices!(backend, Device[]) === nothing
         _reset_input!(backend)
     end
 
     @testset "the pointer that leaves a window is a window event" begin
         _reset_input!(backend)
-        _push_window_event!(_SDL.SDL_WINDOWEVENT_LEAVE)
+        _push_window_event!(_SDL.SDL_EVENT_WINDOW_MOUSE_LEAVE)
         input = take_from_devices!(backend, Device[])
         @test input isa WindowInput
         @test input.event isa WindowLeave

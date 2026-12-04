@@ -13,11 +13,25 @@ using ProjecturedPlatform.StyleModule: StyleColor, StyleFont, color_transparent,
 # past the box of its text, where elements with alpha overlap, where two
 # rectangles overlap, in a list of nodes, and inside a viewport with a scale. A
 # viewport with a scale clips at the device pixels of its box.
+
+# The pixels of the target of `renderer`, `width` by `height`, as 32-bit ARGB, one
+# column of the matrix for each column of the target.
+function _read_render_pixels(renderer, width::Int, height::Int)
+    SDL = ProjecturedSDL.SdlModule
+    read = SDL.SDL_RenderReadPixels(renderer, C_NULL)
+    surface = SDL.SDL_ConvertSurface(read, SDL.SDL_PIXELFORMAT_ARGB8888)
+    SDL.SDL_DestroySurface(read)
+    info = unsafe_load(surface)
+    pixels = [unsafe_load(Ptr{UInt32}(info.pixels + (y - 1) * info.pitch), x) for x in 1:width, y in 1:height]
+    SDL.SDL_DestroySurface(surface)
+    pixels
+end
+
 function test_partial_paint()
 @testset "a partial paint" begin
 
 SDL = ProjecturedSDL.SdlModule
-@assert SDL.TTF_Init() == 0   # a text measures with the fonts of SDL_ttf
+@assert SDL.TTF_Init()   # a text measures with the fonts of SDL_ttf
 width, height = 400, 300
 background = (0xff, 0xff, 0xff, 0xff)
 black = StyleColor(0.0, 0.0, 0.0, 1.0)
@@ -27,6 +41,7 @@ large = StyleFont("DejaVu Sans", 48)
 
 # The bytes of the surface of `off`.
 function read_pixels(off)
+    ProjecturedSDL.SdlModule.SDL_FlushRenderer(off.renderer)
     surface = unsafe_load(off.surface)
     copy(unsafe_wrap(Array, Ptr{UInt8}(surface.pixels), Int(surface.pitch) * Int(surface.h)))
 end
@@ -441,7 +456,7 @@ end
         try
             state = SDL.make_offscreen_paint_state(off)
             SDL._render_canvas_offscreen!(off, squares, width, height, background)
-            SDL.SDL_RenderFlush(off.renderer)
+            SDL.SDL_FlushRenderer(off.renderer)
             surface = unsafe_load(off.surface)
             read_surface() = copy(unsafe_wrap(Array, Ptr{UInt32}(surface.pixels),
                                               (Int(surface.pitch) ÷ 4, Int(surface.h))))
@@ -464,13 +479,10 @@ end
         factor = resource.ratio * resource.ss
         function read_target()
             SDL.SDL_SetRenderTarget(renderer, resource.target)
-            pixels = Matrix{UInt32}(undef, resource.target_w, resource.target_h)
-            SDL.SDL_RenderReadPixels(renderer, C_NULL, SDL.SDL_PIXELFORMAT_ARGB8888, pixels,
-                                     resource.target_w * 4)
-            pixels
+            _read_render_pixels(renderer, resource.target_w, resource.target_h)
         end
         SDL.SDL_SetRenderTarget(renderer, resource.target)
-        SDL.SDL_RenderSetScale(renderer, Float32(factor), Float32(factor))
+        SDL._set_render_scale!(renderer, Float32(factor), Float32(factor))
         SDL._paint_dirty_rects!(renderer, squares, [(0, 0, width, height)], background, width, height,
                                 resource.ratio)
         before = read_target()
@@ -485,7 +497,7 @@ end
 
 # The records of a dirty walk, with no window.
 make_resources() = SDL.SdlWindowResources(
-    C_NULL, C_NULL, :test, UInt32(0), "t", width, height, 0, 0, :default,
+    C_NULL, C_NULL, C_NULL, :test, UInt32(0), "t", width, height, 0, 0, :default,
     (0x00, 0x00, 0x00, 0xff), 1, 1.0, 1.0, C_NULL, 0, 0, false,
     Dict{UInt,NTuple{4,Int}}(), SDL._PaintedGeometry(), Vector{NTuple{4,Int}}[], C_NULL)
 
@@ -667,9 +679,7 @@ end
     # renderer, which a machine with no graphics card draws a window with.
     function read_target(resource)
         SDL.SDL_SetRenderTarget(resource.renderer, resource.target)
-        pixels = Matrix{UInt32}(undef, resource.target_w, resource.target_h)
-        SDL.SDL_RenderReadPixels(resource.renderer, C_NULL, SDL.SDL_PIXELFORMAT_ARGB8888, pixels,
-                                 resource.target_w * 4)
+        pixels = _read_render_pixels(resource.renderer, resource.target_w, resource.target_h)
         SDL.SDL_SetRenderTarget(resource.renderer, C_NULL)
         pixels
     end
@@ -729,6 +739,7 @@ end
         try
             SDL._render_canvas_offscreen!(off, GraphicsCanvas(Any[viewport]; w = width, h = height),
                                           width, height, background)
+            SDL.SDL_FlushRenderer(off.renderer)
             surface = unsafe_load(off.surface)
             pixels = unsafe_wrap(Array, Ptr{UInt32}(surface.pixels),
                                  (Int(surface.pitch) ÷ 4, Int(surface.h)))

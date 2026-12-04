@@ -43,10 +43,10 @@ mutable struct _HeldFrames
     textures::Dict{Symbol,_HeldBarTextures}
     window_ids::Set{UInt32}
     wake_event_type::UInt32
-    started_ticks::UInt32
-    bar_ticks::UInt32                         # 0 before the bar shows
+    started_ticks::UInt64                     # nanoseconds since SDL started, as SDL stamps events
+    bar_ticks::UInt64                         # 0 before the bar shows
     pressed_before::Set{UInt8}                # the buttons down at the start of the hold
-    kept_releases::Set{Tuple{UInt8,UInt32}}   # their releases, by button and time
+    kept_releases::Set{Tuple{UInt8,UInt64}}   # their releases, by button and time
     is_stop_asked::Bool
     is_quit_confirmed::Bool
     is_escape_eaten::Bool
@@ -63,22 +63,16 @@ end
 # The held frames of each backend that holds them now.
 const _HELD_FRAMES = IdDict{SdlBackend,_HeldFrames}()
 
-# The kinds of SDL events that the filter reads, and the offsets of their fields.
-const _SDL_QUIT_EVENT = 0x100
-const _SDL_WINDOW_EVENT = 0x200
-const _SDL_KEY_DOWN_EVENT = 0x300
-const _SDL_KEY_UP_EVENT = 0x301
-const _SDL_MOUSE_MOTION_EVENT = 0x400
-const _SDL_MOUSE_BUTTON_DOWN_EVENT = 0x401
-const _SDL_MOUSE_BUTTON_UP_EVENT = 0x402
-const _SDL_MOUSE_WHEEL_EVENT = 0x403
-const _SDL_WINDOW_CLOSE = 0x0e
-const _SDL_WINDOW_SHOWN_AGAIN = (0x03, 0x05, 0x06)   # exposed, resized, size changed
-const _SDL_ESCAPE_KEY = Int32(27)
+# The window events after which the window system shows a window again or gives
+# it another size, so the window presents its picture again.
+const _SDL_WINDOW_SHOWN_AGAIN = (SDL_EVENT_WINDOW_EXPOSED, SDL_EVENT_WINDOW_RESIZED,
+                                 SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
 
-_get_event_kind(event::Ptr{UInt8}) = unsafe_load(Ptr{UInt32}(event))
-_get_event_ticks(event::Ptr{UInt8}) = unsafe_load(Ptr{UInt32}(event + 4))
-_get_event_window(event::Ptr{UInt8}) = unsafe_load(Ptr{UInt32}(event + 8))
+# The kind, the time and the window of an event. Each event of a window, of the
+# keyboard and of the mouse holds the id of its window where a window event does.
+_get_event_kind(event::Ptr{SDL_Event}) = unsafe_load(event.type)
+_get_event_ticks(event::Ptr{SDL_Event}) = unsafe_load(event.common).timestamp
+_get_event_window(event::Ptr{SDL_Event}) = unsafe_load(event.window).windowID
 
 # Take each event out of the queue of SDL, and give back the ones that the hold
 # keeps, in their order. A kept event goes through again in the next held frame,
@@ -88,63 +82,58 @@ function _filter_held_events!(held::_HeldFrames)
     kept = SDL_Event[]
     while true
         count = Int(SDL_PeepEvents(events, Cint(length(events)), SDL_GETEVENT,
-                                   SDL_FIRSTEVENT, SDL_LASTEVENT))
+                                   SDL_EVENT_FIRST, SDL_EVENT_LAST))
         count <= 0 && break
         GC.@preserve events begin
             for index in 1:count
-                _is_held_event_kept!(held, Ptr{UInt8}(pointer(events, index))) &&
+                _is_held_event_kept!(held, pointer(events, index)) &&
                     push!(kept, events[index])
             end
         end
         count < length(events) && break
     end
     isempty(kept) || SDL_PeepEvents(kept, Cint(length(kept)), SDL_ADDEVENT,
-                                    SDL_FIRSTEVENT, SDL_LASTEVENT)
+                                    SDL_EVENT_FIRST, SDL_EVENT_LAST)
     nothing
 end
 
-const _SDL_POLL_SENTINEL_EVENT = 0x7f00
-
-function _is_held_event_kept!(held::_HeldFrames, event::Ptr{UInt8})
+function _is_held_event_kept!(held::_HeldFrames, event::Ptr{SDL_Event})
     kind = _get_event_kind(event)
-    (kind == held.wake_event_type || kind == _SDL_POLL_SENTINEL_EVENT) && return false
-    if kind == _SDL_QUIT_EVENT
+    (kind == held.wake_event_type || kind == SDL_EVENT_POLL_SENTINEL) && return false
+    if kind == SDL_EVENT_QUIT
         held.closes += 1
         return false
     end
     _get_event_window(event) in held.window_ids || return true
     ticks = _get_event_ticks(event)
-    _SDL_MOUSE_MOTION_EVENT <= kind <= _SDL_MOUSE_WHEEL_EVENT &&
+    kind in (SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP,
+             SDL_EVENT_MOUSE_WHEEL) &&
         return _is_held_pointer_kept!(held, kind, ticks, event)
-    (kind == _SDL_KEY_DOWN_EVENT || kind == _SDL_KEY_UP_EVENT) &&
+    (kind == SDL_EVENT_KEY_DOWN || kind == SDL_EVENT_KEY_UP) &&
         return _is_held_key_kept!(held, kind, ticks, event)
-    if kind == _SDL_WINDOW_EVENT
-        change = unsafe_load(Ptr{UInt8}(event + 12))
-        if change == _SDL_WINDOW_CLOSE
-            held.closes += 1
-            return false
-        end
-        change in _SDL_WINDOW_SHOWN_AGAIN && (held.needs_present = true)
+    if kind == SDL_EVENT_WINDOW_CLOSE_REQUESTED
+        held.closes += 1
+        return false
     end
+    kind in _SDL_WINDOW_SHOWN_AGAIN && (held.needs_present = true)
     true
 end
 
-function _is_held_pointer_kept!(held::_HeldFrames, kind::UInt32, ticks::UInt32, event::Ptr{UInt8})
+function _is_held_pointer_kept!(held::_HeldFrames, kind::UInt32, ticks::UInt64, event::Ptr{SDL_Event})
     ticks < held.started_ticks && return true
-    button = unsafe_load(Ptr{UInt8}(event + 16))
-    if kind == _SDL_MOUSE_BUTTON_UP_EVENT
-        (button, ticks) in held.kept_releases && return true
-        if button in held.pressed_before
-            delete!(held.pressed_before, button)
-            push!(held.kept_releases, (button, ticks))
+    (kind == SDL_EVENT_MOUSE_BUTTON_UP || kind == SDL_EVENT_MOUSE_BUTTON_DOWN) || return false
+    press = unsafe_load(event.button)
+    if kind == SDL_EVENT_MOUSE_BUTTON_UP
+        (press.button, ticks) in held.kept_releases && return true
+        if press.button in held.pressed_before
+            delete!(held.pressed_before, press.button)
+            push!(held.kept_releases, (press.button, ticks))
             return true
         end
-    elseif kind == _SDL_MOUSE_BUTTON_DOWN_EVENT
-        x = Int(unsafe_load(Ptr{Int32}(event + 20)))
-        y = Int(unsafe_load(Ptr{Int32}(event + 24)))
-        stop, quit = get(held.controls, _get_event_window(event), (nothing, nothing))
-        _is_inside(stop, x, y) && (held.is_stop_asked = true)
-        _is_inside(quit, x, y) && (held.is_quit_confirmed = true)
+    else
+        stop, quit = get(held.controls, press.windowID, (nothing, nothing))
+        _is_inside(stop, press.x, press.y) && (held.is_stop_asked = true)
+        _is_inside(quit, press.x, press.y) && (held.is_quit_confirmed = true)
     end
     false
 end
@@ -152,13 +141,13 @@ end
 _is_inside(::Nothing, x, y) = false
 _is_inside(box, x, y) = box[1] <= x < box[3] && box[2] <= y < box[4]
 
-function _is_held_key_kept!(held::_HeldFrames, kind::UInt32, ticks::UInt32, event::Ptr{UInt8})
-    unsafe_load(Ptr{Int32}(event + 20)) == _SDL_ESCAPE_KEY || return true
-    if kind == _SDL_KEY_DOWN_EVENT && held.bar_ticks != 0 && ticks >= held.bar_ticks
+function _is_held_key_kept!(held::_HeldFrames, kind::UInt32, ticks::UInt64, event::Ptr{SDL_Event})
+    unsafe_load(event.key).key == SDLK_ESCAPE || return true
+    if kind == SDL_EVENT_KEY_DOWN && held.bar_ticks != 0 && ticks >= held.bar_ticks
         held.is_stop_asked = true
         held.is_escape_eaten = true
         return false
-    elseif kind == _SDL_KEY_UP_EVENT && held.is_escape_eaten
+    elseif kind == SDL_EVENT_KEY_UP && held.is_escape_eaten
         held.is_escape_eaten = false
         return false
     end
@@ -170,9 +159,9 @@ end
 function BackendModule.prepare_held_frames!(backend::SdlBackend, devices, parts)
     pressed = SDL_GetMouseState(C_NULL, C_NULL)
     held = _HeldFrames(Dict{Symbol,_HeldBarTextures}(), Set{UInt32}(), backend.wake_event_type,
-                       SDL_GetTicks(), UInt32(0),
+                       SDL_GetTicksNS(), UInt64(0),
                        Set{UInt8}(UInt8(button) for button in 1:8 if pressed & (UInt32(1) << (button - 1)) != 0),
-                       Set{Tuple{UInt8,UInt32}}(), false, false, false, 0, true,
+                       Set{Tuple{UInt8,UInt64}}(), false, false, false, 0, true,
                        Dict{UInt32,Tuple{Any,Any}}(), (-1, 0, false, false), Set{Symbol}(),
                        Vector{SDL_Event}(undef, 64))
     for (id, res) in backend.windows
@@ -192,7 +181,7 @@ function BackendModule.run_held_frame!(backend::SdlBackend, devices, state::Held
     _count_queued_events() == 0 ? _wait_for_queued_event(10) : sleep(0.01)
     SDL_PumpEvents()
     if held.bar_ticks == 0 && state.seconds >= 0.5
-        held.bar_ticks = SDL_GetTicks()
+        held.bar_ticks = SDL_GetTicksNS()
         held.needs_present = true
     end
     state.seconds >= 0.1 && _set_pointer_shape!(backend, :hourglass)
@@ -220,7 +209,7 @@ function BackendModule.end_held_frames!(backend::SdlBackend, devices)
     held = pop!(_HELD_FRAMES, backend, nothing)
     held === nothing && return nothing
     for (id, res) in backend.windows
-        id in held.vsync_off && res.renderer != C_NULL && SDL_RenderSetVSync(res.renderer, 1)
+        id in held.vsync_off && res.renderer != C_NULL && SDL_SetRenderVSync(res.renderer, Cint(1))
         _present_retained_picture!(res)
     end
     for textures in values(held.textures)
@@ -234,7 +223,7 @@ end
 
 # How many events wait in the queue of SDL.
 _count_queued_events() =
-    Int(SDL_PeepEvents(Ptr{SDL_Event}(C_NULL), 0, SDL_PEEKEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT))
+    Int(SDL_PeepEvents(Ptr{SDL_Event}(C_NULL), 0, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST))
 
 # ── The picture ─────────────────────────────────────────────────────────────
 
@@ -244,12 +233,12 @@ function _present_held_window!(held::_HeldFrames, res::SdlWindowResources, state
     (res.renderer == C_NULL || res.target == C_NULL) && return nothing
     renderer = res.renderer
     SDL_SetRenderTarget(renderer, C_NULL)
-    SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
+    _set_render_scale!(renderer, 1.0f0, 1.0f0)
     SDL_SetRenderDrawColor(renderer, res.bg...)
     SDL_RenderClear(renderer)
     width = Cint(round(Int, res.target_w / res.ss))
     height = Cint(round(Int, res.target_h / res.ss))
-    SDL_RenderCopy(renderer, res.target, C_NULL, Ref(SDL_Rect(0, 0, width, height)))
+    _draw_render_texture!(renderer, res.target, C_NULL, Ref(SDL_Rect(0, 0, width, height)))
     textures = get(held.textures, res.id, nothing)
     held.bar_ticks == 0 || textures === nothing || _draw_held_bar!(held, res, textures, state)
     started = time()
@@ -257,7 +246,7 @@ function _present_held_window!(held::_HeldFrames, res::SdlWindowResources, state
     # A present that waits for the vertical sync makes each held frame slow, so the
     # hold turns the sync of that window off until it ends.
     if time() - started > 0.05 && !(res.id in held.vsync_off)
-        SDL_RenderSetVSync(renderer, 0)
+        SDL_SetRenderVSync(renderer, Cint(0))
         push!(held.vsync_off, res.id)
     end
     nothing
@@ -269,7 +258,7 @@ function _draw_held_bar!(held::_HeldFrames, res::SdlWindowResources, textures::_
                          state::HeldFrameState)
     renderer = res.renderer
     output_width, output_height = Ref{Cint}(0), Ref{Cint}(0)
-    SDL_GetRendererOutputSize(renderer, output_width, output_height)
+    SDL_GetRenderOutputSize(renderer, output_width, output_height)
     window_width, window_height = Ref{Cint}(0), Ref{Cint}(0)
     SDL_GetWindowSize(res.win, window_width, window_height)
     to_window = output_width[] > 0 ? window_width[] / output_width[] : 1.0
@@ -279,7 +268,7 @@ function _draw_held_bar!(held::_HeldFrames, res::SdlWindowResources, textures::_
     # @style: the busy bar draws while the code unit owns the documents and the theme
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
     SDL_SetRenderDrawColor(renderer, 0x1e, 0x3c, 0x78, 0xf0)
-    SDL_RenderFillRect(renderer, Ref(SDL_Rect(0, top, output_width[], output_height[] - top)))
+    _fill_render_rect!(renderer, Ref(SDL_Rect(0, top, output_width[], output_height[] - top)))
     words = state.is_quit_asked ? textures.question :
             state.is_stop_pending ? textures.notice :
             textures.parts[clamp(state.current, 1, length(textures.parts))]
@@ -309,7 +298,7 @@ function _draw_held_control!(renderer, texture::_HeldTexture, right, top, paddin
     height = texture.height + padding
     left = right - width
     SDL_SetRenderDrawColor(renderer, color...)
-    SDL_RenderFillRect(renderer, Ref(SDL_Rect(left, top, width, height)))
+    _fill_render_rect!(renderer, Ref(SDL_Rect(left, top, width, height)))
     _copy_held_texture!(renderer, texture, left + padding, top + padding ÷ 2)
     (Int(left), Int(top), Int(left + width), Int(top + height))
 end
@@ -317,7 +306,7 @@ end
 # Copy `texture` with its top left at `(x, y)`, and answer the right edge.
 function _copy_held_texture!(renderer, texture::_HeldTexture, x, y)
     texture.texture == C_NULL && return x
-    SDL_RenderCopy(renderer, texture.texture, C_NULL, Ref(SDL_Rect(x, y, texture.width, texture.height)))
+    _draw_render_texture!(renderer, texture.texture, C_NULL, Ref(SDL_Rect(x, y, texture.width, texture.height)))
     x + texture.width
 end
 
@@ -327,8 +316,8 @@ end
 function _present_retained_picture!(res::SdlWindowResources)
     (res.renderer == C_NULL || res.target == C_NULL) && return nothing
     SDL_SetRenderTarget(res.renderer, C_NULL)
-    SDL_RenderSetScale(res.renderer, 1.0f0, 1.0f0)
-    SDL_RenderCopy(res.renderer, res.target, C_NULL, C_NULL)
+    _set_render_scale!(res.renderer, 1.0f0, 1.0f0)
+    _draw_render_texture!(res.renderer, res.target, C_NULL, C_NULL)
     SDL_RenderPresent(res.renderer)
     res.damage_history = [[(0, 0, res.width, res.height)] for _ in 1:_DAMAGE_HISTORY_CAP]
     nothing
@@ -360,7 +349,7 @@ function _make_held_texture(res::SdlWindowResources, text::AbstractString)
     surface = first(rendered)
     texture = SDL_CreateTextureFromSurface(res.renderer, surface)
     info = unsafe_load(surface)
-    SDL_FreeSurface(surface)
+    SDL_DestroySurface(surface)
     _HeldTexture(texture, info.w, info.h)
 end
 

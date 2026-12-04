@@ -75,6 +75,13 @@ function _read_bmp_size(io::IO)
 end
 
 function _read_gif_size(io::IO)
+    box = _read_gif_frame_box(io)
+    box === nothing ? nothing : _make_image_head_size(box[3], box[4])
+end
+
+# The place and the size of the first frame of a GIF on its logical screen,
+# `(x, y, width, height)`, from its first image descriptor, or `nothing`.
+function _read_gif_frame_box(io::IO)
     screen = read(io, 13)
     length(screen) == 13 || return nothing
     flags = screen[11]
@@ -84,7 +91,8 @@ function _read_gif_size(io::IO)
         if introducer == 0x2c
             descriptor = read(io, 8)
             length(descriptor) == 8 || return nothing
-            return _make_image_head_size(_u16_little(descriptor, 4), _u16_little(descriptor, 6))
+            return (Int(_u16_little(descriptor, 0)), Int(_u16_little(descriptor, 2)),
+                    Int(_u16_little(descriptor, 4)), Int(_u16_little(descriptor, 6)))
         elseif introducer == 0x21
             _read_next_byte(io) === nothing && return nothing
             while true
@@ -98,6 +106,23 @@ function _read_gif_size(io::IO)
         end
     end
     nothing
+end
+
+"""
+    read_gif_frame_box(path) -> Union{NTuple{4,Int}, Nothing}
+
+Read the place and the size of the first frame of the GIF file `path` on its logical
+screen, `(x, y, width, height)`, from its first image descriptor, with no decode. The
+answer is `nothing` for a file that is no GIF, and where `read_image_size` answers
+`nothing` for a GIF.
+"""
+function read_gif_frame_box(path::AbstractString)
+    open(path, "r") do io
+        head = read(io, 6)
+        (head == codeunits("GIF87a") || head == codeunits("GIF89a")) || return nothing
+        seekstart(io)
+        _read_gif_frame_box(io)
+    end
 end
 
 # A start-of-frame marker: C0 to CF without the table marker C4, the JPEG extension C8

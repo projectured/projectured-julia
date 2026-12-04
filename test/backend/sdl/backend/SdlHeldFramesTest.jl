@@ -12,33 +12,26 @@ using ProjecturedPlatform.CollectionModule: CellVector
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, layout_none
 using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
 
-const _SDL_WINDOW_CLOSE_EVENT = 0x0e
-const _SDLK_ESCAPE = Int32(27)
-
 _push_held_key!(window_id, type, keysym, scancode) =
-    _push_sdl_event!(_SDL.SDL_KeyboardEvent(type, UInt32(0), UInt32(window_id),
-                                            type == _SDL_KEYDOWN ? UInt8(1) : UInt8(0),
-                                            UInt8(0), UInt8(0), UInt8(0),
-                                            _SDL.SDL_Keysym(scancode, Int32(keysym), UInt16(0),
-                                                            UInt32(0))))
+    _push_sdl_event!(_SDL.SDL_KeyboardEvent(type, UInt32(0), UInt64(0), UInt32(window_id), UInt32(0),
+                                            scancode, UInt32(keysym), UInt16(0), UInt16(0),
+                                            type == _SDL_KEYDOWN, false))
 
 _push_held_letter!(window_id, type, letter::Char) =
     _push_held_key!(window_id, type, Int(letter),
                     _SDL.SDL_Scancode(Int(_SDL.SDL_SCANCODE_A) + (letter - 'a')))
 
 _push_held_escape!(window_id, type) =
-    _push_held_key!(window_id, type, _SDLK_ESCAPE, _SDL.SDL_SCANCODE_ESCAPE)
+    _push_held_key!(window_id, type, _SDL.SDLK_ESCAPE, _SDL.SDL_SCANCODE_ESCAPE)
 
 _push_held_button!(window_id, type, x, y) =
-    _push_sdl_event!(_SDL.SDL_MouseButtonEvent(type, UInt32(0), UInt32(window_id), UInt32(0),
-                                               _SDL_BUTTON_LEFT,
-                                               type == _SDL_MOUSEBUTTONDOWN ? UInt8(1) : UInt8(0),
-                                               UInt8(1), UInt8(0), Int32(x), Int32(y)))
+    _push_sdl_event!(_SDL.SDL_MouseButtonEvent(type, UInt32(0), UInt64(0), UInt32(window_id), UInt32(0),
+                                               _SDL_BUTTON_LEFT, type == _SDL_MOUSEBUTTONDOWN,
+                                               UInt8(1), UInt8(0), Float32(x), Float32(y)))
 
 _push_held_window_close!(window_id) =
-    _push_sdl_event!(_SDL.SDL_WindowEvent(UInt32(_SDL.SDL_WINDOWEVENT), UInt32(0), UInt32(window_id),
-                                          _SDL_WINDOW_CLOSE_EVENT, UInt8(0), UInt8(0), UInt8(0),
-                                          Int32(0), Int32(0)))
+    _push_sdl_event!(_SDL.SDL_WindowEvent(_SDL.SDL_EVENT_WINDOW_CLOSE_REQUESTED, UInt32(0), UInt64(0),
+                                          UInt32(window_id), Int32(0), Int32(0)))
 
 # Every input that the backend has for the frames after a hold.
 function _take_held_inputs!(backend)

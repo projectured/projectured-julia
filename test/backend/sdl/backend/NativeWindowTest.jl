@@ -127,11 +127,11 @@ end
             @test !SDL._render_window!(backend, resource, canvas)
         end
         resource, other = resources
-        for kind in (SDL.SDL_WINDOWEVENT_EXPOSED, SDL.SDL_WINDOWEVENT_FOCUS_GAINED,
-                     SDL.SDL_WINDOWEVENT_SHOWN, SDL.SDL_WINDOWEVENT_RESTORED,
-                     SDL.SDL_WINDOWEVENT_MAXIMIZED)
-            _push_sdl_event!(_SDL.SDL_WindowEvent(UInt32(_SDL.SDL_WINDOWEVENT), UInt32(0), resource.sdl_id,
-                UInt8(kind), UInt8(0), UInt8(0), UInt8(0), Int32(0), Int32(0)))
+        for kind in (SDL.SDL_EVENT_WINDOW_EXPOSED, SDL.SDL_EVENT_WINDOW_FOCUS_GAINED,
+                     SDL.SDL_EVENT_WINDOW_SHOWN, SDL.SDL_EVENT_WINDOW_RESTORED,
+                     SDL.SDL_EVENT_WINDOW_MAXIMIZED)
+            _push_sdl_event!(_SDL.SDL_WindowEvent(kind, UInt32(0), UInt64(0), resource.sdl_id,
+                                                  Int32(0), Int32(0)))
             while SDL._poll_window_input(backend) != (nothing, nothing)
             end
             @test resource.first_paint
@@ -151,10 +151,16 @@ end
     SDL = ProjecturedSDL.SdlModule
 
     # A tooltip and a popup refuse the key focus: their keys come through the
-    # window under them.
-    @test !SDL._can_take_key_focus(:tooltip)
-    @test !SDL._can_take_key_focus(:popup)
-    @test all(SDL._can_take_key_focus, (:default, :floating))
+    # window under them. A popup window of SDL is marked so, and so is the
+    # toplevel window that stands for it under a driver with no popup windows.
+    for parented in (true, false), style in (:tooltip, :popup)
+        flags = SDL._window_flags(style, parented)
+        @test style === :tooltip && parented || (flags & SDL.SDL_WINDOW_NOT_FOCUSABLE) != 0
+    end
+    @test (SDL._window_flags(:tooltip, true) & SDL.SDL_WINDOW_TOOLTIP) != 0
+    @test (SDL._window_flags(:popup, true) & SDL.SDL_WINDOW_POPUP_MENU) != 0
+    @test all(style -> (SDL._window_flags(style, true) & SDL.SDL_WINDOW_NOT_FOCUSABLE) == 0,
+              (:default, :floating))
 
     backend = SdlBackend()
     initialize_backend!(backend)
@@ -162,20 +168,6 @@ end
                                x = 100, y = 100, width = 200, height = 100,
                                style = :tooltip, content = PrimitiveString("content"))
     resource = SDL._open_native_window!(backend, tooltip; hidden = true)
-
-    # The backend reads the window struct of SDL by offset. On X11 the subsystem
-    # is X11, and the first handle, the `Display`, is set.
-    found = SDL._find_native_window_handle(resource.win)
-    if unsafe_string(SDL.SDL_GetCurrentVideoDriver()) == "x11"
-        @test found !== nothing
-        @test found.subsystem == SDL._SDL_SYSWM_X11
-        @test found.handle != C_NULL
-    end
-
-    # Only a window of Cocoa gets the mark, and only there does the backend answer
-    # the questions of AppKit. The tooltip shows as before.
-    @test SDL._refuse_key_focus!(resource.win) === nothing
-    @test isempty(SDL._REPLACED_KEY_WINDOW_METHODS) == !Sys.isapple()
     SDL._show_painted_window!(backend, resource, tooltip)
     @test SDL._is_native_window_shown(resource)
     SDL._close_native_window!(resource)
@@ -270,9 +262,8 @@ end
     unit_ratio = SDL._get_window_unit_ratio(resource, resource.ratio)
     to_native(width, height) = (SDL._to_device(width, unit_ratio), SDL._to_device(height, unit_ratio))
     push_resize!(width, height) =
-        _push_sdl_event!(_SDL.SDL_WindowEvent(UInt32(_SDL.SDL_WINDOWEVENT), UInt32(0), resource.sdl_id,
-                                              UInt8(_SDL.SDL_WINDOWEVENT_RESIZED), 0x00, 0x00, 0x00,
-                                              Int32(width), Int32(height)))
+        _push_sdl_event!(_SDL.SDL_WindowEvent(_SDL.SDL_EVENT_WINDOW_RESIZED, UInt32(0), UInt64(0),
+                                              resource.sdl_id, Int32(width), Int32(height)))
     # The size that the backend gave the window.
     push_resize!(to_native(200, 100)...)
     @test isempty(take_resizes!())
@@ -469,7 +460,7 @@ end
     # the document asks for itself still moves the window. The place of the document
     # is in logical pixels and the place of SDL in window units, which are device
     # pixels on X11, at each zoom.
-    LibSDL2 = ProjecturedSDL.SdlModule.SimpleDirectMediaLayer.LibSDL2
+    Sdl3 = ProjecturedSDL.SdlModule.Sdl3LibraryModule
     for zoom in (1.0, 2.0)
         backend = SdlBackend()
         initialize_backend!(backend)
@@ -482,9 +473,9 @@ end
         write_to_devices!(backend, Device[Display()], screen)
         resource = backend.windows[:moved_window_test]
         placed() = (x = Ref{Cint}(0); y = Ref{Cint}(0);
-                    LibSDL2.SDL_GetWindowPosition(resource.win, x, y); (Int(x[]), Int(y[])))
+                    Sdl3.SDL_GetWindowPosition(resource.win, x, y); (Int(x[]), Int(y[])))
         # The window manager moves it.
-        LibSDL2.SDL_SetWindowPosition(resource.win, Int32(600), Int32(400))
+        Sdl3.SDL_SetWindowPosition(resource.win, Int32(600), Int32(400))
         moved = placed()
         write_to_devices!(backend, Device[Display()], screen)
         @test (window.x, window.y) == (round(Int, moved[1] / ratio), round(Int, moved[2] / ratio))
@@ -519,7 +510,7 @@ end
     # The place of a placed window is a computation of the screen, so the backend
     # gives a window with a frame a fixed placement at the place that the window
     # manager reports. A popup has no frame and keeps its placement.
-    LibSDL2 = ProjecturedSDL.SdlModule.SimpleDirectMediaLayer.LibSDL2
+    Sdl3 = ProjecturedSDL.SdlModule.Sdl3LibraryModule
     projection = RecursiveProjection(TypeDispatchingProjection(
         ScreenDocument => WindowManagingProjection(inner = ScreenToScreen()),
         WindowDocument => ScreenToScreen(),
@@ -539,8 +530,8 @@ end
     output = print_document(projection, screen).output
     write_to_devices!(backend, Device[Display()], output)
     placed(id) = (x = Ref{Cint}(0); y = Ref{Cint}(0);
-                  LibSDL2.SDL_GetWindowPosition(backend.windows[id].win, x, y); (Int(x[]), Int(y[])))
-    LibSDL2.SDL_SetWindowPosition(backend.windows[:placed_dialog_test].win, Int32(600), Int32(400))
+                  Sdl3.SDL_GetWindowPosition(backend.windows[id].win, x, y); (Int(x[]), Int(y[])))
+    Sdl3.SDL_SetWindowPosition(backend.windows[:placed_dialog_test].win, Int32(600), Int32(400))
     moved = placed(:placed_dialog_test)
     write_to_devices!(backend, Device[Display()], output)
     dialog = output.windows[1]
@@ -558,7 +549,7 @@ end
     @test placed(:placed_dialog_test) == moved
     backend.display.zoom = 1.0
     write_to_devices!(backend, Device[Display()], output)
-    LibSDL2.SDL_SetWindowPosition(backend.windows[:placed_popup_test].win, Int32(700), Int32(500))
+    Sdl3.SDL_SetWindowPosition(backend.windows[:placed_popup_test].win, Int32(700), Int32(500))
     write_to_devices!(backend, Device[Display()], output)
     popup = output.windows[2]
     @test (popup.x, popup.y) == (400, 100)
@@ -605,7 +596,7 @@ end
     # that such a window finds. A logical pixel is then one window unit. With one
     # pixel in each unit, as on X11 at a density of 2, it is two window units.
     SDL = ProjecturedSDL.SdlModule
-    LibSDL2 = SDL.SimpleDirectMediaLayer.LibSDL2
+    Sdl3 = SDL.Sdl3LibraryModule
     for (pixels_per_window_unit, unit_ratio) in ((2.0, 1.0), (1.0, 2.0))
         backend = SdlBackend()
         initialize_backend!(backend)
@@ -623,7 +614,7 @@ end
         window.width, window.height = 200, 100
         write_to_devices!(backend, Device[Display()], screen)
         width, height = Ref{Cint}(0), Ref{Cint}(0)
-        LibSDL2.SDL_GetWindowSize(resource.win, width, height)
+        Sdl3.SDL_GetWindowSize(resource.win, width, height)
         @test (Int(width[]), Int(height[])) ==
               (round(Int, 200 * unit_ratio), round(Int, 100 * unit_ratio))
         @test SDL._native_window_size(resource) == (200, 100)
@@ -652,7 +643,7 @@ end
     # X11 measures one, so at the density 2 it takes its size again: 200 logical
     # pixels are 200 units in the units of the last window and 400 in its own.
     SDL = ProjecturedSDL.SdlModule
-    LibSDL2 = SDL.SimpleDirectMediaLayer.LibSDL2
+    Sdl3 = SDL.Sdl3LibraryModule
     # The work area that the backend reads first is in the units of that window.
     SDL._LAST_PIXELS_PER_WINDOW_UNIT[] = 2.0
     backend = SdlBackend()
@@ -667,7 +658,7 @@ end
     @test SDL._LAST_PIXELS_PER_WINDOW_UNIT[] == resource.pixels_per_window_unit
     unit_ratio = SDL._get_window_unit_ratio(resource, 2.0)
     width, height = Ref{Cint}(0), Ref{Cint}(0)
-    LibSDL2.SDL_GetWindowSize(resource.win, width, height)
+    Sdl3.SDL_GetWindowSize(resource.win, width, height)
     @test (Int(width[]), Int(height[])) == (round(Int, 200 * unit_ratio), round(Int, 100 * unit_ratio))
     @test SDL._native_window_size(resource) == (200, 100)
     # The work area follows the units of the new window.
@@ -679,14 +670,14 @@ end
     # SDL counts the starts of video in one byte, and the start after 256 of them
     # quits video, which destroys every window and sends no event.
     SDL = ProjecturedSDL.SdlModule
-    LibSDL2 = SDL.SimpleDirectMediaLayer.LibSDL2
+    Sdl3 = SDL.Sdl3LibraryModule
     backend = SdlBackend()
     initialize_backend!(backend)
     held = WindowDocument(; id = :start_test, title = "start_test", x = 100, y = 100,
                             width = 200, height = 100, content = PrimitiveString("content"))
     resource = SDL._open_native_window!(backend, held; hidden = true)
     @test all(_ -> SDL._start_sdl_video!(), 1:300)
-    @test LibSDL2.SDL_GetWindowFlags(resource.win) != 0
+    @test Sdl3.SDL_GetWindowFlags(resource.win) != 0
     SDL._close_native_window!(resource)
     quit_backend!(backend)
 end
@@ -695,7 +686,7 @@ end
     # The pointer over an open menu makes a frame at each move, and each frame
     # places the popup in the work area.
     SDL = ProjecturedSDL.SdlModule
-    LibSDL2 = SDL.SimpleDirectMediaLayer.LibSDL2
+    Sdl3 = SDL.Sdl3LibraryModule
     backend = SdlBackend(partial_render = true, debug_dirty = false)
     initialize_backend!(backend)
     main = WindowDocument(; id = :main_test, title = "main_test", x = 100, y = 100,
@@ -711,7 +702,7 @@ end
     for _ in 1:300
         write_to_devices!(backend, Device[Display()], screen)
     end
-    @test LibSDL2.SDL_GetWindowFlags(backend.windows[:main_test].win) != 0
+    @test Sdl3.SDL_GetWindowFlags(backend.windows[:main_test].win) != 0
     quit_backend!(backend)
 end
 
@@ -729,9 +720,8 @@ end
     backend.display.zoom = 2.0
     @test SDL._get_zoomed_display_areas(backend) == [(0, 0, 200, 150)]
     backend.display.zoom = 1.0
-    _push_sdl_event!(_SDL.SDL_DisplayEvent(UInt32(_SDL.SDL_DISPLAYEVENT), UInt32(0), UInt32(0),
-                                           UInt8(_SDL.SDL_DISPLAYEVENT_CONNECTED),
-                                           0x00, 0x00, 0x00, Int32(0)))
+    _push_sdl_event!(_SDL.SDL_DisplayEvent(_SDL.SDL_EVENT_DISPLAY_ADDED, UInt32(0), UInt64(0), UInt32(0),
+                                           Int32(0), Int32(0)))
     for _ in 1:100
         take_from_devices!(backend, Device[Display()]) === nothing && break
     end

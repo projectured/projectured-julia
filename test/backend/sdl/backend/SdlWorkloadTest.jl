@@ -30,7 +30,7 @@ events of SDL stay out of the queue while a workload runs, and the gestures of
 the window of the platform each find their target on SDL.
 """
 function test_sdl_workload()
-    sdl = ProjecturedSDL.SdlModule.SimpleDirectMediaLayer.LibSDL2
+    sdl = ProjecturedSDL.SdlModule.Sdl3LibraryModule
     @testset "the workload on SDL" begin
         @testset "an input comes out of SDL as the event that went in" begin
             try
@@ -71,17 +71,15 @@ function test_sdl_workload()
                 pointer = Base.unsafe_convert(Ptr{sdl.SDL_Event}, focus)
                 Libc.memset(pointer, 0, sizeof(sdl.SDL_Event))
                 unsafe_store!(Ptr{sdl.SDL_WindowEvent}(pointer),
-                              sdl.SDL_WindowEvent(UInt32(sdl.SDL_WINDOWEVENT), UInt32(0), UInt32(7),
-                                                  UInt8(sdl.SDL_WINDOWEVENT_FOCUS_LOST), 0x00, 0x00,
-                                                  0x00, Int32(0), Int32(0)))
+                              sdl.SDL_WindowEvent(sdl.SDL_EVENT_WINDOW_FOCUS_LOST, UInt32(0), UInt64(0),
+                                                  UInt32(7), Int32(0), Int32(0)))
                 try
                     send_workload_inputs!(backend, WindowInput[])
-                    @test sdl.SDL_PushEvent(pointer) == 0
+                    @test !sdl.SDL_PushEvent(pointer)
                 finally
                     sdl.SDL_SetEventFilter(C_NULL, C_NULL)
                 end
-                # @broken: the push gives -1 because the event system of SDL is shut down; on main since 2026-10-29, not studied
-                @test_broken sdl.SDL_PushEvent(pointer) == 1
+                @test sdl.SDL_PushEvent(pointer)
             end
             _take_workload_inputs!(backend)
         end

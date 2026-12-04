@@ -7,11 +7,12 @@ using ProjecturedPlatform.StyleModule: StyleFont, compute_font_path, get_glyph_i
 # size of one pixel per font unit, FreeType's metrics are the table values with
 # no rounding, so the comparison is exact.
 # SDL_ttf's kerning of two characters, in pixels at the size the font was
-# opened at. The generated binding has only the 16-bit form of this call.
-const _SDL_TTF_LIBRARY = ProjecturedSDL.SdlModule.SimpleDirectMediaLayer.LibSDL2.libsdl2_ttf
-_get_sdl_kerning(handle, left, right) =
-    ccall((:TTF_GetFontKerningSizeGlyphs32, _SDL_TTF_LIBRARY), Cint,
-          (Ptr{ProjecturedSDL.SdlModule.TTF_Font}, UInt32, UInt32), handle, UInt32(left), UInt32(right))
+# opened at.
+function _get_sdl_kerning(handle, left, right)
+    kerning = Ref{Cint}(0)
+    ProjecturedSDL.SdlModule.TTF_GetGlyphKerning(handle, UInt32(left), UInt32(right), kerning) || return nothing
+    Int(kerning[])
+end
 
 function test_sdl_font_metrics_agree()
 @testset "the font tables and FreeType agree" begin
@@ -29,9 +30,9 @@ function test_sdl_font_metrics_agree()
             @test handle != C_NULL
             handle == C_NULL && continue
             ascender, descender, line_gap = get_vertical_metrics(font)
-            @test ProjecturedSDL.SdlModule.TTF_FontAscent(handle) == ascender
-            @test ProjecturedSDL.SdlModule.TTF_FontDescent(handle) == descender
-            @test ProjecturedSDL.SdlModule.TTF_FontLineSkip(handle) == ascender - descender + line_gap
+            @test ProjecturedSDL.SdlModule.TTF_GetFontAscent(handle) == ascender
+            @test ProjecturedSDL.SdlModule.TTF_GetFontDescent(handle) == descender
+            @test ProjecturedSDL.SdlModule.TTF_GetFontLineSkip(handle) == ascender - descender + line_gap
             for (left, right) in (('A', 'V'), ('T', 'o'), ('T', 'y'), ('A', 'W'), ('W', 'A'),
                                   ('L', 'T'), ('W', 'W'), ('f', 'i'), ('r', ','), ('P', '.'))
                 expected = get_kerning(font, get_glyph_id(font, left), get_glyph_id(font, right))

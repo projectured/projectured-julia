@@ -51,7 +51,8 @@ end
 # fields differ between the versions of the SDL bindings.
 function _make_window_guard_event(::Type{T}; values...) where {T}
     given = Dict{Symbol,Any}(values)
-    make_field(name) = (F = fieldtype(T, name); value = get(given, name, 0); value isa F ? value : F(value))
+    make_field(name) = (F = fieldtype(T, name); value = get(given, name, F <: Ptr ? F(C_NULL) : 0);
+                        value isa F ? value : F(value))
     T((make_field(name) for name in fieldnames(T))...)
 end
 
@@ -67,15 +68,16 @@ function _push_window_guard_motion!(editor, x, y)
     # counts.
     editor.backend.last_hover_motion = 0.0
     _push_window_guard_event!(_make_window_guard_event(_WINDOW_GUARD_SDL.SDL_MouseMotionEvent;
-        type = 0x00000400, windowID = resource.sdl_id,
+        type = _WINDOW_GUARD_SDL.SDL_EVENT_MOUSE_MOTION, windowID = resource.sdl_id,
         x = _to_window_guard_device(resource, x), y = _to_window_guard_device(resource, y)))
 end
 
 function _push_window_guard_click!(editor, x, y)
     resource = _get_window_guard_resource(editor)
-    for (type, state) in ((0x00000401, 1), (0x00000402, 0))
+    for (type, down) in ((_WINDOW_GUARD_SDL.SDL_EVENT_MOUSE_BUTTON_DOWN, true),
+                         (_WINDOW_GUARD_SDL.SDL_EVENT_MOUSE_BUTTON_UP, false))
         _push_window_guard_event!(_make_window_guard_event(_WINDOW_GUARD_SDL.SDL_MouseButtonEvent;
-            type, windowID = resource.sdl_id, button = 1, state, clicks = 1,
+            type, windowID = resource.sdl_id, button = 1, down, clicks = 1,
             x = _to_window_guard_device(resource, x), y = _to_window_guard_device(resource, y)))
     end
 end
@@ -83,16 +85,17 @@ end
 function _push_window_guard_wheel!(editor, dy)
     resource = _get_window_guard_resource(editor)
     _push_window_guard_event!(_make_window_guard_event(_WINDOW_GUARD_SDL.SDL_MouseWheelEvent;
-        type = 0x00000403, windowID = resource.sdl_id, y = dy))
+        type = _WINDOW_GUARD_SDL.SDL_EVENT_MOUSE_WHEEL, windowID = resource.sdl_id, y = dy,
+        integer_y = dy))
 end
 
 # A press and a release of the key with `keycode` and `scancode`.
 function _push_window_guard_key!(editor, keycode, scancode)
     resource = _get_window_guard_resource(editor)
-    for (type, state) in ((0x00000300, 1), (0x00000301, 0))
-        keysym = _make_window_guard_event(_WINDOW_GUARD_SDL.SDL_Keysym; scancode, sym = keycode)
+    for (type, down) in ((_WINDOW_GUARD_SDL.SDL_EVENT_KEY_DOWN, true),
+                         (_WINDOW_GUARD_SDL.SDL_EVENT_KEY_UP, false))
         _push_window_guard_event!(_make_window_guard_event(_WINDOW_GUARD_SDL.SDL_KeyboardEvent;
-            type, windowID = resource.sdl_id, state, keysym))
+            type, windowID = resource.sdl_id, down, scancode, key = keycode))
     end
 end
 
@@ -100,15 +103,17 @@ const _WINDOW_GUARD_DOWN = (0x40000051, 81)
 const _WINDOW_GUARD_UP = (0x40000052, 82)
 
 # The text that a key types, as SDL gives it after the key.
+# The text of each text event that a guard pushed, which SDL points at until the
+# event is read.
+const _WINDOW_GUARD_TEXTS = Vector{Vector{UInt8}}()
+
 function _push_window_guard_text!(editor, text::AbstractString)
     resource = _get_window_guard_resource(editor)
-    T = _WINDOW_GUARD_SDL.SDL_TextInputEvent
-    bytes = codeunits(text)
-    field = fieldtype(T, :text)
-    characters = field(ntuple(i -> i <= length(bytes) ? eltype(field)(bytes[i]) : eltype(field)(0),
-                              fieldcount(field)))
-    _push_window_guard_event!(_make_window_guard_event(T; type = 0x00000303,
-                                                       windowID = resource.sdl_id, text = characters))
+    bytes = Vector{UInt8}(codeunits(text)); push!(bytes, 0x00)
+    push!(_WINDOW_GUARD_TEXTS, bytes)
+    _push_window_guard_event!(_make_window_guard_event(_WINDOW_GUARD_SDL.SDL_TextInputEvent;
+        type = _WINDOW_GUARD_SDL.SDL_EVENT_TEXT_INPUT, windowID = resource.sdl_id,
+        text = Ptr{Cchar}(pointer(bytes))))
 end
 
 # ── The window ──

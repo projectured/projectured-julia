@@ -1,8 +1,7 @@
 """
     ProjecturedSDL
 
-The SDL backend, a package of its own because it needs SimpleDirectMediaLayer
-and SDL2. `using ProjecturedSDL` gives `SdlBackend`, `write_image` and the
+The SDL backend, a package of its own because it needs the libraries of SDL 3. `using ProjecturedSDL` gives `SdlBackend`, `write_image` and the
 offscreen renderer; the slice is `SdlModule`, in `source/backend/sdl/`.
 
 The written `using` lines below bind each module of a lower package that a file of

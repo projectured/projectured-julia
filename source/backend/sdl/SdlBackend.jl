@@ -40,45 +40,12 @@ function _set_x11_cursor_path!()
 end
 
 # Each process probes its own machine, and Xlib finds its locale data and its
-# cursor themes. The methods of AppKit that the backend replaces belong to one
-# process too, so a package image keeps none of them.
+# cursor themes.
 function __init__()
     _reset_machine_probes!()
-    empty!(_REPLACED_KEY_WINDOW_METHODS)
     _set_x11_locale_directory!()
     _set_x11_cursor_path!()
     nothing
-end
-
-# Pixel size of the primary monitor from xrandr's RandR 1.5
-# `--listmonitors`. SDL can fold a multi-monitor X screen into a single
-# "display" whose bounds span every monitor, hiding the per-monitor layout;
-# xrandr still reports each monitor's own pixel size. Returns `(width,
-# height)` for the monitor flagged primary (`*`), falling back to the first
-# listed monitor. Returns `nothing` when DISPLAY is unset, xrandr is missing
-# or unparseable, or — with `require_multi=true` — fewer than two monitors
-# are present (so genuinely single-monitor setups keep SDL's usable bounds).
-function _x11_primary_monitor_size(; require_multi::Bool=false)
-    haskey(ENV, "DISPLAY") || return nothing
-    try
-        out = readchomp(pipeline(`xrandr --listmonitors`, stderr=devnull))
-        mons = Tuple{Int,Int}[]
-        primary = nothing
-        for line in split(out, '\n')
-            # e.g. " 0: +*DP-2 5120/600x2880/340+0+0  DP-2"
-            m = match(r"^\s*\d+:\s+\+(\*?)\S+\s+(\d+)/\d+x(\d+)/\d+", line)
-            m === nothing && continue
-            wh = (parse(Int, m.captures[2]), parse(Int, m.captures[3]))
-            push!(mons, wh)
-            m.captures[1] == "*" && primary === nothing && (primary = wh)
-        end
-        isempty(mons) && return nothing
-        require_multi && length(mons) < 2 && return nothing
-        return primary === nothing ? mons[1] : primary
-    catch
-        # xrandr not installed, no RandR 1.5, or parse failure — fall through.
-        return nothing
-    end
 end
 
 # Start the video subsystem of SDL when it does not run, and answer whether it
@@ -86,51 +53,59 @@ end
 # count is zero again, and the next start quits video first, which destroys
 # every window and sends no event. So code that can run more than once in the
 # life of a backend starts video here, never with a bare `SDL_Init`.
-_start_sdl_video!() = SDL_WasInit(SDL_INIT_VIDEO) != 0 || SDL_Init(SDL_INIT_VIDEO) == 0
+function _start_sdl_video!()
+    SDL_WasInit(SDL_INIT_VIDEO) != 0 && return true
+    # The backend places its popup windows and its menus by the place of each
+    # window on the screen, which a client of Wayland does not know. So it asks for
+    # the X11 driver, through XWayland on a desktop of Wayland, and takes Wayland
+    # only where there is no X11. `SDL_VIDEO_DRIVER` in the environment wins.
+    Sys.islinux() && SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11,wayland")
+    SDL_Init(SDL_INIT_VIDEO)
+end
 
 """
     get_sdl_display_size(; display::Integer=0) -> (width, height)
 
-Return the usable size of the given display (default 0) in **logical** pixels —
-the coordinate space window sizes are authored in. "Usable" means with
-OS-reserved areas like the taskbar / menu bar subtracted; the right thing for
-picking a default window size. SDL gives the bounds in window units, which are
-divided by the window unit ratio of no window, and `xrandr` gives device pixels,
-which are divided by the density that the probe of the display finds. So a window
-sized to it fills exactly one monitor once the backend scales it back. Falls back
-to `(1280, 720)`
-if SDL cannot answer (no display, headless run, etc.). The video subsystem and
-the display density are initialized lazily; safe to call before `initialize_backend!`.
-
-On X11 SDL sometimes folds a multi-monitor screen into a single "display"
-whose bounds span every monitor (e.g. 7290×4032 across two), which would
-size the default window to the whole desktop. When SDL reports one display
-but xrandr sees several, the primary monitor's size from xrandr is used
-instead so the default fills one monitor, not the span.
+Return the usable size of a display in **logical** pixels, the coordinate space
+window sizes are authored in. "Usable" means with OS-reserved areas like the
+taskbar or the menu bar subtracted; the right thing for picking a default window
+size. `display` counts the displays from 0 in the order SDL lists them, and 0 is
+the primary display. SDL gives the bounds in window units, which are divided by
+the window unit ratio of no window, so a window sized to it fills exactly one
+monitor once the backend scales it back. Falls back to `(1280, 720)` if SDL
+cannot answer (no display, a headless run). The video subsystem and the display
+density are initialized lazily; safe to call before `initialize_backend!`.
 """
 function get_sdl_display_size(; display::Integer=0)
     _start_sdl_video!() || return (1280, 720)
-    # Ensure the density is known before converting device → logical, since this
-    # may run before `initialize_backend!` (early detection is window-free: env
-    # + Xft.dpi). The probe latches itself, so repeated calls cost nothing.
+    # The density is known before the conversion from device to logical, since
+    # this may run before `initialize_backend!`. The probe latches itself, so
+    # repeated calls cost nothing.
     _detect_display_density!()
-
-    # Detect the SDL-collapses-multiple-monitors case and prefer the real
-    # primary-monitor size. Only when SDL reports a single display (so we do
-    # not override a setup where SDL already enumerates monitors correctly).
-    if display == 0 && SDL_GetNumVideoDisplays() <= 1
-        mon = _x11_primary_monitor_size(; require_multi=true)
-        mon === nothing || return (_to_logical(mon[1], _PROBED_DISPLAY_DENSITY[]),
-                                   _to_logical(mon[2], _PROBED_DISPLAY_DENSITY[]))
-    end
-
+    id = _find_display_id(display)
+    id === nothing && return (1280, 720)
     rect = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
-    rc = SDL_GetDisplayUsableBounds(Int32(display), rect)
-    if rc != 0 || rect[].w <= 0 || rect[].h <= 0
-        return (1280, 720)
-    end
+    (SDL_GetDisplayUsableBounds(id, rect) && rect[].w > 0 && rect[].h > 0) || return (1280, 720)
     unit_ratio = _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[])
     (_to_logical(Int(rect[].w), unit_ratio), _to_logical(Int(rect[].h), unit_ratio))
+end
+
+# The id of the display that `index` counts from 0, the primary display first,
+# or `nothing` when SDL lists fewer displays.
+function _find_display_id(index::Integer)
+    index == 0 && return (primary = SDL_GetPrimaryDisplay(); primary == 0 ? nothing : primary)
+    ids = _get_display_ids()
+    index < length(ids) ? ids[index + 1] : nothing
+end
+
+# The id of each display that SDL lists, in its order.
+function _get_display_ids()
+    count = Ref{Cint}(0)
+    pointer = SDL_GetDisplays(count)
+    pointer == C_NULL && return SDL_DisplayID[]
+    ids = copy(unsafe_wrap(Array, pointer, Int(count[])))
+    SDL_free(pointer)
+    ids
 end
 
 # ════════════════════════════════════════════════════════════════════════
@@ -192,6 +167,7 @@ registry, keyed by `WindowDocument.id`.
 mutable struct SdlWindowResources
     win::Ptr{SDL_Window}
     renderer::Ptr{SDL_Renderer}
+    parent::Ptr{SDL_Window}  # the window that a popup window belongs to; C_NULL for a toplevel window
     id::Symbol           # WindowDocument.id this resource mirrors
     sdl_id::UInt32       # SDL_GetWindowID(win), cached for the reverse map
     title::String        # last applied title — used to skip redundant SDL calls
@@ -228,7 +204,7 @@ end
 """
     SdlBackend()
 
-SDL2 + SDL_ttf backend. Loaded TTF fonts are cached in the module-level
+SDL 3 + SDL3_ttf backend. Loaded TTF fonts are cached in the module-level
 [`_font_cache`](@ref), shared across windows, measurement, and offscreen
 image rendering.
 
@@ -471,16 +447,16 @@ end
 Decode an SDL modifier bitmask into a `ModifierKeys` struct.
 
 Bitmask layout (same as SDL_Keymod):
-- Ctrl  : bits 6–7   (KMOD_LCTRL=0x0040, KMOD_RCTRL=0x0080)
-- Shift : bits 0–1   (KMOD_LSHIFT=0x0001, KMOD_RSHIFT=0x0002)
-- Alt   : bits 8–9   (KMOD_LALT=0x0100, KMOD_RALT=0x0200)
-- Meta  : bits 10–11 (KMOD_LGUI=0x0400, KMOD_RGUI=0x0800)
+- Ctrl  : bits 6–7   (SDL_KMOD_LCTRL=0x0040, SDL_KMOD_RCTRL=0x0080)
+- Shift : bits 0–1   (SDL_KMOD_LSHIFT=0x0001, SDL_KMOD_RSHIFT=0x0002)
+- Alt   : bits 8–9   (SDL_KMOD_LALT=0x0100, SDL_KMOD_RALT=0x0200)
+- Meta  : bits 10–11 (SDL_KMOD_LGUI=0x0400, SDL_KMOD_RGUI=0x0800)
 """
 function sdl_modifiers(mod::UInt16)::ModifierKeys
-    ctrl  = (mod & UInt16(0x00C0)) != UInt16(0)  # KMOD_LCTRL | KMOD_RCTRL
-    shift = (mod & UInt16(0x0003)) != UInt16(0)  # KMOD_LSHIFT | KMOD_RSHIFT
-    alt   = (mod & UInt16(0x0300)) != UInt16(0)  # KMOD_LALT | KMOD_RALT
-    meta  = (mod & UInt16(0x0C00)) != UInt16(0)  # KMOD_LGUI | KMOD_RGUI
+    ctrl  = (mod & UInt16(0x00C0)) != UInt16(0)  # SDL_KMOD_LCTRL | SDL_KMOD_RCTRL
+    shift = (mod & UInt16(0x0003)) != UInt16(0)  # SDL_KMOD_LSHIFT | SDL_KMOD_RSHIFT
+    alt   = (mod & UInt16(0x0300)) != UInt16(0)  # SDL_KMOD_LALT | SDL_KMOD_RALT
+    meta  = (mod & UInt16(0x0C00)) != UInt16(0)  # SDL_KMOD_LGUI | SDL_KMOD_RGUI
     ModifierKeys(; ctrl, shift, alt, meta)
 end
 
@@ -488,7 +464,7 @@ end
 _current_modifiers() = sdl_modifiers(UInt16(SDL_GetModState() & 0xFFFF))
 
 # The system opens an address in its program for it, such as the browser.
-open_url!(::SdlBackend, address::AbstractString) = SDL_OpenURL(address) == 0
+open_url!(::SdlBackend, address::AbstractString) = SDL_OpenURL(address)
 
 # ════════════════════════════════════════════════════════════════════════
 # Keyboard
@@ -504,7 +480,7 @@ Map an SDL keysym integer to the backend-agnostic key symbol vocabulary.
 Each letter key has the name of its lower-case letter, `:a` to `:z`, and each digit key
 has the name of its digit, `:zero` to `:nine`.
 Returns `:char` for printable keys whose specific identity is not tracked
-(the character value arrives separately via `SDL_TEXTINPUT`).
+(the character value arrives separately via `SDL_EVENT_TEXT_INPUT`).
 """
 function sdl_keysym_to_symbol(keysym::Int32)::Symbol
     # Navigation
@@ -570,7 +546,7 @@ function sdl_keysym_to_symbol(keysym::Int32)::Symbol
     keysym == Int32(1073742054) && return :ralt
     keysym == Int32(1073742051) && return :lmeta
     keysym == Int32(1073742055) && return :rmeta
-    # Printable fallback: character arrives via SDL_TEXTINPUT
+    # Printable fallback: character arrives via SDL_EVENT_TEXT_INPUT
     return :char
 end
 
@@ -593,39 +569,27 @@ function sdl_to_keyup(keysym::Int32, mod::UInt16; time::Real)::KeyUp
 end
 
 """
-    sdl_to_keypress(evt; modifiers, time) -> Union{KeyPress, Nothing}
+    sdl_to_keypress(text::Cstring; modifiers, time) -> Union{KeyPress, Nothing}
 
-Build a `KeyPress` with `modifiers` at the time `time` from an `SDL_TEXTINPUT`
-event. Returns `nothing` if the event carries no printable text (e.g. empty or
-invalid UTF-8).
-`SDL_TEXTINPUT` provides a null-terminated UTF-8 string in `evt.text.text`
-(a `NTuple{32,UInt8}`).
+Build a `KeyPress` with `modifiers` at the time `time` from the text of an
+`SDL_EVENT_TEXT_INPUT` event, a null-terminated UTF-8 string that SDL owns.
+Returns `nothing` if the event carries no printable text (e.g. empty or invalid
+UTF-8).
 """
-function sdl_to_keypress(evt; modifiers::ModifierKeys,
+function sdl_to_keypress(text::Cstring; modifiers::ModifierKeys,
                          time::Real)::Union{KeyPress,Nothing}
-    text_bytes = evt.text.text  # NTuple{32,UInt8}
-    len = 0
-    for b in text_bytes
-        b == 0x00 && break
-        len += 1
-    end
-    len == 0 && return nothing
-    text = try
-        String(UInt8[text_bytes[i] for i in 1:len])
-    catch
-        return nothing
-    end
-    isempty(text) && return nothing
-    ch = first(text)
-    KeyPress(ch, text, modifiers; time)
+    text == C_NULL && return nothing
+    typed = unsafe_string(text)
+    (isempty(typed) || !isvalid(typed)) && return nothing
+    KeyPress(first(typed), typed, modifiers; time)
 end
 
 # The time of an SDL event on the clock of `time()`. SDL stamps each event with
-# the milliseconds since `SDL_Init`, so the ticks now minus the stamp is the age
-# of the event. The subtraction wraps as the ticks do.
-function _get_sdl_event_time(timestamp::UInt32)
-    age = SDL_GetTicks() - timestamp
-    time() - Int(age) / 1000
+# the nanoseconds since `SDL_Init`, so the ticks now minus the stamp is the age
+# of the event.
+function _get_sdl_event_time(timestamp::UInt64)
+    age = SDL_GetTicksNS() - timestamp
+    time() - Int(age) / 1e9
 end
 
 # ════════════════════════════════════════════════════════════════════════
@@ -652,33 +616,41 @@ _get_held_mouse_buttons(bstate::UInt32) =
 # `write_to_devices!(::SdlBackend, devices, ::ScreenDocument)`).
 # ════════════════════════════════════════════════════════════════════════
 
-# The flags a window of each style is created with. **Named, not numbered.** The
-# tooltip and the floating style both carried `0x00000400` under a comment that
-# called it `SDL_WINDOW_ALWAYS_ON_TOP`. It is `SDL_WINDOW_MOUSE_FOCUS`, which SDL
-# REPORTS about a window and never accepts when one is made, so neither style was
-# ever on top and neither flag set said what its comment said.
-const _WINDOW_FLAGS_DEFAULT  = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
-# A tooltip belongs to the window under it: it stays above, it is not a task of
-# its own, and `SDL_WINDOW_TOOLTIP` is what tells the window manager of X11 to
-# treat it as one and leave the keyboard where it is. SDL on Cocoa reads none of
-# these flags, and `_refuse_key_focus!` keeps the keyboard there.
-const _WINDOW_FLAGS_TOOLTIP  = SDL_WINDOW_SHOWN | SDL_WINDOW_BORDERLESS |
-                               SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_SKIP_TASKBAR |
-                               SDL_WINDOW_TOOLTIP | SDL_WINDOW_ALLOW_HIGHDPI
-const _WINDOW_FLAGS_FLOATING = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE |
-                               SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_ALLOW_HIGHDPI
-# A popup, a menu or a dropdown list, never takes the focus. With
-# `SDL_WINDOW_POPUP_MENU` the window manager of X11 does not manage the window,
-# so it can not give the window the focus and take it back, as it does with a
-# managed window the moment it opens. SDL on Cocoa reads no such flag, and
-# `_refuse_key_focus!` keeps the focus in the window under the popup.
-const _WINDOW_FLAGS_POPUP    = SDL_WINDOW_SHOWN | SDL_WINDOW_BORDERLESS |
-                               SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_SKIP_TASKBAR |
-                               SDL_WINDOW_POPUP_MENU | SDL_WINDOW_ALLOW_HIGHDPI
+# The flags a window of each style is created with. Every window has the pixels
+# of its display: without `SDL_WINDOW_HIGH_PIXEL_DENSITY`, Wayland and macOS give
+# a window one pixel for each point and scale it up.
+const _WINDOW_FLAGS_DEFAULT  = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY
+const _WINDOW_FLAGS_FLOATING = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALWAYS_ON_TOP |
+                               SDL_WINDOW_HIGH_PIXEL_DENSITY
+# A tooltip and a popup, a menu or a dropdown list, are popup windows of SDL: a
+# window with a parent, which the window system keeps above the parent and out of
+# the list of tasks. A tooltip takes no input. A popup takes the pointer but never
+# the keys: its keys, the arrows, Return and Escape, go through the window under
+# it, and so does F2 of a tooltip.
+const _WINDOW_FLAGS_TOOLTIP  = SDL_WINDOW_TOOLTIP | SDL_WINDOW_HIGH_PIXEL_DENSITY
+const _WINDOW_FLAGS_POPUP    = SDL_WINDOW_POPUP_MENU | SDL_WINDOW_NOT_FOCUSABLE |
+                               SDL_WINDOW_HIGH_PIXEL_DENSITY
+# A video driver with no popup windows, `offscreen` and `dummy`, gets a tooltip
+# or a popup as a borderless toplevel window at its place on the screen.
+const _WINDOW_FLAGS_UNPARENTED_POPUP = SDL_WINDOW_BORDERLESS | SDL_WINDOW_ALWAYS_ON_TOP |
+                                       SDL_WINDOW_UTILITY | SDL_WINDOW_NOT_FOCUSABLE |
+                                       SDL_WINDOW_HIGH_PIXEL_DENSITY
 
-function _window_flags(style::Symbol)
-    style === :tooltip  && return _WINDOW_FLAGS_TOOLTIP
-    style === :popup    && return _WINDOW_FLAGS_POPUP
+# Whether a window of `style` is a popup window: a tooltip or a popup.
+_is_popup_style(style::Symbol) = style === :tooltip || style === :popup
+
+# Whether the video driver makes popup windows. SDL says so for no driver, and
+# the drivers of the window systems make them, `offscreen` and `dummy` not.
+function _has_popup_windows()
+    driver = SDL_GetCurrentVideoDriver()
+    driver != C_NULL && unsafe_string(driver) in ("x11", "wayland", "cocoa", "windows")
+end
+
+# The flags of a window of `style`, and of a popup style with no parent when
+# `parented` is false.
+function _window_flags(style::Symbol, parented::Bool)
+    style === :tooltip  && return parented ? _WINDOW_FLAGS_TOOLTIP : _WINDOW_FLAGS_UNPARENTED_POPUP
+    style === :popup    && return parented ? _WINDOW_FLAGS_POPUP : _WINDOW_FLAGS_UNPARENTED_POPUP
     style === :floating && return _WINDOW_FLAGS_FLOATING
     return _WINDOW_FLAGS_DEFAULT
 end
@@ -691,54 +663,102 @@ function _get_native_window_place(w::WindowDocument, unit_ratio::Float64)
     (Int32(_to_device(w.x, unit_ratio)), Int32(_to_device(w.y, unit_ratio)))
 end
 
-# Whether a window of `style` can take the key focus. A tooltip and a popup take
-# their keys through the window under them: F2 of a tooltip, and the arrows, Return
-# and Escape of a menu or a dropdown. A popup still takes the press that chooses.
-_can_take_key_focus(style::Symbol) = style !== :tooltip && style !== :popup
+# The toplevel window of `backend` that a new popup window belongs to: the one
+# with the keyboard focus, or else the one that opened first. `nothing` when the
+# backend has no toplevel window.
+function _find_popup_parent(backend::SdlBackend)
+    focused = SDL_GetKeyboardFocus()
+    parent = nothing
+    for res in values(backend.windows)
+        (res.parent == C_NULL && !_is_popup_style(res.style)) || continue
+        res.win == focused && return res
+        (parent === nothing || res.sdl_id < parent.sdl_id) && (parent = res)
+    end
+    parent
+end
 
-# The same flags, with the window held back until it holds a frame. A window
-# that is shown before it is painted holds an undefined back buffer, and the
-# compositor draws that black, so a tooltip flashes black and fills in after.
-_hidden_window_flags(style::Symbol) =
-    (UInt32(_window_flags(style)) & ~UInt32(SDL_WINDOW_SHOWN)) | UInt32(SDL_WINDOW_HIDDEN)
+# The place of the window `res` on the screen, in window units. SDL answers the
+# place of a popup window relative to its parent.
+function _get_native_window_position(res::SdlWindowResources)
+    x, y = _get_native_window_position(res.win)
+    res.parent == C_NULL && return (x, y)
+    parent_x, parent_y = _get_native_window_position(res.parent)
+    (x + parent_x, y + parent_y)
+end
+
+function _get_native_window_position(win::Ptr{SDL_Window})
+    x_ref, y_ref = Ref{Cint}(0), Ref{Cint}(0)
+    SDL_GetWindowPosition(win, x_ref, y_ref)
+    (Int(x_ref[]), Int(y_ref[]))
+end
+
+# Move the window `res` to the place of `w` on the screen, in window units at
+# `unit_ratio`. SDL takes the place of a popup window relative to its parent.
+function _set_native_window_place!(res::SdlWindowResources, w::WindowDocument, unit_ratio::Float64)
+    x, y = _get_native_window_place(w, unit_ratio)
+    if res.parent != C_NULL
+        parent_x, parent_y = _get_native_window_position(res.parent)
+        x, y = Int32(x - parent_x), Int32(y - parent_y)
+    end
+    SDL_SetWindowPosition(res.win, x, y)
+end
+
+# Make the native window of `w`, sized and placed in window units at
+# `unit_ratio`, and answer it with its parent: `C_NULL` for a toplevel window.
+function _create_native_window(backend::SdlBackend, w::WindowDocument, unit_ratio::Float64,
+                               hidden::Bool)
+    width = Int32(max(_to_device(w.width, unit_ratio), 1))
+    height = Int32(max(_to_device(w.height, unit_ratio), 1))
+    x, y = _get_native_window_place(w, unit_ratio)
+    parent = (_is_popup_style(w.style) && _has_popup_windows()) ? _find_popup_parent(backend) : nothing
+    flags = _window_flags(w.style, parent !== nothing) | (hidden ? SDL_WINDOW_HIDDEN : UInt64(0))
+    if parent !== nothing
+        parent_x, parent_y = _get_native_window_position(parent.win)
+        win = SDL_CreatePopupWindow(parent.win, x - parent_x, y - parent_y, width, height, flags)
+        return win, parent.win
+    end
+    properties = SDL_CreateProperties()
+    SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, w.title)
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_X_NUMBER, x)
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y)
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width)
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height)
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, reinterpret(Int64, flags))
+    win = SDL_CreateWindowWithProperties(properties)
+    SDL_DestroyProperties(properties)
+    win, Ptr{SDL_Window}(C_NULL)
+end
 
 # Open one native SDL window for a WindowDocument and return the resource record.
 # The window is drawn at the device pixel ratio of the `Display` of `backend`.
+# A window held back with `hidden` is shown once it holds a frame: a window that
+# is shown before it is painted holds an undefined back buffer, and the
+# compositor draws that black, so a tooltip flashes black and fills in after.
 function _open_native_window!(backend::SdlBackend, w::WindowDocument; hidden::Bool = false)
     ratio = get_device_pixel_ratio(backend.display)
     # WindowDocument places and sizes are logical; SDL takes window units. The
     # window does not exist yet, so the ratio is that of the last window.
     unit_ratio = _get_window_unit_ratio(ratio)
     work_area_unit_ratio = _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[])
-    px, py = _get_native_window_place(w, unit_ratio)
-    flags = hidden ? _hidden_window_flags(w.style) : UInt32(_window_flags(w.style))
-    win = SDL_CreateWindow(w.title, px, py,
-        Int32(max(_to_device(w.width, unit_ratio), 1)),
-        Int32(max(_to_device(w.height, unit_ratio), 1)), flags)
+    win, parent = _create_native_window(backend, w, unit_ratio, hidden)
     @assert win != C_NULL "SDL window creation failed: $(unsafe_string(SDL_GetError()))"
-    _can_take_key_focus(w.style) || _refuse_key_focus!(win)
+    # SDL sends the text that a person types only to a window that asked for it.
+    w.style === :tooltip || SDL_StartTextInput(win)
 
-    # Linear filtering so the supersampled target downsamples smoothly.
-    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1")
-    renderer = SDL_CreateRenderer(win, -1,
-        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC)
-    # A machine with no accelerated driver — a headless build, a virtual machine
-    # without GL, the dummy video driver — has a software one, and drawing
-    # slowly is better than not drawing.
-    renderer == C_NULL && (renderer = SDL_CreateRenderer(win, -1, 0))
+    # SDL picks the first driver that works, and the software driver last: a
+    # machine with no accelerated driver, a headless build, a virtual machine
+    # without GL, the dummy video driver, draws slowly rather than not at all.
+    renderer = SDL_CreateRenderer(win, C_NULL)
     @assert renderer != C_NULL "SDL renderer creation failed: $(unsafe_string(SDL_GetError()))"
+    SDL_SetRenderVSync(renderer, Cint(1))
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
 
     # Report which SDL render driver we actually got: a *software* driver
     # (e.g. llvmpipe under a VM/headless GL) makes the per-frame full-window
     # present CPU-rasterized and is the usual reason `print` is tens of ms even
     # when nothing recomputes.
-    let ri = Ref{SDL_RendererInfo}()
-        if SDL_GetRendererInfo(renderer, ri) == 0
-            accel = (ri[].flags & SDL_RENDERER_ACCELERATED) != 0
-            @info "[sdl] renderer" driver=unsafe_string(ri[].name) accelerated=accel
-        end
-    end
+    driver = unsafe_string(SDL_GetRendererName(renderer))
+    @info "[sdl] renderer" driver accelerated = driver != "software"
     _drop_pathological_vsync!(renderer)
 
     if _update_display_density!(win, renderer)
@@ -752,28 +772,28 @@ function _open_native_window!(backend::SdlBackend, w::WindowDocument; hidden::Bo
     pixels_per_window_unit = _measure_pixels_per_window_unit(win, renderer)
     _LAST_PIXELS_PER_WINDOW_UNIT[] = pixels_per_window_unit
     own_unit_ratio = ratio / pixels_per_window_unit
+    sdl_id = UInt32(SDL_GetWindowID(win))
+    res = SdlWindowResources(win, renderer, parent, w.id, sdl_id, w.title,
+                             Int(w.width), Int(w.height), Int(w.x), Int(w.y),
+                             w.style, w.bg, backend.supersample, ratio, pixels_per_window_unit,
+                             C_NULL, 0, 0, true, Dict{UInt,NTuple{4,Int}}(), _PaintedGeometry(),
+                             Vector{NTuple{4,Int}}[], C_NULL)
     if own_unit_ratio != unit_ratio
         SDL_SetWindowSize(win, Int32(max(_to_device(w.width, own_unit_ratio), 1)),
                                Int32(max(_to_device(w.height, own_unit_ratio), 1)))
-        SDL_SetWindowPosition(win, _get_native_window_place(w, own_unit_ratio)...)
+        _set_native_window_place!(res, w, own_unit_ratio)
     end
     # The work area of the display is in logical pixels through the window unit
     # ratio of no window, which this window can change.
     if _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[]) != work_area_unit_ratio
         _read_work_areas!(backend)
     end
-
-    sdl_id = UInt32(SDL_GetWindowID(win))
-    SdlWindowResources(win, renderer, w.id, sdl_id, w.title,
-                       Int(w.width), Int(w.height), Int(w.x), Int(w.y),
-                       w.style, w.bg, backend.supersample, ratio, pixels_per_window_unit,
-                       C_NULL, 0, 0, true, Dict{UInt,NTuple{4,Int}}(), _PaintedGeometry(),
-                       Vector{NTuple{4,Int}}[], C_NULL)
+    res
 end
 
 # ── Vsync, where it works ──────────────────────────────────────────────
 #
-# The renderer above asks for `SDL_RENDERER_PRESENTVSYNC`, which is right on a
+# The renderer above asks for vsync, which is right on a
 # display that has a vertical blank: `SDL_RenderPresent` waits for it, the frame
 # rate settles at the refresh rate, and nothing tears.
 #
@@ -806,12 +826,12 @@ function _drop_pathological_vsync!(renderer)
         elapsed = (time_ns() - started) / 1e9
         elapsed <= _VSYNC_PRESENT_LIMIT && continue
         took = round(elapsed * 1000; digits = 1)
-        if SDL_RenderSetVSync(renderer, Cint(0)) == 0
+        if SDL_SetRenderVSync(renderer, Cint(0))
             @warn "[sdl] vsync off — a present took $(took) ms, which is a timeout " *
                   "and not a refresh (this display has no vertical blank)"
         else
-            # Older SDL has no runtime toggle. Say so rather than leave a person
-            # wondering why the editor draws once a second.
+            # A renderer that can not switch vsync off at runtime. Say so rather
+            # than leave a person wondering why the editor draws once a second.
             @warn "[sdl] a present took $(took) ms, which is a timeout and not a " *
                   "refresh, and this SDL cannot switch vsync off at runtime — " *
                   "the editor will draw about one frame a second"
@@ -849,7 +869,7 @@ const _LAST_PIXELS_PER_WINDOW_UNIT = Ref(1.0)
 function _measure_pixels_per_window_unit(win::Ptr{SDL_Window}, renderer::Ptr{SDL_Renderer})
     output_width, output_height = Ref{Cint}(0), Ref{Cint}(0)
     window_width, window_height = Ref{Cint}(0), Ref{Cint}(0)
-    SDL_GetRendererOutputSize(renderer, output_width, output_height)
+    SDL_GetRenderOutputSize(renderer, output_width, output_height)
     SDL_GetWindowSize(win, window_width, window_height)
     (output_width[] > 0 && window_width[] > 0) || return 1.0
     Float64(output_width[]) / Float64(window_width[])
@@ -880,10 +900,10 @@ the `x` and the `y` of a `WindowDocument`, so the result can place a window
 directly.
 """
 function BackendModule.get_pointer_position(backend::SdlBackend)
-    x_ref, y_ref = Ref{Cint}(0), Ref{Cint}(0)
+    x_ref, y_ref = Ref{Cfloat}(0), Ref{Cfloat}(0)
     SDL_GetGlobalMouseState(x_ref, y_ref)
     unit_ratio = _get_window_unit_ratio(get_device_pixel_ratio(backend.display))
-    (_to_logical(Int(x_ref[]), unit_ratio), _to_logical(Int(y_ref[]), unit_ratio))
+    (_to_logical(x_ref[], unit_ratio), _to_logical(y_ref[], unit_ratio))
 end
 
 # Find the density of the display: the number of device pixels in one logical
@@ -897,22 +917,23 @@ end
 #   _detect_display_density!() — called from initialize_backend! and from
 #   get_sdl_display_size, before any window exists:
 #     1. PROJECTURED_DISPLAY_DENSITY env var — explicit override, always respected.
-#     2. Xft.dpi from X resources — reliable on X11/XWayland (GNOME writes
+#     2. The content scale of the primary display, when it is not 1. On X11 SDL
+#        reads it from XSETTINGS, `Xft.dpi` or `GDK_SCALE` (GNOME writes
 #        Xft.dpi = 96 × density, e.g. 192 for 200%).
 #
 #   _update_display_density!(win, renderer) — called when a window opens, only if
 #   the window-free phase found nothing:
 #     3. SDL renderer-output / window-size ratio — macOS Retina, native Wayland.
-#     4. SDL_GetDisplayDPI / 96 — Windows fallback.
+#     4. The display scale of the window — Windows.
 #
 # Falls back to 1.0 (no scaling) if nothing fires.
 #
 # Both phases are latched, because the density value alone cannot say whether a
 # probe already ran: a 1× display detects as exactly 1.0, which is also the
-# default. Without the latches every caller re-runs `xrdb`, and phase 4
-# overwrites a correct 1.0 with SDL's slightly-off DPI ratio (e.g. 96.04 / 96).
+# default, and a Retina display of macOS has the content scale 1 and two pixels
+# in each point, which only a window can show.
 #
-#   _DISPLAY_DENSITY_PROBED   — the window-free probe ran; do not spawn xrdb again.
+#   _DISPLAY_DENSITY_PROBED   — the window-free probe ran; do not probe again.
 #   _DISPLAY_DENSITY_DETECTED — a real density was found; no later phase may change it.
 const _DISPLAY_DENSITY_PROBED   = Ref(false)
 const _DISPLAY_DENSITY_DETECTED = Ref(false)
@@ -949,23 +970,14 @@ function _detect_display_density!()
         end
     end
 
-    # 2. Xft.dpi from X resources — GNOME sets this to 96 × density on X11 and
-    #    XWayland.  Run xrdb only when a DISPLAY is available and xrdb exists.
-    if haskey(ENV, "DISPLAY")
-        try
-            out = readchomp(pipeline(`xrdb -query`, stderr=devnull))
-            m = match(r"(?:^|\n)Xft\.dpi:\s*(\d+(?:\.\d+)?)"i, out)
-            if m !== nothing
-                xft_dpi = parse(Float64, m.captures[1])
-                if xft_dpi > 0
-                    _PROBED_DISPLAY_DENSITY[] = xft_dpi / 96.0
-                    _DISPLAY_DENSITY_DETECTED[] = true
-                    @debug "Display density: $(_PROBED_DISPLAY_DENSITY[]) (Xft.dpi = $xft_dpi)"
-                    return true
-                end
-            end
-        catch
-            # xrdb not installed or failed — fall through.
+    # 2. The content scale of the primary display.
+    if _start_sdl_video!()
+        scale = Float64(SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()))
+        if scale > 0 && scale != 1
+            _PROBED_DISPLAY_DENSITY[] = scale
+            _DISPLAY_DENSITY_DETECTED[] = true
+            @debug "Display density: $(_PROBED_DISPLAY_DENSITY[]) (content scale of the display)"
+            return true
         end
     end
 
@@ -986,16 +998,12 @@ function _update_display_density!(win::Ptr{SDL_Window}, renderer::Ptr{SDL_Render
         return true
     end
 
-    # SDL DPI fallback (Windows / some X11 setups).
-    display_index = SDL_GetWindowDisplayIndex(win)
-    display_index < 0 && return false
-    ddpi = Ref{Cfloat}(0)
-    hdpi = Ref{Cfloat}(0)
-    vdpi = Ref{Cfloat}(0)
-    if SDL_GetDisplayDPI(display_index, ddpi, hdpi, vdpi) == 0 && ddpi[] > 0
-        _PROBED_DISPLAY_DENSITY[] = Float64(ddpi[]) / 96.0
+    # The display scale of the window (Windows).
+    scale = Float64(SDL_GetWindowDisplayScale(win))
+    if scale > 0 && scale != 1
+        _PROBED_DISPLAY_DENSITY[] = scale
         _DISPLAY_DENSITY_DETECTED[] = true
-        @debug "Display density: $(_PROBED_DISPLAY_DENSITY[]) (SDL DPI = $(ddpi[]))"
+        @debug "Display density: $(_PROBED_DISPLAY_DENSITY[]) (display scale of the window)"
         return true
     end
     false
@@ -1007,6 +1015,7 @@ function _close_native_window!(res::SdlWindowResources)
     res.target != C_NULL && SDL_DestroyTexture(res.target)
     res.scratch != C_NULL && SDL_DestroyTexture(res.scratch)
     _evict_renderer_textures!(res.renderer)
+    _forget_render_scale!(res.renderer)
     SDL_DestroyRenderer(res.renderer)
     SDL_DestroyWindow(res.win)
 end
@@ -1029,20 +1038,17 @@ function _get_font(font::StyleFont, ratio::Float64)
     end
 end
 
-# SDL_ttf's `TTF_HINTING_LIGHT_SUBPIXEL`, which the generated binding lacks.
-const _TTF_HINTING_LIGHT_SUBPIXEL = Cint(4)
-
 # A font draws as the layout measures it (`FontFileMeasure`). Light hinting fits
 # a glyph to the pixel rows only, so its ink keeps the width of the advance that
 # the layout gives it. Answers the handle.
 function _set_layout_rendering!(f::Ptr{TTF_Font})
-    TTF_SetFontHinting(f, _TTF_HINTING_LIGHT_SUBPIXEL)
+    TTF_SetFontHinting(f, TTF_HINTING_LIGHT_SUBPIXEL)
     f
 end
 
 # ── Fallback fonts ─────────────────────────────────────────────────────
 #
-# SDL2_ttf draws a character only in the font it is given, and a font it lacks
+# SDL3_ttf draws a character only in the font it is given, and a font it lacks
 # draws as a `.notdef` box. So `find_glyph_font_file` says which font draws each
 # character, and `compute_placed_glyphs` asks it for each glyph of a drawn text.
 # The fallback fonts are monochrome, so every glyph draws through the same
@@ -1059,29 +1065,21 @@ function _get_fallback_font(path::String, size::Int)
     end
 end
 
-# SDL_ttf, for the functions of it that the generated binding lacks. Each call
-# names `LibSDL2.libsdl2_ttf`, which the JLL sets when it loads, so the library is
-# found at run time. A constant keeps the path of the build machine, and a bundle
-# then opens a second SDL_ttf that has none of the fonts of the first.
-
 # Where SDL_ttf puts the glyph of `character` in the font `handle`, in device
 # pixels: the column of its pen origin and the row of its baseline in the surface
 # of the glyph, and a width and a height that the surface never exceeds. SDL_ttf
 # lays a glyph out as a string of one character: the pen starts at column 0, or
 # right of the ink of a negative left bearing, and the baseline is
-# `TTF_FontAscent` rows down, or lower when the ink rises above the ascent.
+# `TTF_GetFontAscent` rows down, or lower when the ink rises above the ascent.
 # `nothing` when the font has no metrics for the glyph.
 function _get_glyph_geometry(handle::Ptr{TTF_Font}, character::Char)
     left, right, bottom, top, advance = (Ref{Cint}(0) for _ in 1:5)
-    status = ccall((:TTF_GlyphMetrics32, LibSDL2.libsdl2_ttf), Cint,
-                   (Ptr{TTF_Font}, UInt32, Ref{Cint}, Ref{Cint}, Ref{Cint}, Ref{Cint}, Ref{Cint}),
-                   handle, UInt32(character), left, right, bottom, top, advance)
-    status == 0 || return nothing
-    ascent = Int(TTF_FontAscent(handle))
+    TTF_GetGlyphMetrics(handle, UInt32(character), left, right, bottom, top, advance) || return nothing
+    ascent = Int(TTF_GetFontAscent(handle))
     origin = max(0, -Int(left[]))
     baseline = max(ascent, Int(top[]))
     width = origin + max(Int(right[]), Int(advance[]))
-    height = baseline + max(Int(TTF_FontHeight(handle)) - ascent, -Int(bottom[]))
+    height = baseline + max(Int(TTF_GetFontHeight(handle)) - ascent, -Int(bottom[]))
     (origin, baseline, width, height)
 end
 
@@ -1091,8 +1089,7 @@ end
 function _render_glyph(handle::Ptr{TTF_Font}, character::Char, color::SDL_Color)
     geometry = _get_glyph_geometry(handle, character)
     geometry === nothing && return nothing
-    surface = ccall((:TTF_RenderGlyph32_Blended, LibSDL2.libsdl2_ttf), Ptr{SDL_Surface},
-                    (Ptr{TTF_Font}, UInt32, SDL_Color), handle, UInt32(character), color)
+    surface = TTF_RenderGlyph_Blended(handle, UInt32(character), color)
     surface == C_NULL && return nothing
     origin, baseline, _, _ = geometry
     (surface, origin, baseline)
@@ -1135,23 +1132,21 @@ function _render_text_surface(text::AbstractString, font::StyleFont, ratio::Floa
         width = max(width, left + x + Int(info.w))
         height = max(height, ascent - baseline + Int(info.h))
     end
-    combined = SDL_CreateRGBSurfaceWithFormat(UInt32(0), Cint(width), Cint(height),
-                                              Cint(32), UInt32(SDL_PIXELFORMAT_ARGB8888))
+    combined = SDL_CreateSurface(Cint(width), Cint(height), SDL_PIXELFORMAT_ARGB8888)
     if combined == C_NULL
-        foreach(glyph -> SDL_FreeSurface(glyph[1]), glyphs)
+        foreach(glyph -> SDL_DestroySurface(glyph[1]), glyphs)
         return nothing
     end
     # Every glyph has the colour of the text, so a surface of that colour with no
     # alpha keeps the colour exact where two glyphs blend over each other.
     red, green, blue, _ = color
-    SDL_FillRect(combined, C_NULL,
-                 SDL_MapRGBA(unsafe_load(combined).format, red, green, blue, UInt8(0)))
+    SDL_FillSurfaceRect(combined, C_NULL, SDL_MapSurfaceRGBA(combined, red, green, blue, UInt8(0)))
     for (surface, x, baseline) in glyphs
         info = unsafe_load(surface)
         SDL_SetSurfaceBlendMode(surface, SDL_BLENDMODE_BLEND)
         destination = Ref(SDL_Rect(Cint(left + x), Cint(ascent - baseline), info.w, info.h))
         SDL_BlitSurface(surface, C_NULL, combined, destination)
-        SDL_FreeSurface(surface)
+        SDL_DestroySurface(surface)
     end
     (combined, left, ascent)
 end
@@ -1208,12 +1203,12 @@ function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::I
         rendered === nothing && return
         surface, left, ascent = rendered
         texture = SDL_CreateTextureFromSurface(renderer, surface)
-        w_ref, h_ref = Ref{Cint}(0), Ref{Cint}(0)
-        SDL_QueryTexture(texture, C_NULL, C_NULL, w_ref, h_ref)
-        SDL_FreeSurface(surface)
+        w_ref, h_ref = Ref{Cfloat}(0), Ref{Cfloat}(0)
+        SDL_GetTextureSize(texture, w_ref, h_ref)
+        SDL_DestroySurface(surface)
         length(_text_texture_cache) >= _TEXT_TEXTURE_CACHE_CAP && _clear_text_texture_cache!()
         _, box_ascent, _ = compute_text_extent(text, font_style)
-        entry = _TextTexture(texture, Int(w_ref[]), Int(h_ref[]), left, ascent, box_ascent)
+        entry = _TextTexture(texture, round(Int, w_ref[]), round(Int, h_ref[]), left, ascent, box_ascent)
         _text_texture_cache[key] = entry
     end
 
@@ -1245,26 +1240,25 @@ function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::I
         dest = Ref(SDL_Rect(Cint(k * (round(Int, (elem.x + ox) * ratio) - entry.left)),
                             Cint(k * (round(Int, baseline * ratio) - entry.ascent)),
                             Cint(k * entry.dw), Cint(k * entry.dh)))
-        SDL_SetTextureScaleMode(entry.texture, SDL_ScaleModeNearest)
-        SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
-        SDL_RenderCopy(renderer, entry.texture, C_NULL, dest)
-        SDL_RenderSetScale(renderer, Cfloat(scale_x), Cfloat(scale_y))
+        SDL_SetTextureScaleMode(entry.texture, SDL_SCALEMODE_NEAREST)
+        _set_render_scale!(renderer, 1.0f0, 1.0f0)
+        _draw_render_texture!(renderer, entry.texture, C_NULL, dest)
+        _set_render_scale!(renderer, Cfloat(scale_x), Cfloat(scale_y))
     else
         dest = Ref(SDL_FRect(Cfloat(elem.x + ox - entry.left / ratio),
                              Cfloat(baseline - entry.ascent / ratio),
                              Cfloat(entry.dw / ratio), Cfloat(entry.dh / ratio)))
         SDL_SetTextureScaleMode(entry.texture, _is_software_renderer(renderer) ?
-                                SDL_ScaleModeNearest : SDL_ScaleModeLinear)
-        SDL_RenderCopyF(renderer, entry.texture, C_NULL, dest)
+                                SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR)
+        _draw_render_texture!(renderer, entry.texture, C_NULL, dest)
     end
 end
 
 # True when `renderer` is the software renderer of SDL: the renderer of each
 # offscreen render, and of a window on a machine with no accelerated driver.
 function _is_software_renderer(renderer::Ptr{SDL_Renderer})
-    info = Ref{SDL_RendererInfo}()
-    SDL_GetRendererInfo(renderer, info) == 0 &&
-        (info[].flags & SDL_RENDERER_SOFTWARE) != 0
+    name = SDL_GetRendererName(renderer)
+    name != C_NULL && unsafe_string(name) == SDL_SOFTWARE_RENDERER
 end
 
 # ── Render a GraphicsViewport element ────────────────────────────────
@@ -1316,27 +1310,88 @@ function _clip_intersect(a::SDL_Rect, b::SDL_Rect)
     SDL_Rect(Int32(x1), Int32(y1), Int32(max(0, x2 - x1)), Int32(max(0, y2 - y1)))
 end
 
-# The clip rectangle in force, or `nothing` when there is none.
+# The clip rectangle in force, in device pixels, or `nothing` when there is none.
 function _clip_current(renderer::Ptr{SDL_Renderer})
-    SDL_RenderIsClipEnabled(renderer) == SDL_FALSE && return nothing
+    SDL_RenderClipEnabled(renderer) || return nothing
     r = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
-    SDL_RenderGetClipRect(renderer, r)
+    SDL_GetRenderClipRect(renderer, r)
     r[]
 end
 
 # Put back the clip that was in force, or remove clipping when there was none.
 _clip_restore!(renderer::Ptr{SDL_Renderer}, prev::Nothing) =
-    SDL_RenderSetClipRect(renderer, C_NULL)
+    SDL_SetRenderClipRect(renderer, C_NULL)
 _clip_restore!(renderer::Ptr{SDL_Renderer}, prev::SDL_Rect) =
-    SDL_RenderSetClipRect(renderer, Ref(prev))
+    SDL_SetRenderClipRect(renderer, Ref(prev))
+
+# ── The scale of a render ──────────────────────────────────────────────
+#
+# SDL 3 keeps a clip rectangle in the units of the render scale that was in force
+# when it was set, and moves and grows it at each later change of the scale. The
+# backend sets each clip in device pixels and then draws at a scale, so the scale
+# of SDL stays 1 and the backend keeps the scale of each renderer itself:
+# `_fill_render_rect!`, `_draw_render_texture!` and `_draw_render_geometry!`
+# multiply the coordinates of what they draw by it, as SDL 2 did with its own
+# scale. A clip then stays in device pixels.
+const _RENDER_SCALES = Dict{Ptr{SDL_Renderer},NTuple{2,Float64}}()
 
 # The scale in force of `renderer`: the display density times the supersample
 # factor of a window or of an offscreen renderer, times the scale of each
 # viewport that the render is in.
-function _get_render_scale(renderer::Ptr{SDL_Renderer})
-    fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
-    SDL_RenderGetScale(renderer, fx, fy)
-    (fx[] > 0 ? Float64(fx[]) : 1.0, fy[] > 0 ? Float64(fy[]) : 1.0)
+_get_render_scale(renderer::Ptr{SDL_Renderer}) = get(_RENDER_SCALES, renderer, (1.0, 1.0))
+
+function _set_render_scale!(renderer::Ptr{SDL_Renderer}, scale_x::Real, scale_y::Real)
+    _RENDER_SCALES[renderer] = (Float64(scale_x), Float64(scale_y))
+    nothing
+end
+
+# Forget the scale of a renderer that is destroyed.
+_forget_render_scale!(renderer::Ptr{SDL_Renderer}) = (delete!(_RENDER_SCALES, renderer); nothing)
+
+# A rectangle in the units of the scale `(scale_x, scale_y)`, in device pixels.
+_scale_render_rect(rect::Union{SDL_Rect,SDL_FRect}, (scale_x, scale_y)::NTuple{2,Float64}) =
+    SDL_FRect(Cfloat(rect.x * scale_x), Cfloat(rect.y * scale_y),
+              Cfloat(rect.w * scale_x), Cfloat(rect.h * scale_y))
+
+_get_rect_value(rect::Union{SDL_Rect,SDL_FRect}) = rect
+_get_rect_value(rect::Ref) = rect[]
+
+# Fill `rect`, in the units of the scale of `renderer`, with its draw colour;
+# `C_NULL` fills the whole target.
+function _fill_render_rect!(renderer::Ptr{SDL_Renderer}, rect)
+    rect === C_NULL && return SDL_RenderFillRect(renderer, C_NULL)
+    SDL_RenderFillRect(renderer, Ref(_scale_render_rect(_get_rect_value(rect), _get_render_scale(renderer))))
+end
+
+# Copy the part `source` of `texture`, in its pixels, to `destination`, in the
+# units of the scale of `renderer`; `C_NULL` is the whole texture or the whole
+# target.
+function _draw_render_texture!(renderer::Ptr{SDL_Renderer}, texture::Ptr{SDL_Texture}, source, destination)
+    source_rect = source === C_NULL ? C_NULL : Ref(_scale_render_rect(_get_rect_value(source), (1.0, 1.0)))
+    destination_rect = destination === C_NULL ? C_NULL :
+        Ref(_scale_render_rect(_get_rect_value(destination), _get_render_scale(renderer)))
+    SDL_RenderTexture(renderer, texture, source_rect, destination_rect)
+end
+
+# A vertex of an untextured triangle at `(x, y)` in `color`.
+_make_vertex(x::Real, y::Real, color::SDL_FColor) =
+    SDL_Vertex(SDL_FPoint(Cfloat(x), Cfloat(y)), color, SDL_FPoint(0.0f0, 0.0f0))
+
+# The colour of a vertex: SDL 3 takes it as floats from 0 to 1.
+_make_vertex_color(red::UInt8, green::UInt8, blue::UInt8, alpha::UInt8) =
+    SDL_FColor(red / 255.0f0, green / 255.0f0, blue / 255.0f0, alpha / 255.0f0)
+
+# Draw the untextured triangles of `vertices`, in the units of the scale of
+# `renderer`, that `indices` name three by three, from 0.
+function _draw_render_geometry!(renderer::Ptr{SDL_Renderer}, vertices::Vector{SDL_Vertex},
+                                indices::Vector{Cint})
+    scale_x, scale_y = _get_render_scale(renderer)
+    scaled = [SDL_Vertex(SDL_FPoint(Cfloat(v.position.x * scale_x), Cfloat(v.position.y * scale_y)),
+                         v.color, v.tex_coord) for v in vertices]
+    GC.@preserve scaled indices begin
+        SDL_RenderGeometry(renderer, Ptr{SDL_Texture}(C_NULL), pointer(scaled), Cint(length(scaled)),
+                           pointer(indices), Cint(length(indices)))
+    end
 end
 
 # The device pixels that the logical box from `(x0, y0)` to `(x1, y1)` touches at
@@ -1407,20 +1462,20 @@ function _render_viewport!(renderer::Ptr{SDL_Renderer}, vp::GraphicsViewport, ox
     sx = plain || M.a == 0.0 ? 1.0 : M.a
     sy = plain || M.d == 0.0 ? 1.0 : M.d
     base_x, base_y = _get_render_scale(renderer)
-    SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
+    _set_render_scale!(renderer, 1.0f0, 1.0f0)
     prev = _clip_current(renderer)
     box = _make_texel_rect(vx, vy, vx + vw, vy + vh, base_x, base_y, ratio)
-    SDL_RenderSetClipRect(renderer, Ref(prev === nothing ? box : _clip_intersect(box, prev)))
-    SDL_RenderSetScale(renderer, Cfloat(base_x * sx), Cfloat(base_y * sy))
+    SDL_SetRenderClipRect(renderer, Ref(prev === nothing ? box : _clip_intersect(box, prev)))
+    _set_render_scale!(renderer, Cfloat(base_x * sx), Cfloat(base_y * sy))
     if plain
         _render_canvas!(renderer, canvas, org_x, org_y, edges, ratio;
                         paint, key = _make_render_key(paint, canvas, key))
     else
         _render_canvas!(renderer, canvas, org_x, org_y, edges, ratio)
     end
-    SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
+    _set_render_scale!(renderer, 1.0f0, 1.0f0)
     _clip_restore!(renderer, prev)
-    SDL_RenderSetScale(renderer, Cfloat(base_x), Cfloat(base_y))
+    _set_render_scale!(renderer, Cfloat(base_x), Cfloat(base_y))
 end
 
 # True when a viewport draws its content unscaled and unmoved, so a plain clip to
@@ -1494,7 +1549,7 @@ function _fill_corner_band!(renderer::Ptr{SDL_Renderer}, x::Int, y_edge::Int, w:
         span <= 0 && continue
         ylog = bottom ? (y_edge - (i + 1) / f) : (y_edge + i / f)
         fr = Ref(SDL_FRect(Cfloat(x + il), Cfloat(ylog), Cfloat(span), Cfloat(1.0 / f)))
-        SDL_RenderFillRectF(renderer, fr)
+        _fill_render_rect!(renderer, fr)
     end
 end
 
@@ -1508,7 +1563,7 @@ function _fill_rounded!(renderer::Ptr{SDL_Renderer}, x::Int, y::Int, w::Int, h_p
     r_br = clamp(r_br, 0, max_r); r_bl = clamp(r_bl, 0, max_r)
     if (r_tl | r_tr | r_br | r_bl) == 0
         sdl_rect = Ref(SDL_Rect(Int32(x), Int32(y), Int32(w), Int32(h_px)))
-        SDL_RenderFillRect(renderer, sdl_rect)
+        _fill_render_rect!(renderer, sdl_rect)
         return
     end
     top_max = max(r_tl, r_tr)
@@ -1516,12 +1571,10 @@ function _fill_rounded!(renderer::Ptr{SDL_Renderer}, x::Int, y::Int, w::Int, h_p
     mid_h = h_px - top_max - bot_max
     if mid_h > 0
         mid = Ref(SDL_Rect(Int32(x), Int32(y + top_max), Int32(w), Int32(mid_h)))
-        SDL_RenderFillRect(renderer, mid)
+        _fill_render_rect!(renderer, mid)
     end
     # Device pixels per logical pixel (the active RenderSetScale).
-    fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
-    SDL_RenderGetScale(renderer, fx, fy)
-    f = Float64(fx[]); f <= 0 && (f = 1.0)
+    f = _get_render_scale(renderer)[1]
     _fill_corner_band!(renderer, x, y,        w, r_tl, r_tr, top_max, f, false)
     _fill_corner_band!(renderer, x, y + h_px, w, r_bl, r_br, bot_max, f, true)
 end
@@ -1553,7 +1606,7 @@ function _fill_ring_band!(renderer::Ptr{SDL_Renderer}, x::Int, y_edge::Int, w::I
         if dy_in <= 0
             fr = Ref(SDL_FRect(Cfloat(outer_l), Cfloat(ylog),
                                Cfloat(outer_r - outer_l), Cfloat(hlog)))
-            SDL_RenderFillRectF(renderer, fr)
+            _fill_render_rect!(renderer, fr)
             continue
         end
         inner_l = x + bw + _corner_inset_dev(rl_in, dy_in) / f
@@ -1561,12 +1614,12 @@ function _fill_ring_band!(renderer::Ptr{SDL_Renderer}, x::Int, y_edge::Int, w::I
         if inner_l - outer_l > 0
             fr = Ref(SDL_FRect(Cfloat(outer_l), Cfloat(ylog),
                                Cfloat(inner_l - outer_l), Cfloat(hlog)))
-            SDL_RenderFillRectF(renderer, fr)
+            _fill_render_rect!(renderer, fr)
         end
         if outer_r - inner_r > 0
             fr = Ref(SDL_FRect(Cfloat(inner_r), Cfloat(ylog),
                                Cfloat(outer_r - inner_r), Cfloat(hlog)))
-            SDL_RenderFillRectF(renderer, fr)
+            _fill_render_rect!(renderer, fr)
         end
     end
 end
@@ -1584,14 +1637,14 @@ function _stroke_rounded_ring!(renderer::Ptr{SDL_Renderer}, x::Int, y::Int, w::I
     if (r_tl | r_tr | r_br | r_bl) == 0
         # Four edge rectangles that tile the ring without overlapping, so a
         # translucent border color does not double-blend at the corners.
-        SDL_RenderFillRect(renderer, Ref(SDL_Rect(Int32(x), Int32(y), Int32(w), Int32(bw))))
-        SDL_RenderFillRect(renderer, Ref(SDL_Rect(Int32(x), Int32(y + h_px - bw),
+        _fill_render_rect!(renderer, Ref(SDL_Rect(Int32(x), Int32(y), Int32(w), Int32(bw))))
+        _fill_render_rect!(renderer, Ref(SDL_Rect(Int32(x), Int32(y + h_px - bw),
                                                   Int32(w), Int32(bw))))
         side_h = h_px - 2bw
         if side_h > 0
-            SDL_RenderFillRect(renderer, Ref(SDL_Rect(Int32(x), Int32(y + bw),
+            _fill_render_rect!(renderer, Ref(SDL_Rect(Int32(x), Int32(y + bw),
                                                       Int32(bw), Int32(side_h))))
-            SDL_RenderFillRect(renderer, Ref(SDL_Rect(Int32(x + w - bw), Int32(y + bw),
+            _fill_render_rect!(renderer, Ref(SDL_Rect(Int32(x + w - bw), Int32(y + bw),
                                                       Int32(bw), Int32(side_h))))
         end
         return
@@ -1604,13 +1657,11 @@ function _stroke_rounded_ring!(renderer::Ptr{SDL_Renderer}, x::Int, y::Int, w::I
     mid_h = h_px - top_band - bot_band
     if mid_h > 0
         left = Ref(SDL_Rect(Int32(x), Int32(y + top_band), Int32(bw), Int32(mid_h)))
-        SDL_RenderFillRect(renderer, left)
+        _fill_render_rect!(renderer, left)
         right = Ref(SDL_Rect(Int32(x + w - bw), Int32(y + top_band), Int32(bw), Int32(mid_h)))
-        SDL_RenderFillRect(renderer, right)
+        _fill_render_rect!(renderer, right)
     end
-    fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
-    SDL_RenderGetScale(renderer, fx, fy)
-    f = Float64(fx[]); f <= 0 && (f = 1.0)
+    f = _get_render_scale(renderer)[1]
     _fill_ring_band!(renderer, x, y,        w, r_tl, r_tr, top_band, bw, f, false)
     _fill_ring_band!(renderer, x, y + h_px, w, r_bl, r_br, bot_band, bw, f, true)
 end
@@ -1659,10 +1710,10 @@ end
 function _draw_line_span!(renderer::Ptr{SDL_Renderer}, x1::Int, y1::Int, x2::Int, y2::Int,
                           wdt::Int, r::UInt8, g::UInt8, b::UInt8, a::UInt8)
     if y1 == y2          # horizontal rule
-        SDL_RenderFillRect(renderer, Ref(SDL_Rect(Int32(min(x1, x2)), Int32(y1 - wdt ÷ 2),
+        _fill_render_rect!(renderer, Ref(SDL_Rect(Int32(min(x1, x2)), Int32(y1 - wdt ÷ 2),
                                                   Int32(abs(x2 - x1) + 1), Int32(wdt))))
     elseif x1 == x2      # vertical rule
-        SDL_RenderFillRect(renderer, Ref(SDL_Rect(Int32(x1 - wdt ÷ 2), Int32(min(y1, y2)),
+        _fill_render_rect!(renderer, Ref(SDL_Rect(Int32(x1 - wdt ÷ 2), Int32(min(y1, y2)),
                                                   Int32(wdt), Int32(abs(y2 - y1) + 1))))
     else                 # diagonal: one filled quad (two triangles)
         # SDL's line primitive is not anti-aliased. Draw the stroke as a quad
@@ -1720,19 +1771,15 @@ function _fill_thick_line!(renderer::Ptr{SDL_Renderer}, x1::Float64, y1::Float64
     ex = ux * hw;   ey = uy * hw           # square-cap extension
     x1c = x1 - ex; y1c = y1 - ey
     x2c = x2 + ex; y2c = y2 + ey
-    col = SDL_Color(r, g, b, a)
-    z = SDL_FPoint(0.0f0, 0.0f0)
+    col = _make_vertex_color(r, g, b, a)
     verts = SDL_Vertex[
-        SDL_Vertex(SDL_FPoint(Cfloat(x1c - px), Cfloat(y1c - py)), col, z),
-        SDL_Vertex(SDL_FPoint(Cfloat(x1c + px), Cfloat(y1c + py)), col, z),
-        SDL_Vertex(SDL_FPoint(Cfloat(x2c + px), Cfloat(y2c + py)), col, z),
-        SDL_Vertex(SDL_FPoint(Cfloat(x2c - px), Cfloat(y2c - py)), col, z),
+        _make_vertex(Cfloat(x1c - px), Cfloat(y1c - py), col),
+        _make_vertex(Cfloat(x1c + px), Cfloat(y1c + py), col),
+        _make_vertex(Cfloat(x2c + px), Cfloat(y2c + py), col),
+        _make_vertex(Cfloat(x2c - px), Cfloat(y2c - py), col),
     ]
     idx = Cint[0, 1, 2, 0, 2, 3]
-    GC.@preserve verts idx begin
-        SDL_RenderGeometry(renderer, Ptr{SDL_Texture}(C_NULL),
-                           pointer(verts), Cint(4), pointer(idx), Cint(6))
-    end
+    _draw_render_geometry!(renderer, verts, idx)
 end
 
 # ── Render polyline / spline edges (+ arrowheads) ────────────────────
@@ -1740,18 +1787,14 @@ end
 # Fill the triangle `verts` (three (x,y) floats) with the current draw color.
 function _fill_triangle!(renderer::Ptr{SDL_Renderer}, verts3,
                          r::UInt8, g::UInt8, b::UInt8, a::UInt8)
-    col = SDL_Color(r, g, b, a)
-    z = SDL_FPoint(0.0f0, 0.0f0)
+    col = _make_vertex_color(r, g, b, a)
     verts = SDL_Vertex[
-        SDL_Vertex(SDL_FPoint(Cfloat(verts3[1][1]), Cfloat(verts3[1][2])), col, z),
-        SDL_Vertex(SDL_FPoint(Cfloat(verts3[2][1]), Cfloat(verts3[2][2])), col, z),
-        SDL_Vertex(SDL_FPoint(Cfloat(verts3[3][1]), Cfloat(verts3[3][2])), col, z),
+        _make_vertex(Cfloat(verts3[1][1]), Cfloat(verts3[1][2]), col),
+        _make_vertex(Cfloat(verts3[2][1]), Cfloat(verts3[2][2]), col),
+        _make_vertex(Cfloat(verts3[3][1]), Cfloat(verts3[3][2]), col),
     ]
     idx = Cint[0, 1, 2]
-    GC.@preserve verts idx begin
-        SDL_RenderGeometry(renderer, Ptr{SDL_Texture}(C_NULL),
-                           pointer(verts), Cint(3), pointer(idx), Cint(3))
-    end
+    _draw_render_geometry!(renderer, verts, idx)
 end
 
 # Draw a connected polyline of (x,y) floats with stroke width `wdt`, honouring
@@ -1916,18 +1959,13 @@ function _fill_polygon!(renderer::Ptr{SDL_Renderer}, pts,
                         r::UInt8, g::UInt8, b::UInt8, a::UInt8)
     tris = _polygon_triangles(pts)
     isempty(tris) && return
-    col = SDL_Color(r, g, b, a)
-    z = SDL_FPoint(0.0f0, 0.0f0)
-    verts = SDL_Vertex[SDL_Vertex(SDL_FPoint(Cfloat(p[1]), Cfloat(p[2])), col, z) for p in pts]
+    col = _make_vertex_color(r, g, b, a)
+    verts = SDL_Vertex[_make_vertex(Cfloat(p[1]), Cfloat(p[2]), col) for p in pts]
     idx = Cint[]
     for t in tris
         push!(idx, Cint(t[1] - 1), Cint(t[2] - 1), Cint(t[3] - 1))
     end
-    GC.@preserve verts idx begin
-        SDL_RenderGeometry(renderer, Ptr{SDL_Texture}(C_NULL),
-                           pointer(verts), Cint(length(verts)),
-                           pointer(idx), Cint(length(idx)))
-    end
+    _draw_render_geometry!(renderer, verts, idx)
 end
 
 function _render_polygon!(renderer::Ptr{SDL_Renderer}, pg::GraphicsPolygon, ox::Int, oy::Int)
@@ -1970,9 +2008,7 @@ end
 # magnifies.
 function _fill_disc!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int)
     rad <= 0 && return
-    fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
-    SDL_RenderGetScale(renderer, fx, fy)
-    f = Float64(fx[]); f <= 0 && (f = 1.0)
+    f = _get_render_scale(renderer)[1]
     n = round(Int, rad * f)               # device rows from centre to edge
     for k in -n:(n - 1)
         yc = (k + 0.5) / f                # logical y offset at the device-row centre
@@ -1980,7 +2016,7 @@ function _fill_disc!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int)
         half <= 0 && continue
         fr = Ref(SDL_FRect(Cfloat(cx - half), Cfloat(cy + k / f),
                            Cfloat(2 * half), Cfloat(1.0 / f)))
-        SDL_RenderFillRectF(renderer, fr)
+        _fill_render_rect!(renderer, fr)
     end
 end
 
@@ -1992,9 +2028,7 @@ function _stroke_ring!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int, 
     rad <= 0 && return
     bw = clamp(bw, 1, rad)
     rin = rad - bw
-    fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
-    SDL_RenderGetScale(renderer, fx, fy)
-    f = Float64(fx[]); f <= 0 && (f = 1.0)
+    f = _get_render_scale(renderer)[1]
     n = round(Int, rad * f)
     for k in -n:(n - 1)
         yc = (k + 0.5) / f
@@ -2003,15 +2037,15 @@ function _stroke_ring!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int, 
         ylog = cy + k / f
         h = 1.0 / f
         if rin <= 0 || abs(yc) >= rin
-            SDL_RenderFillRectF(renderer, Ref(SDL_FRect(Cfloat(cx - outer), Cfloat(ylog),
+            _fill_render_rect!(renderer, Ref(SDL_FRect(Cfloat(cx - outer), Cfloat(ylog),
                                                         Cfloat(2 * outer), Cfloat(h))))
         else
             inner = sqrt(max(0.0, rin * rin - yc * yc))
             band = outer - inner
             band <= 0 && continue
-            SDL_RenderFillRectF(renderer, Ref(SDL_FRect(Cfloat(cx - outer), Cfloat(ylog),
+            _fill_render_rect!(renderer, Ref(SDL_FRect(Cfloat(cx - outer), Cfloat(ylog),
                                                         Cfloat(band), Cfloat(h))))
-            SDL_RenderFillRectF(renderer, Ref(SDL_FRect(Cfloat(cx + inner), Cfloat(ylog),
+            _fill_render_rect!(renderer, Ref(SDL_FRect(Cfloat(cx + inner), Cfloat(ylog),
                                                         Cfloat(band), Cfloat(h))))
         end
     end
@@ -2049,29 +2083,22 @@ end
 function _fill_arc_band!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int, bw::Int,
                          start::Float64, sweep::Float64,
                          r::UInt8, g::UInt8, b::UInt8, a::UInt8)
-    fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
-    SDL_RenderGetScale(renderer, fx, fy)
-    f = Float64(fx[]); f <= 0 && (f = 1.0)
+    f = _get_render_scale(renderer)[1]
     rin = rad - bw
     n = max(2, ceil(Int, deg2rad(sweep) * rad * f / 2))
-    col = SDL_Color(r, g, b, a)
-    z = SDL_FPoint(0.0f0, 0.0f0)
+    col = _make_vertex_color(r, g, b, a)
     verts = Vector{SDL_Vertex}(undef, 2 * (n + 1))
     for k in 0:n
         s, c = sincosd(start + sweep * k / n)
-        verts[2k + 1] = SDL_Vertex(SDL_FPoint(Cfloat(cx + rad * s), Cfloat(cy - rad * c)), col, z)
-        verts[2k + 2] = SDL_Vertex(SDL_FPoint(Cfloat(cx + rin * s), Cfloat(cy - rin * c)), col, z)
+        verts[2k + 1] = _make_vertex(Cfloat(cx + rad * s), Cfloat(cy - rad * c), col)
+        verts[2k + 2] = _make_vertex(Cfloat(cx + rin * s), Cfloat(cy - rin * c), col)
     end
     idx = Vector{Cint}(undef, 6n)
     for k in 0:(n - 1)
         o = Cint(2k)
         idx[6k + 1:6k + 6] .= (o, o + Cint(1), o + Cint(2), o + Cint(1), o + Cint(3), o + Cint(2))
     end
-    GC.@preserve verts idx begin
-        SDL_RenderGeometry(renderer, Ptr{SDL_Texture}(C_NULL),
-                           pointer(verts), Cint(length(verts)),
-                           pointer(idx), Cint(length(idx)))
-    end
+    _draw_render_geometry!(renderer, verts, idx)
 end
 
 function _render_arc!(renderer::Ptr{SDL_Renderer}, arc::GraphicsArc, ox::Int, oy::Int)
@@ -2098,10 +2125,10 @@ function _render_image!(renderer::Ptr{SDL_Renderer}, img::GraphicsImage, ox::Int
     data === nothing && return
     if data isa Ptr
         dest = Ref(SDL_Rect(img.x + ox, img.y + oy, img.w, img.h))
-        SDL_RenderCopy(renderer, Ptr{SDL_Texture}(data), C_NULL, dest)
+        _draw_render_texture!(renderer, Ptr{SDL_Texture}(data), C_NULL, dest)
     elseif data isa Tuple && length(data) == 3 && data[1] isa Vector{UInt8}
         # Decoded image carrying its own native size: (pixels, nw, nh).
-        # Build the surface at the native resolution and let SDL_RenderCopy
+        # Build the surface at the native resolution and let SDL_RenderTexture
         # scale it into the span's display box (img.w × img.h).
         buf, nw, nh = data[1]::Vector{UInt8}, Int(data[2]), Int(data[3])
         _blit_rgba!(renderer, buf, nw, nh, img.x + ox, img.y + oy, Int(img.w), Int(img.h))
@@ -2118,17 +2145,18 @@ end
 function _blit_rgba!(renderer::Ptr{SDL_Renderer}, buf::Vector{UInt8},
                      src_w::Int, src_h::Int, dx::Int, dy::Int, dw::Int, dh::Int)
     (src_w <= 0 || src_h <= 0) && return
-    surface = SDL_CreateRGBSurfaceFrom(
-        pointer(buf), Int32(src_w), Int32(src_h), Int32(32), Int32(src_w * 4),
-        0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000)
-    surface == C_NULL && return
-    texture = SDL_CreateTextureFromSurface(renderer, surface)
+    GC.@preserve buf begin
+        surface = SDL_CreateSurfaceFrom(Cint(src_w), Cint(src_h), SDL_PIXELFORMAT_RGBA32,
+                                        pointer(buf), Cint(src_w * 4))
+        surface == C_NULL && return
+        texture = SDL_CreateTextureFromSurface(renderer, surface)
+        SDL_DestroySurface(surface)
+    end
     if texture != C_NULL
         dest = Ref(SDL_Rect(dx, dy, dw, dh))
-        SDL_RenderCopy(renderer, texture, C_NULL, dest)
+        _draw_render_texture!(renderer, texture, C_NULL, dest)
         SDL_DestroyTexture(texture)
     end
-    SDL_FreeSurface(surface)
 end
 
 # ── Dispatch over a heterogeneous element list ────────────────────────
@@ -2307,6 +2335,10 @@ function _ensure_ss_target!(res::SdlWindowResources)
         res.target = SDL_CreateTexture(res.renderer, UInt32(SDL_PIXELFORMAT_RGBA8888),
                                        Int32(SDL_TEXTUREACCESS_TARGET), Int32(tw), Int32(th))
         res.target == C_NULL && return false
+        # The copy to the window replaces its pixels and averages each block of
+        # `ss` by `ss` of them. SDL 3 gives a target the blend mode BLEND.
+        SDL_SetTextureBlendMode(res.target, SDL_BLENDMODE_NONE)
+        SDL_SetTextureScaleMode(res.target, SDL_SCALEMODE_LINEAR)
         res.target_w, res.target_h = tw, th
         # A fresh target holds undefined pixels and invalidates any cached
         # dirty-unit bounds — repaint the whole window next frame.
@@ -4367,15 +4399,15 @@ function _paint_dirty_rects!(renderer::Ptr{SDL_Renderer}, canvas::GraphicsCanvas
     scale_x, scale_y = _get_render_scale(renderer)
     for r in rects
         clip = Ref(_make_texel_rect(r[1], r[2], r[3], r[4], scale_x, scale_y, ratio))
-        SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
-        SDL_RenderSetClipRect(renderer, clip)
+        _set_render_scale!(renderer, 1.0f0, 1.0f0)
+        SDL_SetRenderClipRect(renderer, clip)
         SDL_SetRenderDrawColor(renderer, bg[1], bg[2], bg[3], bg[4])
-        SDL_RenderFillRect(renderer, clip)
-        SDL_RenderSetScale(renderer, Cfloat(scale_x), Cfloat(scale_y))
+        _fill_render_rect!(renderer, clip)
+        _set_render_scale!(renderer, Cfloat(scale_x), Cfloat(scale_y))
         paint === nothing || (paint.rect = r)
         _render_canvas!(renderer, canvas, 0, 0, _ClipEdges(0, 0, width, height), ratio; paint, key)
     end
-    SDL_RenderSetClipRect(renderer, C_NULL)
+    SDL_SetRenderClipRect(renderer, C_NULL)
     paint
 end
 
@@ -4396,15 +4428,19 @@ _get_kept_box(box::NTuple{4,Int}, offset::NTuple{2,Int}) =
 # pixels, made again when it is smaller. False when SDL can not make one.
 function _ensure_scratch_texture!(res::SdlWindowResources, width::Int, height::Int)::Bool
     if res.scratch != C_NULL
-        held_width, held_height = Ref{Cint}(0), Ref{Cint}(0)
-        SDL_QueryTexture(res.scratch, C_NULL, C_NULL, held_width, held_height)
+        held_width, held_height = Ref{Cfloat}(0), Ref{Cfloat}(0)
+        SDL_GetTextureSize(res.scratch, held_width, held_height)
         held_width[] >= width && held_height[] >= height && return true
-        width, height = max(width, Int(held_width[])), max(height, Int(held_height[]))
+        width, height = max(width, round(Int, held_width[])), max(height, round(Int, held_height[]))
         SDL_DestroyTexture(res.scratch)
     end
     res.scratch = SDL_CreateTexture(res.renderer, UInt32(SDL_PIXELFORMAT_RGBA8888),
                                     Int32(SDL_TEXTUREACCESS_TARGET), Int32(width), Int32(height))
-    res.scratch != C_NULL
+    res.scratch == C_NULL && return false
+    # A copy through the scratch texture moves pixels and blends nothing, and SDL 3
+    # gives a target the blend mode BLEND.
+    SDL_SetTextureBlendMode(res.scratch, SDL_BLENDMODE_NONE)
+    true
 end
 
 # Copy the pixels that stay in `box` by `offset` logical pixels, in the kept target
@@ -4427,13 +4463,13 @@ function _copy_target_box!(res::SdlWindowResources, box::NTuple{4,Int}, offset::
     SDL_SetTextureBlendMode(res.target, SDL_BLENDMODE_NONE)
     SDL_SetTextureBlendMode(res.scratch, SDL_BLENDMODE_NONE)
     SDL_SetRenderTarget(renderer, res.scratch)
-    SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
-    SDL_RenderSetClipRect(renderer, C_NULL)
-    SDL_RenderCopy(renderer, res.target, Ref(source), Ref(whole))
+    _set_render_scale!(renderer, 1.0f0, 1.0f0)
+    SDL_SetRenderClipRect(renderer, C_NULL)
+    _draw_render_texture!(renderer, res.target, Ref(source), Ref(whole))
     SDL_SetRenderTarget(renderer, res.target)
-    SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
-    SDL_RenderSetClipRect(renderer, C_NULL)
-    SDL_RenderCopy(renderer, res.scratch, Ref(whole), Ref(moved))
+    _set_render_scale!(renderer, 1.0f0, 1.0f0)
+    SDL_SetRenderClipRect(renderer, C_NULL)
+    _draw_render_texture!(renderer, res.scratch, Ref(whole), Ref(moved))
     SDL_SetTextureBlendMode(res.target, blend[])
     true
 end
@@ -4452,7 +4488,7 @@ function _copy_surface_box!(off, res::SdlWindowResources, box::NTuple{4,Int}, of
     x, y, w, h = Int(source.x), Int(source.y), Int(source.w), Int(source.h)
     (min(x, x + dx) >= 0 && min(y, y + dy) >= 0 &&
      max(x, x + dx) + w <= surface.w && max(y, y + dy) + h <= surface.h) || return false
-    SDL_RenderFlush(off.renderer)
+    SDL_FlushRenderer(off.renderer)
     pitch = Int(surface.pitch)
     pixels = Ptr{UInt8}(surface.pixels)
     for row in (dy > 0 ? (h - 1:-1:0) : (0:h - 1))
@@ -4479,7 +4515,7 @@ end
 function _outline_dirty_rects!(renderer::Ptr{SDL_Renderer}, rects, thickness::Int)
     SDL_SetRenderDrawColor(renderer, 0xff, 0x00, 0x00, 0xff)
     for bar in _compute_union_outline(rects, thickness)
-        SDL_RenderFillRect(renderer, Ref(_to_sdl_rect(bar)))
+        _fill_render_rect!(renderer, Ref(_to_sdl_rect(bar)))
     end
     nothing
 end
@@ -4593,11 +4629,11 @@ function _render_window!(backend::SdlBackend, res::SdlWindowResources,
         computed, _ = _walk_window_change!(res, canvas)
         changed = res.first_paint || !isempty(computed)
         res.first_paint = false
-        SDL_RenderSetScale(renderer, scale, scale)
+        _set_render_scale!(renderer, scale, scale)
         SDL_SetRenderDrawColor(renderer, bg[1], bg[2], bg[3], bg[4])
         SDL_RenderClear(renderer)
         _render_canvas!(renderer, canvas, 0, 0, _ClipEdges(0, 0, res.width, res.height), res.ratio)
-        SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
+        _set_render_scale!(renderer, 1.0f0, 1.0f0)
         SDL_RenderPresent(renderer)
         return changed
     end
@@ -4623,9 +4659,9 @@ function _render_window!(backend::SdlBackend, res::SdlWindowResources,
     # The pixels that stay in the box of a move go to their new place first. A full
     # paint covers each box, so it copies nothing.
     copied = _copy_moved_boxes!((box, offset) -> _copy_target_box!(res, box, offset), rects, moves)
-    SDL_RenderSetScale(renderer, rss, rss)
+    _set_render_scale!(renderer, rss, rss)
     _paint_dirty_rects!(renderer, canvas, rects, bg, res.width, res.height, res.ratio; records)
-    SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
+    _set_render_scale!(renderer, 1.0f0, 1.0f0)
     SDL_SetRenderTarget(renderer, C_NULL)
 
     # Copy only the damaged rects from the retained target to the window
@@ -4644,14 +4680,14 @@ function _render_window!(backend::SdlBackend, res::SdlWindowResources,
         # back-buffer below, never retained in `res.target` nor recorded in
         # `damage_history` — are painted over instead of accumulating into a
         # trail. The current frame's dirty region is still shown by its outline.
-        SDL_RenderCopy(renderer, res.target, C_NULL, C_NULL)
+        _draw_render_texture!(renderer, res.target, C_NULL, C_NULL)
     else
         for r in _compute_window_damage(res, rects, copied, age)
             src = Ref(SDL_Rect(round(Int32, r[1] * rss), round(Int32, r[2] * rss),
                                round(Int32, (r[3] - r[1]) * rss), round(Int32, (r[4] - r[2]) * rss)))
             dst = Ref(SDL_Rect(round(Int32, r[1] * scale), round(Int32, r[2] * scale),
                                round(Int32, (r[3] - r[1]) * scale), round(Int32, (r[4] - r[2]) * scale)))
-            SDL_RenderCopy(renderer, res.target, src, dst)
+            _draw_render_texture!(renderer, res.target, src, dst)
         end
     end
     # Record this frame's content damage (most-recent first) for future copies.
@@ -4663,9 +4699,9 @@ function _render_window!(backend::SdlBackend, res::SdlWindowResources,
         # straight onto the back-buffer (not into `res.target`), so they would
         # ghost across frames; the forced full copy above repaints over the
         # previous frame's outlines, leaving only the current ones visible.
-        SDL_RenderSetScale(renderer, scale, scale)
+        _set_render_scale!(renderer, scale, scale)
         _outline_dirty_rects!(renderer, _get_held_outline!(backend, res, rects), 1)
-        SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
+        _set_render_scale!(renderer, 1.0f0, 1.0f0)
     end
     SDL_RenderPresent(renderer)
     changed
@@ -4705,9 +4741,7 @@ function _downsample_surface(big::Ptr{SDL_Surface}, width::Int, height::Int, S::
     bs = unsafe_load(big)
     bigpix = Ptr{UInt32}(bs.pixels)
     bigstride = Int(bs.pitch) ÷ 4
-    small = SDL_CreateRGBSurface(UInt32(0), Int32(width), Int32(height), Int32(32),
-                                 UInt32(0x00FF0000), UInt32(0x0000FF00),
-                                 UInt32(0x000000FF), UInt32(0xFF000000))
+    small = SDL_CreateSurface(Cint(width), Cint(height), SDL_PIXELFORMAT_ARGB8888)
     @assert small != C_NULL "SDL downsample surface creation failed"
     ss = unsafe_load(small)
     smallpix = Ptr{UInt32}(ss.pixels)
@@ -4756,14 +4790,15 @@ function open_offscreen_renderer(width::Integer, height::Integer;
     sc = Float64(density)
     out_w = max(1, round(Int, width  * sc))
     out_h = max(1, round(Int, height * sc))
-    surface = SDL_CreateRGBSurface(UInt32(0), Int32(out_w * S), Int32(out_h * S), Int32(32),
-                                   UInt32(0x00FF0000), UInt32(0x0000FF00),
-                                   UInt32(0x000000FF), UInt32(0xFF000000))
+    surface = SDL_CreateSurface(Cint(out_w * S), Cint(out_h * S), SDL_PIXELFORMAT_ARGB8888)
     @assert surface != C_NULL "SDL surface creation failed: $(unsafe_string(SDL_GetError()))"
     renderer = SDL_CreateSoftwareRenderer(surface)
     @assert renderer != C_NULL "SDL software renderer creation failed: $(unsafe_string(SDL_GetError()))"
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
-    SDL_RenderSetScale(renderer, Float32(sc * S), Float32(sc * S))
+    # An image is scaled to its box as a block of pixels, and SDL 3 samples a
+    # texture linearly unless it is told otherwise.
+    SDL_SetDefaultTextureScaleMode(renderer, SDL_SCALEMODE_NEAREST)
+    _set_render_scale!(renderer, Float32(sc * S), Float32(sc * S))
     (surface = surface, renderer = renderer, S = S, sc = sc, out_w = out_w, out_h = out_h,
      width = Int(width), height = Int(height), zoom = 1.0)
 end
@@ -4790,7 +4825,7 @@ _get_offscreen_content_scale(off) = off.sc * off.zoom
 function _render_canvas_offscreen!(off, canvas::GraphicsCanvas, width::Integer,
                                    height::Integer, background::NTuple{4,UInt8})
     scale = _get_offscreen_content_scale(off)
-    SDL_RenderSetScale(off.renderer, Float32(scale * off.S), Float32(scale * off.S))
+    _set_render_scale!(off.renderer, Float32(scale * off.S), Float32(scale * off.S))
     r, g, b, a = background
     SDL_SetRenderDrawColor(off.renderer, r, g, b, a)
     SDL_RenderClear(off.renderer)
@@ -4801,23 +4836,25 @@ end
 # Render `overlay` over the picture of `off`, in the logical pixels of the frame
 # and at the density of the frame, whatever the zoom of the content.
 function _render_overlay_offscreen!(off, overlay::GraphicsCanvas)
-    SDL_RenderSetScale(off.renderer, Float32(off.sc * off.S), Float32(off.sc * off.S))
+    _set_render_scale!(off.renderer, Float32(off.sc * off.S), Float32(off.sc * off.S))
     _render_canvas!(off.renderer, overlay, 0, 0, _ClipEdges(0, 0, off.width, off.height), off.sc)
     nothing
 end
 
 # The surface to save: the box-downsampled output when supersampling (a fresh
-# surface the caller must `SDL_FreeSurface`), or the big surface itself when not
-# (do not free it separately — `close_offscreen_renderer` owns it).
+# surface the caller must `SDL_DestroySurface`), or the big surface itself when not
+# (do not free it separately — `close_offscreen_renderer` owns it). The software
+# renderer of SDL 3 holds its draws back until a flush, so the surface holds the
+# whole picture only after one.
 function _offscreen_output_surface(off)
+    SDL_FlushRenderer(off.renderer)
     off.S > 1 ? _downsample_surface(off.surface, off.out_w, off.out_h, off.S) : off.surface
 end
 
 # Save a surface to a BMP file.
 function _save_surface_bmp(surface::Ptr{SDL_Surface}, filename::AbstractString)
-    rw = SDL_RWFromFile(filename, "wb")
-    @assert rw != C_NULL "Failed to open output file: $filename"
-    SDL_SaveBMP_RW(surface, rw, Int32(1))   # freedst=1 — SDL closes the RW handle
+    SDL_SaveBMP(surface, filename) ||
+        error("write_image: SDL_SaveBMP failed for $filename: $(unsafe_string(SDL_GetError()))")
     nothing
 end
 
@@ -4828,8 +4865,9 @@ Free the surface and the renderer that [`open_offscreen_renderer`](@ref) opened.
 """
 function close_offscreen_renderer(off)
     _evict_renderer_textures!(off.renderer)
+    _forget_render_scale!(off.renderer)
     SDL_DestroyRenderer(off.renderer)
-    SDL_FreeSurface(off.surface)
+    SDL_DestroySurface(off.surface)
     nothing
 end
 
@@ -4838,12 +4876,12 @@ end
                 width::Integer = 800, height::Integer = 600,
                 background::NTuple{4,UInt8} = (0xf9, 0xf9, 0xfb, 0xff)) -> ImageFile
 
-Low-level overload. Render `canvas` to an offscreen SDL2 software renderer and
+Low-level overload. Render `canvas` to an offscreen SDL software renderer and
 save the result to `filename`. Returns an `ImageFile` document.
-No window is required; SDL2 + SDL_ttf are initialized lazily.
+No window is required; SDL and SDL_ttf are initialized lazily.
 
-Supported extensions (case-insensitive): `.bmp` (via `SDL_SaveBMP_RW`) and
-`.png` (via `IMG_SavePNG` from SDL2_image).
+Supported extensions (case-insensitive): `.bmp` (via `SDL_SaveBMP`) and
+`.png` (via `IMG_SavePNG` from SDL3_image).
 
 Most callers should use `write_image(document, projection, filename)` instead.
 """
@@ -4862,14 +4900,14 @@ function BackendModule.write_image(canvas::GraphicsCanvas, filename::AbstractStr
             if ext == ".bmp"
                 _save_surface_bmp(out_surface, filename)
             elseif ext == ".png"
-                if IMG_SavePNG(out_surface, filename) != 0
+                if !IMG_SavePNG(out_surface, filename)
                     error("write_image: IMG_SavePNG failed for $filename: $(unsafe_string(SDL_GetError()))")
                 end
             else
                 error("write_image: unsupported format \"$ext\" (only .bmp and .png are supported)")
             end
         finally
-            out_surface !== off.surface && SDL_FreeSurface(out_surface)
+            out_surface !== off.surface && SDL_DestroySurface(out_surface)
         end
     finally
         close_offscreen_renderer(off)
@@ -5068,11 +5106,11 @@ function write_offscreen_frames!(off, canvas::GraphicsCanvas; background::NTuple
             # flat colour and compress ~10-50x, so the frame pile stays small
             # instead of filling the disk quota on a long high-resolution recording.
             fn = joinpath(folder, "frame_$(lpad(frame[], 6, '0')).png")
-            IMG_SavePNG(out_surface, fn) == 0 ||
+            IMG_SavePNG(out_surface, fn) ||
                 error("write_offscreen_frames!: IMG_SavePNG failed for $fn: $(unsafe_string(SDL_GetError()))")
         end
     finally
-        out_surface !== off.surface && SDL_FreeSurface(out_surface)
+        out_surface !== off.surface && SDL_DestroySurface(out_surface)
     end
     nothing
 end
@@ -5098,7 +5136,7 @@ another zoom needs a new one.
 """
 function make_offscreen_paint_state(off)
     width, height = _get_offscreen_content_size(off)
-    res = SdlWindowResources(C_NULL, off.renderer, :offscreen, UInt32(0), "",
+    res = SdlWindowResources(C_NULL, off.renderer, C_NULL, :offscreen, UInt32(0), "",
                              width, height, 0, 0, :default, (0x00, 0x00, 0x00, 0xff),
                              off.S, _get_offscreen_content_scale(off), 1.0, C_NULL, 0, 0, true,
                              Dict{UInt,NTuple{4,Int}}(), _PaintedGeometry(), Vector{NTuple{4,Int}}[],
@@ -5135,7 +5173,7 @@ function render_offscreen_changes!(off, state::_OffscreenPaintState, canvas::Gra
     state.last_rects = rects
     state.last_copies = _copy_moved_boxes!((box, offset) -> _copy_surface_box!(off, res, box, offset), rects, moves)
     scale = _get_offscreen_content_scale(off)
-    SDL_RenderSetScale(off.renderer, Float32(scale * off.S), Float32(scale * off.S))
+    _set_render_scale!(off.renderer, Float32(scale * off.S), Float32(scale * off.S))
     paint = _paint_dirty_rects!(off.renderer, canvas, rects, background, res.width, res.height, scale; records)
     state.last_drawn = paint === nothing ? -1 : paint.drawn
     rects
@@ -5153,29 +5191,31 @@ in those of the content, which the zoom of `renderer` makes larger.
 """
 function write_offscreen_frame_with_overlay!(off, overlay; outline::Vector{NTuple{4,Int}},
                                              folder::AbstractString, frame::Ref{Int})
+    SDL_FlushRenderer(off.renderer)
     out = off.S > 1 ? _downsample_surface(off.surface, off.out_w, off.out_h, off.S) :
                       SDL_DuplicateSurface(off.surface)
     try
         if overlay !== nothing || !isempty(outline)
             renderer = SDL_CreateSoftwareRenderer(out)
             SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
-            SDL_RenderSetScale(renderer, Float32(off.sc), Float32(off.sc))
+            _set_render_scale!(renderer, Float32(off.sc), Float32(off.sc))
             overlay === nothing ||
                 _render_canvas!(renderer, overlay, 0, 0, _ClipEdges(0, 0, off.width, off.height), off.sc)
             # Two pixels: a video halves the resolution of its colours, and a
             # line of one pixel fades to a trace.
             zoomed = [ntuple(i -> round(Int, rect[i] * off.zoom), 4) for rect in outline]
             _outline_dirty_rects!(renderer, zoomed, 2)
-            SDL_RenderFlush(renderer)
+            SDL_FlushRenderer(renderer)
             _evict_renderer_textures!(renderer)
+            _forget_render_scale!(renderer)
             SDL_DestroyRenderer(renderer)
         end
         frame[] += 1
         fn = joinpath(folder, "frame_$(lpad(frame[], 6, '0')).png")
-        IMG_SavePNG(out, fn) == 0 ||
+        IMG_SavePNG(out, fn) ||
             error("write_offscreen_frame_with_overlay!: IMG_SavePNG failed for $fn: $(unsafe_string(SDL_GetError()))")
     finally
-        SDL_FreeSurface(out)
+        SDL_DestroySurface(out)
     end
     nothing
 end
@@ -5196,15 +5236,16 @@ function write_offscreen_picture_with_overlay!(off, picture::AbstractString, ove
     try
         renderer = SDL_CreateSoftwareRenderer(surface)
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
-        SDL_RenderSetScale(renderer, Float32(off.sc), Float32(off.sc))
+        _set_render_scale!(renderer, Float32(off.sc), Float32(off.sc))
         _render_canvas!(renderer, overlay, 0, 0, _ClipEdges(0, 0, off.width, off.height), off.sc)
-        SDL_RenderFlush(renderer)
+        SDL_FlushRenderer(renderer)
         _evict_renderer_textures!(renderer)
+        _forget_render_scale!(renderer)
         SDL_DestroyRenderer(renderer)
-        IMG_SavePNG(surface, filename) == 0 ||
+        IMG_SavePNG(surface, filename) ||
             error("write_offscreen_picture_with_overlay!: IMG_SavePNG failed for $filename: $(unsafe_string(SDL_GetError()))")
     finally
-        SDL_FreeSurface(surface)
+        SDL_DestroySurface(surface)
     end
     nothing
 end
@@ -5216,8 +5257,7 @@ end
 
 function BackendModule.initialize_backend!(backend::SdlBackend)
     @assert _start_sdl_video!() "SDL init failed: $(unsafe_string(SDL_GetError()))"
-    @assert TTF_Init() == 0 "TTF init failed: $(unsafe_string(SDL_GetError()))"
-    SDL_StartTextInput()   # enable SDL_TEXTINPUT events (explicit for portability)
+    @assert TTF_Init() "TTF init failed: $(unsafe_string(SDL_GetError()))"
     _detect_display_density!()
     backend.display.density = _PROBED_DISPLAY_DENSITY[]
     # The work area that keeps a popup and a tooltip on the screen. A frame reads
@@ -5229,17 +5269,15 @@ function BackendModule.initialize_backend!(backend::SdlBackend)
     backend.pending_motion = nothing
     backend.modifiers = _current_modifiers()
     # The wake event, registered once per SDL life. `SDL_RegisterEvents`
-    # answers `(Cuint)-1` when the pool is exhausted; the wait then degrades
-    # to its timeout slices and nothing else is lost.
-    registered = SDL_RegisterEvents(Int32(1))
-    backend.wake_event_type = registered == typemax(UInt32) ? UInt32(0) : registered
+    # answers 0 when the pool is exhausted; the wait then degrades to its
+    # timeout slices and nothing else is lost.
+    backend.wake_event_type = SDL_RegisterEvents(Cint(1))
     nothing
 end
 
 function BackendModule.quit_backend!(backend::SdlBackend)
     empty!(backend.pending_inputs)
     backend.pending_motion = nothing
-    SDL_StopTextInput()
     # Free cached textures while their renderers are still alive (before SDL_Quit).
     _clear_text_texture_cache!()
     _free_shape_cursors!(backend)
@@ -5305,86 +5343,6 @@ end
 # `visible` key of each window, and that observation already gave each window a
 # class of its own.
 
-# The subsystems of `SDL_SysWMinfo` that the backend reads, and the size of the
-# struct: the version in 3 bytes and the subsystem, then a union of 64 bytes. The
-# binding has no type for it, so the backend reads it by offset.
-const _SDL_SYSWM_X11 = 2
-const _SDL_SYSWM_COCOA = 4
-const _SDL_SYSWMINFO_SIZE = 72
-
-# The windowing subsystem of `win`, and the first handle of the union: the
-# `NSWindow` on Cocoa, the `Display` on X11. `nothing` when SDL gives no
-# information.
-function _find_native_window_handle(win::Ptr{SDL_Window})
-    buffer = zeros(UInt8, _SDL_SYSWMINFO_SIZE)
-    version = Ref{SDL_version}()
-    SDL_GetVersion(version)
-    buffer[1], buffer[2], buffer[3] = version[].major, version[].minor, version[].patch
-    answered, subsystem, handle = GC.@preserve buffer begin
-        (@ccall(LibSDL2.libsdl2.SDL_GetWindowWMInfo(win::Ptr{SDL_Window},
-                                                    pointer(buffer)::Ptr{UInt8})::Cint),
-         unsafe_load(Ptr{Cint}(pointer(buffer, 5))),
-         unsafe_load(Ptr{Ptr{Cvoid}}(pointer(buffer, 9))))
-    end
-    answered == 0 ? nothing : (subsystem = Int(subsystem), handle = handle)
-end
-
-# The name of the selector whose address is the mark, both its key and its value.
-const _NEVER_KEY_WINDOW_MARK = "projecturedNeverKeyWindow"
-
-# The methods of `SDLWindow` that the answer replaced, by their selectors: empty
-# until the answer is in place.
-const _REPLACED_KEY_WINDOW_METHODS = Dict{Ptr{Cvoid},Ptr{Cvoid}}()
-
-_get_selector(name::AbstractString) =
-    ccall((:sel_registerName, _LIBOBJC), Ptr{Cvoid}, (Cstring,), name)
-
-# The answer to `canBecomeKeyWindow` and `canBecomeMainWindow` of an `SDLWindow`:
-# NO for a marked window, and the answer of SDL for any other. AppKit asks on the
-# main thread. `BOOL` is one byte on arm64 and on x86_64.
-function _answer_key_window_question(window::Ptr{Cvoid}, selector::Ptr{Cvoid})::UInt8
-    mark = _get_selector(_NEVER_KEY_WINDOW_MARK)
-    ccall((:objc_getAssociatedObject, _LIBOBJC), Ptr{Cvoid}, (Ptr{Cvoid}, Ptr{Cvoid}),
-          window, mark) == C_NULL || return 0x00
-    original = get(_REPLACED_KEY_WINDOW_METHODS, selector, C_NULL)
-    original == C_NULL && return 0x01
-    ccall(original, UInt8, (Ptr{Cvoid}, Ptr{Cvoid}), window, selector)
-end
-
-# Put the answer above in place of the two methods of `SDLWindow`, once a process.
-# Answers whether it is in place.
-function _install_key_window_answer!()
-    isempty(_REPLACED_KEY_WINDOW_METHODS) || return true
-    class = ccall((:objc_getClass, _LIBOBJC), Ptr{Cvoid}, (Cstring,), "SDLWindow")
-    class == C_NULL && return false
-    answer = @cfunction(_answer_key_window_question, UInt8, (Ptr{Cvoid}, Ptr{Cvoid}))
-    for name in ("canBecomeKeyWindow", "canBecomeMainWindow")
-        selector = _get_selector(name)
-        method = ccall((:class_getInstanceMethod, _LIBOBJC), Ptr{Cvoid}, (Ptr{Cvoid}, Ptr{Cvoid}),
-                       class, selector)
-        types = ccall((:method_getTypeEncoding, _LIBOBJC), Ptr{Cchar}, (Ptr{Cvoid},), method)
-        _REPLACED_KEY_WINDOW_METHODS[selector] =
-            ccall((:class_replaceMethod, _LIBOBJC), Ptr{Cvoid},
-                  (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cchar}), class, selector, answer, types)
-    end
-    true
-end
-
-# Mark the window `win` so that it never takes the key focus: SDL shows it in
-# front, and the key focus stays in the window that has it. A window that is not
-# a window of Cocoa needs no mark, and gets none.
-function _refuse_key_focus!(win::Ptr{SDL_Window})
-    found = _find_native_window_handle(win)
-    (found === nothing || found.subsystem != _SDL_SYSWM_COCOA || found.handle == C_NULL) &&
-        return nothing
-    _install_key_window_answer!() || return nothing
-    mark = _get_selector(_NEVER_KEY_WINDOW_MARK)
-    # OBJC_ASSOCIATION_ASSIGN (0): the value is the mark itself, and it is not retained.
-    ccall((:objc_setAssociatedObject, _LIBOBJC), Cvoid,
-          (Ptr{Cvoid}, Ptr{Cvoid}, Ptr{Cvoid}, Csize_t), found.handle, mark, mark, 0)
-    nothing
-end
-
 # ════════════════════════════════════════════════════════════════════════
 # Device I/O
 # ════════════════════════════════════════════════════════════════════════
@@ -5413,19 +5371,16 @@ const _DISPLAY_UPDATE_WAIT_SECONDS = 1 / 30
 # everything stays queued for `run_read_stage!`. Must run on the thread that
 # initialized the video subsystem — it pumps events.
 #
-# The wait calls SDL directly: the generated LibSDL2 wrapper carries no `gc_safe`
+# The wait calls SDL directly: the generated function carries no `gc_safe`
 # option, and a collection on another thread must not stall behind a blocked
-# wait. The call names `LibSDL2.libsdl2`, which the JLL sets when it loads, so the
-# library is found at run time. A constant keeps the path of the build machine,
-# and a bundle then waits on a second SDL that has no window and no events.
+# wait.
 _wait_for_queued_event(milliseconds::Integer) =
-    (@ccall gc_safe=true LibSDL2.libsdl2.SDL_WaitEventTimeout(
-        C_NULL::Ptr{Cvoid}, Cint(milliseconds)::Cint)::Cint) == 1
+    @ccall gc_safe=true libsdl3.SDL_WaitEventTimeout(C_NULL::Ptr{Cvoid}, Cint(milliseconds)::Cint)::Bool
 
 # Whether the SDL queue holds an event, without a wait and without removing
 # anything: `SDL_PollEvent` with no event pumps the events of the window system
 # and looks. Must run on the thread that initialized the video subsystem.
-_has_queued_event() = (@ccall LibSDL2.libsdl2.SDL_PollEvent(C_NULL::Ptr{Cvoid})::Cint) == 1
+_has_queued_event() = SDL_PollEvent(C_NULL)
 
 """
     wait_for_input(backend::SdlBackend, devices, timeout_seconds) -> Nothing
@@ -5503,22 +5458,22 @@ end
 
 Poll the SDL event queue once and return an `WindowInput` wrapping a
 backend-agnostic inner event, with the time that SDL stamped on it:
-- `SDL_QUIT`                           → `WindowInput(:none, WindowQuit(; time))`
-- `SDL_WINDOWEVENT_CLOSE` for a window → `WindowInput(<id>, WindowClose(; time))`
-- `SDL_WINDOWEVENT_RESIZED`            → `WindowInput(<id>, WindowResize(w, h; time))`
-- `SDL_KEYDOWN`                        → `WindowInput(<id>, KeyDown)` (Escape included)
+- `SDL_EVENT_QUIT`                     → `WindowInput(:none, WindowQuit(; time))`
+- `SDL_EVENT_WINDOW_CLOSE_REQUESTED`   → `WindowInput(<id>, WindowClose(; time))`
+- `SDL_EVENT_WINDOW_RESIZED`           → `WindowInput(<id>, WindowResize(w, h; time))`
+- `SDL_EVENT_KEY_DOWN`                 → `WindowInput(<id>, KeyDown)` (Escape included)
   and, for Return, keypad Enter and Tab, the `KeyPress` of `'\\n'` or `'\\t'` after it
-- `SDL_KEYUP`                          → `WindowInput(<id>, KeyUp)`
-- `SDL_TEXTINPUT`                      → `WindowInput(<id>, KeyPress)`
-- `SDL_MOUSEBUTTONDOWN`                → `WindowInput(<id>, MouseDown)`
-- `SDL_MOUSEBUTTONUP`                  → `WindowInput(<id>, MouseUp)`
-- `SDL_MOUSEMOTION`                    → `WindowInput(<id>, MouseMove)` (coalesced)
-- `SDL_MOUSEWHEEL`                     → `WindowInput(<id>, MouseScroll)`
+- `SDL_EVENT_KEY_UP`                   → `WindowInput(<id>, KeyUp)`
+- `SDL_EVENT_TEXT_INPUT`               → `WindowInput(<id>, KeyPress)`
+- `SDL_EVENT_MOUSE_BUTTON_DOWN`        → `WindowInput(<id>, MouseDown)`
+- `SDL_EVENT_MOUSE_BUTTON_UP`          → `WindowInput(<id>, MouseUp)`
+- `SDL_EVENT_MOUSE_MOTION`             → `WindowInput(<id>, MouseMove)` (coalesced)
+- `SDL_EVENT_MOUSE_WHEEL`              → `WindowInput(<id>, MouseScroll)`
 - a change of the colour settings of the system, which a query found after
-  `SDL_WINDOWEVENT_FOCUS_GAINED`, → `WindowInput(:none, SystemColorsChange)`
+  `SDL_EVENT_WINDOW_FOCUS_GAINED`, → `WindowInput(:none, SystemColorsChange)`
 
-`SDL_WINDOWEVENT_EXPOSED`, `SDL_WINDOWEVENT_SHOWN`, `SDL_WINDOWEVENT_RESTORED`,
-`SDL_WINDOWEVENT_MAXIMIZED` and `SDL_WINDOWEVENT_FOCUS_GAINED` give no input. Each
+`SDL_EVENT_WINDOW_EXPOSED`, `SDL_EVENT_WINDOW_SHOWN`, `SDL_EVENT_WINDOW_RESTORED`,
+`SDL_EVENT_WINDOW_MAXIMIZED` and `SDL_EVENT_WINDOW_FOCUS_GAINED` give no input. Each
 makes the next frame paint the whole window again, because the window system can
 drop the pixels of a window whose canvas did not change.
 
@@ -5660,45 +5615,40 @@ function _poll_window_input(backend::SdlBackend)
     # SDL reports window units; the events hold logical pixels. Each event converts
     # with the window unit ratio of its own window.
     event_ref = Ref{SDL_Event}()
-    while Bool(SDL_PollEvent(event_ref))
+    while SDL_PollEvent(event_ref)
         evt = event_ref[]
         t = evt.type
         event_time = _get_sdl_event_time(evt.common.timestamp)
 
-        if t == SDL_QUIT
+        if t == SDL_EVENT_QUIT
             return (WindowInput(:none, WindowQuit(; time = event_time)), nothing)
 
-        elseif t == SDL_DISPLAYEVENT
-            # A monitor came or went: the work area and the area of each display
-            # are read again. The editor gets no input for it.
+        elseif SDL_EVENT_DISPLAY_FIRST <= t <= SDL_EVENT_DISPLAY_LAST
+            # A monitor came, went or changed: the work area and the area of each
+            # display are read again. The editor gets no input for it.
             _read_work_areas!(backend)
             continue
 
-        elseif t == 0x00000200  # SDL_WINDOWEVENT
-            # event byte 1 = SDL_WindowEventID
-            sub = evt.window.event
+        elseif SDL_EVENT_WINDOW_FIRST <= t <= SDL_EVENT_WINDOW_LAST
             wid = _lookup_window_id(backend, evt.window.windowID)
-            # Named, not numbered: the focus a window gains (12) and the focus it
-            # loses (13) are one number apart.
-            if sub == UInt8(SDL_WINDOWEVENT_CLOSE)
+            if t == SDL_EVENT_WINDOW_CLOSE_REQUESTED
                 return (WindowInput(wid, WindowClose(; time = event_time)), nothing)
-            elseif sub == UInt8(SDL_WINDOWEVENT_FOCUS_LOST)
+            elseif t == SDL_EVENT_WINDOW_FOCUS_LOST
                 return (WindowInput(wid, WindowDefocus(; time = event_time)), nothing)
-            elseif sub == UInt8(SDL_WINDOWEVENT_FOCUS_GAINED)
+            elseif t == SDL_EVENT_WINDOW_FOCUS_GAINED
                 _request_window_repaint!(backend, wid)
                 # A person can change the colour settings of the system in another
                 # window, so the backend asks again. A change comes later, as a
                 # `SystemColorsChange`.
                 _start_system_colors_query!(backend)
                 continue
-            elseif sub in (UInt8(SDL_WINDOWEVENT_EXPOSED), UInt8(SDL_WINDOWEVENT_SHOWN),
-                           UInt8(SDL_WINDOWEVENT_RESTORED),
-                           UInt8(SDL_WINDOWEVENT_MAXIMIZED))
+            elseif t in (SDL_EVENT_WINDOW_EXPOSED, SDL_EVENT_WINDOW_SHOWN,
+                         SDL_EVENT_WINDOW_RESTORED, SDL_EVENT_WINDOW_MAXIMIZED)
                 _request_window_repaint!(backend, wid)
                 continue
-            elseif sub == UInt8(SDL_WINDOWEVENT_LEAVE)
+            elseif t == SDL_EVENT_WINDOW_MOUSE_LEAVE
                 return (WindowInput(wid, WindowLeave(; time = event_time)), nothing)
-            elseif sub == UInt8(SDL_WINDOWEVENT_RESIZED)
+            elseif t == SDL_EVENT_WINDOW_RESIZED
                 # SDL reports a resize for each size that the window system gives a
                 # window: also a size that the backend asked for itself, and sizes
                 # that a later one replaced before the event is read. A size is news
@@ -5724,60 +5674,53 @@ function _poll_window_input(backend::SdlBackend)
             # Other window events are not currently surfaced; keep polling.
             continue
 
-        elseif t == SDL_KEYDOWN
-            keysym = evt.key.keysym.sym
+        elseif t == SDL_EVENT_KEY_DOWN
+            keysym = reinterpret(Int32, evt.key.key)
             wid = _lookup_window_id(backend, evt.key.windowID)
             # Escape is an ordinary key here. A backend reports what happened and
             # decides no meaning, so it must not turn one key into a quit before any
             # reader has seen it — that is what made Esc unreachable for the dialog,
             # the insertion, the command palette and every other reader that binds
             # it. The editor loop quits on an Escape that nothing handled.
-            is_repeat = evt.key.repeat != 0
-            backend.modifiers = sdl_modifiers(evt.key.keysym.mod)
-            keydown = sdl_to_keydown(keysym, evt.key.keysym.mod, is_repeat;
+            backend.modifiers = sdl_modifiers(evt.key.mod)
+            keydown = sdl_to_keydown(keysym, evt.key.mod, evt.key.repeat;
                                      time = event_time)
-            # SDL gives no `SDL_TEXTINPUT` for Return and Tab: their `KeyPress` is
-            # owed after the `KeyDown`, at each down and each repeat.
+            # SDL gives no `SDL_EVENT_TEXT_INPUT` for Return and Tab: their
+            # `KeyPress` is owed after the `KeyDown`, at each down and each repeat.
             char = find_typed_character(keydown.key)
             char === nothing ||
                 push!(backend.pending_inputs,
                       WindowInput(wid, KeyPress(char, string(char), keydown.modifiers, keydown.time)))
             return (WindowInput(wid, keydown), nothing)
 
-        elseif t == 0x00000301  # SDL_KEYUP
+        elseif t == SDL_EVENT_KEY_UP
             wid = _lookup_window_id(backend, evt.key.windowID)
-            backend.modifiers = sdl_modifiers(evt.key.keysym.mod)
-            keyup = sdl_to_keyup(evt.key.keysym.sym, evt.key.keysym.mod;
+            backend.modifiers = sdl_modifiers(evt.key.mod)
+            keyup = sdl_to_keyup(reinterpret(Int32, evt.key.key), evt.key.mod;
                                  time = event_time)
             return (WindowInput(wid, keyup), nothing)
 
-        elseif t == 0x00000303  # SDL_TEXTINPUT
-            kp = sdl_to_keypress(evt; modifiers = backend.modifiers, time = event_time)
+        elseif t == SDL_EVENT_TEXT_INPUT
+            # The text is in memory of SDL until the next pump of events.
+            kp = sdl_to_keypress(Cstring(evt.text.text); modifiers = backend.modifiers,
+                                 time = event_time)
             kp === nothing && continue
             wid = _lookup_window_id(backend, evt.text.windowID)
             return (WindowInput(wid, kp), nothing)
 
-        elseif t == 0x00000401  # SDL_MOUSEBUTTONDOWN
+        elseif t == SDL_EVENT_MOUSE_BUTTON_DOWN || t == SDL_EVENT_MOUSE_BUTTON_UP
             button = _sdl_button_sym(evt.button.button)
             button === nothing && continue    # a button with no name makes no event
             mods = backend.modifiers
             wid = _lookup_window_id(backend, evt.button.windowID)
             unit_ratio = _get_window_unit_ratio(backend, wid)
-            x, y = _to_logical(Int(evt.button.x), unit_ratio), _to_logical(Int(evt.button.y), unit_ratio)
-            return (WindowInput(wid, MouseDown(button, x, y, mods; time = event_time)),
-                    nothing)
+            x, y = _to_logical(evt.button.x, unit_ratio), _to_logical(evt.button.y, unit_ratio)
+            event = t == SDL_EVENT_MOUSE_BUTTON_DOWN ?
+                MouseDown(button, x, y, mods; time = event_time) :
+                MouseUp(button, x, y, mods; time = event_time)
+            return (WindowInput(wid, event), nothing)
 
-        elseif t == 0x00000402  # SDL_MOUSEBUTTONUP
-            button = _sdl_button_sym(evt.button.button)
-            button === nothing && continue    # a button with no name makes no event
-            mods = backend.modifiers
-            wid = _lookup_window_id(backend, evt.button.windowID)
-            unit_ratio = _get_window_unit_ratio(backend, wid)
-            x, y = _to_logical(Int(evt.button.x), unit_ratio), _to_logical(Int(evt.button.y), unit_ratio)
-            return (WindowInput(wid, MouseUp(button, x, y, mods; time = event_time)),
-                    nothing)
-
-        elseif t == 0x00000400  # SDL_MOUSEMOTION
+        elseif t == SDL_EVENT_MOUSE_MOTION
             buttons = _get_held_mouse_buttons(evt.motion.state)
             mods = backend.modifiers
             wid = _lookup_window_id(backend, evt.motion.windowID)
@@ -5785,30 +5728,25 @@ function _poll_window_input(backend::SdlBackend)
             # The motion slot of the pair. The caller keeps only the newest of a
             # run of these, and applies the rate limit to what it keeps.
             return (nothing, WindowInput(wid,
-                MouseMove(_to_logical(Int(evt.motion.x), unit_ratio),
-                          _to_logical(Int(evt.motion.y), unit_ratio), buttons, mods;
+                MouseMove(_to_logical(evt.motion.x, unit_ratio),
+                          _to_logical(evt.motion.y, unit_ratio), buttons, mods;
                           time = event_time)))
 
-        elseif t == 0x00000403  # SDL_MOUSEWHEEL
-            mx_ref, my_ref = Ref{Cint}(0), Ref{Cint}(0)
-            SDL_GetMouseState(mx_ref, my_ref)
+        elseif t == SDL_EVENT_MOUSE_WHEEL
             mods = backend.modifiers
             wid = _lookup_window_id(backend, evt.wheel.windowID)
             unit_ratio = _get_window_unit_ratio(backend, wid)
-            dx, dy = Int(evt.wheel.x), Int(evt.wheel.y)
-            # The turn with its fraction, which a touchpad gives. SDL adds the
-            # fractions up into the whole notches of `x` and `y`. An SDL that
-            # does not fill the fraction leaves 0 beside a whole notch.
-            precise_dx, precise_dy = Float64(evt.wheel.preciseX), Float64(evt.wheel.preciseY)
-            (precise_dx == 0 && dx != 0) && (precise_dx = Float64(dx))
-            (precise_dy == 0 && dy != 0) && (precise_dy = Float64(dy))
+            # The whole notches, which SDL adds up from the fractions of a touchpad,
+            # and the turn with its fraction.
+            dx, dy = Int(evt.wheel.integer_x), Int(evt.wheel.integer_y)
+            precise_dx, precise_dy = Float64(evt.wheel.x), Float64(evt.wheel.y)
             if mods.shift && dx == 0 && precise_dx == 0
                 dx, dy = dy, 0
                 precise_dx, precise_dy = precise_dy, 0.0
             end
             return (WindowInput(wid,
-                MouseScroll(dx, dy, _to_logical(Int(mx_ref[]), unit_ratio),
-                            _to_logical(Int(my_ref[]), unit_ratio), mods; time = event_time,
+                MouseScroll(dx, dy, _to_logical(evt.wheel.mouse_x, unit_ratio),
+                            _to_logical(evt.wheel.mouse_y, unit_ratio), mods; time = event_time,
                             precise_dx, precise_dy)),
                 nothing)
         end
@@ -5827,6 +5765,19 @@ end
 # ════════════════════════════════════════════════════════════════════════
 # ScreenDocument reconciliation
 # ════════════════════════════════════════════════════════════════════════
+
+# The ids of the windows of `backend` that close, popup windows first: each
+# window that `desired_ids` does not name, and each popup window of such a window.
+# SDL destroys the popup windows of a window that it destroys, so a popup that the
+# screen still holds closes too, and opens again with another parent.
+function _find_closing_windows(backend::SdlBackend, desired_ids::Set{Symbol})
+    closing = Symbol[id for id in keys(backend.windows) if !(id in desired_ids)]
+    closing_windows = Set(backend.windows[id].win for id in closing)
+    for (id, res) in backend.windows
+        res.parent in closing_windows && !(id in closing) && push!(closing, id)
+    end
+    sort!(closing; by = id -> backend.windows[id].parent == C_NULL)
+end
 
 """
     open_native_windows!(backend::SdlBackend, screen::ScreenDocument)
@@ -5930,15 +5881,16 @@ end
 
 # Pump the event queue, and drop the size changes belonging to the windows just
 # opened. Everything else is put back, so a key pressed while the editor starts
-# is still read.
+# is still read. The text of a text event is in memory of SDL that the next pump
+# frees, unless the event is back in the queue by then, so no pump may come
+# between the poll and the push.
 function _take_window_size_events!(opened::Vector{UInt32})
     kept = SDL_Event[]
     event_ref = Ref{SDL_Event}()
     SDL_PumpEvents()
-    while Bool(SDL_PollEvent(event_ref))
+    while SDL_PollEvent(event_ref)
         evt = event_ref[]
-        is_own_resize = evt.type == 0x00000200 &&        # SDL_WINDOWEVENT
-                        evt.window.event == UInt8(5) &&  # SDL_WINDOWEVENT_RESIZED
+        is_own_resize = evt.type == SDL_EVENT_WINDOW_RESIZED &&
                         UInt32(evt.window.windowID) in opened
         is_own_resize || push!(kept, evt)
     end
@@ -5986,16 +5938,14 @@ function BackendModule.write_to_devices!(backend::SdlBackend, devices::Vector{De
     # Close windows whose document disappeared. A window that closes changes
     # what the pointer is on.
     changed = false
-    for id in collect(keys(backend.windows))
-        if !(id in desired_ids)
-            res = backend.windows[id]
-            delete!(backend.window_ids, res.sdl_id)
-            _close_native_window!(res)
-            delete!(backend.windows, id)
-            delete!(backend.recent_repaints, id)
-            delete!(backend.drawn_canvases, id)
-            changed = true
-        end
+    for id in _find_closing_windows(backend, desired_ids)
+        res = backend.windows[id]
+        delete!(backend.window_ids, res.sdl_id)
+        _close_native_window!(res)
+        delete!(backend.windows, id)
+        delete!(backend.recent_repaints, id)
+        delete!(backend.drawn_canvases, id)
+        changed = true
     end
 
     # Open / update / paint each desired window.
@@ -6047,10 +5997,10 @@ function _queue_pointer_move!(backend::SdlBackend)
     id = _find_pointer_window(backend)
     id === nothing && return nothing
     unit_ratio = _get_window_unit_ratio(backend, id)
-    x_ref, y_ref = Ref{Cint}(0), Ref{Cint}(0)
+    x_ref, y_ref = Ref{Cfloat}(0), Ref{Cfloat}(0)
     buttons = _get_held_mouse_buttons(UInt32(SDL_GetMouseState(x_ref, y_ref)))
     backend.pending_motion = WindowInput(id,
-        MouseMove(_to_logical(Int(x_ref[]), unit_ratio), _to_logical(Int(y_ref[]), unit_ratio),
+        MouseMove(_to_logical(x_ref[], unit_ratio), _to_logical(y_ref[], unit_ratio),
                   buttons, backend.modifiers; time = time()))
     nothing
 end
@@ -6066,12 +6016,12 @@ end
 
 # The cursor of the system for each shape that SDL has one for.
 const _SYSTEM_CURSOR_OF_SHAPE = Dict{Symbol,SDL_SystemCursor}(
-    :arrow                   => SDL_SYSTEM_CURSOR_ARROW,
-    :ibeam                   => SDL_SYSTEM_CURSOR_IBEAM,
-    :double_arrow_horizontal => SDL_SYSTEM_CURSOR_SIZEWE,
-    :double_arrow_vertical   => SDL_SYSTEM_CURSOR_SIZENS,
-    :pointing_hand           => SDL_SYSTEM_CURSOR_HAND,
-    :crossed_circle          => SDL_SYSTEM_CURSOR_NO,
+    :arrow                   => SDL_SYSTEM_CURSOR_DEFAULT,
+    :ibeam                   => SDL_SYSTEM_CURSOR_TEXT,
+    :double_arrow_horizontal => SDL_SYSTEM_CURSOR_EW_RESIZE,
+    :double_arrow_vertical   => SDL_SYSTEM_CURSOR_NS_RESIZE,
+    :pointing_hand           => SDL_SYSTEM_CURSOR_POINTER,
+    :crossed_circle          => SDL_SYSTEM_CURSOR_NOT_ALLOWED,
     :hourglass               => SDL_SYSTEM_CURSOR_WAIT)
 
 # SDL has no open and no closed hand of the system, so the backend makes each from
@@ -6096,10 +6046,10 @@ function _update_pointer_shape_at_pointer!(backend::SdlBackend)
     id = _find_pointer_window(backend)
     id === nothing && return nothing
     unit_ratio = _get_window_unit_ratio(backend, id)
-    x_ref, y_ref = Ref{Cint}(0), Ref{Cint}(0)
+    x_ref, y_ref = Ref{Cfloat}(0), Ref{Cfloat}(0)
     SDL_GetMouseState(x_ref, y_ref)
-    _update_pointer_shape!(backend, id, _to_logical(Int(x_ref[]), unit_ratio),
-                           _to_logical(Int(y_ref[]), unit_ratio))
+    _update_pointer_shape!(backend, id, _to_logical(x_ref[], unit_ratio),
+                           _to_logical(y_ref[], unit_ratio))
 end
 
 # Set the cursor of the system to `shape` when it is another shape than the one
@@ -6120,7 +6070,7 @@ _get_shape_cursor!(backend::SdlBackend, shape::Symbol) =
     get!(backend.cursors, shape) do
         glyph = get(_GLYPH_OF_SHAPE, shape, nothing)
         glyph === nothing ?
-            SDL_CreateSystemCursor(get(_SYSTEM_CURSOR_OF_SHAPE, shape, SDL_SYSTEM_CURSOR_ARROW)) :
+            SDL_CreateSystemCursor(get(_SYSTEM_CURSOR_OF_SHAPE, shape, SDL_SYSTEM_CURSOR_DEFAULT)) :
             _make_glyph_cursor(glyph, _get_window_unit_ratio(backend.display.density))
     end
 
@@ -6129,16 +6079,16 @@ _get_shape_cursor!(backend::SdlBackend, shape::Symbol) =
 # converts the pixels to ARGB8888 for the cursor.
 function _make_glyph_cursor(glyph::Char, ratio::Float64)
     picture = make_glyph_cursor_pixels(glyph, _GLYPH_CURSOR_SIZE, ratio)
-    picture === nothing && return SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW)
+    picture === nothing && return SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_DEFAULT)
     bytes, width, height = picture
     cursor = GC.@preserve bytes begin
-        image = SDL_CreateRGBSurfaceFrom(pointer(bytes), Int32(width), Int32(height), Int32(32),
-                                         Int32(4 * width), 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000)
+        image = SDL_CreateSurfaceFrom(Cint(width), Cint(height), SDL_PIXELFORMAT_RGBA32,
+                                      pointer(bytes), Cint(4 * width))
         made = image == C_NULL ? C_NULL : SDL_CreateColorCursor(image, Cint(width ÷ 2), Cint(height ÷ 2))
-        image == C_NULL || SDL_FreeSurface(image)
+        image == C_NULL || SDL_DestroySurface(image)
         made
     end
-    cursor == C_NULL ? SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW) : cursor
+    cursor == C_NULL ? SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_DEFAULT) : cursor
 end
 
 """
@@ -6168,7 +6118,7 @@ function make_glyph_cursor_pixels(glyph::Char, glyph_size::Integer, ratio::Real)
     rendered = _render_glyph(_get_font(font, Float64(ratio)), glyph, SDL_Color(0x00, 0x00, 0x00, 0xff))
     rendered === nothing && return nothing
     ink = _read_surface_alpha(rendered[1])
-    SDL_FreeSurface(rendered[1])
+    SDL_DestroySurface(rendered[1])
     ink === nothing && return nothing
     pixels = _make_cursor_pixels(ink, max(1, round(Int, ratio)))
     height, width = size(pixels)
@@ -6183,13 +6133,13 @@ end
 # The alpha of each pixel of `surface`, a matrix of rows, or `nothing` when SDL can
 # not convert the surface.
 function _read_surface_alpha(surface::Ptr{SDL_Surface})
-    argb = SDL_ConvertSurfaceFormat(surface, UInt32(SDL_PIXELFORMAT_ARGB8888), UInt32(0))
+    argb = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_ARGB8888)
     argb == C_NULL && return nothing
     info = unsafe_load(argb)
     first_pixel = Ptr{UInt32}(info.pixels)
     alpha = [(unsafe_load(first_pixel + (row - 1) * Int(info.pitch), column) >> 24) % UInt8
              for row in 1:Int(info.h), column in 1:Int(info.w)]
-    SDL_FreeSurface(argb)
+    SDL_DestroySurface(argb)
     alpha
 end
 
@@ -6248,7 +6198,7 @@ end
 # Free every cursor that the backend made, and show the arrow of the system again.
 function _free_shape_cursors!(backend::SdlBackend)
     for cursor in values(backend.cursors)
-        cursor == C_NULL || SDL_FreeCursor(cursor)
+        cursor == C_NULL || SDL_DestroyCursor(cursor)
     end
     empty!(backend.cursors)
     backend.pointer_shape = :default
@@ -6305,14 +6255,13 @@ end
 # placed window with no frame keeps its placement. SDL gives the place in window
 # units, and `ratio` is the device pixel ratio of this frame.
 function _adopt_native_position!(res::SdlWindowResources, w::WindowDocument, ratio::Float64)
-    x_ref, y_ref = Ref{Cint}(0), Ref{Cint}(0)
-    SDL_GetWindowPosition(res.win, x_ref, y_ref)
+    native_x, native_y = _get_native_window_position(res)
     unit_ratio = _get_window_unit_ratio(res, ratio)
     # The place that the backend sent comes back in window units, and a window unit
     # larger than a logical pixel can not give the logical place back exactly.
-    (Int(x_ref[]), Int(y_ref[])) == (_to_device(res.x, unit_ratio), _to_device(res.y, unit_ratio)) &&
+    (native_x, native_y) == (_to_device(res.x, unit_ratio), _to_device(res.y, unit_ratio)) &&
         return w
-    x, y = _to_logical(Int(x_ref[]), unit_ratio), _to_logical(Int(y_ref[]), unit_ratio)
+    x, y = _to_logical(native_x, unit_ratio), _to_logical(native_y, unit_ratio)
     (x == res.x && y == res.y) && return w
     if w.x == res.x && w.y == res.y
         if !is_window_placed(w)
@@ -6343,17 +6292,18 @@ function _read_work_areas!(backend::SdlBackend)
 end
 
 # The usable area of each display, `(x, y, width, height)` in logical pixels at the
-# zoom 1, the main display first. With one display there is none: the work area of
-# `backend.display` serves, as `get_sdl_display_size` finds it, also where SDL folds
-# several monitors of X11 into one display.
+# zoom 1, the primary display first. With one display there is none: the work area
+# of `backend.display` serves, as `get_sdl_display_size` finds it.
 function _read_display_areas(backend::SdlBackend)
-    count = SDL_GetNumVideoDisplays()
-    count <= 1 && return NTuple{4,Int}[]
+    ids = _get_display_ids()
+    length(ids) <= 1 && return NTuple{4,Int}[]
+    primary = SDL_GetPrimaryDisplay()
+    sort!(ids; by = id -> id != primary)
     unit_ratio = _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[])
     areas = NTuple{4,Int}[]
-    for index in 0:(count - 1)
+    for id in ids
         rect = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
-        SDL_GetDisplayUsableBounds(Int32(index), rect) == 0 || continue
+        SDL_GetDisplayUsableBounds(id, rect) || continue
         bounds = rect[]
         (bounds.w > 0 && bounds.h > 0) || continue
         push!(areas, (_to_logical(Int(bounds.x), unit_ratio), _to_logical(Int(bounds.y), unit_ratio),
@@ -6372,7 +6322,7 @@ end
 # Whether the native window is on screen. A window is made hidden and shown once
 # it holds its first frame, so this tells the two apart.
 _is_native_window_shown(res::SdlWindowResources) =
-    (SDL_GetWindowFlags(res.win) & UInt32(SDL_WINDOW_SHOWN)) != 0
+    (SDL_GetWindowFlags(res.win) & SDL_WINDOW_HIDDEN) == 0
 
 # Paint a window the reconciler has just opened, and only then show it, so that
 # the first pixels a person sees are the window's own. It is opened hidden, and
@@ -6409,7 +6359,7 @@ function _update_window_geometry!(res::SdlWindowResources, w::WindowDocument,
         res.ratio = ratio
     end
     if !is_automatic_window_place(w) && (w.x != res.x || w.y != res.y)
-        SDL_SetWindowPosition(res.win, _get_native_window_place(w, unit_ratio)...)
+        _set_native_window_place!(res, w, unit_ratio)
         res.x = Int(w.x)
         res.y = Int(w.y)
     end
@@ -6473,10 +6423,33 @@ _scale_place(x::Int, y::Int, factor::Float64) =
 # Image decoding (IMG_Load)
 # ════════════════════════════════════════════════════════════════════════
 
+# The first frame of the GIF `filename`, cut out of its logical screen at its
+# place, or `C_NULL`. SDL_image 3.4 decodes a GIF for `IMG_Load` as one picture,
+# and that path puts a first frame that does not fill the screen onto a canvas
+# that it never made, so the load fails. The decoder of animations makes the
+# canvas. The frame alone is the picture that `read_image_size` measures. This
+# goes when `IMG_Load` loads such a GIF.
+function _load_gif_first_frame(filename::AbstractString)
+    box = read_gif_frame_box(filename)
+    box === nothing && return Ptr{SDL_Surface}(C_NULL)
+    animation = IMG_LoadAnimation(filename)
+    animation == C_NULL && return Ptr{SDL_Surface}(C_NULL)
+    info = unsafe_load(animation)
+    x, y, width, height = box
+    frame = info.count > 0 ? unsafe_load(info.frames) : Ptr{SDL_Surface}(C_NULL)
+    cut = frame == C_NULL ? frame : SDL_CreateSurface(Cint(width), Cint(height), SDL_PIXELFORMAT_RGBA32)
+    if cut != C_NULL
+        SDL_SetSurfaceBlendMode(frame, SDL_BLENDMODE_NONE)
+        SDL_BlitSurface(frame, Ref(SDL_Rect(Cint(x), Cint(y), Cint(width), Cint(height))), cut, C_NULL)
+    end
+    IMG_FreeAnimation(animation)
+    cut
+end
+
 """
     decode_sdl_image(filename::AbstractString) -> (data::Vector{UInt8}, width::Int32, height::Int32)
 
-Load an image file (PNG, JPEG, BMP, etc.) via SDL2_image's `IMG_Load`,
+Load an image file (PNG, JPEG, BMP, etc.) via SDL3_image's `IMG_Load`,
 convert to RGBA32 row-major pixel format, and return the raw bytes plus
 the image dimensions. The returned `data` is suitable for passing to
 `GraphicsImage` / `_render_image!`.
@@ -6486,11 +6459,12 @@ Throws on failure (file not found, unsupported format, etc.).
 function decode_sdl_image(filename::AbstractString)
     # A load into a surface needs no video of SDL.
     surface = IMG_Load(filename)
+    surface == C_NULL && (surface = _load_gif_first_frame(filename))
     surface == C_NULL && error("decode_sdl_image: failed to load '$filename': $(unsafe_string(SDL_GetError()))")
 
     # Convert to RGBA32 (R=byte0, G=byte1, B=byte2, A=byte3 on little-endian)
-    rgba_surface = SDL_ConvertSurfaceFormat(surface, UInt32(SDL_PIXELFORMAT_RGBA32), UInt32(0))
-    SDL_FreeSurface(surface)
+    rgba_surface = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32)
+    SDL_DestroySurface(surface)
     rgba_surface == C_NULL && error("decode_sdl_image: format conversion failed: $(unsafe_string(SDL_GetError()))")
 
     s = unsafe_load(rgba_surface)
@@ -6507,7 +6481,7 @@ function decode_sdl_image(filename::AbstractString)
         unsafe_copyto!(pointer(data, dst_offset), Ptr{UInt8}(src_ptr), expected_pitch)
     end
 
-    SDL_FreeSurface(rgba_surface)
+    SDL_DestroySurface(rgba_surface)
     (data, w, h)
 end
 

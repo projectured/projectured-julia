@@ -32,7 +32,7 @@ const _SW_SDL = ProjecturedSDL.SdlModule
 const _SW_WIDTH, _SW_HEIGHT = 1600, 1000
 const _SW_BACKGROUND = (0xff, 0xff, 0xff, 0xff)
 
-_sw_read_pixels(off) = (_SW_SDL.SDL_RenderFlush(off.renderer); s = unsafe_load(off.surface);
+_sw_read_pixels(off) = (_SW_SDL.SDL_FlushRenderer(off.renderer); s = unsafe_load(off.surface);
                         copy(unsafe_wrap(Array, Ptr{UInt32}(s.pixels), (Int(s.pitch) ÷ 4, Int(s.h)))))
 
 # The window of the application over a Julia file of `count` functions, with its

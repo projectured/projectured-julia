@@ -61,11 +61,12 @@ function render!(output)
 end
 
 make_res() = SDL.SdlWindowResources(
-    C_NULL, C_NULL, :test, UInt32(0), "t", 1100, 500, 0, 0, :default,
+    C_NULL, C_NULL, C_NULL, :test, UInt32(0), "t", 1100, 500, 0, 0, :default,
     (0x00, 0x00, 0x00, 0xff), 1, 1.0, 1.0, C_NULL, 0, 0, false,
     Dict{UInt,NTuple{4,Int}}(), SDL._PaintedGeometry(), Vector{NTuple{4,Int}}[], C_NULL)
 
 function read_pixels(off)
+    ProjecturedSDL.SdlModule.SDL_FlushRenderer(off.renderer)
     surface = unsafe_load(off.surface)
     copy(unsafe_wrap(Array, Ptr{UInt8}(surface.pixels), Int(surface.pitch) * Int(surface.h)))
 end

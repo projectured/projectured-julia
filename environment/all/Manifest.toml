@@ -1400,7 +1400,7 @@ uuid = "81444a90-1d2d-4ee5-b890-01bda5725ad1"
 version = "0.1.0"
 
 [[deps.ProjecturedSDL]]
-deps = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedPrecompile", "SDL2_jll", "SimpleDirectMediaLayer", "Xorg_libX11_jll"]
+deps = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedPrecompile", "ProjecturedSDL3Library", "Xorg_libX11_jll"]
 path = "../../package/ProjecturedSDL"
 uuid = "f0002b97-94ba-416c-b93c-86cdc095626f"
 version = "0.1.0"

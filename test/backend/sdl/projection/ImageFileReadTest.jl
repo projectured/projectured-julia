@@ -78,7 +78,7 @@ function test_image_file_read()
     end
 
     @testset "the size from the head of a file is the size of the decode" begin
-        SDL = ProjecturedSDL.SdlModule.SimpleDirectMediaLayer.LibSDL2
+        SDL = ProjecturedSDL.SdlModule.Sdl3LibraryModule
         directory = mktempdir()
         little16(n) = UInt8[n & 0xff, (n >> 8) & 0xff]
         little32(n) = UInt8[n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >> 24) & 0xff]
@@ -101,10 +101,9 @@ function test_image_file_read()
         # A JPEG of 7 by 5 that `IMG_SaveJPG` writes, with an EXIF segment of orientation 6 and two
         # more APP1 segments of 65 535 bytes after its SOI.
         path = joinpath(directory, "photo.jpg")
-        surface = SDL.SDL_CreateRGBSurface(UInt32(0), Int32(7), Int32(5), Int32(32), UInt32(0x00ff0000),
-                                           UInt32(0x0000ff00), UInt32(0x000000ff), UInt32(0xff000000))
-        @test SDL.IMG_SaveJPG(surface, path, 90) == 0
-        SDL.SDL_FreeSurface(surface)
+        surface = SDL.SDL_CreateSurface(Cint(7), Cint(5), SDL.SDL_PIXELFORMAT_ARGB8888)
+        @test SDL.IMG_SaveJPG(surface, path, 90)
+        SDL.SDL_DestroySurface(surface)
         jpeg = read(path)
         exif = vcat(codeunits("Exif"), UInt8[0, 0], codeunits("MM"), UInt8[0, 42, 0, 0, 0, 8],
                     UInt8[0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0], UInt8[0, 0, 0, 0])
