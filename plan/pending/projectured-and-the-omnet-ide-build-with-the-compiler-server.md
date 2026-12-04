@@ -40,6 +40,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D9 | The upstream image format is the limit for the start time. Our Julia carries no start change of its own. | "A, the upstream format is the limit" |
 | D10 | Of the edit gap, an exported name that comes and an exported name that leaves block the switch. A new module and a new global variable stay on the whole image. The merged branch can give ideas. | "A, the first two rows block"; "you can take ideas from existing commits of the merged branch for the various cases if needed or if it helps" |
 | D11 | (2026-12-04, after the first try of step 1) The base of our Julia is the branch `release-1.14`, not master. The start speed comes when Julia 1.15 is a release. | "I also agree, let's switch to release-1.14, it's less fragile, we will get the startup speed with 1.15 when it becomes a release" |
+| D12 | (2026-12-04, after step 1) Commit 34 of the series (`4a2d85356f`, 16 lines in `src/jitlayers.cpp`) stays in our Julia while the base is 1.14. The series does not take the upstream change JuliaLang/julia #64648 (123 lines added, 99 removed, 7 files). | "Agreed", the answer to the question with the two ways, where the assistant recommended to keep commit 34 |
 
 **Open after D11, a question for the owner.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -278,7 +279,7 @@ repository `julia`), **CS** = CompilerServer.jl,
       (`4a2d85356f`, 16 lines in `src/jitlayers.cpp`) defines the three names in the
       JITDylib of the install, as master does for its JIT. It is for the 1.14 base only,
       and the move to 1.15 drops it. The assistant made this commit as a part of the move
-      of change 3; the owner did not decide it. **A fact that holds on master also:** the
+      of change 3, and the owner agreed to it after the step (D12). **A fact that holds on master also:** the
       object reads the slots with a relative address of 32 bits, so the install works only
       when the memory of the JIT is not more than 2 GiB from the slots. No test shows a
       fault. Not checked in a large process.
