@@ -157,7 +157,11 @@ before its commit.
   comments of the reference files, and the package documents that show the step method: text,
   chart, sequence chart, architecture. **Done when:** no text names `has_reference_step_child`
   or "the evaluation decides", and each text shows the step method with a default.
-- [ ] 5. **The measure and the run before the land.** In the worktree, at the packages of the
+- [x] 5. **Done 2026-12-04, with one part not run.** The walk and the click group pass (see
+  below). The run of all the parts stopped after 1 h 06 min, when the owner shut the computer
+  down, and the fast check of `omnet-julia` lost 4 workers to the memory limit of its job. The
+  owner then approved the land without them: "you can land".
+  **The measure and the run before the land.** In the worktree, at the packages of the
   branch: the warm click walk of `json/object` after 30,000 more compiled functions, beside the
   0.56 s and 2.35 s of §3; the click group of §3 in a worker after the same 33 parts. Then all
   the parts, as `CLAUDE.md` says. **Done when:** the walk takes no more than 1.2 times its time
