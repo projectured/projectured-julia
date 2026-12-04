@@ -448,8 +448,58 @@ and one report with the measured memory and one request for a land come after st
 
   A fact for a small machine: a first build of the test project `small` in a job with 4
   cores stopped at a limit of 8 GiB, in the save step.
-- [ ] **3 (CS). One inference run in a first build** (P4). The normal build leaves the first
+- [x] **3 (CS). One inference run in a first build** (P4). The normal build leaves the first
   build. Check: the three gates; the first build of `medium` takes less time than the baseline.
+
+  Done on 2026-12-04, commit `19a5639` of the compiler server. A first build makes the app
+  folder with the bundle functions of PackageCompiler (`executable_app_folder!`): the
+  libraries, the artifacts, the project, the certificates and the executables, and no image.
+  Then the loaded process infers the program one time and takes or makes the part of each
+  function. The unit tests pass (332 of 332), and the three gates pass.
+
+  **The first build of `medium`** (the same job as the baseline: 8 cores, 16 GiB, our Julia
+  `1.14.0-beta2.34`), with an empty store:
+
+  | Measure | Baseline (step 2) | Step 3 |
+  |---|---|---|
+  | Wall time of the build | 305 s | 166 s: the app folder 4 s, the loaded process 154 s (load 15 s, prepare 123 s, save 14 s), the link 5 s, the results 2 s |
+  | Processor time of the job | 581 s | 411 s |
+  | Peak of the job | 9,722 MiB | 8,432 MiB, in the save step: the loaded process and its fork |
+  | Largest process | 4,955 MiB | 4,782 MiB, the fork that writes the image |
+  | Collector time | 61 s | 40 s |
+
+  Of the 123 s of the prepare, the driver (inference) takes 40 s, the emission of the 46,127
+  new parts 74 s, and the check of the new parts 8 s. A first build with a full store takes
+  81 s (prepare 47 s). The linker is the third large process: 3,184 MiB.
+
+  **A change of P4, by the assistant.** P4 said: when the first prepare made a part, the
+  provider runs one more time. The problem behind it: a new part did not serve a build as it
+  serves a later build. A build with an empty store served 26 functions of 46,127 from their
+  new parts, and a build with a full store compiled these 26 in the writer, because the
+  record of such a part holds for no build (a slot or an edge with no key). So the two images
+  had other code. The fix is in the provider: a new part now serves by the check of its
+  record in the pool, the check of each held part (`apart_version_holds`). The function of a
+  new part that does not serve compiles in the writer in the build that made the part also
+  (the count `new_reasons` of the manifest). The cost is 8 s for 46,127 parts, and no second
+  run of the provider. Measured: the first build (each part new) and a first build after it
+  (each part held) give images whose code sections have the same bytes (`.text` 23,052,895
+  bytes, `.rodata`, `.eh_frame`, `.data.rel.ro`, `.data`, `.rela.dyn`).
+
+  **What still differs between the two images** is the data of the image: 590,416 bytes
+  more in the build that makes each part (228.5 MiB against 228.0 MiB). The run of a
+  provider that makes parts calls other code than the run of a provider that takes parts,
+  and the image saves the method instances of both. The normal build removed this
+  difference with a second process (`apart_image_passes`); that process is gone from the
+  first build. The data of two images of a full store differs also, in 80 bytes of size
+  and in a few places: the identity of the image, and the name of the temporary folder of
+  the warm-up of the apply. So a check of an image against another image compares the code
+  sections and the parts of the manifests, and not all bytes.
+
+  Two facts for later steps. The four extra precompile statements of
+  `PackageCompiler.create_app` for the launcher (`julia_main`, `append!`, `empty!`,
+  `popfirst!`) are not in the loaded process; that was so before this step also (step 14).
+  The bundle functions of PackageCompiler are not exported, so the compat entry of
+  PackageCompiler (2.4.5) fixes them.
 - [ ] **4 (CS). No fork for a build that ends after the save.** The loaded process of a first
   build, and the process that starts from the image of before, write the image themselves. A
   process that stays keeps its fork. Check: the job holds one large process in the save.
