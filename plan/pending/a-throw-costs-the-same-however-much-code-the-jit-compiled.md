@@ -259,6 +259,21 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   word of the owner ("push both"), `merged-next` went to `origin merged-next`
   (`d710312159..fe67982d06`) and to `origin merged` (`89bce12ae2..fe67982d06`) on 2026-12-04.
 
+  The owner, after the push: "you should also put this fix on the branch where the other agent
+  works on the compiler server so it doesn't bite us there". Step 7 does that.
+
+- [ ] 7. **The fix on the Julia branch of the compiler server.** The branch is
+  `pr-linked-products` in `../julia-compiler-server` (`d7634dd080`, on master `2aa7c9fd5b`), by
+  the status file of CompilerServer.jl; the session "compiler redesign" works on it now, and I
+  asked it which branch it uses and when its tree is free. `git merge-tree` applies `53cec10b02`
+  with no conflict. That branch links with JITLink, but with the memory manager of before
+  upstream #60915, so the order of the code can differ from the `master` of step 3; its frames
+  come to `register_eh_frames` by the `EHFrameRegistrationPlugin`, when JITLink finalizes the
+  memory, before the code can run. Build the branch with the fix in the worktree
+  `../julia-cs-unwind-regions`, run the tests and the script of step 5, and then put the commit on
+  the branch in the way that the other session agrees to. **Done when:** the branch of the
+  compiler server holds the fix and its tests pass; the push of that branch waits for the owner.
+
 ## 6. Not in this plan
 
 - A change of libunwind, so that its list is fast for any program. Its `master` still walks the
