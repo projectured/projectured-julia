@@ -247,7 +247,7 @@ decisions".
 ### 7.2 Proposed decisions
 
 - **D1.** Technique B is the first step. It needs no law and no tool.
-- **D2.** The first law is §4.1, for the wirings `NodeWiring` and `AtomicWiring` of the engine.
+- **D2.** The first law is §4.1, for the engine: all seven wirings by the rules of §11.
 - **D3.** A sweep becomes smaller only after its law is established. Before that, the smaller
   sweep asserts less than the sweep of today.
 - **D4.** The sweeps of today stay as parts that no land runs. A run of all of them, at times,
@@ -269,8 +269,8 @@ decisions".
    examples, by lines and by combinations: technique H. Write the cover, and each combination
    that no example reaches, into this plan. Apply O2 to each variant that the measure by lines
    allows. Then run the four shared drivers on the catalog and on the cover.
-5. Choose the tool for §4.1 after the answers of §9. Establish the law for the two wirings of D2,
-   then for the other five.
+5. Establish §4.1 for the engine by its design as rules: the steps of §11.6. The answers O3 and
+   O4 replace the choice of a tool, and the rules cover the seven wirings at once.
 6. Write the local check, and run it on each pair by hand.
 7. Make the three navigation sweeps smaller: technique A.
 8. Establish §4.2 and make `test_typeins()` smaller: technique C.
@@ -303,6 +303,109 @@ decisions".
   That plan runs fewer parts. This plan makes a part smaller. Only the measure by lines of
   technique H needs the map of that plan.
 - A fix for the finding of the appendix.
+
+## 11. The design of the template engine as rules (O4)
+
+Written 2026-12-04 after a reading of `source/kernel/projection/ProjectionTemplate.jl` (1,743
+lines, not sealed: ⬜ in `SEALING.md`). The names of this section are proposals; the
+implementation checks each against `naming-rules.md`.
+
+### 11.1 The problem
+
+The engine maps the references of 217 projections with seven kinds of wiring: `AtomicWiring`,
+`NodeWiring`, `FixedNodeWiring`, `ConditionalNodeWiring`, `MixedNodeWiring`, `InlineWiring` and
+`SectionsWiring`. Each kind has a `_map_forward` and a `_map_backward` method, about 480 lines in
+sum, and a person wrote the two apart. Each must be the mirror of the other, and only the sweeps
+check that. The reading found two places where the two are not mirrors (§11.4).
+
+### 11.2 The form
+
+- **A step pattern** is one concrete struct: a kind (`:field`, `:element`, `:range`), a field
+  name for `:field`, and an index term for the two others: a constant or a variable.
+- **A pair** has an input side and an output side, each a short list of step patterns, and a
+  kind of rest: `:whole` (the rest must be empty), `:place` (empty, or a range in a text value),
+  `:any`, or `:child` (the rest goes through the map of the child that the pair names: the
+  recursion contract of
+  [projection-system.md](../../documentation/package/kernel/projection-system.md)).
+- **A relation** ties the index variables of the two sides: the same value, a shift by a count
+  (the prefix of a mixed node), or a table (a field and the index of its non-empty section). Each
+  relation has a function and its inverse.
+- **A wiring** is a list of pairs, and after them the introduced pair: the output side takes any
+  place, and the input side is the step of the projection that holds that place
+  (`make_introduced_reference` and `find_introduced_path`). The list of a conditional node and
+  the sections come from a cell, as today; the pairs come from a constructor for each kind.
+- **The maps.** `match_steps(patterns, reference)` gives the values of the variables and the
+  rest, or `nothing`. `build_steps(patterns, values, rest)` gives a reference. The forward map
+  tries the pairs in order, and the first pair whose input side matches builds its output side,
+  after the relation and the map of the rest. The backward map does the same with the sides and
+  the relation turned around. Type steps are in no pattern: the match steps over them, and the
+  finished path gets its types from the document by `annotate_reference_types`, as
+  `_typed_generic` does today.
+- **The speed.** The pairs are values that the maps read at run time, as the wirings are today.
+  The patterns have one concrete type, so the loop compiles one time for all projections.
+
+### 11.3 The seven wirings as pairs
+
+Each wiring starts with the pair of the whole (empty ↔ empty) and ends with the introduced pair.
+Between them:
+
+| Wiring | Pairs (input ↔ output, kind of rest) |
+|---|---|
+| `AtomicWiring`, bound | `.bound` ↔ `.value`, `:place` |
+| `AtomicWiring`, opaque | none |
+| `NodeWiring` | `.coll[i]` ↔ `.children[i]`, `:child`; `.coll{s:e}` ↔ `.children{s:e}`, `:whole` (P-R1) |
+| `FixedNodeWiring`, `ConditionalNodeWiring` | for slot `k`: a key `.f` ↔ `.children[k]`, `:whole`, and `.f` ↔ `.children[k].value`, `:any`; a delegated `.f` ↔ `.children[k]`, `:child`; a sub-node: its own pairs with `.children[k]` before their output side; an introduced slot: none |
+| `MixedNodeWiring` | the slots of its prefix as above; `.coll[i]` ↔ `.children[n + i]`, `:child`, by a shift of `n` |
+| `InlineWiring` | `.bound` ↔ `.children[b]`, `:whole`; `.bound` ↔ `.children[b].value`, `:any` |
+| `SectionsWiring` | `.f` ↔ `.children[σ(f)]`, `:whole`; `.f[e]` ↔ `.children[σ(f)].children[e]`, `:child`, by the table `σ` |
+
+### 11.4 Where the maps of today are not mirrors
+
+- **P-R1, a range of a collection (proposed).** A node, a mixed node and a section take only the
+  start of a range step: `after.head.start + 1`. So the caret between two elements
+  (`.coll{k:k}`) and a range of several elements (`.coll{s:e}`) both map to the one element
+  after `s`, and the backward map gives that element. The round trip fails for both. The pairs
+  map a range to the same range of the output children, shifted for a mixed node: a position
+  stays a position, and a range of three elements stays a range of three. A hand mapper does
+  this already, for example `::FileSystemDirectory.elements{s:e}` in
+  `source/platform/filesystem/FileSystemToSyntax.jl`. The sweeps show each caller that used the
+  old answer.
+- **P-R2, the type steps (proposed).** The forward maps add type steps and the backward maps of
+  the nodes remove them (`_strip_checkpoints`). The pairs hold no type step (§11.2), and the law
+  compares paths without types (§4.1).
+
+### 11.5 Why the round trip then holds
+
+For an input reference `r` that has an image, `backward(forward(r)) == r` follows from four
+facts:
+
+1. **`match_steps(p, build_steps(p, values, rest))` gives `values` and `rest`**, for each pattern
+   `p`. The patterns have three kinds of step and two kinds of index term, and a path of a pair
+   is at most four steps long, so a test can try every pattern and every value of a short
+   range: a proof by enumeration that runs the Julia code.
+2. **Each relation is a bijection.** The same value and a shift are; the table of the sections
+   is one when the fields of the sections are different, which a check at the make of the table
+   asserts.
+3. **The backward map chooses the pair that built the output.** No earlier pair in the list
+   matches an output that a later pair builds. The pairs of a kind give this by their shapes,
+   for example `:whole` before `:any` on the same steps, and a check over the list of a wiring
+   asserts it when the list is made.
+4. **Each child keeps the law** for a rest of kind `:child`: the induction of the recursion
+   contract.
+
+The other direction, `forward(backward(o))`, is not a law: two output places can name one input
+place, such as a key leaf and its value field.
+
+### 11.6 Steps of the redesign
+
+1. Measure the map calls of today: the time of each `map_reference_forward` and
+   `map_reference_backward` of the template on all positions of the examples, and their share of
+   one click walk and one navigation sweep.
+2. Add the step patterns, the pairs, the relations, `match_steps` and `build_steps`, and the test
+   of fact 1.
+3. Write each kind of wiring as its pairs, one commit for each kind, with the check of fact 3.
+   The sweeps of today check that the behaviour stays the same, except P-R1.
+4. Measure again, with the bar "not slower than step 1".
 
 ## Appendix. The experiment of 2026-12-01
 
