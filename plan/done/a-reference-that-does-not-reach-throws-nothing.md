@@ -264,7 +264,9 @@ before its commit.
   (`package/*/precompile/workload.txt`) name `try_evaluate_reference` or
   `has_reference_step_child`. `compile_recorded_calls` skips a call that no longer resolves
   and warns only when the skipped share of a list passes `PRECOMPILE_STALE_SHARE`, so they
-  break no build. The recording after the land replaces them, as `CLAUDE.md` says.
+  break no build. The recording after the land (`tool/record-test-calls.jl --changed`) records
+  only the 5 test packages whose own files the land changed; 555 such lines stay in 38 lists,
+  until the files of each package change and its list is recorded again.
 - **Step 5, the walk (2026-12-04, the worktree at `"none"`, one process, 2 threads).** The warm
   click walk of `json/object` takes 0.17 s in a new process and 0.16 s after 30,000 more
   compiled functions (ratio 0.94), where §3 measured 0.56 s and 2.35 s. `syntax/leaf`: 0.15 s
@@ -282,7 +284,8 @@ before its commit.
 - **The fix of Julia.** libunwind searches its list of compiled code entry by entry for each
   frame of a backtrace (`local_find_proc_info`), and Julia registers each compiled object as one
   entry (`_U_dyn_register` in `src/debuginfo.cpp`). The owner, 2026-12-03: "We can fix Julia and
-  should file a bug report too." That is a plan of its own, with the bug report first.
+  should file a bug report too." That is a plan of its own, with the bug report first. The
+  owner filed it on 2026-12-04: https://github.com/JuliaLang/julia/issues/65482.
 - **Other throws on a normal path.** This plan removes the throws of the reference walks. A
   throw elsewhere keeps its cost until Julia is fixed.
 - **The plan "a test session answers an edit fast".** Its run before the land waits for this
