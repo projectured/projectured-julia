@@ -13,10 +13,10 @@ using ProjecturedPlatform.StyleModule: color_white
 
 # Push a motion to the point `(x, y)` of the window `resource`, in logical pixels.
 function _push_window_motion!(resource, x, y, ratio)
-    _push_sdl_event!(_SDL.SDL_MouseMotionEvent(_SDL_MOUSEMOTION, UInt32(0), resource.sdl_id,
+    _push_sdl_event!(_SDL.SDL_MouseMotionEvent(_SDL_MOUSEMOTION, UInt32(0), UInt64(0), resource.sdl_id,
                                                UInt32(0), UInt32(0),
-                                               Int32(round(Int, x * ratio)),
-                                               Int32(round(Int, y * ratio)), Int32(0), Int32(0)))
+                                               Float32(round(Int, x * ratio)),
+                                               Float32(round(Int, y * ratio)), 0.0f0, 0.0f0))
 end
 
 # Read every input that waits, at most 50.

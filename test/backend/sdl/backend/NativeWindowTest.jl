@@ -18,6 +18,23 @@ using ProjecturedPlatform.ScreenModule: FixedPlacement, RenderSettings, ScreenDo
 using ProjecturedPlatform.SettingsModule: apply_settings!, is_settings_target,
     read_settings!
 
+# Whether the video driver places a window: the offscreen and the dummy driver of
+# SDL 3 do not.
+function _has_window_places()
+    SDL = ProjecturedSDL.SdlModule
+    SDL._start_sdl_video!() || return false
+    !(unsafe_string(SDL.SDL_GetCurrentVideoDriver()) in ("offscreen", "dummy"))
+end
+
+# Move the native window of `resource` to `(x, y)` on the screen, in window units,
+# as a window manager or a person moves it. SDL takes the place of a popup window
+# relative to its parent.
+function _move_native_window!(resource, x, y)
+    SDL = ProjecturedSDL.SdlModule
+    parent_x, parent_y = resource.parent == C_NULL ? (0, 0) : SDL._get_native_window_position(resource.parent)
+    SDL.SDL_SetWindowPosition(resource.win, Cint(x - parent_x), Cint(y - parent_y))
+end
+
 function test_native_window()
 @testset "native windows opened before the first projection" begin
 
@@ -455,6 +472,12 @@ end
 end
 
 @testset "a window takes the place that the window manager gives it" begin
+    # The offscreen and the dummy driver of SDL 3 place no window: SDL answers a
+    # move with "not supported". The part of the suite under Xvfb runs this with
+    # the driver of X11.
+    if !_has_window_places()
+        @test_skip "a window that the video driver places" isa String
+    else
     # A window manager can put a window elsewhere than asked, and a person can move
     # it. The document takes that place, so a popup opens at the window; a place
     # the document asks for itself still moves the window. The place of the document
@@ -472,10 +495,9 @@ end
         screen = ScreenDocument([window])
         write_to_devices!(backend, Device[Display()], screen)
         resource = backend.windows[:moved_window_test]
-        placed() = (x = Ref{Cint}(0); y = Ref{Cint}(0);
-                    Sdl3.SDL_GetWindowPosition(resource.win, x, y); (Int(x[]), Int(y[])))
+        placed() = ProjecturedSDL.SdlModule._get_native_window_position(resource)
         # The window manager moves it.
-        Sdl3.SDL_SetWindowPosition(resource.win, Int32(600), Int32(400))
+        _move_native_window!(resource, 600, 400)
         moved = placed()
         write_to_devices!(backend, Device[Display()], screen)
         @test (window.x, window.y) == (round(Int, moved[1] / ratio), round(Int, moved[2] / ratio))
@@ -484,6 +506,7 @@ end
         write_to_devices!(backend, Device[Display()], screen)
         @test placed()[1] == round(Int, window.x * ratio)
         quit_backend!(backend)
+    end
     end
 end
 
@@ -507,6 +530,12 @@ end
 end
 
 @testset "a person moves a placed window with a frame, and it stays there" begin
+    # The offscreen and the dummy driver of SDL 3 place no window: SDL answers a
+    # move with "not supported". The part of the suite under Xvfb runs this with
+    # the driver of X11.
+    if !_has_window_places()
+        @test_skip "a window that the video driver places" isa String
+    else
     # The place of a placed window is a computation of the screen, so the backend
     # gives a window with a frame a fixed placement at the place that the window
     # manager reports. A popup has no frame and keeps its placement.
@@ -529,9 +558,8 @@ end
                          content = canvas())])
     output = print_document(projection, screen).output
     write_to_devices!(backend, Device[Display()], output)
-    placed(id) = (x = Ref{Cint}(0); y = Ref{Cint}(0);
-                  Sdl3.SDL_GetWindowPosition(backend.windows[id].win, x, y); (Int(x[]), Int(y[])))
-    Sdl3.SDL_SetWindowPosition(backend.windows[:placed_dialog_test].win, Int32(600), Int32(400))
+    placed(id) = ProjecturedSDL.SdlModule._get_native_window_position(backend.windows[id])
+    _move_native_window!(backend.windows[:placed_dialog_test], 600, 400)
     moved = placed(:placed_dialog_test)
     write_to_devices!(backend, Device[Display()], output)
     dialog = output.windows[1]
@@ -549,12 +577,13 @@ end
     @test placed(:placed_dialog_test) == moved
     backend.display.zoom = 1.0
     write_to_devices!(backend, Device[Display()], output)
-    Sdl3.SDL_SetWindowPosition(backend.windows[:placed_popup_test].win, Int32(700), Int32(500))
+    _move_native_window!(backend.windows[:placed_popup_test], 700, 500)
     write_to_devices!(backend, Device[Display()], output)
     popup = output.windows[2]
     @test (popup.x, popup.y) == (400, 100)
     @test placed(:placed_popup_test) == (round(Int, 400 * ratio), round(Int, 100 * ratio))
     quit_backend!(backend)
+    end
 end
 
 @testset "a place that SDL gives back rounded is no move of a person" begin
@@ -619,10 +648,10 @@ end
               (round(Int, 200 * unit_ratio), round(Int, 100 * unit_ratio))
         @test SDL._native_window_size(resource) == (200, 100)
         # A press at a place in window units arrives at that place over the ratio.
-        _push_sdl_event!(_SDL.SDL_MouseButtonEvent(_SDL_MOUSEBUTTONDOWN, UInt32(0),
+        _push_sdl_event!(_SDL.SDL_MouseButtonEvent(_SDL_MOUSEBUTTONDOWN, UInt32(0), UInt64(0),
                                                    resource.sdl_id, UInt32(0),
-                                                   _SDL_BUTTON_LEFT, UInt8(1), UInt8(1),
-                                                   UInt8(0), Int32(120), Int32(40)))
+                                                   _SDL_BUTTON_LEFT, true, UInt8(1),
+                                                   UInt8(0), 120.0f0, 40.0f0))
         pressed = nothing
         for _ in 1:50
             input = take_from_devices!(backend, Device[])

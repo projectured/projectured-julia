@@ -60,6 +60,9 @@ function _start_sdl_video!()
     # the X11 driver, through XWayland on a desktop of Wayland, and takes Wayland
     # only where there is no X11. `SDL_VIDEO_DRIVER` in the environment wins.
     Sys.islinux() && SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11,wayland")
+    # A move or a resize of a window waits until the window system did it, so the
+    # place and the size that SDL answers next are the new ones, as with SDL 2.
+    SDL_SetHint(SDL_HINT_VIDEO_SYNC_WINDOW_OPERATIONS, "1")
     SDL_Init(SDL_INIT_VIDEO)
 end
 

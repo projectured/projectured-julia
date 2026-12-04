@@ -66,6 +66,9 @@ function test_sdl_workload()
         @testset "a workload keeps the focus events out of the queue" begin
             backend = SdlBackend()
             backend.window_ids[UInt32(7)] = :W
+            # A push needs the events of SDL, which a part before this one can
+            # have quit with the rest of SDL.
+            @test sdl.SDL_InitSubSystem(sdl.SDL_INIT_EVENTS)
             focus = Ref{sdl.SDL_Event}()
             GC.@preserve focus begin
                 pointer = Base.unsafe_convert(Ptr{sdl.SDL_Event}, focus)
@@ -82,6 +85,7 @@ function test_sdl_workload()
                 @test sdl.SDL_PushEvent(pointer)
             end
             _take_workload_inputs!(backend)
+            sdl.SDL_QuitSubSystem(sdl.SDL_INIT_EVENTS)
         end
 
         @testset "the gestures of the window each find their target" begin
