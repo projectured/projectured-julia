@@ -1,6 +1,6 @@
 # The click parts of CI end in time
 
-> **Status (2026-12-04):** steps 1, 2, 4 and 5 done on the branch `click-walk-ends-in-ci-time`;
+> **Status (2026-12-04): done.** Steps 1, 2, 4 and 5 are done and landed;
 > step 3 is left out, because `main` removed its cause for each document (section 5, Q2).
 > The owner answered Q1 and Q2 on 2026-12-04: "yes to both, land the CI fix". The owner asked on
 > 2026-12-03: "figure out why it takes so long and fix it. Ask me if something important
@@ -153,7 +153,7 @@ cores, while other sessions ran their jobs.
   1/1.35 to 1/1.46 of the time of CI for the same parts (the four parts above, against
   runs 46976100033 and 47005707798), so the thirteen click parts would take about 70 to
   75 minutes in CI.
-- [ ] 5. **The click parts run in a job of their own** (Q1, the owner: yes). The CI of
+- [x] 5. **The click parts run in a job of their own** (Q1, the owner: yes). The CI of
   `test_integration` has four jobs in place of three: the job 3 of 4 skips the click parts
   too (`|^test_(catalog|part)_clicks\(` added to its `skip`), and the job 4 of 4 runs only
   them (`only = r"^test_(catalog|part)_clicks\("`). The suite matches `only` and `skip` with
@@ -162,6 +162,14 @@ cores, while other sessions ran their jobs.
   protection names the jobs.
   Check: the four selections together give each part of `test_integration` once, and the
   job 4 of 4 gives the thirteen click parts.
+
+  Done 2026-12-04: `list_parts(test_integration; …)` with the four selections of the CI file
+  gives 1, 8, 94 and 13 parts, 116 together, each of the 116 parts of `test_integration`
+  once; the job 4 of 4 gives the eight parts of `test_catalog_clicks` and the five of
+  `test_part_clicks`. After the rebuild of the branch on `main` (`d1792bd16`), `test_graphics`
+  passes with 96 checks, as before it. The run of all the parts did not run on the rebuilt
+  branch: the owner approved the land and the push before it, and the CI of `main` runs each
+  part after the push.
 
 ## 4. Facts found on the way: the parts after the click parts
 
