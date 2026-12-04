@@ -20,4 +20,9 @@ function test_sdl3_layout()
         @test Sdl3LibraryModule.SDL_WINDOW_POPUP_MENU === UInt64(0x80000)
         @test Sdl3LibraryModule.SDL_WINDOWPOS_CENTERED == 0x2fff0000
     end
+    @testset "the module exports the key codes and the integer types of SDL" begin
+        exported = names(Sdl3LibraryModule)
+        @test :SDLK_A in exported && :SDL_SCANCODE_A in exported && :SDL_KMOD_CTRL in exported
+        @test :Uint32 in exported && :SDL_CreateWindow in exported && :TTF_OpenFont in exported
+    end
 end

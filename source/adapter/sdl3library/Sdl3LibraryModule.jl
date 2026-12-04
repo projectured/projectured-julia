@@ -24,9 +24,10 @@ const libsdl3_image = Sys.iswindows() ? "SDL3_image.dll" : Sys.isapple() ? "libS
 
 include("Sdl3Api.jl")
 
-# Each name of the C API, as the headers spell it.
+# Each name of the C API, as the headers spell it: the functions, the types and
+# the constants, the key codes `SDLK_…`, and the integer types `Uint8` to `Sint64`.
 for name in names(@__MODULE__; all = true)
-    startswith(string(name), r"SDL_|TTF_|IMG_") && @eval export $name
+    occursin(r"^(SDL_|SDLK_|TTF_|IMG_|[SU]int(8|16|32|64)$)", string(name)) && @eval export $name
 end
 
 end # module Sdl3LibraryModule
