@@ -393,6 +393,12 @@ in a repository: keep a copy of the file of before until the plan lands.
     of Julia, which has no fix of the list of libunwind.
   - `test_editor_memory_cycle` failed one check: a growth at
     `….computation.rows_canvas.elements.elements`, which no known growth names.
+- **The Julia of the worktrees changes (owner, 2026-12-04).** The owner: "we have to always use
+  that fix in all our Julia code execution", so the code of `_zero_arg_constructible` does not
+  change. Every local run uses `merged` now: `julia-worktree` has `DEFAULT_JULIA` =
+  `julia-merged-next/usr/bin/julia` (1.13.4 with the fix), and the juliaup default is `merged`.
+  Its seed is `~/.cache/julia-seed/1.13.4`. The next land run of step 4 runs on `merged`, so a land
+  and the main checkout test the same Julia. CI runs stock Julia and has no fix.
 
 ## 8. Not in this plan
 
