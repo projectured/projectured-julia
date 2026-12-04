@@ -3,7 +3,8 @@
 Status: DECIDED, 2026-12-02. The owner chose D1 (a) with (c) until the recipes are in
 the registry, D2 (a), D3 (b), D4 (a) with
 Wayland right after, D5 (a) and (b) later, D6 (a), which the probe of step 0.3 confirmed
-(§3.7), and D7 (a) (§4). Step 0 is done (§3.7, §3.8); step 1 is next.
+(§3.7), and D7 (a) (§4). Step 0 is done (§3.7, §3.8), and step 2 is done on the branch `sdl3-library`;
+the recipes of step 1 and the port of step 3 are next.
 
 ## 1. The purpose
 
@@ -403,6 +404,15 @@ Wayland, follows on `main` right after the land, and the plan stays in
    initializes video. The `libiconv` fault of 2026-11-27 had this shape.
 
 ### Step 2. The bindings
+
+**Done 2026-12-04, on the branch `sdl3-library`.** `ProjecturedSDL3Library` holds the
+whole C API of SDL 3.4.22, SDL3_ttf 3.2.2 and SDL3_image 3.4.8, generated with
+Clang.jl by `tool/sdl3library/generate.jl`, with the libraries of the system found by
+their file names (D1 c). Each of the 137 SDL 3 names of the function map is defined.
+`test_sdl3library` compares the size and the field offsets of each of 123 structs
+with the layout of clang, with no SDL 3 library loaded. The package binds the whole
+API and not only the calls of the backend, so the port needs no list of names. The
+branch can land before the port.
 
 A package of generated bindings, by D2. It holds the functions of §5.3, the structs
 that the backend reads, and the constants. The name follows
