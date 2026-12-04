@@ -25,6 +25,9 @@ writes. The module exports each name that starts with `SDL_`, `TTF_` or `IMG_`.
   Julia's `@enum` refuses two names for one value, and SDL has such names, such
   as `SDL_EVENT_WINDOW_FIRST`.
 - **A flag** has the width of C: `SDL_WINDOW_POPUP_MENU` is a `UInt64`.
+- **An opaque type**, such as `SDL_Window` or `SDL_Renderer`, is an empty
+  mutable struct of its own, so `Ptr{SDL_Window}` and `Ptr{SDL_Renderer}` are
+  two types, and a method can take one and not the other.
 - **A union**, such as `SDL_Event`, is a struct of its 128 bytes. A pointer to
   it has a property for each member: `event_pointer.wheel` is a
   `Ptr{SDL_MouseWheelEvent}`.

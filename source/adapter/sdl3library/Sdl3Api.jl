@@ -69,7 +69,7 @@ function SDL_ResetAssertionReport()
     @ccall libsdl3.SDL_ResetAssertionReport()::Cvoid
 end
 
-const SDL_AsyncIO = Cvoid
+mutable struct SDL_AsyncIO end
 
 const SDL_AsyncIOTaskType = UInt32
 const SDL_ASYNCIO_TASK_READ = 0 % UInt32
@@ -94,7 +94,7 @@ struct SDL_AsyncIOOutcome
     userdata::Ptr{Cvoid}
 end
 
-const SDL_AsyncIOQueue = Cvoid
+mutable struct SDL_AsyncIOQueue end
 
 function SDL_AsyncIOFromFile(file, mode)
     @ccall libsdl3.SDL_AsyncIOFromFile(file::Ptr{Cchar}, mode::Ptr{Cchar})::Ptr{SDL_AsyncIO}
@@ -244,7 +244,7 @@ struct SDL_AudioSpec
     freq::Cint
 end
 
-const SDL_AudioStream = Cvoid
+mutable struct SDL_AudioStream end
 
 function SDL_GetNumAudioDrivers()
     @ccall libsdl3.SDL_GetNumAudioDrivers()::Cint
@@ -465,7 +465,7 @@ function SDL_SetAudioPostmixCallback(devid, callback, userdata)
     @ccall libsdl3.SDL_SetAudioPostmixCallback(devid::SDL_AudioDeviceID, callback::SDL_AudioPostmixCallback, userdata::Ptr{Cvoid})::Bool
 end
 
-const SDL_IOStream = Cvoid
+mutable struct SDL_IOStream end
 
 const Uint8 = UInt8
 
@@ -528,7 +528,7 @@ end
 
 const SDL_CameraID = Uint32
 
-const SDL_Camera = Cvoid
+mutable struct SDL_Camera end
 
 const SDL_PixelFormat = UInt32
 const SDL_PIXELFORMAT_UNKNOWN = 0 % UInt32
@@ -846,7 +846,7 @@ end
 # typedef void ( SDLCALL * SDL_DialogFileCallback ) ( void * userdata , const char * const * filelist , int filter )
 const SDL_DialogFileCallback = Ptr{Cvoid}
 
-const SDL_Window = Cvoid
+mutable struct SDL_Window end
 
 function SDL_ShowOpenFileDialog(callback, userdata, window, filters, nfilters, default_location, allow_many)
     @ccall libsdl3.SDL_ShowOpenFileDialog(callback::SDL_DialogFileCallback, userdata::Ptr{Cvoid}, window::Ptr{SDL_Window}, filters::Ptr{SDL_DialogFileFilter}, nfilters::Cint, default_location::Ptr{Cchar}, allow_many::Bool)::Cvoid
@@ -1957,7 +1957,7 @@ function SDL_GetCurrentDirectory()
     @ccall libsdl3.SDL_GetCurrentDirectory()::Ptr{Cchar}
 end
 
-const SDL_Gamepad = Cvoid
+mutable struct SDL_Gamepad end
 
 const SDL_GamepadType = UInt32
 const SDL_GAMEPAD_TYPE_UNKNOWN = 0 % UInt32
@@ -2296,7 +2296,7 @@ function SDL_GamepadConnected(gamepad)
     @ccall libsdl3.SDL_GamepadConnected(gamepad::Ptr{SDL_Gamepad})::Bool
 end
 
-const SDL_Joystick = Cvoid
+mutable struct SDL_Joystick end
 
 function SDL_GetGamepadJoystick(gamepad)
     @ccall libsdl3.SDL_GetGamepadJoystick(gamepad::Ptr{SDL_Gamepad})::Ptr{SDL_Joystick}
@@ -2437,31 +2437,31 @@ function SDL_GetGamepadAppleSFSymbolsNameForAxis(gamepad, axis)
     @ccall libsdl3.SDL_GetGamepadAppleSFSymbolsNameForAxis(gamepad::Ptr{SDL_Gamepad}, axis::SDL_GamepadAxis)::Ptr{Cchar}
 end
 
-const SDL_GPUDevice = Cvoid
+mutable struct SDL_GPUDevice end
 
-const SDL_GPUBuffer = Cvoid
+mutable struct SDL_GPUBuffer end
 
-const SDL_GPUTransferBuffer = Cvoid
+mutable struct SDL_GPUTransferBuffer end
 
-const SDL_GPUTexture = Cvoid
+mutable struct SDL_GPUTexture end
 
-const SDL_GPUSampler = Cvoid
+mutable struct SDL_GPUSampler end
 
-const SDL_GPUShader = Cvoid
+mutable struct SDL_GPUShader end
 
-const SDL_GPUComputePipeline = Cvoid
+mutable struct SDL_GPUComputePipeline end
 
-const SDL_GPUGraphicsPipeline = Cvoid
+mutable struct SDL_GPUGraphicsPipeline end
 
-const SDL_GPUCommandBuffer = Cvoid
+mutable struct SDL_GPUCommandBuffer end
 
-const SDL_GPURenderPass = Cvoid
+mutable struct SDL_GPURenderPass end
 
-const SDL_GPUComputePass = Cvoid
+mutable struct SDL_GPUComputePass end
 
-const SDL_GPUCopyPass = Cvoid
+mutable struct SDL_GPUCopyPass end
 
-const SDL_GPUFence = Cvoid
+mutable struct SDL_GPUFence end
 
 const SDL_GPUPrimitiveType = UInt32
 const SDL_GPU_PRIMITIVETYPE_TRIANGLELIST = 0 % UInt32
@@ -3499,7 +3499,7 @@ function SDL_StringToGUID(pchGUID)
     @ccall libsdl3.SDL_StringToGUID(pchGUID::Ptr{Cchar})::SDL_GUID
 end
 
-const SDL_Haptic = Cvoid
+mutable struct SDL_Haptic end
 
 const SDL_HapticEffectType = Uint16
 
@@ -3757,7 +3757,7 @@ function SDL_StopHapticRumble(haptic)
     @ccall libsdl3.SDL_StopHapticRumble(haptic::Ptr{SDL_Haptic})::Bool
 end
 
-const SDL_hid_device = Cvoid
+mutable struct SDL_hid_device end
 
 const SDL_hid_bus_type = UInt32
 const SDL_HID_API_BUS_UNKNOWN = 0 % UInt32
@@ -4584,7 +4584,7 @@ function SDL_ScreenKeyboardShown(window)
     @ccall libsdl3.SDL_ScreenKeyboardShown(window::Ptr{SDL_Window})::Bool
 end
 
-const SDL_SharedObject = Cvoid
+mutable struct SDL_SharedObject end
 
 function SDL_LoadObject(sofile)
     @ccall libsdl3.SDL_LoadObject(sofile::Ptr{Cchar})::Ptr{SDL_SharedObject}
@@ -4742,7 +4742,7 @@ function SDL_OpenURL(url)
     @ccall libsdl3.SDL_OpenURL(url::Ptr{Cchar})::Bool
 end
 
-const SDL_Cursor = Cvoid
+mutable struct SDL_Cursor end
 
 const SDL_SystemCursor = UInt32
 const SDL_SYSTEM_CURSOR_DEFAULT = 0 % UInt32
@@ -4871,7 +4871,7 @@ function SDL_CursorVisible()
     @ccall libsdl3.SDL_CursorVisible()::Bool
 end
 
-const SDL_Mutex = Cvoid
+mutable struct SDL_Mutex end
 
 function SDL_CreateMutex()
     @ccall libsdl3.SDL_CreateMutex()::Ptr{SDL_Mutex}
@@ -4893,7 +4893,7 @@ function SDL_DestroyMutex(mutex)
     @ccall libsdl3.SDL_DestroyMutex(mutex::Ptr{SDL_Mutex})::Cvoid
 end
 
-const SDL_RWLock = Cvoid
+mutable struct SDL_RWLock end
 
 function SDL_CreateRWLock()
     @ccall libsdl3.SDL_CreateRWLock()::Ptr{SDL_RWLock}
@@ -4923,7 +4923,7 @@ function SDL_DestroyRWLock(rwlock)
     @ccall libsdl3.SDL_DestroyRWLock(rwlock::Ptr{SDL_RWLock})::Cvoid
 end
 
-const SDL_Semaphore = Cvoid
+mutable struct SDL_Semaphore end
 
 function SDL_CreateSemaphore(initial_value)
     @ccall libsdl3.SDL_CreateSemaphore(initial_value::Uint32)::Ptr{SDL_Semaphore}
@@ -4953,7 +4953,7 @@ function SDL_GetSemaphoreValue(sem)
     @ccall libsdl3.SDL_GetSemaphoreValue(sem::Ptr{SDL_Semaphore})::Uint32
 end
 
-const SDL_Condition = Cvoid
+mutable struct SDL_Condition end
 
 function SDL_CreateCondition()
     @ccall libsdl3.SDL_CreateCondition()::Ptr{SDL_Condition}
@@ -5215,7 +5215,7 @@ function SDL_GetPowerInfo(seconds, percent)
     @ccall libsdl3.SDL_GetPowerInfo(seconds::Ptr{Cint}, percent::Ptr{Cint})::SDL_PowerState
 end
 
-const SDL_Process = Cvoid
+mutable struct SDL_Process end
 
 function SDL_CreateProcess(args, pipe_stdio)
     @ccall libsdl3.SDL_CreateProcess(args::Ptr{Ptr{Cchar}}, pipe_stdio::Bool)::Ptr{SDL_Process}
@@ -5470,7 +5470,7 @@ const SDL_LOGICAL_PRESENTATION_LETTERBOX = 2 % UInt32
 const SDL_LOGICAL_PRESENTATION_OVERSCAN = 3 % UInt32
 const SDL_LOGICAL_PRESENTATION_INTEGER_SCALE = 4 % UInt32
 
-const SDL_Renderer = Cvoid
+mutable struct SDL_Renderer end
 
 struct SDL_Texture
     format::SDL_PixelFormat
@@ -5886,7 +5886,7 @@ struct SDL_GPURenderStateCreateInfo
     props::SDL_PropertiesID
 end
 
-const SDL_GPURenderState = Cvoid
+mutable struct SDL_GPURenderState end
 
 function SDL_CreateGPURenderState(renderer, createinfo)
     @ccall libsdl3.SDL_CreateGPURenderState(renderer::Ptr{SDL_Renderer}, createinfo::Ptr{SDL_GPURenderStateCreateInfo})::Ptr{SDL_GPURenderState}
@@ -5904,7 +5904,7 @@ function SDL_DestroyGPURenderState(state)
     @ccall libsdl3.SDL_DestroyGPURenderState(state::Ptr{SDL_GPURenderState})::Cvoid
 end
 
-const SDL_Sensor = Cvoid
+mutable struct SDL_Sensor end
 
 function SDL_GetSensors(count)
     @ccall libsdl3.SDL_GetSensors(count::Ptr{Cint})::Ptr{SDL_SensorID}
@@ -6042,7 +6042,7 @@ function SDL_GetNumAllocations()
     @ccall libsdl3.SDL_GetNumAllocations()::Cint
 end
 
-const SDL_Environment = Cvoid
+mutable struct SDL_Environment end
 
 function SDL_GetEnvironment()
     @ccall libsdl3.SDL_GetEnvironment()::Ptr{SDL_Environment}
@@ -6606,7 +6606,7 @@ function SDL_tanf(x)
     @ccall libsdl3.SDL_tanf(x::Cfloat)::Cfloat
 end
 
-const SDL_iconv_data_t = Cvoid
+mutable struct SDL_iconv_data_t end
 
 const SDL_iconv_t = Ptr{SDL_iconv_data_t}
 
@@ -6637,7 +6637,7 @@ struct SDL_StorageInterface
     space_remaining::Ptr{Cvoid}
 end
 
-const SDL_Storage = Cvoid
+mutable struct SDL_Storage end
 
 function SDL_OpenTitleStorage(override, props)
     @ccall libsdl3.SDL_OpenTitleStorage(override::Ptr{Cchar}, props::SDL_PropertiesID)::Ptr{SDL_Storage}
@@ -6967,7 +6967,7 @@ function SDL_WriteSurfacePixelFloat(surface, x, y, r, g, b, a)
     @ccall libsdl3.SDL_WriteSurfacePixelFloat(surface::Ptr{SDL_Surface}, x::Cint, y::Cint, r::Cfloat, g::Cfloat, b::Cfloat, a::Cfloat)::Bool
 end
 
-const _XEvent = Cvoid
+mutable struct _XEvent end
 
 const XEvent = _XEvent
 
@@ -7032,7 +7032,7 @@ end
 # typedef int ( SDLCALL * SDL_ThreadFunction ) ( void * data )
 const SDL_ThreadFunction = Ptr{Cvoid}
 
-const SDL_Thread = Cvoid
+mutable struct SDL_Thread end
 
 function SDL_CreateThreadRuntime(fn, name, data, pfnBeginThread, pfnEndThread)
     @ccall libsdl3.SDL_CreateThreadRuntime(fn::SDL_ThreadFunction, name::Ptr{Cchar}, data::Ptr{Cvoid}, pfnBeginThread::SDL_FunctionPointer, pfnEndThread::SDL_FunctionPointer)::Ptr{SDL_Thread}
@@ -7233,11 +7233,11 @@ function SDL_GetTouchFingers(touchID, count)
     @ccall libsdl3.SDL_GetTouchFingers(touchID::SDL_TouchID, count::Ptr{Cint})::Ptr{Ptr{SDL_Finger}}
 end
 
-const SDL_Tray = Cvoid
+mutable struct SDL_Tray end
 
-const SDL_TrayMenu = Cvoid
+mutable struct SDL_TrayMenu end
 
-const SDL_TrayEntry = Cvoid
+mutable struct SDL_TrayEntry end
 
 const SDL_TrayEntryFlags = Uint32
 
@@ -7349,7 +7349,7 @@ const SDL_SYSTEM_THEME_UNKNOWN = 0 % UInt32
 const SDL_SYSTEM_THEME_LIGHT = 1 % UInt32
 const SDL_SYSTEM_THEME_DARK = 2 % UInt32
 
-const SDL_DisplayModeData = Cvoid
+mutable struct SDL_DisplayModeData end
 
 struct SDL_DisplayMode
     displayID::SDL_DisplayID
@@ -7383,7 +7383,7 @@ const SDL_PROGRESS_STATE_NORMAL = 2 % Int32
 const SDL_PROGRESS_STATE_PAUSED = 3 % Int32
 const SDL_PROGRESS_STATE_ERROR = 4 % Int32
 
-const SDL_GLContextState = Cvoid
+mutable struct SDL_GLContextState end
 
 const SDL_GLContext = Ptr{SDL_GLContextState}
 
@@ -7924,7 +7924,7 @@ function TTF_GetHarfBuzzVersion(major, minor, patch)
     @ccall libsdl3_ttf.TTF_GetHarfBuzzVersion(major::Ptr{Cint}, minor::Ptr{Cint}, patch::Ptr{Cint})::Cvoid
 end
 
-const TTF_Font = Cvoid
+mutable struct TTF_Font end
 
 function TTF_Init()
     @ccall libsdl3_ttf.TTF_Init()::Bool
@@ -8215,9 +8215,9 @@ function TTF_RenderGlyph_LCD(font, ch, fg, bg)
     @ccall libsdl3_ttf.TTF_RenderGlyph_LCD(font::Ptr{TTF_Font}, ch::Uint32, fg::SDL_Color, bg::SDL_Color)::Ptr{SDL_Surface}
 end
 
-const TTF_TextEngine = Cvoid
+mutable struct TTF_TextEngine end
 
-const TTF_TextData = Cvoid
+mutable struct TTF_TextData end
 
 struct TTF_Text
     text::Ptr{Cchar}
@@ -8813,7 +8813,7 @@ function IMG_FreeAnimation(anim)
     @ccall libsdl3_image.IMG_FreeAnimation(anim::Ptr{IMG_Animation})::Cvoid
 end
 
-const IMG_AnimationEncoder = Cvoid
+mutable struct IMG_AnimationEncoder end
 
 function IMG_CreateAnimationEncoder(file)
     @ccall libsdl3_image.IMG_CreateAnimationEncoder(file::Ptr{Cchar})::Ptr{IMG_AnimationEncoder}
@@ -8841,7 +8841,7 @@ const IMG_DECODER_STATUS_OK = 0 % Int32
 const IMG_DECODER_STATUS_FAILED = 1 % Int32
 const IMG_DECODER_STATUS_COMPLETE = 2 % Int32
 
-const IMG_AnimationDecoder = Cvoid
+mutable struct IMG_AnimationDecoder end
 
 function IMG_CreateAnimationDecoder(file)
     @ccall libsdl3_image.IMG_CreateAnimationDecoder(file::Ptr{Cchar})::Ptr{IMG_AnimationDecoder}

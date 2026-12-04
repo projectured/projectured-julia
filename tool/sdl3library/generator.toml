@@ -18,7 +18,7 @@ prologue_file_path = "./prologue.jl"
 use_julia_bool = true
 use_ccall_macro = true
 wrap_variadic_function = false
-opaque_as_mutable_struct = false
+opaque_as_mutable_struct = true
 
 [codegen.macro]
 macro_mode = "basic"
