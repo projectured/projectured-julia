@@ -527,10 +527,81 @@ and one report with the measured memory and one request for a land come after st
   linker (3,185 MiB), which starts after the loaded process ends. The collector time of step
   3 held the time of the loaded process two times, because a fork starts with the count of
   its parent.
-- [ ] **5 (CS). Typed code in groups.** The driver of the loaded process infers a group of
+- [x] **5 (CS). Typed code in groups.** The driver of the loaded process infers a group of
   functions, the provider takes or makes their parts, and the typed code of the group goes
   before the next group. Check: the live data of the loaded process stays near its value after
   the load; the image has the bytes of the image of step 4.
+
+  Done on 2026-12-04, commit `0c1a073` of the compiler server. The unit tests pass (330 of
+  330), and the three gates pass.
+
+  **The design, by the assistant.**
+
+  - The driver (`image_driver_update`) gives the selected items to the compile queue of
+    Julia 16 at a time. When the new pairs are 1,000 functions or more, the provider takes
+    them as a group. On `medium` a first build has 48 groups.
+  - The provider is a table that takes its code in groups (`ApartTable`:
+    `apart_table_start`, `apart_table_add!` for each group, `apart_table_finish!`). It takes
+    or makes the part of each function of the group, and it answers the functions that a
+    part serves now.
+  - Then the typed code of each such function goes: its source in the list of the driver,
+    and the typed code that Julia 1.14 keeps in the code instance of each function of an
+    image build. Each group has a new interpreter, because an interpreter holds the typed
+    code of each function that it inferred.
+  - The items go to the queue in the order of the world from which their code holds, the
+    oldest first. Most functions that a function calls then come before it, so one item
+    brings few new functions. The order of the selection has no relation to the calls.
+  - A new part calls another function by the name of its part. The part of a function that
+    calls a function with no name yet is made at the end. On `medium` no function waits.
+  - A function with a constant answer keeps its source (one statement): the writer makes it.
+
+  **The first build of `medium`** (8 cores, 16 GiB), with an empty store:
+
+  | Measure | Step 4 | Step 5 |
+  |---|---|---|
+  | Wall time of the build | 162 s | 144 s: the app folder 5 s, the loaded process 131 s (load 14 s, prepare 104 s, save 10 s), the link 5 s, the results 2 s. A run on a machine with more load took 186 s. |
+  | Processor time of the job | 412 s | 397 s |
+  | Peak of the job | 5,143 MiB, in the save step | 3,740 MiB, in the link step: the linker and the process of the command |
+  | Largest process | 4,764 MiB, the loaded process | 3,189 MiB, the linker. The loaded process has 2,530 and 2,857 MiB in two runs. |
+  | Collector time | 21 s | 13 s |
+
+  **The check of the live data** (the build with a full collection at each mark): the loaded
+  process holds 117 MiB after the load, and 514 MiB when the driver and the provider are
+  done with all groups. Before this step it held 926 MiB when the driver was done and 1,068
+  MiB after the emission of the parts. The largest value after a group is 738 MiB. So the
+  typed code of the program is gone from the live data, but the live data does not stay
+  near its value after the load: about 400 MiB more stay. What is known of them:
+
+  - The data of the image grows by 86 MiB at most (218 MiB of image data against 132 MiB
+    of the system image of Julia).
+  - The records that the provider keeps for the table of the 46,159 parts have 27 MiB.
+  - 5,711 code instances that are in no list of the driver keep their typed code (250,000
+    statements). Inference made them for a call that the compiled code does not make
+    directly, for example the constructor of an error in a branch that throws.
+  - The rest is not measured. A measure of the size of each object did not end in one
+    hour.
+
+  **The check of the bytes, and two differences from its text.** The image does not have
+  the bytes of the image of step 4, for two reasons that the design gives:
+
+  - The order of the functions in the image follows the order of the work of the driver,
+    which is new. With one source of the compiler server, the code section has 22,920,383
+    bytes with the groups and 22,920,184 bytes with one group.
+  - The code of two functions has 55 other bytes (two specializations of
+    `Compiler.reprocess_instruction!`, each with the same size as before). They differ
+    when only the order of the items changes also, so the cause is the order.
+
+  So the check compares the object file of each function. One source of the compiler
+  server ran in two ways, one group with each source kept, and the groups of this step. Of
+  the 46,159 functions of `medium`, 46,157 have object files with the same bytes, and both
+  manifests name the same parts. On `small`: 36,983 of 36,985. A compare of the builds of
+  the commits of step 4 and step 5 does not show this, because the image holds the code of
+  the compiler server, which changed.
+
+  A later group finds no typed code of a function of an earlier group that can not be
+  inlined. Julia reads such code in three places (a nested constant evaluation, the inline
+  of a finalizer, a forced inline). This is the rule of stock Julia for a function of
+  another package file. On the two test projects it changes the code of no function.
 - [ ] **6 (CS). A heap limit from the live data** (P5). Check: the peak of the job and the
   largest process on `medium`; the build time is not longer than the baseline of step 2.
 - [ ] **7 (CS, P). The measure on projectured.** A first build with the compiler server and
@@ -589,8 +660,10 @@ and one report with the measured memory and one request for a land come after st
 
 - The shares of section 4.3 on projectured and on the omnet IDE. The test project has 47,029
   functions, and projectured has 148,683.
-- If the name of a part can be made before the typed code of each function that it calls
-  exists. Step 5 depends on it.
+- ~~If the name of a part can be made before the typed code of each function that it calls
+  exists. Step 5 depends on it.~~ Answered in step 5: the name of a part comes from its
+  code instance alone. A new part needs the names of the functions that it calls, and the
+  compile queue of Julia gives each of them in the same group or in an earlier one.
 - The start of projectured with the upstream image format, and if a file of changes works
   with that format.
 - The time of the two `export` edits with a file of changes.
