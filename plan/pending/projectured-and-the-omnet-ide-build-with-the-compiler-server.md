@@ -153,12 +153,17 @@ pointers. It is open, in review, and marked for a backport to 1.14 (checked agai
   series on `v1.14.0-beta2` (step 1).
 - On 2026-12-04 another session added commit 33 by the word of the owner: `122a8d4d33`, a fix
   for JuliaLang/julia issue 65482 (a throw gets slower with each compiled function). It
-  changes `src/debuginfo.cpp` (244 new lines with its test). `docs/julia-changes.md` does not
-  list it yet; step 1 adds it. The branch is not pushed.
+  changes `src/debuginfo.cpp` (244 new lines with its test). `docs/julia-changes.md` lists it
+  as row 27 after step 1. The branch is not pushed.
 - The upstream master of 2026-12-04 (`d1e406a112`) is 251 commits after the base. 46 of them
   touch files that our commits change.
-- The fast test parts pass on our Julia: 699 of 699 parts of projectured and 265 of 265 parts
-  of omnet (2026-12-02). The slow parts did not run there.
+- The fast test parts passed on our Julia of the master base: 699 of 699 parts of projectured
+  and 265 of 265 parts of omnet (2026-12-02). The slow parts did not run there.
+- After step 1 our Julia is `1.14.0-beta2.34`: the branch `linked-products-1.14` at
+  `4a2d85356f`, 34 commits on the tag `v1.14.0-beta2`, 2,242 new lines in 29 files. Commit 34
+  is new and for this base only (step 1 gives the cause). The fast test parts on it
+  (2026-12-04): 700 of 700 parts of projectured with no failure, and 265 parts of omnet with
+  one failure of a check of a time, which stock Julia has also. The slow parts did not run.
 
 ## 5. The conditions of the switch
 
@@ -209,13 +214,16 @@ repository `julia`), **CS** = CompilerServer.jl,
 
 ### The base
 
-- [ ] **1 (J, CS). Our Julia moves to `release-1.14` (D11).** Put the series on the tag
+- [x] **1 (J, CS). Our Julia moves to `release-1.14` (D11).** Done on 2026-12-04 on the
+  branches of the three worktrees, with one check of a time of omnet that fails at some
+  times on stock Julia also (below). Not landed: each land needs the word of the owner.
+  The task: Put the series on the tag
   `v1.14.0-beta2`, one commit for each change, and update `docs/julia-changes.md`. Check:
   Julia builds; the Julia tests of the files that the series changes give the results of the
   plain tag; the unit tests and the gates of the compiler server pass; the fast test parts of
   projectured and of omnet pass on the new build.
 
-  **In work (2026-12-04).** The facts so far:
+  **The facts of the move (2026-12-04):**
 
   - The work is in three worktrees: `julia-linked-products-1.14` (branch
     `linked-products-1.14` of our Julia), `CompilerServer.jl-julia-release-1-14` (branch
@@ -255,6 +263,101 @@ repository `julia`), **CS** = CompilerServer.jl,
       changes `cbrt` and `factorial_lookup`, which the lowering does not call. **A fact for
       the time of an edit (M4):** an edit that makes code of the lowering invalid touches
       each form of the record, so the trial then spares no candidate.
+
+  - **The series was written on a master that is newer than the branch point of 1.14.**
+    From the branch point (2026-10-17) to the base of the series (2026-11-21), master got
+    882 commits. 65 of them are not in 1.14 and touch the files of the series or of the
+    build of an image. The checks on 1.14 found three places where the series or
+    CompilerServer.jl used such a commit, and one more place where 1.14 has a newer
+    commit than the base of the series:
+    - **The install of objects** (change 3). An object of a part gets the task of its
+      thread through the three slots of an image (`jl_pgcstack_func_slot`,
+      `jl_pgcstack_key_slot`, `jl_image_tls_offset`). On master the JIT defines these names
+      for each JITDylib (JuliaLang/julia #64648, 2026-11-05). 1.14 does not have that
+      change, so an install failed with "Symbols not found". Commit 34 of the series
+      (`4a2d85356f`, 16 lines in `src/jitlayers.cpp`) defines the three names in the
+      JITDylib of the install, as master does for its JIT. It is for the 1.14 base only,
+      and the move to 1.15 drops it. The assistant made this commit as a part of the move
+      of change 3; the owner did not decide it. **A fact that holds on master also:** the
+      object reads the slots with a relative address of 32 bits, so the install works only
+      when the memory of the JIT is not more than 2 GiB from the slots. No test shows a
+      fault. Not checked in a large process.
+    - **The reader of a package file** (`src/link.jl`, which gives a package file its
+      build id from its content). Master of 2026-11-21 has the format version 17 and seven
+      special roots. 1.14 has the format version 18 (JuliaLang/julia #64064, 2026-11-25,
+      also in master of 2026-12-04: the places of the type tags and of the pointers are two
+      bitmaps, not two lists) and six special roots (the seventh, the supertypes that a
+      package file leaves unset, is in master only). The reader now follows the layout of
+      1.14. It gives an error for another format version, and when its walk does not end
+      at the end of the data. **A fact for the move to 1.15:** on the branch
+      `julia-master-of-the-day` the reader reads the two bitmaps as lists, so its positions
+      are wrong there, and the unit tests passed with that.
+    - **The image driver** (`src/image.jl`). It calls `Compiler.compile!` as the stock
+      driver does. Master named a keyword of that function `trim` (JuliaLang/julia #64950,
+      2026-11-19). In 1.14 the keyword is `enqueue_unprepared_invokes`, so the first build
+      of each gate failed with a `MethodError`. The driver passed the default value, so it
+      now passes no keyword, which is correct on each base. **A fact:** with the default
+      value, 1.14 puts a call edge into the work list of an image only when its code
+      instance has machine code, has source, or is in the cache of its method instance.
+      Master puts each such edge into the list. So an image of 1.14 can hold fewer
+      functions than an image of master for the same sources. The stock driver and the
+      driver of CompilerServer.jl do the same on one base.
+    - **A package file with no machine code has no native code file** (JuliaLang/julia
+      #65190, 2026-11-23, in 1.14 and in master of 2026-12-04, not in the base of the
+      series). Julia writes no objects for such a file, marks it, and loads it alone. An
+      edit of the gate `changes` makes a file of changes with no machine code, and the
+      link of its objects failed. Now a file of changes with no objects has no library,
+      and the program restores its package file alone (`changes_link`, `changes_put`,
+      `changes_restore`). The writer of a package file with parts gives a file with no
+      native code file its build id from its content (`link_finish!`), with a unit test.
+      **A fact for the move to 1.15:** the branch `julia-master-of-the-day` does not have
+      this.
+    - A scan of the sources of CompilerServer.jl (71 files) found no name of `Compiler`,
+      `Base` or `Core` and no `jl_` symbol that 1.14 does not have. A scan does not find a
+      changed keyword or a changed meaning.
+  - With commit 34 the series is 34 commits: 29 files, 2,242 lines added and 85 removed.
+
+  **The checks on Julia `1.14.0-beta2.34` (`4a2d85356f`), 2026-12-04.** Each run is a job
+  of `bounded-run`; a time is the wall time of the job, and a peak is the memory of all the
+  processes of the job.
+
+  | check | result | cores | time | peak |
+  |---|---|---|---|---|
+  | Julia builds (`make`, the first build) | done | 3 | 8m38s | 5.2 GiB |
+  | Julia suites `compile_apart`, `use_record`, `backtrace` | 93 pass, 8 broken with an upstream marker, 0 fail | 3 | 1m11s | 2.8 GiB |
+  | Julia suites `stacktraces`, `cmdlineargs`, `precompile`, `gc`, `subtype`, `loading`, `errorshow` | 469,730 pass, 48 broken with an upstream marker, 0 fail | 4 | 3m57s | 6.7 GiB |
+  | unit tests of CompilerServer.jl (`test/runtests.jl`) | 332 of 332 | 3 | 1m09s | 1.2 GiB |
+  | gate `project_run` | pass | 4 | 6m54s | 10.7 GiB |
+  | gate `changes` | pass | 4 | 9m49s | 9.7 GiB |
+  | gate `executable` | pass | 4 | 16m09s | 11.0 GiB |
+  | the packages of projectured compile (316 packages, one compile task) | no error | 4 | 22m21s | 7.4 GiB |
+  | fast test parts of projectured (`1bd279b17`) | 700 parts: 81,896 pass, 0 fail, 0 error, 621 broken with a marker | 8 | 25m01s | 9.2 GiB |
+  | the packages of omnet compile (238 packages, two compile tasks) | no error | 4 | 9m07s | 10.6 GiB |
+  | fast test parts of omnet (`5878ae4fc`), with projectured `1bd279b17` | 265 parts: 43,038 pass, 1 fail, 0 error, 264 broken with a marker | 8 | 21m13s | 10.3 GiB |
+  | the part of the failure again (`OmnetSimulatorTest test_simulator`) | 6,967 pass, 0 fail | 4 | 1m41s | 1.7 GiB |
+
+  No Julia suite has a failure, so no run of the plain tag was needed to compare. The
+  tests of projectured and of omnet ran with the lowering of 1.14, which is new for them:
+  the run of 2026-12-02 was on the master of 2026-11-21 with the lowering of before.
+
+  **The one failure of omnet is a check of a time, and stock Julia has it also.** The check
+  is `large < small * 64` in the test set "Live statistic views + vector append cost" of
+  `OmnetSimulatorTest`: 160,000 appends to a `VectorResult` must take less than 64 times
+  the time of 10,000 appends. In the run it measured 20.0 ms against 0.108 ms. A script
+  with the same loop, eight rounds in one new process, shows the cause: a pause of the
+  collector in the long loop. On our 1.14 one round of eight had a pause (23.9 ms, ratio
+  489), and the other seven had a ratio of 12.6 to 67.8. On stock 1.13.4 three rounds of
+  eight broke the limit (ratios 177, 190 and 694, with a pause of 4.4 to 10.8 ms). With no
+  collector time the ratio is 7 to 72 on each Julia. So the append is linear on 1.14, and
+  the check can fail on each Julia. The second run of the part passed. The check has no
+  marker in omnet; a marker there is a decision of the owner.
+
+  **A fact for the memory of a build:** the compile of the package `ProjecturedPlatform`
+  with its recorded calls needs much memory on 1.14. A job with four compile tasks reached
+  a limit of 7 GiB, and a job with two tasks reached a limit of 9 GiB. A job with one task
+  had a peak of 7.4 GiB. Stock 1.13.4 needs about the same: a job that compiled that
+  package and the packages below it with one task stopped at a limit of 6 GiB, and had a
+  peak of 7.7 GiB with a limit of 12 GiB.
 
   **The first try, on the upstream master of the day (2026-12-04), a record.** D3 named
   master before D11, so the step first moved the series to `d1e406a112`, 251 commits after
