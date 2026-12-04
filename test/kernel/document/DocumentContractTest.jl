@@ -23,7 +23,9 @@ using ProjecturedKernel.CellModule: Cell, Computation, @computation, ImmutableCe
 # Non-cell/document imports are allowed only to build the fixture; the contract
 # tests below still exercise DocumentModule generics.
 using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep,
-                                         extend_reference, strip_reference_types
+                                         extend_reference, strip_reference_types,
+                                         ConcreteReference, RangeReferenceStep,
+                                         evaluate_reference
 
 @document struct ToyNode
     label::String
@@ -349,6 +351,10 @@ function test_document_contract()
         @test setindex!(list, 5, 2) === list
         @test deleteat!(list, 1) === list
         @test collect(list) == [5]
+        @test get(list, 1, :none) == 5
+        @test get(list, 2, :none) === :none
+        element = ConcreteReference(RangeReferenceStep(0, 1), EmptyReference())
+        @test evaluate_reference(list, element) == 5
         @test pop!(list) == 5
         table = ContractMap(entries = Any[])
         table["a"] = 1

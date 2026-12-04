@@ -227,6 +227,26 @@ before its commit.
   `ReferenceBox.jl` the comment of `_find_box_and_clip` described it. Both sentinels moved
   above that text, and the comment of each sentinel was wrapped to the line width of 90
   characters. The fix is part of the commit of step 3.
+- **Step 3, the fast parts since `main` (2026-12-04, 4 workers, 7 GB each).** 700 parts,
+  81,638 pass, 1 fail, 8 error, 621 broken, in 57 min. The fail and the errors are in 4 umbrella
+  parts (`test_readers`, `test_text_runs_hold_no_break`, `test_text_blocks_hold_only_lines`,
+  `test_referenced_document_editor`), and each has one cause: the element step reaches no
+  element of a `JsonArray`. Step 1 missed a type: `@forward_vector_protocol` forwards
+  `getindex` and not `get`, and 30 documents of JSON, YAML, Markdown and reStructuredText get
+  the vector protocol from it. The fix adds `Base.get` to the forwarded functions, and
+  `test_document_contract` checks `get` and an element step on a forwarded wrapper. A search of
+  `source/` finds no other type with an integer `getindex` and no `get`: the 6 others are
+  `AbstractVector`, which Base gives `get`. With the fix, the 4 parts and
+  `test_document_contract` pass: 33,236 pass, 0 fail, 0 error.
+- **The repositories that develop this one.** `omnet-julia` (3 files: 4 calls, 3 imports) and
+  `inet-julia` (1 call, 1 import) name `try_evaluate_reference`, and the main checkout of each
+  loads the main checkout of this repository. So each gets a branch
+  `reference-miss-throws-nothing` with the rename, and lands with this one. The two-argument
+  calls get `nothing`. `_find_drawn_widget` of omnet caught a miss of
+  `evaluate_reference_step`; it takes the form with `nothing` and loses its `catch`. No step
+  kind of the two repositories has an `evaluate_reference_step` method, and no type that a
+  walk reaches indexes by number with no `get`. The field step reads a declared field with
+  `getfield`, as on `main`, so no field of the two repositories changes its answer.
 - **Step 4, the texts.** The docstrings and comments of the reference files changed in steps 2
   and 3. `reference.md` describes the step method with a default, the two forms of
   `evaluate_reference`, `ReferenceNotReachedException`, the rules of the field and the element

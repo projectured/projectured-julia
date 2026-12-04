@@ -60,17 +60,18 @@ end
 # The canonical vector protocol given by `@forward_vector_protocol`.
 const _VECTOR_PROTOCOL = [:(Base.size), :(Base.length), :(Base.isempty),
     :(Base.firstindex), :(Base.lastindex), :(Base.eachindex),
-    :(Base.getindex), :(Base.setindex!), :(Base.iterate),
+    :(Base.getindex), :(Base.get), :(Base.setindex!), :(Base.iterate),
     :(Base.push!), :(Base.pop!), :(Base.insert!), :(Base.deleteat!)]
 
 """
     @forward_vector_protocol on T to field
 
 Give `T` the whole vector protocol
-(`size`/`length`/`isempty`/`firstindex`/`lastindex`/`eachindex`/`getindex`/
+(`size`/`length`/`isempty`/`firstindex`/`lastindex`/`eachindex`/`getindex`/`get`/
 `setindex!`/`iterate`/`push!`/`pop!`/`insert!`/`deleteat!`) by forwarding it to
 `field`. The named-set shorthand for `@forward_protocol`, for a wrapper whose
-backing `field` already implements the protocol.
+backing `field` already implements the protocol. The element step of a reference
+reads an element with `get(x, index, default)`.
 """
 macro forward_vector_protocol(on_kw, T, to_kw, field)
     _check_kw(on_kw, :on, "@forward_vector_protocol")
