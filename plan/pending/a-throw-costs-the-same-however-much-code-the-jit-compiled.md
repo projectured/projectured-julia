@@ -79,19 +79,110 @@ the throws of the reference walks. A throw anywhere else keeps the cost.
 Do the work in the worktree `../julia-unwind-regions`. Run each build and each test in a job of
 `bounded-run`. Make one commit for each step that changes Julia.
 
-- [ ] 1. **The baseline.** Make the worktree from `upstream/master`, build it, and run the script
+- [x] 1. **The baseline.** Make the worktree from `upstream/master`, build it, and run the script
   of the issue. **Done when:** the build passes and the table of the script on this build is in
   this plan.
-- [ ] 2. **The regions (P1-P7).** Change `register_eh_frames`, and add a test to
+
+  **Done** 2026-12-04. The build took 7 min (the compiled files of `../julia-master` were in the
+  cache). The script is `/var/tmp/julia-unwind-regions-scratch/measure.jl`: the script of the
+  issue, plus the frames of each throw, the entries in the list of libunwind, and whether a
+  backtrace through a function compiled before all others names it. One thread:
+
+  | functions | ms per throw | frames | entries | early frame found |
+  | --- | --- | --- | --- | --- |
+  | 0 | 0.39 | 224 | 9 | yes |
+  | 10,000 | 23.66 | 223 | 10,015 | yes |
+  | 20,000 | 61.27 | 223 | 20,015 | yes |
+  | 40,000 | 129.64 | 223 | 40,015 | yes |
+  | 80,000 | 243.68 | 223 | 80,015 | yes |
+
+  Each compiled function adds one entry: the JIT links one object for each.
+- [x] 2. **The regions (P1-P7).** Change `register_eh_frames`, and add a test to
   `test/backtrace.jl`: after many compiled functions, a backtrace through a function that was
   compiled before them names that function. **Done when:** the build has no new warning,
   `test/backtrace.jl`, `test/stacktraces.jl`, `test/exceptions.jl` and the tests of `Profile`
   pass, and the static analysis of `src/` that the skill `c-static-analysis` names passes.
-- [ ] 3. **The measure.** The script of the issue on the build of step 2, beside step 1, and the
+
+  **Done** 2026-12-04, commit `64c5238b3d` on `unwind-regions`, with no `Assisted-by` trailer
+  (see §7). The design as built:
+  - `register_eh_frames` collects one `EHFrameFunction {start, end, fde}` for each FDE, sorts
+    them by start (P6), and calls `register_unwind_functions` in `jl_profile_atomic`.
+  - `register_unwind_functions` keeps a `std::map` of **claims** under its own `std::mutex`,
+    taken inside `jl_profile_atomic`. A claim is a range that holds one or more of our entries;
+    no two claims overlap. A claim can hold a region that can grow at its end.
+  - An object that lies in a claim, or overlaps one, gets an entry of its own (P4). If it is not
+    fully in one claim, `claim_unwind_range` makes one claim of it and of each claim that it
+    overlaps, and no region can grow at the end of that claim.
+  - Else the object joins the region of the claim below it if the gap is at most 64 KiB
+    (`unwind_region_max_gap`), the table has room (`unwind_region_rows` = 16,384 rows, 128 KiB),
+    and the offsets fit in 32 bits. Else it starts a new region and a new claim.
+  - An append writes the rows, then `__atomic_store_n(&table_len, …, __ATOMIC_RELEASE)`, then the
+    same for `end_ip` (P2). libunwind reads `table_len` before the rows, and the index of each row
+    that it reads comes from `table_len`, so the order holds on AArch64 too.
+  - The `jl_profile_atomic` lock alone does not exclude a second writer: `jl_lock_profile_wr`
+    returns 0 without a lock when the thread holds the read lock. So the claims have their own
+    mutex.
+
+  Results: the build has no warning. `make test-backtrace test-stacktraces test-exceptions
+  test-Profile`: 57 pass and 8 broken (the 8 markers of the file on `master`), 193, 70, and
+  20,429 pass and 2 broken; no fail, no error. `make -C src analyze-debuginfo` (clang-sa,
+  clang-sagc, clang-safety, clang-tidy): no warning, no error. A stress run on 10 threads
+  (`/var/tmp/julia-unwind-regions-scratch/stress.jl`) compiled 40,000 functions while 2 tasks took
+  222,976 backtraces: no frame missing.
+- [x] 3. **The measure.** The script of the issue on the build of step 2, beside step 1, and the
   number of entries in the list of libunwind after 80,000 functions. **Done when:** a throw after
   80,000 functions takes no more than 2 times its time with none.
+
+  **Done** 2026-12-04. The same script, one thread, `master` `d1e406a112` and the branch:
+
+  | functions | ms per throw, master | ms per throw, branch | entries, master | entries, branch |
+  | --- | --- | --- | --- | --- |
+  | 0 | 0.39 | 0.37 | 9 | 1 |
+  | 10,000 | 23.66 | 0.44 | 10,015 | 3 |
+  | 20,000 | 61.27 | 0.34 | 20,015 | 6 |
+  | 40,000 | 129.64 | 0.34 | 40,015 | 12 |
+  | 80,000 | 243.68 | 0.35 | 80,015 | 23 |
+
+  Each throw has 223 frames on both builds, and the frame compiled first is found on both. A
+  region holds about 3,500 functions: one block of the memory manager.
+
+  With threads that link at the same time (`stress.jl`, 8 × 500 functions for each thread, 2
+  tasks that throw): 4 threads, 16,000 functions, 67 entries, 0.36 ms per throw; 10 threads,
+  40,000 functions, 2,635 entries, 0.92 ms per throw. The objects that come out of the order of
+  their addresses get entries of their own (P4), so many threads that compile at full speed keep
+  part of the cost. That is still about 140 times less than `master` after 40,000 functions.
 - [ ] 4. **The texts.** The commit message and the PR text (P8), in this plan. **Done when:** the
   owner has the text; nothing is pushed.
+
+  The commit message is that of `6aa573b002` (`git -C ../julia-unwind-regions log -1`). The PR
+  title is its first line: "Share one libunwind entry between JIT objects that lie one after the
+  other". The PR text:
+
+  ````markdown
+  Fixes #65482.
+
+  A caught exception, `backtrace()` and each sample of the profiler unwind with libunwind, which walks its list of dynamic entries for each frame. `register_eh_frames` registered one entry for each object that the JIT linked, so each frame got slower with each compiled function.
+
+  Now the objects that the memory manager placed one after the other share one entry, a region. A new object writes its rows after the last row of the region's table; then the region publishes the new length of its table and then its new end, with release stores. The start, the segbase and the table of a region never move, so a stack walk on another thread, which takes no lock, reads a valid table. libunwind reads the length before the rows and takes the index of each row from it, so this holds on weakly ordered CPUs too. Only a thread with an address in the new object needs the new end, and that thread ran the new code, which the JIT publishes after the registration.
+
+  A region grows only over a gap of at most 64 KiB, and never over the range of another entry. An object that can not join a region gets its own entry, as before, for example when another thread linked an object at a higher address first. That entry is newer, so libunwind finds it first.
+
+  The script of #65482 (Linux x86-64, one thread, a throw through 223 frames):
+
+  | functions compiled | master d1e406a112 | this PR | entries, master | entries, this PR |
+  | --- | --- | --- | --- | --- |
+  | 0 | 0.39 ms | 0.37 ms | 9 | 1 |
+  | 10,000 | 23.66 ms | 0.44 ms | 10,015 | 3 |
+  | 20,000 | 61.27 ms | 0.34 ms | 20,015 | 6 |
+  | 40,000 | 129.64 ms | 0.34 ms | 40,015 | 12 |
+  | 80,000 | 243.68 ms | 0.35 ms | 80,015 | 23 |
+
+  When many threads link at the same time, some objects come out of the order of their addresses and keep an entry of their own: 10 threads that compiled 40,000 functions left 2,635 entries and 0.92 ms per throw; 4 threads and 16,000 functions left 67 entries and 0.36 ms.
+
+  `test/backtrace.jl` gets a test: a backtrace names the frames compiled before, between and after many other objects, also when tasks on other threads compile. `backtrace`, `stacktraces`, `exceptions` and `Profile` pass, and `make -C src analyze-debuginfo` reports nothing. A stress run compiled 40,000 functions on 10 threads while 2 tasks took 222,976 backtraces, and no frame was missing.
+
+  Written with Claude Code (Claude Opus 5.5): the design, the code, the test and the measurements. I reviewed all changes before I opened this PR.
+  ````
 
 ## 6. Not in this plan
 
@@ -104,3 +195,21 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   issue; a corrected text goes to the owner apart from this plan.
 
 ## 7. What the work found
+
+- **The trailer of the commit.** Julia's `AGENTS.md` asks for an `Assisted-by: <tool> (<model>)`
+  trailer on each commit that an agent makes, and says that the human opens the PR. The global
+  rule of the owner forbids each attribution trailer. So `6aa573b002` has no trailer, and the
+  owner decides before the push whether it gets `Assisted-by: Claude Code (Claude Opus 5.5)`.
+- **The order of the two release stores.** libunwind reads `end_ip` and `table_len` with no
+  order between them, so "a reader that sees the new end sees the new length" is not true on
+  AArch64 by itself. What holds: the index of each row that libunwind reads comes from
+  `table_len`, so a reader that sees the new length sees the new rows; and only a thread with an
+  address in the new object needs the new end, and that thread ran the new code, which the JIT
+  publishes after the registration. The comment in the code says this.
+- **Threads that link at the same time.** Objects that come out of the order of their addresses
+  get entries of their own (P4). With 10 threads that compile small functions at full speed,
+  about 6 % of the objects did (2,635 entries for 40,000 functions). An append-only table can
+  not take them; a fix would need a change of libunwind or of the memory manager (P7).
+- **The text of issue #65482.** The posted text suggests a fix ("A possible direction"), has
+  hard-wrapped lines and no AI disclosure. A corrected body is in
+  `/var/tmp/julia-unwind-regions-scratch/issue-65482-corrected-body.md`, for the owner.
