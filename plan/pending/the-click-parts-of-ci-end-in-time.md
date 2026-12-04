@@ -1,6 +1,8 @@
 # The click parts of CI end in time
 
-> **Status:** steps 1 to 4 done on the branch `click-walk-ends-in-ci-time`; Q1 of section 5 waits for the owner. The owner asked on
+> **Status (2026-12-04):** steps 1, 2, 4 and 5 done on the branch `click-walk-ends-in-ci-time`;
+> step 3 is left out, because `main` removed its cause for each document (section 5, Q2).
+> The owner answered Q1 and Q2 on 2026-12-04: "yes to both, land the CI fix". The owner asked on
 > 2026-12-03: "figure out why it takes so long and fix it. Ask me if something important
 > needs to be decided."
 
@@ -99,7 +101,15 @@ cores, while other sessions ran their jobs.
   on `f067d2a50` and on the branch: 1,512 points, 77 new editors, 321 lines. A walk with
   no coverage, the first walk of each in one process: `appearance/document/natural` 445 s
   before, 185 s after; `research` 177 s, 96 s; `widget` 60 s, 39 s.
-- [x] 3. **A range of a run reaches no child with no exception.** The text slice answers
+- [x] 3. **Left out of the land (2026-12-04).** The plan "a reference that does not reach
+  throws nothing" landed on `main` first (`d1792bd16`): each step answers a place that it
+  does not reach with the default of the caller, so no walk throws and no walk catches, for
+  the text and for each other document. `main` has no `has_reference_step_child` and no
+  `try_evaluate_reference`, so this step has nothing to add. The branch was rebuilt on `main`
+  without its two commits, and the walk of `find_reference_box` in step 1 asks the step with a
+  default, as `main` does. The text below is the step as it was measured on the branch.
+
+  **A range of a run reaches no child with no exception.** The text slice answers
   `has_reference_step_child(range, ::TextString)`: a cursor reaches its `Position`, and a
   range of characters reaches no child. The three walkers of the kernel that ask it
   (`try_evaluate_reference`, `get_valid_reference_prefix`, `annotate_reference_types`)
@@ -143,6 +153,15 @@ cores, while other sessions ran their jobs.
   1/1.35 to 1/1.46 of the time of CI for the same parts (the four parts above, against
   runs 46976100033 and 47005707798), so the thirteen click parts would take about 70 to
   75 minutes in CI.
+- [ ] 5. **The click parts run in a job of their own** (Q1, the owner: yes). The CI of
+  `test_integration` has four jobs in place of three: the job 3 of 4 skips the click parts
+  too (`|^test_(catalog|part)_clicks\(` added to its `skip`), and the job 4 of 4 runs only
+  them (`only = r"^test_(catalog|part)_clicks\("`). The suite matches `only` and `skip` with
+  `occursin` on the name of a part, and the names of the thirteen click parts start with
+  `test_catalog_clicks(` and `test_part_clicks(`. No rule of the repository and no branch
+  protection names the jobs.
+  Check: the four selections together give each part of `test_integration` once, and the
+  job 4 of 4 gives the thirteen click parts.
 
 ## 4. Facts found on the way: the parts after the click parts
 
@@ -163,7 +182,13 @@ cores, while other sessions ran their jobs.
   process with no click part, as in the green run of 1 h 32 min. That split is a decision
   of the owner (section 5).
 
-## 5. Open decisions
+## 5. Decisions
+
+The owner answered both on 2026-12-04: "yes to both, land the CI fix". Q1: the click parts
+get a job of their own (step 5). Q2: the fix of step 3 was to land; but by then the plan
+"a reference that does not reach throws nothing" had landed on `main` and removed the same
+cause for each document, so step 3 had no code left to add, as the text of Q2 below
+foresaw ("otherwise leave it out, and steps 1 and 2 land alone").
 
 - **Q1. Do the click parts run in a job of their own?** A fourth job of `ProjecturedTest`
   with `only = r"^test_(catalog|part)_clicks\("`, and the same pattern added to the `skip`
