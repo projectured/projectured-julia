@@ -258,6 +258,17 @@ before its commit.
   `has_reference_step_child`. `compile_recorded_calls` skips a call that no longer resolves
   and warns only when the skipped share of a list passes `PRECOMPILE_STALE_SHARE`, so they
   break no build. The recording after the land replaces them, as `CLAUDE.md` says.
+- **Step 5, the walk (2026-12-04, the worktree at `"none"`, one process, 2 threads).** The warm
+  click walk of `json/object` takes 0.17 s in a new process and 0.16 s after 30,000 more
+  compiled functions (ratio 0.94), where §3 measured 0.56 s and 2.35 s. `syntax/leaf`: 0.15 s
+  and 0.08 s. `julia/for` gave 0.20 s and 0.31 s in that run; three walks of each in a second
+  process gave 0.23, 0.64, 0.21 s and 0.19, 0.20, 0.22 s, and a profile of the walk after the
+  30,000 functions has 92 samples, none in a throw or in the search of libunwind. So a single
+  walk of 0.2 s varies by more than the ratio of 1.2, and the growth of §3 is gone.
+- **Step 5, the click group in a long worker (2026-12-04, `"none"`, 1 worker, 2 threads).** The
+  34 parts of the worker of §3, in the same order: 2,090,962 pass, 0 fail, 0 error, 2,593
+  broken, in 55 min. `test_catalog_clicks(julia, rst, xml, json, yaml, syntax)` ends in 231 s,
+  where the same run on `main` passed its limit of 1,800 s and the worker stopped.
 
 ## 8. Not in this plan
 
