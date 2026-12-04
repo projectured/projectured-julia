@@ -330,6 +330,43 @@ function test_agent_work()
             @test !istaskfailed(loop)
         end
 
+        @testset "a turn that the agent starts by itself wakes a window that sleeps" begin
+            # Long after the prompt, with nothing of the agent running, the window
+            # sleeps with no timeout, as a window on SDL does. The agent then starts a
+            # turn by itself, and its connection puts the events into the queue of
+            # the session, on a task of its own. The window applies them with no
+            # input.
+            connection = ScriptedAgentConnection([Any[LlmTextStart(), LlmTextDelta("One."), LlmTextStop()]])
+            a = _make_agent_assistant(connection)
+            backend = _SleepingWorkBackend()
+            editor = Editor(a, IdentityProjection(); backend, devices = Device[],
+                            feeds = Feed[AgentEventFeed(), TaskFeed()])
+            loop = @async run_editor!(editor)
+            @test timedwait(() -> editor.loop_task !== nothing, 5.0; pollint = 0.01) === :ok
+            a.input.value = "First"
+            post_operation!(editor, SubmitProseOperation(a))
+            is_answered() = a.status === :idle && length(collect(a.conversation.turns)) == 2
+            @test timedwait(is_answered, 10.0; pollint = 0.01) === :ok
+            # The prompt ended long ago.
+            run_on_editor_task!(() -> (a.agent_session.prompt_end_time = -Inf), editor)
+            @test timedwait(() -> backend.is_sleeping[], 5.0; pollint = 0.01) === :ok
+            sleeps = backend.sleeps[]
+            sleep(0.2)
+            @test backend.is_sleeping[] && backend.sleeps[] == sleeps
+            queue = only(connection.sessions).events
+            put = Threads.@spawn for event in Any[LlmTextStart(), LlmTextDelta("By itself."), LlmTextStop(),
+                                                  AgentUsageUpdate(20, 100, nothing, "")]
+                put_agent_event!(queue, event)
+            end
+            wait(put)
+            is_shown() = length(collect(a.conversation.turns)) == 3 &&
+                         occursin("By itself.", _work_text(only(collect(collect(a.conversation.turns)[3].parts))))
+            @test timedwait(is_shown, 5.0; pollint = 0.01) === :ok
+            post_operation!(editor, QuitEditorOperation())
+            @test timedwait(() -> istaskdone(loop), 5.0; pollint = 0.01) === :ok
+            @test !istaskfailed(loop)
+        end
+
         @testset "a question of a subagent shows in two places, and its answer" begin
             options = [AgentPermissionOption("allow", "Allow", :allow_once),
                        AgentPermissionOption("reject", "Reject", :reject_once)]
@@ -506,6 +543,38 @@ end
 _work_editor(a::Assistant) =
     Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
            feeds = Feed[AgentEventFeed(), TaskFeed()])
+
+# A backend whose wait ends only at its timeout or at a wake, as the wait of a
+# window on SDL does. `is_sleeping` says whether the loop waits with no timeout
+# now, and `sleeps` counts such waits.
+struct _SleepingWorkBackend <: Backend
+    gate::Base.Event
+    is_sleeping::Threads.Atomic{Bool}
+    sleeps::Threads.Atomic{Int}
+end
+
+_SleepingWorkBackend() = _SleepingWorkBackend(Base.Event(true), Threads.Atomic{Bool}(false),
+                                              Threads.Atomic{Int}(0))
+
+function BackendModule.wait_for_input(backend::_SleepingWorkBackend, devices, timeout_seconds)
+    timer = isfinite(timeout_seconds) ? Timer(_ -> notify(backend.gate), timeout_seconds) : nothing
+    if timer === nothing
+        Threads.atomic_add!(backend.sleeps, 1)
+        backend.is_sleeping[] = true
+    end
+    try
+        wait(backend.gate)
+    finally
+        timer === nothing || close(timer)
+        backend.is_sleeping[] = false
+    end
+    nothing
+end
+
+BackendModule.wake_backend!(backend::_SleepingWorkBackend) = (notify(backend.gate); nothing)
+BackendModule.take_from_devices!(::_SleepingWorkBackend, devices) = nothing
+BackendModule.write_to_devices!(::_SleepingWorkBackend, devices, output) = nothing
+BackendModule.quit_backend!(::_SleepingWorkBackend) = nothing
 
 # The text of a part of a transcript.
 _work_text(part) = AssistantModule._part_text(part)

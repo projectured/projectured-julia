@@ -728,19 +728,29 @@ its assistant ended it; the queue of a turn leaves it when its turn ends.
 The wrapper `agent_event` of `build_editor` gives the feed, and is on by
 default; the `TaskFeed` of the wrapper `task` syncs the background tasks of the
 agents. An editor whose loop runs needs the feed to apply the events; with no
-loop, as in a test, the events apply at once. An event of a prompt or of a turn
-asks for a frame itself.
+loop, as in a test, the events apply at once. Each queue in the feed has the
+wake of the editor ([`attach_agent_event_wake!`](@ref)), so each event asks for
+a frame, in a prompt and between two prompts, such as an event of a turn that
+the agent starts by itself.
 Between two prompts the window wakes four times a second while an agent has a
 subagent or a background task that runs, and for five seconds after a prompt
 ends, because an agent reports more after its answer; it wakes for the next
 sample of a tree of processes that a view reads; and else it sleeps, so an idle
 window draws nothing.
 """
-struct AgentEventFeed <: Feed
+mutable struct AgentEventFeed <: Feed
     sources::Vector{Any}
+    # The wake of the editor of the feed, which each queue that joins it gets.
+    wake::Union{Function,Nothing}
 end
 
-AgentEventFeed() = AgentEventFeed(Any[])
+AgentEventFeed(sources::Vector{Any} = Any[]) = AgentEventFeed(sources, nothing)
+
+function attach_wake_callback!(feed::AgentEventFeed, wake)
+    feed.wake = wake
+    foreach(source -> attach_agent_event_wake!(source.queue, wake), feed.sources)
+    nothing
+end
 
 # How often a window wakes while the work of an agent runs, and how long after the
 # end of a prompt it still wakes, in seconds.
@@ -752,10 +762,11 @@ _register_agent_event_queue!(editor, a::Assistant, session::ExternalAgentSession
                              queue::AgentEventQueue) =
     _add_agent_event_source!(editor, (assistant = a, session = session, queue = queue))
 
-# `source` joins the feed of the editor, which the editor got when it was made. An
-# editor with no feed and no loop, as in a test, applies the events of a prompt or
-# a turn at once and drains no queue between two prompts. An editor whose loop
-# runs applies an event only through the feed, so it must have one.
+# `source` joins the feed of the editor, which the editor got when it was made, and
+# its queue gets the wake of the editor. An editor with no feed and no loop, as in
+# a test, applies the events of a prompt or a turn at once and drains no queue
+# between two prompts. An editor whose loop runs applies an event only through the
+# feed, so it must have one.
 function _add_agent_event_source!(editor, source)
     hasproperty(editor, :feeds) || return nothing
     index = findfirst(feed -> feed isa AgentEventFeed, editor.feeds)
@@ -766,7 +777,9 @@ function _add_agent_event_source!(editor, source)
                                 "whose wrapper agent_event gives the feed."))
         return nothing
     end
-    push!(editor.feeds[index].sources, source)
+    feed = editor.feeds[index]
+    push!(feed.sources, source)
+    attach_agent_event_wake!(source.queue, feed.wake)
     nothing
 end
 
@@ -775,8 +788,17 @@ end
 function _remove_agent_event_source!(editor, source::_TurnEventSource)
     hasproperty(editor, :feeds) || return nothing
     for feed in editor.feeds
-        feed isa AgentEventFeed && filter!(other -> other !== source, feed.sources)
+        feed isa AgentEventFeed && _drop_agent_event_source!(feed, source)
     end
+    nothing
+end
+
+# `source` leaves `feed`, and its queue gives the wake of the editor back. So a
+# document that holds the queue holds the editor only while the feed of the editor
+# applies the events of the queue.
+function _drop_agent_event_source!(feed::AgentEventFeed, source)
+    filter!(other -> other !== source, feed.sources)
+    attach_agent_event_wake!(source.queue, nothing)
     nothing
 end
 
@@ -809,7 +831,7 @@ function drain_changes!(feed::AgentEventFeed, editor)
         if _is_agent_event_source_open(source)
             count += _drain_agent_source_processes!(source, now)
         else
-            filter!(other -> other !== source, feed.sources)
+            _drop_agent_event_source!(feed, source)
         end
     end
     count
@@ -840,9 +862,10 @@ end
 The wrapper of `build_editor` that gives the editor an [`AgentEventFeed`](@ref),
 so the events of each session of an agent and of each turn of the built-in
 assistant reach the window. It is on by default: a feed with no source asks for
-no frame. At the end of the loop a stop step stops the external agent of each
-open session of the feed, and waits at most 10 seconds until each agent and its
-MCP server stop, so no agent outlives its window.
+no frame. At the end of the loop a stop step takes the wake of the editor back
+from each queue of the feed, stops the external agent of each open session of
+the feed, and waits at most 10 seconds until each agent and its MCP server stop,
+so no agent outlives its window.
 """
 function wrap_editor!(::Val{:agent_event}, layer::Symbol, argument, parts::EditorParts)
     feed = AgentEventFeed()
@@ -859,6 +882,9 @@ const _AGENT_STOP_TIME = 10.0
 # stopped before, as at the close of its tab, and whose source is still in the feed,
 # is waited for too.
 function _stop_feed_agents!(feed::AgentEventFeed)
+    # The window ends, so no queue keeps the wake of its editor.
+    feed.wake = nothing
+    foreach(source -> attach_agent_event_wake!(source.queue, nothing), feed.sources)
     sessions = ExternalAgentSession[]
     for source in copy(feed.sources)
         source isa _TurnEventSource && continue

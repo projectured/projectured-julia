@@ -1,8 +1,8 @@
 # `ScriptedAgentConnection` of `ProjecturedKernelExample` — the external agent
 # that the tests of the assistant play: the events of the work of an agent as
-# steps of a turn, the queue of a session for the events between two prompts,
-# and the cancel of a subagent and the stop of a background task, which it
-# records.
+# steps of a turn, the queue of a session for the events between two prompts and
+# the wake of its reader, and the cancel of a subagent and the stop of a
+# background task, which it records.
 
 using Test
 using ProjecturedKernel.AgentModule
@@ -55,6 +55,28 @@ function test_scripted_agent_connection()
         # A session opened with no queue keeps none.
         open_agent_session!(connection)
         @test connection.sessions[2].events === nothing
+    end
+
+    @testset "a queue wakes its reader for each event, and at once for the events that wait" begin
+        queue = AgentEventQueue()
+        wakes = Threads.Atomic{Int}(0)
+        wake = () -> (Threads.atomic_add!(wakes, 1); nothing)
+        put_agent_event!(queue, LlmTextStart())
+        # The event that came before the wake asks for a pass when the wake comes.
+        @test attach_agent_event_wake!(queue, wake) === queue
+        @test wakes[] == 1
+        put = Threads.@spawn put_agent_event!(queue, LlmTextDelta("Late."))
+        wait(put)
+        @test wakes[] == 2
+        @test take_agent_events!(queue) == Any[LlmTextStart(), LlmTextDelta("Late.")]
+        # An empty queue does not wake when the wake comes, and a queue with no wake
+        # wakes nothing.
+        attach_agent_event_wake!(queue, wake)
+        @test wakes[] == 2
+        attach_agent_event_wake!(queue, nothing)
+        put_agent_event!(queue, LlmTextStop())
+        @test wakes[] == 2
+        @test take_agent_events!(queue) == Any[LlmTextStop()]
     end
 
     @testset "it records the cancel of a subagent and the stop of a background task" begin

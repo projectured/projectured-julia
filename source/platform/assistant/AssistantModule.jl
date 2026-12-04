@@ -84,7 +84,7 @@ import ..PaneModule: avoids_new_panes
 import ..DomainModule: accepts_pasted_document, accepts_opened_file, acquire_document!, release_document!,
                        get_insertion_aliases, make_insertion_document, get_document_decoration
 import ..EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
-import ..FeedModule: drain_changes!, compute_wake_deadline
+import ..FeedModule: drain_changes!, compute_wake_deadline, attach_wake_callback!
 import ..OperationModule: evaluate_operation
 import ..RosterModule: get_item_facets, compute_item_facet
 import ..ProjectionModule: print_document, read_intent, map_operation_backward, map_reference_forward, map_reference_backward

@@ -42,7 +42,8 @@ Eight fragments share this namespace:
   `AgentSignInException` with its `AgentSignInMethod`s; the sessions that an
   agent keeps, `AgentSessionInfo`, and the refusal of a prompt in a session
   that another program writes, `AgentSessionConflictException`; and the
-  `AgentEventQueue` that holds the events of a session between two prompts.
+  `AgentEventQueue` that holds the events of a session between two prompts and
+  wakes the reader that takes them.
 
 **What the loop owns, and what it does not.** It owns the *control flow* of an agent
 turn: stream a round, collect the tool calls the model made, dispatch them through
@@ -88,7 +89,7 @@ export AgentToolCallUpdate, AgentPlanEntry, AgentPlanUpdate,
        AgentSessionInfoUpdate, AgentCommand, AgentCommandsUpdate,
        AgentSubagentUpdate, AgentBackgroundTaskUpdate, AgentNoticeUpdate, AgentCompactionUpdate,
        AgentSignInMethod, AgentSignInException, AgentSessionInfo, AgentSessionConflictException,
-       AgentEventQueue, put_agent_event!, take_agent_events!
+       AgentEventQueue, put_agent_event!, take_agent_events!, attach_agent_event_wake!
 
 include("AgentInterface.jl")
 include("AgentDefaults.jl")

@@ -526,24 +526,54 @@ The events of a stream in the order in which they came: the events of a session
 of an external agent, which a connection puts with [`put_agent_event!`](@ref) on a
 task of its own, or the events of a turn of a model that a task streams. The
 caller that opened the session or started the turn takes them all with
-[`take_agent_events!`](@ref). The queue holds the events and a lock, and no
-function.
+[`take_agent_events!`](@ref). The queue holds the events, a lock, and the wake
+of the reader that takes them ([`attach_agent_event_wake!`](@ref)).
 """
 mutable struct AgentEventQueue
     lock::ReentrantLock
     events::Vector{Any}
+    wake::Union{Function,Nothing}
 end
 
-AgentEventQueue() = AgentEventQueue(ReentrantLock(), Any[])
+AgentEventQueue() = AgentEventQueue(ReentrantLock(), Any[], nothing)
 
 """
     put_agent_event!(queue, event)
 
-Put `event` at the end of `queue`. Any task can call it.
+Put `event` at the end of `queue`, and call the wake of the queue, so a reader
+that sleeps takes it. Any task can call it.
 """
 function put_agent_event!(queue::AgentEventQueue, event)
-    lock(() -> push!(queue.events, event), queue.lock)
+    wake = lock(queue.lock) do
+        push!(queue.events, event)
+        queue.wake
+    end
+    wake === nothing || wake()
     nothing
+end
+
+"""
+    attach_agent_event_wake!(queue, wake) -> queue
+
+Give `queue` the wake of the reader that takes its events: a function with no
+argument that asks the reader for a pass and does not wait, or `nothing`.
+[`put_agent_event!`](@ref) calls it after each event, outside the lock of the
+queue, on the task that puts the event. When events wait in the queue already,
+the wake runs at once, so an event that came before the wake waits for no other.
+
+The feed of a window gives each queue that joins it the wake of its editor, so an
+event that an agent sends while the window sleeps, such as an event between two
+prompts, ends the sleep. The feed takes the wake back with `nothing` when the
+queue leaves it and when the window ends, so a document that holds the queue
+holds the editor only while that window applies the events of the queue.
+"""
+function attach_agent_event_wake!(queue::AgentEventQueue, wake::Union{Function,Nothing})
+    is_waiting = lock(queue.lock) do
+        queue.wake = wake
+        !isempty(queue.events)
+    end
+    is_waiting && wake !== nothing && wake()
+    queue
 end
 
 """
