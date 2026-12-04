@@ -274,6 +274,33 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   the branch in the way that the other session agrees to. **Done when:** the branch of the
   compiler server holds the fix and its tests pass; the push of that branch waits for the owner.
 
+  The other session answered: `pr-linked-products` is the only branch; the plan of the switch is
+  not written; no job of it ran from the tree; I rebuild `libjulia-codegen` there myself; its
+  check is `test/runtests.jl` of CompilerServer.jl with the depot
+  `/var/tmp/julia-compiler-server-depot` (325 checks passed on 2026-12-01); it names the commit in
+  its plan, whose first step updates `docs/julia-changes.md`.
+
+  The pick is `122a8d4d33`. The build of the worktree `../julia-cs-unwind-regions` (6 min) gives no
+  warning. `backtrace`, `stacktraces`, `exceptions` and `Profile`: 20,751 pass, 3 broken, 0 fail,
+  0 error; the new test 12 of 12 on 4 threads. The script of the issue, on one thread:
+
+  | functions | ms now | ms with the fix | entries now | entries with the fix |
+  | --- | --- | --- | --- | --- |
+  | 0 | 0.38 | 0.37 | 9 | 1 |
+  | 10,000 | 15.16 | 0.37 | 10,015 | 2 |
+  | 20,000 | 59.93 | 0.36 | 20,015 | 3 |
+  | 40,000 | 121.97 | 0.38 | 40,015 | 6 |
+  | 80,000 | 269.86 | 0.37 | 80,015 | 12 |
+
+  The stress script on 10 threads: 32,000 functions, 2,437 entries, 1.1 ms per throw, 198,208
+  checks, 0 misses.
+
+  The land, 14:54: `pr-linked-products` fast-forwarded to `122a8d4d33` in `../julia-compiler-server`,
+  and `make -C src` there built `debuginfo.o`, `jl_codegen_hash.inc` and `objcache.o` and linked
+  `libjulia-codegen`. The hash of the codegen sources is part of the key of the object cache of
+  upstream #62944 (JIT code in `<depot>/cache`), so the depot of the compiler server fills that
+  cache again in its first run.
+
 ## 6. Not in this plan
 
 - A change of libunwind, so that its list is fast for any program. Its `master` still walks the
