@@ -208,7 +208,7 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   publishes after the registration. The comment in the code says this.
 - **Threads that link at the same time.** Objects that come out of the order of their addresses
   get entries of their own (P4). With 10 threads that compile small functions at full speed,
-  about 6 % of the objects did (2,635 entries for 40,000 functions). An append-only table can
+  about 7 % of the objects did (2,635 entries for 40,000 functions). An append-only table can
   not take them; a fix would need a change of libunwind or of the memory manager (P7).
 - **The text of issue #65482.** The posted text suggests a fix ("A possible direction"), has
   hard-wrapped lines and no AI disclosure. A corrected body is in
