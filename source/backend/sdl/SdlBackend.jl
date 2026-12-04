@@ -338,6 +338,9 @@ const _font_cache = Dict{Tuple{String,Int}, Ptr{TTF_Font}}()
 # its device size, where SDL rasterizes them. Textures are renderer-specific, so
 # entries are evicted when their renderer is destroyed (`_close_native_window!`,
 # `close_offscreen_renderer`) and all are freed by `quit_backend!`.
+#
+# `magnification` is 1, or the number of target pixels that each pixel of the
+# texture fills on the software renderer (`_render_element!`).
 struct _TextTextureKey
     renderer::Ptr{SDL_Renderer}
     text::String
@@ -345,6 +348,7 @@ struct _TextTextureKey
     logical_size::Int
     size::Int
     color::NTuple{4,UInt8}
+    magnification::Int
 end
 
 struct _TextTexture
@@ -1190,9 +1194,18 @@ function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::I
 
     font_style = elem.font::StyleFont
     color = _rgba8(elem.color)
+    scale_x, scale_y = _get_render_scale(renderer)
+    k = _find_texel_scale(scale_x, ratio)
+    is_whole_texels = k !== nothing && k == _find_texel_scale(scale_y, ratio)
+    # The software renderer of SDL 3 copies a texture that it magnifies through
+    # another blitter than one it copies pixel for pixel, and that blitter samples
+    # and blends a copy that a clip cuts otherwise than one that it does not cut.
+    # So on the software renderer a text on whole texels has a texture that is
+    # already `k` times larger, which the copy takes pixel for pixel.
+    magnification = is_whole_texels && k > 1 && _is_software_renderer(renderer) ? k : 1
     key = _TextTextureKey(renderer, String(text), compute_font_path(font_style),
                           font_logical_size(font_style), font_device_size(font_style, ratio),
-                          color)
+                          color, magnification)
 
     # Reuse the uploaded texture for an unchanged (text, font, colour) span;
     # rasterize + upload only on a cache miss. The texture is rasterized at
@@ -1202,13 +1215,14 @@ function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::I
         rendered = _render_text_surface(text, font_style, ratio, color)
         rendered === nothing && return
         surface, left, ascent = rendered
+        info = unsafe_load(surface)
+        width, height = Int(info.w), Int(info.h)
+        magnification > 1 && (surface = _magnify_surface(surface, magnification))
         texture = SDL_CreateTextureFromSurface(renderer, surface)
-        w_ref, h_ref = Ref{Cfloat}(0), Ref{Cfloat}(0)
-        SDL_GetTextureSize(texture, w_ref, h_ref)
         SDL_DestroySurface(surface)
         length(_text_texture_cache) >= _TEXT_TEXTURE_CACHE_CAP && _clear_text_texture_cache!()
         _, box_ascent, _ = compute_text_extent(text, font_style)
-        entry = _TextTexture(texture, round(Int, w_ref[]), round(Int, h_ref[]), left, ascent, box_ascent)
+        entry = _TextTexture(texture, width, height, left, ascent, box_ascent)
         _text_texture_cache[key] = entry
     end
 
@@ -1234,9 +1248,7 @@ function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::I
     # A text at a scale that is not whole texels samples linear, except on the
     # software renderer, which cuts a clipped texture before it samples it.
     baseline = Float64(elem.y + oy + entry.box_ascent)
-    scale_x, scale_y = _get_render_scale(renderer)
-    k = _find_texel_scale(scale_x, ratio)
-    if k !== nothing && k == _find_texel_scale(scale_y, ratio)
+    if is_whole_texels
         dest = Ref(SDL_Rect(Cint(k * (round(Int, (elem.x + ox) * ratio) - entry.left)),
                             Cint(k * (round(Int, baseline * ratio) - entry.ascent)),
                             Cint(k * entry.dw), Cint(k * entry.dh)))
@@ -1252,6 +1264,19 @@ function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::I
                                 SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR)
         _draw_render_texture!(renderer, entry.texture, C_NULL, dest)
     end
+end
+
+# `surface` made `factor` times larger, each pixel a block of `factor` by `factor`
+# pixels of its colour, and the surface given destroyed; or the surface given when
+# SDL can not make the larger one.
+function _magnify_surface(surface::Ptr{SDL_Surface}, factor::Int)
+    info = unsafe_load(surface)
+    magnified = SDL_CreateSurface(info.w * Cint(factor), info.h * Cint(factor), info.format)
+    magnified == C_NULL && return surface
+    SDL_SetSurfaceBlendMode(surface, SDL_BLENDMODE_NONE)
+    SDL_BlitSurfaceScaled(surface, C_NULL, magnified, C_NULL, SDL_SCALEMODE_NEAREST)
+    SDL_DestroySurface(surface)
+    magnified
 end
 
 # True when `renderer` is the software renderer of SDL: the renderer of each
