@@ -303,8 +303,9 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
 
   **Done** 2026-12-04 14:57. The check of CompilerServer.jl on the tree with the fix: 325 of 325
   pass (2 min 36 s, peak 2.1 GB), as on 2026-12-01. The other session has the hash. The worktree
-  `../julia-cs-unwind-regions` and its branch are removed. Not pushed: `pr-linked-products` is 1
-  commit ahead of `origin/pr-linked-products`, a fast-forward that waits for the owner.
+  `../julia-cs-unwind-regions` and its branch are removed. On the word of the owner ("Yes, push
+  both branches"), `pr-linked-products` went to `levy/julia` (`d7634dd080..122a8d4d33`) on
+  2026-12-04, and `main` of this repository with it.
 
 ## 6. Not in this plan
 
