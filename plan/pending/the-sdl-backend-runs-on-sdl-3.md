@@ -3,7 +3,7 @@
 Status: DECIDED, 2026-12-02. The owner chose D1 (a) with (c) until the recipes are in
 the registry, D2 (a), D3 (b), D4 (a) with
 Wayland right after, D5 (a) and (b) later, D6 (a), which the probe of step 0.3 confirmed
-(§3.7), and D7 (a) (§4). Step 0 is done (§3.7, §3.8), and step 2 is done on the branch `sdl3-library`;
+(§3.7), D7 (a), and D8 (a) (§4). Step 0 is done (§3.7, §3.8), and step 2 is done on the branch `sdl3-library`;
 the recipes of step 1 and the port of step 3 are next.
 
 ## 1. The purpose
@@ -363,6 +363,17 @@ The `offscreen` and `dummy` drivers make no popup window (§3.4).
 
 Recommended: (a). **Decided: (a)**, 2026-12-02.
 
+**D8. What a user loads to get the SDL backend.** Added 2026-12-04. `ProjecturedSDL`
+loads itself when a session loads `Projectured` and `SimpleDirectMediaLayer`, and
+the backend on SDL 3 does not use `SimpleDirectMediaLayer`.
+
+- (a) `SDL3_jll`: `using Projectured, SDL3_jll` loads the backend, as today.
+- (b) No automatic load: a user writes `using ProjecturedSDL`.
+
+**Decided: (a)**, 2026-12-04. The trigger, the extension of
+`ProjecturedIntegrations` and the README change with the land, which needs
+`SDL3_jll` registered anyway.
+
 **The plan of a Cairo and GLFW backend.** [cairo-glfw-backend.md](cairo-glfw-backend.md)
 has not started (its status of 2026-08-12). This plan does not depend on it, and it
 does not depend on this plan.
@@ -391,6 +402,18 @@ Wayland, follows on `main` right after the land, and the plan stays in
    bottom edge.
 
 ### Step 1. The libraries
+
+**Drafted 2026-12-04**, in a clone of Yggdrasil beside the checkouts. Yggdrasil takes
+one recipe for each pull request and no pull request that waits for another, so the
+order is: Wayland_jll 1.24 to 1.26, then SDL3, then SDL3_ttf and SDL3_image. SDL
+3.4.22 does not compile its Wayland driver against the headers of Wayland 1.24: its
+`wl_fixes` call needs version 2 of the interface, which Wayland 1.26 has (the owner
+chose the update over a patch of SDL, 2026-12-04). SDL3 built for x86_64 Linux
+and Windows and for most other targets but macOS, which the owner leaves to the CI
+of Yggdrasil. On Linux it links X11, Wayland, libdecor and xkbcommon directly, and
+the JLL loads ALSA by its name and no plugin of ALSA. The JLL saw both displays under
+`x11` and under `wayland` and picked `opengl`, and it loads on Julia 1.6. libdecor
+brings Pango and Cairo along. The owner reads each pull request before it is opened.
 
 1. The recipes of D1. Each one turns on, and checks after the build: the drivers
    `x11`, `wayland`, `offscreen` and `dummy`; XRandR, Xinerama, XInput2 and
