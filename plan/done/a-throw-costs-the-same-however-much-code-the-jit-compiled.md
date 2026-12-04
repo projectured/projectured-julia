@@ -262,7 +262,7 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   The owner, after the push: "you should also put this fix on the branch where the other agent
   works on the compiler server so it doesn't bite us there". Step 7 does that.
 
-- [ ] 7. **The fix on the Julia branch of the compiler server.** The branch is
+- [x] 7. **The fix on the Julia branch of the compiler server.** The branch is
   `pr-linked-products` in `../julia-compiler-server` (`d7634dd080`, on master `2aa7c9fd5b`), by
   the status file of CompilerServer.jl; the session "compiler redesign" works on it now, and I
   asked it which branch it uses and when its tree is free. `git merge-tree` applies `53cec10b02`
@@ -300,6 +300,11 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   `libjulia-codegen`. The hash of the codegen sources is part of the key of the object cache of
   upstream #62944 (JIT code in `<depot>/cache`), so the depot of the compiler server fills that
   cache again in its first run.
+
+  **Done** 2026-12-04 14:57. The check of CompilerServer.jl on the tree with the fix: 325 of 325
+  pass (2 min 36 s, peak 2.1 GB), as on 2026-12-01. The other session has the hash. The worktree
+  `../julia-cs-unwind-regions` and its branch are removed. Not pushed: `pr-linked-products` is 1
+  commit ahead of `origin/pr-linked-products`, a fast-forward that waits for the owner.
 
 ## 6. Not in this plan
 
