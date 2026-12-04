@@ -41,6 +41,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D10 | Of the edit gap, an exported name that comes and an exported name that leaves block the switch. A new module and a new global variable stay on the whole image. The merged branch can give ideas. | "A, the first two rows block"; "you can take ideas from existing commits of the merged branch for the various cases if needed or if it helps" |
 | D11 | (2026-12-04, after the first try of step 1) The base of our Julia is the branch `release-1.14`, not master. The start speed comes when Julia 1.15 is a release. | "I also agree, let's switch to release-1.14, it's less fragile, we will get the startup speed with 1.15 when it becomes a release" |
 | D12 | (2026-12-04, after step 1) Commit 34 of the series (`4a2d85356f`, 16 lines in `src/jitlayers.cpp`) stays in our Julia while the base is 1.14. The series does not take the upstream change JuliaLang/julia #64648 (123 lines added, 99 removed, 7 files). | "Agreed", the answer to the question with the two ways, where the assistant recommended to keep commit 34 |
+| D13 | (2026-12-04, after the measure of step 6) The build sets no heap limit. This changes P5. | "Do all of that I agree", the answer to the report of the steps 2 to 6, where the assistant recommended the land "with no heap limit" |
 
 **Open after D11, a question for the owner.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -197,7 +198,7 @@ them.
 | P2 | (proposed again on 2026-12-04, after D11) The base of our Julia is the tag `v1.14.0-beta2`. It moves along the branch `release-1.14`, to a later beta, a release candidate or the release, when a step needs a fix of upstream, and one time before the switch. The move to 1.15 is a later plan. Master is the base of a pull request only. | D11. A tag is a point that stock Julia also has as a binary, so a measure can compare our Julia with stock. |
 | P3 | The four memory changes go in this order: one inference run, no fork, typed code in groups, the heap limit. | Each one removes work or data that the next one must not pay for. The limit comes last, because its value follows the live data. |
 | P4 | A first build has one loaded process and no run of PackageCompiler for an image. The app folder comes from the bundle functions of PackageCompiler. When the first prepare made a part, the provider runs one more time, and inference does not. | A first build must write the bytes of a rebuild, and only the provider depends on which parts are new. |
-| P5 | A build process sets its own heap limit from its live data (`jl_gc_set_max_memory`, which stock Julia exports), and gives freed memory of the C allocator back after the LLVM work. A measure fixes the factor. **Changed in step 6 (proposed by the assistant on 2026-12-04, after the measure): the build sets no heap limit.** After step 5 no factor lowers the peak of the job or the largest process, and each factor costs collector time. | A fixed number is wrong for a small and for a large project. |
+| P5 | A build process sets its own heap limit from its live data (`jl_gc_set_max_memory`, which stock Julia exports), and gives freed memory of the C allocator back after the LLVM work. A measure fixes the factor. **Changed in step 6 (proposed by the assistant on 2026-12-04, after the measure; the decision D13 of the owner): the build sets no heap limit.** After step 5 no factor lowers the peak of the job or the largest process, and each factor costs collector time. | A fixed number is wrong for a small and for a large project. |
 | P6 | The steps 9 and 10 run only when the measure of step 8 shows that a number of D7 does not hold. Step 10 is a change of Julia and needs the decision of the owner at that time. | D8. |
 | P7 | The builder gets a third way, chosen from the Julia that runs it, as today: a Julia with the hooks of the compiler server builds with the compiler server. So the two systems build side by side, and the switch is a change of the juliaup override. | The owner can go back with one command until step 19. |
 | P8 | Each option of the build command gets one of three states: it works as today, it works through the compiler server, or it stops with a message. No default build uses an option that stops. | The parser refuses an unknown option today. |
@@ -418,6 +419,10 @@ The owner asked for the steps 2 to 6 together on 2026-12-04 ("Agreed" to that pr
 they go on the branch `julia-release-1-14` of the compiler server, one commit for each step,
 and one report with the measured memory and one request for a land come after step 6.
 
+The steps 2 to 6 are landed and pushed on 2026-12-04 by the word of the owner ("Do all of
+that I agree"): `main` of the compiler server is `937fdf5`, and `main` of projectured-julia
+is `c101fa8ed`.
+
 - [x] **2 (CS). The memory of a build is a measure of the package.** The memory marks
   (resident, live, collector time, at each step of each process) become a log that is off by
   default. The script of section 4.3 goes to `bench/`, and its first record is the baseline.
@@ -607,7 +612,8 @@ and one report with the measured memory and one request for a land come after st
 
   Measured on 2026-12-04, commit `937fdf5` of the compiler server: the measure, in
   `docs/architecture.md`, and the new record of the memory measure. **The build has no
-  heap limit: a change of P5, proposed by the assistant.** The measure fixes the factor, as
+  heap limit: a change of P5, proposed by the assistant, and the decision D13 of the
+  owner.** The measure fixes the factor, as
   P5 says, and no factor gives a gain.
 
   The limit as P5 says it was built and measured: the loaded process sets
