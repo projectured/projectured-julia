@@ -399,6 +399,15 @@ in a repository: keep a copy of the file of before until the plan lands.
   `julia-merged-next/usr/bin/julia` (1.13.4 with the fix), and the juliaup default is `merged`.
   Its seed is `~/.cache/julia-seed/1.13.4`. The next land run of step 4 runs on `merged`, so a land
   and the main checkout test the same Julia. CI runs stock Julia and has no fix.
+- **Step 4, the third run (2026-12-04, `f37f2e82f`, on `merged`).** 799 parts, all done:
+  3 568 306 pass, 0 fail, 1 error, 3 826 broken. 89 min on the clock, 418 min in the parts, of
+  which 357 min compile, a peak of 32.4 GB. No part stopped at its limit.
+  - `test_application` 393 s (327 s compile), `test_assistant_verbs` 297 s (289 s compile): the
+    throws of `_zero_arg_constructible` cost nothing now. `test_editor_memory_cycle` passed.
+  - The error came from the change of the Julia: `bundle_licence_texts!` read `LICENSE.md` only
+    beside `bin`, where an installed Julia has it. `merged` runs from the `usr` folder of its
+    source tree and has it one folder higher. `find_julia_licence` reads both places
+    (`8db3bdc4d`); the suite of the builder then gave 686 pass, 0 fail, 0 error.
 
 ## 8. Not in this plan
 
