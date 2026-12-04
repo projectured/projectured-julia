@@ -240,12 +240,23 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   lay inside the range of a third. This gives the 74 entries at the start, and the claims handle
   it: each such object gets its own, newer entry. The growth after 80,000 functions is 14
   entries.
-- [ ] 6. **The land.** Fast-forward `merged-next` to the commit of step 5. Replace
+- [x] 6. **The land.** Fast-forward `merged-next` to the commit of step 5. Replace
   `usr/lib/libjulia-codegen.so.1.13.4` of `../julia-merged-next` with the built one by a copy and
   an atomic rename, never a `make` there: a process can start from that tree at any time. Check
   that `julia +merged` starts, loads `REPL`, `Pkg` and `Test` with no precompile, and gives the
   few entries. **Done when:** `julia +merged` holds the fix; the push of `merged-next` to
   `origin merged` and `origin merged-next` waits for the owner.
+
+  **Done** 2026-12-04 14:19. `merged-next` is `fe67982d06`. The land replaced
+  `usr/lib/libjulia-codegen.so.1.13.4` and `src/debuginfo.o` with those of the built worktree, each
+  by a copy and a rename, so `make -n -C src release` builds nothing. `julia +merged` gives 1.13.4,
+  loads `REPL`, `Pkg` and `Test` in 0.47 s with no precompile, passes the new test 12 of 12 on 4
+  threads, and holds 4 entries at the start. A process that ran before the land keeps the old
+  library until it stops. The worktree `../julia-merged-unwind-regions` and its branch are
+  removed. Not pushed: `merged-next` is 1 commit ahead of `origin/merged-next` (`d710312159`) and
+  77 commits ahead of `origin/merged` (`89bce12ae2`); the other 76 are plan commits of the work on
+  the test project builds, which touch only plan files. Both pushes are fast-forwards and wait
+  for the owner.
 
 ## 6. Not in this plan
 
