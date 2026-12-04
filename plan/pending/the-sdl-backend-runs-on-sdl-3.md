@@ -445,6 +445,28 @@ and the offsets of `SDL_Event` and of each struct against the header.
 
 ### Step 3. The port
 
+**State of 2026-12-04, on the branch `sdl3-port` (on `sdl3-library`).** Parts 1 to 8 are
+ported. The SDL suite passes offscreen (the part of window places runs only where the
+driver places a window, which the offscreen driver of SDL 3 does not), and its native
+windows pass under Xvfb with the driver of X11, with real popup windows. The
+application runs from `bin/projectured` under Xvfb, and its menus open as popup
+windows. Found on the way, each fixed on the branch:
+
+- H1 is solved by a render scale that the backend keeps itself: the scale of SDL stays
+  1, and the draw helpers multiply the coordinates, so a clip stays in device pixels.
+- The software renderer of SDL 3 copies a magnified texture through
+  `SDL_BlitSurfaceScaled`, which samples and blends a clipped copy otherwise than an
+  unclipped one. A text on whole texels gets a texture already magnified to them there.
+- SDL_image 3.4 can not load a GIF whose first frame does not fill its screen through
+  `IMG_Load`: its single-frame path blits onto a canvas that it never made. The backend
+  loads such a GIF as an animation and cuts its first frame out.
+- The offscreen driver of SDL 3 moves no window. A move or a resize waits for the window
+  system (`SDL_HINT_VIDEO_SYNC_WINDOW_OPERATIONS`), as with SDL 2.
+
+Still open in step 3: the parts outside the SDL suite that drive a window (the frame
+guards, the scroll work, the first window), the recorded calls of the SDL packages, and
+the check on the desktop of the owner.
+
 On the port branch (D3), `ProjecturedSDL` moves to SDL 3 in place, in this order.
 A window or a renderer of SDL 2 can not be handed to SDL 3, so the SDL suite runs
 again only when parts 1 to 3 are done. From then on each part ends with its tests
