@@ -104,6 +104,7 @@ One package, `ProjecturedPlatform`, holds every slice below every domain. [packa
 | `ProjecturedMCP` | [mcp.md](adapter/mcp/mcp.md) | the MCP server |
 | `ProjecturedTulip` | [tulip.md](adapter/tulip/tulip.md) | the constraint solver of the layout |
 | `ProjecturedAdaptagrams` | [adaptagrams.md](adapter/adaptagrams/adaptagrams.md) | the native graph layout engine |
+| `ProjecturedSDL3Library` | [sdl3library.md](adapter/sdl3library/sdl3library.md) | the bindings of the C API of SDL 3, SDL3_ttf and SDL3_image |
 | `ProjecturedODBC` | [odbc.md](adapter/odbc/odbc.md) | the ODBC adapter and the live queries |
 
 ## The tools

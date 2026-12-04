@@ -1,0 +1,32 @@
+"""
+    Sdl3LibraryModule
+
+The C API of SDL 3, SDL3_ttf and SDL3_image, as Julia functions, types and
+constants with the names of the C headers.
+
+`tool/sdl3library/generate.jl` writes `Sdl3Api.jl` from the headers with
+Clang.jl. A C `bool` is a `Bool`, a C enum is its integer type with one
+constant for each value, and a union is a struct of its bytes with a
+`getproperty` for each member of a pointer to it.
+
+Each call names its library as a constant, so a binary that `juliac --trim`
+builds keeps the calls that it makes. The libraries are those of the system,
+found by their file names.
+"""
+module Sdl3LibraryModule
+
+"The file name of the SDL 3 library on this platform."
+const libsdl3 = Sys.iswindows() ? "SDL3.dll" : Sys.isapple() ? "libSDL3.0.dylib" : "libSDL3.so.0"
+"The file name of the SDL3_ttf library on this platform."
+const libsdl3_ttf = Sys.iswindows() ? "SDL3_ttf.dll" : Sys.isapple() ? "libSDL3_ttf.0.dylib" : "libSDL3_ttf.so.0"
+"The file name of the SDL3_image library on this platform."
+const libsdl3_image = Sys.iswindows() ? "SDL3_image.dll" : Sys.isapple() ? "libSDL3_image.0.dylib" : "libSDL3_image.so.0"
+
+include("Sdl3Api.jl")
+
+# Each name of the C API, as the headers spell it.
+for name in names(@__MODULE__; all = true)
+    startswith(string(name), r"SDL_|TTF_|IMG_") && @eval export $name
+end
+
+end # module Sdl3LibraryModule

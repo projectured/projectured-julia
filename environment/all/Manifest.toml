@@ -2,7 +2,7 @@
 
 julia_version = "1.13.1"
 manifest_format = "2.1"
-project_hash = "12e0aebe393ecb69f31c619dfe991c64ad795760"
+project_hash = "c46dcd37c15c06a8866f23990f17059527fa43b2"
 
 [[deps.AMD]]
 deps = ["LinearAlgebra", "SparseArrays", "SuiteSparse_jll"]
@@ -1403,6 +1403,17 @@ version = "0.1.0"
 deps = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedPrecompile", "SDL2_jll", "SimpleDirectMediaLayer", "Xorg_libX11_jll"]
 path = "../../package/ProjecturedSDL"
 uuid = "f0002b97-94ba-416c-b93c-86cdc095626f"
+version = "0.1.0"
+
+[[deps.ProjecturedSDL3Library]]
+path = "../../package/ProjecturedSDL3Library"
+uuid = "819a1ab9-1c24-4c42-b0e4-048c476fe2b5"
+version = "0.1.0"
+
+[[deps.ProjecturedSDL3LibraryTest]]
+deps = ["ProjecturedKernelTest", "ProjecturedPrecompile", "ProjecturedSDL3Library", "Test"]
+path = "../../package/ProjecturedSDL3LibraryTest"
+uuid = "c6d3fb5c-e2e9-4df8-8565-776ad29716a3"
 version = "0.1.0"
 
 [[deps.ProjecturedSDLExample]]

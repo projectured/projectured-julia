@@ -304,6 +304,7 @@ embeds. [domain-inventory.md](../design/domain-inventory.md) has the table.
 | `ProjecturedVideo` | Graphics, Kernel, Screen, Sdl | FFMPEG |
 | `ProjecturedAdaptagrams` | Graph | Libdl |
 | `ProjecturedSDL` | Collection, Graphics, Kernel, Screen, Style | SDL2_jll, SimpleDirectMediaLayer |
+| `ProjecturedSDL3Library` | — | the libraries of SDL 3 of the system |
 | `ProjecturedWeb` | Collection, Graphics, Kernel, Screen, Style | Base64, HTTP, JSON3 |
 | `ProjecturedODBC` | Collection, Database, DbCatalog, Kernel, Projection, Sql, Syntax, Text | DBInterface, ODBC, Tables |
 | `ProjecturedDataFrames` | Collection, Kernel, Layout, Primitive, Projection, Style, Widget | DataFrames |
@@ -329,6 +330,9 @@ embeds. [domain-inventory.md](../design/domain-inventory.md) has the table.
 
 - **SDL2_jll**, **SimpleDirectMediaLayer** — a window and a pointer have to come
   from somewhere.
+- **The libraries of SDL 3** — the same, for the backend on SDL 3. No JLL of
+  SDL 3 is registered, so `ProjecturedSDL3Library` opens the libraries of the
+  system by their file names.
 - **Libdl** — loads the Adaptagrams layout shim.
 - **DBInterface**, **ODBC**, **Tables** — a database driver.
 - **MathOptInterface**, **Tulip** — a linear-programming solver.

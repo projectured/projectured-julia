@@ -1,0 +1,7 @@
+name = "ProjecturedSDL3Library"
+uuid = "819a1ab9-1c24-4c42-b0e4-048c476fe2b5"
+version = "0.1.0"
+authors = []
+
+# The bindings of the C API of SDL 3. The libraries are those of the system;
+# no JLL of SDL 3 is registered yet.

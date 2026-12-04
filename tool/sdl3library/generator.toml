@@ -1,0 +1,26 @@
+[general]
+library_name = "libsdl3"
+library_names = {"SDL_ttf.h" = "libsdl3_ttf", "SDL_image.h" = "libsdl3_image"}
+output_file_path = "../../source/adapter/sdl3library/Sdl3Api.jl"
+module_name = ""
+jll_pkg_name = ""
+export_symbol_prefixes = []
+print_using_CEnum = false
+print_enum_as_integer = true
+use_deterministic_symbol = true
+is_local_header_only = true
+smart_de_anonymize = true
+extract_c_comment_style = "disable"
+output_ignorelist = ["SDL_.*_renamed_.*", "SDL_RESTRICT", "SDL_HAS_FALLTHROUGH", "SDL_FILE", "SDL_ASSERT_FILE", "SDL_LINE", "SDL_BYTEORDER", "SDL_FLOATWORDORDER", "HAS_BUILTIN_BSWAP.*", "HAS_BROKEN_BSWAP", "SDL_SCOPED_CAPABILITY", "SDL_NO_THREAD_SAFETY_ANALYSIS", "alloca", "SDL_SIZE_MAX", "SDL_FLT_EPSILON", "SDL_PRI.*", "SDL_mem(set|cpy|move)", "SDL_ICONV_.*", "SDL_BeginThreadFunction", "SDL_EndThreadFunction", "SDL_DLNOTE_.*", "SDL_M(IN|AX)_SINT(8|16|32|64)", "SDL_M(IN|AX)_TIME", "SDL_(TOUCH|PEN)_MOUSEID", "SDL_(MOUSE|PEN)_TOUCHID"]
+prologue_file_path = "./prologue.jl"
+
+[codegen]
+use_julia_bool = true
+use_ccall_macro = true
+wrap_variadic_function = false
+opaque_as_mutable_struct = false
+
+[codegen.macro]
+macro_mode = "basic"
+add_comment_for_skipped_macro = false
+ignore_header_guards = true

@@ -89,6 +89,7 @@ jobs:
           - {package: ProjecturedWebTest, run: test_web}
           - {package: ProjecturedMCPTest, run: test_mcp}
           - {package: ProjecturedSDLTest, run: test_sdl}
+          - {package: ProjecturedSDL3LibraryTest, run: test_sdl3library}
           - {package: ProjecturedTulipTest, run: test_tulip}
           - {package: ProjecturedVideoTest, run: test_video}
           - {package: ProjecturedODBCTest, run: test_odbc}
