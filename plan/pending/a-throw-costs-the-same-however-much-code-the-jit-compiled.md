@@ -166,8 +166,11 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   their addresses get entries of their own (P4), so many threads that compile at full speed keep
   part of the cost. That is still about 140 times less than `master` after 40,000 functions. The
   final stress run (8 compile tasks, 32,000 functions): 2,533 entries, 0.93 ms per throw.
-- [ ] 4. **The texts.** The commit message and the PR text (P8), in this plan. **Done when:** the
+- [x] 4. **The texts.** The commit message and the PR text (P8), in this plan. **Done when:** the
   owner has the text; nothing is pushed.
+
+  **Done** 2026-12-04: the owner has the texts. Nothing is pushed; the push to `levy/julia`, the
+  trailer and the PR are the owner's (§7).
 
   The commit message is that of `53cec10b02` (`git -C ../julia-unwind-regions log -1`). The PR
   title is its first line: "Share one libunwind entry between JIT objects that lie one after the
@@ -198,6 +201,29 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
 
   Written with Claude Code (Claude Opus 5.5): the design, the code, the test and the measurements. I reviewed all changes before I opened this PR.
   ````
+
+  **The answers of the owner, 2026-12-04:** no `Assisted-by:` trailer; push the branch
+  `unwind-regions` (pushed to `levy/julia` the same day, `53cec10b02`); and "we should land this
+  change on the julia branch we use for compilation and running", which is `merged-next` in
+  `../julia-merged-next` (1.13.4; the juliaup channel `merged` of the main checkouts). Steps 5 and
+  6 do that.
+
+- [ ] 5. **The fix on `merged-next`.** Make the worktree `../julia-merged-unwind-regions` (branch
+  `merged-unwind-regions` from `merged-next` `d710312159`), cherry-pick `53cec10b02`, build it
+  there, and run `backtrace`, `stacktraces`, `exceptions`, `Profile` and the script of the issue.
+  **Done when:** the tests pass as on `master` and the script shows the few entries of step 3.
+
+  The cherry-pick is `fe67982d06`. One part of `src/debuginfo.cpp` conflicted only in its context
+  (`new unw_dyn_info_t;` on the fork), and the side of the fix was taken. `merged-next` has no
+  change of `src/`, `base/` or `stdlib/` since its build of 2026-11-24, so the land changes only
+  `libjulia-codegen`, which holds `debuginfo.cpp`. The system image and the caches of the
+  standard libraries do not depend on it, so no store needs a new whole build.
+- [ ] 6. **The land.** Fast-forward `merged-next` to the commit of step 5. Replace
+  `usr/lib/libjulia-codegen.so.1.13.4` of `../julia-merged-next` with the built one by a copy and
+  an atomic rename, never a `make` there: a process can start from that tree at any time. Check
+  that `julia +merged` starts, loads `REPL`, `Pkg` and `Test` with no precompile, and gives the
+  few entries. **Done when:** `julia +merged` holds the fix; the push of `merged-next` to
+  `origin merged` and `origin merged-next` waits for the owner.
 
 ## 6. Not in this plan
 
