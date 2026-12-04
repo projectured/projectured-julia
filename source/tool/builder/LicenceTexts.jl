@@ -10,6 +10,22 @@
 # holds, and writes an index of all of it.
 
 """
+    find_julia_licence() -> Union{String, Nothing}
+
+The `LICENSE.md` of the Julia that runs, or `nothing`. An installed Julia has it in the folder
+above `bin`. A Julia that runs from the `usr` folder of its source tree has it in that source
+tree, one folder higher.
+"""
+function find_julia_licence()
+    prefix = normpath(joinpath(Sys.BINDIR, ".."))
+    installed = joinpath(prefix, "LICENSE.md")
+    isfile(installed) && return installed
+    basename(rstrip(prefix, '/')) == "usr" || return nothing
+    source = normpath(joinpath(prefix, "..", "LICENSE.md"))
+    return isfile(source) ? source : nothing
+end
+
+"""
     bundle_licence_texts!(directory; project, cache, credits, extra_texts, data_texts,
                           julia_thirdparty, stdlib, depots) -> String
 
@@ -48,9 +64,9 @@ function bundle_licence_texts!(directory::AbstractString; project::AbstractStrin
 
     julia = joinpath(licenses, "julia")
     mkpath(julia)
-    julia_licence = normpath(joinpath(Sys.BINDIR, "..", "LICENSE.md"))
-    isfile(julia_licence) ||
-        error("bundle_licence_texts!: this Julia has no LICENSE.md at $julia_licence")
+    julia_licence = find_julia_licence()
+    julia_licence === nothing &&
+        error("bundle_licence_texts!: this Julia has no LICENSE.md beside $(Sys.BINDIR)")
     cp(julia_licence, joinpath(julia, "LICENSE.md"); force = true)
     _fetch_licence_file(julia_thirdparty, joinpath(julia, "THIRDPARTY.md"))
 
