@@ -215,7 +215,7 @@ projection = make_chart_projection(; measure = FontFileMeasure())
 
 ## Limits
 
-- A pinch on a touchpad does not zoom: the SDL2 backend gives no pinch event for a touchpad. Ctrl and the wheel zoom.
+- A pinch on a touchpad does not zoom: the SDL backend reads no pinch event of SDL. Ctrl and the wheel zoom.
 - No history of views: a zoom has no "back" to the window before it.
 - A function series has no sample to select: a click on its line selects the series. A slow function slows the frame at each new window, since the print calls it; the samples in a background cell are the later route. It does not draw on a category axis.
 - A strip series together with line, scatter or histogram series is allowed but reads badly: the y axis stays numeric and the strips sit on its integer rows. A log y axis under strips reads badly in the same way. The renderer shows no warning for either.

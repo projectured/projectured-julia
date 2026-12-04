@@ -85,7 +85,7 @@ kernel  →  platform  →  domain  →  (ProjecturedAll)     umbrella: kernel +
   them need is a framework and belongs in the platform. The application
   slices (assistant, conversation, shell, help, log, statistics, undo) are
   slices of the platform too, because the platform may depend on no domain.
-- **opt-in packages** — exactly one per external dependency or transport (sdl=SDL2,
+- **opt-in packages** — exactly one per external dependency or transport (sdl=SDL 3,
   web=HTTP, odbc=ODBC, tulip=linear-programming solver, anthropic/ollama=HTTP clients
   of a model provider, mcp=the MCP server). They implement
   seams owned below (the render/image/record backend generics, database adapters)

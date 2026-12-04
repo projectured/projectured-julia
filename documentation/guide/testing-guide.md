@@ -41,7 +41,7 @@ tests:    ProjecturedKernelTest ← ProjecturedPlatformTest ← the 18 domain te
   (`test_video()` — record_video), and [package/odbc/test](../../package/ProjecturedODBCTest)
   (`test_odbc()` — the live-DB adapter + DbCatalog suites). Each one names the
   packages it uses, so it runs in its own environment, and it precompiles only
-  where the native dependency (SDL2 / Adaptagrams / FFMPEG / ODBC) is installed.
+  where the native dependency (SDL 3 / Adaptagrams / FFMPEG / ODBC) is installed.
   [package/ollama/test](../../package/ProjecturedOllamaTest) follows the same
   shape (`test_ollama()` — request/stream translation, a meaning-vector suite
   against a stand-in server, and two live-server tests that skip themselves

@@ -77,7 +77,7 @@ default, in this order:
 - `ClickRecognition(; click_max_displacement = 5, click_max_duration = 0.3,
   multi_click_max_displacement = 5, multi_click_max_interval = 0.3)` gives a
   `MouseClick` after a `MouseUp` close enough in place to the `MouseDown` of the
-  same button. No check reads `click_max_duration`: SDL2 stamps an event when it
+  same button. No check reads `click_max_duration`: SDL stamps an event when it
   takes it from the queue of the window system, so a slow frame between the down
   and the up makes the up late; the first press of a new process is such a frame.
   The comment on `_is_click` says when the check can come back. `count` goes

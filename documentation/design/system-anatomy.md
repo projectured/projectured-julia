@@ -22,13 +22,13 @@ mechanism see the [reference guide](../package/kernel/reference.md) and
              │                                  │
      ┌───────▼───────┐                ┌─────────▼─────────┐
      │   Backends     │                │   Projection      │
-     │ (SDL2/Console) │                │   Pipeline        │
+     │ (SDL3/Console) │                │   Pipeline        │
      └───────┬───────┘                └─────────┬─────────┘
              │                                  │
              │              ┌───────────────────┼───────────────────┐
              │              │                   │                   │
       ┌──────▼──────┐  ┌───▼────────┐  ┌───────▼───────┐  ┌───────▼──────┐
-      │  SDL2/TTF   │  │ JSON →     │  │ Syntax →      │  │ Text →       │
+      │  SDL3/TTF   │  │ JSON →     │  │ Syntax →      │  │ Text →       │
       │  (FFI)      │  │ Syntax     │  │ Text          │  │ GraphicsCanvas│
       └─────────────┘  └───┬────────┘  └────────┬──────┘  └───────┬──────┘
                            │                    │                  │
@@ -140,7 +140,7 @@ ProjecturedAll (all/)          binds the submodules of the kernel, the
 The five backends (depend on the kernel and the platform):
   Console (console/) → required, no third-party dependency   the ANSI terminal backend
   Pdf     (pdf/)      → required, no third-party dependency   SDL-free vector-PDF export
-  Sdl     (sdl/)       → opt-in, SDL2/SimpleDirectMediaLayer   SdlBackend, write_image
+  Sdl     (sdl/)       → opt-in, SDL 3/ProjecturedSDL3Library  SdlBackend, write_image
   Web     (web/)       → opt-in, HTTP/JSON3                    WebBackend; assets in web/assets/
   Video   (video/)     → opt-in, FFMPEG; depends on Sdl         record_video method on the kernel seam
 
@@ -350,7 +350,7 @@ composes with any higher-order projection.
 | Module | Role |
 |---|---|
 | `EditorModule.jl` | REPL loop: read → eval → print; `make_editor(document, projection; backend)`, `build_editor` and `run_editor!` entry points |
-| `sdl/SdlBackend.jl` (opt-in `ProjecturedSDL`) | SDL2 + SDL_ttf backend: graphics rendering, event translation, `write_image` |
+| `sdl/SdlBackend.jl` (opt-in `ProjecturedSDL`) | SDL 3 + SDL3_ttf backend: graphics rendering, event translation, `write_image` |
 | `console/ConsoleBackend.jl` (required `ProjecturedConsole`) | Terminal backend: renders the **Text** domain (a `TextBlock`) to the terminal with ANSI colors and reads keystrokes — no `TextToGraphics`/SDL ([devices and backends](../package/kernel/devices-and-backends.md#consolebackend)) |
 | `web/WebBackend.jl` (opt-in `ProjecturedWeb`) | Web backend: HTTP + WebSocket server, JSON draw-list (with dirty-rect patches), browser renderer in [asset/web/](../../asset/web) |
 | `video/VideoBackend.jl` (opt-in `ProjecturedVideo`) | Video backend: plays a scripted timeline through the editor loop into the frames of a video file |
@@ -541,10 +541,10 @@ for adding one.
 | XML → Syntax | ✅ |
 | Book / Math / Julia / Primitive / Collection → Syntax | ✅ |
 | Syntax → Text (leaf and node with word-wrap) | ✅ |
-| Text → GraphicsCanvas (SDL2 text + cursor rect) | ✅ |
+| Text → GraphicsCanvas (SDL 3 text + cursor rect) | ✅ |
 | Widget → GraphicsCanvas | ✅ |
 | Pane → Widget → GraphicsCanvas | ✅ |
-| SDL2 window rendering | ✅ |
+| SDL 3 window rendering | ✅ |
 | Text → terminal (`ConsoleBackend`, ANSI colors, no `TextToGraphics`) | ✅ |
 | Web rendering (browser canvas, dirty-rect patches) | ✅ |
 | Offscreen BMP/PNG export (`write_image`) | ✅ |
