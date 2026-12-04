@@ -3,7 +3,7 @@
 Status: DECIDED, 2026-12-02. The owner chose D1 (a) with (c) until the recipes are in
 the registry, D2 (a), D3 (b), D4 (a) with
 Wayland right after, D5 (a) and (b) later, D6 (a), which the probe of step 0.3 confirmed
-(§3.7), and D7 (a) (§4). Step 0.1 has a first run (§3.8); its baseline is next.
+(§3.7), and D7 (a) (§4). Step 0 is done (§3.7, §3.8); step 1 is next.
 
 ## 1. The purpose
 
@@ -226,25 +226,41 @@ So D6 (a) stands: on X11 the backend keeps its own placement, which SDL would
 otherwise spread over the panel, and on Wayland the compositor slides a menu inside
 the usable area and never flips it.
 
-### 3.8 The SDL suite through sdl2-compat, step 0.1, 2026-12-02 (first run)
+### 3.8 The SDL suite through sdl2-compat, step 0.1, 2026-12-02 and 2026-12-04
 
 `test_sdl()` ran with `SDL_VIDEODRIVER=offscreen` on the sdl2-compat 2.32.74 of
-Fedora, by the recipe of §3.6. It linked SDL 2.32.74. Before this run, no clean run
-of the suite on `SDL2_jll` at the same commit had been made; a clean run of both was
-started and has not yet been read. Each failure below needs that baseline before it
-counts as a difference of SDL 3.
+Fedora, by the recipe of §3.6, over SDL 3.4.20 and then 3.4.22. The baseline, the
+same suite on `SDL2_jll` at the same commit, passed: 1396 pass, 5 broken by their
+markers, no `Fail` and no `Error`. So each failure below is a difference of SDL 3 or
+of sdl2-compat.
 
 - **H1 shows.** About 25 checks of `PartialPaintTest` and one of
   `LaidOutCanvasTest` fail: a partial paint differs from the full paint, each time
   with a scale, a viewport or a clip away from the origin. This is fault 1 of §3.6,
   so step 0.2 is not needed for it.
-- **H6 shows.** Six checks of `InputCoalescingTest` fail on the wheel events that the
-  tests push in the layout of SDL 2: a turn arrives with no count, and the fraction of
-  a touchpad turn is lost (−1.5 arrives as −1.0).
-- **No window.** Each of the five testsets of `test_native_window` fails with "SDL
-  window creation failed" and an empty error of SDL under `offscreen`. The process
-  then died of a segmentation fault in `libSDL3`, called from sdl2-compat, so the
-  parts after `test_native_window` did not run. A second run skips that part.
+- **H6 shows, twice.** Six checks of `InputCoalescingTest` fail on the wheel events
+  that the tests push in the layout of SDL 2. The tests fill the whole notches and
+  leave the fraction 0, and SDL 3 keeps only the fraction, so a turn arrives with no
+  count; a real wheel fills both. And a pushed `SDL_TEXTINPUT` event kills the
+  process: a probe of 2026-12-04 pushed each kind of event that the workload pushes,
+  and only the text event died, in `libSDL3` called from `SDL_PushEvent` of
+  sdl2-compat. In SDL 3 the text of the event is a pointer, so the port pushes text
+  in memory of SDL (`SDL_AllocateEventMemory`). The death stopped the run in
+  `test_sdl_workload` both times, so the parts after it did not run.
+- **No tooltip and no popup window.** A window with `SDL_WINDOW_TOOLTIP` or
+  `SDL_WINDOW_POPUP_MENU` is not made at all, with an empty error, under `offscreen`
+  and under `x11`: SDL 3 wants a parent, and the SDL 2 API can not name one. A plain
+  window and a floating window are made. In `test_native_window`, 11 testsets fail
+  from this, the later ones with "Invalid window". This also explains part of fault 2
+  of §3.6.
+- **A place in window units.** Two checks of "a window takes the place that the
+  window manager gives it" got the place unscaled (100 for 150, 200 for 300).
+  Part 6 of step 3 reads the place again, with the density of SDL 3.
+
+Each difference but the last is in the function map or in §3.4 already (H1, H6,
+the parent of a popup). The parts after `test_sdl_workload` were not measured,
+because sdl2-compat can not push a text event; the port measures them on SDL 3
+itself. Step 0.1 is done, and step 0.2 is not needed.
 
 ## 4. Decisions of the owner
 
@@ -359,10 +375,10 @@ Wayland, follows on `main` right after the land, and the plan stays in
 
 ### Step 0. Measurements that need no port
 
-1. **The pixels of the offscreen renderer through sdl2-compat.** Run `test_sdl()` with
+1. **Done 2026-12-04, §3.8. The pixels of the offscreen renderer through sdl2-compat.** Run `test_sdl()` with
    `SDL_VIDEODRIVER=offscreen` against the sdl2-compat of Fedora (the preference of
    §3.6). A difference in a pixel test is a difference of SDL 3 that the port meets.
-2. **Fault 1 of §3.6.** Step 0.1 shows H1 in the tests that compare a partial paint
+2. **Not needed, §3.8. Fault 1 of §3.6.** Step 0.1 shows H1 in the tests that compare a partial paint
    with a full paint. Only if those tests pass does the owner run the IDE through
    sdl2-compat with the partial render off, for the second suspect.
 3. **Done 2026-12-02, §3.7. A popup window on this machine.** A probe of about 100 lines calls the SDL 3 of
