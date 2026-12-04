@@ -255,8 +255,9 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   library until it stops. The worktree `../julia-merged-unwind-regions` and its branch are
   removed. Not pushed: `merged-next` is 1 commit ahead of `origin/merged-next` (`d710312159`) and
   77 commits ahead of `origin/merged` (`89bce12ae2`); the other 76 are plan commits of the work on
-  the test project builds, which touch only plan files. Both pushes are fast-forwards and wait
-  for the owner.
+  the test project builds, which touch only plan files. Both pushes are fast-forwards. On the
+  word of the owner ("push both"), `merged-next` went to `origin merged-next`
+  (`d710312159..fe67982d06`) and to `origin merged` (`89bce12ae2..fe67982d06`) on 2026-12-04.
 
 ## 6. Not in this plan
 
