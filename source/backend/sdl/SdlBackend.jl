@@ -719,13 +719,22 @@ function _create_native_window(backend::SdlBackend, w::WindowDocument, unit_rati
     x, y = _get_native_window_place(w, unit_ratio)
     parent = (_is_popup_style(w.style) && _has_popup_windows()) ? _find_popup_parent(backend) : nothing
     flags = _window_flags(w.style, parent !== nothing) | (hidden ? SDL_WINDOW_HIDDEN : UInt64(0))
-    if parent !== nothing
-        parent_x, parent_y = _get_native_window_position(parent.win)
-        win = SDL_CreatePopupWindow(parent.win, x - parent_x, y - parent_y, width, height, flags)
-        return win, parent.win
-    end
     properties = SDL_CreateProperties()
-    SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, w.title)
+    if parent !== nothing
+        # A popup window has its place relative to its parent. SDL keeps a popup
+        # inside the display of its parent unless it is told otherwise, and the
+        # place of a popup comes from the display areas of the backend, which put a
+        # menu of a window near the edge of one display on the other display. On
+        # Wayland the backend knows no place on the screen, and the compositor
+        # keeps the popup on the display.
+        parent_x, parent_y = _get_native_window_position(parent.win)
+        x, y = Int32(x - parent_x), Int32(y - parent_y)
+        SDL_SetPointerProperty(properties, SDL_PROP_WINDOW_CREATE_PARENT_POINTER, parent.win)
+        SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_CONSTRAIN_POPUP_BOOLEAN,
+                               _is_wayland_video())
+    else
+        SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, w.title)
+    end
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_X_NUMBER, x)
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y)
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width)
@@ -733,7 +742,13 @@ function _create_native_window(backend::SdlBackend, w::WindowDocument, unit_rati
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, reinterpret(Int64, flags))
     win = SDL_CreateWindowWithProperties(properties)
     SDL_DestroyProperties(properties)
-    win, Ptr{SDL_Window}(C_NULL)
+    win, parent === nothing ? Ptr{SDL_Window}(C_NULL) : parent.win
+end
+
+# Whether SDL draws on Wayland, with no place of a window on the screen.
+function _is_wayland_video()
+    driver = SDL_GetCurrentVideoDriver()
+    driver != C_NULL && unsafe_string(driver) == "wayland"
 end
 
 # Open one native SDL window for a WindowDocument and return the resource record.
