@@ -227,6 +227,22 @@ decisions".
   Julia (types and effects), a run of the Julia code itself, and construction: one description
   that gives both directions, so that the law holds by how the code is built (technique G, and
   question 2 of §9).
+- **O4. The template engine is designed again as rules of step pairs.** The owner, 2026-12-04, on
+  question 2 of §9: "Yes, redesign". Each kind of wiring is a set of pairs of step patterns, an
+  input side and an output side. One `match` and one `build` make both directions:
+  `map_forward = build(output, match(input, reference))`, and the backward map the other way. So
+  the round trip of each rule rests on one fact of those two functions,
+  `match(p, build(p, rest)) == rest`, and a test can try each kind of step and each short path.
+  Two answers of the owner came with it:
+  - The introduced parts are a pair too, as the owner said: the backward map wraps an output
+    place that no input printed in the step of the projection (`make_introduced_reference`), and
+    the forward map takes the step off again. It is the last pair of a wiring: it takes each
+    output place that no other pair takes.
+  - The speed: the rules are read at run time, as the wirings of today are (the leaf map makes
+    `String(w.bound_field)` at each call). One concrete type of pattern keeps the loop compiled
+    one time for all projections. A rule in a type or generated code for each rule would compile
+    once for each projection, and compile is 59 % of the time of the tests. The plan measures
+    each map call of the examples before and after, with the bar "not slower than today".
 
 ### 7.2 Proposed decisions
 
@@ -269,7 +285,8 @@ decisions".
    code (O3).
 2. Can the engine and the pairs by hand be written again as rules that work in both directions,
    with one `match` and one `build` function? Then the law of each rule follows from one lemma on
-   those two functions.
+   those two functions. **Answered** 2026-12-04 for the engine: yes (O4). The pairs by hand are
+   not decided.
 3. Are some wirings not symmetric by nature? The candidates are the introduced steps and the
    removal of the type checkpoints.
 4. Does a proof count for the test check of the audit of [SEALING.md](../../SEALING.md)?
