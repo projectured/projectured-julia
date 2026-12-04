@@ -302,6 +302,66 @@ in a repository: keep a copy of the file of before until the plan lands.
   preference does not compile again because of it: the hash of the preferences in the name of
   a compiled file covers only the preferences that the package read while it compiled. The
   static guards, `tree.jl` included, accept the new folder.
+- **Step 4, the run of all the parts at `"none"` (2026-12-03, the branch at `f94aa1d4f3a2` on
+  `main` `7a04d3929`).** The four numbers, beside the run of `326abbbb515e`:
+
+  | | `326abbbb515e` | this run |
+  | --- | --- | --- |
+  | time on the clock | 123 min | 130 min |
+  | sum of the times of the parts | 352 min | 494 min |
+  | compile in the parts | 162 min | 344 min |
+  | peak of the job | 26 GB | 33.6 GB |
+
+  The run does not pass. Two parts went past the limits that the runner takes from the record
+  of `main`: `test_acp_connection` went over 1536 MiB two times (646 MB on `main`), and
+  `test_catalog_clicks(julia, rst, xml, json, yaml, syntax)` stopped at 1800 s with no output
+  (452 s on `main`). On the 752 parts of both runs, the parts took 43 % more time: the compile
+  moves from the images into the parts. One check of `test_editor_memory_cycle` failed: the
+  known growth of store 3 showed at `FileSystemDirectory].key.elements`, one level above the
+  path that `_MC_KNOWN_GROWTH` names.
+- **Step 4, the limits of the parts at `"none"`.** The memory limit of a part comes from the
+  record of `main` (`--memory-from auto`: 1.25 times the peak of the part, 1536 MiB at least).
+  The record of `326abbbb515e` comes from a run with the recorded calls, so its limits are too
+  small for a run at `"none"`. This happens one time: the run before the land of this plan
+  stores a record at `"none"`, and each later run that reads it runs in a worktree, so at
+  `"none"` too. The run before a land keeps `"none"` (P1 does not change). A proposal of an
+  option of `julia-worktree run` for the recorded calls in the run before a land was withdrawn.
+  The time limit of a part is in its entry of the suite, not in the record:
+  `test_catalog_clicks(julia, rst, xml, json, yaml, syntax)` has 1800 s.
+- **Step 4, `test_editor_memory_cycle` alone at `"none"` passes** (1 pass, 3 broken, 348 s, of
+  which 233 s compile, job peak 2.6 GB). It showed the three known growths and no growth at
+  `FileSystemDirectory].key.elements`. So the fail of the run of all the parts is a check that
+  fails at some times: the growth of store 3 moved one level up from the path that
+  `_MC_KNOWN_GROWTH` names.
+- **Step 4, the click group that stopped at 1800 s has no endless walk.** In a process alone at
+  `"none"` (4 cores), each of its 120 examples ends with no fail: 411 s of clicks in all,
+  `syntax/leaf` 71 s the longest, 6,509 operations. The worker of the run of all the parts had
+  logged 4,887 operations when it stopped, so it was about three quarters through, about five
+  times slower than alone. That worker ran `test_catalog` first (1,245 s, a live heap of 2.6 GB
+  at its end, 1.0 GB on `main`), beside nine other workers on 10 cores.
+  - Not `test_catalog` before it: in one worker with the limits of the run of all the parts (4
+    cores), `test_catalog` took 1,089 s and then the group 523 s, of which 293 s compile.
+  - Not a full machine: the group ran from about 17:22 to 17:52, and in that half hour the job
+    used 1 h 41 min of processor time, 3.4 of its 10 cores on average.
+  - The cause is a worker that compiled much code before. One worker that ran the 34 parts of
+    worker 12 in their order (4 cores, no other worker, 8 GB) stopped the group at 1800 s
+    again, after 4,214 of its 6,509 operations; the 33 parts before took about the same times
+    as in the run of all the parts. Its stacks show the main thread in a thrown `MethodError`:
+    `find_whole_part` calls `try_evaluate_reference`, `evaluate_reference_step` of an
+    `ARangeReferenceStep` indexes a document that has no `getindex`, and the catch answers
+    `missing`. For a document that is not an array or a string, `has_reference_step_child`
+    answers `true` and "the evaluation decides" by this throw. Julia records the backtrace of
+    each throw, and for each frame libunwind searches its list of the code that the JIT
+    compiled (`_ULx86_64_Ifind_dynamic_proc_info`). That list grows with each function that
+    the process compiles, and at `"none"` a worker compiles far more. So each throw costs more
+    in a worker that has run many parts. The same cost exists on `main`, smaller.
+  - The measure (4 cores, the worktree): after the process compiled 30,000 more small
+    functions, one throw through 200 different functions took 146 ms in place of 12 ms, and a
+    warm click walk of `json/object` 2.35 s in place of 0.56 s. The walk catches 16 throws,
+    each a `getindex` on `TextString` or `TextBlock`, which have no element by number; 16 times
+    about 120 ms is the time that the walk gained. In a profile of the walk, each sample in a
+    throw is in the search of libunwind, and each comes from `evaluate_reference_step`. The fix
+    of the throw and of the cost of a throw is not in this plan.
 
 ## 8. Not in this plan
 
