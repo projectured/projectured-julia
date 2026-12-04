@@ -196,7 +196,7 @@ function test_assistant_work()
             editor = (document = screen,)
             (shown, steps) = AssistantModule._get_shown_assistant_work(editor, a)
             @test shown === work
-            tab = try_evaluate_reference(screen, Reference(steps...), nothing)
+            tab = evaluate_reference(screen, Reference(steps...), nothing)
             @test tab isa PaneTab && tab.content.content === work
             other = Assistant()
             @test AssistantModule._get_shown_assistant_work(editor, other) === nothing
@@ -249,7 +249,7 @@ function test_assistant_work()
             @test answer isa ReferencedDocument
             @test get_document(answer) === shown
             path = get_reference(answer)
-            @test try_evaluate_reference(editor.document, path, nothing) === shown
+            @test evaluate_reference(editor.document, path, nothing) === shown
             @test count_tabs() == 2
         end
 

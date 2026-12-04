@@ -126,7 +126,7 @@ sized(; kw...) = WidgetTable(; column_policy = Fixed(60), row_policy = Fixed(16)
     @test press(row_io, name(2, 3)) == text_path(cell_path(2, 3))
     @test press(column_io, name(2, 3)) == text_path(cell_path(3, 2))
     @test place(column_io, cell_path(3, 2)) == place(row_io, cell_path(2, 3))
-    @test try_evaluate_reference(by_columns, cell_path(3, 2)).content == name(2, 3)
+    @test evaluate_reference(by_columns, cell_path(3, 2), nothing).content == name(2, 3)
     # The band of a selected cell is where the cell is.
     getfield(by_rows, :selection)[] = cell_path(2, 3)
     getfield(by_columns, :selection)[] = cell_path(3, 2)

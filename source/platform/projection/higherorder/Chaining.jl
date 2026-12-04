@@ -200,7 +200,7 @@ function _read_routed_chain(seq::ChainingProjection, recursion, change::Intent,
                             iomap::ChainingIoMap)
     n = length(seq.projections)
     is_gesture = change.operation === nothing
-    place = try_evaluate_reference(iomap.input, change.route, nothing)
+    place = evaluate_reference(iomap.input, change.route, nothing)
     place === nothing && !(is_gesture && has_introduced_step(change.route)) &&
         return Intent(change.gesture, nothing)
     routes = Reference[change.route]
@@ -218,7 +218,7 @@ function _read_routed_chain(seq::ChainingProjection, recursion, change::Intent,
             push!(routes, forward)
             continue
         end
-        node = try_evaluate_reference(next_iomap.input, forward, _NO_NODE)
+        node = evaluate_reference(next_iomap.input, forward, _NO_NODE)
         node === _NO_NODE && break
         is_gesture || node === place || _shows_place(node, place) || break
         push!(routes, forward)

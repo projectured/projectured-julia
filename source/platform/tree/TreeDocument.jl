@@ -146,7 +146,7 @@ function _collect_path_node_documents(root, steps)
             all(steps[at + j - 1] == collection_steps[j] for j in eachindex(collection_steps)) || continue
             index = steps[index_at]
             (index isa RangeReferenceStep && is_element_reference_step(index)) || continue
-            child = try_evaluate_reference(document, extend_reference(EmptyReference(), steps[at:index_at]...),
+            child = evaluate_reference(document, extend_reference(EmptyReference(), steps[at:index_at]...),
                                            _NO_PATH_NODE)
             child === _NO_PATH_NODE || (found = (child, index_at + 1); break)
         end

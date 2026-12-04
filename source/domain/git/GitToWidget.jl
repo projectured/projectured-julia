@@ -430,7 +430,7 @@ _retarget_change_open(operation::CompoundOperation, commit::GitCommit) =
 function _retarget_change_open(operation::OpenPageOperation, commit::GitCommit)
     (operation.document === nothing && operation.target === nothing) || return operation
     _find_git_path_below(operation.reference, (_COMMIT_TREE_STEP,)) === nothing && return operation
-    node = try_evaluate_reference(commit, strip_reference_types(operation.reference), nothing)
+    node = evaluate_reference(commit, strip_reference_types(operation.reference), nothing)
     node isa GitFileChange || return operation
     index = findfirst(change -> change === node, collect(commit.changes))
     index === nothing && return operation

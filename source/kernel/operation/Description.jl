@@ -89,6 +89,11 @@ _write_reference(reference::Reference) =
     _truncate(sprint(show, strip_reference_types(reference);
                      context = :compact => true), 60)
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 # `title › rest` for the deepest document on `reference` that has a title, where
 # `rest` starts at the document that titled document edits; `nothing` when no
 # document on it has a title, or when the reference leaves the tree.
@@ -96,12 +101,8 @@ function _find_titled_reference(root, reference::Reference)
     steps = get_reference_steps(strip_reference_types(reference))
     nodes = Any[root]
     for step in steps
-        node = try
-            evaluate_reference_step(step, nodes[end])
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            break
-        end
+        node = evaluate_reference_step(step, nodes[end], _NOT_REACHED)
+        node === _NOT_REACHED && break
         push!(nodes, node)
     end
     depth = findlast(node -> _get_title_text(node) !== nothing, nodes)

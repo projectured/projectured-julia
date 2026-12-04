@@ -225,11 +225,7 @@ function _locate_collection_index(content, path::Reference)
     for i in (last_elem - 1):-1:1
         prefix = ConcreteReference(steps[i], prefix)
     end
-    coll = try
-        evaluate_reference(content, prefix)
-    catch
-        return nothing
-    end
+    coll = evaluate_reference(content, prefix, nothing)
     coll isa CellVector || return nothing
     (coll, (steps[last_elem]::RangeReferenceStep).start + 1)
 end

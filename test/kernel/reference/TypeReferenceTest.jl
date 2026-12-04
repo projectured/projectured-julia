@@ -67,7 +67,7 @@ function test_type_reference()
         @test_throws MethodError evaluate_reference(leaf, unfolded)
         # A path that still holds the token was never folded: a fault of the program,
         # which no walker turns into its default.
-        @test_throws MethodError try_evaluate_reference(leaf, unfolded, :none)
+        @test_throws MethodError evaluate_reference(leaf, unfolded, :none)
         @test_throws MethodError get_valid_reference_prefix(leaf, unfolded)
         @test_throws MethodError annotate_reference_types(leaf, unfolded)
     end

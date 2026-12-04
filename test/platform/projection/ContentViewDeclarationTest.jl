@@ -69,7 +69,7 @@ end
     @test desk_view.note === note_view
     # The step of the field reaches the view, and a caret into the document is on it.
     path = strip_reference_types(@reference(desk_view, note.value{1}))
-    @test try_evaluate_reference(desk_view, Reference(FieldReferenceStep("note")), nothing) === note_view
+    @test evaluate_reference(desk_view, Reference(FieldReferenceStep("note")), nothing) === note_view
     replace_selection!(desk_view, path)
     @test strip_reference_types(get_stored_selection(note_view)) ==
           strip_reference_types(@reference(note_view, value{1}))

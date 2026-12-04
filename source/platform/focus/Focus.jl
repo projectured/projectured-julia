@@ -23,7 +23,7 @@ function _child_document_refs(node)
     shown = _find_shown_content_steps(node)
     hidden = shown === nothing ? _get_viewed_field(node) : get_content_field(node)
     if shown !== nothing && !isempty(shown)
-        view = try_evaluate_reference(node, Reference(shown...), nothing)
+        view = evaluate_reference(node, Reference(shown...), nothing)
         view isa Document && push!(refs, (Tuple(shown), view))
     end
     for fname in fieldnames(T)

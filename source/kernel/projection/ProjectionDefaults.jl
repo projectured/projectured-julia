@@ -376,12 +376,8 @@ function read_routed_child(recursion, change::Intent, iomap)
         end
         route isa ConcreteReference || break
         step = get_reference_head(route)
-        node = try
-            evaluate_reference_step(step, node)
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            break
-        end
+        node = evaluate_reference_step(step, node, _NOT_REACHED)
+        node === _NOT_REACHED && break
         push!(taken, step)
         push!(nodes, node)
         route = get_reference_tail(route)
@@ -429,12 +425,8 @@ function read_gesture_outward(answer, gesture, document; steps, with_part::Bool 
     taken = ReferenceStep[]
     node = document
     for step in steps
-        node = try
-            evaluate_reference_step(step, node)
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            break
-        end
+        node = evaluate_reference_step(step, node, _NOT_REACHED)
+        node === _NOT_REACHED && break
         push!(taken, step)
         push!(nodes, node)
     end
@@ -533,12 +525,8 @@ function _find_step_nodes(document, steps)
     nodes = Any[document]
     node = document
     for step in steps
-        node = try
-            evaluate_reference_step(step, node)
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            break
-        end
+        node = evaluate_reference_step(step, node, _NOT_REACHED)
+        node === _NOT_REACHED && break
         push!(nodes, node)
     end
     nodes

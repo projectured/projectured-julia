@@ -387,7 +387,7 @@ function _pc_is_in_menu(session, path)
     any(step -> step isa ProjectionReferenceStep && _pc_goes_through_menu(step.output_path), steps) &&
         return true
     for k in length(steps):-1:1
-        node = try_evaluate_reference(session.editor.document,
+        node = evaluate_reference(session.editor.document,
                                       foldr(ConcreteReference, steps[1:k]; init = EmptyReference()), nothing)
         node isa Union{WidgetMenu, WidgetMenuItem} && return true
     end

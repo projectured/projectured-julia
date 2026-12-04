@@ -356,7 +356,7 @@ function _make_range_inverse(document, op)
     # does nothing, and there is nothing to take back.
     split === nothing && return DoNothingOperation()
     target_path, field_name, _ = split
-    target = try_evaluate_reference(document, target_path)
+    target = evaluate_reference(document, target_path, nothing)
     target === nothing && return nothing
     # The way back names the document that the edit writes: the content of a view,
     # when the path names the view (`_get_field_holder`).
@@ -493,7 +493,7 @@ function make_number_range_operation(input, reference::Reference, replacement::A
     split = _split_replace_reference(reference)
     split === nothing && return operation
     target_path, field_name, range_step = split
-    number = try_evaluate_reference(input, target_path, missing)
+    number = evaluate_reference(input, target_path, missing)
     number isa Document || return operation
     old = getproperty(number, Symbol(field_name))
     text = splice_string(old === nothing ? "" : string(old), range_step.start, range_step.stop,

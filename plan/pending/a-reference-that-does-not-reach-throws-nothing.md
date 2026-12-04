@@ -146,7 +146,7 @@ before its commit.
   no throw: a toy document whose `getindex` counts its calls is not called;
   `test_kernel()`, `test_platform(only = "reference")`, `test_chart()` and
   `test_sequencechart()` pass.
-- [ ] 3. **The callers (P4).** Write `nothing` into each call of `try_evaluate_reference` with
+- [x] 3. **Done 2026-12-04.** **The callers (P4).** Write `nothing` into each call of `try_evaluate_reference` with
   two arguments, then rename it to `evaluate_reference` with `workspace/bin/julia-rename.jl`
   (`--report` first), and remove the forward. Each caller that catches a miss of
   `evaluate_reference` or `evaluate_reference_step` gets the form with a default and loses its
@@ -203,6 +203,25 @@ before its commit.
   reference parts of the kernel: 6 parts, 1,874 pass. `test_kernel`, `test_platform`,
   `test_chart` and `test_sequencechart`: 406 parts, 246,343 pass, 0 fail, 50 broken, as on
   `main`, and the 2 errors of the two sequence chart checks above, which pass after the change.
+
+- **Step 3, the callers (2026-12-04).** 41 calls of `try_evaluate_reference(x, y)` got `nothing`
+  as a third argument (22 files, found with the parser of Julia, not a regex); 140 calls had a
+  default already. The parser-based rename then wrote `evaluate_reference` at 183 places in 81
+  files (definition 113, call 68, import 2, other 0), and the forward, its docstring and its
+  export are gone. No import list named both names. 23 sites that caught a miss of
+  `evaluate_reference` or `evaluate_reference_step` now take the form with a default and have no
+  `try`: a private `_NOT_REACHED` in each of 11 modules (Formula, Operation, Projection, Arrangement,
+  Focus, Graphics, Pane, Screen, Text, Tooltip, Widget; the reference search reuses its `_UnreadPath`); Dragging and Layout pass `nothing` as default. No site was left with its `catch`: what
+  the `catch` guarded besides the walk (`unwrap_cell`, `_box_value`, `_get_cell_value`) does not
+  throw in normal use. A search of `source/` for a `try` whose block calls either function finds
+  no other. `get_referenced_value` keeps its `ArgumentError` "No node at ..." and loses the
+  `showerror` text of the old exception.
+- **Step 3, the tests.** `test_kernel` and `test_platform`: 388 parts, 245,003 pass, 0 fail,
+  0 error, 50 broken, in 18 min 29 s (4 workers, 7 GB each).
+  The suites of the packages that the step renamed in (chart, sequence chart, JSON, data frames,
+  FSM, formula, git, process, XML, YAML): 104 parts, 4,732 pass, 0 fail, 0 error, 4 broken. The
+  static guards of `test/suite/` all pass. The umbrella tests of `test/projectured/` (two files
+  renamed in) are not run in this step.
 
 ## 8. Not in this plan
 

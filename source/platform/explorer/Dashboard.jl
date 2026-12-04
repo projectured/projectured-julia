@@ -291,7 +291,7 @@ function _collect_card_edits(root, operation)
     steps = get_reference_steps(strip_reference_types(operation.reference))
     (length(steps) >= 2 && steps[end - 1] == FieldReferenceStep("cards") && steps[end] isa RangeReferenceStep) ||
         return Any[]
-    dashboard = try_evaluate_reference(operation.document === nothing ? root : operation.document,
+    dashboard = evaluate_reference(operation.document === nothing ? root : operation.document,
                                        extend_reference(EmptyReference(), steps[1:(end - 2)]...), nothing)
     dashboard isa Dashboard ? Any[(dashboard, steps[end], operation.value)] : Any[]
 end

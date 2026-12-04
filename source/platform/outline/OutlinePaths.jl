@@ -130,9 +130,9 @@ other place answers `nothing`. A view of an outline passes it to
 """
 function make_outline_row_text_reference(projection, iomap, record, reference)
     _is_outline_caret(collect(get_reference_steps(strip_reference_types(reference)))) ||
-        try_evaluate_reference(iomap.output, strip_reference_types(reference)) isa AbstractString ||
+        evaluate_reference(iomap.output, strip_reference_types(reference), nothing) isa AbstractString ||
         return nothing
-    document = try_evaluate_reference(iomap.input, record)
+    document = evaluate_reference(iomap.input, record, nothing)
     make_introduced_reference(projection, document === nothing ? iomap.input : document,
                               annotate_reference_types(iomap.output, strip_reference_types(reference)))
 end

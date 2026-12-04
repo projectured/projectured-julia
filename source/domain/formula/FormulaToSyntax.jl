@@ -326,16 +326,17 @@ function _find_definition_reference(env::FormulaEnvironment, path)
     nothing
 end
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 # The deepest identifier that `path` goes through from `node`.
 function _find_last_identifier(node, path)
     found = nothing
     while path isa ConcreteReference
-        node = try
-            evaluate_reference_step(path.head, node)
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            break
-        end
+        node = evaluate_reference_step(path.head, node, _NOT_REACHED)
+        node === _NOT_REACHED && break
         node isa JuliaIdentifier && (found = node)
         path = path.tail
     end

@@ -58,7 +58,7 @@ function make_element_cancel_operation(input, operation)
     (place isa RangeReferenceStep && place.stop == place.start + 1 &&
      field isa FieldReferenceStep && field.name == "elements") || return operation
     holder_path = _make_outline_reference(steps[1:(end - 2)])
-    holder = try_evaluate_reference(input, holder_path, missing)
+    holder = evaluate_reference(input, holder_path, missing)
     (holder !== missing && hasproperty(holder, :elements) && place.stop <= length(holder.elements)) ||
         return operation
     empty = get_nothing_document(typeof(holder.elements[place.stop]))

@@ -24,7 +24,7 @@ function find_rooted_operation(editor::Editor, reference::Reference, make_operat
     for depth in (length(steps) - 1):-1:1
         place = annotate_reference_types(root,
                     extend_reference(EmptyReference(), steps[1:depth]...))
-        node = try_evaluate_reference(root, place, nothing)
+        node = evaluate_reference(root, place, nothing)
         node === nothing && continue
         relative = annotate_reference_types(node,
                        extend_reference(EmptyReference(), steps[(depth + 1):end]...))

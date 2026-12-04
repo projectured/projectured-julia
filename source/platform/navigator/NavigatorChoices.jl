@@ -35,7 +35,7 @@ function find_navigator_choices(document, step::FieldReferenceStep; query::Abstr
         length(choices) == limit && break
         is_view_state_field(name) && continue
         choice = FieldReferenceStep(String(name))
-        node = try_evaluate_reference(document, Reference(choice), _NOT_REACHED)
+        node = evaluate_reference(document, Reference(choice), _NOT_REACHED)
         node isa Document || continue
         label = _get_address_label(node, (choice,))
         _is_query_match(label, words) && push!(choices, label => choice)
@@ -50,7 +50,7 @@ function find_navigator_choices(document, step::RangeReferenceStep; query::Abstr
     number = tryparse(Int, strip(query))
     if number !== nothing
         choice = RangeReferenceStep(number - 1, number)
-        node = number >= 1 ? try_evaluate_reference(document, Reference(choice), _NOT_REACHED) : _NOT_REACHED
+        node = number >= 1 ? evaluate_reference(document, Reference(choice), _NOT_REACHED) : _NOT_REACHED
         node === _NOT_REACHED || push!(choices, _get_address_label(node, (choice,)) => choice)
         return choices
     end
@@ -60,7 +60,7 @@ function find_navigator_choices(document, step::RangeReferenceStep; query::Abstr
         length(choices) == limit && break
         isempty(words) || index - first_index < _CHOICE_SCAN_LIMIT || break
         choice = RangeReferenceStep(index - 1, index)
-        node = try_evaluate_reference(document, Reference(choice), _NOT_REACHED)
+        node = evaluate_reference(document, Reference(choice), _NOT_REACHED)
         node === _NOT_REACHED && break
         label = _get_address_label(node, (choice,))
         _is_query_match(label, words) && push!(choices, label => choice)
@@ -130,7 +130,7 @@ function find_navigator_sibling(navigator::Navigator, step::Integer)
     number = steps[index].stop + step
     number >= 1 || return nothing
     choice = RangeReferenceStep(number - 1, number)
-    node = try_evaluate_reference(navigator.content, extend_reference(EmptyReference(), steps[1:(index - 1)]..., choice),
+    node = evaluate_reference(navigator.content, extend_reference(EmptyReference(), steps[1:(index - 1)]..., choice),
                                   _NOT_REACHED)
     node === _NOT_REACHED ? nothing : (index, choice)
 end

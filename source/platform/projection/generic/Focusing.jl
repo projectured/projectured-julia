@@ -95,7 +95,7 @@ function _longest_prefix_of_type(document, sel::Reference, part_type)
         path = extend_reference(path, step)
         # `missing` (not `nothing`): a path that resolves to an empty field *is* a
         # resolution, and must not end the walk.
-        node = try_evaluate_reference(document, path, missing)
+        node = evaluate_reference(document, path, missing)
         node === missing && break
         node isa part_type && (best = path)
     end

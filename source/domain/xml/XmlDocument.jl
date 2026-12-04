@@ -74,7 +74,7 @@ XmlElement(tag::AbstractString, attrs::Vector{<:XmlAttribute}, children::Vector{
 # attribute name: it moves the caret to the value. Outside a name its rule returns
 # `nothing`, so there `=` stays a character.
 
-_xml_selected(doc) = try_evaluate_reference(doc, getfield(doc, :selection)[])
+_xml_selected(doc) = evaluate_reference(doc, getfield(doc, :selection)[], nothing)
 
 # A placeholder is replaceable — the empty `XmlNothing` as well as a typed-name
 # `XmlInsertion` buffer — so `<`/`"`/`@` build the node directly (as JSON's `[`/`{`/`"`

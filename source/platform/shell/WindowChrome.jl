@@ -360,7 +360,7 @@ function _find_shell_reference(root)
         steps = collect(get_reference_steps(strip_reference_types(selection)))
         for n in 0:length(steps)
             prefix = foldr(ConcreteReference, steps[1:n]; init = EmptyReference())
-            try_evaluate_reference(root, prefix, nothing) isa WidgetShell && return prefix
+            evaluate_reference(root, prefix, nothing) isa WidgetShell && return prefix
         end
     end
     found = search_references(root, node -> node isa WidgetShell;

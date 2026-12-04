@@ -214,7 +214,7 @@ function _find_shell_content_source(state::ContextMenuWindowState, source::Refer
     node = state
     shell_count = 0
     for (count, step) in enumerate(steps)
-        node = try_evaluate_reference(node, extend_reference(EmptyReference(), step), nothing)
+        node = evaluate_reference(node, extend_reference(EmptyReference(), step), nothing)
         node === nothing && break
         node isa WidgetShell && (shell_count = count)
     end
@@ -281,7 +281,7 @@ function _find_menu_command_keys(state::ContextMenuWindowState, command::Command
     nodes = Any[state]
     node = state
     for step in steps
-        node = try_evaluate_reference(node, extend_reference(EmptyReference(), step), nothing)
+        node = evaluate_reference(node, extend_reference(EmptyReference(), step), nothing)
         node === nothing && break
         push!(nodes, node)
     end

@@ -198,13 +198,15 @@ end
 map_reference_forward(::ReferenceToHumanReadableText, ::SimpleIoMap, _) = nothing
 map_reference_backward(::ReferenceToHumanReadableText, ::SimpleIoMap, _) = nothing
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 function _parent_type_name(document, prefix::Reference)
     document === nothing && return "?"
-    try
-        _short_type(typeof(evaluate_reference(document, prefix)))
-    catch
-        "?"
-    end
+    node = evaluate_reference(document, prefix, _NOT_REACHED)
+    node === _NOT_REACHED ? "?" : _short_type(typeof(node))
 end
 
 function _emit_type_tail!(line::Vector{TextDocument}, t, font,

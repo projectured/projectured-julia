@@ -68,7 +68,7 @@ does not resolve in `document` is not one either.
 """
 function is_whole_selection(document, reference)
     reference isa Reference || return false
-    target = try_evaluate_reference(document, reference, missing)
+    target = evaluate_reference(document, reference, missing)
     target !== missing && _is_whole_part(document, reference, target)
 end
 
@@ -82,7 +82,7 @@ function _is_whole_part(document, path::Reference, target)
     step = last(steps)
     step isa FieldReferenceStep && return true
     (step isa RangeReferenceStep && step.stop == step.start + 1) || return false
-    holder = try_evaluate_reference(document, _prepend_steps(Tuple(steps[1:(end - 1)]), EmptyReference()),
+    holder = evaluate_reference(document, _prepend_steps(Tuple(steps[1:(end - 1)]), EmptyReference()),
                                     missing)
     holder isa AbstractVector || holder isa Tuple || holder isa CollectionDocument
 end
@@ -118,7 +118,7 @@ function find_whole_part(document, path)
     path isa ConcreteReference || return path
     step = _get_last_step(path)
     step isa ProjectionReferenceStep && return _cut_introduced_part(path, step)
-    target = try_evaluate_reference(document, path, missing)
+    target = evaluate_reference(document, path, missing)
     if target === missing
         _is_value_range(document, path, step) || return path
     else
@@ -132,7 +132,7 @@ end
 # and that is no collection.
 function _is_value_range(document, path::ConcreteReference, step)
     step isa RangeReferenceStep || return false
-    holder = try_evaluate_reference(document, _drop_last_step(path), missing)
+    holder = evaluate_reference(document, _drop_last_step(path), missing)
     holder !== missing && !(holder isa AbstractVector || holder isa Tuple || holder isa CollectionDocument)
 end
 
@@ -237,6 +237,6 @@ end
 # is not a document.
 function _is_value_field(document, steps)
     (document !== nothing && last(steps) isa FieldReferenceStep) || return false
-    target = try_evaluate_reference(document, _prepend_steps(Tuple(steps), EmptyReference()), missing)
+    target = evaluate_reference(document, _prepend_steps(Tuple(steps), EmptyReference()), missing)
     target !== missing && !(target isa Document)
 end

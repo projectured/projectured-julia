@@ -36,7 +36,7 @@ is_pred_constructible(::Type{CollectionItems}) = true
 # has no place in the link.
 function collect_roster_items(source::CollectionItems, link, part)
     reference = source.collection
-    collection = reference isa Reference ? try_evaluate_reference(link, reference, nothing) : reference
+    collection = reference isa Reference ? evaluate_reference(link, reference, nothing) : reference
     collection === nothing && return RosterItem[]
     reference isa Reference || return RosterItem[RosterItem(item) for item in collection]
     RosterItem[RosterItem(item, nothing, extend_reference(reference, ElementReferenceStep(j)))

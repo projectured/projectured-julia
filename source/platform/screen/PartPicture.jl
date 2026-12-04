@@ -127,7 +127,7 @@ function _find_picture_target(editor, source)
     iomap = editor.iomap
     (iomap === nothing || !(source isa Reference)) && return (nothing, nothing)
     input = get_iomap_input(iomap)
-    try_evaluate_reference(input, source, _NO_PART) === _NO_PART && return (nothing, nothing)
+    evaluate_reference(input, source, _NO_PART) === _NO_PART && return (nothing, nothing)
     steps = get_reference_steps(strip_reference_types(source))
     window = nothing
     for count in length(steps):-1:1
@@ -140,17 +140,19 @@ function _find_picture_target(editor, source)
     (nothing, window)
 end
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 # Walk `image` from the printed output `node`: the canvas that it reaches, or
 # `nothing` when it reaches a text or no canvas, and the last window on its way.
 function _walk_picture_image(node, image)
     window = nothing
     while image isa ConcreteReference
-        node = try
-            _get_cell_value(evaluate_reference_step(get_reference_head(image), node))
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            return (nothing, window)
-        end
+        node = evaluate_reference_step(get_reference_head(image), node, _NOT_REACHED)
+        node === _NOT_REACHED && return (nothing, window)
+        node = _get_cell_value(node)
         node isa WindowDocument && (window = node)
         node isa GraphicsText && return (nothing, window)
         image = get_reference_tail(image)

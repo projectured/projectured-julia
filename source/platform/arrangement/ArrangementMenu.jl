@@ -21,7 +21,7 @@ function find_arranged_item(document, path)
         step = steps[k + 1]
         _is_item_step(step) || continue
         at = extend_reference(EmptyReference(), steps[1:k]...)
-        collection = try_evaluate_reference(document, at, nothing)
+        collection = evaluate_reference(document, at, nothing)
         _is_arrangeable_collection(collection) || continue
         index = step.start + 1
         (1 <= index <= length(collection)) || continue
@@ -78,7 +78,7 @@ function make_first_arrangement_edits(document, item, wrap::Function)
         push!(edits, (label, wrap(first_entry(ArrangementSort(Any[key])))))
     end
     entry = ArrangementEntry(item.at, Any[ArrangementFilter(Any[_make_quick_text_condition()])])
-    caret = _make_quick_text_caret(entry, try_evaluate_reference(document, item.at, nothing), item.at, 1, 1)
+    caret = _make_quick_text_caret(entry, evaluate_reference(document, item.at, nothing), item.at, 1, 1)
     push!(edits, (_QUICK_TEXT_LABEL, wrap(ArrangementDocument(document, [entry]), caret)))
     edits
 end
@@ -106,7 +106,7 @@ function _make_quick_text_edit(arrangement::ArrangementDocument, entry, at)
             edit, i, k = _make_splice(entry.projections[filter], "conditions", n, n, Any[condition]), filter, n + 1
         end
     end
-    collection = try_evaluate_reference(arrangement.document, at, nothing)
+    collection = evaluate_reference(arrangement.document, at, nothing)
     CompoundOperation(Any[edit, ReplaceSelectionOperation(_make_quick_text_caret(entry, collection, at, i, k))])
 end
 

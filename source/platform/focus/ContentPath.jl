@@ -124,7 +124,7 @@ function find_content_path(root, path)
         isempty(steps) && break
         step = popfirst!(steps)
         push!(walked, step)
-        node = try_evaluate_reference(node, Reference(step), nothing)
+        node = evaluate_reference(node, Reference(step), nothing)
         node === nothing && (append!(walked, steps); break)
     end
     isempty(walked) ? EmptyReference() : Reference(walked...)
@@ -167,7 +167,7 @@ function find_view_path(root, path)
             end
         end
         push!(walked, step)
-        node = try_evaluate_reference(node, Reference(step), nothing)
+        node = evaluate_reference(node, Reference(step), nothing)
         node === nothing && (append!(walked, steps); break)
     end
     isempty(walked) ? EmptyReference() : Reference(walked...)

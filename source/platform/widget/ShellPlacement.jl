@@ -45,7 +45,7 @@ function _find_window_shell(screen, reference)
     screen isa ScreenDocument && reference isa Reference || return nothing
     steps = get_reference_steps(strip_reference_types(reference))
     (length(steps) >= 2 && steps[1] == FieldReferenceStep("windows")) || return nothing
-    window = try_evaluate_reference(screen, extend_reference(EmptyReference(), steps[1], steps[2]), nothing)
+    window = evaluate_reference(screen, extend_reference(EmptyReference(), steps[1], steps[2]), nothing)
     window isa WindowDocument || return nothing
     found = search_references(window.content, document -> document isa WidgetShell;
                               walk = DocumentWalk(; descend = _is_shell_search_step),

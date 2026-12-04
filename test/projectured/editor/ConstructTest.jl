@@ -40,7 +40,7 @@ using ProjecturedPlatform.DomainModule: get_nothing_document, get_domain_inserti
 using ProjecturedKernel.DocumentModule: Document, is_element_collection, is_walk_opaque, is_view_state_field
 using ProjecturedKernel.CellModule: unwrap_cell
 using ProjecturedKernel.ReferenceModule: extend_reference, FieldReferenceStep, ElementReferenceStep,
-                                         try_evaluate_reference, PositionReferenceStep,
+                                         evaluate_reference, PositionReferenceStep,
                                          annotate_reference_types
 using ProjecturedPlatform.CollectionModule: CellVector
 using ProjecturedJSON.JsonModule: JsonNull, JsonBool, JsonNumber, JsonString, JsonArray,
@@ -304,7 +304,7 @@ end
 # The create keystroke is skipped when the slot is already the target's kind (a child a
 # grow gesture built directly, an entry an object created with `{`).
 function construct_node!(ed, projection, target, path)
-    current = try_evaluate_reference(ed.document, path)
+    current = evaluate_reference(ed.document, path, nothing)
     current !== nothing && isempty(compare_content(current, target)) && return
     _select!(ed, projection, path)
     slots   = _node_slots(target, path)
@@ -347,7 +347,7 @@ function _fill_slot!(ed, projection, container, container_path, slot)
         construct_node!(ed, projection, slot[3], slot[2])
     elseif slot[1] === :element
         _, epath, elem, i, field = slot
-        if try_evaluate_reference(ed.document, epath) === nothing   # slot not yet present: grow
+        if evaluate_reference(ed.document, epath, nothing) === nothing   # slot not yet present: grow
             ev = _grow_event(projection, container, field, elem)
             if ev !== nothing
                 # Feed the grow with the WHOLE container selected so the key reaches the

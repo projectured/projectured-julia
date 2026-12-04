@@ -263,7 +263,7 @@ make_inverse_operation(document, ::ApplyOsClipboardPasteOperation) = DoNothingOp
 
 function evaluate_operation(editor, op::ApplyOsClipboardPasteOperation)
     text = op.text isa AbstractString ? String(op.text) : nothing
-    input = try_evaluate_reference(editor.document, op.place, nothing)
+    input = evaluate_reference(editor.document, op.place, nothing)
     if !(input isa ClipboardSlice)
         @warn("The paste came after its place was gone, so it pastes nothing.", place = op.place)
         return nothing
@@ -373,7 +373,7 @@ function evaluate_operation(editor, op::CopyReferenceOperation)
     # The code names the content that the view of the caret shows.
     steps = collect(Any, get_reference_steps(strip_reference_types(find_content_path(root, selection))))
     while !isempty(steps) &&
-          !(try_evaluate_reference(root, _make_steps_path(steps), missing) isa Document)
+          !(evaluate_reference(root, _make_steps_path(steps), missing) isa Document)
         pop!(steps)
     end
     isempty(steps) && return nothing
@@ -420,7 +420,7 @@ end
 # stored copy and no converter of the text of the system clipboard. An empty
 # place, such as the hole that a cut leaves, takes the stored document instead.
 function _is_whole_value_paste(p, input)
-    selected = try_evaluate_reference(input, _find_content_selection(input), missing)
+    selected = evaluate_reference(input, _find_content_selection(input), missing)
     selected isa Document || return false
     # The general type of the document, which the domain names as its placeholder.
     is_domain_placeholder(Base.typename(typeof(selected)).wrapper) && return false
@@ -436,7 +436,7 @@ end
 function _make_pasted_value(input, slice)
     text = _slice_text(slice)
     text === nothing && return slice
-    selected = try_evaluate_reference(input, _find_content_selection(input), missing)
+    selected = evaluate_reference(input, _find_content_selection(input), missing)
     selected isa Document || return slice
     insertion = get_domain_insertion(typeof(selected))
     insertion === nothing ? slice : insertion(text)
@@ -663,14 +663,14 @@ function _document_target_paste(input, slice; copy::Bool = false)
     selection = _find_content_selection(input)
     selection isa ConcreteReference || return nothing
     at_text = _find_text_target(input; writes = true) !== nothing
-    (at_text || try_evaluate_reference(input, selection, missing) isa Document) || return nothing
+    (at_text || evaluate_reference(input, selection, missing) isa Document) || return nothing
     value = copy ? _make_clipboard_copy(slice) : slice
     value === nothing && return nothing
     copy && clear_selection!(value)
     steps = get_reference_steps(strip_reference_types(selection))
     for count in (at_text ? (length(steps):-1:1) : (length(steps):length(steps)))
         path = _make_steps_path(steps[1:count])
-        document = try_evaluate_reference(input, path, missing)
+        document = evaluate_reference(input, path, missing)
         document isa Document || continue
         operation = make_pasted_document_operation(document, path, value)
         operation === nothing || return (; place = path, operation)
@@ -694,7 +694,7 @@ function _insertion_target_paste(input; make = make_pasted_document)
     steps = get_reference_steps(strip_reference_types(selection))
     for count in length(steps):-1:1
         path = _make_steps_path(steps[1:count])
-        document = try_evaluate_reference(input, path, missing)
+        document = evaluate_reference(input, path, missing)
         document isa Document || continue
         document isa DocumentInsertion || return nothing
         target = _find_paste_target(input, slice; selection = annotate_reference_types(input, path))

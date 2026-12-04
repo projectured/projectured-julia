@@ -90,12 +90,9 @@ end
 # holds a document.
 function _find_path_child(document, path)
     path isa ConcreteReference || return nothing
-    child = try
-        unwrap_cell(evaluate_reference_step(get_reference_head(path), document))
-    catch exception
-        is_fault_exception(exception) || rethrow()
-        return nothing
-    end
+    child = evaluate_reference_step(get_reference_head(path), document, _NOT_REACHED)
+    child === _NOT_REACHED && return nothing
+    child = unwrap_cell(child)
     child isa Document ? child : nothing
 end
 
@@ -176,13 +173,7 @@ end
 # Whether the first step of `path` reaches a value of `document`.
 function _reaches_path_head(document, path)
     path isa ConcreteReference || return true
-    try
-        evaluate_reference_step(get_reference_head(path), document)
-        true
-    catch exception
-        is_fault_exception(exception) || rethrow()
-        false
-    end
+    evaluate_reference_step(get_reference_head(path), document, _NOT_REACHED) !== _NOT_REACHED
 end
 
 # Each document on `path` from `root` before its end, with the steps from it to
@@ -193,12 +184,9 @@ function _find_documents_above(root, path::Reference)
     node = root
     for (index, step) in enumerate(steps)
         node isa Document && push!(found, (node, steps[index:end]))
-        node = try
-            unwrap_cell(evaluate_reference_step(step, node))
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            return found
-        end
+        node = evaluate_reference_step(step, node, _NOT_REACHED)
+        node === _NOT_REACHED && return found
+        node = unwrap_cell(node)
     end
     found
 end

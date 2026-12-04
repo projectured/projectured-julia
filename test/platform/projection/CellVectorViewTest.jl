@@ -48,11 +48,11 @@ end
 
 @testset "A path with an index step reaches the view of the element" begin
     second = view[2]
-    @test try_evaluate_reference(view, Reference(index_step(2)), nothing) === second
-    third = try_evaluate_reference(view, Reference(index_step(3)), nothing)
+    @test evaluate_reference(view, Reference(index_step(2)), nothing) === second
+    third = evaluate_reference(view, Reference(index_step(3)), nothing)
     @test third isa SyntaxLeafView && third.viewed === leaf_c
     @test same(existing(view), [(2, second), (3, third)])
-    @test try_evaluate_reference(view, Reference(index_step(4)), nothing) === nothing
+    @test evaluate_reference(view, Reference(index_step(4)), nothing) === nothing
 end
 
 @testset "The caret of a path goes into the view of the element" begin

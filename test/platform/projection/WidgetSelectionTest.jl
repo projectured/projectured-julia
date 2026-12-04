@@ -357,7 +357,7 @@ function test_widget_selection()
         @test is_valid_reference(owner, path)
         @test is_whole_selection(owner, path)
         # Another document does not reach it.
-        @test try_evaluate_reference(PrimitiveString("other"), path, missing) === missing
+        @test evaluate_reference(PrimitiveString("other"), path, missing) === missing
         @test focus.find_output_path(path, owner) == output_path
         @test focus.find_output_path(path, PrimitiveString("other")) === nothing
         # The drawn tree follows the path: each node holds its own part, and the

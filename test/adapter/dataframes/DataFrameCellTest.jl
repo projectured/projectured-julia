@@ -65,9 +65,9 @@ function test_data_frame_cells()
                                  FieldReferenceStep("value")]
             @test find_value_range(entry.document) !== nothing
             @test shown(io, 2, 1) === entry.document
-            @test try_evaluate_reference(view, ConcreteReference(FieldReferenceStep("rows"),
+            @test evaluate_reference(view, ConcreteReference(FieldReferenceStep("rows"),
                 ConcreteReference(RangeReferenceStep(1, 2), ConcreteReference(RangeReferenceStep(0, 1),
-                                                                              EmptyReference())))) === entry.document
+                                                                              EmptyReference()))), nothing) === entry.document
             # A second click in the open cell opens no second entry.
             op = press(io, x + 2, y + 2)
             @test op isa ReplaceSelectionOperation
@@ -626,8 +626,8 @@ function test_data_frame_cells()
             evaluate_operation(editor, press(io, x + 2, y + 2))
             @test only(view.edits).column == "name"
             # A range can not grow or shrink, so the rows take no insert and no delete.
-            row = try_evaluate_reference(view, ConcreteReference(FieldReferenceStep("rows"),
-                ConcreteReference(RangeReferenceStep(1, 2), EmptyReference())))
+            row = evaluate_reference(view, ConcreteReference(FieldReferenceStep("rows"),
+                ConcreteReference(RangeReferenceStep(1, 2), EmptyReference())), nothing)
             @test !any(item.enabled for item in compute_context_menu(row).elements
                        if item isa WidgetMenuItem && item.action.label in
                           ("Insert row above", "Insert row below", "Delete row"))

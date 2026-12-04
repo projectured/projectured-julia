@@ -102,7 +102,7 @@ end
 function _follow_path(value, path::Reference)
     path isa EmptyReference && return value
     value === nothing && return nothing
-    try_evaluate_reference(value, path, nothing)
+    evaluate_reference(value, path, nothing)
 end
 
 # The value at the names `names[from:end]` inside `value`, a path of fields.
@@ -110,7 +110,7 @@ function _follow_names(value, names, from::Int)
     from > length(names) && return value
     value === nothing && return nothing
     path = extend_reference(EmptyReference(), (FieldReferenceStep(String(name)) for name in names[from:end])...)
-    try_evaluate_reference(value, path, nothing)
+    evaluate_reference(value, path, nothing)
 end
 
 """
@@ -185,7 +185,7 @@ end
 function find_arrangement_key_value(row::RosterRow, key::Reference)
     key isa EmptyReference && return get_arrangement_value(row)
     name = _get_key_name(key)
-    name === nothing && return get_arrangement_value(try_evaluate_reference(row, key, nothing))
+    name === nothing && return get_arrangement_value(evaluate_reference(row, key, nothing))
     index = findfirst(==(name), row.columns)
     get_arrangement_value(index === nothing ? compute_roster_value(row, name) : row.values[index])
 end
@@ -422,7 +422,7 @@ retarget_held_row_open(operation, holder, ::FieldReferenceStep) = operation
 # with its link at `holder`, and the steps from `holder` to it; `(nothing, ())`
 # for a field that holds no such roster.
 function _find_held_roster(holder, step::FieldReferenceStep)
-    table = try_evaluate_reference(holder, ConcreteReference(step, EmptyReference()), nothing)
+    table = evaluate_reference(holder, ConcreteReference(step, EmptyReference()), nothing)
     roster, prefix = table isa ArrangementDocument ? (table.document, (step, FieldReferenceStep("document"))) :
                                                      (table, (step,))
     (roster isa Roster && roster.link === holder) ? (roster, prefix) : (nothing, ())

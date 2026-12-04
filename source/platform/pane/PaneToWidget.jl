@@ -703,7 +703,7 @@ function _select_page_content(tree::PaneTree, widget_operation, answer)
     whole = find_whole_part(tree, answer.path)
     selected = whole === answer.path ? answer : ReplaceSelectionOperation(whole)
     has_introduced_step(whole) && return selected
-    target = try_evaluate_reference(tree, whole, nothing)
+    target = evaluate_reference(tree, whole, nothing)
     (is_whole_selection(tree, whole) && !(target isa PaneDocument)) && return selected
     innermost = _find_innermost_document_path(tree, whole)
     innermost === nothing || return ReplaceSelectionOperation(innermost)
@@ -723,7 +723,7 @@ function _find_innermost_document_path(tree::PaneTree, path)
     steps = collect(get_reference_steps(strip_reference_types(path)))
     for n in (length(steps) - 1):-1:1
         prefix = foldr(ConcreteReference, steps[1:n]; init = EmptyReference())
-        node = try_evaluate_reference(tree, prefix, nothing)
+        node = evaluate_reference(tree, prefix, nothing)
         node isa PaneDocument && return nothing
         (node isa Document && !(node isa CollectionDocument)) &&
             return annotate_reference_types(tree, prefix)
@@ -884,12 +884,8 @@ function _walk_pane_path(tree::PaneTree, path)
     node = tree
     for step in get_reference_steps(path)
         parent = node
-        node = try
-            evaluate_reference_step(step, node)
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            break
-        end
+        node = evaluate_reference_step(step, node, _NOT_REACHED)
+        node === _NOT_REACHED && break
         push!(steps, step)
         parent isa PaneTab && step isa FieldReferenceStep && step.name == "content" &&
             return (steps, parent)

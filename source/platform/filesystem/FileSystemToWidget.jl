@@ -250,7 +250,7 @@ end
 # The path of a part that `p` drew in the row of the file at `file`, a path in the
 # input of `iomap`: `file`, then the step of `p` that holds `output_path`.
 function _make_row_part_reference(p, iomap, file::Reference, output_path::Reference)
-    document = try_evaluate_reference(iomap.input, file)
+    document = evaluate_reference(iomap.input, file, nothing)
     concat_references(file, make_introduced_reference(p, something(document, iomap.input),
                                                      annotate_reference_types(iomap.output, output_path)))
 end

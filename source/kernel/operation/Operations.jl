@@ -759,7 +759,7 @@ function _selection_owner_node(root, sel)
     sel === nothing && return nothing
     p = strip_reference_types(sel)
     while true
-        v = try_evaluate_reference(root, p)
+        v = evaluate_reference(root, p, nothing)
         v isa Document && return v
         p isa EmptyReference && return root
         (p, _) = _split_terminal_step(p)

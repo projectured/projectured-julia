@@ -66,17 +66,17 @@ function test_reference_evaluation()
 
     @testset "a walker answers its default only for a path that does not resolve" begin
         stale = Reference(FieldReferenceStep("missing"))
-        @test try_evaluate_reference(root, stale, :none) === :none
+        @test evaluate_reference(root, stale, :none) === :none
         @test get_valid_reference_prefix(root, stale) isa EmptyReference
         @test annotate_reference_types(root, stale) isa ConcreteReference
 
         methodless = Reference(EvaluationMethodlessStep())
-        @test_throws MethodError try_evaluate_reference(root, methodless, :none)
+        @test_throws MethodError evaluate_reference(root, methodless, :none)
         @test_throws MethodError get_valid_reference_prefix(root, methodless)
         @test_throws MethodError annotate_reference_types(root, methodless)
 
         stopped = Reference(EvaluationStoppedStep())
-        @test_throws InterruptException try_evaluate_reference(root, stopped, :none)
+        @test_throws InterruptException evaluate_reference(root, stopped, :none)
         @test_throws InterruptException get_valid_reference_prefix(root, stopped)
         @test_throws InterruptException annotate_reference_types(root, stopped)
     end
@@ -84,7 +84,7 @@ function test_reference_evaluation()
     @testset "a step that reaches no place gives the default of each walker" begin
         missed = Reference(EvaluationMissStep())
         @test evaluate_reference(root, missed, :none) === :none
-        @test try_evaluate_reference(root, missed, :none) === :none
+        @test evaluate_reference(root, missed, :none) === :none
         @test get_valid_reference_prefix(root, missed) isa EmptyReference
         annotated = annotate_reference_types(root, missed)
         @test annotated isa ConcreteReference && annotated.tail.type === nothing
@@ -114,11 +114,11 @@ function test_reference_evaluation()
         counted = EvaluationCountedDocument(0)
         @test evaluate_reference(counted, Reference(ElementReferenceStep(1)), :none) === :none
         @test counted.reads == 0
-        @test try_evaluate_reference(Dict(:a => 1), Reference(FieldReferenceStep("a"))) == 1
-        @test try_evaluate_reference(Dict(:a => 1), Reference(FieldReferenceStep("b")), :none) === :none
-        @test try_evaluate_reference("héé", Reference(ElementReferenceStep(3))) == 'é'
-        @test try_evaluate_reference("héé", Reference(ElementReferenceStep(4)), :none) === :none
-        @test try_evaluate_reference(Any[1, 2], Reference(PositionReferenceStep(1))) == Position(1)
+        @test evaluate_reference(Dict(:a => 1), Reference(FieldReferenceStep("a")), nothing) == 1
+        @test evaluate_reference(Dict(:a => 1), Reference(FieldReferenceStep("b")), :none) === :none
+        @test evaluate_reference("héé", Reference(ElementReferenceStep(3)), nothing) == 'é'
+        @test evaluate_reference("héé", Reference(ElementReferenceStep(4)), :none) === :none
+        @test evaluate_reference(Any[1, 2], Reference(PositionReferenceStep(1)), nothing) == Position(1)
         @test get_valid_reference_prefix(Any[1, 2], Reference(ElementReferenceStep(3))) isa EmptyReference
     end
 
@@ -136,11 +136,11 @@ function test_reference_evaluation()
         @test path.type === EvaluationLeaf && !(native isa EvaluationLeaf)
         @test is_valid_reference(native, path)
         @test evaluate_reference(native, path) == 2
-        @test try_evaluate_reference(native, path, missing) == 2
+        @test evaluate_reference(native, path, missing) == 2
         @test get_valid_reference_prefix(native, path) == path
         # A node of another document type holds no recorded type of this one.
         @test !is_valid_reference(MEvaluationList(), path)
-        @test try_evaluate_reference(MEvaluationList(), path, missing) === missing
+        @test evaluate_reference(MEvaluationList(), path, missing) === missing
     end
 
     @testset "@reference_case destructures paths" begin
@@ -342,7 +342,7 @@ function test_reference_evaluation()
         sixth = Reference(ElementReferenceStep(6))
         middle = Reference(RangeReferenceStep(2, 4))
         @test evaluate_reference(text, third) == 'l'
-        @test try_evaluate_reference(text, sixth) === nothing
+        @test evaluate_reference(text, sixth, nothing) === nothing
         @test !is_valid_reference(text, sixth)
         @test get_valid_reference_prefix(text, middle) == middle
         # A caret between characters still answers its position.
@@ -406,15 +406,15 @@ function test_reference_evaluation()
         @test is_valid_reference(list, first_value)
     end
 
-    @testset "try_evaluate_reference answers a default where a path can not resolve" begin
-        @test try_evaluate_reference(root, Reference(FieldReferenceStep("left"))) ===
+    @testset "evaluate_reference with a default answers a default where a path can not resolve" begin
+        @test evaluate_reference(root, Reference(FieldReferenceStep("left")), nothing) ===
               root.left
         gone = Reference(FieldReferenceStep("none"))
-        @test try_evaluate_reference(root, gone) === nothing
-        @test try_evaluate_reference(root, gone, :none) === :none
+        @test evaluate_reference(root, gone, nothing) === nothing
+        @test evaluate_reference(root, gone, :none) === :none
         # No selection resolves to no node.
-        @test try_evaluate_reference(root, nothing) === nothing
-        @test try_evaluate_reference(root, nothing, :none) === :none
+        @test evaluate_reference(root, nothing, nothing) === nothing
+        @test evaluate_reference(root, nothing, :none) === :none
     end
 
     @testset "a copy keeps the numbers of a range step that is written later" begin

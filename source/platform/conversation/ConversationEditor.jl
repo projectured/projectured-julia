@@ -185,7 +185,7 @@ function _find_selection_prefix(root, path, target)
     steps = get_reference_steps(strip_reference_types(path))
     root === target && return Any[]
     for k in 1:length(steps)
-        node = try_evaluate_reference(root, _from_steps(steps[1:k]), nothing)
+        node = evaluate_reference(root, _from_steps(steps[1:k]), nothing)
         node === target && return steps[1:k]
     end
     nothing

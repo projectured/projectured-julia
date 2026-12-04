@@ -97,7 +97,7 @@ function _complete_step(navigator::Navigator, insertion::ReferenceInsertion)
     prefix_steps = _find_steps_before(navigator, insertion, m === nothing ? text : m.captures[1])
     prefix_steps === nothing && return (state = :invalid, hint = "", extension = "")
     m === nothing && return (state = :unambiguous, hint = "", extension = "")
-    node = try_evaluate_reference(navigator.content, extend_reference(EmptyReference(), prefix_steps...),
+    node = evaluate_reference(navigator.content, extend_reference(EmptyReference(), prefix_steps...),
                                   _NOT_REACHED)
     node === _NOT_REACHED && return (state = :invalid, hint = "", extension = "")
     typed = something(m.captures[2], "")

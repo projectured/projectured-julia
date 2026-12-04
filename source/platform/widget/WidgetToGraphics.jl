@@ -1716,6 +1716,11 @@ function _is_mouse_target_in_field(document, name::AbstractString)
     target isa ConcreteReference && target.head isa FieldReferenceStep && target.head.name == name
 end
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 # The entry of `entries` whose child the path `target` reaches from `input` within
 # three steps, and those steps; `nothing` when the path reaches no child.
 function _find_target_entry(input, entries::Vector, target)
@@ -1724,11 +1729,9 @@ function _find_target_entry(input, entries::Vector, target)
     path = target
     while path isa ConcreteReference && length(steps) < 3
         step = get_reference_head(path)
-        value = try
-            unwrap_cell(evaluate_reference_step(step, value))
-        catch
-            return nothing
-        end
+        value = evaluate_reference_step(step, value, _NOT_REACHED)
+        value === _NOT_REACHED && return nothing
+        value = unwrap_cell(value)
         push!(steps, step)
         for entry in entries
             entry isa Tuple && get_iomap_input(last(entry)) === value && return (entry, steps)
@@ -1773,11 +1776,9 @@ function _map_child_forward(iomap, reference)
     node = unwrap_cell(get_iomap_input(iomap))
     rest = reference
     while rest isa ConcreteReference
-        node = try
-            unwrap_cell(evaluate_reference_step(get_reference_head(rest), node))
-        catch
-            return nothing
-        end
+        node = evaluate_reference_step(get_reference_head(rest), node, _NOT_REACHED)
+        node === _NOT_REACHED && return nothing
+        node = unwrap_cell(node)
         rest = get_reference_tail(rest)
         for child in children
             child === nothing && continue
@@ -14067,7 +14068,7 @@ function _is_path_in_read_only_text(document, path)
     while true
         _is_read_only_text(node) && return true
         path isa ConcreteReference || return false
-        node = try_evaluate_reference(node, ConcreteReference(path.head, EmptyReference()))
+        node = evaluate_reference(node, ConcreteReference(path.head, EmptyReference()), nothing)
         node === nothing && return false
         path = path.tail
     end
@@ -15028,7 +15029,7 @@ end
 function _find_wtree_row_canvas(iomap::WidgetTreeToGraphicsCanvasIoMap, path)
     place = _find_wtree_row_place(iomap, path)
     place === nothing && return nothing
-    canvas = unwrap_cell(try_evaluate_reference(unwrap_cell(iomap.output), place))
+    canvas = unwrap_cell(evaluate_reference(unwrap_cell(iomap.output), place, nothing))
     canvas isa GraphicsCanvas ? canvas : nothing
 end
 

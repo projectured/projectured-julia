@@ -37,12 +37,7 @@ function _search_places(make, ::Type{T}, root, predicate, walk::DocumentWalk, pr
     unreadable_count = 0
     for location in locations
         path = _make_location_reference(location)
-        node = path === nothing ? _UnreadPath() : try
-            evaluate_reference(root, path)
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            _UnreadPath()
-        end
+        node = path === nothing ? _UnreadPath() : evaluate_reference(root, path, _UnreadPath())
         if node isa _UnreadPath
             unreadable_count += 1
             continue

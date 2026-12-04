@@ -1978,11 +1978,8 @@ function evaluate_operation(editor, op::ReplaceTextRangeOperation)
     split = _split_text_range_reference(op.reference)
     split === nothing && return
     block_path, start, stop = split
-    target = try
-        evaluate_reference(document, block_path)
-    catch
-        return
-    end
+    target = evaluate_reference(document, block_path, _NOT_REACHED)
+    target === _NOT_REACHED && return
     block = _find_edited_text(target)
     block === nothing && return
     offsets = get_flat_offsets(block)

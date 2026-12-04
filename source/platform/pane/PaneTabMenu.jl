@@ -18,7 +18,7 @@ function _find_pointed_tab_header(tree::PaneTree)
             index = findfirst(tab -> tab === node, group.tabs)
             return index === nothing ? nothing : (group, index)
         end
-        node = try_evaluate_reference(node, extend_reference(EmptyReference(), step), nothing)
+        node = evaluate_reference(node, extend_reference(EmptyReference(), step), nothing)
         node === nothing && return nothing
         node isa PaneGroup && (group = node)
     end

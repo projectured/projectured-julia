@@ -201,7 +201,7 @@ end
     io = print_document(proj, tb)
     op = _press(io, _centre(_items(io)[2]); modifiers = ModifierKeys(alt = true), count = 2)
     @test op isa ReplaceSelectionOperation
-    @test try_evaluate_reference(tb, op.path, missing) === tb.elements[2]
+    @test evaluate_reference(tb, op.path, missing) === tb.elements[2]
 end
 
 # What the toolbar `io` answers to the pointer event `evt`, and the write of

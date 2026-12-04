@@ -143,7 +143,7 @@ function _find_referenced_value(x::ReferencedDocument, value)
     found = search_references(document, node -> node === value; raw = true,
                               walk = DocumentWalk(; policy = :once_per_path))
     length(found) == 1 || return value
-    try_evaluate_reference(document, only(found)) === value || return value
+    evaluate_reference(document, only(found), nothing) === value || return value
     ReferencedDocument(value, concat_references(get_reference(x), only(found)))
 end
 
@@ -355,7 +355,7 @@ For the assistant.
 function find_referenced_document end
 
 function find_referenced_document(locator::DocumentLocator)
-    document = try_evaluate_reference(locator.start, locator.reference, _NotReached())
+    document = evaluate_reference(locator.start, locator.reference, _NotReached())
     document isa _NotReached && return nothing
     ReferencedDocument(document, annotate_reference_types(locator.start, locator.reference))
 end
@@ -402,7 +402,7 @@ function get_parent(root, x::Union{Reference, ReferencedDocument})
     while !isempty(steps)
         pop!(steps)
         reference = extend_reference(EmptyReference(), steps...)
-        node = try_evaluate_reference(root, reference, _NotReached())
+        node = evaluate_reference(root, reference, _NotReached())
         node isa _NotReached && return nothing
         (isempty(steps) || !_is_collection(node)) &&
             return ReferencedDocument(node, annotate_reference_types(root, reference))

@@ -230,7 +230,7 @@ end
 function _selected(input)
     sel = _find_content_selection(input)
     (sel === nothing || sel isa EmptyReference) && return nothing, nothing
-    obj = try_evaluate_reference(input, sel, missing)
+    obj = evaluate_reference(input, sel, missing)
     obj === missing && return nothing, nothing
     sel, obj
 end
@@ -324,7 +324,7 @@ end
 function _find_writable_slot(input; selection = _find_content_selection(input))
     sel = selection
     (sel === nothing || sel isa EmptyReference) && return nothing
-    document = try_evaluate_reference(input, sel, missing)
+    document = evaluate_reference(input, sel, missing)
     document isa Document || return nothing
     steps = get_reference_steps(strip_reference_types(sel))
     isempty(steps) && return nothing
@@ -334,7 +334,7 @@ function _find_writable_slot(input; selection = _find_content_selection(input))
     for i in eachindex(steps)
         parent = node
         (parent isa Document && !is_element_collection(parent)) && (owner = parent)
-        node = try_evaluate_reference(input, _make_steps_path(steps[1:i]), missing)
+        node = evaluate_reference(input, _make_steps_path(steps[1:i]), missing)
         node === missing && return nothing
         (node isa Document && !accepts_pasted_document(node)) && return nothing
     end
@@ -390,7 +390,7 @@ end
 function _split_at_place(input, path::Reference)
     steps = get_reference_steps(strip_reference_types(path))
     for count in (length(steps) - 1):-1:1
-        node = try_evaluate_reference(input, _make_steps_path(steps[1:count]), missing)
+        node = evaluate_reference(input, _make_steps_path(steps[1:count]), missing)
         (node isa Document && !is_element_collection(node)) &&
             return (_make_steps_path(steps[1:count]), _make_steps_path(steps[(count + 1):end]))
     end
@@ -476,7 +476,7 @@ function _find_text_target(input, sel; writes::Bool)
     (range isa RangeReferenceStep && field isa FieldReferenceStep) || return nothing
     document = nothing
     for i in 1:(length(steps) - 2)
-        document = try_evaluate_reference(input, _make_steps_path(steps[1:i]), missing)
+        document = evaluate_reference(input, _make_steps_path(steps[1:i]), missing)
         document === missing && return nothing
         (writes && document isa Document && !accepts_pasted_text(document)) && return nothing
     end
@@ -497,7 +497,7 @@ end
 function _find_whole_value_target(input)
     sel = _find_content_selection(input)
     sel isa ConcreteReference || return nothing
-    document = try_evaluate_reference(input, sel, missing)
+    document = evaluate_reference(input, sel, missing)
     document isa Document || return nothing
     name = _find_value_field(document)
     name === nothing && return nothing

@@ -42,7 +42,7 @@ function test_data_frame_columns()
             op = press(io, x + 2, y + 2)
             @test op isa ReplaceSelectionOperation
             @test strip_reference_types(op.path) == column_reference(2)
-            column = try_evaluate_reference(view, op.path)
+            column = evaluate_reference(view, op.path, nothing)
             @test column isa DataFrameColumn && column.view === view && column.name == "name"
             # The table shows the selection of the view on the column.
             getfield(view, :selection)[] = op.path
@@ -163,7 +163,7 @@ function test_data_frame_columns()
 
         @testset "a path to a column that the frame does not have names nothing" begin
             view = DataFrameView(make_frame())
-            @test try_evaluate_reference(view, column_reference(4)) === nothing
+            @test evaluate_reference(view, column_reference(4), nothing) === nothing
         end
 
         @testset "in a frame of many columns, a press on a header names its column" begin

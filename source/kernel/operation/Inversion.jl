@@ -98,7 +98,7 @@ function make_inverse_operation(document, op::ReplaceReferencedValueOperation)
     parent_path, terminal = _split_terminal_step(reference)
     top = unwrap_cell(root)
     parent = parent_path isa EmptyReference ? top :
-             try_evaluate_reference(top, parent_path)
+             evaluate_reference(top, parent_path, nothing)
     parent === nothing && return nothing
     inverse = _make_slot_inverse(op, parent, terminal, op.value)
     (inverse !== nothing && _is_plain_slot(parent, terminal)) || return inverse

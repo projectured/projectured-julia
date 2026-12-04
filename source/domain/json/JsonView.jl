@@ -126,7 +126,7 @@ function _names_own_node(view::JsonView)
     caret isa Reference || return false
     path = normalize_named_node_reference(caret)
     path isa ConcreteReference || return true
-    !(try_evaluate_reference(view, Reference(path.head), nothing) isa ContentView)
+    !(evaluate_reference(view, Reference(path.head), nothing) isa ContentView)
 end
 
 # A node that a replace may retype: the node that the caret of its view names. An

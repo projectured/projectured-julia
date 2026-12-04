@@ -101,7 +101,7 @@ selection is in no collection.
 function make_find_field_selection(arrangement::ArrangementDocument)
     place = find_arranged_place(arrangement)
     place === nothing && return nothing
-    collection = try_evaluate_reference(arrangement.document, place.at, nothing)
+    collection = evaluate_reference(arrangement.document, place.at, nothing)
     collection === nothing && return nothing
     caret(entry, i, position) =
         ReplaceSelectionOperation(concat_references(_make_document_reference(place.at),
@@ -128,7 +128,7 @@ place and then the caret.
 """
 function make_first_find(document, at::Reference)
     entry = ArrangementEntry(strip_reference_types(at), Any[ArrangementFind("")])
-    collection = try_evaluate_reference(document, at, nothing)
+    collection = evaluate_reference(document, at, nothing)
     (ArrangementDocument(document, [entry]),
      concat_references(_make_document_reference(at), make_field_caret_reference(entry, collection, 1, _FIND_TEXT, 0)))
 end
@@ -149,7 +149,7 @@ function make_find_move(arrangement::ArrangementDocument, backward::Bool)
     i === nothing && return nothing
     text = string(place.entry.projections[i].text)
     isempty(text) && return nothing
-    items = try_evaluate_reference(arrangement.document, place.at, nothing)
+    items = evaluate_reference(arrangement.document, place.at, nothing)
     items === nothing && return nothing
     shown = compute_shown_rows(place.entry, items)
     n = length(shown)

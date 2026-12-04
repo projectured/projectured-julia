@@ -142,7 +142,7 @@ function describe_arrangement(arrangement::ArrangementDocument)
     for entry in arrangement.entries
         at = entry.at
         if at isa Reference
-            items = try_evaluate_reference(arrangement.document, at, nothing)
+            items = evaluate_reference(arrangement.document, at, nothing)
             text = items === nothing ? "nothing" : describe_arranged_collection(entry, items)
             push!(texts, at isa EmptyReference ? text : string(_describe_key(at), ": ", text))
         else
@@ -492,11 +492,16 @@ function find_arranged_collection end
 
 function find_arranged_collection(root, reference::Reference)
     (path, arrangement, at) = _find_arranged_path(root, strip_reference_types(reference))
-    items = try_evaluate_reference(root, path, nothing)
+    items = evaluate_reference(root, path, nothing)
     items === nothing && return nothing
     entry = arrangement === nothing ? nothing : _find_entry_at(arrangement.entries, at, Reference)
     (path = path, items = items, entry = entry)
 end
+
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
 
 # The path of `reference` in `root`, with the step `document` of each arrangement
 # on it where the path leaves it out, the nearest arrangement on it, and the path
@@ -520,10 +525,8 @@ function _find_arranged_path(root, reference::Reference)
         node isa ArrangementDocument && steps[i] == FieldReferenceStep("document") &&
             ((arrangement, base) = (node, length(taken) + 1))
         push!(taken, steps[i])
-        node = try
-            evaluate_reference_step(steps[i], node)
-        catch exception
-            is_fault_exception(exception) || rethrow()
+        node = evaluate_reference_step(steps[i], node, _NOT_REACHED)
+        if node === _NOT_REACHED
             append!(taken, steps[(i + 1):end])
             break
         end

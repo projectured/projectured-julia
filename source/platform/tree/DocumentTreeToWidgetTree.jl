@@ -174,7 +174,7 @@ _format_node_line(document) =
 # Each collection of the children of `document`, with the steps that reach it, or
 # `nothing` for a path that reaches nothing.
 _collect_tree_collections(document) =
-    Any[steps => try_evaluate_reference(document, extend_reference(EmptyReference(), steps...), nothing)
+    Any[steps => evaluate_reference(document, extend_reference(EmptyReference(), steps...), nothing)
         for steps in get_tree_children_steps(document)]
 
 # A path of children that reaches one document, which no collection holds, such

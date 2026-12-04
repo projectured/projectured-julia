@@ -339,7 +339,7 @@ function _find_explorer_address(editor, content::ReferencedDocument, part::Refer
         return _make_steps(steps[(length(prefix) + 1):end]...)
     nodes = Any[getfield(editor, :document)]
     for step in steps
-        node = try_evaluate_reference(nodes[end], extend_reference(EmptyReference(), step), missing)
+        node = evaluate_reference(nodes[end], extend_reference(EmptyReference(), step), missing)
         node === missing && break
         push!(nodes, node)
     end

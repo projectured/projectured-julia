@@ -9,7 +9,7 @@ function _find_deepest_part(root, reference)
     steps = collect(get_reference_steps(strip_reference_types(reference)))
     for count in length(steps):-1:1
         prefix = foldr(ConcreteReference, steps[1:count]; init = EmptyReference())
-        node = try_evaluate_reference(root, prefix, missing)
+        node = evaluate_reference(root, prefix, missing)
         node isa Document || continue
         return ReferencedDocument(node, annotate_reference_types(root, prefix))
     end

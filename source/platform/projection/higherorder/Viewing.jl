@@ -209,7 +209,7 @@ const _VIEWED_STEP = FieldReferenceStep("viewed")
 function _find_deepest_view(view::ContentView, steps)
     holder, count = view, 0
     for index in 1:(length(steps) - 1)
-        next = try_evaluate_reference(holder, Reference(steps[index]), nothing)
+        next = evaluate_reference(holder, Reference(steps[index]), nothing)
         next isa ContentView || break
         holder, count = next, index
     end
@@ -260,12 +260,12 @@ function _find_part_step(view::ContentView, steps, written = ())
             return (document isa Document && make_content_view(document) === nothing) ? index : nothing
         end
         now = change === nothing ? step : change[2]
-        next = try_evaluate_reference(holder, Reference(now), nothing)
+        next = evaluate_reference(holder, Reference(now), nothing)
         if next === nothing
             # The place holds no view. It is a part when it holds a document of a type
             # that has no view type. A document of a type that has one, such as a leaf
             # that a print made with no step of its own, stays below the view above it.
-            child = try_evaluate_reference(getproperty(holder, :viewed), Reference(now), nothing)
+            child = evaluate_reference(getproperty(holder, :viewed), Reference(now), nothing)
             return (child isa Document && make_content_view(child) === nothing) ? index : nothing
         end
         next isa ContentView || return nothing
@@ -323,7 +323,7 @@ function _find_viewed_step(view::ContentView, steps)
     for (index, step) in enumerate(steps)
         step == _VIEWED_STEP && return index
         _names_child_place(holder, step) || return nothing
-        next = try_evaluate_reference(holder, Reference(step), nothing)
+        next = evaluate_reference(holder, Reference(step), nothing)
         next isa ContentView || return nothing
         holder = next
     end
@@ -483,7 +483,7 @@ function _make_field_path(content, path)
     made = ReferenceStep[]
     node = content
     for (index, step) in enumerate(steps)
-        child = try_evaluate_reference(node, Reference(step), _NO_CHILD)
+        child = evaluate_reference(node, Reference(step), _NO_CHILD)
         child === _NO_CHILD && return Reference(made..., steps[index:end]...)
         found = (_is_field_step(node, step) || !(child isa Document)) ? nothing : find_document_path(node, child)
         found isa ConcreteReference ? append!(made, get_reference_steps(strip_reference_types(found))) : push!(made, step)
@@ -607,7 +607,7 @@ OperationModule.retarget_operation(::ToggleFoldOperation, path::Reference) = Tog
 # A stage that maps the path back types it with the nodes of its content, so the
 # path is read on the views by its steps alone.
 function evaluate_operation(editor, op::ToggleFoldOperation)
-    view = try_evaluate_reference(editor.document, strip_reference_types(op.path), nothing)
+    view = evaluate_reference(editor.document, strip_reference_types(op.path), nothing)
     (view isa ContentView && hasproperty(view, :collapsed)) || return
     view.collapsed = !view.collapsed
 end
@@ -699,7 +699,7 @@ end
 # The view of the child `input` of the view of `r`: `steps`, the steps of the child,
 # applied to the view. `nothing` when they reach no view of `input`.
 function _find_child_view(r::ViewRecursion, input, steps)
-    view = try_evaluate_reference(r.view, Reference(steps...), nothing)
+    view = evaluate_reference(r.view, Reference(steps...), nothing)
     (view isa ContentView && getproperty(view, :viewed) === input) ? view : nothing
 end
 
@@ -781,7 +781,7 @@ function _find_caret_view_steps(view::ContentView)
     path = caret isa Reference ? strip_reference_types(caret) : nothing
     node = view
     while path isa ConcreteReference
-        node = try_evaluate_reference(node, Reference(path.head), nothing)
+        node = evaluate_reference(node, Reference(path.head), nothing)
         # A list of child views is on the way to a view; any other value is a
         # field of a content, or a child that has no view.
         (node isa ContentView || node isa AbstractVector || node isa CellVector) || break

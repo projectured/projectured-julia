@@ -181,11 +181,11 @@ function _find_opened_content(root, operation::OpenPageOperation)
         if holding !== nothing
             (content, held) = holding
             path = concat_references(held, reference)
-            try_evaluate_reference(content, path, _NOT_REACHED) === _NOT_REACHED ||
+            evaluate_reference(content, path, _NOT_REACHED) === _NOT_REACHED ||
                 return (content, annotate_reference_types(content, path))
         end
         content = operation.document
-        try_evaluate_reference(content, reference, _NOT_REACHED) === _NOT_REACHED && return (nothing, nothing)
+        evaluate_reference(content, reference, _NOT_REACHED) === _NOT_REACHED && return (nothing, nothing)
         return (content, annotate_reference_types(content, reference))
     end
     # A path through the views of a file names a place of the file, so the page opens
@@ -193,7 +193,7 @@ function _find_opened_content(root, operation::OpenPageOperation)
     steps = get_reference_steps(find_content_path(root, reference))
     nodes = Any[root]
     for step in steps
-        node = try_evaluate_reference(nodes[end], extend_reference(EmptyReference(), step), _NOT_REACHED)
+        node = evaluate_reference(nodes[end], extend_reference(EmptyReference(), step), _NOT_REACHED)
         node === _NOT_REACHED && return (nothing, nothing)
         push!(nodes, node)
     end

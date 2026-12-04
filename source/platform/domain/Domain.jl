@@ -646,7 +646,7 @@ function _find_named_document_path(document)
     steps = get_reference_steps(strip_reference_types(reference))
     for n in length(steps):-1:1
         path = Reference(steps[1:n]...)
-        try_evaluate_reference(document, path, missing) isa Document && return path
+        evaluate_reference(document, path, missing) isa Document && return path
     end
     EmptyReference()
 end
@@ -703,7 +703,7 @@ function move_to_field(document, selection; from::Symbol, to::Symbol)
     target = annotate_reference_types(document,
         concat_references(prefix, ConcreteReference(FieldReferenceStep(String(to)),
                                                         EmptyReference())))
-    value = try_evaluate_reference(document, target)
+    value = evaluate_reference(document, target, nothing)
     value === nothing && return nothing
     cursor = value isa Document ? target :
         annotate_reference_types(document, extend_reference(target, PositionReferenceStep(0)))

@@ -63,18 +63,19 @@ Use it in a tooltip binding of a container that says what the pointer is on.
 find_pointed_part(container) =
     find_pointed_part(container, something(get_mouse_target(container), Some(get_selection(container))))
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 function find_pointed_part(container, path)
     path isa ConcreteReference || return nothing
     documents = Any[container]
     steps = ReferenceStep[]
     node = container
     for step in get_reference_steps(strip_reference_types(path))
-        node = try
-            evaluate_reference_step(step, node)
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            break
-        end
+        node = evaluate_reference_step(step, node, _NOT_REACHED)
+        node === _NOT_REACHED && break
         node isa Document || break
         push!(steps, step)
         push!(documents, node)

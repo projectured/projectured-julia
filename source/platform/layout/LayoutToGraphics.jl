@@ -2827,11 +2827,7 @@ function _al_target_rect(entry, content_iomap)
         nothing
     end
     projected === nothing && return nothing
-    node = try
-        evaluate_reference(content_iomap.output, projected)
-    catch
-        nothing
-    end
+    node = evaluate_reference(content_iomap.output, projected, nothing)
     node === nothing ? nothing : _al_rect_of(node)
 end
 

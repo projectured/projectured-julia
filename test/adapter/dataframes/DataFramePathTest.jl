@@ -33,12 +33,12 @@ function test_data_frame_paths()
 
         @testset "a row, a column and a cell of the frame evaluate on the view" begin
             view = DataFrameView(make_frame())
-            @test try_evaluate_reference(view, element("rows", 2)) isa DataFrameViewRow
-            @test try_evaluate_reference(view, cell(2, 3)) == 1.0
-            column = try_evaluate_reference(view, element("columns", 2))
+            @test evaluate_reference(view, element("rows", 2), nothing) isa DataFrameViewRow
+            @test evaluate_reference(view, cell(2, 3), nothing) == 1.0
+            column = evaluate_reference(view, element("columns", 2), nothing)
             @test column isa DataFrameColumn && column.name == "kind" && column.view === view
-            @test try_evaluate_reference(view, element("rows", 7)) === nothing
-            @test try_evaluate_reference(view, cell(2, 4)) === nothing
+            @test evaluate_reference(view, element("rows", 7), nothing) === nothing
+            @test evaluate_reference(view, cell(2, 4), nothing) === nothing
         end
 
         @testset "a press on a row header selects the row of the frame, which a sort keeps" begin
@@ -95,7 +95,7 @@ function test_data_frame_paths()
             copy = copy_document(DuplicatePolicy(), view)
             @test getfield(copy, :rows)[].view === copy
             @test getfield(copy, :columns)[].view === copy
-            @test try_evaluate_reference(copy, element("columns", 1)).view === copy
+            @test evaluate_reference(copy, element("columns", 1), nothing).view === copy
         end
     end
 end

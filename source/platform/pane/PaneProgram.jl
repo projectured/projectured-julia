@@ -396,7 +396,7 @@ function _find_open_target(root, target::Reference)
     found === nothing &&
         throw(ArgumentError("open_pane!: the target names nothing inside a pane tree."))
     route, tree = found
-    destination = try_evaluate_reference(root, target, nothing)
+    destination = evaluate_reference(root, target, nothing)
     destination isa PaneTab && return (route, tree, _find_pane_position(tree, destination)...)
     (destination isa PaneGroup && any(g -> g === destination, get_pane_groups(tree))) ||
         throw(ArgumentError("open_pane!: the target names no group or tab of the pane's tree."))
@@ -507,17 +507,18 @@ For the assistant.
 """
 function get_referenced_value end
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 function get_referenced_value(reference::Reference; editor = get_evaluation_editor())
     run_on_editor_task!(editor; description = "get_referenced_value") do
         root = _get_root_document(editor)
         _refuse_stale(reference)
         path = strip_reference_types(reference)
-        node = try
-            evaluate_reference(root, path)
-        catch error
-            throw(ArgumentError("No node at " * _path_text(path) * ": " * sprint(showerror, error)))
-        end
-        node === nothing && throw(ArgumentError("No node at " * _path_text(path) * "."))
+        node = evaluate_reference(root, path, _NOT_REACHED)
+        (node === _NOT_REACHED || node === nothing) && throw(ArgumentError("No node at " * _path_text(path) * "."))
         ReferencedDocument(node, reference)
     end
 end
@@ -807,7 +808,7 @@ function _find_layout_swap(tree::PaneTree, path::Reference, value)
     range = last_step isa RangeReferenceStep ? last_step : nothing
     field_index = range === nothing ? length(steps) : length(steps) - 1
     field_index >= 1 && steps[field_index] isa FieldReferenceStep || return nothing
-    owner = try_evaluate_reference(tree, foldr(ConcreteReference, steps[1:(field_index - 1)];
+    owner = evaluate_reference(tree, foldr(ConcreteReference, steps[1:(field_index - 1)];
                                                init = EmptyReference()), nothing)
     field = steps[field_index].name
     (owner isa PaneSplit && field == "elements") || (owner isa PaneGroup && field == "tabs") || return nothing
@@ -941,7 +942,7 @@ function _make_focus_pane_change(editor, reference::Reference)
     found === nothing &&
         throw(ArgumentError("That reference names nothing inside a pane tree."))
     route, tree = found
-    group, index = _find_pane_position(tree, try_evaluate_reference(root, reference, nothing))
+    group, index = _find_pane_position(tree, evaluate_reference(root, reference, nothing))
     _make_rooted_pane_change(editor, route, tree, make_pane_focus_operation(tree, group, index),
                              "Focus the pane " * get_pane_tab_title_string(group.tabs[index]))
 end
@@ -1022,7 +1023,7 @@ function _make_show_pane_change(editor, reference::Reference)
     found === nothing &&
         throw(ArgumentError("That reference names nothing inside a pane tree."))
     route, tree = found
-    group, index = _find_pane_position(tree, try_evaluate_reference(root, reference, nothing))
+    group, index = _find_pane_position(tree, evaluate_reference(root, reference, nothing))
     _make_rooted_pane_change(editor, route, tree, make_pane_show_operation(tree, group, index),
                              "Show the pane " * get_pane_tab_title_string(group.tabs[index]))
 end
@@ -1071,7 +1072,7 @@ function _find_pane_tree_route(root, reference::Reference; below::Bool = false)
     steps = collect(get_reference_steps(strip_reference_types(reference)))
     for n in (length(steps) - (below ? 1 : 0)):-1:0
         prefix = foldr(ConcreteReference, steps[1:n]; init = EmptyReference())
-        node = try_evaluate_reference(root, prefix, nothing)
+        node = evaluate_reference(root, prefix, nothing)
         node isa PaneTree && return (annotate_reference_types(root, prefix), node)
     end
     nothing
@@ -1227,7 +1228,7 @@ function _make_close_pane_change(editor, reference::Reference)
     found === nothing &&
         throw(ArgumentError("That reference names nothing inside a pane tree."))
     route, tree = found
-    group, index = _find_pane_position(tree, try_evaluate_reference(root, reference, nothing))
+    group, index = _find_pane_position(tree, evaluate_reference(root, reference, nothing))
     _make_rooted_pane_change(editor, route, tree, make_pane_close_tab_operation(tree, group, index),
                              "Close the pane " * get_pane_tab_title_string(group.tabs[index]))
 end
@@ -1356,7 +1357,7 @@ function _find_focused_tab(root, selection)
     steps = collect(get_reference_steps(strip_reference_types(selection)))
     for count in length(steps):-1:1
         prefix = foldr(ConcreteReference, steps[1:count]; init = EmptyReference())
-        node = try_evaluate_reference(root, prefix, nothing)
+        node = evaluate_reference(root, prefix, nothing)
         node isa PaneTab && return ReferencedDocument(node, annotate_reference_types(root, prefix))
         if node isa PaneGroup && !isempty(node.tabs)
             index = get_pane_shown_tab_index(node)
@@ -1484,7 +1485,7 @@ function _make_duplicate_pane(editor, reference::Reference)
     found === nothing &&
         throw(ArgumentError("That reference names nothing inside a pane tree."))
     route, tree = found
-    group, index = _find_pane_position(tree, try_evaluate_reference(root, reference, nothing))
+    group, index = _find_pane_position(tree, evaluate_reference(root, reference, nothing))
     source = group.tabs[index]
     duplicate = try
         _make_pane_tab_duplicate(tree, source)
@@ -1582,8 +1583,8 @@ function _make_move_pane_change(editor, reference::Reference, target::Reference,
     found === nothing &&
         throw(ArgumentError("That reference names nothing inside a pane tree."))
     route, tree = found
-    source, source_index = _find_pane_position(tree, try_evaluate_reference(root, reference, nothing))
-    destination = try_evaluate_reference(root, target, nothing)
+    source, source_index = _find_pane_position(tree, evaluate_reference(root, reference, nothing))
+    destination = evaluate_reference(root, target, nothing)
     if destination isa PaneTab
         group, index = _find_pane_position(tree, destination)
     elseif destination isa PaneGroup && any(g -> g === destination, get_pane_groups(tree))
@@ -1672,7 +1673,7 @@ function show_layout(; include = is_layout_line, descend = is_pane_search_step,
         printed = Tuple{Vector{Any},Int}[]           # the steps of each line, and its depth
         for path in paths
             steps = collect(get_reference_steps(strip_reference_types(path)))
-            node = try_evaluate_reference(root, path, nothing)
+            node = evaluate_reference(root, path, nothing)
             node === nothing && continue
             parent = findlast(entry -> _is_proper_prefix(entry[1], steps), printed)
             from, depth = parent === nothing ? (0, 0) : (length(printed[parent][1]), printed[parent][2] + 1)
@@ -1710,7 +1711,7 @@ function _find_focused_pane_tab(root)
     steps = collect(get_reference_steps(strip_reference_types(selection)))
     focused = nothing
     for n in eachindex(steps)
-        node = try_evaluate_reference(root, foldr(ConcreteReference, steps[1:n]; init = EmptyReference()), nothing)
+        node = evaluate_reference(root, foldr(ConcreteReference, steps[1:n]; init = EmptyReference()), nothing)
         node isa PaneTab && (focused = node)
     end
     focused
@@ -1731,7 +1732,7 @@ function _format_layout_note(root, node, steps, from, focused)
            has_title                   ? "title " * repr(String(name)) : what
     wrappers = String[]
     for n in (from + 1):(length(steps) - 1)
-        passed = try_evaluate_reference(root, foldr(ConcreteReference, steps[1:n]; init = EmptyReference()), nothing)
+        passed = evaluate_reference(root, foldr(ConcreteReference, steps[1:n]; init = EmptyReference()), nothing)
         (passed isa Document && get_wrapped_document(passed) !== passed) &&
             push!(wrappers, String(nameof(typeof(passed))))
     end

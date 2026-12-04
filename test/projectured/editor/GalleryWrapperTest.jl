@@ -11,7 +11,7 @@ using ProjecturedExample: make_dragging_document, make_dragging_projection,
                           make_shell_document, make_shell_projection,
                           make_command_palette_decorator_projection,
                           _build_window_scene, make_example_editor
-using ProjecturedKernel.ReferenceModule: try_evaluate_reference
+using ProjecturedKernel.ReferenceModule: evaluate_reference
 using ProjecturedPlatform.CollectionModule: ListNode
 
 # The number of text leaves a canvas draws. An empty frame counts 0, so this
@@ -117,8 +117,8 @@ function test_gallery_wrappers()
             lifted = getfield(screen, :selection)[]
             @test lifted !== nothing
             # The path reaches the seeded leaf through both wrappers.
-            @test try_evaluate_reference(screen, lifted) ===
-                  try_evaluate_reference(inner, getfield(inner, :selection)[])
+            @test evaluate_reference(screen, lifted, nothing) ===
+                  evaluate_reference(inner, getfield(inner, :selection)[], nothing)
         end
     end
 

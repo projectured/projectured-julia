@@ -266,7 +266,7 @@ end
 # keeps one, or when an edit took that place away.
 function _find_page_place(navigator, address)
     content = navigator.content
-    page = try_evaluate_reference(content, address, nothing)
+    page = evaluate_reference(content, address, nothing)
     page isa Document || return address
     stored = get_stored_selection(page)
     rest = stored isa ConcreteReference ? stored : _find_field_selection(page)

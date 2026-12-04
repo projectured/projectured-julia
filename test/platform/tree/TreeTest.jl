@@ -552,7 +552,7 @@ function test_document_tree()
         @test shown isa ReferencedDocument
         tree = get_document(shown)
         @test tree isa DocumentTree && tree.root === root && tree.title == "root"
-        @test try_evaluate_reference(editor.document, get_reference(shown), nothing) === tree
+        @test evaluate_reference(editor.document, get_reference(shown), nothing) === tree
         @test _nav_has_text(backend, "alpha") && _nav_has_text(backend, "gamma")
     end
 

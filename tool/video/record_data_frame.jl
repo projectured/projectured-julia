@@ -56,7 +56,7 @@ const FORMS = (
 # six columns. The selection is a path through the tree, so it is set again after
 # the close moves the group of the file one level up.
 function close_files_pane!(document)
-    selected = try_evaluate_reference(document, get_selection(document), nothing)
+    selected = evaluate_reference(document, get_selection(document), nothing)
     tree = only(search_documents(document, node -> node isa PaneTree))
     files = only(g for g in get_pane_groups(tree)
                  if any(tab -> get_pane_tab_title_string(tab) == "Files", g.tabs))

@@ -1154,7 +1154,7 @@ function map_reference_forward(p::TaskGroupDocumentToWidgetPane, iomap, referenc
         for (document_steps, output_steps) in _collect_table_places(iomap.input)
             inside = _find_path_below(reference, document_steps)
             inside === nothing && continue
-            table = try_evaluate_reference(iomap.input, _make_steps_reference(document_steps), nothing)
+            table = evaluate_reference(iomap.input, _make_steps_reference(document_steps), nothing)
             table === nothing && continue
             return concat_references(annotate_reference_types(iomap.output, _make_steps_reference(output_steps)),
                                      annotate_reference_types(table, inside))

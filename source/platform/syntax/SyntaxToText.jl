@@ -234,9 +234,9 @@ function _lift_blank_delimiter(document, answer)
     last_step = last(collect(get_reference_steps(path)))
     last_step isa FieldReferenceStep || return answer
     holder_path = _drop_last_step(path)
-    holder = try_evaluate_reference(document, holder_path)
+    holder = evaluate_reference(document, holder_path, nothing)
     _is_delimiter_field(holder, last_step.name) || return answer
-    text = _get_delimiter_text(try_evaluate_reference(document, path))
+    text = _get_delimiter_text(evaluate_reference(document, path, nothing))
     (text === nothing || isempty(text) || !all(isspace, text)) && return answer
     make_path_operation(answer, holder_path)
 end

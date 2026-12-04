@@ -700,7 +700,7 @@ function _is_selection_in_views_of(root, selection, file)
     get_reference_steps(content) == get_reference_steps(strip_reference_types(selection)) && return false
     node = root
     for step in get_reference_steps(content)
-        node = try_evaluate_reference(node, Reference(step), nothing)
+        node = evaluate_reference(node, Reference(step), nothing)
         node === nothing && return false
         node === file && return true
     end

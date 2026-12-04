@@ -174,7 +174,7 @@ adds a method, as a row of a roster does for its columns.
 """
 function find_arrangement_key_value(item, key::Reference)
     key isa EmptyReference && return get_arrangement_value(item)
-    get_arrangement_value(try_evaluate_reference(item, key, nothing))
+    get_arrangement_value(evaluate_reference(item, key, nothing))
 end
 
 """

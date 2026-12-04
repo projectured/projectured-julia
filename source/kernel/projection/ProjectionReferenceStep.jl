@@ -76,8 +76,8 @@ end
 Does `reference` point at a **projection-introduced** element — a delimiter, a
 bracket, an indentation, a placeholder — rather than at anything in the input
 document? Such a reference is headed by a `ProjectionReferenceStep` and has no input
-pre-image, so `evaluate_reference` against the input throws (see
-[`try_evaluate_reference`](@ref)).
+pre-image, so `evaluate_reference` against the input throws, and
+`evaluate_reference(document, path, default)` gives the default.
 
 This is the caret that sits *on the projection's own output*: the cursor is on a
 comma the projection printed, not on any node the document contains. The two-argument

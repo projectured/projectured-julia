@@ -95,15 +95,6 @@ end
 # so callers asking about a document's current selection need no separate guard.
 evaluate_reference(document, ::Nothing, default) = default
 
-"""
-    try_evaluate_reference(document, path, default = nothing) -> node | default
-
-`evaluate_reference(document, path, default)`.
-"""
-function try_evaluate_reference end
-
-try_evaluate_reference(document, path, default = nothing) = evaluate_reference(document, path, default)
-
 # ── Document-aware validity ──────────────────────────────────────────────
 
 """
@@ -147,7 +138,7 @@ Use it to check that a stored reference still names a part of the document.
 
     is_valid_reference(document_1, reference_1)
 
-See also `try_evaluate_reference` and `evaluate_reference`.
+See also `evaluate_reference`, which takes a default for a path that does not resolve.
 
 For the assistant.
 """

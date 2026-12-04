@@ -330,6 +330,11 @@ function map_held_node_forward(output, node, reference)
     annotate_reference_types(output, concat_references(prefix, strip_reference_types(reference)))
 end
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 """
     map_held_node_backward(output, node, reference) -> Reference | Nothing
 
@@ -344,11 +349,9 @@ function map_held_node_backward(output, node, reference)
     while true
         current === node && return rest
         rest isa ConcreteReference || return nothing
-        current = try
-            unwrap_cell(evaluate_reference_step(get_reference_head(rest), current))
-        catch
-            return nothing
-        end
+        current = evaluate_reference_step(get_reference_head(rest), current, _NOT_REACHED)
+        current === _NOT_REACHED && return nothing
+        current = unwrap_cell(current)
         rest = get_reference_tail(rest)
     end
 end

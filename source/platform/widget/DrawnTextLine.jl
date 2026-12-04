@@ -255,7 +255,7 @@ function read_drawn_text_key(drawn, widget, event, measure)
     range === nothing && event isa KeyDown && event.key in (:up, :down) && return nothing
     lines = [line for line in drawn if strip_reference_types(line.part) == part]
     isempty(lines) && return nothing
-    value = try_evaluate_reference(widget, part, nothing)
+    value = evaluate_reference(widget, part, nothing)
     value === nothing && return nothing
     text = string(value)
     anchor, moving = range === nothing ? (0, length(text)) :

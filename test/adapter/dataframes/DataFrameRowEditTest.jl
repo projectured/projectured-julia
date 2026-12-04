@@ -17,7 +17,7 @@ function test_data_frame_row_edits()
                                          ConcreteReference(RangeReferenceStep(r - 1, r), EmptyReference()))
         whole(r, c) = ConcreteReference(FieldReferenceStep("rows"), ConcreteReference(RangeReferenceStep(r - 1, r),
             ConcreteReference(RangeReferenceStep(c - 1, c), EmptyReference())))
-        row_of(view, r) = try_evaluate_reference(view, whole_row(r))
+        row_of(view, r) = evaluate_reference(view, whole_row(r), nothing)
 
         @testset "the menu of a row inserts and deletes, and a SubDataFrame takes neither" begin
             view = DataFrameView(make_frame())

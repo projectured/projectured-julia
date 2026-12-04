@@ -317,7 +317,7 @@ function map_reference_forward(p::ProcessDiagramToGraph, iomap, reference)
     reference isa EmptyReference && return @reference ::GraphGraph
     diagram = iomap.input
     diagram isa ProcessDiagram || return nothing
-    node = try_evaluate_reference(diagram, reference)
+    node = evaluate_reference(diagram, reference, nothing)
     node === nothing && return nothing
     graph = iomap.output
     # The node type of the content the path lands on: every node of a built

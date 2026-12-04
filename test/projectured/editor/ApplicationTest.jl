@@ -170,7 +170,7 @@ function _app_find_stray_live_selections(root)
         steps = collect(get_reference_steps(strip_reference_types(selection)))
         for n in 1:length(steps)
             prefix = foldr(ConcreteReference, steps[1:n]; init = EmptyReference())
-            node = try_evaluate_reference(from, prefix, nothing)
+            node = evaluate_reference(from, prefix, nothing)
             node === nothing || (exempt[node] = true)
         end
     end
@@ -210,7 +210,7 @@ function _app_find_path_mismatches(root)
     steps = collect(get_reference_steps(strip_reference_types(path)))
     for n in 1:length(steps)
         prefix = foldr(ConcreteReference, steps[1:n]; init = EmptyReference())
-        node = try_evaluate_reference(root, prefix, nothing)
+        node = evaluate_reference(root, prefix, nothing)
         (node isa Document && hasproperty(node, :selection)) || continue
         rest = repr(foldr(ConcreteReference, steps[(n + 1):end]; init = EmptyReference()))
         held = get_selection(node)
@@ -230,7 +230,7 @@ function _app_find_stray_selections_in_contents(root)
         steps = collect(get_reference_steps(strip_reference_types(selection)))
         for n in 1:length(steps)
             prefix = foldr(ConcreteReference, steps[1:n]; init = EmptyReference())
-            node = try_evaluate_reference(from, prefix, nothing)
+            node = evaluate_reference(from, prefix, nothing)
             node === nothing || (exempt[node] = true)
         end
     end
@@ -952,7 +952,7 @@ function test_application()
                     operation
                 end
                 drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
-                selected() = try_evaluate_reference(scene, getfield(scene, :selection)[], missing)
+                selected() = evaluate_reference(scene, getfield(scene, :selection)[], missing)
                 escape = KeyDown(:escape, ModifierKeys(); time = 0.0)
                 is_file_tab(value) = value isa PaneTab && get_pane_tab_title_string(value) == "a.json"
                 # The caret in the JSON string of the file.
@@ -1418,7 +1418,7 @@ function test_application()
                 # and Ctrl+N notes it: the clipboard holds the file itself.
                 # The selection is a path of the views of the tab, and the part that it
                 # names is the content that the view shows.
-                selected() = try_evaluate_reference(scene, find_content_path(scene, getfield(scene, :selection)[]), missing)
+                selected() = evaluate_reference(scene, find_content_path(scene, getfield(scene, :selection)[]), missing)
                 (ax, ay) = first((x, y) for (text, x, y) in drawn() if occursin("Alice", text))
                 press!(MouseClick(:left, ax + 5, ay + 5, 2, ModifierKeys(alt = true); time = 0.0))
                 press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
@@ -1478,7 +1478,7 @@ function test_application()
                         operation
                     end
                     drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
-                    selected() = try_evaluate_reference(scene, find_content_path(scene, getfield(scene, :selection)[]), missing)
+                    selected() = evaluate_reference(scene, find_content_path(scene, getfield(scene, :selection)[]), missing)
                     copy_reference!() = _app_plain(press!(KeyDown(:c, ModifierKeys(ctrl = true, shift = true); time = 0.0)))
                     (ax, ay) = first((x, y) for (text, x, y) in drawn() if occursin("Alice", text))
                     # Alt+double click selects the text under the pointer, Alt+Up widens it to
@@ -2000,7 +2000,7 @@ function test_application()
                 path() = repr(strip_reference_types(get_selection(scene)))
                 # The file the selected row names: the row is the document of its entry.
                 function selected_file()
-                    entry = try_evaluate_reference(scene, get_selection(scene), nothing)
+                    entry = evaluate_reference(scene, get_selection(scene), nothing)
                     entry isa FileSystemDocument ? entry.pathname : nothing
                 end
                 names = readdir(dir)
@@ -2028,7 +2028,7 @@ function test_application()
                       ReplaceSelectionOperation
                 steps = collect(get_reference_steps(strip_reference_types(get_selection(scene))))
                 @test last(steps) isa ProjectionReferenceStep
-                file = try_evaluate_reference(scene, extend_reference(EmptyReference(), steps[1:(end - 1)]...),
+                file = evaluate_reference(scene, extend_reference(EmptyReference(), steps[1:(end - 1)]...),
                                               nothing)
                 @test file isa FileSystemDocument && file.pathname == joinpath(dir, "a.json")
                 @test isempty(ring())

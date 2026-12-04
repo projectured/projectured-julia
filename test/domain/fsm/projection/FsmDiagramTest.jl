@@ -117,7 +117,7 @@ end
     evaluate_operation(_FsmDiagramTestEditor(machine), operation)
     @test length(state.transitions) == count + 1
     @test state.transitions[end] isa FsmInsertion
-    @test try_evaluate_reference(machine, get_selection(machine), missing) === state.transitions[end]
+    @test evaluate_reference(machine, get_selection(machine), missing) === state.transitions[end]
     # The diagram prints the machine with the new transition.
     @test print_document(projection, machine).output isa GraphicsCanvas
 end

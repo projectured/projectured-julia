@@ -35,6 +35,11 @@ function find_reference_box(document, reference::Reference; measure::TextMeasure
     clip === false ? nothing : _cut_box(box, clip)
 end
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 # The box of the node that `reference` reaches, and the box that the viewports on
 # the way leave visible: `nothing` when no viewport is on the way, and `false` when
 # the viewports show none of it.
@@ -46,11 +51,9 @@ function _find_box_and_clip(document, reference::Reference, measure::TextMeasure
         node isa GraphicsText && return (_make_text_box(frame, node, reference, measure), clip)
         step = get_reference_head(reference)
         step isa RegionReferenceStep && return (_make_region_box(frame, node, step), clip)
-        child = try
-            _box_value(evaluate_reference_step(step, node))
-        catch
-            return (nothing, clip)
-        end
+        child = evaluate_reference_step(step, node, _NOT_REACHED)
+        child === _NOT_REACHED && return (nothing, clip)
+        child = _box_value(child)
         if node isa GraphicsViewport && step isa FieldReferenceStep && step.name == "content"
             view = _make_node_box(frame, node, measure)
             clip === false ||

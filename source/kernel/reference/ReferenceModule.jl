@@ -108,7 +108,7 @@ export ReferenceStep, ElementReferenceStep, PositionReferenceStep, TypeReference
        MElementReferenceStep, MPositionReferenceStep,
        make_range_reference_step, get_range_direction, get_range_ends,
        EmptyReference, ConcreteReference, extend_reference, concat_references, get_reference_steps,
-       evaluate_reference, try_evaluate_reference, copy_reference,
+       evaluate_reference, copy_reference,
        is_valid_reference, is_element_reference_step,
        is_position_reference_step, is_reference_equal, is_reference_prefix,
        ReferenceTypeMismatchException, ReferenceNotReachedException,

@@ -550,7 +550,7 @@ function _find_part_undo_buffer(root, part)
     found = root isa UndoBuffer ? root : nothing
     node = root
     for step in get_reference_steps(strip_reference_types(get_reference(part)))
-        node = try_evaluate_reference(node, extend_reference(EmptyReference(), step), _NotOnPath())
+        node = evaluate_reference(node, extend_reference(EmptyReference(), step), _NotOnPath())
         node isa _NotOnPath && return nothing
         node isa UndoBuffer && (found = node)
     end

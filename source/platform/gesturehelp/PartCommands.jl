@@ -45,7 +45,7 @@ function _collect_command_groups(editor, part::ReferencedDocument)
     steps = collect(get_reference_steps(strip_reference_types(get_reference(part))))
     nodes = Any[root]
     for step in steps
-        node = try_evaluate_reference(nodes[end], extend_reference(EmptyReference(), step), missing)
+        node = evaluate_reference(nodes[end], extend_reference(EmptyReference(), step), missing)
         node === missing && return nothing
         push!(nodes, node)
     end

@@ -121,7 +121,7 @@ _is_walk_object(node) = _is_walk_document(node) && is_selection_walk_stop(node)
 _make_walk_path(steps) = _prepend_steps(Tuple(steps), EmptyReference())
 
 _evaluate_walk_steps(document, steps) =
-    try_evaluate_reference(document, _make_walk_path(steps), missing)
+    evaluate_reference(document, _make_walk_path(steps), missing)
 
 function _walk_up(document, steps)
     whole = _is_walk_object(_evaluate_walk_steps(document, steps))

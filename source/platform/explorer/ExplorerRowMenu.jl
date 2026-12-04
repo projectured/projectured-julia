@@ -17,7 +17,7 @@ function _make_row_menu_operation(explorer::Explorer, gesture)
     path = gesture isa MouseClick ? get_mouse_target(explorer) : get_selection(explorer)
     steps = _find_shown_node_steps(explorer, _remove_last_drawn_step(path))
     steps === nothing && return nothing
-    document = try_evaluate_reference(getfield(explorer, :tree)[].root, _make_steps(steps...), nothing)
+    document = evaluate_reference(getfield(explorer, :tree)[].root, _make_steps(steps...), nothing)
     document === nothing && return nothing
     items = Any[WidgetMenuItem(label; command,
                                tooltip = TooltipNote(; keys = collect_command_keys(Explorer, command), text))
@@ -46,7 +46,7 @@ end
 # section and Add… for a section, and Open as a list for a row of many children.
 function _collect_row_items(explorer::Explorer, steps)
     tree = getfield(explorer, :tree)[]
-    document = try_evaluate_reference(tree.root, _make_steps(steps...), nothing)
+    document = evaluate_reference(tree.root, _make_steps(steps...), nothing)
     items = Tuple{String,Command,Union{Nothing,String}}[]
     document === nothing && return items
     place = _find_entry_place(tree.root, steps)
@@ -81,7 +81,7 @@ end
 function _find_place_row(explorer::Explorer, place)
     steps = _find_shown_node_steps(explorer, place)
     steps === nothing && return nothing
-    document = try_evaluate_reference(getfield(explorer, :tree)[].root, _make_steps(steps...), nothing)
+    document = evaluate_reference(getfield(explorer, :tree)[].root, _make_steps(steps...), nothing)
     document === nothing ? nothing : (document, steps)
 end
 
@@ -121,7 +121,7 @@ end
 function _find_long_children_steps(document)
     for steps in get_tree_children_steps(document)
         reference = _make_steps(steps...)
-        collection = try_evaluate_reference(document, reference, nothing)
+        collection = evaluate_reference(document, reference, nothing)
         collection isa ListNode && return reference
         (collection isa AbstractVector || is_element_collection(collection)) &&
             length(collection) > _LIST_CHILD_COUNT && return reference

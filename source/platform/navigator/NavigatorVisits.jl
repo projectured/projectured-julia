@@ -108,7 +108,7 @@ function find_navigator_parent_address(navigator::Navigator)
     isempty(steps) && return nothing
     for stop in (length(steps) - 1):-1:1
         prefix = extend_reference(EmptyReference(), steps[1:stop]...)
-        node = try_evaluate_reference(content, prefix, _NOT_REACHED)
+        node = evaluate_reference(content, prefix, _NOT_REACHED)
         node === _NOT_REACHED && return nothing
         is_navigator_stop(node) && return annotate_reference_types(content, prefix)
     end
@@ -156,7 +156,7 @@ function _find_part_address(navigator::Navigator, path)
     content = navigator.content
     for last_step in length(steps):-1:(length(page) + 1)
         address = extend_reference(EmptyReference(), steps[1:last_step]...)
-        node = try_evaluate_reference(content, address, _NOT_REACHED)
+        node = evaluate_reference(content, address, _NOT_REACHED)
         is_navigator_stop(node) && return address
     end
     nothing
@@ -212,7 +212,7 @@ function make_navigator_open_operation(navigator::Navigator, document, reference
     held === nothing ||
         return make_navigator_open_operation(navigator, concat_references(strip_reference_types(held), reference);
                                              selects)
-    try_evaluate_reference(document, reference, _NOT_REACHED) === _NOT_REACHED && return nothing
+    evaluate_reference(document, reference, _NOT_REACHED) === _NOT_REACHED && return nothing
     address = annotate_reference_types(document, reference)
     _make_visit_operation(navigator, NavigatorVisit(document, address, address),
                           vcat(navigator.back, _make_current_visit(navigator)), NavigatorVisit[]; selects)
@@ -260,7 +260,7 @@ end
 
 # ── The visits ────────────────────────────────────────────────────────────────
 
-# What `try_evaluate_reference` answers for a path that reaches no node.
+# What `evaluate_reference(document, path, default)` answers for a path that reaches no node.
 struct _NotReached end
 const _NOT_REACHED = _NotReached()
 

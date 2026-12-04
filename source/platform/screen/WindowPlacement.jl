@@ -213,7 +213,7 @@ function find_screen_reference(document, reference)
     for index in 1:(length(steps) + 1)
         document isa ScreenDocument && return extend_reference(EmptyReference(), steps[index:end]...)
         index > length(steps) && break
-        document = try_evaluate_reference(document, extend_reference(EmptyReference(), steps[index]), nothing)
+        document = evaluate_reference(document, extend_reference(EmptyReference(), steps[index]), nothing)
         document === nothing && break
     end
     nothing
@@ -249,7 +249,7 @@ make_fixed_placement(x::Integer, y::Integer; minimum_size = nothing, maximum_siz
 function _find_part_box(projection, iomap, source)
     source isa Reference || return nothing
     input = get_iomap_input(iomap)
-    try_evaluate_reference(input, source, _NO_PART) === _NO_PART && return nothing
+    evaluate_reference(input, source, _NO_PART) === _NO_PART && return nothing
     image = map_reference_forward(projection, iomap, annotate_reference_types(input, source))
     image === nothing && return nothing
     find_reference_box(get_iomap_output(iomap), image)

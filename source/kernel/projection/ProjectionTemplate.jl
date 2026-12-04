@@ -1586,6 +1586,11 @@ function _read_override_click_along(iomap::TemplateIoMap, evt, stage_answer, pat
     _read_own_override(iomap, evt, stage_answer, replaced)
 end
 
+# What a reference walk gives for a place that it does not reach, apart from every
+# value a node can hold.
+struct _NotReached end
+const _NOT_REACHED = _NotReached()
+
 # A part that no template prints: the child whose input the path reaches first,
 # as a route reaches a child (`read_routed_child`), then the part itself.
 function _read_part_override_click(iomap, evt, stage_answer, path)
@@ -1593,12 +1598,8 @@ function _read_part_override_click(iomap, evt, stage_answer, path)
     children = get_child_iomaps(iomap)
     node, rest, taken = get_iomap_input(iomap), path, ReferenceStep[]
     while children !== nothing && rest isa ConcreteReference
-        node = try
-            evaluate_reference_step(rest.head, node)
-        catch exception
-            is_fault_exception(exception) || rethrow()
-            break
-        end
+        node = evaluate_reference_step(rest.head, node, _NOT_REACHED)
+        node === _NOT_REACHED && break
         push!(taken, rest.head)
         rest = rest.tail
         index = findfirst(child -> get_iomap_input(child) === node, children)
