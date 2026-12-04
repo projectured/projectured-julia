@@ -403,7 +403,21 @@ place, such as a key leaf and its value field.
 
 1. Measure the map calls of today: the time of each `map_reference_forward` and
    `map_reference_backward` of the template on all positions of the examples, and their share of
-   one click walk and one navigation sweep.
+   one click walk and one navigation sweep. **Done 2026-12-05** with
+   `tool/measure-template-maps.jl` on `main` `b3afd8c12`, in a worktree (`"none"`), Julia
+   `merged`, one process, 4 cores; each sweep runs once to compile, then once for the measure.
+   A call is outermost when no other template map encloses it; its time holds the maps of its
+   children.
+
+   | Sweep, measured run | Direction | Calls | Outermost | Sum | Mean | Median | p90 | p99 |
+   |---|---|---|---|---|---|---|---|---|
+   | `test_position_navigations`, 110.4 s | forward | 77 278 | 25 901 | 4.06 s | 157 µs | 97 µs | 356 µs | 677 µs |
+   | | backward | 120 566 | 50 291 | 5.86 s | 117 µs | 91 µs | 223 µs | 345 µs |
+   | `test_part_clicks`, 342.7 s | forward | 89 187 | 19 710 | 4.67 s | 237 µs | 154 µs | 584 µs | 815 µs |
+   | | backward | 95 614 | 29 963 | 5.01 s | 167 µs | 142 µs | 281 µs | 392 µs |
+
+   The template maps are 9.0 % of the navigation sweep and 2.8 % of the click sweep. The first
+   runs took 371.6 s and 708.7 s; the job had a peak of 3.0 GB.
 2. Add the step patterns, the pairs, the relations, `match_steps` and `build_steps`, and the test
    of fact 1.
 3. Write each kind of wiring as its pairs, one commit for each kind, with the check of fact 3.
