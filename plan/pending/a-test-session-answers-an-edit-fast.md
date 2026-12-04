@@ -362,6 +362,37 @@ in a repository: keep a copy of the file of before until the plan lands.
     about 120 ms is the time that the walk gained. In a profile of the walk, each sample in a
     throw is in the search of libunwind, and each comes from `evaluate_reference_step`. The fix
     of the throw and of the cost of a throw is not in this plan.
+- **Step 4, the second run (2026-12-04, the branch rebased on `main` `a08fa3a26` as
+  `95aeb9146`).** `main` had the fixes of two faults of the first run since then: a reference
+  that does not reach throws nothing (`2937256cb`), and the known growth of the memory cycle at
+  the level of the list (`92bac4e76`). The limits of the parts came from the record of the first
+  run at `"none"` (`--memory-from /var/tmp/worktree-compiles-none-land.tsv`), which gives the full
+  8 GB to a part that stopped there. The four numbers:
+
+  | | `326abbbb515e` | first run | second run |
+  | --- | --- | --- | --- |
+  | time on the clock | 123 min | 130 min | 101 min |
+  | sum of the times of the parts | 352 min | 494 min | 438 min |
+  | compile in the parts | 162 min | 344 min | 351 min |
+  | peak of the job | 26 GB | 33.6 GB | 31.1 GB |
+
+  The run does not pass: 797 of 799 parts ended, 1 fail, 0 error, 3,823 broken.
+  - The click group of `julia`, `rst`, `xml`, `json`, `yaml` and `syntax` took 326 s (1,806 s
+    and a stop in the first run, 452 s in `326abbbb515e`). `test_acp_connection` ended in 43 s
+    with a peak of 1.85 GB.
+  - `test_application` and `test_assistant_verbs` stopped at their limit of 600 s (339 s and
+    438 s in `326abbbb515e`; 530 s and 148 s in the first run). The stacks of both at the stop
+    are in a throw that searches the list of libunwind: `_zero_arg_constructible` of
+    `source/platform/domain/Domain.jl` calls the constructor of each document type with no
+    argument and catches the throw, to know if the type is insertable. A `@document` type with a
+    field that has no default throws `UndefKeywordError` there (`FormulaFormula`,
+    `WidgetTabPage`). The print of the explorer asks for the list of all candidates
+    (`get_insertion_candidates(Document)`), whose cache holds only until the next definition of a
+    method (`Base.get_world_counter()`), and the tests define methods often. So a print can probe
+    all the types again, and each probe that fails throws. The worktree runs the release 1.13.1
+    of Julia, which has no fix of the list of libunwind.
+  - `test_editor_memory_cycle` failed one check: a growth at
+    `….computation.rows_canvas.elements.elements`, which no known growth names.
 
 ## 8. Not in this plan
 
