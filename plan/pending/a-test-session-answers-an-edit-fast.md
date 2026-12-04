@@ -226,7 +226,10 @@ in a repository: keep a copy of the file of before until the plan lands.
   step. **Done when:** each text says what a process of a worktree compiles, no text says that
   a worker of a worktree starts from the recorded calls, and "The cycle of a change" gives the
   request of O2.
-- [ ] 4. **The run before the land of this plan is the measure of P1.** It runs all the parts in
+- [x] 4. **The run before the land of this plan is the measure of P1.** Done 2026-12-04 with the
+  third run, on `merged`: 89 minutes, 418 minutes, 357 minutes, 32.4 GB ("What the work found").
+  The run of `326abbbb515e` ran on the stock 1.13.1, so the clock is not a like comparison: the
+  fix of libunwind makes each throw cheap. The compile of the parts is 2.2 times as large. It runs all the parts in
   the worktree of this plan, so it runs with `"none"`. Write its time on the clock, the sum of
   the times of its parts, their compile, and the peak of its job into the plan, beside the run
   of `326abbbb515e`: 123 minutes, 352 minutes, 162 minutes, 26 GB. **Done when:** the plan
