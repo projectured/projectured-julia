@@ -208,7 +208,7 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   `../julia-merged-next` (1.13.4; the juliaup channel `merged` of the main checkouts). Steps 5 and
   6 do that.
 
-- [ ] 5. **The fix on `merged-next`.** Make the worktree `../julia-merged-unwind-regions` (branch
+- [x] 5. **The fix on `merged-next`.** Make the worktree `../julia-merged-unwind-regions` (branch
   `merged-unwind-regions` from `merged-next` `d710312159`), cherry-pick `53cec10b02`, build it
   there, and run `backtrace`, `stacktraces`, `exceptions`, `Profile` and the script of the issue.
   **Done when:** the tests pass as on `master` and the script shows the few entries of step 3.
@@ -218,6 +218,28 @@ Do the work in the worktree `../julia-unwind-regions`. Run each build and each t
   change of `src/`, `base/` or `stdlib/` since its build of 2026-11-24, so the land changes only
   `libjulia-codegen`, which holds `debuginfo.cpp`. The system image and the caches of the
   standard libraries do not depend on it, so no store needs a new whole build.
+
+  **Done** 2026-12-04. The build (8 min, 11.3 GB peak) gives no new warning. `backtrace`,
+  `stacktraces`, `exceptions` and `Profile` give 20,437 pass, 9 broken, 0 fail, 0 error; the new
+  test passes 12 of 12 on 4 threads. The script of the issue, on one thread:
+
+  | functions | ms now | ms with the fix | entries now | entries with the fix |
+  | --- | --- | --- | --- | --- |
+  | 0 | 0.41 | 0.38 | 210 | 74 |
+  | 10,000 | 15.71 | 0.37 | 10,217 | 75 |
+  | 20,000 | 65.60 | 0.38 | 20,217 | 77 |
+  | 40,000 | 125.27 | 0.39 | 40,217 | 80 |
+  | 80,000 | 255.47 | 0.40 | 80,217 | 88 |
+
+  The stress script on 10 threads: 32,000 functions, 108 entries, 0.38 ms per throw, 1,256,896
+  checks, 0 misses.
+
+  A fact of the fork: on 1.13, x86-64 links with RuntimeDyld (`RTDyldMemoryManagerJL`), not with
+  JITLink as `master` does. Its allocator puts each section in the first free place of any block,
+  so objects come out of the order of their addresses even on one thread; at the start, 2 entries
+  lay inside the range of a third. This gives the 74 entries at the start, and the claims handle
+  it: each such object gets its own, newer entry. The growth after 80,000 functions is 14
+  entries.
 - [ ] 6. **The land.** Fast-forward `merged-next` to the commit of step 5. Replace
   `usr/lib/libjulia-codegen.so.1.13.4` of `../julia-merged-next` with the built one by a copy and
   an atomic rename, never a `make` there: a process can start from that tree at any time. Check
