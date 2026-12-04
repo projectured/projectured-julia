@@ -436,7 +436,19 @@ in a repository: keep a copy of the file of before until the plan lands.
     projectured package that the omnet environment does not hold, in each worktree that loads
     it with the default load path: a record of the calls, a measure of compile ahead, a run of
     the main checkout through `julia-worktree`.
-  - Step 2 waits for a decision of the owner on the remedy.
+  - **The remedy (owner, 2026-12-04: "Agreed" to two seed folders, in place of a read of the
+    preference in each package).** The seed has two layers, and only `julia-worktree` changes:
+    `seed/compiled` holds the files of the main checkouts; the pass with `environment/worktree`
+    runs with the depot path `seed/worktree:seed`, so each file that it compiles goes into
+    `seed/worktree/compiled` and no file of `seed/compiled` changes; the omnet pass sees only
+    `seed`. The depot of a worktree copies `seed/worktree/compiled` to `compiled`, which takes
+    each new compiled file, and `seed/compiled` to `main/compiled`; `run` gives the depot path
+    `depot:depot/main:~/.julia:share`. A depot made before has no `main` layer and keeps its
+    one entry. A process of a worktree with the default load path that compiles a package that
+    reads no preference still writes it into the first depot under the name of the file of the
+    `"none"` form, so a record of the calls in a worktree after an edit can replace one file of
+    that worktree; the seed stays as it is. The copy of the tool of before is
+    `julia-worktree.before-two-seeds` in the scratchpad of the session.
 
 ## 8. Not in this plan
 
