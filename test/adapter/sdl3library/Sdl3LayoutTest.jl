@@ -24,5 +24,6 @@ function test_sdl3_layout()
         exported = names(Sdl3LibraryModule)
         @test :SDLK_A in exported && :SDL_SCANCODE_A in exported && :SDL_KMOD_CTRL in exported
         @test :Uint32 in exported && :SDL_CreateWindow in exported && :TTF_OpenFont in exported
+        @test :libsdl3 in exported && :libsdl3_ttf in exported && :libsdl3_image in exported
     end
 end

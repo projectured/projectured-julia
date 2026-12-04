@@ -24,6 +24,10 @@ const libsdl3_image = Sys.iswindows() ? "SDL3_image.dll" : Sys.isapple() ? "libS
 
 include("Sdl3Api.jl")
 
+# The three libraries, for a call that the generated functions can not make, such
+# as one that must not stop the collector of another thread.
+export libsdl3, libsdl3_ttf, libsdl3_image
+
 # Each name of the C API, as the headers spell it: the functions, the types and
 # the constants, the key codes `SDLK_…`, and the integer types `Uint8` to `Sint64`.
 for name in names(@__MODULE__; all = true)
