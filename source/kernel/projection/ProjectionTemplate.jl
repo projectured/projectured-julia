@@ -991,99 +991,33 @@ _map_backward(::Union{FixedNodeWiring,ConditionalNodeWiring}, iomap, reference; 
 
 # ── mixed node (fixed prefix + spliced collection) ─────────────────────────────
 #
-# Combines the fixed-children KeySlot/ProjectSlot handling (prefix children) with
-# the node collection delegation (trailing children), offset by the prefix length.
-# `.prefix_field{k}` ↔ `.children[slot].<value_field>{k}`; `.coll_field[i].tail` ↔
-# `.children[prefix_len+i].tail` (delegated). Paths are plain (checkpoint-free),
-# matching the surrounding node mappers.
+# The slots of the prefix give their pairs as in a fixed node, and the collection
+# gives the pairs of a node, after the prefix: an element `i` is the child
+# `prefix + i`, and a range or a position is shifted by the length of the prefix.
 
-function _map_forward(w::MixedNodeWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    core = reference
-    core isa EmptyReference && return _typed(w.outtype)
-    introduced = find_introduced_path(projection, core)
-    introduced === nothing || return introduced
-    (core isa ConcreteReference && core.head isa FieldReferenceStep) || return nothing
-    fname = Symbol(core.head.name)
-    for (k, slot) in enumerate(w.prefix_slots)
-        if slot isa KeySlot && slot.in_field === fname
-            inner = core.tail
-            inner isa EmptyReference &&
-                return _path(FieldReferenceStep(String(w.children_field)),
-                             ElementReferenceStep(k))
-            return _prepend(inner, FieldReferenceStep(String(w.children_field)),
-                            ElementReferenceStep(k),
-                            FieldReferenceStep(String(slot.value_field)))
-        elseif slot isa ProjectSlot && slot.in_field === fname
-            child = iomap.child_iomaps.prefix[fname][]
-            inner = map_reference_forward(child.projection, child, core.tail)
-            inner === nothing && return nothing
-            return _prepend(inner, FieldReferenceStep(String(w.children_field)),
-                            ElementReferenceStep(k))
-        end
-    end
-    if fname === w.coll_field
-        after = core.tail
-        if after isa ConcreteReference && after.head isa RangeReferenceStep
-            i = after.head.start + 1
-            ims = iomap.child_iomaps.coll[]
-            1 <= i <= length(ims) || return nothing
-            child_i = length(w.prefix_slots) + i
-            after.tail isa EmptyReference &&
-                return _path(FieldReferenceStep(String(w.children_field)),
-                             ElementReferenceStep(child_i))
-            inner = map_reference_forward(ims[i].projection, ims[i], after.tail)
-            inner === nothing && return nothing
-            return _prepend(inner, FieldReferenceStep(String(w.children_field)),
-                            ElementReferenceStep(child_i))
-        end
-    end
-    return nothing
+function _make_reference_pairs(w::MixedNodeWiring, _child_iomaps)
+    children, collection = String(w.children_field), String(w.coll_field)
+    count = length(w.prefix_slots)
+    [ReferencePair(@reference_pattern(∅), @reference_pattern(∅));
+     _make_slot_pairs(w.prefix_slots, children,
+                      (iomap, input_field) -> iomap.child_iomaps.prefix[input_field][]);
+     ReferencePair(@reference_pattern(field(^(collection))[i]), @reference_pattern(field(^(children))[i]);
+                   rest = :child, relation = ShiftValueRelation([:i], count, 1),
+                   find_child = _find_mixed_child);
+     ReferencePair(@reference_pattern(field(^(collection)){s:e}), @reference_pattern(field(^(children)){s:e});
+                   relation = ShiftValueRelation([:s, :e], count, 0))]
 end
 
-function _map_backward(w::MixedNodeWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    core = reference
-    core isa EmptyReference && return _typed(w.intype)
-    (core isa ConcreteReference && core.head isa FieldReferenceStep &&
-     core.head.name == String(w.children_field)) || return nothing
-    after = core.tail
-    (after isa ConcreteReference && after.head isa RangeReferenceStep) || return nothing
-    k = after.head.start + 1
-    leaf_path = after.tail
-    n_prefix = length(w.prefix_slots)
-    if k <= n_prefix
-        slot = w.prefix_slots[k]
-        if slot isa KeySlot
-            leaf_path isa EmptyReference &&
-                return _path(FieldReferenceStep(String(slot.in_field)))
-            lp = leaf_path
-            if lp isa ConcreteReference && lp.head isa FieldReferenceStep &&
-               lp.head.name == String(slot.value_field)
-                return _prepend(lp.tail, FieldReferenceStep(String(slot.in_field)))
-            end
-            return nothing
-        elseif slot isa ProjectSlot
-            inner = _map_child_backward(iomap.child_iomaps.prefix[slot.in_field][],
-                                        leaf_path)
-            inner === nothing && return nothing
-            return _prepend(inner, FieldReferenceStep(String(slot.in_field)))
-        else
-            return nothing
-        end
-    else
-        i = k - n_prefix
-        ims = iomap.child_iomaps.coll[]
-        1 <= i <= length(ims) || return nothing
-        leaf_path isa EmptyReference &&
-            return _path(FieldReferenceStep(String(w.coll_field)),
-                         ElementReferenceStep(i))
-        inner = _map_child_backward(ims[i], leaf_path)
-        inner === nothing && return nothing
-        return _prepend(_strip_checkpoints(inner),
-                        FieldReferenceStep(String(w.coll_field)), ElementReferenceStep(i))
-    end
+function _find_mixed_child(iomap, values)
+    child_iomaps = iomap.child_iomaps.coll[]
+    index = values[:i]
+    1 <= index <= length(child_iomaps) ? child_iomaps[index] : nothing
 end
+
+_map_forward(::MixedNodeWiring, iomap, reference; projection) =
+    _map_paired_forward(iomap, reference; projection)
+_map_backward(::MixedNodeWiring, iomap, reference; projection) =
+    _map_paired_backward(iomap, reference; projection)
 
 # ── inline node (computed token leaves; one bound token, rest decorative) ───────
 #

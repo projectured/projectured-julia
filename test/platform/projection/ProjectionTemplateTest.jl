@@ -523,5 +523,10 @@ function test_projection_template_pairs()
             state = Cell((slots, Dict{Symbol,Any}(), Cell[]))
             @test find_shadowed_pair(M._make_reference_pairs(conditional, state), nothing) === nothing
         end
+        @testset "a mixed node" begin
+            prefix = Any[M.KeySlot(:name, :value, String, String), M.IntroSlot(), M.ProjectSlot(:note)]
+            mixed = M.MixedNodeWiring(Any, Any, :children, prefix, :items)
+            @test find_shadowed_pair(M._make_reference_pairs(mixed, nothing), nothing) === nothing
+        end
     end
 end
