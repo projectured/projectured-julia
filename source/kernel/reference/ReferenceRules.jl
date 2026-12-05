@@ -519,6 +519,78 @@ end
 
 match_reference_pattern(::Symbol, ::Vector{PatStep}, ::Nothing) = nothing
 
+"""
+    split_reference_by_pattern(mode, pattern, reference) -> (bindings, rest) | nothing
+
+Match `pattern` against the front of `reference` under an arm word, as
+[`match_reference_pattern`](@ref) does, and answer the bindings with the rest of the path
+after the matched steps. `:at` leaves an empty rest, `:below` a rest that is not empty, and
+`:within` any rest. [`build_reference_from_pattern`](@ref) is its inverse.
+
+For the assistant.
+"""
+split_reference_by_pattern(mode::Symbol, pattern::Vector{PatStep}, reference::Reference) =
+    _match_pattern(mode, pattern, reference)
+
+split_reference_by_pattern(::Symbol, ::Vector{PatStep}, ::Nothing) = nothing
+
+# ------------------------------------------------------------
+# The build of a path from a pattern
+#
+# The inverse of the matcher for the steps that name one place each: a field, an
+# element, a position and a range, with a literal or a binder for each value. A
+# wildcard, a gap, an alternation or a type step names a set of paths or no step, so
+# a path can not be built from it.
+# ------------------------------------------------------------
+
+_build_value(pat::PatValueLiteral, ::AbstractDict{Symbol}) = pat.value
+
+function _build_value(pat::Union{PatValueBind,PatValueTypedBind}, bindings::AbstractDict{Symbol})
+    haskey(bindings, pat.name) ||
+        throw(ArgumentError("the pattern binds `$(pat.name)`, and the bindings hold no value for it"))
+    bindings[pat.name]
+end
+
+_build_value(pat::PatValue, ::AbstractDict{Symbol}) =
+    throw(ArgumentError("a `$(nameof(typeof(pat)))` names no one value, so no step can be built from it"))
+
+_build_step(step::PatStepField, bindings) = FieldReferenceStep(string(_build_value(step.namepat, bindings)))
+_build_step(step::PatStepIndex, bindings) = ElementReferenceStep(_build_value(step.idxpat, bindings))
+_build_step(step::PatStepPosition, bindings) = PositionReferenceStep(_build_value(step.idxpat, bindings))
+
+function _build_step(step::PatStepRange, bindings)
+    start = _build_value(step.startpat, bindings)
+    RangeReferenceStep(step.numbering === :element ? start - 1 : start, _build_value(step.stoppat, bindings))
+end
+
+_build_step(step::PatStep, _bindings) =
+    throw(ArgumentError("a `$(nameof(typeof(step)))` names no one step, so no path can be built from it"))
+
+"""
+    build_reference_from_pattern(pattern, bindings, rest = EmptyReference()) -> Reference
+
+The path of the steps of `pattern` with the values of `bindings`, then `rest`. Each step
+of `pattern` is a field, an element, a position or a range, and each of its values is a
+literal or a binder that `bindings` holds; another step or value throws an
+`ArgumentError`. A built range is `:forward`, and the built steps carry no node type.
+
+It is the inverse of [`split_reference_by_pattern`](@ref): for such a pattern,
+`split_reference_by_pattern(:within, pattern, build_reference_from_pattern(pattern, bindings, rest))`
+answers `bindings` and `rest`.
+
+# Example
+
+    pattern = [PatStepField(PatValueLiteral("items")), PatStepIndex(PatValueBind(:i))]
+    build_reference_from_pattern(pattern, Dict(:i => 3))   # .items[3]
+
+For the assistant.
+"""
+function build_reference_from_pattern(pattern::Vector{PatStep}, bindings::AbstractDict{Symbol},
+                                      rest::Reference = EmptyReference())
+    steps = ReferenceStep[_build_step(step, bindings) for step in pattern]
+    concat_references(Reference(steps...), rest)
+end
+
 # ------------------------------------------------------------
 # Answer evaluation
 #

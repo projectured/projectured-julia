@@ -1188,5 +1188,57 @@ function test_reference_rules()
         @test (@allocated _rules_compiled_case(path)) == 0
     end
 
+    # Each pattern of up to three steps of the kinds that name one place, built with
+    # values and a rest, splits back into the same values and the same rest.
+    @testset "a path built from a pattern splits back into its values and its rest" begin
+        M = ReferenceModule
+        step_choices(k) = [
+            (M.PatStepField(M.PatValueLiteral("f")), Dict{Symbol,Any}()),
+            (M.PatStepField(M.PatValueBind(Symbol(:n, k))), Dict{Symbol,Any}(Symbol(:n, k) => "g")),
+            (M.PatStepIndex(M.PatValueLiteral(2)), Dict{Symbol,Any}()),
+            (M.PatStepIndex(M.PatValueBind(Symbol(:i, k))), Dict{Symbol,Any}(Symbol(:i, k) => 3)),
+            (M.PatStepIndex(M.PatValueTypedBind(Symbol(:t, k), Int)), Dict{Symbol,Any}(Symbol(:t, k) => 1)),
+            (M.PatStepPosition(M.PatValueLiteral(0)), Dict{Symbol,Any}()),
+            (M.PatStepPosition(M.PatValueBind(Symbol(:p, k))), Dict{Symbol,Any}(Symbol(:p, k) => 4)),
+            (M.PatStepRange(M.PatValueLiteral(2), M.PatValueLiteral(4), :element), Dict{Symbol,Any}()),
+            (M.PatStepRange(M.PatValueBind(Symbol(:s, k)), M.PatValueBind(Symbol(:e, k)), :element),
+             Dict{Symbol,Any}(Symbol(:s, k) => 1, Symbol(:e, k) => 0)),
+            (M.PatStepRange(M.PatValueLiteral(1), M.PatValueLiteral(1), :gap), Dict{Symbol,Any}()),
+            (M.PatStepRange(M.PatValueBind(Symbol(:a, k)), M.PatValueBind(Symbol(:b, k)), :gap),
+             Dict{Symbol,Any}(Symbol(:a, k) => 0, Symbol(:b, k) => 5)),
+        ]
+        patterns = Any[(M.PatStep[], Dict{Symbol,Any}())]
+        for k in 1:3, (pattern, bindings) in filter(entry -> length(entry[1]) == k - 1, patterns)
+            for (step, step_bindings) in step_choices(k)
+                push!(patterns, (M.PatStep[pattern..., step], merge(bindings, step_bindings)))
+            end
+        end
+        @test length(patterns) == 1 + 11 + 11^2 + 11^3
+        mismatches = String[]
+        for (pattern, bindings) in patterns, rest in (EmptyReference(), Reference(_fld("r"), _el(2)))
+            built = build_reference_from_pattern(pattern, bindings, rest)
+            split = split_reference_by_pattern(:within, pattern, built)
+            if split === nothing || split[1] != bindings || split[2] != rest ||
+               (split_reference_by_pattern(:at, pattern, built) !== nothing) != (rest isa EmptyReference) ||
+               (split_reference_by_pattern(:below, pattern, built) !== nothing) == (rest isa EmptyReference)
+                push!(mismatches, "$pattern $bindings $rest")
+            end
+        end
+        @test isempty(mismatches)
+    end
+
+    @testset "a path is built only from a pattern that names one place" begin
+        M = ReferenceModule
+        @test build_reference_from_pattern(M.PatStep[M.PatStepField(M.PatValueLiteral("items")),
+                                                     M.PatStepIndex(M.PatValueBind(:i))],
+                                           Dict(:i => 3)) == Reference(_fld("items"), _el(3))
+        @test_throws ArgumentError build_reference_from_pattern(
+            M.PatStep[M.PatStepField(M.PatValueWildcard())], Dict{Symbol,Any}())
+        @test_throws ArgumentError build_reference_from_pattern(
+            M.PatStep[M.PatStepIndex(M.PatValueBind(:i))], Dict{Symbol,Any}())
+        @test_throws ArgumentError build_reference_from_pattern(
+            M.PatStep[M.PatStepAny()], Dict{Symbol,Any}())
+    end
+
 end
 end # test_reference_rules

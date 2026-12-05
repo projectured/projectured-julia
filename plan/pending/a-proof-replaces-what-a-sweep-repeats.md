@@ -420,6 +420,28 @@ place, such as a key leaf and its value field.
    runs took 371.6 s and 708.7 s; the job had a peak of 3.0 GB.
 2. Add the step patterns, the pairs, the relations, `match_steps` and `build_steps`, and the test
    of fact 1.
+
+   **The form of the patterns (2026-12-05).** The assistant asked: do the pairs use the
+   `PatStep` patterns of `@reference_rules`, with a new build of a path from the bound values
+   (A), or the new concrete pattern type of §11.2 (B)? The assistant recommended A, so that the
+   kernel keeps one form of pattern. The owner answered "continue", and the work follows A:
+
+   - The step patterns are `PatStepField`, `PatStepIndex`, `PatStepPosition` and
+     `PatStepRange` of `ReferenceCase.jl`, with a `PatValueLiteral`, a `PatValueBind` or a
+     `PatValueTypedBind` for each value. A position is its own kind, beside the element and the
+     range of §11.2.
+   - `match_steps` is `split_reference_by_pattern(mode, pattern, reference)` in
+     `ReferenceRules.jl`. It answers the bindings and the rest after the matched steps, with
+     the arm words of `@reference_rules`: `:at`, `:below` and `:within`.
+   - `build_steps` is `build_reference_from_pattern(pattern, bindings, rest)` in
+     `ReferenceRules.jl`. Another step or value throws an `ArgumentError`.
+   - A built range is `:forward`, because a pattern holds no direction. So a range pair of
+     step 3 loses the direction of a `:backward` range. Step 3 must solve this before a range
+     pair lands, or report it.
+   - Fact 1 holds by the test "a path built from a pattern splits back into its values and its
+     rest" in `test/kernel/reference/ReferenceRulesTest.jl`: each of the 1 464 patterns of 0 to
+     3 steps, from 11 choices for each step, with an empty rest and a rest of two steps. Commit
+     of the build and the test: see the log of the branch.
 3. Write each kind of wiring as its pairs, one commit for each kind, with the check of fact 3.
    The sweeps of today check that the behaviour stays the same, except P-R1.
 4. Measure again, with the bar "not slower than step 1".
