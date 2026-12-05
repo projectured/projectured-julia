@@ -611,6 +611,23 @@ place, such as a key leaf and its value field.
    sweep, against 9.0 % and 2.8 %. The two sweeps gave no fail and no error (9 410 pass and
    284 pass). **Done 2026-12-05.**
 
+   **A fault that the run of all the parts found (2026-12-05).** The run of all the parts on
+   `e421ddf2b` gave 882 fail in four parts: `test_typeins` 845, `test_catalog` 24,
+   `test_repls` 12 and `test_editor_memory_cycle` 1. Each fail of the first three is the
+   error "under-typed @reference" in the book, YAML and FSM diagram examples, for example
+   Delete with the caret at `.elements[1].elements[3].elements[1].content{0}` of the book.
+   The cause is in step 2: a pair stripped the node types of a rest that it copies. The
+   leaf of a book paragraph prints the flat text of a `TextBlock`, so the backward map gives
+   `.content{0:1}`. The typing from the root can not follow a range of the flat text of a
+   block, so the end of the path had no type, and the `@reference` of the book that holds the
+   path threw. The map of `main` kept the types of that rest. Now a copied rest keeps its
+   node types, because the two sides hold the same value below the matched sides, and the
+   typing from the root replaces each type that it can read. A new check in
+   `test_reference_pair` fails without the fix. With the fix, the four parts give no fail
+   and no error, with the counts of the other stored runs (`test_typeins` 5 148 pass and
+   20 broken, `test_repls` 31 833 pass and 369 broken). The fail of the memory test is
+   noise of its measure: it passes alone, and it failed in the same way in two older runs.
+
 ## Appendix. The experiment of 2026-12-01
 
 The script is a model in Python of four functions of `SdlBackend.jl`: `_intersect_boxes`,

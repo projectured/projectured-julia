@@ -13,6 +13,17 @@ _pair_field(name) = FieldReferenceStep(name)
 _pair_element(i) = ElementReferenceStep(i)
 _pair_range(start, stop, direction = :forward) = RangeReferenceStep(start, stop, direction)
 
+# The node type of each node of `reference`, the terminal last.
+function _get_pair_types(reference)
+    types = Any[]
+    while reference isa ConcreteReference
+        push!(types, reference.type)
+        reference = reference.tail
+    end
+    push!(types, reference.type)
+    types
+end
+
 # A toy node: a label, then the items, each an entry with a name. Its output is a list
 # of children: the label leaf first, then one leaf for each item, each with a text.
 function _make_toy_node_pairs()
@@ -130,6 +141,22 @@ function test_reference_pair()
         @test forward(Reference(F("other"))) === nothing
         @test backward(Reference(F("children"), E(1), F("other"))) === nothing
         @test backward(Reference(F("children"), R(0, 2))) === nothing
+    end
+
+    # A rest that a pair copies keeps its node types: a typing from the root can not
+    # follow every place in a text value, such as a range of the flat text of a block.
+    @testset "a rest that a pair copies keeps its node types" begin
+        node = _make_toy_node_pairs()
+        F, E, R = _pair_field, _pair_element, _pair_range
+        typed_rest = ConcreteReference(String, R(1, 3), EmptyReference(String))
+        output = find_output_reference(node, 3, concat_references(Reference(F("label")), typed_rest);
+                                       map_child = _map_toy_child_forward)
+        @test strip_reference_types(output) == Reference(F("children"), E(1), F("text"), R(1, 3))
+        @test _get_pair_types(output) == [nothing, nothing, nothing, String, String]
+        input = find_input_reference(node, 3, concat_references(Reference(F("children"), E(1), F("text")), typed_rest);
+                                     map_child = _map_toy_child_backward)
+        @test strip_reference_types(input) == Reference(F("label"), R(1, 3))
+        @test _get_pair_types(input) == [nothing, String, String]
     end
 
     @testset "a table relation names a section by the index of its field" begin

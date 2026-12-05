@@ -187,8 +187,8 @@ decides: it builds its output side with the values that its relation gives and w
 the rest, which the child maps for a `:child` pair. `map_child(child, rest)` maps that
 rest forward. When nothing follows the matched side, and its last step is an element, a
 position or a range, the last built step has the direction of that range. A rest that the pair
-copies loses its node types, because the types of one document are not those of the
-other. When no pair matches, when the relation does not accept the values, or when there
+copies keeps its node types, because the two sides hold the same value below the matched
+sides. The built sides have no node types. When no pair matches, when the relation does not accept the values, or when there
 is no child or the child maps the rest to `nothing`, the answer is `nothing`.
 """
 find_output_reference(pairs::AbstractVector{ReferencePair}, state, reference::Reference; map_child) =
@@ -221,7 +221,7 @@ function _find_paired_reference(pairs::AbstractVector{ReferencePair}, state, ref
             mapped_rest = map_child(child, rest)
             mapped_rest === nothing && return nothing
         else
-            mapped_rest = strip_reference_types(rest)
+            mapped_rest = rest
         end
         return build_reference_from_pattern(other_side, other_values; rest = mapped_rest,
                                             direction = _get_matched_direction(side, reference, rest))
