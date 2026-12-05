@@ -1021,50 +1021,25 @@ _map_backward(::MixedNodeWiring, iomap, reference; projection) =
 
 # ── inline node (computed token leaves; one bound token, rest decorative) ───────
 #
-# Only the bound token is addressable: `.bound_field{k} ↔ .children[bound_index].
-# <value_field>{k}`, whole `.bound_field ↔ .children[bound_index]`. Decorative tokens have
-# no input pre-image, so a cursor on one is left to the consumer's flat-offset
-# reader (returns nothing here).
+# Only the bound token has an input place: the whole bound field is the whole token,
+# and a place in the field is the same place in the value of the token. The other
+# tokens are parts that the node printed.
 
-function _map_forward(w::InlineWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    core = reference
-    core isa EmptyReference && return _typed(w.outtype)
-    introduced = find_introduced_path(projection, core)
-    introduced === nothing || return introduced
-    if core isa ConcreteReference && core.head isa FieldReferenceStep &&
-       Symbol(core.head.name) === w.bound_field
-        inner = core.tail
-        inner isa EmptyReference &&
-            return _path(FieldReferenceStep(String(w.children_field)),
-                         ElementReferenceStep(w.bound_index))
-        return _prepend(inner, FieldReferenceStep(String(w.children_field)),
-                        ElementReferenceStep(w.bound_index),
-                        FieldReferenceStep(String(w.value_field)))
-    end
-    return nothing
+function _make_reference_pairs(w::InlineWiring, _child_iomaps)
+    whole = ReferencePair(@reference_pattern(∅), @reference_pattern(∅))
+    w.bound_index == 0 && return [whole]
+    children, bound, value = String(w.children_field), String(w.bound_field), String(w.value_field)
+    index = w.bound_index
+    [whole,
+     ReferencePair(@reference_pattern(field(^(bound))), @reference_pattern(field(^(children))[^(index)])),
+     ReferencePair(@reference_pattern(field(^(bound))),
+                   @reference_pattern(field(^(children))[^(index)].field(^(value))); rest = :any)]
 end
 
-function _map_backward(w::InlineWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    core = reference
-    core isa EmptyReference && return _typed(w.intype)
-    (core isa ConcreteReference && core.head isa FieldReferenceStep &&
-     core.head.name == String(w.children_field)) || return nothing
-    after = core.tail
-    (after isa ConcreteReference && after.head isa RangeReferenceStep) || return nothing
-    # decorative ⇒ flat fallback
-    after.head.start + 1 == w.bound_index || return nothing
-    leaf_path = after.tail
-    leaf_path isa EmptyReference &&
-        return _path(FieldReferenceStep(String(w.bound_field)))
-    lp = leaf_path
-    if lp isa ConcreteReference && lp.head isa FieldReferenceStep &&
-       lp.head.name == String(w.value_field)
-        return _prepend(lp.tail, FieldReferenceStep(String(w.bound_field)))
-    end
-    return nothing
-end
+_map_forward(::InlineWiring, iomap, reference; projection) =
+    _map_paired_forward(iomap, reference; projection)
+_map_backward(::InlineWiring, iomap, reference; projection) =
+    _map_paired_backward(iomap, reference; projection)
 
 # ── section-grouped node ───────────────────────────────────────────────────────
 #

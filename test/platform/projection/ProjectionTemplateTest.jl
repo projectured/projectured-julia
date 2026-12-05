@@ -528,5 +528,9 @@ function test_projection_template_pairs()
             mixed = M.MixedNodeWiring(Any, Any, :children, prefix, :items)
             @test find_shadowed_pair(M._make_reference_pairs(mixed, nothing), nothing) === nothing
         end
+        @testset "an inline node" begin
+            inline = M.InlineWiring(Any, Any, :children, 2, :text, :value, String, String)
+            @test find_shadowed_pair(M._make_reference_pairs(inline, nothing), nothing) === nothing
+        end
     end
 end
