@@ -1060,7 +1060,9 @@ macro is written, so the value holds no expression.
     @reference_pattern field(^(name))[i]    # the field `items`, then an element bound to `i`
 
 [`split_reference_by_pattern`](@ref) matches the pattern, and
-[`build_reference_from_pattern`](@ref) builds a path from it.
+[`build_reference_from_pattern`](@ref) builds a path from it. `reference_pattern"…"`
+gives the same kind of value from the text of a configuration key, which binds no
+name.
 """
 macro reference_pattern(path)
     _quote_pattern(_rules_pattern(path))
