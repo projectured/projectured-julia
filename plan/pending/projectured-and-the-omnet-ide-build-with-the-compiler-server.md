@@ -1019,8 +1019,9 @@ is `c101fa8ed`.
     as row 28 (`docs/julia-changes.md`).
 - [x] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
   object files. Check: step 8 again.
-  - **Done (2026-12-05), on the branch of the compiler server (`8fcbfb3` and `843e8ba`, not
-    landed).** The link step needs about 1 GiB in place of 9.6 GiB, and 1.8 s in place of
+  - **Done (2026-12-05), landed and pushed by the word of the owner ("land and push all":
+    the compiler server `8fcbfb3` and `843e8ba`, projectured-julia `44f766758`).** The link
+    step needs about 1 GiB in place of 9.6 GiB, and 1.8 s in place of
     17 s. **The largest memory of the job does not go down**, because the save needs as
     much as the link did: 9.35 and 9.50 GiB. M2 (10 GiB, D15) holds for the two builds.
   - **The measure:** the link of one kept archive of the image of the omnet IDE (129,868
