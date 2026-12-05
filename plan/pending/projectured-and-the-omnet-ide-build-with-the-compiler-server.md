@@ -90,7 +90,9 @@ Step 7 measured the first build of projectured again on 2026-12-05, after the st
 memory of all processes of the job, with no file cache). The record of step 7 has the
 conditions. Step 8 measured the first build of the omnet IDE on the same day: 2,005 s and
 30.1 GiB for the merged branch, 921 s and 9.6 GiB for the compiler server, on our Julia with
-commit 35. The record of step 8 has the conditions.
+commit 35. The record of step 8 has the conditions. Step 11 measured "an exported name comes"
+on the same day: the compiler server writes a file of changes in 25.1 s, and no whole image.
+The record of step 11 has the conditions.
 
 ### 4.3 The memory of a first build, by kind
 
@@ -1096,9 +1098,126 @@ is `c101fa8ed`.
 
 ### The edit gap
 
-- [ ] **11 (CS). An exported name that comes gives a file of changes:** the check of the
+- [x] **11 (CS). An exported name that comes gives a file of changes:** the check of the
   written pages, as section 11.6 of the design document has it. Check: a new gate case on the
   test project, with the bytes of a whole build; the time of the edit on projectured (M4).
+  - **Done 2026-12-05, not landed:** the commits `6953b8b` (the code and the unit tests),
+    `771134c` (the test project and the gate cases) and `99670b9` (the design document) on
+    the branch `julia-release-1-14` of the compiler server. The edit on projectured gives a
+    file of changes in 25.1 s. Before, it gave the whole image in 149.0 s.
+  - **Started 2026-12-05** by the word of the owner ("yes, continue with step 11"), on the
+    branch `julia-release-1-14` of the compiler server. No change of Julia is planned.
+  - **The parts of the work (by the assistant, from section 11.6 of the design document):**
+    1. A new source file `src/pages.jl` with the prefix `pages_`: the address range of the
+       image of the process, the owner map, the copy of before, the read of the soft-dirty
+       bits, the compare of the words, and the class of each word.
+    2. The owner map has four bits for each word of the image, and not the two bits of the
+       design text, because it has more than four classes: no owner, accepted, the header of
+       an object of the map (only the bits of the collector can differ), the counter of the
+       generated names of a module of the program (only its 32 bits), and the word of a
+       method with the marks of the scan of its source (only that byte). The results process
+       writes it into the base folder, before its other work (`changes_results`).
+    3. The check runs in the apply around the evaluations of the queue (`rc_apply_tracked`),
+       only in the process of the changes (`changes_build` arms it). It starts before the
+       first change of the queue with the id X, D2 or E1, and only when each change of the
+       queue is one that a file carries or has one of these ids. So a change that joins the
+       queue while the apply evaluates is also in the check.
+    4. `changes_build` goes on to the file of changes when the check accepts each word. Else
+       it answers the whole image, and the reason names the first word and its owner.
+    5. The file of changes carries the counter of the generated names of each module of the
+       program whose counter moved, and the install moves the counter forward.
+    6. The generated test project gets a loop of the form of projectured in its application
+       module, which exports again each name that the low package exports. The edit "an
+       export of a function of the first build" of the changes gate is the new gate case.
+    7. Unit tests of the check, the gates, and then the measure of the edit on projectured.
+  - **What is built (2026-12-05).** The seven parts are built, not landed. The design
+    document has the record: section 11.6, "The check as it is built". Where the code is
+    more than the parts above:
+    - *Seven classes, not five.* Two more: "state of this package" (the globals of the
+      compiler server, and the registry of the log ids of Julia), and "mark byte" (only the
+      second byte of a word: the mark of a module for an export after its load, and the
+      count of the entries of a type name in the type map). The "counter" class also holds
+      the most arguments of a method for a type name.
+    - *Two looks more, in each build, with or with no check* (`changes_select`). A new or a
+      deleted method of a module that is not of the program gives the whole image. A used
+      module of a module of the program with other flags (`Base.Experimental.@reexport`)
+      gives the whole image.
+    - *The wait and the collection.* Before the copy of before, the process waits for each
+      task (`jl_task_wait_empty`), flushes its output and runs a full collection. After the
+      evaluations it waits, runs a full and a quick collection, and waits again, as Julia
+      does before it writes an image.
+    - *A map file that is not whole* starts no check.
+  - **Faults that the work found, each corrected and with a test:**
+    1. *The first measure on projectured.* The edit gave the whole image in 149.0 s. The
+       check did not accept 4 words. They are in a table of the type map that is the value
+       of another table (the runtime splits a table of type names by the type again). The
+       walk of the owner map now enters each table.
+    2. *A review of the change by a subagent,* each point checked in the source by the
+       assistant. A method of another module was in no file, and the check accepted its
+       words in the method table: now a look. A task, a timer or a finalizer of a statement
+       wrote after the check: now the wait and the collections. The word of the mark of a
+       module also holds the limit of the inference, and each word of a type name was
+       accepted: now the class "mark byte" and a class for each field of a type name. The
+       flags of a used module were accepted: now no class, and a look.
+    3. *The gate.* Julia starts a task in each process that waits for its first run (the
+       listener for a profile). The wait at the end of the check gave it its first run, and
+       it stored into the table of the open handles of Julia, an object of the image. Three
+       gate cases gave the whole image. The process now waits before the copy too.
+  - **The checks (2026-12-05, our Julia `1.14.0-beta2.35`, the final code).** The unit tests:
+    432 of 432. The gate `changes`: 21 cases pass. Its new case "an export of a function of
+    the first build" gives a file of changes with the bytes of a whole build: 170 pages
+    written, 268 words differ, each accepted, 64.0 ms from the start of the check to its
+    end. Its second new case "an export of a function of the middle package of the first
+    build" gives the whole image, with the reason at the global `GenApp.KEPT_NAMES`: its
+    loop also stores each name in a list. The gates `project_run` and `executable` pass, and
+    `bench/check_edits.jl` passes for the two new edits. The owner map of the small test
+    project has 9,575,307 words with a class, and the results process writes it in 0.54 s.
+  - **The measure on projectured (2026-12-05, the final code, our Julia `1.14.0-beta2.35`).**
+    Each build runs in a job of 8 cores with a limit of 16 GiB, from the plan worktree, with
+    the project file as `bin/build_projectured --no-compile` writes it.
+
+    | build | way | wall time | largest memory of the job | jobs of other sessions beside it |
+    |---|---|---|---|---|
+    | first build | first | 474.2 s | 12.0 GiB | none at its start; two started while it ran |
+    | no edit | nothing | 1.8 s | 852 MiB | `template-rules-frame`, `template-rules-omnet` |
+    | one more name (`_format_kinds`) in the `export` line of `source/kernel/agent/AgentModule.jl` | a file of changes | 25.1 s | 3.4 GiB | the same two |
+
+    - *The owner map:* 39,282,595 words with a class, written in 1.04 s by the results
+      process. The file has 44,144,208 bytes, for an image file of 872,509,560 bytes.
+    - *The check:* 330 pages written, 367 words differ (277 accepted, 84 header, 1 counter,
+      3 state of this package, 2 mark byte), 0 not accepted. It takes 395.1 ms from its start
+      to its end, with the evaluations. Of them, 117.4 ms are the wait and the collection
+      before the copy, and 123.3 ms are the wait and the collections after the evaluations.
+    - *Where the 25.1 s go:* the process of the changes takes 24.5 s, and the apply 23.1 s of
+      them. The trial of the apply takes 20.5 s: the edit touches 21,995 names, and the trial
+      compares 2,564 of 2,701 candidates. The rest of the process (the select, the compile
+      and the write of the file) takes 1.4 s, and the link under 0.1 s.
+    - *The result:* the executable starts 5 of 5 times (`projectured --build-info`, exit
+      code 0, 0.31 s each). The image with the file has the new export in `AgentModule`, in
+      `KernelModule` and in `ProjecturedKernel`, so the file carries what the two loops did.
+    - *The first measure of the day, with the walk that did not enter each table:* first
+      build 497.3 s and 11.8 GiB, and the edit gave the whole image in 149.0 s (fault 1
+      above). A land run of another session (10 cores) ran beside that build of the edit.
+  - **M4 for a name that comes.** The first part holds: a file of changes. The second part
+    ("not longer than the merged branch") is not compared. The plan has no measured time of
+    the merged branch for this edit (section 4.2 says "seconds"), and step 11 measured only
+    the compiler server. The trial decides the time, and the check does not: 20.5 s of the
+    25.1 s.
+  - **Decisions of the assistant (proposed):**
+    - The two looks give the whole image also for an edit that a file carried before by
+      its id. The file did not hold these changes, so the image of such a build was wrong.
+    - The functions that write the owner map get no `precompile` in the image of the
+      compiler server. The results process writes the map one time for each image (0.38 to
+      0.55 s on the small test project, 0.86 s on projectured).
+  - **Not built, and not examined:**
+    - A statement that runs again because it names a changed constant has the id of that
+      change. The check starts by the id, so it does not start for such a statement. The
+      code of before step 11 has this rule.
+    - A deleted method of an image of another module has a look and no test.
+    - The review said that a file carried `@eval Base f(::T) = 1` as A1 and
+      `@reexport using` as C3 before step 11. The assistant did not check these two claims.
+    - A side finding in our Julia, with no change: a compiled store into the field
+      `max_methods` of a type name has no effect, and a store at the top level works.
 - [ ] **12 (CS). An exported name that leaves gives a file of changes,** as the same section
   has it. Check: as step 11.
 
@@ -1147,7 +1266,9 @@ is `c101fa8ed`.
   compile queue of Julia gives each of them in the same group or in an earlier one.
 - The start of projectured with the upstream image format, and if a file of changes works
   with that format.
-- The time of the two `export` edits with a file of changes.
+- The time of the two `export` edits with a file of changes. Step 11 answers the first one:
+  25.1 s on projectured for a name that comes, of which the trial of the apply takes 20.5 s.
+  The time for a name that leaves is not known (step 12).
 - ~~If the omnet IDE builds with the compiler server at all: the image of the measure of
   projectured held 39 of the 128 dependencies of `environment/all`.~~ Answered in step 8:
   it builds, with 161 packages in its manifest, and its executable starts, on our Julia
