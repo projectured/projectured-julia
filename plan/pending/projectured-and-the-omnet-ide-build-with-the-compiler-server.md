@@ -42,6 +42,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D11 | (2026-12-04, after the first try of step 1) The base of our Julia is the branch `release-1.14`, not master. The start speed comes when Julia 1.15 is a release. | "I also agree, let's switch to release-1.14, it's less fragile, we will get the startup speed with 1.15 when it becomes a release" |
 | D12 | (2026-12-04, after step 1) Commit 34 of the series (`4a2d85356f`, 16 lines in `src/jitlayers.cpp`) stays in our Julia while the base is 1.14. The series does not take the upstream change JuliaLang/julia #64648 (123 lines added, 99 removed, 7 files). | "Agreed", the answer to the question with the two ways, where the assistant recommended to keep commit 34 |
 | D13 | (2026-12-04, after the measure of step 6) The build sets no heap limit. This changes P5. | "Do all of that I agree", the answer to the report of the steps 2 to 6, where the assistant recommended the land "with no heap limit" |
+| D14 | (2026-12-05, after the first run of step 8) The third fault of step 8 is corrected in our Julia: commit 35 of the series (`054687f6c2`, 10 lines in `src/aotcompile.cpp`, and its test). | "yes", the answer to the question "Do I correct this fault in our Julia?" |
 
 **Open after D11, a question for the owner.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -87,9 +88,8 @@ Step 7 measured the first build of projectured again on 2026-12-05, after the st
 1,548 s and 24.2 GiB for the merged branch, 585 s and 8.4 GiB for the compiler server (the
 memory of all processes of the job, with no file cache). The record of step 7 has the
 conditions. Step 8 measured the first build of the omnet IDE on the same day: 2,005 s and
-30.1 GiB for the merged branch, about 755 s and 9.6 GiB for the compiler server, whose image
-does not load before a fault of our Julia is corrected. The record of step 8 has the
-conditions.
+30.1 GiB for the merged branch, 921 s and 9.6 GiB for the compiler server, on our Julia with
+commit 35. The record of step 8 has the conditions.
 
 ### 4.3 The memory of a first build, by kind
 
@@ -175,6 +175,8 @@ pointers. It is open, in review, and marked for a backport to 1.14 (checked agai
   is new and for this base only (step 1 gives the cause). The fast test parts on it
   (2026-12-04): 700 of 700 parts of projectured with no failure, and 265 parts of omnet with
   one failure of a check of a time, which stock Julia has also. The slow parts did not run.
+- After step 8 our Julia is `1.14.0-beta2.35`: the branch at `054687f6c2`, 35 commits, 2,316
+  new lines in 29 files (D14). The test parts of projectured and of omnet did not run on it.
 
 ## 5. The conditions of the switch
 
@@ -845,84 +847,92 @@ is `c101fa8ed`.
   - The design document of the compiler server has the measure, the two faults and their
     corrections (`docs/architecture.md`, section 11.3; the commits `7c56c14`, `84b8c31`
     and `dac1a62`).
-- [ ] **8 (CS, O). The first build of the omnet IDE with the compiler server**, in the same
+- [x] **8 (CS, O). The first build of the omnet IDE with the compiler server**, in the same
   way, against M1 and M2. The result says if the steps 9 and 10 run.
-  Measured on 2026-12-05. The step stays open, because the image of the build does not load
-  (the third fault, below). No source file of a repository changed. The owner started the
-  step with the words "then continue", after "yes, land and push".
+  Done on 2026-12-05, in two runs. The owner started the step with the words "then
+  continue", after "yes, land and push". The first run found a third fault: the image did
+  not load. The owner approved its correction in our Julia (D14). The second run is on the
+  corrected Julia, and the numbers below are its numbers.
 
-  **The result.** The omnet IDE builds with the compiler server. With the same content in
-  the image, the first build takes about 755 s against 2,005 s, so M1 holds on the omnet
-  IDE. The memory of the job is 9.6 GiB against 30.1 GiB, so the number of D7 for the
-  executable (8 GiB) does not hold. By P6, step 9 runs, and step 10 waits for the decision
-  of the owner. The image does not load: it names one function that no object file defines.
-  The cause is in our Julia, and it is not corrected.
+  **The result.** The omnet IDE builds with the compiler server, and its executable starts.
+  With the same content in the image, the first build takes 921 s against 2,005 s, so M1
+  holds on the omnet IDE. The memory of the job is 9.6 GiB against 30.1 GiB, so the number
+  of D7 for the executable (8 GiB) does not hold. By P6, step 9 runs, and step 10 waits for
+  the decision of the owner.
 
   **The conditions.** As in step 7. The sources are `main` of omnet-julia (`5878ae4fc`) and
   `main` of projectured (`36c093ffc`), at the neutral paths of `julia-worktree`. Each build
   is one job of `bounded-run` with 8 cores and no network, one after the other. The merged
   build is `bin/build_omnet_ide` with no option, on the Julia `merged-next` (`fe67982d06`,
-  1.13.4). The build with the compiler server is `CompilerServer.executable_build`
-  (`dac1a62`) on our Julia `1.14.0-beta2.34` (`4a2d85356f`), with `-O3 -g1` and 8 image
-  threads, on the package that `bin/build_omnet_ide --no-compile` wrote, with a manifest of
-  Julia 1.14. That manifest has 161 packages; 48 of them are path packages, and the project
-  does not name 9 of the tracked ones. The words of the table are those of step 7.
+  1.13.4), in the first run. The build with the compiler server is
+  `CompilerServer.executable_build` (`dac1a62`) on our Julia `1.14.0-beta2.35`
+  (`054687f6c2`), with `-O3 -g1` and 8 image threads, on the package that
+  `bin/build_omnet_ide --no-compile` wrote, with a manifest of Julia 1.14. That manifest
+  has 161 packages; 48 of them are path packages, and the project does not name 9 of the
+  tracked ones. Each build of the compiler server starts from a depot that holds the
+  compiled files of the build tool only. The words of the table are those of step 7.
 
   | Measure | Merged branch | Compiler server, the build as it is | Compiler server, the content of the merged image |
   |---|---|---|---|
-  | Wall time of the command | 2,005 s | 632 s | 697 s; about 755 s with the package files (below) |
+  | Wall time of the command | 2,005 s | 710 s | 921 s |
   | Of it, the workload trace | 787 s | no trace | no trace: it takes the statements of the merged trace |
-  | Processor time of the job | 3,010 s | 1,261 s | 1,415 s |
+  | Processor time of the job | 3,010 s | 1,350 s | 1,698 s |
   | Memory of the job, largest | 30.1 GiB | 8.8 GiB | 9.6 GiB |
-  | The job with its file cache (`memory.peak`; the caps were 34, 24 and 24 GiB) | 32.1 GiB | 15.0 GiB | 16.6 GiB |
-  | Largest process | 29.8 GiB, the image process | 9.1 GiB, the linker | 10.1 GiB, the linker |
-  | The loaded process, largest, in the save | | 9.1 GiB | 9.9 GiB |
+  | The job with its file cache (`memory.peak`; the caps were 34, 24 and 24 GiB) | 32.1 GiB | 12.4 GiB | 14.7 GiB |
+  | Largest process | 29.8 GiB, the image process | 9.3 GiB, the loaded process in the save | 10.1 GiB, the linker |
+  | The loaded process, largest, in the save | | 9.3 GiB | 9.5 GiB |
   | The linker of the image | 2.5 GiB | 9.1 GiB | 10.1 GiB |
-  | Largest process that writes a package file | 2.2 GiB (`OmnetIde`) | 0.7 GiB (`DataFrames`) | none ran |
-  | Functions in the image (the compiler server: with the stand-in below) | 117,209 | 96,743 | 108,830 |
+  | The process of the results of the image | | 3.3 GiB | 2.8 GiB |
+  | Largest process that writes a package file | 2.2 GiB (`OmnetIde`) | 0.6 GiB (`DataFrames`) | 0.7 GiB (`DataFrames`) |
+  | Functions in the image | 117,209 | 96,743 | 108,833 |
   | Of them, functions of the projectured packages | 55,647 | 43,445 | 54,209 |
   | Of them, functions of the omnet packages | 3,003 | 2,773 | 2,913 |
-  | Image file | 1,711 MiB | 1,054 MiB | 1,133 MiB |
+  | Image file | 1,711 MiB | 1,054 MiB | 1,131 MiB |
 
   - **The build as it is** has the default lowering of Julia 1.14 and no statements file.
   - **The content of the merged image** is a build with the lowering of before
     (`JULIA_USE_FLISP_LOWERING=true`) and the statements file of the merged trace (28,344
-    statements; 86 of them compile no code). It needs no workload file for the names, after
+    statements; 72 of them compile no code). It needs no workload file for the names, after
     the correction `dac1a62`. Its image holds 97 % of the functions of the projectured and
     of the omnet packages of the merged image.
-  - **An error of the measure (the assistant).** The second build of the compiler server
-    started from the depot of the first one, so its package files were there (0.2 s in
-    place of 57.6 s). The 755 s are 697 s and those 58 s. In the two builds the step
-    "results of the image" stopped at once, because the image does not load. On projectured
-    that step takes 26 to 28 s. A build after the correction of the third fault must
-    measure the two numbers again, from a clean depot.
+  - **The two runs.** The first run, on the Julia of before (`4a2d85356f`): 632 s and
+    8.8 GiB for the build as it is, 697 s and 9.6 GiB with the content of the merged image.
+    Those two times have no step "results of the image", because the image did not load,
+    and the second one has no package files, because the build started from the depot of
+    the first one (an error of the assistant). The second run has each step.
+  - **The time of one build is not the same in the two runs.** The inference and machine
+    code step of the build with the content of the merged image takes 526 s in the first
+    run and 629 s in the second one, and that of the build as it is takes 471 s and 492 s.
+    No other job of `bounded-run` ran beside the builds of the second run. The cause is not
+    known.
 
   **The time by step.** The second number in a cell is that of the build as it is.
 
   | Merged branch | Time | Compiler server, the content of the merged image | Time |
   |---|---|---|---|
-  | The builder: resolve, write the package | 16 s | The app folder | 2 s; 4 s |
-  | Package files, 114 processes, some at the same time | 303 s | 59 package files of the packages that are not tracked, one at a time | not run; 58 s |
+  | The builder: resolve, write the package | 16 s | The app folder | 3 s; 5 s |
+  | Package files, 114 processes, some at the same time | 303 s | 59 package files of the packages that are not tracked, one at a time | 66 s; 62 s |
   | The workload trace, one process | 787 s | | |
   | The compile check of the application package | 20 s | | |
-  | The image process: the load | 73 s | The loaded process: the load from the sources | 75 s; 32 s |
-  | The statements of the trace | 20 s | The statements of the trace | 17 s; none |
-  | Inference | 505 s | Inference and machine code, in 140 groups; in 128 groups | 526 s; 471 s |
+  | The image process: the load | 73 s | The loaded process: the load from the sources | 80 s; 34 s |
+  | The statements of the trace | 20 s | The statements of the trace | 18 s; none |
+  | Inference | 505 s | Inference and machine code, in 139 groups; in 128 groups | 629 s; 492 s |
   | LLVM code, image data, partition | 93 s | | |
-  | Optimization and object files, 8 threads | 157 s | The save of the image | 54 s; 44 s |
-  | Link, prelink, start check | 21 s | The link | 16 s; 14 s |
-  | | | The results of the image for later edits | did not run |
+  | Optimization and object files, 8 threads | 157 s | The save of the image | 64 s; 60 s |
+  | Link, prelink, start check | 21 s | The link | 17 s; 14 s |
+  | | | The results of the image for later edits | 33 s; 32 s |
 
   **The memory by kind, the compiler server.**
 
-  - The loaded process holds 1.1 to 1.4 GiB resident after the load, 6.2 to 6.6 GiB when
-    all groups are done, and 9.1 to 9.9 GiB at its largest, in the save. So the save adds
-    2.8 to 3.3 GiB. The collector counts 3.4 to 3.6 GiB of live data before the save (its
+  - The loaded process holds 1.1 to 1.4 GiB resident after the load, 6.1 to 6.2 GiB when
+    all groups are done, and 9.3 to 9.5 GiB at its largest, in the save. So the save adds
+    3.1 to 3.2 GiB. The collector counts 3.8 to 4.0 GiB of live data before the save (its
     count at the mark, with no collection before it).
-  - The linker (GNU ld) holds 9.1 to 10.1 GiB for 13 to 15 s. The archive of the second
-    build has 129,868 object files. The linker runs alone, beside 0.5 GiB of the command.
-  - The memory of the job passes 8 GiB two times: in the save (8.77 and 9.62 GiB) and in
-    the link (8.58 and 9.55 GiB). So the number of D7 needs less memory in each of the two.
+  - The linker (GNU ld) holds 9.1 to 10.1 GiB for 14 to 16 s, for 117,709 and 130,042
+    object files of the store. The linker runs alone, beside 0.5 GiB of the command.
+  - The memory of the job passes 8 GiB two times: in the save (8.84 and 9.03 GiB) and in
+    the link (8.55 and 9.55 GiB). So the number of D7 needs less memory in each of the two.
+  - The process of the results of the image holds 2.8 to 3.3 GiB.
   - No process that writes a package file holds more than 0.7 GiB.
 
   **The memory by kind, the merged branch.** The image process holds 6.6 GiB when inference
@@ -936,7 +946,7 @@ is `c101fa8ed`.
   - **The executable, 8 GiB: does not hold.** The job needs 8.8 GiB as it is and 9.6 GiB
     with the content of the merged image. By P6 this asks for step 9 (the link) and for
     step 10 (the save, a change of Julia: the decision of the owner). If the save added
-    nothing, the loaded process would hold 6.2 to 6.6 GiB.
+    nothing, the loaded process would hold 6.1 to 6.2 GiB.
   - **Each package binary, 3 GiB: an open point for the owner.** The number came from the
     measure of 2026-12-03 of the first start of `bin/omnet_ide`, which writes a package
     image with machine code for each package (the largest writer: `ProjecturedPlatform`,
@@ -945,39 +955,45 @@ is `c101fa8ed`.
     (the largest writer 0.7 GiB). What the product writes at its first start is a matter of
     the steps 13 and 16.
 
-  **A third fault: the image does not load (found by the measure, not corrected).** Each of
-  the two images of the compiler server stops at its load with
-  `undefined symbol: japart_14cb9613835dc6ec.2`. So the executable does not start.
+  **The third fault: the image did not load (found by the first run, corrected in our
+  Julia).** Each of the two images of the first run stopped at its load with
+  `undefined symbol: japart_14cb9613835dc6ec.2`.
 
   - The part `japart_14cb9613835dc6ec` is
     `Base._throw_boundserror_indices(::Vector{Type}, ::Int64)`. The provider gives the
     three code instances of this method instance one name, by design (`apart_table_add!`
     in `src/provider.jl`). In the table of the image, 4,493 of the 110,391 function names
     of parts stand for more than one code instance.
-  - The image writer of our Julia gives each call target of its own code the name of the
-    part (`aot_link_output` in `src/aotcompile.cpp`: `target.decl->setName(...)`). When the
-    module holds that name already, LLVM adds a number to the new name. Here the code of
-    the writer (two functions of `Dates`) calls two code instances of the one part. So an
-    object file of the writer names `japart_14cb9613835dc6ec.2`, and no object file
-    defines that name.
-  - The evidence, from the archive of the second build: the object `text#1.o` has the name
-    as an undefined one; `metadata.o` has the right name with three entries. In the store
-    of each build (117,709 and 130,043 object files) no object file has the name with the
+  - The image writer of our Julia gave each call target of a module the name of its part
+    (`aot_link_output` in `src/aotcompile.cpp`: `target.decl->setName(...)`). When the
+    module held that name already, LLVM added a number to the new name. Here the code of
+    the writer (two functions of `Dates`) called two code instances of the one part. So an
+    object file of the writer named `japart_14cb9613835dc6ec.2`, and no object file
+    defined that name.
+  - The evidence, from the archive of the first run: the object `text#1.o` has the name as
+    an undefined one; `metadata.o` has the right name with three entries. In the store of
+    each build (117,709 and 130,043 object files) no object file has the name with the
     number, and 20 and 18 object files have the name of the part. Each of the two images
-    has this one undefined name of a part and no other.
-  - **It is the only fault of the load.** With a preload library that defines the one name,
-    each of the two images loads, `bin/omnet_ide --build-info` prints the build information
-    and ends with exit code 0, and the count of the functions runs. The stand-in stops the
-    process when a call reaches it, so it is a check and no correction.
+    has this one undefined name of a part and no other. With a preload library that
+    defines the one name, each image loads and the executable starts.
   - The measure of step 7 did not meet the fault: no code of the writer of projectured
     called two code instances of one part name.
-  - **The correction is a change of our Julia, so it waits for the decision of the owner**
-    (section 10). Proposed by the assistant: when the module holds a declaration with the
-    name of the part already, `aot_link_output` sends the call target to that declaration
-    and gives no new name. It is about 8 lines, commit 35 of the series. A way with no
-    change of Julia: the table of the provider names one code instance for each name, and
-    the writer compiles each other one itself. Then the image holds the code of those
-    functions two times.
+  - **The correction (D14):** commit 35 of the series, `054687f6c2`, 10 lines in
+    `src/aotcompile.cpp` and a test of 64 lines in `test/compile_apart.jl`. A module has
+    one declaration for the name of a part: the call to a second code instance goes to the
+    declaration that the module holds for the name. The design by the assistant. The same
+    code links the calls of a part, so a new part calls no name with a number for this
+    cause.
+
+  The checks of the correction, each a job of `bounded-run` (2026-12-05):
+
+  | check | result |
+  |---|---|
+  | the new test on the Julia of before (`4a2d85356f`) | fails: the part of two callers calls `inner` and `inner.1`, and the install stops with "Symbols not found: [ inner.1 ]" |
+  | the test files `compile_apart` and `use_record` of the Julia tree, on commit 35 | 38 of 38 |
+  | unit tests of the compiler server (`test/runtests.jl`) | 345 of 345 |
+  | gates `project_run`, `changes`, `executable` | each passes (3m22s, 7m44s, 9m23s on 8 cores) |
+  | the two builds of the omnet IDE | no image has an undefined name of a part; `bin/omnet_ide --build-info` of each build prints the build information and ends with exit code 0, with no preload library |
 
   **Other facts.**
 
@@ -987,13 +1003,16 @@ is `c101fa8ed`.
     3,210 of 15,397 calls do not resolve. The cause is that of step 7.
   - The merged build needs two lazy artifacts of `Libiconv_jll` in its depot, as in step 7.
     The measure installed them with network before the build.
-  - The link of the kept archive with one more object file did not run as a check: a job
-    of another session held 41 GiB of the 48 GiB of all jobs, and the link needs 10 GiB.
-    The preload library is the check in its place.
+  - **Not checked:** the source of the compiler server names an open fault of the same
+    kind, a part of a package writer that calls a name with a number
+    (`apart_for_image!` in `src/apart.jl`). If commit 35 closes it is not checked, and that
+    source is not changed.
   - The reports, the samples, the scripts and the evidence of the third fault are in
-    `/var/tmp/ide-build-memory/omnet-ide-2026-12-05`.
+    `/var/tmp/ide-build-memory/omnet-ide-2026-12-05`; its folder `second-run` has the
+    second run, the logs of the checks and the patch of commit 35.
   - The design document of the compiler server has the measure and the third fault
-    (`docs/architecture.md`, section 11.3).
+    (`docs/architecture.md`, section 11.3), and the list of the Julia changes has commit 35
+    as row 28 (`docs/julia-changes.md`).
 - [ ] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
   object files. Check: step 8 again.
 - [ ] **10 (J). Image data direct to a file**, only by P6 and with the decision of the owner.
@@ -1054,8 +1073,8 @@ is `c101fa8ed`.
 - The time of the two `export` edits with a file of changes.
 - ~~If the omnet IDE builds with the compiler server at all: the image of the measure of
   projectured held 39 of the 128 dependencies of `environment/all`.~~ Answered in step 8:
-  it builds, with 161 packages in its manifest. Its image does not load before the third
-  fault is corrected.
+  it builds, with 161 packages in its manifest, and its executable starts, on our Julia
+  with commit 35.
 
 ## 10. How the work runs
 
@@ -1063,7 +1082,6 @@ is `c101fa8ed`.
 - No job starts from the tree of our Julia while another session builds it.
 - A land on `main` and a push need the word of the owner each time, in each repository.
 - A new change of Julia needs the decision of the owner first. The carry of #64840 is the
-  open question after D11; step 10 is not decided; the correction of the third fault of
-  step 8 (`aot_link_output`) is not decided.
+  open question after D11; step 10 is not decided.
 - Each step ends with a commit in its repository and a mark in this file, with the facts that
   the work found.
