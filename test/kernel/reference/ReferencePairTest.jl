@@ -11,7 +11,7 @@ using ProjecturedKernel.ReferenceModule
 
 _pair_field(name) = FieldReferenceStep(name)
 _pair_element(i) = ElementReferenceStep(i)
-_pair_range(start, stop) = RangeReferenceStep(start, stop)
+_pair_range(start, stop, direction = :forward) = RangeReferenceStep(start, stop, direction)
 
 # A toy node: a label, then the items, each an entry with a name. Its output is a list
 # of children: the label leaf first, then one leaf for each item, each with a text.
@@ -45,6 +45,9 @@ function test_reference_pair()
         @test isempty(@reference_pattern ∅)
         @test build_reference_from_pattern(@reference_pattern(items{s:e}), Dict(:s => 1, :e => 3)) ==
               Reference(_pair_field("items"), _pair_range(1, 3))
+        @test build_reference_from_pattern(@reference_pattern(items{s:e}), Dict(:s => 1, :e => 3);
+                                           direction = :backward) ==
+              Reference(_pair_field("items"), _pair_range(1, 3, :backward))
         @test build_reference_from_pattern(@reference_pattern(items{k}), Dict(:k => 2)) ==
               Reference(_pair_field("items"), _pair_range(2, 2))
         @test build_reference_from_pattern(@reference_pattern(field(f)), Dict(:f => "beta")) ==
@@ -97,6 +100,7 @@ function test_reference_pair()
         end
         for s in 0:3, e in s:3
             push!(inputs, Reference(F("items"), R(s, e)))
+            s < e && push!(inputs, Reference(F("items"), R(s, e, :backward)))
         end
         unmatched = String[]
         for input in inputs
@@ -115,6 +119,12 @@ function test_reference_pair()
               Reference(F("children"), E(3), F("text"), R(0, 2))
         @test forward(Reference(F("items"), R(1, 3))) == Reference(F("children"), R(2, 4))
         @test forward(Reference(F("items"), R(2, 2))) == Reference(F("children"), R(3, 3))
+        @test forward(Reference(F("items"), R(1, 3, :backward))) == Reference(F("children"), R(2, 4, :backward))
+        @test forward(Reference(F("items"), R(1, 2, :backward))) == Reference(F("children"), R(2, 3, :backward))
+        @test forward(Reference(F("items"), R(1, 2, :backward), F("name"))) ==
+              forward(Reference(F("items"), E(2), F("name")))
+        @test forward(Reference(F("label"), R(1, 3, :backward))) ==
+              Reference(F("children"), E(1), F("text"), R(1, 3, :backward))
         @test forward(Reference(F("items"), E(4))) === nothing
         @test forward(Reference(F("items"), E(2), F("other"))) === nothing
         @test forward(Reference(F("other"))) === nothing

@@ -552,16 +552,25 @@ end
 _build_value(pat::PatValue, ::AbstractDict{Symbol}) =
     throw(ArgumentError("a `$(nameof(typeof(pat)))` names no one value, so no step can be built from it"))
 
-_build_step(step::PatStepField, bindings) = FieldReferenceStep(string(_build_value(step.namepat, bindings)))
-_build_step(step::PatStepIndex, bindings) = ElementReferenceStep(_build_value(step.idxpat, bindings))
-_build_step(step::PatStepPosition, bindings) = PositionReferenceStep(_build_value(step.idxpat, bindings))
-
-function _build_step(step::PatStepRange, bindings)
-    start = _build_value(step.startpat, bindings)
-    RangeReferenceStep(step.numbering === :element ? start - 1 : start, _build_value(step.stoppat, bindings))
+_build_step(step::PatStepField, bindings, _direction) =
+    FieldReferenceStep(string(_build_value(step.namepat, bindings)))
+function _build_step(step::PatStepIndex, bindings, direction::Symbol)
+    index = _build_value(step.idxpat, bindings)
+    RangeReferenceStep(index - 1, index, direction)
 end
 
-_build_step(step::PatStep, _bindings) =
+function _build_step(step::PatStepPosition, bindings, direction::Symbol)
+    index = _build_value(step.idxpat, bindings)
+    RangeReferenceStep(index, index, direction)
+end
+
+function _build_step(step::PatStepRange, bindings, direction::Symbol)
+    start = _build_value(step.startpat, bindings)
+    RangeReferenceStep(step.numbering === :element ? start - 1 : start, _build_value(step.stoppat, bindings),
+                       direction)
+end
+
+_build_step(step::PatStep, _bindings, _direction) =
     throw(ArgumentError("a `$(nameof(typeof(step)))` names no one step, so no path can be built from it"))
 
 # Whether a path can be built from the step with each set of bindings that holds its
@@ -576,15 +585,17 @@ _is_buildable_step(step::PatStepRange) =
 _is_buildable_step(::PatStep) = false
 
 """
-    build_reference_from_pattern(pattern, bindings, rest = EmptyReference()) -> Reference
+    build_reference_from_pattern(pattern, bindings; rest = EmptyReference(), direction = :forward) -> Reference
 
 The path of the steps of `pattern` with the values of `bindings`, then `rest`. Each step
 of `pattern` is a field, an element, a position or a range, and each of its values is a
 literal or a binder that `bindings` holds; another step or value throws an
-`ArgumentError`. A built range is `:forward`, and the built steps carry no node type.
+`ArgumentError`. A pattern holds no direction, so the last step, when it is an element,
+a position or a range, has the direction `direction`, and each other range is
+`:forward`. The built steps carry no node type.
 
 It is the inverse of [`split_reference_by_pattern`](@ref): for such a pattern,
-`split_reference_by_pattern(:within, pattern, build_reference_from_pattern(pattern, bindings, rest))`
+`split_reference_by_pattern(:within, pattern, build_reference_from_pattern(pattern, bindings; rest))`
 answers `bindings` and `rest`.
 
 # Example
@@ -592,9 +603,11 @@ answers `bindings` and `rest`.
     pattern = @reference_pattern items[i]
     build_reference_from_pattern(pattern, Dict(:i => 3))   # .items[3]
 """
-function build_reference_from_pattern(pattern::Vector{PatStep}, bindings::AbstractDict{Symbol},
-                                      rest::Reference = EmptyReference())
-    steps = ReferenceStep[_build_step(step, bindings) for step in pattern]
+function build_reference_from_pattern(pattern::Vector{PatStep}, bindings::AbstractDict{Symbol};
+                                      rest::Reference = EmptyReference(), direction::Symbol = :forward)
+    count = length(pattern)
+    steps = ReferenceStep[_build_step(step, bindings, index == count ? direction : :forward)
+                          for (index, step) in enumerate(pattern)]
     concat_references(Reference(steps...), rest)
 end
 

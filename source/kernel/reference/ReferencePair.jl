@@ -185,10 +185,11 @@ The output place of the input place `reference`. The first pair of `pairs` whose
 side matches the front of `reference`, and whose kind of rest takes the rest after it,
 decides: it builds its output side with the values that its relation gives and with
 the rest, which the child maps for a `:child` pair. `map_child(child, rest)` maps that
-rest forward. A rest that the pair copies loses its node types, because the types of
-one document are not those of the other. When no pair matches, when the relation does not accept the values, or
-when there is no child or the child maps the rest to `nothing`, the answer is
-`nothing`.
+rest forward. When nothing follows the matched side, and its last step is an element, a
+position or a range, the last built step has the direction of that range. A rest that the pair
+copies loses its node types, because the types of one document are not those of the
+other. When no pair matches, when the relation does not accept the values, or when there
+is no child or the child maps the rest to `nothing`, the answer is `nothing`.
 """
 find_output_reference(pairs::AbstractVector{ReferencePair}, state, reference::Reference; map_child) =
     _find_paired_reference(pairs, state, reference, map_child, true)
@@ -206,7 +207,8 @@ find_input_reference(pairs::AbstractVector{ReferencePair}, state, reference::Ref
 function _find_paired_reference(pairs::AbstractVector{ReferencePair}, state, reference::Reference,
                                 map_child, is_forward::Bool)
     for pair in pairs
-        split = split_reference_by_pattern(:within, is_forward ? pair.input : pair.output, reference)
+        side, other_side = is_forward ? (pair.input, pair.output) : (pair.output, pair.input)
+        split = split_reference_by_pattern(:within, side, reference)
         split === nothing && continue
         values, rest = split
         _is_rest_of_pair(pair, rest) || continue
@@ -221,10 +223,25 @@ function _find_paired_reference(pairs::AbstractVector{ReferencePair}, state, ref
         else
             mapped_rest = strip_reference_types(rest)
         end
-        return build_reference_from_pattern(is_forward ? pair.output : pair.input, other_values,
-                                            mapped_rest)
+        return build_reference_from_pattern(other_side, other_values; rest = mapped_rest,
+                                            direction = _get_matched_direction(side, reference, rest))
     end
     nothing
+end
+
+# The direction of the range that the last step of the side `pattern` matched in
+# `reference`, when that step is an element, a position or a range and nothing follows
+# it. Then that range is the last range of `reference`. A rest carries its own direction.
+function _get_matched_direction(pattern::Vector{PatStep}, reference::Reference, rest::Reference)
+    rest isa EmptyReference && !isempty(pattern) &&
+        last(pattern) isa Union{PatStepIndex,PatStepPosition,PatStepRange} || return :forward
+    direction = :forward
+    while reference isa ConcreteReference
+        head = get_reference_head(reference)
+        head isa ARangeReferenceStep && (direction = get_range_direction(head))
+        reference = get_reference_tail(reference)
+    end
+    direction
 end
 
 _is_rest_of_pair(pair::ReferencePair, rest::Reference) =
@@ -261,12 +278,12 @@ function find_shadowed_pair(pairs::AbstractVector{ReferencePair}, state;
     for (later, pair) in enumerate(pairs), rest in rests
         _is_rest_of_pair(pair, rest) || continue
         for values in _sample_pattern_values(pair.input, names, numbers)
-            input = build_reference_from_pattern(pair.input, values, rest)
+            input = build_reference_from_pattern(pair.input, values; rest)
             _has_ordered_ranges(input) || continue
             _find_first_pair(pairs, input, true) == later || continue
             output_values = find_output_values(pair.relation, state, values)
             output_values === nothing && continue
-            output = build_reference_from_pattern(pair.output, output_values, rest)
+            output = build_reference_from_pattern(pair.output, output_values; rest)
             earlier = _find_first_pair(pairs, output, false)
             earlier == later || return (; earlier, later, input, output)
         end

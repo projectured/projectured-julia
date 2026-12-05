@@ -1216,7 +1216,7 @@ function test_reference_rules()
         @test length(patterns) == 1 + 11 + 11^2 + 11^3
         mismatches = String[]
         for (pattern, bindings) in patterns, rest in (EmptyReference(), Reference(_fld("r"), _el(2)))
-            built = build_reference_from_pattern(pattern, bindings, rest)
+            built = build_reference_from_pattern(pattern, bindings; rest)
             split = split_reference_by_pattern(:within, pattern, built)
             if split === nothing || split[1] != bindings || split[2] != rest ||
                (split_reference_by_pattern(:at, pattern, built) !== nothing) != (rest isa EmptyReference) ||

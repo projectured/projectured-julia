@@ -436,11 +436,11 @@ place, such as a key leaf and its value field.
    - `match_steps` is `split_reference_by_pattern(mode, pattern, reference)` in
      `ReferenceRules.jl`. It answers the bindings and the rest after the matched steps, with
      the arm words of `@reference_rules`: `:at`, `:below` and `:within`.
-   - `build_steps` is `build_reference_from_pattern(pattern, bindings, rest)` in
+   - `build_steps` is `build_reference_from_pattern(pattern, bindings; rest)` in
      `ReferenceRules.jl`. Another step or value throws an `ArgumentError`.
    - A built range is `:forward`, because a pattern holds no direction. So a range pair of
      step 3 loses the direction of a `:backward` range. Step 3 must solve this before a range
-     pair lands, or report it.
+     pair lands, or report it. (Step 3 solved it with the keyword `direction`.)
    - Fact 1 holds by the test "a path built from a pattern splits back into its values and its
      rest" in `test/kernel/reference/ReferenceRulesTest.jl`: each of the 1 464 patterns of 0 to
      3 steps, from 11 choices for each step, with an empty rest and a rest of two steps. Commit
@@ -486,7 +486,7 @@ place, such as a key leaf and its value field.
      trip of the two maps on a toy node with a prefix, a shifted collection with a child, and a
      range (P-R1), and on a toy with a table of sections.
 
-   **Open for step 3:**
+   **Open for step 3** (each one is answered in step 3):
 
    - Where the list of pairs of a wiring lives: made at each map call (allocations), kept in
      the wiring from the print (memory for each node), or made at the first map. Step 3
@@ -520,6 +520,49 @@ place, such as a key leaf and its value field.
      levels, the node and its leaf, with about 4.3 KB of allocations. Step 1 measured a median
      outermost call of 97 µs to 154 µs over all its levels. Most of the allocations are the
      `Dict` of the bindings, which the matcher makes for each pair that it tries.
+
+   **What step 3 did (2026-12-05).** One commit for each kind, in this order: the leaf, the
+   node, the fixed and the conditional node, the mixed node, the inline node, the sections.
+   Then one commit makes the pair map the one map of all kinds, and removes the maps of each
+   wiring and their helpers (`_typed`, `_path`, `_prepend`, `_strip_checkpoints`).
+
+   - The commits from the leaf to the fixed node are not each green. The test helper
+     `_text_view_collect` of `TextViewTest.jl` reads each cell that it finds, also the cell of
+     the pairs, and the cell of a kind that had no pairs yet threw a `MethodError`. The commit
+     of the fixed node ends this.
+   - A sub-node gives its pairs, without its whole, to the list of its parent, with
+     `.children[k]` before their output side. Its relations and its `find_child` read the IO
+     map of the sub-node, not the IO map of the parent.
+   - A conditional node reads its slots from its state cell, so the cell of its pairs
+     computes again when the slots change.
+   - An introduced part keeps the introduced step: the forward map tries
+     `find_introduced_path` first, and the backward map gives `make_introduced_reference` for
+     a concrete reference that no pair matches.
+   - The direction of a range matters only at the end of a selection. So when nothing
+     follows the matched side, and its last step is an element, a position or a range, the
+     last built step takes the direction of the matched range, through the keyword
+     `direction` of `build_reference_from_pattern`. A rest keeps its own direction. The hand
+     mappers do the same with `get_range_direction`. Before P-R1 the direction had no
+     effect, because a node map took only the start of a range. A first rule, one range step
+     on each side of a pair, missed a case that the test found: an element step is a range
+     of width one, so `items[i]` also matches a `:backward` range of one element.
+   - The tests: the template parts of `ProjecturedPlatformTest` (51 pass), the reference
+     parts of `ProjecturedKernelTest` (1 962 pass), the kernel layering guard (83 pass), the
+     static guards of `test/suite/`, and the navigation and click sweeps of `ProjecturedTest`
+     (7 parts, 10 659 pass, 551 broken, the same markers as before), each with 0 fail and 0
+     error. The JSON suite passed with 1 443 pass, and a second run in a new worker gave 5
+     fails in `test_json_view_root_write` (see the next item).
+   - **A test that depends on time (found 2026-12-05, not a fault of the branch).**
+     `test_json_view_root_write` presses each key on a plain buffer, then on a buffer that
+     a view shows, and compares the counts of undo entries. A typing run ends after a pause
+     of `TYPING_PAUSE` (1.0 s) of real time, measured with `time()`, but the keys of the
+     test carry the time 0.0. In a process where the first presses compile, the pause
+     between the two presses of one side can be more than 1.0 s on one side and less on the
+     other. A script with the keys `null`, three times in one process, on this branch: the
+     first time gives the counts 1, 2, 2, 2 on the plain side and 1, 1, 1, 1 on the viewed
+     side (the first press on the viewed side took 2.3 s); the second and the third time
+     give 1, 1, 1, 1 on the two sides. The fix of the test, or of the typing run (for
+     example: the run compares the times of the keys), waits for the owner.
 4. Measure again, with the bar "not slower than step 1".
 
 ## Appendix. The experiment of 2026-12-01
