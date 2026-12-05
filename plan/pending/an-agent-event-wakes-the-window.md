@@ -1,7 +1,7 @@
 # An agent event wakes the window
 
-Status (2026-12-04): implemented on the branch `an-agent-event-wakes-the-window`, not landed.
-The owner decides the landing, and the question of §4.
+Status (2026-12-05): implemented on the branch `an-agent-event-wakes-the-window`, not landed.
+The owner approved the landing and the bounded hold of §4 on 2026-12-05; the land run is open.
 
 ## 1. The fault
 
@@ -74,3 +74,17 @@ the rule), or choose the other repair, which keeps the queue free of functions: 
 for a frame at a fixed rate, such as once a second, while the session of an agent is open. That
 one costs a frame each second in an idle window and up to a second before the first event of a
 turn shows.
+
+**The decision of the owner (2026-12-05).** The recommendation was the bounded hold of the wake,
+not a frame each second. The owner answered: "I approve with all recommended answers and land the
+projectured fix too." So:
+
+- [x] The bounded hold of the wake is accepted: the queue holds the wake of the editor only while
+  the feed of that editor holds the queue.
+- [x] PAR-NO-EDITOR-IN-DOCUMENT (`documentation/rule/architecture-invariants.md`, the row of the
+  index and the section) allows a bounded hold, stated by its shape: a callback over the editor
+  that an object of a session holds only while a part of the editor holds that object, given when
+  the part takes the object and taken back when it lets the object go and when the window ends.
+  The rule names two holds of this shape: the wake of an `AgentEventQueue`, and the `on_event` of
+  a prompt, which the rule did not name before.
+- [ ] The repair lands (§3, the last step).
