@@ -923,131 +923,71 @@ _map_backward(::NodeWiring, iomap, reference; projection) =
 # ── fixed-children node (e.g. an object key/value pair node) ───────────────────
 #
 # References here are relative to the element (input = the entry, output = the pair
-# node). The enclosing collection mapper prepends `.children[i]`. A KeySlot's child
-# is a leaf whose value carries the bound field: a whole-key reference maps to the
-# whole child leaf, a char reference to `.children[k].<value_field>`. A ProjectSlot's
-# child is delegated through the per-slot stored iomap.
+# node). The enclosing collection mapper prepends `.children[i]`. Each slot `k` of the
+# children gives its pairs:
+#
+# - a key leaf: the whole field is the whole child, and a place in the field is the
+#   same place in the value field of the child;
+# - a delegated child: the rest of the field goes through the map of the child, whose
+#   IO map `get_project_child(iomap, field)` answers;
+# - a sub-node, which shares the input of the node: its own pairs, with `.children[k]`
+#   before their output side;
+# - an introduced child: no pair, so its parts are named by the introduced step.
 
-# Shared slot-vector mappers. `project_child(fname)` returns the current child iomap
-# for a `ProjectSlot` (the store is a Dict in the fixed case, in the reactive state in
-# the conditional case); SubNodeSlots carry their own embedded iomap.
-function _slots_forward(slots, reference; project_child, children_field, outtype)
-    reference === nothing && return nothing
-    core = reference
-    core isa EmptyReference && return _typed(outtype)                   # whole ⇒ ::Out
-    if core isa ConcreteReference && core.head isa FieldReferenceStep
-        fname = Symbol(core.head.name)
-        for (k, slot) in enumerate(slots)
-            if slot isa KeySlot && slot.in_field === fname
-                inner = core.tail
-                inner isa EmptyReference &&
-                    return _path(FieldReferenceStep(String(children_field)),
-                                 ElementReferenceStep(k))
-                return _prepend(inner, FieldReferenceStep(String(children_field)),
-                                ElementReferenceStep(k),
-                                FieldReferenceStep(String(slot.value_field)))
-            elseif slot isa ProjectSlot && slot.in_field === fname
-                child = project_child(fname)
-                inner = map_reference_forward(child.projection, child, core.tail)
-                inner === nothing && return nothing
-                return _prepend(inner, FieldReferenceStep(String(children_field)),
-                                ElementReferenceStep(k))
-            elseif slot isa SubNodeSlot
-                # The sub-node's mapper owns the same parent input; delegate the whole
-                # reference and, on a hit, prepend this sub-node's `.children[k]` hop.
-                inner = map_reference_forward(slot.iomap.projection, slot.iomap,
-                                              reference)
-                inner === nothing && continue
-                return _prepend(inner, FieldReferenceStep(String(children_field)),
-                                ElementReferenceStep(k))
-            end
+function _make_slot_pairs(slots, children::String, get_project_child)
+    pairs = ReferencePair[]
+    for (k, slot) in enumerate(slots)
+        if slot isa KeySlot
+            name, value = String(slot.in_field), String(slot.value_field)
+            push!(pairs,
+                  ReferencePair(@reference_pattern(field(^(name))), @reference_pattern(field(^(children))[^(k)])),
+                  ReferencePair(@reference_pattern(field(^(name))),
+                                @reference_pattern(field(^(children))[^(k)].field(^(value))); rest = :any))
+        elseif slot isa ProjectSlot
+            name, input_field = String(slot.in_field), slot.in_field
+            push!(pairs, ReferencePair(@reference_pattern(field(^(name))), @reference_pattern(field(^(children))[^(k)]);
+                                       rest = :child,
+                                       find_child = (iomap, _values) -> get_project_child(iomap, input_field)))
+        elseif slot isa SubNodeSlot
+            append!(pairs, _make_sub_node_pairs(slot.iomap, children, k))
         end
     end
-    return nothing
+    pairs
 end
 
-function _slots_backward(slots, reference; project_child, children_field, intype)
-    reference === nothing && return nothing
-    core = reference
-    core isa EmptyReference && return _typed(intype)                    # whole ⇒ ::In
-    if core isa ConcreteReference && core.head isa FieldReferenceStep &&
-       core.head.name == String(children_field)
-        after = core.tail
-        if after isa ConcreteReference && after.head isa RangeReferenceStep
-            k = after.head.start + 1
-            1 <= k <= length(slots) || return nothing
-            slot = slots[k]
-            leaf_path = after.tail
-            if slot isa KeySlot
-                # whole key leaf ⇒ .key
-                leaf_path isa EmptyReference &&
-                    return _path(FieldReferenceStep(String(slot.in_field)))
-                lp = leaf_path
-                if lp isa ConcreteReference && lp.head isa FieldReferenceStep &&
-                   lp.head.name == String(slot.value_field)
-                    # leaf char ⇒ .key char
-                    return _prepend(lp.tail, FieldReferenceStep(String(slot.in_field)))
-                end
-                return nothing
-            elseif slot isa ProjectSlot
-                inner = _map_child_backward(project_child(slot.in_field), leaf_path)
-                inner === nothing && return nothing
-                return _prepend(inner, FieldReferenceStep(String(slot.in_field)))
-            elseif slot isa SubNodeSlot
-                # A *whole-element* selection of an introduced grouping sub-node (e.g.
-                # a keyword-header node's leading token) has no input pre-image;
-                # delegating maps ∅ back to the whole parent (∅), colliding with the
-                # root and stalling tree navigation. Represent it as an opaque
-                # structural position — a ProjectionReferenceStep into this node's
-                # output — so it round-trips distinctly (forward via
-                # `is_introduced_reference`). A *deeper* selection delegates: its
-                # `leaf_path` may resolve to a real child.
-                leaf_path isa EmptyReference &&
-                    return make_introduced_reference(slot.iomap.projection, intype,
-                                                     reference)
-                # The sub-node shares this node's input and sees `leaf_path` without
-                # the `.children[k]` step, so a part that it printed is named here,
-                # with the whole reference, and not by the sub-node.
-                return _map_backward(slot.iomap.wiring, slot.iomap, leaf_path;
-                                     projection = slot.iomap.projection)
-            else
-                return nothing                                             # introduced
-            end
-        end
-    end
-    return nothing
+# The pairs of the sub-node `sub` at the child `k`, in the list of its parent. Its whole
+# is a part that the parent printed, so it has no pair, and its relations and children
+# read the IO map of the sub-node.
+function _make_sub_node_pairs(sub, children::String, k::Int)
+    prefix = @reference_pattern(field(^(children))[^(k)])
+    [ReferencePair(pair.input, vcat(prefix, pair.output); rest = pair.rest,
+                   relation = _bind_relation_state(pair.relation, sub),
+                   find_child = pair.find_child === nothing ? nothing :
+                                (_iomap, values) -> pair.find_child(sub, values))
+     for pair in sub.reference_pairs if !isempty(pair.input) || !isempty(pair.output)]
 end
+
+_bind_relation_state(relation::ValueRelation, _state) = relation
+_bind_relation_state(relation::TableValueRelation, state) =
+    TableValueRelation(relation.input_name, relation.output_name, _iomap -> relation.get_keys(state))
+
+_make_reference_pairs(w::FixedNodeWiring, _child_iomaps) =
+    [ReferencePair(@reference_pattern(∅), @reference_pattern(∅));
+     _make_slot_pairs(w.slots, String(w.children_field), (iomap, input_field) -> iomap.child_iomaps[input_field][])]
+
+# A conditional node reads its slots from its state cell, so its pairs follow them.
+_make_reference_pairs(w::ConditionalNodeWiring, state) =
+    [ReferencePair(@reference_pattern(∅), @reference_pattern(∅));
+     _make_slot_pairs(state[][1], String(w.children_field), (iomap, input_field) -> iomap.child_iomaps[2][input_field][])]
 
 # A `ProjectionReferenceStep(^(p), …)` head is a part that this projection printed
 # (a delimiter, a structural position with no input pre-image), and the forward map
-# answers its path in the output, as the `_map_forward` of a node, a mixed and an
-# inline wiring does. Without it the cursor on an introduced token of a fixed or
-# conditional node maps forward to nothing, so no caret renders and relative
-# navigation and type-in stop (a keyword node's leading and operator tokens are all
-# such positions).
-function _map_forward(w::FixedNodeWiring, iomap, reference; projection)
-    introduced = find_introduced_path(projection, reference)
-    introduced === nothing || return introduced
-    _slots_forward(w.slots, reference; project_child = fn -> iomap.child_iomaps[fn][],
-                   w.children_field, outtype = w.outtype)
-end
-_map_backward(w::FixedNodeWiring, iomap, reference; projection) =
-    _slots_backward(w.slots, reference; project_child = fn -> iomap.child_iomaps[fn][],
-                    w.children_field, intype = w.intype)
-
-# Conditional node: read the current (slots, store) from the reactive state cell.
-function _map_forward(w::ConditionalNodeWiring, iomap, reference; projection)
-    introduced = find_introduced_path(projection, reference)
-    introduced === nothing || return introduced
-    slots, store = iomap.child_iomaps
-    _slots_forward(slots, reference; project_child = fn -> store[fn][],
-                   w.children_field, outtype = w.outtype)
-end
-function _map_backward(w::ConditionalNodeWiring, iomap, reference; projection)
-    slots, store = iomap.child_iomaps
-    _slots_backward(slots, reference; project_child = fn -> store[fn][],
-                    w.children_field, intype = w.intype)
-end
+# answers its path in the output. A keyword node's leading and operator tokens are all
+# such parts.
+_map_forward(::Union{FixedNodeWiring,ConditionalNodeWiring}, iomap, reference; projection) =
+    _map_paired_forward(iomap, reference; projection)
+_map_backward(::Union{FixedNodeWiring,ConditionalNodeWiring}, iomap, reference; projection) =
+    _map_paired_backward(iomap, reference; projection)
 
 # ── mixed node (fixed prefix + spliced collection) ─────────────────────────────
 #

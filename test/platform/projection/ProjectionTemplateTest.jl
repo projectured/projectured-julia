@@ -514,5 +514,14 @@ function test_projection_template_pairs()
             @test find_shadowed_pair(M._make_reference_pairs(node, nothing), nothing;
                                      names = ["items", "children"]) === nothing
         end
+        @testset "a node of fixed slots, and one whose slots a cell computes" begin
+            slots = Any[M.KeySlot(:key, :value, String, String), M.IntroSlot(),
+                        M.ProjectSlot(:item), M.KeySlot(:note, :text, String, String)]
+            fixed = M.FixedNodeWiring(Any, Any, :children, slots)
+            @test find_shadowed_pair(M._make_reference_pairs(fixed, nothing), nothing) === nothing
+            conditional = M.ConditionalNodeWiring(Any, Any, :children)
+            state = Cell((slots, Dict{Symbol,Any}(), Cell[]))
+            @test find_shadowed_pair(M._make_reference_pairs(conditional, state), nothing) === nothing
+        end
     end
 end
