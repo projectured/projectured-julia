@@ -56,6 +56,10 @@ ReferenceModule.jl       (ReferenceModule)             — the aggregator
         ├─ ReferenceRules.jl   — the @reference_rules DSL: the same block of arms
         │                        kept as a VALUE (ReferenceRules), matched by an
         │                        interpreter over the same pattern AST
+        ├─ ReferencePair.jl    — the pairs of a map between the places of two
+        │                        documents: two patterns, a relation between
+        │                        their values and a kind of rest; one list of
+        │                        pairs gives the map in each direction
         ├─ ReferencePatternString.jl — the string spelling of a pattern:
         │                        reference_pattern"…" and parse_reference_pattern,
         │                        for a rule set read from a configuration file at

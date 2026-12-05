@@ -26,7 +26,7 @@ struct ReferenceSyntaxField <: ReferenceSyntaxStep
     name::String
 end
 
-"`.field(e)` — a field whose name is the runtime value of `e`."
+"`.field(e)`, or `field(e)` at the start — a field whose name is the runtime value of `e`."
 struct ReferenceSyntaxFieldExpression <: ReferenceSyntaxStep
     expr
 end
@@ -204,6 +204,12 @@ function _parse_ref_path!(steps::Vector{ReferenceSyntaxStep}, ex)
             # read it as "splice at the end of the chain".
             _parse_ref_path!(steps, ex.args[2])
             push!(steps, ReferenceSyntaxSplice(ex.args[3]))
+            return steps
+
+        elseif f === :field
+            # `field(e)` with no preceding path: the field step that `.field(e)` is after one.
+            length(ex.args) == 2 || error("field(name) expects exactly one argument: $ex")
+            push!(steps, ReferenceSyntaxFieldExpression(ex.args[2]))
             return steps
 
         elseif f isa Symbol

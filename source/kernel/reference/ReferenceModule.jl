@@ -54,6 +54,10 @@ The module lives in twelve fragments that share this namespace:
   printed and applied later with `apply_reference_rules`. Its patterns are the
   `PatStep` data `ReferenceCase.jl` lowers to, matched by an interpreter rather
   than compiled, since a rule set may be built where no macro ran.
+- [`ReferencePair.jl`](ReferencePair.jl) — the **pairs** of a map between the places
+  of two documents (`ReferencePair`): two patterns of the `@reference_rules` grammar,
+  a relation between the values that they bind, and a kind of rest. One list of pairs
+  gives the map in each direction (`find_output_reference`, `find_input_reference`).
 - [`ReferencePatternString.jl`](ReferencePatternString.jl) — the **string spelling**
   of a pattern (`reference_pattern"…"`, `parse_reference_pattern`): a dotted,
   glob-style key of the kind a configuration file is written in, parsed into the
@@ -121,10 +125,14 @@ export ReferenceStep, ElementReferenceStep, PositionReferenceStep, TypeReference
        ReferenceRules, ReferenceRule, ReferenceRuleAnswer,
        apply_reference_rules, match_reference_pattern, split_reference_by_pattern,
        build_reference_from_pattern,
+       # the pairs of a map between the places of two documents
+       ValueRelation, SameValueRelation, ShiftValueRelation, TableValueRelation,
+       find_output_values, find_input_values,
+       ReferencePair, find_output_reference, find_input_reference,
        glob_matches,
        parse_reference_pattern, @reference_pattern_str,
        parse_reference_path, ReferenceSyntaxField, ReferenceSyntaxIndex,
-       @reference_case, @reference_rules, @reference, @reference_step,
+       @reference_case, @reference_rules, @reference_pattern, @reference, @reference_step,
        # a document with the reference that reached it, and the address of one
        ReferencedDocument, get_reference, DocumentLocator, find_referenced_document,
        get_edited_document, get_parent
@@ -138,6 +146,7 @@ include("ReferenceSyntax.jl")
 include("ReferenceGlob.jl")
 include("ReferenceCase.jl")
 include("ReferenceRules.jl")
+include("ReferencePair.jl")
 include("ReferencePatternString.jl")
 include("ReferenceBuilder.jl")
 include("ReferencedDocument.jl")

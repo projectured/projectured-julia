@@ -193,6 +193,15 @@ end
 let name = "value"
     @test (@reference_step c.field(name)) == FieldReferenceStep("value")
 end
+# A root `field(e)` is the field step that `.field(e)` is after a step.
+let name = "value"
+    @test (@reference_step field(name)) == FieldReferenceStep("value")
+    matched = @reference_case Reference(FieldReferenceStep("value"), ElementReferenceStep(3)) begin
+        field(^(name))[i] => i
+        __                => :miss
+    end
+    @test matched == 3
+end
 # A type step is a build-time token that only a whole path folds, so it is no step
 # of its own.
 @test_throws "unsupported @reference_step" ReferenceModule.parse_reference_step(:(x::A))

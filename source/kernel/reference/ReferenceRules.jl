@@ -526,8 +526,6 @@ Match `pattern` against the front of `reference` under an arm word, as
 [`match_reference_pattern`](@ref) does, and answer the bindings with the rest of the path
 after the matched steps. `:at` leaves an empty rest, `:below` a rest that is not empty, and
 `:within` any rest. [`build_reference_from_pattern`](@ref) is its inverse.
-
-For the assistant.
 """
 split_reference_by_pattern(mode::Symbol, pattern::Vector{PatStep}, reference::Reference) =
     _match_pattern(mode, pattern, reference)
@@ -566,6 +564,17 @@ end
 _build_step(step::PatStep, _bindings) =
     throw(ArgumentError("a `$(nameof(typeof(step)))` names no one step, so no path can be built from it"))
 
+# Whether a path can be built from the step with each set of bindings that holds its
+# binders: the same cases as `_build_step`, decided from the pattern alone.
+_is_buildable_value(::Union{PatValueLiteral,PatValueBind,PatValueTypedBind}) = true
+_is_buildable_value(::PatValue) = false
+
+_is_buildable_step(step::PatStepField) = _is_buildable_value(step.namepat)
+_is_buildable_step(step::Union{PatStepIndex,PatStepPosition}) = _is_buildable_value(step.idxpat)
+_is_buildable_step(step::PatStepRange) =
+    _is_buildable_value(step.startpat) && _is_buildable_value(step.stoppat)
+_is_buildable_step(::PatStep) = false
+
 """
     build_reference_from_pattern(pattern, bindings, rest = EmptyReference()) -> Reference
 
@@ -580,10 +589,8 @@ answers `bindings` and `rest`.
 
 # Example
 
-    pattern = [PatStepField(PatValueLiteral("items")), PatStepIndex(PatValueBind(:i))]
+    pattern = @reference_pattern items[i]
     build_reference_from_pattern(pattern, Dict(:i => 3))   # .items[3]
-
-For the assistant.
 """
 function build_reference_from_pattern(pattern::Vector{PatStep}, bindings::AbstractDict{Symbol},
                                       rest::Reference = EmptyReference())
@@ -1025,4 +1032,23 @@ macro reference_rules(block)
     entries = block isa Expr && block.head === :block ? block.args : [block]
     arms = [_parse_rules_arm(e) for e in entries if !(e isa LineNumberNode)]
     :($ReferenceRules($ReferenceRule[$(map(_quote_rule, arms)...)]))
+end
+
+"""
+    @reference_pattern path
+
+The pattern of `path` as a value, in the grammar of the patterns of
+[`@reference_rules`](@ref): a bare name in a value position binds, `_` is a wildcard,
+`^(e)` puts in the value of `e`, `field(e)` is a field whose name is the value of `e`,
+and `∅` is the empty pattern. A name that the pattern puts in is evaluated where the
+macro is written, so the value holds no expression.
+
+    name = "items"
+    @reference_pattern field(^(name))[i]    # the field `items`, then an element bound to `i`
+
+[`split_reference_by_pattern`](@ref) matches the pattern, and
+[`build_reference_from_pattern`](@ref) builds a path from it.
+"""
+macro reference_pattern(path)
+    _quote_pattern(_rules_pattern(path))
 end

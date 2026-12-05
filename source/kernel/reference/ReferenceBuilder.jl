@@ -180,7 +180,8 @@ caller that already holds a path to a container extends it with
 - `a.b`               — `FieldReferenceStep` steps (`.a` then `.b`)
 - `xs[i]`             — 1-based `ElementReferenceStep` (a single-element range)
 - `xs{k}` / `xs{s:e}` — 0-based `PositionReferenceStep` (cursor) / `RangeReferenceStep`
-- `.field(e)`         — a field whose name is the runtime value of `e`
+- `.field(e)`         — a field whose name is the runtime value of `e`; `field(e)`
+                        at the start of the chain
 - `.name(args...)`    — an extension step registered by a higher package (its
                         owning package documents each one)
 - `x::T`              — a node type checkpoint after `x` (folded onto the node)

@@ -419,7 +419,10 @@ place, such as a key leaf and its value field.
    The template maps are 9.0 % of the navigation sweep and 2.8 % of the click sweep. The first
    runs took 371.6 s and 708.7 s; the job had a peak of 3.0 GB.
 2. Add the step patterns, the pairs, the relations, `match_steps` and `build_steps`, and the test
-   of fact 1.
+   of fact 1. **Done 2026-12-05**, in two commits on the branch `template-rules`: the build of a
+   path from a pattern, then the pairs and the relations. The reference parts of
+   `ProjecturedKernelTest` pass (1 951 pass, 0 fail, 0 error), and so do the kernel layering guard
+   and the static guards of `test/suite/`.
 
    **The form of the patterns (2026-12-05).** The assistant asked: do the pairs use the
    `PatStep` patterns of `@reference_rules`, with a new build of a path from the bound values
@@ -442,6 +445,57 @@ place, such as a key leaf and its value field.
      rest" in `test/kernel/reference/ReferenceRulesTest.jl`: each of the 1 464 patterns of 0 to
      3 steps, from 11 choices for each step, with an empty rest and a rest of two steps. Commit
      of the build and the test: see the log of the branch.
+
+   **The pairs and the relations (2026-12-05).** Decisions of the assistant:
+
+   - They are in a new fragment of `ReferenceModule`, `source/kernel/reference/ReferencePair.jl`,
+     and not in `ProjectionModule`. The reason: the layering guard of the kernel lets a module
+     import only the names that another module exports, and the `PatStep` types are not
+     exported. The pair, its checks and its maps need those types. The maps take the map of a
+     child as the keyword `map_child`, so `ReferenceModule` needs nothing of `ProjectionModule`.
+   - `@reference_pattern path` is a new exported macro in `ReferenceRules.jl`: the public
+     spelling of a stored pattern, in the grammar of `@reference_rules`. `ProjectionModule`
+     writes the pairs with it, for example `@reference_pattern field(^(coll))[i]`. It adds one
+     macro to the public names of the kernel.
+   - The names: `ReferencePair(input, output; rest, relation, find_child)`; the relations
+     `SameValueRelation()`, `ShiftValueRelation(names, count, minimum)` and
+     `TableValueRelation(input_name, output_name, get_keys)`, with `find_output_values` and
+     `find_input_values`; the maps `find_output_reference(pairs, state, reference; map_child)`
+     and `find_input_reference`. `state` is what a relation and `find_child` read: for a
+     template, its IO map.
+   - In a map, the first pair whose side matches the front of the reference, and whose kind of
+     rest takes the rest after it, decides. When its relation does not accept the values, or
+     its child is not there or maps the rest to nothing, the map answers nothing, as a node map
+     does today when its child index is out of range. A first version went on to the next pair
+     in these cases, and the test showed the fault: `.items[4]` of 3 items went past the element
+     pair to the range pair of P-R1 and gave `.children[5]`.
+   - A root `field(e)` is now the field step whose name is the value of `e`, as `.field(e)` is
+     after a step (`ReferenceSyntax.jl`). Before, the grammar read a root `field(e)` as an
+     extension step named `field`, which no package registers, so it had no use. The pairs need
+     it, because the field of a pair is the first step and its name comes from the wiring.
+   - `find_child(state, input_values)` finds the child from the values of the input side, in
+     the two directions.
+   - The constructor of a pair throws an `ArgumentError` for a kind of rest that is not one of
+     `:whole`, `:place`, `:any`, `:child`; for a `find_child` without the rest `:child`, or the
+     reverse; for a step that names more than one place; and when the relation does not give
+     the names of the output side from the names of the input side.
+   - A shift has a `minimum`: an output value under `minimum + count` has no input value. So a
+     range of children that starts in the prefix of a mixed node maps back to nothing.
+   - Fact 2 holds by the test "each relation is a bijection between the values that it
+     accepts" in `test/kernel/reference/ReferencePairTest.jl`. The same file tests the round
+     trip of the two maps on a toy node with a prefix, a shifted collection with a child, and a
+     range (P-R1), and on a toy with a table of sections.
+
+   **Open for step 3:**
+
+   - Where the list of pairs of a wiring lives: made at each map call (allocations), kept in
+     the wiring from the print (memory for each node), or made at the first map. Step 3
+     measures and chooses.
+   - The direction of a built range (see above).
+   - A sub-node slot: its pairs come into the list of its parent with `.children[k]` before
+     their output side, and its whole has no input place, so its backward map gives the
+     introduced step, as today.
+   - The speed: the matcher binds into a `Dict` for each pair that it tries. Step 4 measures.
 3. Write each kind of wiring as its pairs, one commit for each kind, with the check of fact 3.
    The sweeps of today check that the behaviour stays the same, except P-R1.
 4. Measure again, with the bar "not slower than step 1".

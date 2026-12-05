@@ -210,6 +210,7 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `reference/ReferenceGlob.jl`
   - ⬜ `reference/ReferenceCase.jl`
   - ⬜ `reference/ReferenceRules.jl`
+  - ⬜ `reference/ReferencePair.jl`
   - ⬜ `reference/ReferencePatternString.jl`
   - ⬜ `reference/ReferenceBuilder.jl`
   - ⬜ `reference/ReferencedDocument.jl`
