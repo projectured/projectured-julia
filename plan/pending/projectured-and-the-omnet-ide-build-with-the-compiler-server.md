@@ -1102,9 +1102,10 @@ is `c101fa8ed`.
 - [x] **11 (CS). An exported name that comes gives a file of changes:** the check of the
   written pages, as section 11.6 of the design document has it. Check: a new gate case on the
   test project, with the bytes of a whole build; the time of the edit on projectured (M4).
-  - **Done 2026-12-05, not landed:** the commits `6953b8b` (the code and the unit tests),
-    `771134c` (the test project and the gate cases) and `99670b9` (the design document) on
-    the branch `julia-release-1-14` of the compiler server. The edit on projectured gives a
+  - **Done 2026-12-05, landed and pushed on the same day by the word of the owner ("land and
+    push all"):** the commits `6953b8b` (the code and the unit tests), `771134c` (the test
+    project and the gate cases) and `99670b9` (the design document) of the compiler server,
+    and the plan record `66043778a` of projectured-julia. The edit on projectured gives a
     file of changes in 25.1 s. Before, it gave the whole image in 149.0 s.
   - **Started 2026-12-05** by the word of the owner ("yes, continue with step 11"), on the
     branch `julia-release-1-14` of the compiler server. No change of Julia is planned.
