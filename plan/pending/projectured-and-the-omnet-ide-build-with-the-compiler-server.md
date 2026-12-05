@@ -900,11 +900,13 @@ is `c101fa8ed`.
     Those two times have no step "results of the image", because the image did not load,
     and the second one has no package files, because the build started from the depot of
     the first one (an error of the assistant). The second run has each step.
-  - **The time of one build is not the same in the two runs.** The inference and machine
-    code step of the build with the content of the merged image takes 526 s in the first
-    run and 629 s in the second one, and that of the build as it is takes 471 s and 492 s.
-    No other job of `bounded-run` ran beside the builds of the second run. The cause is not
-    known.
+  - **The builds of the second run had a loaded machine.** A job of another session (a run
+    of all the test parts of projectured, 10 cores) started at 12:14. It ran beside the
+    last 6 of the 12 minutes of the build as it is, and beside the whole build with the
+    content of the merged image. The inference and machine code step of that build takes
+    629 s, and 526 s in the first run, where no other job ran. That of the build as it is
+    takes 492 s and 471 s. The merged build ran with no other job. So the times of the
+    compiler server in the table are too long by up to 20 %, and M1 holds with them.
 
   **The time by step.** The second number in a cell is that of the build as it is.
 
