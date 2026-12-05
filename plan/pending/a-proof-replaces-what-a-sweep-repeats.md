@@ -566,6 +566,51 @@ place, such as a key leaf and its value field.
      example: the run compares the times of the keys), waits for the owner.
 4. Measure again, with the bar "not slower than step 1".
 
+   **First measure (2026-12-05)**, with `tool/measure-template-maps.jl` on the branch at
+   `e8c56d992`, in the same way as step 1: Julia `merged`, one process, 4 cores (17-20);
+   another session ran builds on other cores, with a load average of 3 to 4. The count of
+   outermost calls is the same as in step 1, so the maps reach the same places. The count of
+   all forward calls is lower, because a sub-node is now part of the list of its parent.
+
+   | Sweep, measured run | Direction | Calls | Outermost | Sum | Mean | Median | p90 | p99 |
+   |---|---|---|---|---|---|---|---|---|
+   | `test_position_navigations`, 108.3 s | forward | 53 498 | 25 901 | 3.28 s | 127 µs | 107 µs | 218 µs | 365 µs |
+   | | backward | 120 566 | 50 291 | 6.15 s | 122 µs | 95 µs | 230 µs | 360 µs |
+   | `test_part_clicks`, 348.7 s | forward | 51 563 | 19 710 | 3.39 s | 172 µs | 128 µs | 304 µs | 449 µs |
+   | | backward | 95 614 | 29 963 | 5.14 s | 171 µs | 151 µs | 291 µs | 403 µs |
+
+   Against step 1, the sum of the forward map is 19 % and 27 % lower, and its p90 and p99
+   are about half. The backward map is 3 % to 6 % slower in its sum, its median, its p90 and
+   its p99. The sum of the two maps is 5 % and 12 % lower. So the bar fails for the backward
+   map. The two sweeps gave no fail and no error (9 410 pass and 284 pass).
+
+   **The remedy (2026-12-05).** A pair builds its side without node types, so each template
+   map typed its answer with `annotate_reference_types`, which reads the path again from its
+   root: a path through d template nodes was typed d times. Now a template child of a
+   template answers without types (`_map_template_forward`, `_map_template_backward`), and
+   only the outermost template map types the path, once. A child that is not a template
+   answers through its own map, as before.
+
+   **Second measure, with the remedy (2026-12-05)**, in the same way, on cores 8-11. The load
+   of the machine was higher than in the first measure (load average 9 to 17, against 3 to
+   4): the measured runs of the sweeps took 125.4 s and 511.6 s, against 108.3 s and
+   348.7 s. The counts of calls now hold only the outermost calls and the calls through a
+   child that is not a template, because a template child no longer calls the public map.
+
+   | Sweep, measured run | Direction | Calls | Outermost | Sum | Mean | Median | p90 | p99 |
+   |---|---|---|---|---|---|---|---|---|
+   | `test_position_navigations`, 125.4 s | forward | 28 015 | 25 901 | 2.46 s | 95 µs | 80 µs | 147 µs | 235 µs |
+   | | backward | 52 373 | 50 291 | 4.04 s | 80 µs | 63 µs | 123 µs | 268 µs |
+   | `test_part_clicks`, 511.6 s | forward | 26 620 | 19 710 | 2.52 s | 128 µs | 96 µs | 240 µs | 413 µs |
+   | | backward | 40 928 | 29 963 | 3.37 s | 113 µs | 78 µs | 212 µs | 367 µs |
+
+   Against step 1, under a higher load: the sum of the forward map is 39 % and 46 % lower,
+   and the sum of the backward map is 31 % and 33 % lower. The medians are 17 % to 45 % lower,
+   and each p90 and p99 is lower. So the bar "not slower than step 1" holds in the two
+   directions. The template maps are 5.2 % of the navigation sweep and 1.2 % of the click
+   sweep, against 9.0 % and 2.8 %. The two sweeps gave no fail and no error (9 410 pass and
+   284 pass). **Done 2026-12-05.**
+
 ## Appendix. The experiment of 2026-12-01
 
 The script is a model in Python of four functions of `SdlBackend.jl`: `_intersect_boxes`,

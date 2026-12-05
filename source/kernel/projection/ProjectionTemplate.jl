@@ -792,39 +792,52 @@ end
 # holds the path of the part in the output: the forward map takes the step off first,
 # and the backward map makes it for a place that no pair takes.
 
-# Ensure a generic (template) mapper emits a fully-typed sub-path so a parent's
-# `^(inner)` splice stays typed (the reference-types-always-present invariant). A
-# pair builds its side without node types, so annotating the finished path against
-# the mapper's own document (the one it navigates) fills every node type at the
-# source, and consumers need no boundary re-annotation.
+# The answer of a template map carries every node type (the invariant that a reference
+# holds its types), so a consumer needs no typing of its own. A pair builds its side
+# without node types, so the map types the finished path against the document that
+# it names.
 _typed_generic(::Nothing, _doc) = nothing
 _typed_generic(r, doc) =
     is_fully_typed_reference(r) ? r : annotate_reference_types(doc, r)
 
-function map_reference_forward(p::Projection, iomap::TemplateIoMap, reference)
+map_reference_forward(p::Projection, iomap::TemplateIoMap, reference) =
+    _map_template_forward(p, iomap, reference, true)
+
+map_reference_backward(p::Projection, iomap::TemplateIoMap, reference) =
+    _map_template_backward(p, iomap, reference, true)
+
+# The two maps of a template node. `is_typed` says whether the answer carries its node
+# types: a template child of a template answers without them, because the template
+# above types the whole path once, and a typing at each level reads the path again
+# from its root.
+function _map_template_forward(p::Projection, iomap::TemplateIoMap, reference, is_typed::Bool)
     reference === nothing && return nothing
     introduced = find_introduced_path(p, reference)
     introduced === nothing || return introduced
     mapped = find_output_reference(iomap.reference_pairs, iomap, reference;
                                    map_child = _map_child_forward)
-    _typed_generic(mapped, iomap.output)
+    is_typed ? _typed_generic(mapped, iomap.output) : mapped
 end
 
-function map_reference_backward(p::Projection, iomap::TemplateIoMap, reference)
+function _map_template_backward(p::Projection, iomap::TemplateIoMap, reference, is_typed::Bool)
     reference === nothing && return nothing
     mapped = find_input_reference(iomap.reference_pairs, iomap, reference;
                                   map_child = _map_child_backward)
     mapped === nothing && reference isa ConcreteReference &&
         return make_introduced_reference(p, iomap, reference)
-    _typed_generic(mapped, iomap.input)
+    is_typed ? _typed_generic(mapped, iomap.input) : mapped
 end
 
+_map_child_forward(child::TemplateIoMap, reference) =
+    _map_template_forward(child.projection, child, reference, false)
 _map_child_forward(child, reference) =
     map_reference_forward(child.projection, child, reference)
 
 # A child maps a position of its own output back to its input. A part that the child
 # printed is named by the child's own introduced step, which its backward map makes:
 # the step stands as late in the reference as it can, never at an ancestor.
+_map_child_backward(child::TemplateIoMap, reference) =
+    _map_template_backward(child.projection, child, reference, false)
 _map_child_backward(child, reference) =
     map_reference_backward(child.projection, child, reference)
 
