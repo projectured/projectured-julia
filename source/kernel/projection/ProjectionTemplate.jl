@@ -1043,71 +1043,38 @@ _map_backward(::InlineWiring, iomap, reference; projection) =
 
 # ── section-grouped node ───────────────────────────────────────────────────────
 #
-# `.field[i].tail ↔ .children[sec].children[i].tail`, where `sec` is the field's
-# index among the *non-empty* sections (from the stored section iomaps). Whole
-# section `.field ↔ .children[sec]`, whole node ∅ ↔ ∅. The wrapper's children field
-# is the same as the outer node's (both are the same output node type).
+# Each field whose collection is not empty is a section: the child at the index of the
+# field among those sections (a table relation). An entry of the field is the entry
+# child of the section, whose rest goes through the map of that entry, and a range or a
+# position of the field is the same range or position of the entries. The wrapper's
+# children field is the same as the outer node's (both are the same output node type).
 
-function _map_forward(w::SectionsWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    secs = iomap.child_iomaps
-    core = reference
-    core isa EmptyReference && return _typed(w.outtype)
-    introduced = find_introduced_path(projection, core)
-    introduced === nothing || return introduced
-    (core isa ConcreteReference && core.head isa FieldReferenceStep) || return nothing
-    field = Symbol(core.head.name)
-    sec_i = findfirst(s -> s.field === field, secs)
-    sec_i === nothing && return nothing
-    cf = String(w.children_field)
-    rest = core.tail
-    rest isa EmptyReference && return _path(FieldReferenceStep(cf),
-                                            ElementReferenceStep(sec_i))
-    (rest isa ConcreteReference && rest.head isa RangeReferenceStep) || return nothing
-    entry_i = rest.head.start + 1
-    entries = secs[sec_i].entries
-    1 <= entry_i <= length(entries) || return nothing
-    entry_rest = rest.tail
-    entry_rest isa EmptyReference &&
-        return _path(FieldReferenceStep(cf), ElementReferenceStep(sec_i),
-                     FieldReferenceStep(cf), ElementReferenceStep(entry_i))
-    inner = map_reference_forward(entries[entry_i].projection, entries[entry_i],
-                                  entry_rest)
-    inner === nothing && return nothing
-    return _prepend(inner, FieldReferenceStep(cf), ElementReferenceStep(sec_i),
-                    FieldReferenceStep(cf), ElementReferenceStep(entry_i))
+function _make_reference_pairs(w::SectionsWiring, _child_iomaps)
+    children = String(w.children_field)
+    table = TableValueRelation(:f, :k, _get_section_fields)
+    [ReferencePair(@reference_pattern(∅), @reference_pattern(∅)),
+     ReferencePair(@reference_pattern(field(f)), @reference_pattern(field(^(children))[k]); relation = table),
+     ReferencePair(@reference_pattern(field(f)[e]),
+                   @reference_pattern(field(^(children))[k].field(^(children))[e]);
+                   rest = :child, relation = table, find_child = _find_section_child),
+     ReferencePair(@reference_pattern(field(f){s:e}),
+                   @reference_pattern(field(^(children))[k].field(^(children)){s:e}); relation = table)]
 end
 
-function _map_backward(w::SectionsWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    secs = iomap.child_iomaps
-    cf = String(w.children_field)
-    core = reference
-    core isa EmptyReference && return _typed(w.intype)
-    (core isa ConcreteReference && core.head isa FieldReferenceStep &&
-     core.head.name == cf) || return nothing
-    after = core.tail
-    (after isa ConcreteReference && after.head isa RangeReferenceStep) || return nothing
-    sec_i = after.head.start + 1
-    1 <= sec_i <= length(secs) || return nothing
-    sec = secs[sec_i]
-    rest = after.tail
-    rest isa EmptyReference && return _path(FieldReferenceStep(String(sec.field)))
-    rest2 = rest
-    (rest2 isa ConcreteReference && rest2.head isa FieldReferenceStep &&
-     rest2.head.name == cf) || return nothing
-    after2 = rest2.tail
-    (after2 isa ConcreteReference && after2.head isa RangeReferenceStep) || return nothing
-    entry_i = after2.head.start + 1
-    1 <= entry_i <= length(sec.entries) || return nothing
-    inner_path = after2.tail
-    inner_path isa EmptyReference &&
-        return _path(FieldReferenceStep(String(sec.field)), ElementReferenceStep(entry_i))
-    translated = _map_child_backward(sec.entries[entry_i], inner_path)
-    translated === nothing && return nothing
-    return _prepend(_strip_checkpoints(translated), FieldReferenceStep(String(sec.field)),
-                    ElementReferenceStep(entry_i))
+_get_section_fields(iomap) = [section.field for section in iomap.child_iomaps]
+
+function _find_section_child(iomap, values)
+    sections = iomap.child_iomaps
+    index = findfirst(section -> String(section.field) == values[:f], sections)
+    index === nothing && return nothing
+    entries = sections[index].entries
+    1 <= values[:e] <= length(entries) ? entries[values[:e]] : nothing
 end
+
+_map_forward(::SectionsWiring, iomap, reference; projection) =
+    _map_paired_forward(iomap, reference; projection)
+_map_backward(::SectionsWiring, iomap, reference; projection) =
+    _map_paired_backward(iomap, reference; projection)
 
 # ── readers ───────────────────────────────────────────────────────────────────
 

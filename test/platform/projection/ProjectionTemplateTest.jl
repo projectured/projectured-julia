@@ -532,5 +532,11 @@ function test_projection_template_pairs()
             inline = M.InlineWiring(Any, Any, :children, 2, :text, :value, String, String)
             @test find_shadowed_pair(M._make_reference_pairs(inline, nothing), nothing) === nothing
         end
+        @testset "a node of sections" begin
+            sections = M.SectionsWiring(Any, Any, :children)
+            state = (; child_iomaps = [(; field = :rows), (; field = :notes)])
+            @test find_shadowed_pair(M._make_reference_pairs(sections, nothing), state;
+                                     names = ["rows", "notes"]) === nothing
+        end
     end
 end
