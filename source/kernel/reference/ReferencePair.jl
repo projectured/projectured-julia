@@ -185,7 +185,8 @@ The output place of the input place `reference`. The first pair of `pairs` whose
 side matches the front of `reference`, and whose kind of rest takes the rest after it,
 decides: it builds its output side with the values that its relation gives and with
 the rest, which the child maps for a `:child` pair. `map_child(child, rest)` maps that
-rest forward. When no pair matches, when the relation does not accept the values, or
+rest forward. A rest that the pair copies loses its node types, because the types of
+one document are not those of the other. When no pair matches, when the relation does not accept the values, or
 when there is no child or the child maps the rest to `nothing`, the answer is
 `nothing`.
 """
@@ -212,12 +213,13 @@ function _find_paired_reference(pairs::AbstractVector{ReferencePair}, state, ref
         other_values = is_forward ? find_output_values(pair.relation, state, values) :
                                     find_input_values(pair.relation, state, values)
         other_values === nothing && return nothing
-        mapped_rest = rest
         if pair.rest === :child
             child = pair.find_child(state, is_forward ? values : other_values)
             child === nothing && return nothing
             mapped_rest = map_child(child, rest)
             mapped_rest === nothing && return nothing
+        else
+            mapped_rest = strip_reference_types(rest)
         end
         return build_reference_from_pattern(is_forward ? pair.output : pair.input, other_values,
                                             mapped_rest)

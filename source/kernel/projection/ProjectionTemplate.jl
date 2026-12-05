@@ -215,12 +215,21 @@ end
 
 # The projection, the input, the output and the wiring never change after the print,
 # so they are immutable cells, which a computation that reads them does not track.
+# The pairs of the wiring, which the two reference maps read, are a computed cell: the
+# first map makes them, and a conditional node makes them again when its slots change.
 @iomap struct TemplateIoMap
     projection::ImmutableCell{Any}
     input::ImmutableCell{Any}
     output::ImmutableCell{Any}
     wiring::ImmutableCell{Any}
     child_iomaps::Any                    # Cell or nothing
+    reference_pairs::Any                 # Cell of a Vector{ReferencePair}
+end
+
+# The IO map of a node that `p` printed from `doc` as `out` with `wiring`.
+function _make_template_iomap(p, doc, out, wiring, child_iomaps)
+    reference_pairs = Cell(@computation _make_reference_pairs(wiring, child_iomaps))
+    TemplateIoMap(p, doc, out, wiring, child_iomaps, reference_pairs)
 end
 
 # The child IoMaps of a rule, from its `child_iomaps` in any of the shapes a rule
@@ -514,7 +523,7 @@ function _atomic_print(p, doc, out)
             iomap === nothing ? nothing : map_reference_forward(p, iomap, path)
         end)))
     out = _with_path_cells(out, (selection = sel, mouse_target = mouse_target))
-    iomap = TemplateIoMap(p, doc, out, wiring, nothing)
+    iomap = _make_template_iomap(p, doc, out, wiring, nothing)
     iomap_cell[] = iomap
     iomap
 end
@@ -552,7 +561,7 @@ function _node_print(p, doc, out; recursion, context, children_field, collection
     setproperty!(out, children_field, children)   # the real children replace the marker
     out = _with_path_cells(out, _make_node_path_cells(p, doc, iomap_cell))
     wiring = NodeWiring(_dtype(doc), _dtype(out), input_field, children_field)
-    iomap = TemplateIoMap(p, doc, out, wiring, child_iomaps)
+    iomap = _make_template_iomap(p, doc, out, wiring, child_iomaps)
     iomap_cell[] = iomap
     return iomap
 end
@@ -643,7 +652,7 @@ function _fixed_print(p, doc, out; recursion, context)
     iomap_cell = Cell(nothing)
     out = _with_path_cells(out, _make_node_path_cells(p, doc, iomap_cell))
     wiring = FixedNodeWiring(_dtype(doc), _dtype(out), children_field, slots)
-    im = TemplateIoMap(p, doc, out, wiring, store)
+    im = _make_template_iomap(p, doc, out, wiring, store)
     iomap_cell[] = im
     return im
 end
@@ -663,7 +672,7 @@ function _conditional_print(p, doc, out; recursion, context, children_field, mar
                   NamedTuple{(children_field,)}((children,)))
     out = _with_path_cells(out, cells)
     wiring = ConditionalNodeWiring(_dtype(doc), _dtype(out), children_field)
-    im = TemplateIoMap(p, doc, out, wiring, state)
+    im = _make_template_iomap(p, doc, out, wiring, state)
     iomap_cell[] = im
     return im
 end
@@ -723,7 +732,7 @@ function _mixed_print(p, doc, out; recursion, context, children_field)
     out = _with_path_cells(out, _make_node_path_cells(p, doc, iomap_cell))
     wiring = MixedNodeWiring(_dtype(doc), _dtype(out), children_field, prefix_slots,
                              coll_field)
-    iomap = TemplateIoMap(p, doc, out, wiring, (prefix=store, coll=coll_iomaps))
+    iomap = _make_template_iomap(p, doc, out, wiring, (prefix=store, coll=coll_iomaps))
     iomap_cell[] = iomap
     return iomap
 end
@@ -770,7 +779,7 @@ function _inline_print(p, doc, out; children_field, thunk)
     out = _with_path_cells(out, _make_node_path_cells(p, doc, iomap_cell))
     wiring = InlineWiring(_dtype(doc), _dtype(out), children_field, bound_index,
                           bound_field, value_field, bound_type, value_checkpoint)
-    iomap = TemplateIoMap(p, doc, out, wiring, nothing)
+    iomap = _make_template_iomap(p, doc, out, wiring, nothing)
     iomap_cell[] = iomap
     return iomap
 end
@@ -798,7 +807,7 @@ function _sections_print(p, doc, out; recursion, context, children_field, specs)
     iomap_cell = Cell(nothing)
     out = _with_path_cells(out, _make_node_path_cells(p, doc, iomap_cell))
     wiring = SectionsWiring(_dtype(doc), _dtype(out), children_field)
-    iomap = TemplateIoMap(p, doc, out, wiring, section_iomaps)
+    iomap = _make_template_iomap(p, doc, out, wiring, section_iomaps)
     iomap_cell[] = iomap
     return iomap
 end
@@ -827,16 +836,34 @@ function map_reference_forward(p::Projection, iomap::TemplateIoMap, reference)
     _typed_generic(mapped, iomap.output)
 end
 
-# A node wiring prints parts of its own (delimiters, separators, layout), which a
-# reference can reach and which have no input pre-image.
-const _INTRODUCING_WIRINGS = Union{NodeWiring,MixedNodeWiring,InlineWiring,SectionsWiring,
-                                   FixedNodeWiring,ConditionalNodeWiring}
+# A wiring prints parts of its own (delimiters, separators, layout, the fields of a
+# leaf other than its value), which a reference can reach and which have no input
+# pre-image.
+const _INTRODUCING_WIRINGS = Union{AtomicWiring,NodeWiring,MixedNodeWiring,InlineWiring,
+                                   SectionsWiring,FixedNodeWiring,ConditionalNodeWiring}
 
 # A child maps a position of its own output back to its input. A part that the child
 # printed is named by the child's own introduced step, which its backward map makes:
 # the step stands as late in the reference as it can, never at an ancestor.
 _map_child_backward(child, reference) =
     map_reference_backward(child.projection, child, reference)
+
+_map_child_forward(child, reference) =
+    map_reference_forward(child.projection, child, reference)
+
+# The maps of a wiring by its pairs (`_make_reference_pairs`). A part that the
+# projection printed is named by its own introduced step: the forward map takes the
+# step off first, and the backward map makes it for a place that no pair takes.
+function _map_paired_forward(iomap, reference; projection)
+    reference === nothing && return nothing
+    introduced = find_introduced_path(projection, reference)
+    introduced === nothing || return introduced
+    find_output_reference(iomap.reference_pairs, iomap, reference; map_child = _map_child_forward)
+end
+
+_map_paired_backward(iomap, reference; projection) =
+    reference === nothing ? nothing :
+    find_input_reference(iomap.reference_pairs, iomap, reference; map_child = _map_child_backward)
 
 # A part that a node printed has no input pre-image, so the backward map names it by
 # the node's own introduced step, which holds the path of the part in the output.
@@ -849,64 +876,23 @@ function map_reference_backward(p::Projection, iomap::TemplateIoMap, reference)
 end
 
 # ── atomic (leaf) ─────────────────────────────────────────────────────────────
+#
+# The whole leaf is its whole input, and a place in the value of the leaf is the same
+# place in the bound field. An opaque leaf binds no field, so each of its parts is one
+# that the leaf printed.
 
-function _map_forward(w::AtomicWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    core = reference
-    # unwrap this projection's own introduced step (both opaque & transparent)
-    if is_introduced_reference(core, projection)
-        return core.head.output_path
-    end
-    if w.bound_field === nothing
-        # opaque ⇒ mirror the default mapper: ∅ ⇒ ∅ (typed to the output node so
-        # the strict-typing invariant holds), otherwise unmapped
-        core isa EmptyReference && return _typed(w.outtype)
-        return nothing
-    end
-    core isa EmptyReference && return _typed(w.outtype)                 # whole ⇒ ::Out
-    if core isa ConcreteReference && core.head isa FieldReferenceStep &&
-       core.head.name == String(w.bound_field)
-        rest = core.tail
-        # A place in the bound field is the same place in the value of the leaf, and
-        # the bound field as a whole is that value as a whole.
-        if (rest isa ConcreteReference && rest.head isa RangeReferenceStep) || rest isa EmptyReference
-            return _prepend(rest, TypeReferenceStep(w.outtype),
-                            FieldReferenceStep(String(w.value_field)),
-                            TypeReferenceStep(w.value_checkpoint))
-        end
-    end
-    return nothing
+function _make_reference_pairs(w::AtomicWiring, _child_iomaps)
+    whole = ReferencePair(@reference_pattern(∅), @reference_pattern(∅))
+    w.bound_field === nothing && return [whole]
+    bound, value = String(w.bound_field), String(w.value_field)
+    [whole, ReferencePair(@reference_pattern(field(^(bound))), @reference_pattern(field(^(value)));
+                          rest = :place)]
 end
 
-function _map_backward(w::AtomicWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    if w.bound_field === nothing
-        # opaque ⇒ mirror the default mapper exactly (typed empty so the
-        # strict-typing invariant holds on the whole-node case)
-        reference isa EmptyReference && return _typed(w.intype)
-        return make_introduced_reference(projection, w.intype, reference)
-    end
-    core = reference
-    core isa EmptyReference && return _typed(w.intype)                  # whole ⇒ ::In
-    if core isa ConcreteReference && core.head isa FieldReferenceStep
-        fname = Symbol(core.head.name)
-        if fname == w.value_field
-            rest = core.tail
-            # A place in the value of the leaf is the same place in the bound field,
-            # and the value as a whole is the value of the bound field, the innermost
-            # part that an Alt+double click on it selects.
-            if (rest isa ConcreteReference && rest.head isa RangeReferenceStep) || rest isa EmptyReference
-                return _prepend(rest, TypeReferenceStep(w.intype),
-                                FieldReferenceStep(String(w.bound_field)),
-                                TypeReferenceStep(w.bound_type))
-            end
-            return nothing
-        end
-        # any other output field is projection-introduced ⇒ wrap in our own step
-        return make_introduced_reference(projection, w.intype, reference)
-    end
-    return nothing
-end
+_map_forward(::AtomicWiring, iomap, reference; projection) =
+    _map_paired_forward(iomap, reference; projection)
+_map_backward(::AtomicWiring, iomap, reference; projection) =
+    _map_paired_backward(iomap, reference; projection)
 
 # ── node ──────────────────────────────────────────────────────────────────────
 #

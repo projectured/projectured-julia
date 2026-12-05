@@ -286,6 +286,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     test_projection_template_reconciled_children,
     test_projection_template_value_field,
     test_projection_template_wirings,
+    test_projection_template_pairs,
     test_plot_geometry,
     test_syntax_to_text,
     test_introduced_part_round_trip,
@@ -519,7 +520,7 @@ export test_projection_template_hygiene, test_projection_template_fixed_children
 export test_projection_template_conditional_children,
        test_projection_template_gesture_descent,
        test_projection_template_reconciled_children, test_projection_template_value_field,
-       test_projection_template_wirings
+       test_projection_template_wirings, test_projection_template_pairs
 export test_plot_geometry,
        test_syntax_to_text, test_introduced_part_round_trip, test_every_kind_of_path, test_output_paths, test_primitive_to_text, test_text_to_graphics, test_text_line_model, test_inline_image_caret, test_image_to_widget,
        test_word_wrapping, test_filtered_text_to_text, test_text_first_line, test_text_view, test_view_families, test_syntax_leaf_view, test_syntax_node_view, test_cell_vector_view, test_content_view_declaration, test_content_edit, test_text_line_numbering,

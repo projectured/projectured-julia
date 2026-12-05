@@ -497,3 +497,17 @@ function test_projection_template_wirings()
         end
     end
 end
+
+# Fact 3 of the template engine as pairs: for each kind of wiring, the backward map
+# comes back to the pair that built each output.
+function test_projection_template_pairs()
+    @testset "ProjectionTemplate pairs bring each output back to the pair that built it" begin
+        M = ProjecturedKernel.ProjectionModule
+        @testset "a leaf" begin
+            bound = M.AtomicWiring(Any, Any, :text, String, :value, String, nothing)
+            @test find_shadowed_pair(M._make_reference_pairs(bound, nothing), nothing) === nothing
+            opaque = M.AtomicWiring(Any, Any, nothing, nothing, nothing, nothing, nothing)
+            @test find_shadowed_pair(M._make_reference_pairs(opaque, nothing), nothing) === nothing
+        end
+    end
+end
