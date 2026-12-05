@@ -498,6 +498,28 @@ place, such as a key leaf and its value field.
    - The speed: the matcher binds into a `Dict` for each pair that it tries. Step 4 measures.
 3. Write each kind of wiring as its pairs, one commit for each kind, with the check of fact 3.
    The sweeps of today check that the behaviour stays the same, except P-R1.
+
+   **Decisions of the assistant before the first kind (2026-12-05):**
+
+   - **The check of fact 3 is `find_shadowed_pair(pairs, state; names, numbers)`** in
+     `ReferencePair.jl`. A static check of the patterns is not enough: in a node, the element
+     pair `.coll[i]` and the range pair `.coll{s:e}` (P-R1) both match `.children{1:2}`, and
+     only the order of the forward map shows that the range pair never builds that output. So
+     the check builds inputs from each pair with sample values and three kinds of rest, keeps
+     the inputs that the forward map gives to the pair, and finds the first pair that the
+     backward map takes for the output. It runs in the tests of each kind, with wirings that
+     hold each kind of slot, and not at each make of a list: it costs about 0.2 to 0.5 ms for a
+     list, and a list is made for each node that a map reaches.
+   - **The pairs of a node are a computed cell of its `TemplateIoMap`**, `reference_pairs`. A
+     computed cell computes at its first read and keeps the value, so a node that no map
+     reaches makes no pairs. The cell computes again when the slots of a conditional node
+     change. A computed cell costs 64 bytes before its first read and 128 bytes at it (Julia
+     `merged`, one process).
+   - **The cost of the pair map**, measured on the toy node of `ReferencePairTest.jl` in one
+     process, 200 000 calls after a warm-up: 2.1 µs forward and 2.3 µs backward for two
+     levels, the node and its leaf, with about 4.3 KB of allocations. Step 1 measured a median
+     outermost call of 97 µs to 154 µs over all its levels. Most of the allocations are the
+     `Dict` of the bindings, which the matcher makes for each pair that it tries.
 4. Measure again, with the bar "not slower than step 1".
 
 ## Appendix. The experiment of 2026-12-01

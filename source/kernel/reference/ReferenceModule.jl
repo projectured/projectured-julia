@@ -128,7 +128,7 @@ export ReferenceStep, ElementReferenceStep, PositionReferenceStep, TypeReference
        # the pairs of a map between the places of two documents
        ValueRelation, SameValueRelation, ShiftValueRelation, TableValueRelation,
        find_output_values, find_input_values,
-       ReferencePair, find_output_reference, find_input_reference,
+       ReferencePair, find_output_reference, find_input_reference, find_shadowed_pair,
        glob_matches,
        parse_reference_pattern, @reference_pattern_str,
        parse_reference_path, ReferenceSyntaxField, ReferenceSyntaxIndex,

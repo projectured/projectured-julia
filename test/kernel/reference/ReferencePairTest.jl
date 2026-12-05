@@ -140,6 +140,27 @@ function test_reference_pair()
         @test find_input_reference(sections, keys, Reference(F("children"), E(3)); map_child = no_child) === nothing
     end
 
+    # Fact 3 of the redesign of the template engine: the backward map comes back to the
+    # pair that built the output.
+    @testset "the check of a list finds a pair that shadows a later one" begin
+        @test find_shadowed_pair(_make_toy_node_pairs(), 3) === nothing
+        keys = [:alpha, :gamma]
+        sections = [ReferencePair(@reference_pattern(field(f)), @reference_pattern(children[k]);
+                                  relation = TableValueRelation(:f, :k, identity)),
+                    ReferencePair(@reference_pattern(field(f)[e]), @reference_pattern(children[k].children[e]);
+                                  relation = TableValueRelation(:f, :k, identity))]
+        @test find_shadowed_pair(sections, keys; names = String.(keys)) === nothing
+        leaf = [ReferencePair(@reference_pattern(∅), @reference_pattern(∅))]
+        unshifted = [ReferencePair(@reference_pattern(items[i]), @reference_pattern(children[i]); rest = :child,
+                                   find_child = (state, values) -> leaf),
+                     ReferencePair(@reference_pattern(label), @reference_pattern(children[1]))]
+        shadowed = find_shadowed_pair(unshifted, nothing)
+        @test shadowed !== nothing
+        @test (shadowed.earlier, shadowed.later) == (1, 2)
+        @test shadowed.input == Reference(_pair_field("label"))
+        @test shadowed.output == Reference(_pair_field("children"), _pair_element(1))
+    end
+
     @testset "a pair refuses a side that it can not build" begin
         @test_throws ArgumentError ReferencePair(@reference_pattern(items[_]), @reference_pattern(children[i]))
         @test_throws ArgumentError ReferencePair(@reference_pattern(items[i]), @reference_pattern(children[j]))

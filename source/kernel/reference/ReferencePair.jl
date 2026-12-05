@@ -229,3 +229,83 @@ _is_rest_of_pair(pair::ReferencePair, rest::Reference) =
     pair.rest === :whole ? rest isa EmptyReference :
     pair.rest === :place ? rest isa EmptyReference || get_reference_head(rest) isa ARangeReferenceStep :
     true
+
+# ------------------------------------------------------------
+# The check of a list
+# ------------------------------------------------------------
+
+"""
+    find_shadowed_pair(pairs, state; names = ["a", "b"], numbers = 0:3) -> NamedTuple | nothing
+
+The check that the backward map of `pairs` comes back to the pair that built each output.
+For each pair, it builds inputs from its input side with sample values, and with an empty
+rest, a rest of a range and a rest of a field, as the kind of rest of the pair takes
+them. A field binder takes each of `names`, and a number binder each of `numbers` that
+its step accepts. For each input that the forward map gives to the pair, it builds the
+output, with the rest as it is, and finds the first pair whose output side and kind of
+rest match that output. When that is another pair, or no pair, the answer is
+`(; earlier, later, input, output)`: the index of that pair or `nothing`, the index of
+the pair that built the output, and the two places. When each pair passes, the answer is
+`nothing`.
+
+`state` is what the relations read. A table relation finds only its keys, so `names`
+must hold them for the check to reach its pairs.
+"""
+function find_shadowed_pair(pairs::AbstractVector{ReferencePair}, state;
+                            names::AbstractVector{<:AbstractString} = ["a", "b"],
+                            numbers::AbstractVector{<:Integer} = 0:3)
+    rests = (EmptyReference(), Reference(RangeReferenceStep(0, 1)),
+             Reference(FieldReferenceStep(String(first(names)))))
+    for (later, pair) in enumerate(pairs), rest in rests
+        _is_rest_of_pair(pair, rest) || continue
+        for values in _sample_pattern_values(pair.input, names, numbers)
+            input = build_reference_from_pattern(pair.input, values, rest)
+            _has_ordered_ranges(input) || continue
+            _find_first_pair(pairs, input, true) == later || continue
+            output_values = find_output_values(pair.relation, state, values)
+            output_values === nothing && continue
+            output = build_reference_from_pattern(pair.output, output_values, rest)
+            earlier = _find_first_pair(pairs, output, false)
+            earlier == later || return (; earlier, later, input, output)
+        end
+    end
+    nothing
+end
+
+# The index of the first pair whose side and kind of rest match `reference`, or `nothing`.
+function _find_first_pair(pairs::AbstractVector{ReferencePair}, reference::Reference, is_forward::Bool)
+    for (index, pair) in enumerate(pairs)
+        split = split_reference_by_pattern(:within, is_forward ? pair.input : pair.output, reference)
+        split === nothing || !_is_rest_of_pair(pair, split[2]) || return index
+    end
+    nothing
+end
+
+# Each set of values of the binders of `pattern`: a field binder takes each name, an
+# element binder each number from 1, and a position or a range binder each number.
+function _sample_pattern_values(pattern::Vector{PatStep}, names, numbers)
+    domains = Dict{Symbol,Vector{Any}}()
+    elements = filter(>=(1), numbers)
+    for step in pattern
+        if step isa PatStepField
+            _add_binder_domain!(domains, step.namepat, names)
+        elseif step isa PatStepIndex
+            _add_binder_domain!(domains, step.idxpat, elements)
+        elseif step isa PatStepPosition
+            _add_binder_domain!(domains, step.idxpat, numbers)
+        elseif step isa PatStepRange
+            _add_binder_domain!(domains, step.startpat, step.numbering === :element ? elements : numbers)
+            _add_binder_domain!(domains, step.stoppat, numbers)
+        end
+    end
+    binders = collect(keys(domains))
+    (Dict{Symbol,Any}(zip(binders, choice))
+     for choice in Iterators.product((domains[binder] for binder in binders)...))
+end
+
+_add_binder_domain!(domains, pat::Union{PatValueBind,PatValueTypedBind}, values) =
+    domains[pat.name] = collect(Any, values)
+_add_binder_domain!(domains, ::PatValue, _values) = domains
+
+_has_ordered_ranges(reference::Reference) =
+    all(step -> !(step isa ARangeReferenceStep) || step.start <= step.stop, get_reference_steps(reference))
