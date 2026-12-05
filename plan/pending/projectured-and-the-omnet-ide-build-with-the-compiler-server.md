@@ -83,6 +83,11 @@ this in these words. A fact for the answer: #64840 is open on 2026-12-04 and has
 | Start of the executable | 0.06 s | 0.44 to 0.94 s (a plain process with the image, machine load 14) |
 | Code that compiles when the program runs; run speed | not measured | not measured |
 
+Step 7 measured the first build of projectured again on 2026-12-05, after the steps 2 to 6:
+1,548 s and 24.2 GiB for the merged branch, 585 s and 8.4 GiB for the compiler server (the
+memory of all processes of the job, with no file cache). The record of step 7 has the
+conditions.
+
 ### 4.3 The memory of a first build, by kind
 
 Measured 2026-12-04: a first build of the executable of the generated test project (`medium`,
@@ -661,9 +666,145 @@ is `c101fa8ed`.
   | Largest process | 4,955 MiB, the fork that writes the image | 3,189 MiB, the linker |
   | Largest Julia process | 4,955 MiB | 2,530 to 2,857 MiB |
   | Collector time | 61 s | 13 s |
-- [ ] **7 (CS, P). The measure on projectured.** A first build with the compiler server and
+- [x] **7 (CS, P). The measure on projectured.** A first build with the compiler server and
   one with the merged branch: time, peak of the job, largest process, and the memory by kind.
   The package of the binary comes from `bin/build_projectured --no-compile`.
+  Done on 2026-12-05 as a measure: no source file of a repository changed. The owner started
+  the step with the words "Yes, continue".
+
+  **The result.** With the same content in the image, the first build of projectured with
+  the compiler server takes 585 s against 1,548 s, and the memory of the job is 8.4 GiB
+  against 24.2 GiB. So M1 holds on projectured. The measure found two faults of the compiler
+  server, which it went around and did not correct (below).
+
+  **The conditions.** The sources are `main` of projectured (`c101fa8ed`), at the neutral
+  path of `julia-worktree`. Each build is one job of `bounded-run` with 8 cores and no
+  network, one after the other, on a machine with a load of 1 to 3. Each build starts from a
+  depot that holds the compiled files of the build tool only, and no compiled file of a
+  package of the program. A sampler in the job reads each process and the control group two
+  times a second. The merged build is `bin/build_projectured` with no option, on the Julia
+  `merged-next` (`fe67982d06`, 1.13.4). The build with the compiler server is
+  `CompilerServer.executable_build` (`937fdf5`) on our Julia `1.14.0-beta2.34`, with
+  `-O3 -g1` and 8 image threads, on the package that `bin/build_projectured --no-compile`
+  wrote, with a manifest of Julia 1.14.
+
+  The words of the table: GiB = 2^30 bytes. The memory of the job is the anonymous memory
+  of all processes of the job (`memory.stat anon` of its control group), which counts a
+  shared page one time. The largest process is the largest resident size of one process
+  (`VmHWM`). A function of the image is a code instance with machine code in a process that
+  starts from the image.
+
+  | Measure | Merged branch | Compiler server, the build as it is | Compiler server, the content of the merged image |
+  |---|---|---|---|
+  | Wall time of the command | 1,548 s | 502 s | 585 s |
+  | Of it, the workload trace | 635 s | no trace | no trace: it takes the statements of the merged trace |
+  | Processor time of the job | 2,313 s | 1,023 s | 1,156 s |
+  | Memory of the job, largest | 24.2 GiB | 7.6 GiB | 8.4 GiB |
+  | The job with its file cache (`memory.peak`; the caps were 32, 24 and 28 GiB) | 25.1 GiB | 12.2 GiB | 13.5 GiB |
+  | Largest process | 23.9 GiB, the image process | 7.8 GiB, the loaded process in the save | 8.4 GiB, the loaded process in the save |
+  | The linker of the image | 1.5 GiB | 7.4 GiB | 8.2 GiB |
+  | Functions in the image | 93,951 | 79,939 | 89,615 |
+  | Of them, functions of the projectured packages | 47,690 | 37,439 | 46,234 |
+  | Image file | 1,323 MiB | 857 MiB | 917 MiB |
+
+  - **The build as it is** has the default lowering of Julia 1.14 and no statements file.
+    Its image holds less code than the merged image, for the causes below.
+  - **The content of the merged image** is a build with three differences: the lowering of
+    before (`JULIA_USE_FLISP_LOWERING=true`), the statements file of the merged trace
+    (22,785 statements), and a workload file that gives each loaded package its name in the
+    main module. 22,727 of the statements compile then. Its image holds 97 % of the
+    functions of the projectured packages of the merged image.
+  - The merged build without its workload trace takes 913 s. The trace is also the list of
+    the roots of the later rebuilds of the merged way.
+
+  **The time by step.**
+
+  | Merged branch | Time | Compiler server, the content of the merged image | Time |
+  |---|---|---|---|
+  | The builder: resolve, write the package | 15 s | The app folder | 2 s |
+  | Package files, 95 processes, some at the same time | 213 s | 26 package files of the packages that are not tracked, one at a time | 30 s |
+  | The workload trace, one process | 635 s | | |
+  | The image process: the load | 46 s | The loaded process: the load from the sources | 56 s |
+  | The statements of the trace | 15 s | The statements of the trace | 13 s |
+  | Inference | 384 s | Inference and machine code, in 108 groups | 400 s |
+  | LLVM code, image data, partition | 75 s | | |
+  | Optimization and object files, 8 threads | 125 s | The save of the image | 38 s |
+  | Link, prelink, start check | 15 s | The link | 13 s |
+  | | | The results of the image for later edits | 28 s |
+
+  **The memory by kind, the compiler server.**
+
+  - The loaded process holds 1.0 GiB resident after the load, 5.6 GiB when all groups are
+    done, and 8.4 GiB at its largest, in the save. So the save adds about 2.5 GiB (2.3 to
+    2.7 GiB in four builds). The image data of the result is 0.7 GiB.
+  - A build in the collect mode of the memory log (a build of its own, 713 s, with the
+    content of the build with no names below) gives the live data after a full collection:
+    0.21 GiB after the load, and 2.52 GiB when the 103 groups are done. It grows with each
+    group. The C allocator holds 0.70 GiB in use and 0.76 GiB free then.
+  - **The answer to the open point of step 6:** the size of the loaded process follows the
+    size of the program, not the size of a group. On `medium` the live data grew from
+    0.11 to 0.50 GiB. The resident size before the save is about two times the live data.
+    About 1.8 GiB of the live data is no image data. What it is, is not measured.
+  - The linker (GNU ld) holds 7.4 to 8.2 GiB for 94,043 to 103,900 object files, for 11 to
+    13 s. It runs alone.
+  - The process of the results of the image holds 2.4 to 3.0 GiB. No package file process
+    holds more than 0.6 GiB.
+
+  **The memory by kind, the merged branch.** The image process holds 5.3 GiB when inference
+  ends, 11.8 GiB after the LLVM code, 13.9 GiB with the image data, 20.9 GiB in the
+  optimization and 23.9 GiB in the write of the object files. The trace process holds
+  3.0 GiB. The processes of the package files hold 7.1 GiB together, and the largest one
+  2.1 GiB.
+
+  **What the numbers say for the next steps.** The number of D7 for the executable of the
+  omnet IDE is 8 GiB, and projectured is at 8.4 GiB already. Its two largest processes are
+  the loaded process in the save and the linker, and they do not run at the same time. The
+  omnet IDE is a larger program. So the measure of step 8 will probably ask for the steps 9
+  and 10, and for less live data in the loaded process.
+
+  **Two faults of the compiler server (found, not corrected).**
+
+  - **A tracked package that the project of the application does not name.** The load of
+    the sources stops with "no package AgentClientProtocol in the environment". Three places
+    look a tracked package up by its name alone (`rc_load_tracked` in `src/loader.jl`,
+    `changes_program_modules` in `src/changes.jl`, `chain_modules` in `src/check.jl`), and
+    a name finds only a direct dependency of the project. projectured has four such path
+    packages: `AgentClientProtocol`, `ClaudeCodeACP`, `ModelContextProtocol` and
+    `ProjecturedPrecompile`. The measure named them as direct dependencies in a copy of the
+    package of the binary.
+  - **A statement that names another package than the application.** The command evaluates
+    each statement of a statements file in the main module, where only the package of the
+    application has a name, and it hides each failure (`executable_cover` in
+    `src/executable.jl`). So only 705 of the 22,785 statements of the merged trace compiled.
+    PackageCompiler evaluates a statement in a module that has the name of each loaded
+    package. A build with the lowering of before and the statements file, but with no
+    names, shows the fault: 572 s, 7.8 GiB for the job, and 83,467 functions in the image,
+    40,774 of them of the projectured packages.
+
+  **Other facts.**
+
+  - **The recorded lists and the lowering.** A recorded call names a closure by its number,
+    and the default lowering of Julia 1.14 gives other numbers. On our Julia 1.14, 7,494 of
+    35,659 recorded calls of 19 packages do not resolve (21.0 %). With the lowering of
+    before, 4,262 of 30,973 calls of 12 packages do not resolve (13.8 %). On the merged
+    branch it is 4,159 of 30,459 calls of 11 packages (13.7 %). So the lists of `main` are
+    old by about 14 %, and the new lowering loses 7 % more. The program prints one warning
+    for each such package at each start. A build on our Julia needs lists that are recorded
+    on our Julia (steps 13 and 15).
+  - **The merged build with no network** stops after 877 s, at its bundle step: it takes
+    two lazy artifacts of `Libiconv_jll` that the depot of the owner does not hold. The
+    measure installed them with network before the build, as the measure of 2026-12-03 did.
+  - **What only one command does.** The merged build bundles the lazy artifacts, the fonts
+    and the assets, links the image into the program with a prelink, and starts the program
+    one time. The command of the compiler server computes the results of the image for
+    later edits. Step 13 gives the builder the same end steps on each way.
+  - The executable of each build of the compiler server starts and prints its build
+    information.
+  - The reports, the samples and the scripts of the measure are in
+    `/var/tmp/ide-build-memory/projectured-2026-12-05`.
+  - The design document of the compiler server has the measure and the two faults
+    (`docs/architecture.md`, section 11.3; commit `7c56c14` on the branch
+    `julia-release-1-14`, not landed).
 - [ ] **8 (CS, O). The first build of the omnet IDE with the compiler server**, in the same
   way, against M1 and M2. The result says if the steps 9 and 10 run.
 - [ ] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
