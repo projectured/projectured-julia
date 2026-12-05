@@ -186,10 +186,12 @@ side matches the front of `reference`, and whose kind of rest takes the rest aft
 decides: it builds its output side with the values that its relation gives and with
 the rest, which the child maps for a `:child` pair. `map_child(child, rest)` maps that
 rest forward. When nothing follows the matched side, and its last step is an element, a
-position or a range, the last built step has the direction of that range. A rest that the pair
-copies keeps its node types, because the two sides hold the same value below the matched
-sides. The built sides have no node types. When no pair matches, when the relation does not accept the values, or when there
-is no child or the child maps the rest to `nothing`, the answer is `nothing`.
+position or a range, the last built step has the direction of that range. The built side
+has no node types. The first node of a rest that the pair copies stands on the end of the
+matched side, which is a node of one document only, so it has no type either. Each node
+below it keeps its type, because the two sides hold the same value there. When no pair
+matches, when the relation does not accept the values, or when there is no child or the
+child maps the rest to `nothing`, the answer is `nothing`.
 """
 find_output_reference(pairs::AbstractVector{ReferencePair}, state, reference::Reference; map_child) =
     _find_paired_reference(pairs, state, reference, map_child, true)
@@ -221,13 +223,19 @@ function _find_paired_reference(pairs::AbstractVector{ReferencePair}, state, ref
             mapped_rest = map_child(child, rest)
             mapped_rest === nothing && return nothing
         else
-            mapped_rest = rest
+            mapped_rest = _make_copied_rest(rest)
         end
         return build_reference_from_pattern(other_side, other_values; rest = mapped_rest,
                                             direction = _get_matched_direction(side, reference, rest))
     end
     nothing
 end
+
+# The rest `rest` on the other side: its first node, which stands on the end of the
+# matched side, without its type.
+_make_copied_rest(::EmptyReference) = EmptyReference()
+_make_copied_rest(rest::ConcreteReference) =
+    ConcreteReference(nothing, get_reference_head(rest), get_reference_tail(rest))
 
 # The direction of the range that the last step of the side `pattern` matched in
 # `reference`, when that step is an element, a position or a range and nothing follows

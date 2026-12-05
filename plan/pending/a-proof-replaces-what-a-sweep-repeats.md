@@ -620,13 +620,23 @@ place, such as a key leaf and its value field.
    leaf of a book paragraph prints the flat text of a `TextBlock`, so the backward map gives
    `.content{0:1}`. The typing from the root can not follow a range of the flat text of a
    block, so the end of the path had no type, and the `@reference` of the book that holds the
-   path threw. The map of `main` kept the types of that rest. Now a copied rest keeps its
-   node types, because the two sides hold the same value below the matched sides, and the
-   typing from the root replaces each type that it can read. A new check in
-   `test_reference_pair` fails without the fix. With the fix, the four parts give no fail
-   and no error, with the counts of the other stored runs (`test_typeins` 5 148 pass and
-   20 broken, `test_repls` 31 833 pass and 369 broken). The fail of the memory test is
-   noise of its measure: it passes alone, and it failed in the same way in two older runs.
+   path threw. The map of `main` kept the types of that rest.
+
+   A first fix (`13f5c094f`) kept all the node types of a copied rest. The four parts then
+   gave no fail and no error, with the counts of the other stored runs (`test_typeins`
+   5 148 pass and 20 broken, `test_repls` 31 833 pass and 369 broken), but the next run of
+   all the parts gave 4 fail in three walks of the clicks: an Alt+double click on a "," of
+   the natural notation selected the parent part (`dragging`, `undo/buffer/natural`,
+   `formula`). The first node of a rest stands on the end of the matched side, which is a
+   node of one document only: the pair `∅ ↔ ∅` then answered the whole node with the type
+   of the syntax node, and that answer is fully typed, so no map typed it again. So the
+   rule is: the first node of a copied rest has no type, as the built side, and each node
+   below it keeps its type, because the two sides hold the same value there; the typing
+   from the root replaces each type that it can read. The check in `test_reference_pair`
+   holds the two cases, and the walks of `formula` and `dragging` and the book case give
+   no new fail. The fail of the memory test is noise of its measure: it passes alone, and
+   it failed in the same way in two older runs. The fail of `test_semantic_tokens` (a
+   clangd that ended starts again) is noise too: it failed in 5 of the 51 stored runs.
 
 ## Appendix. The experiment of 2026-12-01
 
