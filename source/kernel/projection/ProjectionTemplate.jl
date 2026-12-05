@@ -896,59 +896,29 @@ _map_backward(::AtomicWiring, iomap, reference; projection) =
 
 # ── node ──────────────────────────────────────────────────────────────────────
 #
-# Peel the one step this projection owns (.input[i] ↔ .children[i]) and delegate
-# the tail to child i's own mapper through the stored child iomap (School A). A
-# `proj(^(p), …)` head is a part that this projection printed (a delimiter, a
-# structural position): the forward map answers its path in the output.
+# An element of the collection is the child at the same index, and its rest goes
+# through the map of that child (School A). A range or a position of the collection
+# is the same range or position of the children.
 
-function _map_forward(w::NodeWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    core = reference
-    core isa EmptyReference && return _typed(w.outtype)                 # whole ⇒ ::Out
-    introduced = find_introduced_path(projection, core)
-    introduced === nothing || return introduced
-    if core isa ConcreteReference && core.head isa FieldReferenceStep &&
-       core.head.name == String(w.coll_input_field)
-        after = core.tail
-        if after isa ConcreteReference && after.head isa RangeReferenceStep
-            child_i = after.head.start + 1
-            ims = iomap.child_iomaps
-            1 <= child_i <= length(ims) || return nothing
-            child = ims[child_i]
-            inner = map_reference_forward(child.projection, child, after.tail)
-            inner === nothing && return nothing
-            return _prepend(inner, TypeReferenceStep(w.outtype),
-                            FieldReferenceStep(String(w.children_field)),
-                            TypeReferenceStep(get_children_container_type()),
-                            ElementReferenceStep(child_i))
-        end
-    end
-    return nothing
+function _make_reference_pairs(w::NodeWiring, _child_iomaps)
+    collection, children = String(w.coll_input_field), String(w.children_field)
+    [ReferencePair(@reference_pattern(∅), @reference_pattern(∅)),
+     ReferencePair(@reference_pattern(field(^(collection))[i]), @reference_pattern(field(^(children))[i]);
+                   rest = :child, find_child = _find_node_child),
+     ReferencePair(@reference_pattern(field(^(collection)){s:e}),
+                   @reference_pattern(field(^(children)){s:e}))]
 end
 
-function _map_backward(w::NodeWiring, iomap, reference; projection)
-    reference === nothing && return nothing
-    core = reference
-    core isa EmptyReference && return _typed(w.intype)                  # whole ⇒ ::In
-    if core isa ConcreteReference && core.head isa FieldReferenceStep &&
-       core.head.name == String(w.children_field)
-        after = core.tail
-        if after isa ConcreteReference && after.head isa RangeReferenceStep
-            child_i = after.head.start + 1
-            ims = iomap.child_iomaps
-            1 <= child_i <= length(ims) || return nothing
-            inner = _map_child_backward(ims[child_i], after.tail)
-            inner === nothing && return nothing
-            # Structural boundary: emit a clean, checkpoint-free input path (matches the
-            # canonical walk and what clicks produce), so navigation reaches every
-            # caret. The child's tail is stripped of its checkpoints before splicing.
-            return _prepend(_strip_checkpoints(inner),
-                            FieldReferenceStep(String(w.coll_input_field)),
-                            ElementReferenceStep(child_i))
-        end
-    end
-    return nothing
+function _find_node_child(iomap, values)
+    child_iomaps = iomap.child_iomaps
+    index = values[:i]
+    1 <= index <= length(child_iomaps) ? child_iomaps[index] : nothing
 end
+
+_map_forward(::NodeWiring, iomap, reference; projection) =
+    _map_paired_forward(iomap, reference; projection)
+_map_backward(::NodeWiring, iomap, reference; projection) =
+    _map_paired_backward(iomap, reference; projection)
 
 # ── fixed-children node (e.g. an object key/value pair node) ───────────────────
 #

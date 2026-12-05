@@ -509,5 +509,10 @@ function test_projection_template_pairs()
             opaque = M.AtomicWiring(Any, Any, nothing, nothing, nothing, nothing, nothing)
             @test find_shadowed_pair(M._make_reference_pairs(opaque, nothing), nothing) === nothing
         end
+        @testset "a node" begin
+            node = M.NodeWiring(Any, Any, :items, :children)
+            @test find_shadowed_pair(M._make_reference_pairs(node, nothing), nothing;
+                                     names = ["items", "children"]) === nothing
+        end
     end
 end
