@@ -1019,6 +1019,42 @@ is `c101fa8ed`.
     as row 28 (`docs/julia-changes.md`).
 - [ ] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
   object files. Check: step 8 again.
+  - **State (2026-12-05): the change is made and committed on the branch of the compiler
+    server (`8fcbfb3`, not landed). The check "step 8 again" did not run:** the two builds
+    waited 18 minutes for memory that jobs of another session held, and the owner stopped
+    them ("I don't have that much time, stop them now"). The first build ran for 47 s then.
+  - **The measure:** the link of one kept archive of the image of the omnet IDE (129,868
+    object files, 2.0 GB; the build with the content of the merged image, our Julia
+    `054687f6c2`):
+
+    | | Time of the link | Memory of the linker, with no mapped file | Resident size of the linker | Image file |
+    |---|---|---|---|---|
+    | GNU ld 2.46 through PackageCompiler, in the build, 8 cores | 17 s | 9.25 GiB | 10.13 GiB | 1,131 MiB |
+    | the lld that Julia ships (LLD 23.1.4), 8 threads | 2.1 s | 0.99 GiB | 2.99 GiB | 1,094 MiB |
+    | the same with 1 thread | 2.9 s | 0.97 GiB | 3.89 GiB | 1,094 MiB |
+
+    - The job of the lld link needs 1.16 GiB (`memory.stat anon`).
+    - The executable starts in the same time with each image: the median of 10 starts of
+      `bin/omnet_ide --build-info`, in turns on one core, is 435 ms and 434 ms.
+    - Each image holds 108,833 functions, and no image has an undefined name of a part.
+    - Not measured: the lld of the system through the compiler of the system, and GNU ld
+      alone, out of a build.
+  - **The design (by the assistant):** `executable_link_image` in `src/executable.jl` links
+    the archive with the command of Julia for a system image
+    (`Base.Linking.link_image_cmd(archive, linked; is_sysimage = true)`), as the build of
+    Julia links its own image. The first image and each next image use it, and the gate
+    `changes` also. The app folder still comes from PackageCompiler.
+  - **A second gain:** the command of Julia has `-z defs`. A small check proves that the
+    link stops with "undefined symbol" when an object names a function that no object
+    defines. So the third fault of step 8 stops the build, not the start of the program.
+  - **Checks that passed with the change:** the unit tests (345 of 345) and the gates
+    `project_run`, `changes` and `executable`. The gate `fork_image` still links through
+    PackageCompiler and did not run.
+  - **To do the check:** `/var/tmp/p9-measure/tool/run-after.sh` runs the two builds from the
+    clean depot of the measure and then the check of the images. It takes about 30 minutes
+    with 16 GiB and 8 cores. The folder `/var/tmp/p9-measure` (8.9 GB) and the folders
+    `build/app` and `build/cs` of the omnet worktree stay for it.
+  - The data: `/var/tmp/ide-build-memory/omnet-ide-link-2026-12-05`.
 - ~~**10 (J). Image data direct to a file**, only by P6 and with the decision of the owner.
   Check: step 8 again.~~ No step of this plan (D15). The reasons that the assistant gave:
   no machine size builds the IDE at 8 GiB and not at 9.6 GiB; the step is a new change of
