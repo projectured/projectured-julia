@@ -497,7 +497,8 @@ place, such as a key leaf and its value field.
      introduced step, as today.
    - The speed: the matcher binds into a `Dict` for each pair that it tries. Step 4 measures.
 3. Write each kind of wiring as its pairs, one commit for each kind, with the check of fact 3.
-   The sweeps of today check that the behaviour stays the same, except P-R1.
+   The sweeps of today check that the behaviour stays the same, except P-R1. **Done
+   2026-12-05.**
 
    **Decisions of the assistant before the first kind (2026-12-05):**
 
