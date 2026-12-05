@@ -43,6 +43,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D12 | (2026-12-04, after step 1) Commit 34 of the series (`4a2d85356f`, 16 lines in `src/jitlayers.cpp`) stays in our Julia while the base is 1.14. The series does not take the upstream change JuliaLang/julia #64648 (123 lines added, 99 removed, 7 files). | "Agreed", the answer to the question with the two ways, where the assistant recommended to keep commit 34 |
 | D13 | (2026-12-04, after the measure of step 6) The build sets no heap limit. This changes P5. | "Do all of that I agree", the answer to the report of the steps 2 to 6, where the assistant recommended the land "with no heap limit" |
 | D14 | (2026-12-05, after the first run of step 8) The third fault of step 8 is corrected in our Julia: commit 35 of the series (`054687f6c2`, 10 lines in `src/aotcompile.cpp`, and its test). | "yes", the answer to the question "Do I correct this fault in our Julia?" |
+| D15 | (2026-12-05, after step 8) The limit for the executable of the omnet IDE is 10 GiB, not the 8 GiB of D7. Step 9 runs to its end. Step 10 is no step of this plan. | "should we relax the limit perhaps? do you think it's worth the work?", and then "yes, do that", the answer to the question "Do I change the limit to 10 GiB, finish step 9, and leave step 10 out of this plan?" |
 
 **Open after D11, a question for the owner.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -186,7 +187,7 @@ same job (8 cores) on the same day.
 | | Measure | Limit |
 |---|---|---|
 | M1 | First build of projectured and of the omnet IDE: wall time | not longer than the merged branch |
-| M2 | First build of the omnet IDE: memory | under 8 GiB for the executable, under 3 GiB for each package binary (D7) |
+| M2 | First build of the omnet IDE: memory | under 10 GiB for the executable (D15; D7 said 8 GiB), under 3 GiB for each package binary (D7) |
 | M3 | Edit of the body of a function; of a `using` or `import` line | not longer than the merged branch |
 | M4 | An exported name comes; an exported name leaves | a file of changes, and not longer than the merged branch |
 | M5 | Start of the executable | the start that the upstream image format gives; the report compares it with the merged branch, and the owner decides if the difference is large (D9) |
@@ -209,7 +210,7 @@ them.
 | P3 | The four memory changes go in this order: one inference run, no fork, typed code in groups, the heap limit. | Each one removes work or data that the next one must not pay for. The limit comes last, because its value follows the live data. |
 | P4 | A first build has one loaded process and no run of PackageCompiler for an image. The app folder comes from the bundle functions of PackageCompiler. When the first prepare made a part, the provider runs one more time, and inference does not. | A first build must write the bytes of a rebuild, and only the provider depends on which parts are new. |
 | P5 | A build process sets its own heap limit from its live data (`jl_gc_set_max_memory`, which stock Julia exports), and gives freed memory of the C allocator back after the LLVM work. A measure fixes the factor. **Changed in step 6 (proposed by the assistant on 2026-12-04, after the measure; the decision D13 of the owner): the build sets no heap limit.** After step 5 no factor lowers the peak of the job or the largest process, and each factor costs collector time. | A fixed number is wrong for a small and for a large project. |
-| P6 | The steps 9 and 10 run only when the measure of step 8 shows that a number of D7 does not hold. Step 10 is a change of Julia and needs the decision of the owner at that time. | D8. |
+| P6 | The steps 9 and 10 run only when the measure of step 8 shows that a number of D7 does not hold. Step 10 is a change of Julia and needs the decision of the owner at that time. **Changed by D15:** step 9 runs to its end, and step 10 is no step of this plan. | D8. |
 | P7 | The builder gets a third way, chosen from the Julia that runs it, as today: a Julia with the hooks of the compiler server builds with the compiler server. So the two systems build side by side, and the switch is a change of the juliaup override. | The owner can go back with one command until step 19. |
 | P8 | Each option of the build command gets one of three states: it works as today, it works through the compiler server, or it stops with a message. No default build uses an option that stops. | The parser refuses an unknown option today. |
 | P9 | The launcher of the builder stays, because it saves the compile of the parser at each start (about 90 ms). The prelink leaves with the merged way (D9). | |
@@ -956,6 +957,7 @@ is `c101fa8ed`.
     their code is in the image. Step 8 measured the package files that the build writes
     (the largest writer 0.7 GiB). What the product writes at its first start is a matter of
     the steps 13 and 16.
+  - **After D15** the limit for the executable is 10 GiB, and it holds: 8.8 and 9.6 GiB.
 
   **The third fault: the image did not load (found by the first run, corrected in our
   Julia).** Each of the two images of the first run stopped at its load with
@@ -1017,8 +1019,16 @@ is `c101fa8ed`.
     as row 28 (`docs/julia-changes.md`).
 - [ ] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
   object files. Check: step 8 again.
-- [ ] **10 (J). Image data direct to a file**, only by P6 and with the decision of the owner.
-  Check: step 8 again.
+- ~~**10 (J). Image data direct to a file**, only by P6 and with the decision of the owner.
+  Check: step 8 again.~~ No step of this plan (D15). The reasons that the assistant gave:
+  no machine size builds the IDE at 8 GiB and not at 9.6 GiB; the step is a new change of
+  Julia (D3), in the code that writes the image; the other open conditions of the switch
+  are worth more. A later plan can take it. Facts for that plan, from the samples of step 8
+  (the build with the content of the merged image): the loaded process holds 6.2 GiB
+  resident at the start of the save, stays near that size for 24 s, grows to 8.4 GiB in the
+  next 10 s, is between 7.3 and 8.7 GiB for 20 s, and holds 7.6 GiB when it writes the
+  archive. The collector counts 3.8 to 4.0 GiB of live data before the save and 2.1 to
+  2.2 GiB after it.
 
 ### The edit gap
 
@@ -1061,6 +1071,7 @@ is `c101fa8ed`.
   document `an-agent-gets-a-cheap-cycle-and-a-user-gets-a-fast-application.md`.
 - It does not build a distribution through the parts of the store.
 - It sends nothing to upstream Julia, and it pushes no branch without the word of the owner.
+- It does not lower the memory of the save of the image (D15).
 
 ## 9. What is not known
 
@@ -1084,6 +1095,6 @@ is `c101fa8ed`.
 - No job starts from the tree of our Julia while another session builds it.
 - A land on `main` and a push need the word of the owner each time, in each repository.
 - A new change of Julia needs the decision of the owner first. The carry of #64840 is the
-  open question after D11; step 10 is not decided.
+  open question after D11.
 - Each step ends with a commit in its repository and a mark in this file, with the facts that
   the work found.
