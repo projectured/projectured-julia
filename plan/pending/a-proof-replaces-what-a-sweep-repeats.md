@@ -638,6 +638,14 @@ place, such as a key leaf and its value field.
    it failed in the same way in two older runs. The fail of `test_semantic_tokens` (a
    clangd that ended starts again) is noise too: it failed in 5 of the 51 stored runs.
 
+   The run of all the parts on `df6dec21f` gave 801 parts, all `done`: 3 571 379 pass,
+   1 fail, 0 error and 3 825 broken. The fail is the time ratio of a move of the pointer over
+   a JSON file in `test_window_frame_guards` (3.6 against the bound 3.0). It is noise: the
+   part passed on `e421ddf2b` and `13f5c094f`, it failed in the same way on a commit of
+   another branch, and a run of the part alone on `df6dec21f` gave 36 pass and 0 fail, with
+   the frame at size 1 000 faster than at size 100 (1.2 ms against 1.9 ms). That run
+   replaced the row of the part in the stored record of `df6dec21f`.
+
 ## Appendix. The experiment of 2026-12-01
 
 The script is a model in Python of four functions of `SdlBackend.jl`: `_intersect_boxes`,
