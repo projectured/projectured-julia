@@ -1222,6 +1222,65 @@ is `c101fa8ed`.
       `max_methods` of a type name has no effect, and a store at the top level works.
 - [ ] **12 (CS). An exported name that leaves gives a file of changes,** as the same section
   has it. Check: as step 11.
+  - **Started 2026-12-05** by the word of the owner ("yes, continue with step 12"), on the
+    branch `julia-release-1-14` of the compiler server. No change of Julia is planned.
+  - **Three probes on projectured, before the code** (a process from a first image, our
+    Julia `1.14.0-beta2.35`; the first build has one more name, `_format_kinds`, in the
+    `export` line of `AgentModule`, so the edit of the measure takes it out):
+    1. *The cost.* `KernelModule` has 768 export marks. A take back of each one takes 0.75 to
+       0.79 s, and its loop then takes 0.73 to 0.75 s (0.011 s with each mark there). For
+       `ProjecturedKernel` (767 marks) the two take 0.003 s and 0.009 to 0.029 s. So the
+       design is practical. Julia gives each module an export mark for its own name: no
+       statement gives it, and the take back leaves it out.
+    2. *Who gives the marks.* projectured has 72 statements that the replay knows (an
+       expression with an `eval`), each with a key, in 42 modules. In 33 modules the
+       statements give each mark that no export line gives (`ProjecturedPlatform`: 4,761
+       marks). In 6 modules no statement gives the marks, 1,099 in all: the expansion of
+       `@document` gives them, and the statements of these modules give none. 3 modules
+       have no such mark. The evaluation of the 72 statements, each after a take back of the
+       marks of its module, takes 7.2 s in all.
+    3. *The design as section 11.6 has it does not find the name.* The loop of
+       `KernelModule` lists each module whose parent is `ProjecturedKernel`. A root module
+       is its own parent, so the loop also exports the names of `ProjecturedKernel`. The
+       loop of `ProjecturedKernel` exports the names of `KernelModule`. So each of the two
+       modules gives the other one the name that left:
+
+       ```julia
+       # the name leaves the export line of AgentModule; then, by hand:
+       # take back the marks of KernelModule alone, run its loop:
+       #     KernelModule exports the name again (it comes from ProjecturedKernel)
+       # take back the marks of the two modules, run the two loops in the load order:
+       #     KernelModule: 766 marks, ProjecturedKernel: 765 marks, the name is in no one
+       ```
+  - **Decision of the assistant (proposed): the replay of the marks.** It keeps the way
+    that the owner chose on 2026-12-01 (take the given exports back, run the statement
+    again, compare the names), and it changes the points 1 to 5 of the design:
+    - A *statement mark* is a mark that comes back when each mark that no export line
+      gives is taken back in each module of the program, and each statement runs again in
+      the load order. Each other such mark is a *kept mark*: an expansion of a macro or
+      code that the replay does not know gave it. The replay never takes a kept mark back.
+    - The results process finds the statement marks one time for each image, and it runs
+      the replay a second time with the kept marks there: it must give the same marks.
+      Else the record says that the marks are open, and the slow way of today stays.
+    - The trial of an edit with a name that leaves an export line runs the replay in one
+      more copy of the process, before its first evaluation: it takes back each statement
+      mark, runs each statement in the load order, and reads the marks that did not come
+      back. The trial takes these marks back in its own copy, as removals of the edit. At
+      its end it runs the replay again: no more mark must leave. Else the edit goes the
+      slow way.
+    - The apply takes the same marks back as removals, so the file of changes carries
+      them with no new item.
+    - A mark is an export mark or a public mark. The removal of a name of a `public` line
+      takes the public mark back too.
+  - **The parts of the work:**
+    1. The record of the image holds the statement marks (`src/record.jl`, with the
+       results process in `src/replay.jl`).
+    2. The replay of the marks in a copy of a copy, and its use at the start and at the
+       end of the trial (`src/replay.jl`).
+    3. The marks that leave are removals of the apply (`src/replay.jl`, `src/child.jl`).
+    4. Unit tests; a gate case on the small test project, whose two loops get the form of
+       projectured with the two modules that give names to each other.
+    5. The measure of the edit on projectured, and the record in the design document.
 
 ### The builder, and the measures of the product
 
