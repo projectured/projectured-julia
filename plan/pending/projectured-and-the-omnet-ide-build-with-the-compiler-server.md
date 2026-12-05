@@ -1017,12 +1017,12 @@ is `c101fa8ed`.
   - The design document of the compiler server has the measure and the third fault
     (`docs/architecture.md`, section 11.3), and the list of the Julia changes has commit 35
     as row 28 (`docs/julia-changes.md`).
-- [ ] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
+- [x] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
   object files. Check: step 8 again.
-  - **State (2026-12-05): the change is made and committed on the branch of the compiler
-    server (`8fcbfb3`, not landed). The check "step 8 again" did not run:** the two builds
-    waited 18 minutes for memory that jobs of another session held, and the owner stopped
-    them ("I don't have that much time, stop them now"). The first build ran for 47 s then.
+  - **Done (2026-12-05), on the branch of the compiler server (`8fcbfb3` and `843e8ba`, not
+    landed).** The link step needs about 1 GiB in place of 9.6 GiB, and 1.8 s in place of
+    17 s. **The largest memory of the job does not go down**, because the save needs as
+    much as the link did: 9.35 and 9.50 GiB. M2 (10 GiB, D15) holds for the two builds.
   - **The measure:** the link of one kept archive of the image of the omnet IDE (129,868
     object files, 2.0 GB; the build with the content of the merged image, our Julia
     `054687f6c2`):
@@ -1050,11 +1050,38 @@ is `c101fa8ed`.
   - **Checks that passed with the change:** the unit tests (345 of 345) and the gates
     `project_run`, `changes` and `executable`. The gate `fork_image` still links through
     PackageCompiler and did not run.
-  - **To do the check:** `/var/tmp/p9-measure/tool/run-after.sh` runs the two builds from the
-    clean depot of the measure and then the check of the images. It takes about 30 minutes
-    with 16 GiB and 8 cores. The folder `/var/tmp/p9-measure` (8.9 GB) and the folders
-    `build/app` and `build/cs` of the omnet worktree stay for it.
-  - The data: `/var/tmp/ide-build-memory/omnet-ide-link-2026-12-05`.
+  - **The check, step 8 again** (2026-12-05, 16:54 to 17:20): two first builds of the omnet
+    IDE with the new link, each one job of `bounded-run` with 8 cores, a cap of 16 GiB and
+    no network, from a depot with no compiled file of a package of the program. The sources
+    are those of step 8 (omnet-julia `5878ae4fc`, projectured-julia `36c093ffc`, our Julia
+    `054687f6c2`). A land run of another session (`template-rules-land`, all the test parts
+    of projectured) started at 16:56 and ran beside the two builds, so the times are too
+    long. The first try of the check waited for memory, and the owner stopped it ("I don't
+    have that much time, stop them now"); this is the second try ("I'm back, you can
+    continue").
+
+    | Measure | The build as it is | The content of the merged image |
+    |---|---|---|
+    | Wall time of the command | 673 s | 798 s |
+    | Time of the link step | 1.8 s | 1.8 s |
+    | Memory of the linker, with no mapped file | 0.86 GiB | 0.99 GiB |
+    | Memory of the job before the save, largest (`memory.stat anon`) | 6.59 GiB | 6.97 GiB |
+    | Memory of the job in the save, largest | 9.35 GiB | 9.50 GiB |
+    | Memory of the job after the link, largest | 3.54 GiB | 2.97 GiB |
+    | Largest process (`VmHWM`), the loaded process | 9.38 GiB | 9.95 GiB |
+    | Functions in the image | 96,744 | 108,834 |
+    | Image file | 1,021 MiB | 1,094 MiB |
+
+    - Each executable starts as built (`bin/omnet_ide --build-info`, 5 starts, exit code 0
+      each), no image has an undefined name of a part, and the log of each link is empty.
+    - In step 8, the same builds took 710 s and 921 s, and the job needed 8.84 and 9.55 GiB.
+      The build of today with GNU ld and the content of the merged image took 943 s: 9.66
+      GiB in the save, 9.56 GiB in the link.
+    - **The save decides M2 now, and it changes from run to run:** for the content of the
+      merged image, three builds gave 9.03, 9.50 and 9.66 GiB in the save. So the room to
+      the 10 GiB of D15 is 0.3 to 1.0 GiB. This plan does not lower the memory of the save
+      (D15).
+  - The data: `/var/tmp/ide-build-memory/omnet-ide-link-2026-12-05` (`after`, `after-full`).
 - ~~**10 (J). Image data direct to a file**, only by P6 and with the decision of the owner.
   Check: step 8 again.~~ No step of this plan (D15). The reasons that the assistant gave:
   no machine size builds the IDE at 8 GiB and not at 9.6 GiB; the step is a new change of
