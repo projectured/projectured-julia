@@ -644,7 +644,11 @@ place, such as a key leaf and its value field.
    part passed on `e421ddf2b` and `13f5c094f`, it failed in the same way on a commit of
    another branch, and a run of the part alone on `df6dec21f` gave 36 pass and 0 fail, with
    the frame at size 1 000 faster than at size 100 (1.2 ms against 1.9 ms). That run
-   replaced the row of the part in the stored record of `df6dec21f`.
+   replaced the row of the part in the stored record of `df6dec21f`. The fast parts of
+   omnet-julia `5878ae4fc` against `df6dec21f` gave 265 parts, all `done`: 43 036 pass,
+   0 fail, 0 error and 261 broken. The broken count is 1 lower than on `13f5c094f`, in
+   `test_task_group_pane`: its `@test_broken` is in a loop that runs until a time, and the
+   stored records give it 8 to 12 broken.
 
 ## Appendix. The experiment of 2026-12-01
 
