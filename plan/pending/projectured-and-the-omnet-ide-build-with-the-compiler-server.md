@@ -784,7 +784,7 @@ is `c101fa8ed`.
 
   **The two faults are corrected (2026-12-05).** The owner started the work with the words
   "Yes, continue", the answer to the question "Do I correct the two faults next?". Two
-  commits on the branch `julia-release-1-14` of the compiler server, not landed:
+  commits on the branch `julia-release-1-14` of the compiler server:
 
   - `84b8c31`: the project file of a tracked package names its identity (`rc_tracked_id` in
     `src/loader.jl`). `rc_tracked_packages` answers the identities, so `rc_load_tracked`
@@ -812,6 +812,12 @@ is `c101fa8ed`.
   No build uses it. The logs of the checks are in
   `/var/tmp/ide-build-memory/projectured-2026-12-05/check-of-the-corrections`.
 
+  **Landed and pushed on 2026-12-05** by the words of the owner "yes, land and push", the
+  answer to the report of the corrections: `main` of the compiler server is `dac1a62` (a
+  fast-forward of three commits), and `main` of projectured-julia is `36c093ffc` (the
+  three plan commits of step 7, and one commit of another session that the owner named in
+  the same answer).
+
   **Other facts.**
 
   - **The recorded lists and the lowering.** A recorded call names a closure by its number,
@@ -835,7 +841,7 @@ is `c101fa8ed`.
     `/var/tmp/ide-build-memory/projectured-2026-12-05`.
   - The design document of the compiler server has the measure, the two faults and their
     corrections (`docs/architecture.md`, section 11.3; the commits `7c56c14`, `84b8c31`
-    and `dac1a62` on the branch `julia-release-1-14`, not landed).
+    and `dac1a62`).
 - [ ] **8 (CS, O). The first build of the omnet IDE with the compiler server**, in the same
   way, against M1 and M2. The result says if the steps 9 and 10 run.
 - [ ] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
