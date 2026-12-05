@@ -675,7 +675,7 @@ is `c101fa8ed`.
   **The result.** With the same content in the image, the first build of projectured with
   the compiler server takes 585 s against 1,548 s, and the memory of the job is 8.4 GiB
   against 24.2 GiB. So M1 holds on projectured. The measure found two faults of the compiler
-  server, which it went around and did not correct (below).
+  server, which it went around. The two are corrected after the measure (below).
 
   **The conditions.** The sources are `main` of projectured (`c101fa8ed`), at the neutral
   path of `julia-worktree`. Each build is one job of `bounded-run` with 8 cores and no
@@ -762,7 +762,8 @@ is `c101fa8ed`.
   omnet IDE is a larger program. So the measure of step 8 will probably ask for the steps 9
   and 10, and for less live data in the loaded process.
 
-  **Two faults of the compiler server (found, not corrected).**
+  **Two faults of the compiler server (found by the measure; corrected after it, see the
+  next paragraph).**
 
   - **A tracked package that the project of the application does not name.** The load of
     the sources stops with "no package AgentClientProtocol in the environment". Three places
@@ -780,6 +781,36 @@ is `c101fa8ed`.
     package. A build with the lowering of before and the statements file, but with no
     names, shows the fault: 572 s, 7.8 GiB for the job, and 83,467 functions in the image,
     40,774 of them of the projectured packages.
+
+  **The two faults are corrected (2026-12-05).** The owner started the work with the words
+  "Yes, continue", the answer to the question "Do I correct the two faults next?". Two
+  commits on the branch `julia-release-1-14` of the compiler server, not landed:
+
+  - `84b8c31`: the project file of a tracked package names its identity (`rc_tracked_id` in
+    `src/loader.jl`). `rc_tracked_packages` answers the identities, so `rc_load_tracked`
+    and `changes_program_modules` look no package up by its name. `chain_modules` finds a
+    package among the loaded ones. The design by the assistant.
+  - `dac1a62`: `executable_cover` evaluates a statement in a module that has the name of
+    each loaded package (`executable_statements_module`), as PackageCompiler does. A
+    statement that compiles no code stops no build: the process writes the count of the
+    statements and the count of those into its log (a line `ES`), and the command reports
+    the second count when it is not zero. The design by the assistant.
+
+  The checks, each a job of `bounded-run` on Julia `1.14.0-beta2.34` (`4a2d85356f`):
+
+  | check | result |
+  |---|---|
+  | unit tests with the source of before and the new test of the first fault | 331 pass, 1 fail, 1 error ("no package IndirectLow in the environment") |
+  | unit tests (`test/runtests.jl`) with the two corrections | 345 of 345 (13 new) |
+  | gates `project_run`, `changes`, `executable` | each passes (3m12s, 7m41s, 8m11s on 8 cores) |
+  | first build of projectured (8 cores), the project file as `bin/build_projectured --no-compile` writes it | done in 497 s; the executable starts. Before, the build stopped after 30 s |
+  | a build of projectured with no edit, then one after a small edit of the application package | "nothing changed", 1.8 s; "a file of changes", 6.0 s |
+  | 563 statements of functions of 36 projectured packages, in a process that starts from that image | 4 compile in the main module (the way of before); 563 compile with `executable_cover` |
+
+  Not changed: the check of a chain (`chain_output`) does a `using` of each package of
+  its digest in the main module, so a check names only packages that the project names.
+  No build uses it. The logs of the checks are in
+  `/var/tmp/ide-build-memory/projectured-2026-12-05/check-of-the-corrections`.
 
   **Other facts.**
 
@@ -802,9 +833,9 @@ is `c101fa8ed`.
     information.
   - The reports, the samples and the scripts of the measure are in
     `/var/tmp/ide-build-memory/projectured-2026-12-05`.
-  - The design document of the compiler server has the measure and the two faults
-    (`docs/architecture.md`, section 11.3; commit `7c56c14` on the branch
-    `julia-release-1-14`, not landed).
+  - The design document of the compiler server has the measure, the two faults and their
+    corrections (`docs/architecture.md`, section 11.3; the commits `7c56c14`, `84b8c31`
+    and `dac1a62` on the branch `julia-release-1-14`, not landed).
 - [ ] **8 (CS, O). The first build of the omnet IDE with the compiler server**, in the same
   way, against M1 and M2. The result says if the steps 9 and 10 run.
 - [ ] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
