@@ -431,9 +431,10 @@ and in projected output alike:
   document's `selection` cell holds the folded form. `search_references`
   likewise annotates its results, so search results are self-describing too.
 - **Mappers and structure-creating printers emit the folded form.** Each printer
-  that builds output structure types the output path it constructs; the generic
-  `ProjectionTemplate` helpers (`_typed`, `_path`, `_prepend`) fold the type
-  checkpoints they assemble. Consumers read `head`/`tail` directly: no path they
+  that builds output structure types the output path it constructs; the maps of
+  `ProjectionTemplate` build each side of a pair (`ReferencePair`) with no node
+  types, and annotate the finished path against the document that it names.
+  Consumers read `head`/`tail` directly: no path they
   see holds a `TypeReferenceStep`, and no function of the layer steps over one.
 
 The replay/validation primitives still apply when you hold a reference across an

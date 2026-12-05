@@ -495,6 +495,12 @@ Two principles keep these methods correct across the whole pipeline:
   you cross into something that exists only in `projection`'s output. Because
   `map_reference_forward` strips that same step, the path round-trips cleanly.
 
+  In a template, each node writes the correspondence of its input and its output
+  as a list of pairs (`ReferencePair` in `ReferenceModule`): two patterns, a
+  relation between the values that they bind, and a kind of rest. One list gives
+  the forward map and the backward map, so each is the mirror of the other. A
+  place that no pair takes is one that the node printed.
+
   In a template, the step stands at the innermost node whose projection printed
   the position. When a child can not map a position of its own output back, the
   child makes its own introduced step, and each parent prepends the steps that

@@ -255,35 +255,6 @@ function _collect_rule_child_iomaps!(found, value)
     found
 end
 
-# ── Path helpers (build the exact shapes @reference/@reference_case produce) ───
-
-# A whole-element selection typed `::T`: the folded terminal carrying T.
-_typed(T) = EmptyReference(T)
-# Build a path from `steps...` (which may include unfolded `TypeReferenceStep`
-# checkpoint steps), then fold those checkpoints into node types so the result is
-# the canonical folded form `@reference`/`@reference_case` produce.
-_path(steps...) = begin
-    p = EmptyReference()
-    for i in length(steps):-1:1
-        p = ConcreteReference(steps[i], p)
-    end
-    fold_reference_types(p)
-end
-# prepend `steps...` in front of an existing (already-folded) path tail, then fold
-# any prepended `TypeReferenceStep` checkpoint steps into node types.
-_prepend(tail::Reference, steps...) = begin
-    p = tail
-    for i in length(steps):-1:1
-        p = ConcreteReference(steps[i], p)
-    end
-    fold_reference_types(p)
-end
-# Reduce a path to its plain navigation skeleton (node types blanked). A structural
-# input boundary wants clean, type-free reference paths; a delegated child's backward
-# result carries the child's folded node types, so the collection mapper strips them
-# when it splices the child's tail under `.elements[i]` / `.entries[i]`.
-_strip_checkpoints(x) = strip_reference_types(x)
-
 # ── The builder/walk printer ─────────────────────────────────────────────────
 
 """
@@ -812,68 +783,50 @@ function _sections_print(p, doc, out; recursion, context, children_field, specs)
     return iomap
 end
 
-# ── Generic, data-driven mappers (one method, all template projections) ───────
+# ── The reference maps: one list of pairs for each node ──────────────────────
 #
-# These mappers are written by hand, not as one `@reference_case` each: the wiring
-# gives the field names at run time, and a pattern names its fields when it is
-# written. A part that the projection printed itself is named by its own
-# introduced step, which holds the path of the part in the output; each forward
-# mapper answers that path (`find_introduced_path`).
+# Each wiring writes the correspondence of its node as pairs (`_make_reference_pairs`),
+# and one list gives the map in each direction (`find_output_reference`,
+# `find_input_reference`), so the backward map is the mirror of the forward map. A
+# part that the projection printed itself is named by its own introduced step, which
+# holds the path of the part in the output: the forward map takes the step off first,
+# and the backward map makes it for a place that no pair takes.
 
 # Ensure a generic (template) mapper emits a fully-typed sub-path so a parent's
-# `^(inner)` splice stays typed (the reference-types-always-present invariant).
-# The template machinery builds paths from raw steps / `ProjectionReferenceStep`
-# wraps whose terminals it cannot always spell inline; annotating the finished
-# path against the mapper's own document (the one it navigates) fills every node
-# type at the source, so consumers need no boundary re-annotation.
+# `^(inner)` splice stays typed (the reference-types-always-present invariant). A
+# pair builds its side without node types, so annotating the finished path against
+# the mapper's own document (the one it navigates) fills every node type at the
+# source, and consumers need no boundary re-annotation.
 _typed_generic(::Nothing, _doc) = nothing
 _typed_generic(r, doc) =
     is_fully_typed_reference(r) ? r : annotate_reference_types(doc, r)
 
-# Each wiring maps a reference by a method of `_map_forward` and `_map_backward`.
 function map_reference_forward(p::Projection, iomap::TemplateIoMap, reference)
-    mapped = _map_forward(iomap.wiring, iomap, reference; projection = p)
+    reference === nothing && return nothing
+    introduced = find_introduced_path(p, reference)
+    introduced === nothing || return introduced
+    mapped = find_output_reference(iomap.reference_pairs, iomap, reference;
+                                   map_child = _map_child_forward)
     _typed_generic(mapped, iomap.output)
 end
 
-# A wiring prints parts of its own (delimiters, separators, layout, the fields of a
-# leaf other than its value), which a reference can reach and which have no input
-# pre-image.
-const _INTRODUCING_WIRINGS = Union{AtomicWiring,NodeWiring,MixedNodeWiring,InlineWiring,
-                                   SectionsWiring,FixedNodeWiring,ConditionalNodeWiring}
+function map_reference_backward(p::Projection, iomap::TemplateIoMap, reference)
+    reference === nothing && return nothing
+    mapped = find_input_reference(iomap.reference_pairs, iomap, reference;
+                                  map_child = _map_child_backward)
+    mapped === nothing && reference isa ConcreteReference &&
+        return make_introduced_reference(p, iomap, reference)
+    _typed_generic(mapped, iomap.input)
+end
+
+_map_child_forward(child, reference) =
+    map_reference_forward(child.projection, child, reference)
 
 # A child maps a position of its own output back to its input. A part that the child
 # printed is named by the child's own introduced step, which its backward map makes:
 # the step stands as late in the reference as it can, never at an ancestor.
 _map_child_backward(child, reference) =
     map_reference_backward(child.projection, child, reference)
-
-_map_child_forward(child, reference) =
-    map_reference_forward(child.projection, child, reference)
-
-# The maps of a wiring by its pairs (`_make_reference_pairs`). A part that the
-# projection printed is named by its own introduced step: the forward map takes the
-# step off first, and the backward map makes it for a place that no pair takes.
-function _map_paired_forward(iomap, reference; projection)
-    reference === nothing && return nothing
-    introduced = find_introduced_path(projection, reference)
-    introduced === nothing || return introduced
-    find_output_reference(iomap.reference_pairs, iomap, reference; map_child = _map_child_forward)
-end
-
-_map_paired_backward(iomap, reference; projection) =
-    reference === nothing ? nothing :
-    find_input_reference(iomap.reference_pairs, iomap, reference; map_child = _map_child_backward)
-
-# A part that a node printed has no input pre-image, so the backward map names it by
-# the node's own introduced step, which holds the path of the part in the output.
-function map_reference_backward(p::Projection, iomap::TemplateIoMap, reference)
-    mapped = _map_backward(iomap.wiring, iomap, reference; projection = p)
-    mapped === nothing && iomap.wiring isa _INTRODUCING_WIRINGS &&
-        reference isa ConcreteReference &&
-        return make_introduced_reference(p, iomap, reference)
-    _typed_generic(mapped, iomap.input)
-end
 
 # ── atomic (leaf) ─────────────────────────────────────────────────────────────
 #
@@ -888,11 +841,6 @@ function _make_reference_pairs(w::AtomicWiring, _child_iomaps)
     [whole, ReferencePair(@reference_pattern(field(^(bound))), @reference_pattern(field(^(value)));
                           rest = :place)]
 end
-
-_map_forward(::AtomicWiring, iomap, reference; projection) =
-    _map_paired_forward(iomap, reference; projection)
-_map_backward(::AtomicWiring, iomap, reference; projection) =
-    _map_paired_backward(iomap, reference; projection)
 
 # ── node ──────────────────────────────────────────────────────────────────────
 #
@@ -914,11 +862,6 @@ function _find_node_child(iomap, values)
     index = values[:i]
     1 <= index <= length(child_iomaps) ? child_iomaps[index] : nothing
 end
-
-_map_forward(::NodeWiring, iomap, reference; projection) =
-    _map_paired_forward(iomap, reference; projection)
-_map_backward(::NodeWiring, iomap, reference; projection) =
-    _map_paired_backward(iomap, reference; projection)
 
 # ── fixed-children node (e.g. an object key/value pair node) ───────────────────
 #
@@ -980,15 +923,6 @@ _make_reference_pairs(w::ConditionalNodeWiring, state) =
     [ReferencePair(@reference_pattern(∅), @reference_pattern(∅));
      _make_slot_pairs(state[][1], String(w.children_field), (iomap, input_field) -> iomap.child_iomaps[2][input_field][])]
 
-# A `ProjectionReferenceStep(^(p), …)` head is a part that this projection printed
-# (a delimiter, a structural position with no input pre-image), and the forward map
-# answers its path in the output. A keyword node's leading and operator tokens are all
-# such parts.
-_map_forward(::Union{FixedNodeWiring,ConditionalNodeWiring}, iomap, reference; projection) =
-    _map_paired_forward(iomap, reference; projection)
-_map_backward(::Union{FixedNodeWiring,ConditionalNodeWiring}, iomap, reference; projection) =
-    _map_paired_backward(iomap, reference; projection)
-
 # ── mixed node (fixed prefix + spliced collection) ─────────────────────────────
 #
 # The slots of the prefix give their pairs as in a fixed node, and the collection
@@ -1014,11 +948,6 @@ function _find_mixed_child(iomap, values)
     1 <= index <= length(child_iomaps) ? child_iomaps[index] : nothing
 end
 
-_map_forward(::MixedNodeWiring, iomap, reference; projection) =
-    _map_paired_forward(iomap, reference; projection)
-_map_backward(::MixedNodeWiring, iomap, reference; projection) =
-    _map_paired_backward(iomap, reference; projection)
-
 # ── inline node (computed token leaves; one bound token, rest decorative) ───────
 #
 # Only the bound token has an input place: the whole bound field is the whole token,
@@ -1035,11 +964,6 @@ function _make_reference_pairs(w::InlineWiring, _child_iomaps)
      ReferencePair(@reference_pattern(field(^(bound))),
                    @reference_pattern(field(^(children))[^(index)].field(^(value))); rest = :any)]
 end
-
-_map_forward(::InlineWiring, iomap, reference; projection) =
-    _map_paired_forward(iomap, reference; projection)
-_map_backward(::InlineWiring, iomap, reference; projection) =
-    _map_paired_backward(iomap, reference; projection)
 
 # ── section-grouped node ───────────────────────────────────────────────────────
 #
@@ -1070,11 +994,6 @@ function _find_section_child(iomap, values)
     entries = sections[index].entries
     1 <= values[:e] <= length(entries) ? entries[values[:e]] : nothing
 end
-
-_map_forward(::SectionsWiring, iomap, reference; projection) =
-    _map_paired_forward(iomap, reference; projection)
-_map_backward(::SectionsWiring, iomap, reference; projection) =
-    _map_paired_backward(iomap, reference; projection)
 
 # ── readers ───────────────────────────────────────────────────────────────────
 
