@@ -45,8 +45,9 @@ a first build of the omnet IDE holds the two memory numbers.
 | D14 | (2026-12-05, after the first run of step 8) The third fault of step 8 is corrected in our Julia: commit 35 of the series (`054687f6c2`, 10 lines in `src/aotcompile.cpp`, and its test). | "yes", the answer to the question "Do I correct this fault in our Julia?" |
 | D15 | (2026-12-05, after step 8) The limit for the executable of the omnet IDE is 10 GiB, not the 8 GiB of D7. Step 9 runs to its end. Step 10 is no step of this plan. | "should we relax the limit perhaps? do you think it's worth the work?", and then "yes, do that", the answer to the question "Do I change the limit to 10 GiB, finish step 9, and leave step 10 out of this plan?" |
 | D16 | (2026-12-06, in the session of the requirements of the compiler server) M8 is relaxed: a rebuild need not give the bytes of a whole build. A program from a rebuild does what a program from a whole build of the same sources does. The bytes of a whole build are the goal of the deterministic mode of the compiler server (R17 of `documentation/requirement/requirements.md` of CompilerServer.jl). | "relax M8" |
+| D17 | (2026-12-06, after the measure of step 14) The measured start is acceptable for the switch: 313 ms for projectured, against 49 ms with the merged branch. Step 14 closes, and our Julia carries no commit of JuliaLang/julia #64840. This answers the question after D11. | "yes", the answer to the question "Is a start of 313 ms against 49 ms acceptable for the switch, so that step 14 closes and our Julia carries no commit of #64840?" |
 
-**Open after D11, a question for the owner.** D5 says that the start gap blocks the switch. D9
+**The question after D11, answered by D17.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
 the commits of JuliaLang/julia #64840 while upstream does not have them. D11 says that the
 start speed comes with the 1.15 release. The assistant reads D11 so: the series carries no
@@ -54,7 +55,8 @@ commit of #64840, and the switch does not wait for the start speed. The owner di
 this in these words. A fact for the answer: #64840 is open on 2026-12-04 and has the label
 "backport 1.14", so the start speed can come to 1.14 too. Read again on 2026-12-06: it is
 still open and not merged. Step 14 measured the gap on projectured on that day: the program
-starts in 313 ms with our Julia and in 49 ms with the merged branch.
+starts in 313 ms with our Julia and in 49 ms with the merged branch. The owner accepts this
+start for the switch (D17).
 
 ## 4. The facts
 
@@ -200,7 +202,7 @@ same job (8 cores) on the same day.
 | M2 | First build of the omnet IDE: memory | under 10 GiB for the executable (D15; D7 said 8 GiB), under 3 GiB for each package binary (D7) |
 | M3 | Edit of the body of a function; of a `using` or `import` line | not longer than the merged branch |
 | M4 | An exported name comes; an exported name leaves | a file of changes, and not longer than the merged branch |
-| M5 | Start of the executable | the start that the upstream image format gives; the report compares it with the merged branch, and the owner decides if the difference is large (D9) |
+| M5 | Start of the executable | the start that the upstream image format gives; the report compares it with the merged branch, and the owner decides if the difference is large (D9). Decided by D17: the measured start of step 14 is accepted |
 | M6 | Code that compiles when the program runs; run speed | not more code, and not slower |
 | M7 | The tests of projectured and of omnet on our Julia | each part passes one time |
 | M8 | The checks of the compiler server | its unit tests and its gates pass; a program from a rebuild does what a program from a whole build of the same sources does (D16) |
@@ -1587,7 +1589,7 @@ is `c101fa8ed`.
       reactive compiler stops at such an output, as before.
     - `tool/build-binary.jl` activates the second environment only for a Julia with the
       hooks. For each other Julia the project of the command line stays, as before.
-- [ ] **14 (J, CS). The start.** If #64840 is in `release-1.14`, the base moves along the
+- [x] **14 (J, CS). The start.** If #64840 is in `release-1.14`, the base moves along the
   branch (P2). Then measure the start of the projectured program against the merged branch
   (M5), and report. The answer of the owner to the question after D11 says what the step does
   when #64840 is not in `release-1.14`.
@@ -1676,9 +1678,8 @@ is `c101fa8ed`.
       program runs, which step 15 measures.
     - The omnet IDE. Step 9 measured 435 ms for `bin/omnet_ide --build-info` with the
       compiler server. Step 16 builds the two programs of the IDE.
-  - **Open: the answer of the owner to the question after D11.** The measure and the
-    report are done. The step stays open, because the answer says what the step does while
-    #64840 is not in `release-1.14`.
+  - **Done 2026-12-06.** The owner accepts the measured start for the switch (D17), so
+    the step does no more while #64840 is not in `release-1.14`.
 - [ ] **15 (CS, P). Code that compiles when the program runs, and run speed** (M6): the
   program of each system runs the same recorded workload. The measures are the count of
   functions that compile, the wall time, and the largest resident size.
