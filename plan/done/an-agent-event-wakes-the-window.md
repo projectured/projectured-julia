@@ -1,7 +1,9 @@
 # An agent event wakes the window
 
-Status (2026-12-05): implemented on the branch `an-agent-event-wakes-the-window`, not landed.
-The owner approved the landing and the bounded hold of §4 on 2026-12-05; the land run is open.
+Status (2026-12-06): done. The repair is on `main`, in the commit "assistant, agent: an event that
+an agent sends between two prompts wakes the window". The owner approved the landing and the
+bounded hold of §4 on 2026-12-05. The omnet IDE gets the repair with its next build, which the
+owner makes.
 
 ## 1. The fault
 
@@ -43,7 +45,7 @@ backend is not needed for the fault, and the probe backend of the test shows it.
   on a backend whose wait blocks until a wake (`AgentWorkTest.jl`, "a turn that the agent starts
   by itself wakes a window that sleeps"). The second fails before the repair.
 - [x] The package documents: `agent.md`, `acp.md`, `assistant.md`.
-- [ ] The land run of all the parts, and the fast parts of omnet-julia against the branch.
+- [x] The land run of all the parts, and the fast parts of omnet-julia against the branch (§3.2).
 
 ## 3.1 What was measured (2026-12-04)
 
@@ -62,6 +64,33 @@ backend is not needed for the fault, and the probe backend of the test shows it.
   structs and a name to the exports of `AgentModule`, which a rebuild of the reactive store may
   refuse; a founding takes about 40 minutes and a cap of about 28 GB
   (omnet-julia, `documentation/guide/reactive-build-guide.md`).
+
+## 3.2 The land run (2026-12-05)
+
+- The land run of all the parts, with the four commits of the branch on `main` at `36c093ffc`:
+  799 parts, each `done`, 0 fail, 0 error.
+- After the run, `main` moved four times before the land, each time by the plan
+  `projectured-and-the-omnet-ide-build-with-the-compiler-server`. Three times it changed only its
+  plan file. The fourth time it also landed step 13 of that plan (`0f30e14d6`, the builder:
+  `source/tool/builder`, its tests, its documents, and two lines of `test/suite/exports.jl` that
+  name only `BuilderModule`), with its own land run of 799 parts. No file of that change is a file
+  of this branch. The branch was rebased each time, onto `e3ee49ed9` at the last. The land run was
+  not made again, by the word of the owner (2026-12-06): "skip the land test run this time, we
+  already tested it, I expect no errors there".
+- The fast parts of omnet-julia `5878ae4fc` against the branch: 265 parts, each `done`; 264 of
+  them with 0 fail and 0 error. `OmnetLegacy/test_project_page` gave 4 fail, all in its check of
+  the flow of the cards. The cause is that test, not the branch. Its project lives in
+  `mktempdir()`, and the cards show the path. `julia-worktree` gives a worktree the temporary
+  folder `/var/tmp/<worktree>-depot/tmp`, so a long name of the worktree gives wider cards, and
+  the flow breaks at another card. In one process with the branch, the test gives the 4 fail with
+  a temporary folder of 68 characters, the length in the check worktree, and no fail with a
+  folder of 51 or of 22 characters. The part, run again by the runner with a folder of 51
+  characters, gives 159 pass, 0 fail. The check of another branch of this repository passes the
+  part on the same commit of omnet-julia, in a worktree with a shorter name. The test of
+  omnet-julia needs a repair of its own, which is reported to the owner.
+- Two starts of that check did not end: the first had a cap of 9 GB, and the precompile of
+  `OmnetPresentationExample` needs more; the second was stopped when the computer shut down. The
+  third had a cap of 16 GB and a peak of 12.3 GB.
 
 ## 4. The question for the owner
 
@@ -87,4 +116,4 @@ projectured fix too." So:
   the part takes the object and taken back when it lets the object go and when the window ends.
   The rule names two holds of this shape: the wake of an `AgentEventQueue`, and the `on_event` of
   a prompt, which the rule did not name before.
-- [ ] The repair lands (§3, the last step).
+- [x] The repair lands (§3, the last step; the land run is §3.2).
