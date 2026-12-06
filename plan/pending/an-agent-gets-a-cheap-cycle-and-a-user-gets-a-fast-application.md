@@ -261,8 +261,8 @@ One part is necessary for both: a correct apply of an edit to loaded code, also 
   [a-change-runs-only-the-tests-that-it-reaches.md](a-change-runs-only-the-tests-that-it-reaches.md),
   the testing guide.
 - Compile ahead: [compile-ahead.md](../../documentation/design/compile-ahead.md).
-- The compiler server: `CompilerServer.jl-test-project/STATUS.md`, `docs/architecture.md` and
-  `docs/julia-changes.md` in the workspace.
+- The compiler server: `CompilerServer.jl-test-project/STATUS.md`, `documentation/design/architecture.md` and
+  `documentation/design/julia-changes.md` in the workspace.
 - The limits of Revise: `docs/src/limitations.md` of its package.
 - The test scripts of facts 2 to 5 are in the scratchpad of the session of 2026-12-01, which
   is not a permanent place. Section 11 holds their method.

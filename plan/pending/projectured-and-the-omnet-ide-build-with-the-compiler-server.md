@@ -44,7 +44,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D13 | (2026-12-04, after the measure of step 6) The build sets no heap limit. This changes P5. | "Do all of that I agree", the answer to the report of the steps 2 to 6, where the assistant recommended the land "with no heap limit" |
 | D14 | (2026-12-05, after the first run of step 8) The third fault of step 8 is corrected in our Julia: commit 35 of the series (`054687f6c2`, 10 lines in `src/aotcompile.cpp`, and its test). | "yes", the answer to the question "Do I correct this fault in our Julia?" |
 | D15 | (2026-12-05, after step 8) The limit for the executable of the omnet IDE is 10 GiB, not the 8 GiB of D7. Step 9 runs to its end. Step 10 is no step of this plan. | "should we relax the limit perhaps? do you think it's worth the work?", and then "yes, do that", the answer to the question "Do I change the limit to 10 GiB, finish step 9, and leave step 10 out of this plan?" |
-| D16 | (2026-12-06, in the session of the requirements of the compiler server) M8 is relaxed: a rebuild need not give the bytes of a whole build. A program from a rebuild does what a program from a whole build of the same sources does. The bytes of a whole build are the goal of the deterministic mode of the compiler server (R17 of `documentation/requirements.md` of CompilerServer.jl). | "relax M8" |
+| D16 | (2026-12-06, in the session of the requirements of the compiler server) M8 is relaxed: a rebuild need not give the bytes of a whole build. A program from a rebuild does what a program from a whole build of the same sources does. The bytes of a whole build are the goal of the deterministic mode of the compiler server (R17 of `documentation/requirement/requirements.md` of CompilerServer.jl). | "relax M8" |
 
 **Open after D11, a question for the owner.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -145,7 +145,7 @@ From the last 400 commits of projectured that change a source file (2026-11-08 t
 2026-11-30): an exported name comes in 121 commits (30 %), an exported name leaves in 23
 (6 %), a new module comes in 4 (1 %), and a new global variable with no `const` in 0.
 
-The design document of the compiler server (`docs/architecture.md`, section 11.6) holds two
+The design document of the compiler server (`documentation/design/architecture.md`, section 11.6) holds two
 designs that the owner approved on 2026-12-01 and that are not built: the check of the written
 pages, and a name that leaves an `export` line.
 
@@ -163,11 +163,11 @@ pointers. It is open, in review, and marked for a backport to 1.14 (checked agai
 - When the owner approved the plan, the checkout was
   `/home/projectured/workspace/julia-compiler-server`, branch `pr-linked-products`: 32
   commits on the upstream master `2aa7c9fd5b` (2026-11-21), 1,991 new lines in 27 files.
-  `docs/julia-changes.md` of the compiler server lists them. After D11 our Julia is the
+  `documentation/design/julia-changes.md` of the compiler server lists them. After D11 our Julia is the
   series on `v1.14.0-beta2` (step 1).
 - On 2026-12-04 another session added commit 33 by the word of the owner: `122a8d4d33`, a fix
   for JuliaLang/julia issue 65482 (a throw gets slower with each compiled function). It
-  changes `src/debuginfo.cpp` (244 new lines with its test). `docs/julia-changes.md` lists it
+  changes `src/debuginfo.cpp` (244 new lines with its test). `documentation/design/julia-changes.md` lists it
   as row 27 after step 1. The branch `pr-linked-products` is on the fork `levy/julia` at
   that commit.
 - The upstream master of 2026-12-04 (`d1e406a112`) is 251 commits after the base. 46 of them
@@ -240,7 +240,7 @@ repository `julia`), **CS** = CompilerServer.jl,
   Julia build of that branch (the worktree `julia-linked-products-1.14`). The worktrees
   and the depots of the plan stay for the next steps.
   The task: Put the series on the tag
-  `v1.14.0-beta2`, one commit for each change, and update `docs/julia-changes.md`. Check:
+  `v1.14.0-beta2`, one commit for each change, and update `documentation/design/julia-changes.md`. Check:
   Julia builds; the Julia tests of the files that the series changes give the results of the
   plain tag; the unit tests and the gates of the compiler server pass; the fast test parts of
   projectured and of omnet pass on the new build.
@@ -625,7 +625,7 @@ is `c101fa8ed`.
   largest process on `medium`; the build time is not longer than the baseline of step 2.
 
   Measured on 2026-12-04, commit `937fdf5` of the compiler server: the measure, in
-  `docs/architecture.md`, and the new record of the memory measure. **The build has no
+  `documentation/design/architecture.md`, and the new record of the memory measure. **The build has no
   heap limit: a change of P5, proposed by the assistant, and the decision D13 of the
   owner.** The measure fixes the factor, as
   P5 says, and no factor gives a gain.
@@ -849,7 +849,7 @@ is `c101fa8ed`.
   - The reports, the samples and the scripts of the measure are in
     `/var/tmp/ide-build-memory/projectured-2026-12-05`.
   - The design document of the compiler server has the measure, the two faults and their
-    corrections (`docs/architecture.md`, section 11.3; the commits `7c56c14`, `84b8c31`
+    corrections (`documentation/design/architecture.md`, section 11.3; the commits `7c56c14`, `84b8c31`
     and `dac1a62`).
 - [x] **8 (CS, O). The first build of the omnet IDE with the compiler server**, in the same
   way, against M1 and M2. The result says if the steps 9 and 10 run.
@@ -1018,8 +1018,8 @@ is `c101fa8ed`.
     `/var/tmp/ide-build-memory/omnet-ide-2026-12-05`; its folder `second-run` has the
     second run, the logs of the checks and the patch of commit 35.
   - The design document of the compiler server has the measure and the third fault
-    (`docs/architecture.md`, section 11.3), and the list of the Julia changes has commit 35
-    as row 28 (`docs/julia-changes.md`).
+    (`documentation/design/architecture.md`, section 11.3), and the list of the Julia changes has commit 35
+    as row 28 (`documentation/design/julia-changes.md`).
 - [x] **9 (CS). Less memory in the link**, only by P6: another linker, or fewer and larger
   object files. Check: step 8 again.
   - **Done (2026-12-05), landed and pushed by the word of the owner ("land and push all":
