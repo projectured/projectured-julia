@@ -50,6 +50,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D19 | (2026-12-06, after the second measure of step 15) P15 is approved. The builder of projectured-julia changes in the worktree of the plan: a first build with the compiler server traces the workload on our Julia and gives the statements to CompilerServer.jl. The change has tests, the document of the builder follows it, and the commits stay on the branch `builds-with-the-compiler-server`, with no land and no push. | "yes, build P15", the answer to the question "Do I build P15?" with these actions. |
 | D20 | (2026-12-06, after P15 was built) A build runs no workload, unless the owner asks for it. A build compiles the recorded calls, as `documentation/design/compile-ahead.md` says. A list that is not exact is no problem until it is very wrong, and the owner decides when a list is recorded again. So P15 leaves the builder again, and P16 and P17 go with it. The owner names a new recording as the possible next work: record, commit the lists, and build with them. | "the compiler workload should work from the recorded signatures, it's in the documents. If they are too stale then we rerecord them. What are you trying to invent here?" and then "no, the build does not run the workload unless I explicitly ask for it. Running the workload takes a lot of time while compiling the recorded list is faster. Even if the recorded list is inaccurate, it doesn't really matter until it gets very inaccurate. It is written in the document. We decide when to re-record it. Maybe this is a good time to do so, and commit the recorded signatures and use the new recording for build." |
 | D21 | (2026-12-06, after D20) The new recording of the lists runs on our Julia 1.14. Then the lists are committed on the branch, and a build with them is measured. | "record on Julia 1.14", the answer to the question on which Julia the new recording runs. |
+| D22 | (2026-12-06, after the measure with the new lists) The lists that were recorded on our Julia stay on the branch `builds-with-the-compiler-server` until the builds switch. They do not land on `main` before that. | "yes, keep them on the branch until the switch", the answer to the question "Do the new lists stay on the branch until the builds switch to Julia 1.14?". |
 
 **The question after D11, answered by D17.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -2147,10 +2148,11 @@ is `c101fa8ed`.
       memory and start time, and the assistant expects no change of them.
     - The lists of the omnet IDE. They are not recorded again (step 16).
     - All the parts of the tests with the new lists. No land run was made.
-  - **Open.** When the new lists land on `main`: now, or with the switch of the builds
-    (step 18). The assistant recommends the switch: until then the tests of `main` run on
-    the merged Julia, where 29.6 % of the lines of the new lists do not resolve. The
-    decision is the owner's.
+  - **The new lists stay on the branch until the switch (D22).** Until then the tests of
+    `main` run on the merged Julia, where 29.6 % of the lines of the new lists do not
+    resolve. The correction of the order (`1d4248b12`) is a commit of the same branch,
+    after the commit of the lists, so `main` keeps the fault of the order until the branch
+    lands or the owner asks for that commit alone.
   - **Done 2026-12-06.** The program of each system is measured, the program of the
     compiler server with lists that fit its Julia. Step 18 gives the verdict on M6.
 - [ ] **16 (O). The omnet IDE builds with the compiler server** through `bin/build_omnet_ide`.
