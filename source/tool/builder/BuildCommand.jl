@@ -47,11 +47,14 @@ const REACTIVE_BUILD_OPTIONS = [
      "default with the reactive Julia, and stop when this\n" *
      "Julia has no reactive compiler"),
     ("--no-reactive", "--no-reactive",
-     "compile the whole program, and found no store. A\n" *
-     "store under the output goes with the old output"),
+     "compile the whole program with PackageCompiler, and\n" *
+     "found no store. A store under the output, or the\n" *
+     "state of CompilerServer.jl beside it, goes with the\n" *
+     "old output"),
     ("--found", "--found",
      "found the store again now: a whole build, and the\n" *
-     "chain starts over"),
+     "chain starts over. With CompilerServer.jl: make the\n" *
+     "first build again"),
     ("--dev", "--dev",
      "the loop of a developer: --reactive, with the\n" *
      "rebuilt code at -O1 (--delta-optimization=1), and\n" *
@@ -192,6 +195,17 @@ function format_build_usage(; fixed::AbstractString = get_fixed_build_binary(),
                     "  needs --found. With another Julia, a build compiles the whole program",
                     "  and says how to get the reactive one. --distribution always compiles",
                     "  the whole program.", "",
+                    "  With a Julia that has the hooks of CompilerServer.jl, the first build",
+                    "  of an output loads the sources and writes the image. Every later build",
+                    "  of the output starts a process from that image, applies the sources of",
+                    "  now, and writes a small file of changes beside the image, or the whole",
+                    "  image when a file can not carry the edit. No edit is refused. A change",
+                    "  of the manifest or of the preferences of the binary, of an option or",
+                    "  of the Julia makes the first build again by itself. The state of these",
+                    "  builds is beside the output, in <output>.build. --reactive, --dev,",
+                    "  --watch, --refresh-trace, --no-server, --image, --delta-optimization,",
+                    "  --compact, --trim, --status and --stop-server are options of the",
+                    "  reactive store, and such a build stops at each of them.", "",
                     "  --dev compiles the code of a rebuild at -O1: a third off a rebuild, for",
                     "  a slower edited function. --watch builds once, then rebuilds at every",
                     "  save of a tracked file, in one process that pays the start of the tool",
@@ -270,7 +284,7 @@ function apply_reactive_build_option!(keywords::AbstractDict{Symbol}, argument::
 end
 
 """
-    run_reactive_build_action!(build, action, output, keywords) -> Cint
+    run_reactive_build_action!(build, action, output, keywords; compiler_server_julia, reactive_julia) -> Cint
 
 Run an action of a build command on the reactive store under `output`, and
 answer the exit code. `:status` prints what the store holds, and answers 1 when
@@ -278,9 +292,25 @@ there is none. `:stop_server` stops the compiler server of the store. `:watch`
 builds once, which founds the store when there is none, and then rebuilds at
 every change of a tracked file until Ctrl-C. `build` is the build function of
 the command, called with `keywords`.
+
+A Julia with the hooks of CompilerServer.jl and no reactive compiler builds no
+store, so each action says so and answers 1. The two facts about the Julia are
+keywords, so that a test does not depend on the Julia that runs it.
 """
 function run_reactive_build_action!(build, action::Symbol, output::AbstractString,
-                                    keywords::AbstractDict{Symbol})::Cint
+                                    keywords::AbstractDict{Symbol};
+                                    compiler_server_julia::Bool = has_compiler_server_julia(),
+                                    reactive_julia::Bool = has_reactive_julia())::Cint
+    action in (:status, :stop_server, :watch) ||
+        error("run_reactive_build_action!: $(repr(action)) is not an action on a store")
+    if compiler_server_julia && !reactive_julia
+        option = "--" * replace(String(action), '_' => '-')
+        println(stderr, "$option is an action on the store of the reactive build, and this " *
+                        "Julia builds with CompilerServer.jl, which keeps no store and no " *
+                        "server between builds. The record of its builds of $output is " *
+                        joinpath(get_compiler_server_state(output), "builds.txt"))
+        return 1
+    end
     if action === :status
         return print_reactive_status!(output) ? 0 : 1
     elseif action === :stop_server
@@ -298,9 +328,8 @@ function run_reactive_build_action!(build, action::Symbol, output::AbstractStrin
         build(keywords)
         keywords[:resolve] = false
         watch_reactive_store!(output, () -> build(keywords))
-        return 0
     end
-    error("run_reactive_build_action!: $(repr(action)) is not an action on a store")
+    0
 end
 
 """

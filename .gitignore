@@ -4,10 +4,11 @@
 # an environment like any other and holds a Project.toml.
 /build/
 
-# The manifest of the build environment. Each script of bin/ resolves it with
+# The manifest of each build environment. Each script of bin/ resolves it with
 # the Julia that runs it, and the reactive Julia and a stock one write other
 # versions into it.
 /environment/build/Manifest.toml
+/environment/build-compiler-server/Manifest.toml
 *.log
 
 # Generated cost-weight calibration cache (analyze-session.jl)

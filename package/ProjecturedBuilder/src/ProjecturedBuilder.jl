@@ -2,7 +2,9 @@
     ProjecturedBuilder
 
 The builder of native binaries, a tool of this repository: it loads in the
-environment `environment/build`, and no package of the editor depends on it.
+environment `environment/build`, or in `environment/build-compiler-server` with
+a Julia that has the hooks of CompilerServer.jl, and no package of the editor
+depends on it.
 The slice is `BuilderModule`, in `source/tool/builder/`; this package includes
 it and exports every name it exports.
 """

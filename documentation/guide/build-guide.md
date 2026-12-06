@@ -86,6 +86,10 @@ julia --project=environment/build tool/build-binary.jl --help
 julia --project=environment/build tool/build-binary.jl projectured
 ```
 
+With a Julia that has the hooks of CompilerServer.jl, the front end builds in
+`environment/build-compiler-server`, whichever project the command line names;
+see [Build with CompilerServer.jl](#build-with-compilerserverjl).
+
 The options of the front end:
 
 | Option | What it does |
@@ -104,6 +108,9 @@ The options of the front end:
 | `--no-compile` | write the package of the binary under `build/app/`, and compile nothing |
 | `--no-prelink` | leave the restore of the image to every start |
 | the options of the reactive build | see [Rebuild in seconds](#rebuild-in-seconds) |
+
+A build with CompilerServer.jl takes a part of these options; see
+[its table](#build-with-compilerserverjl).
 
 `--no-compile` is the fast way to see what a build would make. It writes the
 package in a second and compiles nothing.
@@ -236,6 +243,63 @@ runs `--status`, `--stop-server` and `--watch`:
 - `--no-incremental`, `--distribution` and `PROJECTURED_PERFORMANCE_COUNTERS`
   compile the whole program: a rebuild keeps the image of its founding build.
 
+## Build with CompilerServer.jl
+
+With a Julia that has the hooks of
+[CompilerServer.jl](https://github.com/projectured/CompilerServer.jl), the
+second build of an output writes a small file of changes beside the image.
+Such a Julia is a Julia 1.14 with the changes that `docs/julia-changes.md` of
+CompilerServer.jl lists. The commands are the same:
+
+```bash
+bin/build_projectured                 # the first build: loads the sources, writes the image
+# edit a file of a package of the binary
+bin/build_projectured                 # a later build: a file of changes
+```
+
+The first build of an output loads the sources and writes the image,
+`build/projectured/lib/julia/sys.so`. Each later build of the output starts a
+process from that image, applies the sources of now, and writes a file of
+changes into the folder `sys.so.changes` beside the image. The program loads
+that file at its start. When a file can not carry the edit, the build writes
+the whole image. No edit is refused, and no build needs `--found`.
+
+- **The state is beside the bundle,** in `build/projectured.build/`: the machine
+  code of each function, the image that a later build starts from, and
+  `builds.txt`, the record of the builds with the way and the reason of each
+  one. Do not delete it: without it, the next build is a first build.
+- **A changed input gives the first build again, by itself.** The inputs are
+  the manifest and the preferences of the package of the binary, the options
+  of the build, the Julia, and CompilerServer.jl. So a change of
+  `--optimization` or of `--precompile-calls`, or an update of Julia, needs
+  nothing from you.
+- **The environment is `environment/build-compiler-server`.** It holds
+  CompilerServer.jl and the released PackageCompiler. `environment/build` holds
+  the fork of PackageCompiler for the reactive build, and one environment can
+  not hold both. `tool/build-binary.jl` chooses by the Julia that runs it.
+  `Pkg.update("CompilerServer")` in that environment takes a newer commit.
+- **The program loads its image from a file.** `bin/projectured` is the
+  launcher of the builder, and `lib/julia/sys.so` stays in the bundle. Such a
+  program is not prelinked.
+- **A build of another way writes another image,** so it removes
+  `build/projectured.build/`, and a build with CompilerServer.jl over the bundle
+  of another way is a first build.
+
+What each option does with such a Julia:
+
+| Option | What it does |
+| --- | --- |
+| no option | build with CompilerServer.jl |
+| `--optimization=N`, `--debug-info=N` | the levels of the image; a change gives the first build again |
+| `--cpu-target=<target>` | one target: build with CompilerServer.jl. Several targets: compile the whole program with PackageCompiler |
+| `--found` | make the first build again now |
+| `--backends`, `--precompile-calls`, `--name`, `--output`, `--log`, `--log-level`, `--no-compile` | as in each build |
+| `--no-prelink` | nothing: the program is not prelinked |
+| `--no-reactive` | compile the whole program with PackageCompiler |
+| `--no-incremental`, `--filter-stdlibs`, `--strip-metadata`, `--distribution`, `--archive` | compile the whole program with PackageCompiler: a later build can not apply an edit to such an image |
+| `--strip-uncompiled` | stop: this Julia does not have the option |
+| `--reactive`, `--dev`, `--watch`, `--refresh-trace`, `--no-server`, `--image`, `--delta-optimization`, `--compact`, `--trim`, `--status`, `--stop-server` | stop with a message: an option of the reactive store |
+
 ## The record of the builds
 
 The store keeps `reactive-store/builds.txt`: one line for each build, written at
@@ -284,7 +348,9 @@ line.
    `share/`. PackageCompiler writes it, and the build adds the files that the
    program reads while it runs. On Linux, `bin/<name>` holds the image and is
    prelinked, so it starts fast; the image as a library, `sys.so`, and its
-   object archive go beside the bundle, to `build/<name>.object/`.
+   object archive go beside the bundle, to `build/<name>.object/`. A build
+   with CompilerServer.jl keeps the image in the bundle, as `lib/julia/sys.so`,
+   and its state goes beside the bundle, to `build/<name>.build/`.
 
 Every binary answers four flags that the builder writes itself: `--help`,
 `--version`, `--build-info` and `--log-level=<level>`. `--build-info` prints
@@ -383,6 +449,7 @@ package. That is what lets another repository use the same builder.
 | [bin/](../../bin/) | one script to run a program, one to build it |
 | [package/ProjecturedBuilder/](../../package/ProjecturedBuilder/) | the package that holds them |
 | [environment/build/](../../environment/build/) | the environment of a build: the builder and PackageCompiler |
+| [environment/build-compiler-server/](../../environment/build-compiler-server/) | the environment of a build with CompilerServer.jl: the builder, CompilerServer.jl and the released PackageCompiler |
 | [test/tool/builder/BuilderTest.jl](../../test/tool/builder/BuilderTest.jl) | `test_build_executable()`: what a build writes, and which inputs stop it |
 | [test/tool/builder/PackageReleaseTest.jl](../../test/tool/builder/PackageReleaseTest.jl) | `test_package_release()`: the release copy, its versions and its scan |
 

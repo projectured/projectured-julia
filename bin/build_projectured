@@ -22,6 +22,10 @@
 # no more. With another Julia, a build compiles the whole program and says how
 # to get the reactive one. It uses the `julia` that it finds on PATH.
 #
+# **With a Julia that has the hooks of CompilerServer.jl, the second build
+# writes a small file of changes beside the image.** `tool/build-binary.jl`
+# builds in `environment/build-compiler-server` with such a Julia.
+#
 # `--help` lists every option. A build uses much memory and takes minutes; read
 # `documentation/guide/build-guide.md` before the first one.
 #

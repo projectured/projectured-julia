@@ -176,10 +176,6 @@ const EXPORT_KNOWN = Pair{String,String}[
         "on main 2026-11-20, not studied yet",
     "source/platform/task/TaskModule.jl: the names are not in the order that TaskVerbs.jl defines them" =>
         "on main 2026-11-20, not studied yet",
-    "source/tool/builder/BuilderModule.jl: the names are not in the order that LinkedExecutable.jl defines them" =>
-        "on main 2026-11-20, not studied yet",
-    "source/tool/builder/BuilderModule.jl: the names are not in the order that BuildCommand.jl defines them" =>
-        "on main 2026-11-20, not studied yet",
     "source/tool/precompile/PrecompileModule.jl: one statement names PrecompilePackage.jl, PrecompilePreferences.jl, PrecompileFailure.jl, PrecompileRecording.jl, PrecompileMeasurement.jl" =>
         "on main 2026-11-20, not studied yet",
 ]

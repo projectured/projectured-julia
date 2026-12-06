@@ -1,0 +1,19 @@
+# The build environment of a Julia with the hooks of CompilerServer.jl:
+# `ProjecturedBuilder`, CompilerServer.jl, and the released PackageCompiler that
+# CompilerServer.jl writes the bundle with. `tool/build-binary.jl` builds in
+# this environment with such a Julia, and in `environment/build` with each other
+# Julia.
+#
+# **Two environments, because one can not hold both compilers.**
+# `environment/build` holds the branch `reactive` of the fork of
+# PackageCompiler, and CompilerServer.jl needs the released one.
+# `Pkg.update("CompilerServer")` takes a newer commit of its branch `main`.
+
+[deps]
+CompilerServer = "b9f42e07-4c72-477d-b783-e20d04cdfd76"
+PackageCompiler = "9b87118b-4619-50d2-8e1e-99f35a4d4d9d"
+ProjecturedBuilder = "0a3f89a0-eb60-4886-852e-6c06a63572e2"
+
+[sources]
+CompilerServer = {url = "https://github.com/projectured/CompilerServer.jl", rev = "main"}
+ProjecturedBuilder = {path = "../../package/ProjecturedBuilder"}

@@ -1403,7 +1403,7 @@ is `c101fa8ed`.
 
 ### The builder, and the measures of the product
 
-- [ ] **13 (P). The builder builds with the compiler server** (P7 to P10, P12). Check: the
+- [x] **13 (P). The builder builds with the compiler server** (P7 to P10, P12). Check: the
   tests of the builder (`test_builder`); `bin/build_projectured` on our Julia gives a program
   that runs; an edit and a second build give a file of changes; the table of the options of
   P8 is in this plan.
@@ -1469,6 +1469,90 @@ is `c101fa8ed`.
     - *Two changes of the compiler server* (fact 5): the preferences files of the
       application are an input of a build, and `executable_build` gets the keyword
       `include_lazy_artifacts`.
+  - **The table of the options (P8)**, for a build on a Julia with the hooks of the compiler
+    server. Each option of `bin/build_projectured` has one of three states.
+
+    | State | Options |
+    | --- | --- |
+    | It works through the compiler server | no option (the default build); `--optimization=N`, `--debug-info=N` (a change gives the first build again); `--cpu-target=<target>` with one target; `--found` (the first build again) |
+    | It works as today | `--backends`, `--precompile-calls`, `--name`, `--output`, `--log`, `--log-level`, `--no-compile`, `-h`: the same for each way. `--no-reactive`, `--no-incremental`, `--filter-stdlibs`, `--strip-metadata`, `--distribution`, `--archive`, `--cpu-target` with many targets: the build compiles the whole program with PackageCompiler and says so. `--no-prelink`: nothing to turn off, the program has no prelink |
+    | It stops with a message | `--reactive`, `--dev`, `--watch`, `--refresh-trace`, `--no-server`, `--image`, `--delta-optimization`, `--compact`, `--trim`, `--status`, `--stop-server`: an option of the reactive store. `--strip-uncompiled`: our Julia does not have the option (the check of today) |
+
+    No default build uses an option that stops.
+  - **Done 2026-12-06, not landed.** The compiler server: the commit `045c13d` on the branch
+    `julia-release-1-14` (the two changes of fact 5, with a unit test and the design
+    document). projectured-julia: the commit of this record on the branch
+    `builds-with-the-compiler-server`. No change of Julia.
+  - **What is built.**
+    - `source/tool/builder/CompilerServerBuild.jl`, a new fragment: `has_compiler_server_julia`,
+      `get_compiler_server_state`, `describe_compiler_server_build`, `_choose_build_way`
+      (the answer is `:compiler_server`, `:reactive` or `:plain`; the facts about the Julia
+      are keywords, so a test names them), `_check_compiler_server_options`, and the step
+      that takes the place of `compile_app`: the call of `executable_build`, then the
+      launcher.
+    - `launcher.c` has two forms. With `-DIMAGE_IN_FILE` it calls `jl_init()` and the runtime
+      loads `lib/julia/sys.so`. `link_launcher!` links that form, `is_launcher_stale` says if
+      a bundle needs the link, and `compile_launcher_app!` is the plain build with a
+      PackageCompiler that keeps no object archive.
+    - `run_reactive_build_action!` answers 1 for `--status`, `--stop-server` and `--watch` on
+      a Julia with the hooks and no reactive compiler, and names `<output>.build/builds.txt`.
+    - `environment/build-compiler-server/Project.toml`, and `tool/build-binary.jl` activates
+      it when the Julia has the field `deterministic_object_ids`.
+    - The build guide, the document of the builder, the tests (`BuilderTest.jl`: one new
+      testset and new checks of the command line).
+    - The export lines of `LinkedExecutable.jl` and of `BuildCommand.jl` are now in the order
+      of the definitions, so the two entries of them left `EXPORT_KNOWN` of the export guard.
+  - **The checks.** Before each measure no other job of `bounded-run` ran, if the line does
+    not say another thing.
+
+    | Check | Result |
+    | --- | --- |
+    | The unit tests of the compiler server (our Julia) | 473 of 473 pass |
+    | The gate `executable` of the compiler server (our Julia, 8 cores) | passes: 8m10s, 4.7 GiB for the job. The builds of the small package ran beside it for a part of that time |
+    | `test_builder` (the merged Julia, 2 workers) | 751 pass, 0 fail, 0 error, 2 broken. The step adds no marker |
+    | The six static guards of `test/suite/` | each ends with 0; the documentation guard lists no new line |
+    | A package with one function, through `build_executable`, our Julia, 4 cores | the first build: 111.2 s in `executable_build`, 4.1 GiB for the job, and the program prints its line. No edit: "nothing changed", 0.44 s. An edit: a file of changes, 0.58 s, and the program prints the new line. `reactive = true` and `trimmed = true`: each stops with a message. `reactive = false`: the plain way with the released PackageCompiler and the launcher that loads its image, 83.4 s, the state `<output>.build` goes, the program runs. The default again over that output: the first build, the program runs |
+    | The same package with CompilerServer.jl installed in the depot from its git branch (the form of the environment file) | the first build and a file of changes for an edit |
+    | `bin/build_projectured` on our Julia: the first build (8 cores, limit 16 GiB) | 496.0 s from the start of the command to its end, 494.2 s of it in `executable_build` (the loaded process 424.9 s). 11.4 GiB for the job. The bundle has 1,139.9 MB. The program runs: `--build-info` prints the record with the line of CompilerServer.jl and ends with 0 |
+    | An edit and a second build (two text edits in `run_application_command` of `source/platform/application/Application.jl`, one after the other) | each one gives a file of changes: 6.3 s in `executable_build`, 10.1 s and 7.7 s from the start of the command to its end, 1.7 GiB for the job. The files are 32,640 bytes (`Changes.ji`) and 28,032 bytes (`Changes.so`). The program prints the edited text |
+    | The sources of the first build again | "nothing changed": 1.5 s in `executable_build`, 2.8 s for the command. The program prints the first text |
+
+    The logs and the scripts are in `/var/tmp/ide-build-memory/builder-2026-12-06/`.
+  - **Facts that the work found.**
+    1. *The first build of projectured needs the network one time.* The builder asks for
+       the lazy artifacts in each way, and the manifest of Julia 1.14 names two lazy
+       artifacts of `Libiconv_jll` 1.18.1 that were not installed: its build log and its
+       extract log. The run with network installed them into the depot of the worktree. A
+       first build in another depot downloads them again.
+    2. *The program prints 19 warnings at each start:* "The precompilation of
+       ProjecturedPlatform failed ... 3210 of the 15397 recorded calls ... no longer
+       resolve", one for each of 19 packages. The lists were recorded on the merged Julia,
+       and a part of the calls does not resolve on the lowering of Julia 1.14 (the fact of
+       step 7). The program runs. Step 15 measures the content of the image.
+    3. *The start of the program takes 0.31 to 0.35 s* for `--build-info`, in the report of
+       each build. The program is not prelinked. Step 14 is the start.
+    4. *The names in the texts for a person.* In the texts of the builder, "the compiler
+       server" is the server process of the reactive store. So each new message, help text
+       and document says "CompilerServer.jl" for the new way. The two meanings stay side by
+       side until step 19.
+    5. *A Julia with the two compilers* does not exist today. `_choose_build_way` still
+       gives an answer for it: `:auto` takes the compiler server, and `reactive = true` takes
+       the reactive build.
+    6. *The defaults of the options of the reactive store come from the environment*
+       (`JULIA_REACTIVE_DELTA_OPT` and the others). A build with the compiler server stops
+       when one of them is set to another value than the default.
+  - **Not run in this step.** A distribution build of projectured on our Julia (P10): the
+    plain way on our Julia ran with the small package only. The tests of the builder on our
+    Julia: step 17.
+  - **Decisions of the assistant in the work (proposed).**
+    - `--status` and `--stop-server` stop with a message on a Julia that builds with the
+      compiler server. The message names `builds.txt`. A print of that record by
+      `--status` is not built.
+    - A build with the compiler server over an output that holds a reactive store is a
+      first build, and the store goes with the old bundle. The plain way on a Julia with no
+      reactive compiler stops at such an output, as before.
+    - `tool/build-binary.jl` activates the second environment only for a Julia with the
+      hooks. For each other Julia the project of the command line stays, as before.
 - [ ] **14 (J, CS). The start.** If #64840 is in `release-1.14`, the base moves along the
   branch (P2). Then measure the start of the projectured program against the merged branch
   (M5), and report. The answer of the owner to the question after D11 says what the step does

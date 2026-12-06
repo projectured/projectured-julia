@@ -223,7 +223,9 @@ output directory.
   is [`is_performance_counters_requested`](@ref), the environment variable
   `PROJECTURED_PERFORMANCE_COUNTERS`, so a script that builds, or that runs from
   source, takes the switch from its environment. A reactive rebuild keeps the
-  image of its founding build, so a reactive build refuses it.
+  image of its founding build, so a reactive build refuses it. The compiler
+  server takes a changed preference as a changed input, and makes the first
+  build again.
 - `fonts` — bundle the text faces. A binary that draws needs them and a binary
   that draws nothing does not; see [`bundle_fonts!`](@ref) for why they cannot
   travel any other way.
@@ -280,27 +282,38 @@ output directory.
   Linux, a Julia whose runtime knows `--sysimage-prelink`, and an image of one
   code variant. A build on another system builds without it and says nothing;
   a build with another Julia, or for several code variants, says so and builds
-  without it.
+  without it. A build with the compiler server has no prelink.
 - `compile_app` — the function that turns the written package into a bundle:
   `compile_app(project, output, name; force, optimization, debug_info,
   strip_metadata, strip_uncompiled, cpu_target, incremental, filter_stdlibs)`. By default, on
   Linux, [`compile_linked_app!`](@ref): the launcher of this builder linked with
-  the image into one program, prelinked when `prelink` holds; on another
-  system, [`compile_app!`](@ref), with the launcher of PackageCompiler. A caller
-  that trims passes one of its own. A reactive build does not call it.
-- `reactive` — compile through `PackageCompiler.materialize_app` in place of
-  `compile_app`. `true` founds a store under the output on the first build, and
-  every later build of the same output reads the tracked sources from disk and
-  compiles the edit and no more. `:auto`, the default, founds a store when the
-  output holds none and rebuilds when it holds one. With another Julia than the
-  reactive one, it builds plain and says what the reactive build gives, and it
-  refuses to build plain over a store. A build that asks for a fresh image or
-  for the performance counters builds plain. With `compile = false`, it writes
-  the package that the store of the output was founded for. `false` builds
-  plain although a store exists, and the store goes with the old output. A
-  reactive build needs the reactive Julia, see [`has_reactive_julia`](@ref),
-  and the branch `reactive` of the fork of PackageCompiler, and it builds on the
-  image of the running Julia like `incremental`. See `ReactiveBuild.jl`.
+  the image into one program, prelinked when `prelink` holds, or
+  [`compile_launcher_app!`](@ref) when the loaded PackageCompiler can not keep
+  the object archive of the image; on another system, [`compile_app!`](@ref),
+  with the launcher of PackageCompiler. A caller that trims passes one of its
+  own. A reactive build and a build with the compiler server do not call it.
+- `reactive` — which way compiles the written package. `:auto`, the default,
+  takes the way of the Julia that runs the build:
+  - With the hooks of the compiler server ([`has_compiler_server_julia`](@ref)),
+    the build compiles through `CompilerServer.executable_build`: the first
+    build writes the image, and every later build of the same output writes a
+    file of changes beside it, or the whole image when a file can not carry the
+    edit. A build that asks for a fresh image, for several processor targets or
+    for an image without metadata builds plain and says so. See
+    `CompilerServerBuild.jl`.
+  - With the reactive Julia ([`has_reactive_julia`](@ref)), the build compiles
+    through `PackageCompiler.materialize_app` of the branch `reactive` of the
+    fork: it founds a store under the output when the output holds none, and
+    rebuilds when it holds one, on the image of the running Julia like
+    `incremental`. A build that asks for a fresh image or for the performance
+    counters builds plain. With `compile = false`, it writes the package that
+    the store of the output was founded for. See `ReactiveBuild.jl`.
+  - With another Julia, it builds plain and says what the reactive build gives,
+    and it refuses to build plain over a reactive store.
+
+  `true` asks for the reactive build, and needs the reactive Julia. `false`
+  builds plain with each Julia, although a store or a state of the compiler
+  server exists: it goes with the old output.
 - `server` — rebuild through the compiler server that stays between builds
   (the default), or in a child process. The first rebuild starts the server.
   The defaults of this keyword and of `image`, `delta_optimization`, `found`,
@@ -314,8 +327,9 @@ output directory.
   wrote; `:whole`, the whole image.
 - `delta_optimization` — the `-O` level of the code of a rebuild, 0 to 3; by
   default the `optimization` of the build.
-- `found` — found the store again now: a whole build. `compact = (saves,
-  growth)` does the same by itself after that growth of the image since the
+- `found` — found the store again now: a whole build. With the compiler
+  server, make the first build again. `compact = (saves, growth)` does the same
+  for a reactive store by itself after that growth of the image since the
   founding, or, for a store that writes pages or whole images, after that many
   rebuilds.
 - `trimmed` — write the trimmed product of the image beside the bundle, under
@@ -387,17 +401,27 @@ function build_executable(context::BuildContext; name::AbstractString,
     # Absolute, because the report runs the executable from wherever the caller
     # happens to be, and a relative path does not survive a change of directory.
     output = abspath(output)
-    prelink = _choose_prelink(prelink, cpu_target, compile)
+    way = _choose_build_way(reactive, output, incremental, performance_counters, compile;
+                            strip_metadata, strip_uncompiled, cpu_target)
+    reactive = way === :reactive
+    # The program of a build with the compiler server holds no image, so that
+    # build has no prelink and says nothing of one.
+    prelink = way !== :compiler_server && _choose_prelink(prelink, cpu_target, compile)
     if compile_app === nothing
         compile_app = !Sys.islinux() ? compile_app! :
             (project, out, program; keywords...) ->
-                compile_linked_app!(project, out, program; keywords..., prelink)
+                _compile_plain_app!(project, out, program; keywords..., prelink)
     end
-    reactive = _choose_reactive_build(reactive, output, incremental, performance_counters, compile;
-                                      strip_uncompiled)
-    _check_reactive_options(reactive, incremental, performance_counters, tracked,
-                            refresh_trace, image, delta_optimization, found, trimmed;
-                            strip_uncompiled)
+    if way === :compiler_server
+        _check_compiler_server_options(tracked, refresh_trace, server, image, delta_optimization,
+                                       optimization, compact, trimmed)
+        extra_info *= COMPILER_SERVER_RECORD_LINE
+        compile_app = _make_compiler_server_step(found)
+    else
+        _check_reactive_options(reactive, incremental, performance_counters, tracked,
+                                refresh_trace, image, delta_optimization, found, trimmed;
+                                strip_uncompiled)
+    end
     if reactive
         extra_info *= REACTIVE_RECORD_LINE
         caller_after_write = after_write
@@ -451,6 +475,8 @@ function build_executable(context::BuildContext; name::AbstractString,
         check_stand_ins(joinpath(project, "Manifest.toml"), stand_ins; user = "build_executable")
     end
     compile || return project
+    # Another way writes another image than the one that the state belongs to.
+    way === :compiler_server || _remove_compiler_server_state!(output)
 
     compile! = () -> compile_app(project, output, name; force, optimization, debug_info,
                                   strip_metadata, strip_uncompiled, cpu_target, incremental,

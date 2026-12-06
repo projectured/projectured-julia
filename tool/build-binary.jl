@@ -7,8 +7,19 @@
 #
 # `bin/build_projectured` runs it for the application. A build uses much memory:
 # do not start a build beside another build.
+#
+# A Julia with the hooks of CompilerServer.jl builds in
+# `environment/build-compiler-server`, whichever project the command line names:
+# that environment holds CompilerServer.jl and the PackageCompiler that it
+# builds with.
 
 using Pkg
+
+# The field is what `has_compiler_server_julia` of the builder reads. The
+# builder is not loaded yet: its environment is chosen here.
+if :deterministic_object_ids in fieldnames(Base.JLOptions)
+    Pkg.activate(joinpath(dirname(@__DIR__), "environment", "build-compiler-server"); io = devnull)
+end
 
 # The build environment must load `ProjecturedBuilder` before this script can use
 # it. `resolve` also finds a dependency that a package of this repository added

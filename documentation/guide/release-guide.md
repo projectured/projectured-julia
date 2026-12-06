@@ -221,6 +221,6 @@ package waits 3 days.
 | --- | --- |
 | [source/tool/builder/PackageRelease.jl](../../source/tool/builder/PackageRelease.jl) | `build_package_release!`: the release copy, the versions, the scan of the paths |
 | [source/tool/builder/ProjecturedProgram.jl](../../source/tool/builder/ProjecturedProgram.jl) | `build_projectured_package_release!`: which packages the release holds, their READMEs, the front page, the workflows and the Julia bound |
-| [environment/build/](../../environment/build/) | the environment of the build |
+| [environment/build/](../../environment/build/) | the environment of the build; with a Julia that has the hooks of CompilerServer.jl, [environment/build-compiler-server/](../../environment/build-compiler-server/) |
 | [tool/check-release-as-new-user.jl](../../tool/check-release-as-new-user.jl) | the check of a release as a new user, way by way |
 | [test/tool/builder/PackageReleaseTest.jl](../../test/tool/builder/PackageReleaseTest.jl) | `test_package_release()`: the copy, the versions, the bounds and the scan |

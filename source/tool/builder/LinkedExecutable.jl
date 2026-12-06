@@ -1,13 +1,20 @@
-# Fragment of `BuilderModule` — the program that holds its image: the launcher
-# of this builder, linked with the object archive of the image into one
-# `ET_EXEC`, and the image restored once in the build and written back into the
-# program (the prelink).
+# Fragment of `BuilderModule` — the program of a bundle: the launcher of this
+# builder, in its two forms.
 #
 # The launcher of PackageCompiler compiles the parser at every start, and the
 # image it loads, `lib/julia/sys.so`, lands at another address at every start,
-# so the restore converts every pointer of the image at every start. A program
-# that holds its image at one address can keep a restore done once, and a start
-# then applies a short list of pointers that a file can not hold.
+# so the restore converts every pointer of the image at every start.
+#
+# The program that holds its image is the launcher linked with the object
+# archive of the image into one `ET_EXEC`, and the image restored once in the
+# build and written back into the program (the prelink). A program that holds
+# its image at one address can keep a restore done once, and a start then
+# applies a short list of pointers that a file can not hold.
+#
+# The program that loads its image from `lib/julia/sys.so` is the launcher
+# alone. A build with the compiler server needs it, because such a program
+# finds the file of changes of its image beside the file of the image. A plain
+# build makes it when its PackageCompiler can not keep the object archive.
 
 """
     LAUNCHER
@@ -44,19 +51,27 @@ rebuild.
 """
 get_object_archive(output::AbstractString) = joinpath(abspath(output) * ".object", "sys-o.a")
 
-# Ask `create_app` to leave the object archive of the image at `path`, by the
-# name that the loaded compiler knows it under: `sysimage_object_path` writes the
-# archive at the path, `keep_object_archive` copies it there when the build
-# ends. A compiler that takes neither can not keep it.
-function _object_archive_keyword(path::AbstractString)
-    # A copy does not make the folder that it writes into.
-    mkpath(dirname(abspath(path)))
+# The keyword with which the loaded `create_app` leaves the object archive of the
+# image at a path, or `nothing`: `sysimage_object_path` writes the archive at the
+# path, `keep_object_archive` copies it there when the build ends. The released
+# PackageCompiler takes neither, and it can not keep the archive.
+function _find_object_archive_keyword()
     names = Base.kwarg_decl(only(methods(getfield(Base.require(PACKAGE_COMPILER),
                                                   :create_app))))
-    :sysimage_object_path in names && return (; sysimage_object_path = path)
-    :keep_object_archive in names && return (; keep_object_archive = path)
-    error("build_executable: this PackageCompiler can not keep the object archive of " *
-          "the image, and the build links its program from it")
+    :sysimage_object_path in names && return :sysimage_object_path
+    :keep_object_archive in names && return :keep_object_archive
+    nothing
+end
+
+# Ask `create_app` to leave the object archive of the image at `path`.
+function _object_archive_keyword(path::AbstractString)
+    keyword = _find_object_archive_keyword()
+    keyword === nothing &&
+        error("build_executable: this PackageCompiler can not keep the object archive of " *
+              "the image, and the build links its program from it")
+    # A copy does not make the folder that it writes into.
+    mkpath(dirname(abspath(path)))
+    NamedTuple{(keyword,)}((path,))
 end
 
 # Whether a build prelinks: a prelink is a build for Linux, for one code
@@ -131,6 +146,52 @@ function compile_linked_app!(project::AbstractString, output::AbstractString, na
 end
 
 """
+    compile_launcher_app!(project, output, name; force, optimization, debug_info,
+                          strip_metadata, strip_uncompiled, cpu_target, incremental,
+                          filter_stdlibs) -> String
+
+Compile `project` into `output` as a program that loads its image from a file:
+the image through `create_app` with no executable of PackageCompiler, then
+[`link_launcher!`](@ref). The bundle keeps `lib/julia/sys.so`.
+
+**The plain build with a PackageCompiler that keeps no object archive.** The
+released compiler deletes the archive of the image after its link, so the
+program of [`compile_linked_app!`](@ref) can not be linked.
+"""
+function compile_launcher_app!(project::AbstractString, output::AbstractString, name::AbstractString;
+                               force::Bool = true, optimization::Integer = 3,
+                               debug_info::Integer = 1, strip_metadata::Bool = false,
+                               strip_uncompiled::Symbol = :none,
+                               cpu_target::AbstractString = "", incremental::Bool = true,
+                               filter_stdlibs::Bool = false)
+    arguments = `-O$(optimization) -g$(debug_info)`
+    strip_metadata && (arguments = `$arguments --strip-metadata`)
+    arguments = _add_strip_uncompiled(arguments, strip_uncompiled)
+    @info "Compiling $name" incremental
+    _create_app(project, output;
+                executables = Pair{String,String}[],
+                force = force,
+                incremental = incremental,
+                filter_stdlibs = filter_stdlibs,
+                include_lazy_artifacts = true,
+                sysimage_build_args = arguments,
+                (isempty(cpu_target) ? () : (; cpu_target = String(cpu_target)))...)
+    link_launcher!(output, name)
+    output
+end
+
+# The plain compile of a build on Linux: the program that holds its image when
+# the loaded PackageCompiler can keep the object archive of the image, and else
+# the program that loads its image from a file. The compiler is loaded here, in
+# the step that compiles.
+function _compile_plain_app!(project::AbstractString, output::AbstractString, name::AbstractString;
+                             prelink::Bool, keywords...)
+    _find_object_archive_keyword() === nothing ?
+        compile_launcher_app!(project, output, name; keywords...) :
+        compile_linked_app!(project, output, name; keywords..., prelink)
+end
+
+"""
     REACTIVE_HEADROOM
 
 The bytes that the program of a reactive store reserves after its image: the
@@ -192,6 +253,49 @@ function link_executable!(output::AbstractString, name::AbstractString; headroom
          -Wl,--whole-archive $archive -Wl,--no-whole-archive $reserve
          $(_compiler_flag(:rpath_executable)) $flags`)
     executable
+end
+
+"""
+    link_launcher!(output, name) -> String
+
+Link `bin/<name>` from the launcher alone, as a program that loads the image of
+the bundle from `lib/julia/sys.so`, where the runtime finds it beside its own
+libraries.
+
+**The image stays a file, so that it has a name.** A program that a build with
+the compiler server made reads the path of its image, and it loads the file of
+changes of the image from the folder beside it. The program that holds its
+image has no such path.
+
+The program is written beside its place and moved over it: Linux refuses to
+open a running program for writing, and a build can run beside the program.
+"""
+function link_launcher!(output::AbstractString, name::AbstractString)
+    executable = joinpath(output, "bin", String(name))
+    mkpath(dirname(executable))
+    flags = Base.shell_split(join((_compiler_flag(:cflags), _compiler_flag(:ldflags),
+                                   _compiler_flag(:ldlibs)), " "))
+    tls = getfield(Base.require(PACKAGE_COMPILER), :TLS_SYNTAX)
+    draft = executable * ".draft"
+    @info "Linking $executable" image = joinpath("lib", "julia", "sys.so")
+    _compiler_flag(:run_compiler,
+        `-DJULIA_MAIN=\"$(get_app_module_name(name)).julia_main\" -DIMAGE_IN_FILE $tls
+         $(_compiler_flag(:bitflag)) $(_compiler_flag(:march))
+         -o $draft $LAUNCHER
+         $(_compiler_flag(:rpath_executable)) $flags`)
+    mv(draft, executable; force = true)
+    executable
+end
+
+"""
+    is_launcher_stale(output, name) -> Bool
+
+Whether `bin/<name>` of the bundle `output` must be linked: it is not there, or
+it is older than the source of the launcher.
+"""
+function is_launcher_stale(output::AbstractString, name::AbstractString)
+    executable = joinpath(output, "bin", String(name))
+    !isfile(executable) || mtime(executable) < mtime(LAUNCHER)
 end
 
 """

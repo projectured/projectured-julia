@@ -22,6 +22,10 @@ packages in which each package folder holds everything it reads, for a registry.
 `ReactiveBuild.jl` is the build that founds a store under the bundle and then
 compiles the edit and no more, through the branch `reactive` of the fork of
 PackageCompiler and the reactive Julia.
+
+`CompilerServerBuild.jl` is the build through CompilerServer.jl, with a Julia
+that has its hooks: the first build writes the image, and a later build writes a
+file of changes beside it.
 """
 module BuilderModule
 
@@ -44,11 +48,13 @@ export INCREMENTAL_MARK, PORTABLE_CPU_TARGET, STRIP_UNCOMPILED_FORMS, resolve_ap
        compile_app!, get_smoke_flag, build_info, bundle_fonts!, bundle_assets!,
        print_build_report!
 export UNUSED_RUNTIME_LIBRARIES, collect_product_paths, remove_unread_files!
-export LAUNCHER, REACTIVE_HEADROOM, get_object_archive, compile_linked_app!,
-       link_executable!, prelink_executable!, strip_bundle!
+export LAUNCHER, get_object_archive, compile_linked_app!, compile_launcher_app!,
+       REACTIVE_HEADROOM, link_executable!, link_launcher!, is_launcher_stale,
+       prelink_executable!, strip_bundle!
 export REACTIVE_STORE, collect_tracked_sources, write_trace_workload,
        print_reactive_status!, stop_reactive_server, watch_reactive_store!,
        has_reactive_julia, describe_reactive_build
+export has_compiler_server_julia, get_compiler_server_state, describe_compiler_server_build
 export build_distribution, ARCHIVE_FORMATS, DEFAULT_ARCHIVE, check_archive_format,
        write_distribution_archive, GLIBC_LIBRARIES, collect_missing_libraries,
        get_staging_root, get_hidden_directories, make_hidden_command, check_relocation,
@@ -70,9 +76,10 @@ export PROJECTURED_BACKENDS, PROJECTURED_STAND_INS, ENVIRONMENT_STAND_INS,
        MOZILLA_PUBLIC_LICENSE_URL, PROJECTURED_JOINED_PACKAGE_URLS,
        PROJECTURED_PACKAGE_READMES, collect_projectured_release_packages,
        build_projectured_package_release!, check_projectured_copy
-export get_fixed_build_binary, get_build_invocation, BUILD_BINARIES, BUILD_OPTIONS,
-       REACTIVE_BUILD_OPTIONS, apply_reactive_build_option!, run_reactive_build_action!,
-       format_build_usage, parse_build_arguments, run_build_command, is_build_refusal
+export get_fixed_build_binary, get_build_invocation, BUILD_BINARIES,
+       REACTIVE_BUILD_OPTIONS, BUILD_OPTIONS, format_build_usage,
+       apply_reactive_build_option!, run_reactive_build_action!, parse_build_arguments,
+       run_build_command, is_build_refusal
 
 include("BuildContext.jl")
 include("LauncherOutput.jl")
@@ -83,6 +90,7 @@ include("Executable.jl")
 include("UnreadFiles.jl")
 include("LinkedExecutable.jl")
 include("ReactiveBuild.jl")
+include("CompilerServerBuild.jl")
 include("Distribution.jl")
 include("LicenceTexts.jl")
 include("SourceArchive.jl")

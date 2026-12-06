@@ -10,13 +10,21 @@
 // the `julia_main` method the workload compiled — so the start pays the image
 // restore and nothing else.
 //
-// **The image is this executable.** The build links the image's object
-// archive into the program, and links the program as an `ET_EXEC`, so the
-// image sits at the address the linker gave it, at every start, and a
+// **Two forms, chosen when the launcher is compiled.**
+//
+// *The image is this executable*, the default. The build links the image's
+// object archive into the program, and links the program as an `ET_EXEC`, so
+// the image sits at the address the linker gave it, at every start, and a
 // restore done once can stay done. The loader finds the image through the
 // handle of the running program. `jl_options.image_file` then names the
 // directory of the executable, because the running program's link map has no
-// name; nothing in a compiled program reads it after the restore.
+// name; nothing in such a program reads it after the restore.
+//
+// *The image is a file of the bundle*, with `IMAGE_IN_FILE` defined. The
+// runtime loads `lib/julia/sys.so`, the image that it finds beside its own
+// libraries, and `jl_options.image_file` names that file. A program that a
+// build with the compiler server made reads the name: it loads the file of
+// changes of its image from the folder beside the image.
 //
 // `JULIA_MAIN` is `<Module>.julia_main`, defined on the compiler command line
 // by the build, the same way PackageCompiler defines it.
@@ -42,7 +50,8 @@ JULIA_DEFINE_FAST_TLS()
 
 // ---------------------------------------------------------------------------
 // The stub table: one fixed address in this program for each entry point of
-// the runtime that the image points at.
+// the runtime that the image points at. Only a program that holds its image
+// has it.
 //
 // **The image is restored once, in the build, and the restore writes a pointer
 // into the image for every entry point it names.** Those entry points —
@@ -62,6 +71,7 @@ JULIA_DEFINE_FAST_TLS()
 // is a dynamic dispatch. A call into the image's own code does not pass here.
 // ---------------------------------------------------------------------------
 
+#ifndef IMAGE_IN_FILE
 #define JL_PRELINK_STUB_COUNT 128
 #define JL_PRELINK_STUB_STRIDE 16
 
@@ -83,6 +93,7 @@ __asm__(
     "  .set jl_prelink_stub_index, jl_prelink_stub_index + 1\n"
     ".endr\n"
     ".size jl_prelink_stubs, .-jl_prelink_stubs\n");
+#endif
 #endif
 
 // Print the pending exception and stop. `showerror` is fetched before the
@@ -208,12 +219,16 @@ int main(int argc, char *argv[]) {
     }
     set_depot_load_path(dirname(dirname(exe_path)));
 
+#ifdef IMAGE_IN_FILE
+    jl_init();
+#else
     void *self = dlopen(NULL, RTLD_NOW | RTLD_NOLOAD | RTLD_LOCAL);
     if (self == NULL) {
         fprintf(stderr, "ERROR: cannot open this executable as a library: %s\n", dlerror());
         return 1;
     }
     jl_init_with_image_handle(self);
+#endif
     jl_set_ARGS(program_argc, argv);
     set_program_arguments(program_argc, argv);
 
