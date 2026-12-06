@@ -1407,6 +1407,68 @@ is `c101fa8ed`.
   tests of the builder (`test_builder`); `bin/build_projectured` on our Julia gives a program
   that runs; an edit and a second build give a file of changes; the table of the options of
   P8 is in this plan.
+  - **Started 2026-12-06** by the word of the owner ("yes, continue with step 13"), on the
+    branch `builds-with-the-compiler-server` of projectured-julia, and for two small changes
+    on the branch `julia-release-1-14` of the compiler server. No change of Julia is planned.
+  - **Facts that the read of the code found, before the code:**
+    1. *One build environment can not serve the two ways.* CompilerServer.jl needs Julia
+       1.14 and PackageCompiler 2.4.5 or later (its `[compat]`). The merged way needs Julia
+       1.13.4 and the branch `reactive` of the fork of PackageCompiler, which is version
+       2.4.1. Pkg resolves one project file for one Julia, so P12 as written ("the build
+       environment gets CompilerServer.jl and the released PackageCompiler") can not hold
+       while the merged way is in the builder (until step 19).
+    2. *What marks our Julia.* The option `--deterministic-object-ids` is a field of
+       `Base.JLOptions` on our Julia (`1.14.0-beta2.35`), and not on the merged Julia
+       (1.13.4) and not on stock Julia 1.12.7. The merged Julia has `reactive_server`,
+       `sysimage_prelink` and `strip_uncompiled`; our Julia has none of the three.
+    3. *A program finds its file of changes beside the file of its image.* The image of a
+       build of the compiler server holds CompilerServer.jl, and at a start its `__init__`
+       reads the path of the image (`Base.JLOptions().image_file`) and loads the file of
+       changes of the folder `<image>.changes`. The launcher of the builder is linked with
+       the image into one program today, and that program has no image file. So with the
+       compiler server the launcher must load `lib/julia/sys.so`.
+    4. *The released PackageCompiler can not keep the object archive of an image*
+       (`create_app` of 2.4.5 has no `sysimage_object_path` and no `keep_object_archive`).
+       The plain build of the builder on Linux links its launcher with that archive. So a
+       plain build on our Julia (a distribution, P10) needs the other form of the launcher
+       too.
+    5. *Two gaps of the one command of the compiler server* (`executable_build`): the
+       preferences file of the application is no input of a build, so a changed preference
+       keeps the value of before in the image; and the app folder gets no lazy artifact,
+       where the builder asks `create_app` for them.
+  - **Decisions of the assistant (proposed):**
+    - *The way (P7).* `build_executable` gets a third way, the build with the compiler
+      server. The default (`reactive = :auto`) takes it when the Julia that runs has the
+      hooks (`has_compiler_server_julia`, fact 2), on Linux, for a build that compiles. A
+      build that asks for what this way does not give takes the plain way by itself and
+      says so: a fresh image (`--no-incremental`, a distribution), code for many processor
+      families, an image with no metadata. `--no-reactive` asks for the plain way on each
+      Julia.
+    - *The call.* The builder loads CompilerServer.jl by its identity, as it loads
+      PackageCompiler, and calls `executable_build` with the package of the binary, the
+      output, the `-O` and `-g` levels, the processor target, and the lazy artifacts. It
+      passes no workload and no statements file: the image holds what the recorded lists of
+      the packages compile. Step 15 measures that content (M6).
+    - *The launcher (P9).* `launcher.c` gets a second form, chosen when it is compiled: it
+      loads the image from its file (fact 3). The build with the compiler server and the
+      plain build with the released PackageCompiler use it (fact 4). The linked form stays
+      for the merged way and for the fork.
+    - *The end steps* are those of each way, by the same code: the files that no run reads
+      go, the fonts and the assets come, and the report starts the program one time.
+    - *The environment (P12, changed by fact 1).* A second build environment,
+      `environment/build-compiler-server`, holds the builder, CompilerServer.jl (from its
+      repository, the branch `main`, as the fork of PackageCompiler comes today) and the
+      released PackageCompiler. `tool/build-binary.jl` chooses it from the Julia that runs.
+      `environment/build` stays as it is for the merged way. At step 19 one environment
+      stays.
+    - *No build refuses the output of another way.* A build with the compiler server over
+      the output of another way is a first build, and the old output goes. A plain build
+      and a reactive build remove the state of the compiler server of the output, because
+      a later build with the compiler server would write a file of changes for an image
+      that is not there.
+    - *Two changes of the compiler server* (fact 5): the preferences files of the
+      application are an input of a build, and `executable_build` gets the keyword
+      `include_lazy_artifacts`.
 - [ ] **14 (J, CS). The start.** If #64840 is in `release-1.14`, the base moves along the
   branch (P2). Then measure the start of the projectured program against the merged branch
   (M5), and report. The answer of the owner to the question after D11 says what the step does
