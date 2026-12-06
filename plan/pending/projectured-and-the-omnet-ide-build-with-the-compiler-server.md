@@ -1584,6 +1584,21 @@ is `c101fa8ed`.
   branch (P2). Then measure the start of the projectured program against the merged branch
   (M5), and report. The answer of the owner to the question after D11 says what the step does
   when #64840 is not in `release-1.14`.
+  - **Started 2026-12-06** by the word of the owner ("yes, continue with step 14").
+  - **#64840 is not in `release-1.14`** (read on 2026-12-06 with `gh pr view`): the pull
+    request is open and not merged, its base is master, it has the label "backport 1.14",
+    and its last change is of 2026-12-04. So the base of our Julia does not move, and this
+    step changes nothing in Julia (D9, D11).
+  - **The question after D11 has no answer of the owner yet.** So the step does the part
+    that needs no answer: the measure of M5 and the report. The report asks the question.
+  - **The way of the measure (the assistant, proposed).** Two programs of projectured from
+    the same sources, each from `bin/build_projectured` with an output of its own: one from
+    the merged Julia (the reactive build), one from our Julia (the build with
+    CompilerServer.jl). The start is the wall time of `bin/projectured --build-info` from
+    the start of the process to its end. Each program starts in turns with the other one,
+    on one core, and the number is the median. The same after one edit and a second build
+    in each system, because the merged program then reads an overlay and the other program
+    a file of changes.
 - [ ] **15 (CS, P). Code that compiles when the program runs, and run speed** (M6): the
   program of each system runs the same recorded workload. The measures are the count of
   functions that compile, the wall time, and the largest resident size.
