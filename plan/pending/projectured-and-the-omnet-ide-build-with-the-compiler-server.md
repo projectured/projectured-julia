@@ -52,7 +52,9 @@ the commits of JuliaLang/julia #64840 while upstream does not have them. D11 say
 start speed comes with the 1.15 release. The assistant reads D11 so: the series carries no
 commit of #64840, and the switch does not wait for the start speed. The owner did not say
 this in these words. A fact for the answer: #64840 is open on 2026-12-04 and has the label
-"backport 1.14", so the start speed can come to 1.14 too.
+"backport 1.14", so the start speed can come to 1.14 too. Read again on 2026-12-06: it is
+still open and not merged. Step 14 measured the gap on projectured on that day: the program
+starts in 313 ms with our Julia and in 49 ms with the merged branch.
 
 ## 4. The facts
 
@@ -157,6 +159,11 @@ request JuliaLang/julia #64840 is a new image format that needs no correction fo
 pointers. It is open, in review, and marked for a backport to 1.14 (checked again on
 2026-12-04: not in master, not in `release-1.14`). On a smaller program
 (2026-11-12) the start took 243 ms on master, 26 ms with #64840 and 15 ms with our prelink.
+
+Step 14 measured the start of projectured on 2026-12-06, the median of 20 starts of
+`bin/projectured --build-info`: 49 ms with the merged branch and 313 ms with our Julia on
+`release-1.14`. After one edit and a second build: 66 ms and 331 ms. The load of the image
+takes about 250 ms of the 313 ms. The record of step 14 has the conditions.
 
 ### 4.6 Our Julia and upstream
 
@@ -1599,6 +1606,79 @@ is `c101fa8ed`.
     on one core, and the number is the median. The same after one edit and a second build
     in each system, because the merged program then reads an overlay and the other program
     a file of changes.
+  - **Measured 2026-12-06.** The sources are those of `main` `e3ee49ed9`: the worktree is
+    at `a18cfccbb`, which adds only the start record of this step. The edit is a changed
+    text in `run_application_command`. The data is in
+    `/var/tmp/ide-build-memory/start-2026-12-06`.
+
+    | `bin/projectured --build-info`, the median of 20 starts (least to most) | Merged Julia | Our Julia, CompilerServer.jl | Difference |
+    |---|---|---|---|
+    | Wall time, the program of a first build | 48.7 ms (41.7 to 50.3) | 312.8 ms (306.2 to 316.4) | 264 ms more, 6.4 times |
+    | Wall time, the program after one edit and a second build | 66.4 ms (60.1 to 67.5) | 330.8 ms (327.0 to 337.1) | 264 ms more, 5.0 times |
+    | Processor time of the process, first build: user, system | 36.5 ms, 12.1 ms | 136.1 ms, 174.9 ms | |
+    | Largest resident size of the process, first build | 500 MiB | 682 MiB | |
+    | Page faults of one start after the edit, none with a read from the disk | 18,076 (71 MiB of pages) | 155,597 (608 MiB of pages) | |
+
+    - **The conditions.** A start is the wall time from the start of the process to its
+      end, with the output to `/dev/null`. One start of each program comes first and does
+      not count, so each file of the program is in the file cache. The programs start in
+      turns, in one job of `bounded-run` with one core, and no other job of `bounded-run`
+      runs. Round 1 holds the two programs of the compiler server (the first build, and
+      after the edit) and the merged program of the first build. Round 2 holds the same
+      two programs and the merged program after the edit. The two programs of the compiler
+      server give 312.8 ms and 329.6 ms in round 1, and 314.3 ms and 330.8 ms in round 2,
+      so the machine was the same in the two rounds. Each row of the table compares
+      programs of one round.
+    - **Where the difference is.** Three starts of each program ran under `strace`, which
+      makes each part longer. The load of the image takes 244 to 261 ms in the program of
+      the compiler server, and 17 to 19 ms in the merged program. The end of the process
+      takes 35 to 44 ms and 8 to 10 ms. The part before the load of the image takes 12 to
+      13 ms in each program. The work of the program after the load takes 24 to 25 ms
+      (first build) and 37 to 40 ms (after the edit) with the compiler server, and 38 to
+      43 ms in the merged program after the edit. So the difference is the load of the
+      image and the end of the process, as section 4.5 says: Julia 1.14 corrects each
+      pointer of the image at each start. The process writes into about 600 MiB of the
+      pages of the image, each such page becomes a copy of the process, and the kernel
+      takes the copies back at the end. The merged program maps its image as the build
+      wrote it.
+    - **An edit costs about the same start time in each system:** 17 ms for the file of changes
+      (72 KiB on the disk), and 18 ms for the overlay (20.0 MB).
+    - **The builds of the measure,** each a job of 8 cores. With the compiler server: the
+      first build takes 472.2 s for the command (465.6 s in `executable_build`), the job
+      peak is 12.0 GiB, and the image has 878.0 MB. One job of another session ran beside
+      it (the record of the test calls of ProjecturedKernelTest), so this time is no
+      measure of M1. The edit gives a file of changes in 6.6 s (8.0 s for the command, job
+      peak 1.7 GiB). With the merged Julia: the first build takes 1,502.6 s for the
+      command, the job peak is 25.9 GiB, and the image has 1,387.3 MB. The edit takes
+      39.4 s for the command (job peak 2.4 GiB): no server of the store lived, because the
+      server ends with its job, so the build started one.
+  - **Facts that the work found.**
+    - **A first build in a checkout with no manifest needs the network.** The resolve of
+      `environment/build-compiler-server` reads the branch `main` of CompilerServer.jl from
+      GitHub, as the resolve of `environment/build` reads the fork of PackageCompiler. With
+      the manifest, a build needs no network: the second build ran with none.
+    - **Each program prints warnings at a start: 19 with our Julia, 11 with the merged
+      Julia.** Each warning names a package whose recorded calls do not all resolve
+      (ProjecturedPlatform: 3,210 of 15,397 with our Julia, 1,739 with the merged Julia).
+      So the lists of the product packages are old for the sources of `main` with each
+      Julia, and Julia 1.14 adds more calls that do not resolve. The record of step 13
+      names only the Julia as the cause. A call that does not resolve compiles when the
+      program runs, so this is a fact for step 15.
+    - **The build guide gives about 60 ms after a founding and about 110 ms with an
+      overlay** for the merged program. This measure gives 49 ms and 66 ms. The guide is
+      not changed: step 19 writes it again.
+  - **Not measured.**
+    - The start with #64840. No tree of Julia with #64840 on `release-1.14` exists here,
+      and such a tree is a change of Julia, which the owner decides (D9). On the smaller
+      program of section 4.5, the pull request brings 243 ms down to 26 ms.
+    - The start with files that are not in the file cache.
+    - The time to the first frame of a window. It holds the code that compiles when the
+      program runs, which step 15 measures.
+    - The omnet IDE. Step 9 measured 435 ms for `bin/omnet_ide --build-info` with the
+      compiler server. Step 16 builds the two programs of the IDE.
+  - **Open: the answer of the owner to the question after D11.** The measure and the
+    report are done. The step stays open, because the answer says what the step does while
+    #64840 is not in `release-1.14`.
 - [ ] **15 (CS, P). Code that compiles when the program runs, and run speed** (M6): the
   program of each system runs the same recorded workload. The measures are the count of
   functions that compile, the wall time, and the largest resident size.
@@ -1633,7 +1713,8 @@ is `c101fa8ed`.
   code instance alone. A new part needs the names of the functions that it calls, and the
   compile queue of Julia gives each of them in the same group or in an earlier one.
 - The start of projectured with the upstream image format, and if a file of changes works
-  with that format.
+  with that format. Step 14 measured the start with the image format of `release-1.14`:
+  313 ms, against 49 ms with the merged branch. The start with #64840 is still not known.
 - The time of the two `export` edits with a file of changes. Step 11 answers the first one:
   25.1 s on projectured for a name that comes, of which the trial of the apply takes 20.5 s.
   Step 12 answers the second one: 33.4 s on projectured for a name that leaves, of which the
