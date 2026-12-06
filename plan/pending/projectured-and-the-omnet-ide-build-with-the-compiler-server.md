@@ -49,6 +49,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D18 | (2026-12-06, after the first measure of step 15) The fault of commit `6d5c1cdef6` is corrected in our Julia: commit 36 of the series, one more condition in `zero_unheld_bytes` of `src/staticdata.c`, and a test. The commit is not pushed. Then our Julia is built again and the work goes on. | "yes, correct the fault and continue", the answer to the question "Do I correct the fault in our Julia?" with the four actions: the condition, a test with the small package, commit 36 on the branch `linked-products-1.14` with no push, and a new build of that Julia. |
 | D19 | (2026-12-06, after the second measure of step 15) P15 is approved. The builder of projectured-julia changes in the worktree of the plan: a first build with the compiler server traces the workload on our Julia and gives the statements to CompilerServer.jl. The change has tests, the document of the builder follows it, and the commits stay on the branch `builds-with-the-compiler-server`, with no land and no push. | "yes, build P15", the answer to the question "Do I build P15?" with these actions. |
 | D20 | (2026-12-06, after P15 was built) A build runs no workload, unless the owner asks for it. A build compiles the recorded calls, as `documentation/design/compile-ahead.md` says. A list that is not exact is no problem until it is very wrong, and the owner decides when a list is recorded again. So P15 leaves the builder again, and P16 and P17 go with it. The owner names a new recording as the possible next work: record, commit the lists, and build with them. | "the compiler workload should work from the recorded signatures, it's in the documents. If they are too stale then we rerecord them. What are you trying to invent here?" and then "no, the build does not run the workload unless I explicitly ask for it. Running the workload takes a lot of time while compiling the recorded list is faster. Even if the recorded list is inaccurate, it doesn't really matter until it gets very inaccurate. It is written in the document. We decide when to re-record it. Maybe this is a good time to do so, and commit the recorded signatures and use the new recording for build." |
+| D21 | (2026-12-06, after D20) The new recording of the lists runs on our Julia 1.14. Then the lists are committed on the branch, and a build with them is measured. | "record on Julia 1.14", the answer to the question on which Julia the new recording runs. |
 
 **The question after D11, answered by D17.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -104,10 +105,12 @@ The record of step 11 has the conditions.
 Step 15 measured the code that compiles when the program runs on 2026-12-06, as statements of
 the compile trace in one run of a drive of 174 gestures: 296 for the merged branch, 6,052 for
 the build of the compiler server, which compiles the recorded calls only. Code that the image
-holds is not slower. The recorded lists are stale: 4,159 lines do not resolve on the merged
-Julia and 7,494 on our Julia, so the next work is a new recording (D20). A build that also
-traces the workload (P15) gave 309 to 310 statements; D20 took it out again, because a build
-runs no workload. The record of step 15 has the conditions.
+holds is not slower. The recorded lists were stale: 4,159 lines did not resolve on the merged
+Julia and 7,494 on our Julia. A build that also traces the workload (P15) gave 309 to 310
+statements; D20 took it out again, because a build runs no workload. The lists were then
+recorded again on our Julia (D21), and the build of the compiler server with the new lists
+gives 310 statements, against 296 for the merged branch. The record of step 15 has the
+conditions.
 
 ### 4.3 The memory of a first build, by kind
 
@@ -1702,7 +1705,7 @@ is `c101fa8ed`.
       compiler server. Step 16 builds the two programs of the IDE.
   - **Done 2026-12-06.** The owner accepts the measured start for the switch (D17), so
     the step does no more while #64840 is not in `release-1.14`.
-- [ ] **15 (CS, P). Code that compiles when the program runs, and run speed** (M6): the
+- [x] **15 (CS, P). Code that compiles when the program runs, and run speed** (M6): the
   program of each system runs the same recorded workload. The measures are the count of
   functions that compile, the wall time, and the largest resident size.
   - **Started 2026-12-06** by the word of the owner ("yes, continue with step 15").
@@ -2044,18 +2047,112 @@ is `c101fa8ed`.
       lines do not resolve. The lists are of 2026-11-26.
     - **The next work, by D20:** a new recording, a commit of the lists, and a build with
       them. The owner said "maybe this is a good time".
-    - **Not known for the new recording:** on which Julia it runs. The merged Julia and our
-      Julia give a closure different names, so a list that one of them records does not
-      fully resolve on the other. The lines that fail only on our Julia are at least 3,335
-      today.
+    - **The Julia of the new recording** was not known then, and D21 answers it: our Julia
+      1.14. The merged Julia and our Julia give a closure different names, so a list that
+      one of them records does not fully resolve on the other. The lines of the lists of
+      2026-11-26 that fail only on our Julia are at least 3,335.
+  - **The lists are recorded again on our Julia (D21), 2026-12-06.** The commit `4711fc08c`
+    on the branch holds them.
+    - **What ran.** One process on our Julia `1.14.0-beta2.36`, in the sandbox of the
+      worktree (`julia-worktree run`), as a job of `bounded-run` with 8 cores and no other
+      job. It recorded each source package that has a workload with `record_package_calls!`,
+      23 packages, and then the application with
+      `record_application_calls!("ProjecturedBuild", "projectured")`. The job took 2,056.0 s
+      from the start of the command to its end, of which the application took 755.2 s. Its
+      peak was 11.3 GiB (the memory of all processes of the job).
+    - **The lists.** The `workload.txt` of the 23 packages hold 41,960 calls, against 40,864
+      before. The `projectured.txt` of 30 packages hold 5,580 calls, against 5,347 in 28
+      packages before; ProjecturedMCP and ProjecturedMermaid have a new file. No list is
+      cut: the largest decrease is that of ProjecturedGraph, 733 calls against 962. The
+      lists of the test packages did not change: `tool/record-test-calls.jl` records them,
+      and the tests run on the merged Julia.
+    - **A fault of the order, corrected (`1d4248b12`).** `record_repository_calls!` sorted
+      the packages with a key that counted over the array while the sort moved its items.
+      So the order could put a package before a package that it depends on. The driver of
+      this recording had the same lines, and it took ProjecturedMath before
+      ProjecturedPlatform. The list of ProjecturedMath then held 2,391 calls, because the
+      image of ProjecturedPlatform still came from the old list. A second recording of
+      ProjecturedMath alone, after ProjecturedPlatform, gives 578 calls (573 before). The
+      other 22 packages were in a right order. `sort_packages_for_recording` now computes
+      the counts before the sort, and `test_precompile_recording` has the part "the order
+      of a recording"; the sort of before gives a wrong order on the data of that part. The
+      suite of ProjecturedPrecompile gives 65 pass, 0 fail and 0 error on the merged Julia,
+      and each of the six static guards ends with exit code 0. An earlier recording with
+      `record_repository_calls!()` can have had a wrong order too. That is not examined.
+    - **The workload of ProjecturedExample fails for 13 of 142 examples,** so its list holds
+      no call of such an example after its failure. The examples: `filesystem` (FieldError:
+      a `FileSystemFile` has no field `value`), `files` (ReferenceNotReachedException: the
+      step `.elements` reaches no place in a `Workspace`), the 7 chart examples (`chart`,
+      `chart_line`, `chart_bar`, `chart_histogram`, `chart_scatter`, `chart_strip`,
+      `chart_inspector`: under-typed `@reference` at `ChartToChartPlot.jl:106`) and the 4
+      sequence chart examples (`sequencechart`, `sequencechart_vertical`,
+      `sequencechart_linear`, `sequencechart_pair`: under-typed `@reference` at
+      `SequenceChartToSequenceChartPlot.jl:110`). The same 13 examples fail with the same
+      errors on the merged Julia, with the same sources and the lists of before: one run of
+      `run_example_workload()` in a temporary worktree of the branch, a job of 8m32s. So
+      the fault is in the sources of `main`. It is not in the recording and not in our
+      Julia. This plan does not correct it.
+  - **The build and the drive with the new lists, 2026-12-06.** `bin/build_projectured` on
+    our Julia `1.14.0-beta2.36` with CompilerServer.jl `698afdc`, from the sources of
+    `4711fc08c`, with the builder as it is: the recorded calls, and no trace. Each build and
+    each run was a job of `bounded-run` with 8 cores, and no other job ran. Each program ran
+    the drive two times.
+
+    | | Merged branch | Compiler server, the lists of 2026-11-26 | Compiler server, the new lists |
+    |---|---|---|---|
+    | First build, the command from its start to its end | 1,649.2 s | 465.1 to 514.5 s | 512.6 s |
+    | First build, the peak of the job | 25.0 GiB | 11.2 to 11.4 GiB | 12.1 GiB |
+    | The image `sys.so` | 1,388.0 MB | 876.6 MB | 935.3 MB |
+    | Packages with a list that fails: more than 10 % of its lines do not resolve | 11 | 19 | 0 |
+    | Statements at the start of the window | 6 | 944 | 12 |
+    | Statements in the 174 gestures | 290 | 5,108 | 298 |
+    | The sum | 296 | 6,052 | 310 |
+    | Gestures that compile no statement | 130 | 56 | 128 |
+    | Compile time of the statements of the sum | 2.46 to 2.60 s | | 0.52 to 2.26 s |
+    | Wall time of the start of the window | 1.64 to 1.77 s | 4.74 s | 1.50 to 1.54 s |
+    | Wall time of the 128 gestures that compile no statement in each run of the first and the third program | 110.0 to 110.1 s | | 108.2 to 108.7 s |
+    | Largest resident size of the run | 1.68 to 1.73 GiB | | 1.38 to 1.41 GiB |
+
+    - **The new lists close the gap.** The program of the compiler server compiles 310
+      statements in each of its two runs, against 6,052 with the lists of 2026-11-26. The
+      count is that of the build with the trace of P15 (309 to 310), and the build runs no
+      workload.
+    - **The statements that stay are of the same kind in the two programs.** 214 statements
+      are the same when the name of each closure and the spelling of `Type{}` are ignored.
+      96 are only in the new program and 82 only in the merged program. 71 and 72 of them
+      name ProjecturedKernel first, and most of these are a closure of `_read_level`.
+    - **M6.** The run is not slower. The count of M6 ("not more code") misses by 14
+      statements, 4.7 %. The assistant reads the two programs as equal on this measure. The
+      verdict is the owner's, in step 18.
+  - **The new lists on the merged Julia, 2026-12-06.** The tests and the work on `main` run
+    on the merged Julia (1.13.4). One job compiled the 32 source packages that have a list
+    on the merged Julia, with their recorded calls, and one session then counted the lines
+    of each list that do not resolve (8 cores, no other job, 10m52s, peak 7.5 GiB).
+    - **14,063 of the 47,540 lines do not resolve, 29.6 %.** 30 of the 32 packages have a
+      list that fails: more than 10 % of its lines do not resolve, and the package warns
+      when it compiles. The two others, ProjecturedACP and ProjecturedAnthropic, have 3
+      lines together. The largest counts: ProjecturedPlatform 4,747 of 16,305,
+      ProjecturedExample 1,900 of 9,178, ProjecturedBuild 1,836 of 5,032, ProjecturedJulia
+      1,526 of 3,355.
+    - **The lists of 2026-11-26 on the merged Julia,** from the record above: 4,159 lines
+      of the 11 packages that warn do not resolve.
+    - **So the new lists are right for our Julia and worse for the merged Julia.** On a
+      `main` that keeps the merged Julia for its tests, the new lists make 30 packages warn
+      and compile more while a test runs. The design of `compile-ahead.md` has one list for
+      each package, and no list for each Julia.
   - **Not measured.**
     - The run speed of code that does numeric work. The drive is gestures of the window.
     - The omnet IDE (step 16).
     - The steps 7 to 14 again. Their programs had the fault. Their measures are build time,
       memory and start time, and the assistant expects no change of them.
-    - The drive with lists of a new recording.
-  - **Open.** M6 does not hold with the lists of today: 6,052 statements against 296. The
-    step stays open until a build with newly recorded lists is measured.
+    - The lists of the omnet IDE. They are not recorded again (step 16).
+    - All the parts of the tests with the new lists. No land run was made.
+  - **Open.** When the new lists land on `main`: now, or with the switch of the builds
+    (step 18). The assistant recommends the switch: until then the tests of `main` run on
+    the merged Julia, where 29.6 % of the lines of the new lists do not resolve. The
+    decision is the owner's.
+  - **Done 2026-12-06.** The program of each system is measured, the program of the
+    compiler server with lists that fit its Julia. Step 18 gives the verdict on M6.
 - [ ] **16 (O). The omnet IDE builds with the compiler server** through `bin/build_omnet_ide`.
   Check: the program runs; M1 and M2 with the real build command.
 
@@ -2099,8 +2196,9 @@ is `c101fa8ed`.
   with commit 35.
 - ~~If the build with the compiler server gets the code of a workload (P15).~~ Answered by
   D20: no. A build compiles the recorded calls and runs no workload.
-- On which Julia the new recording of the lists runs, and what the drive compiles with the
-  new lists.
+- ~~On which Julia the new recording of the lists runs, and what the drive compiles with the
+  new lists.~~ Answered by D21 and in step 15: our Julia 1.14, and 310 statements against
+  296 of the merged program.
 - If a measure of the steps 7 to 14 changes with commit 36. Their programs had the fault of
   commit `6d5c1cdef6`, and the measures were not made again.
 
