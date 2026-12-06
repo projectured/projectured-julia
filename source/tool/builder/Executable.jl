@@ -211,7 +211,9 @@ output directory.
   compiles into the image: `"none"`, `"recorded"` or `"live"`, as the preference
   of the same name of `ProjecturedPrecompile` says. The build writes it for each
   such package, so the image does not depend on the preferences of the person
-  who builds.
+  who builds. A build with the compiler server also compiles the statements of
+  a trace of the workload into the image ([`trace_workload!`](@ref)), unless
+  the value is `"none"`.
 - `preferences` — what the image carries, from [`make_baked_preference`](@ref)
   and [`make_exposed_preferences`](@ref). Julia reads a preference only for a
   package that the project lists, so the package of each preference joins
@@ -296,11 +298,11 @@ output directory.
   takes the way of the Julia that runs the build:
   - With the hooks of the compiler server ([`has_compiler_server_julia`](@ref)),
     the build compiles through `CompilerServer.executable_build`: the first
-    build writes the image, and every later build of the same output writes a
-    file of changes beside it, or the whole image when a file can not carry the
-    edit. A build that asks for a fresh image, for several processor targets or
-    for an image without metadata builds plain and says so. See
-    `CompilerServerBuild.jl`.
+    build traces the workload of the binary and writes the image, and every
+    later build of the same output writes a file of changes beside it, or the
+    whole image when a file can not carry the edit. A build that asks for a
+    fresh image, for several processor targets or for an image without
+    metadata builds plain and says so. See `CompilerServerBuild.jl`.
   - With the reactive Julia ([`has_reactive_julia`](@ref)), the build compiles
     through `PackageCompiler.materialize_app` of the branch `reactive` of the
     fork: it founds a store under the output when the output holds none, and
@@ -328,7 +330,7 @@ output directory.
 - `delta_optimization` — the `-O` level of the code of a rebuild, 0 to 3; by
   default the `optimization` of the build.
 - `found` — found the store again now: a whole build. With the compiler
-  server, make the first build again. `compact = (saves, growth)` does the same
+  server, make the trace of the workload and the first build again. `compact = (saves, growth)` does the same
   for a reactive store by itself after that growth of the image since the
   founding, or, for a store that writes pages or whole images, after that many
   rebuilds.
@@ -416,7 +418,7 @@ function build_executable(context::BuildContext; name::AbstractString,
         _check_compiler_server_options(tracked, refresh_trace, server, image, delta_optimization,
                                        optimization, compact, trimmed)
         extra_info *= COMPILER_SERVER_RECORD_LINE
-        compile_app = _make_compiler_server_step(found)
+        compile_app = _make_compiler_server_step(context, packages, precompile_calls, found)
     else
         _check_reactive_options(reactive, incremental, performance_counters, tracked,
                                 refresh_trace, image, delta_optimization, found, trimmed;

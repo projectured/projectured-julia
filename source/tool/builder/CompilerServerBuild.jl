@@ -12,7 +12,14 @@
 #
 # The compiler server needs a Julia with its hooks, and `build_executable`
 # takes this way by itself with such a Julia. The part of the builder is the
-# package, the options, the launcher and the end steps that each build has.
+# package, the options, the trace of the workload, the launcher and the end
+# steps that each build has.
+#
+# The image holds the code of two lists of calls. Each package compiles its
+# recorded calls when the first build loads it. The builder traces the workload
+# of the binary in a process of its own, and the first build compiles the
+# statements of that trace (`trace_workload!`). The trace belongs to the
+# output: a build makes it when the output has none, and with `found`.
 
 # Loaded by its identity in the step that compiles, as `PACKAGE_COMPILER` is.
 const COMPILER_SERVER =
@@ -57,10 +64,11 @@ The words that tell a person what a build with the compiler server gives.
 """
 describe_compiler_server_build() = """
     This Julia has the hooks of CompilerServer.jl, so the build compiles through
-    it. The first build of a binary loads the sources and writes the
-    image. Every later build of the same output writes a small file of changes
-    beside the image, or the whole image when a file can not carry the edit. No
-    edit is refused. --no-reactive compiles the whole program with PackageCompiler.
+    it. The first build of a binary traces the workload of the binary, loads the
+    sources and writes the image. Every later build of the same output writes a
+    small file of changes beside the image, or the whole image when a file can
+    not carry the edit. No edit is refused. --found makes the first build and
+    the trace again. --no-reactive compiles the whole program with PackageCompiler.
     """
 
 # What is missing for a build with the compiler server, or `nothing`. Only a
@@ -170,9 +178,11 @@ function _remove_linked_output!(output::AbstractString)
     true
 end
 
-# The state of the compiler server of `output` goes when a build of another way
-# writes the bundle; see `get_compiler_server_state`.
+# The state of the compiler server of `output` and the trace of its workload go
+# when a build of another way writes the bundle; see
+# `get_compiler_server_state` and `get_workload_trace`.
 function _remove_compiler_server_state!(output::AbstractString)
+    rm(get_workload_trace(output); recursive = true, force = true)
     state = get_compiler_server_state(output)
     isdir(state) || return false
     @info "build_executable: removing $state, the state of CompilerServer.jl of the old " *
@@ -181,30 +191,137 @@ function _remove_compiler_server_state!(output::AbstractString)
     true
 end
 
+"""
+    get_workload_trace(output) -> String
+
+The folder where a build with the compiler server keeps the trace of the
+workload of the bundle `output`: beside the bundle, in `<output>.trace`. Its
+file `statements.jl` holds one `precompile` statement for each call that the
+workload compiled, and the first build compiles them into the image.
+
+**The trace belongs to the output.** A build makes it when the folder holds no
+statements, and with `found`. Each other build gives the statements that are
+there. The statements are an input of `CompilerServer.executable_build`, so
+other statements give the first build again.
+"""
+get_workload_trace(output::AbstractString) = abspath(output) * ".trace"
+
+# The file of the statements in the folder of a trace.
+const WORKLOAD_STATEMENTS = "statements.jl"
+
+# Whether a build of `output` makes the trace of the workload: the output has
+# no statements, or `found` holds.
+_needs_workload_trace(output::AbstractString, found::Bool) =
+    found || !isfile(joinpath(get_workload_trace(output), WORKLOAD_STATEMENTS))
+
+# Whether a build with the compiler server gives the statements of a trace to
+# the image. With `precompile_calls = "none"` the image holds no code of a
+# workload, and a binary with no package that compiles ahead has no workload.
+_has_workload_trace(context::BuildContext, packages, precompile_calls::AbstractString) =
+    precompile_calls != "none" &&
+    any(is_compiling_package(get_package_directory(context, String(package))) for package in packages)
+
+# The process that traces `workload`: a new Julia with the packages of `project`
+# and the standard libraries, as the program has them. It compiles each call
+# (`--compile=all`) and takes no machine code from a package file
+# (`--pkgimages=no`), so `--trace-compile` writes a statement for each call of
+# the workload.
+function _make_trace_command(project::AbstractString, workload::AbstractString,
+                             statements::AbstractString)
+    julia = joinpath(Sys.BINDIR, Base.julia_exename())
+    addenv(`$julia --startup-file=no --pkgimages=no --compile=all --trace-compile=$statements $workload`,
+           "JULIA_LOAD_PATH" => string(project, ":@stdlib"))
+end
+
+"""
+    trace_workload!(project, workload, output; run_trace = run) -> String
+
+Trace the script `workload` with the packages of the written package `project`,
+and answer the file of the statements, `statements.jl` in
+[`get_workload_trace`](@ref) of `output`.
+
+A new process runs the script and writes a `precompile` statement for each call
+that it compiles. The workload runs in a process of its own, because the
+process that writes the image must hold no window, no task and no other state
+of a run. `run_trace` runs the command; a test gives another one.
+
+A trace that fails stops the build, and it leaves the statements of before as
+they are: the file gets its name only after the process ended with success.
+"""
+function trace_workload!(project::AbstractString, workload::AbstractString,
+                         output::AbstractString; run_trace = run)
+    folder = get_workload_trace(output)
+    statements = joinpath(folder, WORKLOAD_STATEMENTS)
+    partial = statements * ".partial"
+    mkpath(folder)
+    rm(partial; force = true)
+    @info "build_executable: tracing the workload $workload in a process of its own"
+    seconds = @elapsed try
+        run_trace(_make_trace_command(project, workload, partial))
+    catch exception
+        rm(partial; force = true)
+        error("build_executable: the trace of the workload $workload failed: " *
+              sprint(showerror, exception))
+    end
+    isfile(partial) ||
+        error("build_executable: the trace of the workload $workload wrote no statements")
+    count = countlines(partial)
+    mv(partial, statements; force = true)
+    @info "build_executable: the trace of the workload wrote $count statements to " *
+          "$statements in $(round(seconds; digits = 1)) s"
+    statements
+end
+
 # The arguments with which a build calls `CompilerServer.executable_build`. The
 # command makes no executable: the builder links its own launcher. `found` asks
-# for the first build again.
+# for the first build again. `statements` are the files of the trace of the
+# workload.
 _make_compiler_server_keywords(; optimization::Integer, debug_info::Integer,
-                               cpu_target::AbstractString, found::Bool) =
-    (; executables = Pair{String,String}[],
+                               cpu_target::AbstractString, found::Bool,
+                               statements::Vector{String} = String[]) =
+    (; statements,
+       executables = Pair{String,String}[],
        sysimage_build_args = `-O$(optimization) -g$(debug_info)`,
        cpu_target = String(cpu_target),
        include_lazy_artifacts = true,
        first = found)
 
+# What a build says when the compiler server made the first build again by
+# itself and the image holds the statements of a trace of an earlier build, or
+# `nothing`. Only `executable_build` compares the inputs of a build, in part
+# in its process of the changes, so the builder can not make the trace before
+# such a first build. `way` and `reason` are the answer of the command, and
+# `traced` is whether this build made the trace.
+function _describe_kept_trace(way::Symbol, reason::AbstractString, traced::Bool,
+                              statements::AbstractString)
+    way === :first && !traced || return nothing
+    "build_executable: CompilerServer.jl made the first build again ($reason), and the " *
+    "image holds the code of the trace of an earlier build: $statements, written " *
+    Libc.strftime("%Y-%m-%d %H:%M", mtime(statements)) *
+    ". --found (found = true) traces the workload again"
+end
+
 # The step that a build with the compiler server puts in the place of
-# `compile_app`: the call of the one command, and then the launcher. A first
-# build makes the bundle new, so its program is linked after it; a later build
-# keeps the program.
-function _make_compiler_server_step(found::Bool)
+# `compile_app`: the trace of the workload when the output has none or with
+# `found`, the call of the one command, and then the launcher. A first build
+# makes the bundle new, so its program is linked after it; a later build keeps
+# the program.
+function _make_compiler_server_step(context::BuildContext, packages,
+                                    precompile_calls::AbstractString, found::Bool)
+    traces = _has_workload_trace(context, packages, precompile_calls)
     (project, out, program; force, optimization, debug_info, strip_metadata,
      strip_uncompiled, cpu_target, incremental, filter_stdlibs) -> begin
         _remove_linked_output!(out)
+        statements = traces ? String[joinpath(get_workload_trace(out), WORKLOAD_STATEMENTS)] : String[]
+        traced = traces && _needs_workload_trace(out, found)
+        traced && trace_workload!(project, write_trace_workload(context, project, packages), out)
         build = getfield(Base.require(COMPILER_SERVER), :executable_build)
-        @info "Building $program with CompilerServer.jl" found
-        Base.invokelatest(build, String(project), String(out);
-                          _make_compiler_server_keywords(; optimization, debug_info,
-                                                         cpu_target, found)...)
+        @info "Building $program with CompilerServer.jl" found statements
+        answer = Base.invokelatest(build, String(project), String(out);
+                                   _make_compiler_server_keywords(; optimization, debug_info,
+                                                                  cpu_target, found, statements)...)
+        kept = traces ? _describe_kept_trace(answer.way, answer.reason, traced, only(statements)) : nothing
+        kept === nothing || @info kept
         is_launcher_stale(out, program) && link_launcher!(out, program)
         out
     end

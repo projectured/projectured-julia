@@ -54,7 +54,7 @@ const REACTIVE_BUILD_OPTIONS = [
     ("--found", "--found",
      "found the store again now: a whole build, and the\n" *
      "chain starts over. With CompilerServer.jl: make the\n" *
-     "first build again"),
+     "trace of the workload and the first build again"),
     ("--dev", "--dev",
      "the loop of a developer: --reactive, with the\n" *
      "rebuilt code at -O1 (--delta-optimization=1), and\n" *
