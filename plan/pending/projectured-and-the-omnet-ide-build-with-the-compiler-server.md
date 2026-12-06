@@ -44,6 +44,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D13 | (2026-12-04, after the measure of step 6) The build sets no heap limit. This changes P5. | "Do all of that I agree", the answer to the report of the steps 2 to 6, where the assistant recommended the land "with no heap limit" |
 | D14 | (2026-12-05, after the first run of step 8) The third fault of step 8 is corrected in our Julia: commit 35 of the series (`054687f6c2`, 10 lines in `src/aotcompile.cpp`, and its test). | "yes", the answer to the question "Do I correct this fault in our Julia?" |
 | D15 | (2026-12-05, after step 8) The limit for the executable of the omnet IDE is 10 GiB, not the 8 GiB of D7. Step 9 runs to its end. Step 10 is no step of this plan. | "should we relax the limit perhaps? do you think it's worth the work?", and then "yes, do that", the answer to the question "Do I change the limit to 10 GiB, finish step 9, and leave step 10 out of this plan?" |
+| D16 | (2026-12-06, in the session of the requirements of the compiler server) M8 is relaxed: a rebuild need not give the bytes of a whole build. A program from a rebuild does what a program from a whole build of the same sources does. The bytes of a whole build are the goal of the deterministic mode of the compiler server (R17 of `documentation/requirements.md` of CompilerServer.jl). | "relax M8" |
 
 **Open after D11, a question for the owner.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -195,7 +196,7 @@ same job (8 cores) on the same day.
 | M5 | Start of the executable | the start that the upstream image format gives; the report compares it with the merged branch, and the owner decides if the difference is large (D9) |
 | M6 | Code that compiles when the program runs; run speed | not more code, and not slower |
 | M7 | The tests of projectured and of omnet on our Julia | each part passes one time |
-| M8 | The checks of the compiler server | its unit tests and its gates pass; a rebuild gives the bytes of a whole build |
+| M8 | The checks of the compiler server | its unit tests and its gates pass; a program from a rebuild does what a program from a whole build of the same sources does (D16) |
 
 A known difference, accepted by D10: a new module or a new global variable gives the whole
 image. The final report gives its measured time.
