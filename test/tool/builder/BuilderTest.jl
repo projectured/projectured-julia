@@ -1021,14 +1021,9 @@ function test_build_executable()
             # links its own launcher, and `found` as the first build again.
             keywords = builder._make_compiler_server_keywords(; optimization = 2, debug_info = 0,
                                                               cpu_target = "native", found = true)
-            @test keywords == (; statements = String[], executables = Pair{String,String}[],
+            @test keywords == (; executables = Pair{String,String}[],
                                  sysimage_build_args = `-O2 -g0`, cpu_target = "native",
                                  include_lazy_artifacts = true, first = true)
-            # The statements of the trace of the workload go to the command.
-            @test builder._make_compiler_server_keywords(; optimization = 3, debug_info = 1,
-                      cpu_target = "native", found = false,
-                      statements = ["/app.trace/statements.jl"]).statements ==
-                  ["/app.trace/statements.jl"]
             @test occursin("CompilerServer.executable_build", builder.COMPILER_SERVER_RECORD_LINE)
 
             # The state is beside the bundle. A build of another way removes it,
@@ -1040,11 +1035,8 @@ function test_build_executable()
                 @test state == output * ".build"
                 @test !builder._remove_compiler_server_state!(output)
                 mkpath(joinpath(state, "store"))
-                mkpath(get_workload_trace(output))
                 @test @test_logs (:info, r"state of CompilerServer\.jl") builder._remove_compiler_server_state!(output)
                 @test !ispath(state)
-                # The trace of the workload goes with the state.
-                @test !ispath(get_workload_trace(output))
                 @test !builder._remove_linked_output!(output)
                 mkpath(dirname(get_object_archive(output)))
                 write(get_object_archive(output), "archive")
@@ -1063,81 +1055,6 @@ function test_build_executable()
             launcher = read(LAUNCHER, String)
             @test occursin("#ifdef IMAGE_IN_FILE\n    jl_init();", launcher)
             @test occursin("jl_init_with_image_handle(self);", launcher)
-        end
-
-        @testset "a first build with CompilerServer.jl traces the workload in a process of its own" begin
-            builder = ProjecturedBuilder.BuilderModule
-            context = _test_context()
-            # A binary with a package that compiles ahead has a workload, and
-            # with `precompile_calls = "none"` the image holds no code of it.
-            @test builder._has_workload_trace(context, ["ProjecturedKernel", "ProjecturedPrecompile"], "recorded")
-            @test builder._has_workload_trace(context, ["ProjecturedKernel"], "live")
-            @test !builder._has_workload_trace(context, ["ProjecturedKernel"], "none")
-            @test !builder._has_workload_trace(context, ["ProjecturedPrecompile"], "recorded")
-            # The process of the trace: a new Julia with the packages of the
-            # written package, which compiles each call and writes a statement
-            # for it.
-            command = builder._make_trace_command("/app/package", "/app/package/trace_workload.jl",
-                                                  "/app.trace/statements.jl.partial")
-            @test command.exec[1] == joinpath(Sys.BINDIR, Base.julia_exename())
-            @test command.exec[2:end] == ["--startup-file=no", "--pkgimages=no", "--compile=all",
-                                          "--trace-compile=/app.trace/statements.jl.partial",
-                                          "/app/package/trace_workload.jl"]
-            @test "JULIA_LOAD_PATH=/app/package:@stdlib" in command.env
-            mktempdir() do folder
-                output = joinpath(folder, "app")
-                project = joinpath(folder, "package")
-                workload = joinpath(project, "trace_workload.jl")
-                statements = joinpath(get_workload_trace(output), "statements.jl")
-                @test get_workload_trace(output) == output * ".trace"
-                # The trace belongs to the output: a build makes it when the
-                # output has none, and with `found`.
-                @test builder._needs_workload_trace(output, false)
-                commands = Cmd[]
-                write_statements(lines) = command -> begin
-                    push!(commands, command)
-                    partial = chopprefix(command.exec[end - 1], "--trace-compile=")
-                    write(partial, join(lines, '\n') * '\n')
-                end
-                answer = @test_logs (:info, r"tracing the workload") (:info, r"wrote 2 statements") begin
-                    trace_workload!(project, workload, output;
-                                    run_trace = write_statements(["precompile(Tuple{typeof(sin), Float64})",
-                                                                  "precompile(Tuple{typeof(cos), Float64})"]))
-                end
-                @test answer == statements
-                @test only(commands).exec[end] == workload
-                @test countlines(statements) == 2
-                @test readdir(get_workload_trace(output)) == ["statements.jl"]
-                @test !builder._needs_workload_trace(output, false)
-                @test builder._needs_workload_trace(output, true)
-                # A trace that fails stops the build, and the statements of
-                # before stay as they are.
-                before = read(statements, String)
-                refusal = try
-                    trace_workload!(project, workload, output;
-                                    run_trace = command -> (write_statements(["half"])(command);
-                                                            error("the workload threw")))
-                    nothing
-                catch err
-                    err
-                end
-                @test is_build_refusal(refusal) && occursin("the workload threw", refusal.msg)
-                @test read(statements, String) == before
-                @test readdir(get_workload_trace(output)) == ["statements.jl"]
-                refusal = try trace_workload!(project, workload, output; run_trace = command -> nothing); nothing catch err; err end
-                @test is_build_refusal(refusal) && occursin("wrote no statements", refusal.msg)
-                @test read(statements, String) == before
-                # Only the command compares the inputs of a build, so a first
-                # build that it makes again by itself keeps the trace, and the
-                # build says so.
-                kept = builder._describe_kept_trace(:first, "an input of the build changed: Julia",
-                                                    false, statements)
-                @test occursin("an input of the build changed: Julia", kept)
-                @test occursin(statements, kept) && occursin("--found", kept)
-                @test builder._describe_kept_trace(:first, "asked", true, statements) === nothing
-                @test builder._describe_kept_trace(:changes, "", false, statements) === nothing
-                @test builder._describe_kept_trace(:whole, "a file can not carry the edit", false, statements) === nothing
-            end
         end
 
         @testset "a start writes the package of the binary, and compiles nothing" begin

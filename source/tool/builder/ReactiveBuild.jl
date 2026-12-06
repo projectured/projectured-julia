@@ -78,10 +78,6 @@ runs it from a file, in `Main`, after the image loaded. It runs the workload of
 each package of the build that compiles ahead, which `@compile_ahead` of
 `ProjecturedPrecompile` defines as `run_package_workload()`. No build runs the
 file.
-
-A build with the compiler server traces the same file in a process of its own
-([`trace_workload!`](@ref)), and its first build compiles the statements of
-that trace.
 """
 function write_trace_workload(context::BuildContext, project::AbstractString, packages)
     file = joinpath(project, "trace_workload.jl")

@@ -54,8 +54,7 @@ export LAUNCHER, get_object_archive, compile_linked_app!, compile_launcher_app!,
 export REACTIVE_STORE, collect_tracked_sources, write_trace_workload,
        print_reactive_status!, stop_reactive_server, watch_reactive_store!,
        has_reactive_julia, describe_reactive_build
-export has_compiler_server_julia, get_compiler_server_state, describe_compiler_server_build,
-       get_workload_trace, trace_workload!
+export has_compiler_server_julia, get_compiler_server_state, describe_compiler_server_build
 export build_distribution, ARCHIVE_FORMATS, DEFAULT_ARCHIVE, check_archive_format,
        write_distribution_archive, GLIBC_LIBRARIES, collect_missing_libraries,
        get_staging_root, get_hidden_directories, make_hidden_command, check_relocation,

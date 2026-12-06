@@ -253,37 +253,27 @@ Such a Julia is a Julia 1.14 with the changes that
 are the same:
 
 ```bash
-bin/build_projectured                 # the first build: traces the workload, loads the sources, writes the image
+bin/build_projectured                 # the first build: loads the sources, writes the image
 # edit a file of a package of the binary
 bin/build_projectured                 # a later build: a file of changes
 ```
 
-The first build of an output traces the workload of the binary in a process
-of its own, loads the sources, and writes the image,
+The first build of an output loads the sources and writes the image,
 `build/projectured/lib/julia/sys.so`. Each later build of the output starts a
 process from that image, applies the sources of now, and writes a file of
 changes into the folder `sys.so.changes` beside the image. The program loads
 that file at its start. When a file can not carry the edit, the build writes
-the whole image. No edit is refused, and no edit needs `--found`.
+the whole image. No edit is refused, and no build needs `--found`.
 
 - **The state is beside the bundle,** in `build/projectured.build/`: the machine
   code of each function, the image that a later build starts from, and
   `builds.txt`, the record of the builds with the way and the reason of each
   one. Do not delete it: without it, the next build is a first build.
-- **The trace of the workload is beside the bundle,** in
-  `build/projectured.trace/statements.jl`: one statement for each call that
-  the workload of the binary compiled. The first build compiles them into the
-  image, so the program compiles little when it runs. A build makes the trace
-  when the folder has no statements, and with `--found`. Each other build
-  gives the statements that are there. After many edits the program can call
-  code that the trace does not name, and it compiles that code when it runs:
-  `--found` makes the trace and the first build again.
 - **A changed input gives the first build again, by itself.** The inputs are
-  the manifest and the preferences of the package of the binary, the
-  statements of the trace, the options of the build, the Julia, and
-  CompilerServer.jl. So a change of `--optimization` or of
-  `--precompile-calls`, or an update of Julia, needs nothing from you. Such a
-  first build keeps the trace of before, and it says so.
+  the manifest and the preferences of the package of the binary, the options
+  of the build, the Julia, and CompilerServer.jl. So a change of
+  `--optimization` or of `--precompile-calls`, or an update of Julia, needs
+  nothing from you.
 - **The environment is `environment/build-compiler-server`.** It holds
   CompilerServer.jl and the released PackageCompiler. `environment/build` holds
   the fork of PackageCompiler for the reactive build, and one environment can
@@ -293,7 +283,7 @@ the whole image. No edit is refused, and no edit needs `--found`.
   launcher of the builder, and `lib/julia/sys.so` stays in the bundle. Such a
   program is not prelinked.
 - **A build of another way writes another image,** so it removes
-  `build/projectured.build/` and `build/projectured.trace/`, and a build with CompilerServer.jl over the bundle
+  `build/projectured.build/`, and a build with CompilerServer.jl over the bundle
   of another way is a first build.
 
 What each option does with such a Julia:
@@ -303,8 +293,7 @@ What each option does with such a Julia:
 | no option | build with CompilerServer.jl |
 | `--optimization=N`, `--debug-info=N` | the levels of the image; a change gives the first build again |
 | `--cpu-target=<target>` | one target: build with CompilerServer.jl. Several targets: compile the whole program with PackageCompiler |
-| `--found` | make the trace of the workload and the first build again now |
-| `--precompile-calls=none` | no recorded calls and no trace of the workload: a faster first build, and a program that compiles more when it runs |
+| `--found` | make the first build again now |
 | `--backends`, `--precompile-calls`, `--name`, `--output`, `--log`, `--log-level`, `--no-compile` | as in each build |
 | `--no-prelink` | nothing: the program is not prelinked |
 | `--no-reactive` | compile the whole program with PackageCompiler |
