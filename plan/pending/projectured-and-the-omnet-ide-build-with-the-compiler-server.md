@@ -1598,8 +1598,9 @@ is `c101fa8ed`.
     request is open and not merged, its base is master, it has the label "backport 1.14",
     and its last change is of 2026-12-04. So the base of our Julia does not move, and this
     step changes nothing in Julia (D9, D11).
-  - **The question after D11 has no answer of the owner yet.** So the step does the part
-    that needs no answer: the measure of M5 and the report. The report asks the question.
+  - **At the start of the step, the question after D11 had no answer of the owner.** So
+    the step did the part that needs no answer first: the measure of M5 and the report,
+    which asked the question.
   - **The way of the measure (the assistant, proposed).** Two programs of projectured from
     the same sources, each from `bin/build_projectured` with an output of its own: one from
     the merged Julia (the reactive build), one from our Julia (the build with
@@ -1683,6 +1684,23 @@ is `c101fa8ed`.
 - [ ] **15 (CS, P). Code that compiles when the program runs, and run speed** (M6): the
   program of each system runs the same recorded workload. The measures are the count of
   functions that compile, the wall time, and the largest resident size.
+  - **Started 2026-12-06** by the word of the owner ("yes, continue with step 15").
+  - **The workload of the measure (the assistant, proposed)** is the drive of the guard
+    `test_gestures_compile_little` (`_GESTURE_DRIVE` in
+    `test/projectured/GestureCompileTest.jl`), which is the measure of U7 of
+    `documentation/design/compile-ahead.md`: the start of the application window on SDL
+    with no display, each item of each menu, each tool of the toolbar, an assistant turn,
+    and a file of each format that the binary holds. A mark before each gesture cuts the
+    compile trace, so each gesture has its own count.
+  - **Where the drive runs (the assistant, proposed).** The program of a bundle runs only
+    its `julia_main`, so the drive runs in a process that starts from the image of the
+    bundle: `bin/julia -J lib/julia/sys.so` of the bundle, with `--threads=auto,2` and
+    `--trace-compile`. The drive has two changes, the same for each system: it takes the
+    module `ProjecturedApp` from the loaded modules, because no project names it there, and
+    each mark prints its time.
+  - **The builds** are `bin/build_projectured` as it is, with an output of its own for each
+    system. So the build with the compiler server gets no workload and no statements file
+    (step 13), and the merged build traces its workload.
 - [ ] **16 (O). The omnet IDE builds with the compiler server** through `bin/build_omnet_ide`.
   Check: the program runs; M1 and M2 with the real build command.
 
@@ -1730,7 +1748,7 @@ is `c101fa8ed`.
 - Each Julia run and each long run is a job of `workspace/bin/bounded-run`.
 - No job starts from the tree of our Julia while another session builds it.
 - A land on `main` and a push need the word of the owner each time, in each repository.
-- A new change of Julia needs the decision of the owner first. The carry of #64840 is the
-  open question after D11.
+- A new change of Julia needs the decision of the owner first. Our Julia carries no commit
+  of #64840 (D17).
 - Each step ends with a commit in its repository and a mark in this file, with the facts that
   the work found.
