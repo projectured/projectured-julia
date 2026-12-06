@@ -1222,8 +1222,15 @@ is `c101fa8ed`.
       `max_methods` of a type name has no effect, and a store at the top level works.
 - [x] **12 (CS). An exported name that leaves gives a file of changes,** as the same section
   has it. Check: as step 11.
-  - **Done 2026-12-06, not landed.** The branch `julia-release-1-14` of the compiler server
-    holds it (the commits `dfd17f2`, `5b5ae12`, `90f06c5` and `cf13cb0`). Julia has no change.
+  - **Done 2026-12-06, landed and pushed on the same day by the word of the owner ("land and
+    push all"):** the commits `dfd17f2` (the replay of the shown names and its unit tests),
+    `5b5ae12` (the four cases that the gate and the measure found), `90f06c5` (the test
+    project and the gate cases) and `cf13cb0` (the design document) of the compiler server,
+    and the plan record `7abcb9c86` of projectured-julia. Julia has no change. Before the
+    land, the commits were rebased on the document commits of another session: the
+    requirements of the compiler server (17 commits) and D16 of this plan. The code, the
+    tests and the design document of `cf13cb0` are those of the commit that the checks ran
+    on.
   - **Started 2026-12-05** by the word of the owner ("yes, continue with step 12").
   - **Three probes on projectured, before the code** (a process from a first image, our
     Julia `1.14.0-beta2.35`; the first build has one more name, `_format_kinds`, in the
