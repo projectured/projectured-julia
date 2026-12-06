@@ -112,6 +112,12 @@ statements; D20 took it out again, because a build runs no workload. The lists w
 recorded again on our Julia (D21), and the build of the compiler server with the new lists
 gives 310 statements, against 296 for the merged branch. The record of step 15 has the
 conditions.
+Step 16 measured the first build of the omnet IDE with the build command `bin/build_omnet_ide`
+on 2026-12-06: 2,005.6 s and 28.25 GiB for the merged branch, 697.8 s and 9.60 GiB for the
+compiler server (the memory of all processes of the job, with no file cache). A drive of 287
+gestures compiles 116 statements in the merged program and 2,015 in the program of the
+compiler server, because the lists of omnet-julia were recorded on the merged Julia. The
+record of step 16 has the conditions.
 
 ### 4.3 The memory of a first build, by kind
 
@@ -2155,8 +2161,134 @@ is `c101fa8ed`.
     lands or the owner asks for that commit alone.
   - **Done 2026-12-06.** The program of each system is measured, the program of the
     compiler server with lists that fit its Julia. Step 18 gives the verdict on M6.
-- [ ] **16 (O). The omnet IDE builds with the compiler server** through `bin/build_omnet_ide`.
+- [x] **16 (O). The omnet IDE builds with the compiler server** through `bin/build_omnet_ide`.
   Check: the program runs; M1 and M2 with the real build command.
+  - **Started 2026-12-06** by the word of the owner ("yes, continue with step 16"), on the
+    branch `builds-with-the-compiler-server` of omnet-julia, which starts at its `main`
+    (`5878ae4fc`).
+  - **Facts that the read of the code found, before the code:**
+    1. *The builder of omnet-julia needs no change for the way.* `OmnetBuilder` gives each
+       build to `ProjecturedBuilder.build_executable`, with `reactive = :auto`. Since step
+       13 that function takes the compiler server by itself on a Julia with the hooks,
+       when the environment of the build holds CompilerServer.jl.
+    2. *What is missing is the environment.* `bin/build_omnet_ide` runs
+       `source/tool/build_binary.jl` in `environment/build`, which holds the fork of
+       PackageCompiler and no CompilerServer.jl. One environment can not hold the two
+       compilers (step 13, fact 1).
+  - **Decisions of the assistant (proposed), the same as in step 13 for projectured:**
+    - A second build environment, `environment/build-compiler-server`, holds `OmnetBuilder`,
+      CompilerServer.jl (from its repository, the branch `main`) and the released
+      PackageCompiler.
+    - `source/tool/build_binary.jl` chooses it from the Julia that runs, by the field
+      `deterministic_object_ids` of `Base.JLOptions`. `environment/build` stays as it is
+      for the merged way. At step 19 one environment stays.
+  - **What is built (omnet-julia, the branch of the step).**
+    - `environment/build-compiler-server/Project.toml`, a new environment.
+    - `source/tool/build_binary.jl` activates it on a Julia with the hooks, before it
+      resolves the environment and loads `OmnetBuilder`.
+    - The help of the build command (`source/build/BuildCommand.jl`) and the build guide
+      (`documentation/guide/reactive-build-guide.md`, section 7) describe the build with
+      the compiler server.
+    - No change of projectured-julia, of the compiler server and of Julia.
+  - **Facts of the first runs.**
+    - *The first resolve of the new environment needs the network one time,* because
+      CompilerServer.jl comes from its repository. It took the commit `80b51fc` of the
+      branch `main`. The source of that commit (`src`, `Project.toml`) is that of `67948ba`
+      of step 13; the 7 files of difference are documents and plans of another session.
+    - *The bundle step needs two lazy artifacts of `Libiconv_jll`,* as the merged build
+      does (step 8). A first build with the compiler server and with no network stopped
+      there after 9 s. The measure installs them before the build.
+  - **Measured 2026-12-06.** Each build is `bin/build_omnet_ide`, with no option but the
+    output of the second one. Each is one job of `bounded-run` with 8 cores and no network,
+    one after the other, and no other job ran. Each build starts from a depot that holds
+    the compiled files of the build tool only. A sampler in the job reads the memory two
+    times a second.
+    - *The sources.* omnet-julia `main` `5878ae4fc` with the change of this step. The
+      merged build takes projectured-julia `main` `946a3c3fc`, with the lists of `main`.
+      The build of the compiler server takes the branch of the plan at `5435559ed`, with
+      the lists that were recorded on our Julia (step 15).
+    - *The Julias.* The merged Julia `merged-next` (1.13.4). Our Julia `1.14.0-beta2.36`
+      with CompilerServer.jl `80b51fc`.
+
+    | Measure | Merged branch | Compiler server |
+    |---|---|---|
+    | Wall time of the command | 2,005.6 s | 697.8 s |
+    | Memory of the job, largest (`memory.stat anon`) | 28.25 GiB | 9.60 GiB |
+    | The job with its file cache (`memory.peak`; the caps were 36 and 24 GiB) | 30.06 GiB | 14.11 GiB |
+    | Largest process (`VmHWM`) | 28.10 GiB, the image process | 9.55 GiB, the loaded process in the save |
+    | Largest process that writes a package file | 2.21 GiB (`OmnetIde`) | 0.72 GiB (`DataFrames`) |
+    | Image file | 1,711 MiB | 1,091 MiB |
+    | Start of the program in the report of the builder | 0.06 s | 0.41 s |
+
+    - **M1 holds on the omnet IDE:** 697.8 s against 2,005.6 s. The merged build of step 8
+      took 2,005 s too.
+    - **M2 holds:** the job needs 9.60 GiB, which is under the 10 GiB of D15 by 0.40 GiB.
+      The largest sample is in the save of the image, at 626 s. No process that writes a
+      package file needs more than 0.72 GiB, under the 3 GiB of D7.
+    - **The time by step, the compiler server** (the record of its state, `builds.txt`):
+      the app folder 1.9 s; the package files 57.9 s; the loaded process 579.8 s, of which
+      the load 32.3 s, inference and machine code 494.2 s and the save 48.5 s; the link
+      1.8 s; the results of the image for later edits 50.2 s.
+    - **The memory of the merged build:** the image process holds 28.10 GiB at its
+      largest, the trace process 4.21 GiB.
+  - **The program runs.** The report of the builder starts each program one time. A drive
+    of the 287 gestures of the IDE then ran one time from the image of each program, on SDL
+    with no display, in the sandbox with no network, as a job of 8 cores. The drive is that
+    of the guard `test_ide_gestures_compile_little` of omnet-julia with two changes: the
+    modules come from the loaded modules of the image, and each mark prints its time. Each
+    run ends with the line "GESTURES DONE" and exit code 0.
+
+    | The drive of 287 gestures, one run | Merged branch | Compiler server |
+    |---|---|---|
+    | Statements at the start of the window | 4 | 191 |
+    | Statements in the gestures | 112 | 1,824 |
+    | The sum | 116 | 2,015 |
+    | Gestures that compile no statement | 263 | 195 |
+    | Compile time of the statements of the sum | 1.39 s | 29.34 s |
+    | Wall time of the start and the gestures | 232.3 s | 250.6 s |
+    | Largest resident size of the run | 2.39 GiB | 2.01 GiB |
+    | Packages with a list that fails: more than 10 % of its lines do not resolve | 11 | 4 |
+
+    - **The program of the compiler server compiles 2,015 statements in the drive, against
+      116.** The cause is that of step 15 before the new recording. The lists of omnet-julia
+      are of 2026-11-26, recorded on the merged Julia. On our Julia 3,234 of the 15,746
+      lines of the 4 omnet packages of the binary do not resolve: `OmnetIde` 1,526 of 7,185,
+      `OmnetLegacyFormat` 783 of 3,991, `OmnetLegacyResultPresentation` 660 of 2,712,
+      `OmnetIdeBuild` 265 of 1,858. No projectured package warns, because the build takes
+      the lists of step 15.
+    - **M2 with omnet lists that fit our Julia is not measured.** Lists that resolve put
+      more code into the image, so the memory of the job can rise, and the margin is
+      0.40 GiB.
+    - **A fault of the sources, in the two programs:** each run writes one warning "The
+      agent did not stop", a `MethodError` for `stop_agent_connection!(::Nothing)`. This
+      plan does not correct it.
+  - **The checks of the change,** on the merged Julia against projectured-julia `main`
+    `946a3c3fc`, one job of 8 cores with 16 GiB and no network:
+    - `test_repository_guards`: 14 pass, 0 fail, 0 error, 84 marked.
+    - `test_build`: 98 pass, 0 fail, 0 error, 4 marked.
+    - `test/build.jl` in `environment/build`: 123 pass, 1 marked.
+    - The counts of the two parts are those of omnet-julia `main` in the check before the
+      land of step 13.
+    - *Two results of a first run were not of the change.* The job had 10 GiB, and the
+      precompile of `OmnetPresentationExample` was stopped at that limit. Two build tests
+      gave an error, because `build_omnet_ide_executable(; compile = false)` writes to
+      `build/omnet_ide`, where the measured build left its reactive store: "the store ...
+      was founded for another package". With no `build` folder the two tests pass. So a
+      person who builds the IDE and then runs the build tests gets these two errors on
+      `main` too.
+  - **The commit:** omnet-julia `54e7f1a30` on the branch `builds-with-the-compiler-server`.
+    No land and no push.
+  - **Open, for the owner: the lists of omnet-julia.** They are of 2026-11-26, recorded on
+    the merged Julia. A recording on our Julia gives the numbers of M2 and M6 for the omnet
+    IDE with lists that fit, as step 15 did for projectured. The owner decides when a list
+    is recorded (D20). Lists recorded on our Julia do not all resolve on the merged Julia
+    (step 15: 29.6 % of the lines of projectured), so they stay on the branch until the
+    switch, as D22 says for projectured.
+  - **Data:** `/var/tmp/ide-build-memory/omnet-ide-builder-2026-12-06` holds the logs, the
+    memory samples, the runs of the drive, the scripts and a README.
+  - **Done 2026-12-06.** The omnet IDE builds with the compiler server through
+    `bin/build_omnet_ide`, the program runs, and M1 and M2 are measured with the build
+    command. Step 18 gives the verdicts.
 
 ### The switch
 
@@ -2203,6 +2335,9 @@ is `c101fa8ed`.
   296 of the merged program.
 - If a measure of the steps 7 to 14 changes with commit 36. Their programs had the fault of
   commit `6d5c1cdef6`, and the measures were not made again.
+- The memory of the first build of the omnet IDE, and the code that its program compiles
+  when it runs, with lists of omnet-julia that were recorded on our Julia. Step 16 measured
+  with the lists of 2026-11-26: 9.60 GiB, and 2,015 statements against 116.
 
 ## 10. How the work runs
 
