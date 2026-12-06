@@ -1518,6 +1518,24 @@ is `c101fa8ed`.
     | The sources of the first build again | "nothing changed": 1.5 s in `executable_build`, 2.8 s for the command. The program prints the first text |
 
     The logs and the scripts are in `/var/tmp/ide-build-memory/builder-2026-12-06/`.
+  - **The runs before a land** (2026-12-06, on the commit `0a0de6469` of the branch, with the
+    merged Julia and no network):
+
+    | Run | Result |
+    | --- | --- |
+    | All the parts of projectured-julia in the worktree (10 cores, the record `/var/tmp/builds-with-the-compiler-server-land.tsv`) | 799 parts, each one done: 3,568,393 pass, 0 fail, 0 error, 3,825 broken. 1h40m, 32.9 GiB for the job at its peak |
+    | The simulator repository, `main` `5878ae4fc`, against the branch: the repository guards, `test_build` and the native samples | 125 pass, 0 fail, 0 error, 88 broken. The first try stopped at its limit of 8 GiB while `OmnetPresentationExample` compiled; the second try had 16 GiB |
+    | The simulator repository, `main` `5878ae4fc`, against the branch: the fast parts (8 cores) | 265 parts, each one done: 43,035 pass, 4 fail, 0 error, 264 broken. The 4 failures are in the one part `OmnetLegacy/test_project_page` |
+    | That part alone, with a short temporary folder (`TMPDIR=/var/tmp/s13`) | 159 pass, 0 fail, 0 error |
+
+    The 4 failures are not from the branch. The test makes its project in the temporary
+    folder, a card of the page shows that path, and the test expects three cards in one line
+    at 1200 px. `julia-worktree run` puts the temporary folder into the depot of the worktree,
+    and the check worktree had a long name
+    (`/var/tmp/omnet-julia-check-builds-with-the-compiler-server-depot/tmp`, 68 characters). A
+    check run of another session with a long name has the same 4 failures and the same
+    totals, and a run with a short name passes the part. The test of the simulator repository
+    depends on the length of that path: a fault of that test, not corrected here.
   - **Facts that the work found.**
     1. *The first build of projectured needs the network one time.* The builder asks for
        the lazy artifacts in each way, and the manifest of Julia 1.14 names two lazy
