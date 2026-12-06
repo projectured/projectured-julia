@@ -86,6 +86,22 @@ function collect_package_closures(environment::AbstractString)
     closures
 end
 
+"""
+    sort_packages_for_recording(packages, closures) -> Vector{String}
+
+`packages` in the order in which a recording takes them: each one after the
+packages of the list that it depends on, and by name where that leaves a
+choice. `closures` is the answer of [`collect_package_closures`](@ref).
+"""
+function sort_packages_for_recording(packages, closures::AbstractDict)
+    # The counts are complete before the sort starts: a sort moves the items of
+    # its array between two calls of `by`, so a count over that array is wrong
+    # there.
+    counts = Dict(package => count(other -> other in get(closures, package, Set{String}()), packages)
+                  for package in packages)
+    sort(packages; by = package -> (counts[package], package))
+end
+
 # The modules that `call` names: the first name of each dotted name, and each
 # bare name, as `Pkg` in `Base.Val{Pkg}`. The caller keeps only the names of
 # packages, so a bare name of a type counts for nothing.
@@ -297,11 +313,9 @@ depends on. Answers the paths.
 function record_repository_calls!(; root::AbstractString = _get_default_root(),
                                   environment::AbstractString = joinpath(root, "environment", "all"),
                                   kwargs...)
-    packages = filter(package -> has_package_workload(joinpath(root, "package", package)),
-                      collect_compiling_packages(root))
-    closures = collect_package_closures(environment)
-    count_below(package) = count(other -> other in get(closures, package, Set{String}()), packages)
-    sort!(packages; by = package -> (count_below(package), package))
+    workloads = filter(package -> has_package_workload(joinpath(root, "package", package)),
+                       collect_compiling_packages(root))
+    packages = sort_packages_for_recording(workloads, collect_package_closures(environment))
     [record_package_calls!(package; root, environment, kwargs...) for package in packages]
 end
 

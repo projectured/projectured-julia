@@ -11,8 +11,8 @@ end
     test_precompile_recording()
 
 The trace keeps each call once and drops what it cannot read back, a list reads
-back what it wrote, and a call goes to the lowest package that sees what it
-names.
+back what it wrote, a recording takes each package after the packages that it
+depends on, and a call goes to the lowest package that sees what it names.
 """
 function test_precompile_recording()
     @testset "recording" begin
@@ -68,6 +68,17 @@ function test_precompile_recording()
                 closures = collect_package_closures(dirname(manifest))
                 @test closures["High"] == Set(["High", "Low", "Base64"])
                 @test closures["Base64"] == Set(["Base64"])
+            end
+            @testset "the order of a recording" begin
+                # Each package depends on Platform, and Pivot depends on Chart too.
+                packages = ["Book", "Chart", "Data", "Math", "Pivot", "Platform", "XML", "YAML"]
+                closures = Dict(package => Set([package, "Platform"]) for package in packages)
+                push!(closures["Pivot"], "Chart")
+                order = sort_packages_for_recording(packages, closures)
+                @test order == ["Platform", "Book", "Chart", "Data", "Math", "XML", "YAML", "Pivot"]
+                @test all(findfirst(==(other), order) <= findfirst(==(package), order)
+                          for package in packages for other in closures[package])
+                @test packages == ["Book", "Chart", "Data", "Math", "Pivot", "Platform", "XML", "YAML"]
             end
             @testset "a process of a recording or a measure gets the default load path" begin
                 preferences = joinpath(folder, "preferences")
