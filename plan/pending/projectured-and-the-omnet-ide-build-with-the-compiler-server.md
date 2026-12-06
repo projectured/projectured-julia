@@ -48,6 +48,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D17 | (2026-12-06, after the measure of step 14) The measured start is acceptable for the switch: 313 ms for projectured, against 49 ms with the merged branch. Step 14 closes, and our Julia carries no commit of JuliaLang/julia #64840. This answers the question after D11. | "yes", the answer to the question "Is a start of 313 ms against 49 ms acceptable for the switch, so that step 14 closes and our Julia carries no commit of #64840?" |
 | D18 | (2026-12-06, after the first measure of step 15) The fault of commit `6d5c1cdef6` is corrected in our Julia: commit 36 of the series, one more condition in `zero_unheld_bytes` of `src/staticdata.c`, and a test. The commit is not pushed. Then our Julia is built again and the work goes on. | "yes, correct the fault and continue", the answer to the question "Do I correct the fault in our Julia?" with the four actions: the condition, a test with the small package, commit 36 on the branch `linked-products-1.14` with no push, and a new build of that Julia. |
 | D19 | (2026-12-06, after the second measure of step 15) P15 is approved. The builder of projectured-julia changes in the worktree of the plan: a first build with the compiler server traces the workload on our Julia and gives the statements to CompilerServer.jl. The change has tests, the document of the builder follows it, and the commits stay on the branch `builds-with-the-compiler-server`, with no land and no push. | "yes, build P15", the answer to the question "Do I build P15?" with these actions. |
+| D20 | (2026-12-06, after P15 was built) A build runs no workload, unless the owner asks for it. A build compiles the recorded calls, as `documentation/design/compile-ahead.md` says. A list that is not exact is no problem until it is very wrong, and the owner decides when a list is recorded again. So P15 leaves the builder again, and P16 and P17 go with it. The owner names a new recording as the possible next work: record, commit the lists, and build with them. | "the compiler workload should work from the recorded signatures, it's in the documents. If they are too stale then we rerecord them. What are you trying to invent here?" and then "no, the build does not run the workload unless I explicitly ask for it. Running the workload takes a lot of time while compiling the recorded list is faster. Even if the recorded list is inaccurate, it doesn't really matter until it gets very inaccurate. It is written in the document. We decide when to re-record it. Maybe this is a good time to do so, and commit the recorded signatures and use the new recording for build." |
 
 **The question after D11, answered by D17.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -102,10 +103,11 @@ on the same day: the compiler server writes a file of changes in 25.1 s, and no 
 The record of step 11 has the conditions.
 Step 15 measured the code that compiles when the program runs on 2026-12-06, as statements of
 the compile trace in one run of a drive of 174 gestures: 296 for the merged branch, 6,052 for
-the build of the compiler server with no trace, and 309 to 310 for the build that traces the
-workload (P15, built in step 15). Code that the image holds is not slower. The first build of
-projectured with the trace takes 1,119.7 s and 13.8 GiB for the job, against 1,649.2 s and
-25.0 GiB for the merged branch. The record of step 15 has the conditions.
+the build of the compiler server, which compiles the recorded calls only. Code that the image
+holds is not slower. The recorded lists are stale: 4,159 lines do not resolve on the merged
+Julia and 7,494 on our Julia, so the next work is a new recording (D20). A build that also
+traces the workload (P15) gave 309 to 310 statements; D20 took it out again, because a build
+runs no workload. The record of step 15 has the conditions.
 
 ### 4.3 The memory of a first build, by kind
 
@@ -247,9 +249,9 @@ them.
 | P12 | The build environment gets CompilerServer.jl and the released PackageCompiler. No package of the platform gets a new dependency: the builder loads the compiler server as it loads PackageCompiler today. | |
 | P13 | After the switch, step 19 removes the merged way from the builder. The checkouts `julia-merged-next` and `package-compiler-levy` and the juliaup channel `merged` stay until the owner removes them. | |
 | P14 | This plan takes three open parts of the plan `test-project-builds.md` of the merged branch: the two designs of its step SY, a first build that makes only the image, and the second measure on projectured. Its other open parts are no condition of the switch. | |
-| P15 | (proposed on 2026-12-06, after the measure of step 15; approved by D19 and built in step 15) A first build with the compiler server traces the workload of the binary on our Julia in a process of its own, as the merged build does, and gives the statements to `CompilerServer.executable_build`. The builder does it; CompilerServer.jl has the keyword `statements` already. | With no workload, the program compiles 6,052 statements in the drive of step 15, against 296 of the merged program; with the statements of a trace it compiles 309. The trace takes 640 s more for a first build only. Two other ways do not work today: the recorded lists do not all resolve on Julia 1.14, because a closure has another name there, and the tests keep the lists for stock Julia (P11); and a workload in the loaded process fails (`--precompile-calls=live`, the record of step 15). |
-| P16 | (proposed on 2026-12-06, in the work of P15; not approved by a word of the owner) The rules of the trace. It belongs to the output, in `<output>.trace/statements.jl`. A build makes it when the output has none, and with `found`. A first build that the command makes again by itself keeps the trace, and the build says so. `precompile_calls = "none"` and a binary with no package that compiles ahead make no trace. A trace that fails stops the build. | The statements are an input of `executable_build`, so a trace at each build gives a first build each time. Only the command compares the other inputs of a build, in part in its process of the changes, so the builder can not make the trace before a first build that the command makes by itself. A keyword of the command for the trace is a change of CompilerServer.jl, which D19 does not name. U4 of `compile-ahead.md` says that the step `none` compiles nothing. |
-| P17 | (proposed on 2026-12-06, after the measure with one list in step 15; not approved, the question is with the owner) The image of a build with the compiler server gets the code of one list, the statements of the trace, and each package of such a build compiles no recorded call. In the words of `compile-ahead.md`, the trace is the step `live` of a build with the compiler server. | `compile-ahead.md` names one source for each step (Decision 1): the recorded list at `recorded`, and a run of the workload at the build at `live`. P15 as built compiles two lists at `recorded`, as the merged build does. With the trace as the one list, the first build takes 1,072.6 s and 11.8 GiB against 1,119.7 s and 13.8 GiB, no package warns at a start of the program (19 warn with the lists), and the drive compiles 320 to 321 statements against 309 to 310. |
+| P15 | (proposed on 2026-12-06, after the measure of step 15; approved by D19 and built in step 15; **withdrawn by D20:** a build runs no workload, and the assistant proposed P15 before it read `compile-ahead.md`) A first build with the compiler server traces the workload of the binary on our Julia in a process of its own, as the merged build does, and gives the statements to `CompilerServer.executable_build`. The builder does it; CompilerServer.jl has the keyword `statements` already. | With no workload, the program compiles 6,052 statements in the drive of step 15, against 296 of the merged program; with the statements of a trace it compiles 309. The trace takes 640 s more for a first build only. Two other ways do not work today: the recorded lists do not all resolve on Julia 1.14, because a closure has another name there, and the tests keep the lists for stock Julia (P11); and a workload in the loaded process fails (`--precompile-calls=live`, the record of step 15). |
+| P16 | (proposed on 2026-12-06, in the work of P15; **withdrawn by D20** with P15) The rules of the trace. It belongs to the output, in `<output>.trace/statements.jl`. A build makes it when the output has none, and with `found`. A first build that the command makes again by itself keeps the trace, and the build says so. `precompile_calls = "none"` and a binary with no package that compiles ahead make no trace. A trace that fails stops the build. | The statements are an input of `executable_build`, so a trace at each build gives a first build each time. Only the command compares the other inputs of a build, in part in its process of the changes, so the builder can not make the trace before a first build that the command makes by itself. A keyword of the command for the trace is a change of CompilerServer.jl, which D19 does not name. U4 of `compile-ahead.md` says that the step `none` compiles nothing. |
+| P17 | (proposed on 2026-12-06, after the measure with one list in step 15; **withdrawn by D20:** the one list of a build is the recorded list) The image of a build with the compiler server gets the code of one list, the statements of the trace, and each package of such a build compiles no recorded call. In the words of `compile-ahead.md`, the trace is the step `live` of a build with the compiler server. | `compile-ahead.md` names one source for each step (Decision 1): the recorded list at `recorded`, and a run of the workload at the build at `live`. P15 as built compiles two lists at `recorded`, as the merged build does. With the trace as the one list, the first build takes 1,072.6 s and 11.8 GiB against 1,119.7 s and 13.8 GiB, no package warns at a start of the program (19 warn with the lists), and the drive compiles 320 to 321 statements against 309 to 310. |
 
 ## 7. The steps
 
@@ -2028,18 +2030,32 @@ is `c101fa8ed`.
       10 GiB (D15), and its build with no trace had 9.35 to 9.50 GiB (step 9). On
       projectured the trace adds 0.4 GiB as the one list and 2.4 GiB with the recorded
       calls. So step 16 must measure M2 with the trace.
+  - **P15 leaves the builder again (D20), 2026-12-06.** The commit `38ca63e0a` on the branch
+    takes the commit `9cde72a40` back. The sources, the tests and the documents are then
+    those of before P15. The measures above stay as a record.
+    - **The reason.** `compile-ahead.md` says that a build compiles the recorded list, and
+      that a run of the workload at the build is the step `live`, which a person asks for.
+      P15 made each first build run the workload. The assistant proposed P15 before it read
+      that document, and so the question to the owner did not say this.
+    - **The cause of the 6,052 statements is that the recorded lists are stale.** The same
+      files, read from the logs of the builds of this step: on the merged Julia 4,159 of the
+      30,459 lines of the 11 packages that warn do not resolve; on our Julia 7,494 of the
+      35,659 lines of the 19 packages that warn. A package warns when more than 10 % of its
+      lines do not resolve. The lists are of 2026-11-26.
+    - **The next work, by D20:** a new recording, a commit of the lists, and a build with
+      them. The owner said "maybe this is a good time".
+    - **Not known for the new recording:** on which Julia it runs. The merged Julia and our
+      Julia give a closure different names, so a list that one of them records does not
+      fully resolve on the other. The lines that fail only on our Julia are at least 3,335
+      today.
   - **Not measured.**
     - The run speed of code that does numeric work. The drive is gestures of the window.
-    - The omnet IDE (step 16), and the memory of its first build with the trace.
+    - The omnet IDE (step 16).
     - The steps 7 to 14 again. Their programs had the fault. Their measures are build time,
       memory and start time, and the assistant expects no change of them.
-    - A trace that runs the workload of each package that compiles ahead. The script runs
-      the workload of the packages that the build names. The 24 domain packages of
-      projectured are imports, and `ProjecturedBuild` opens a file of each format for them.
-    - A first build that the command makes again by itself, with the trace of before.
-  - **Open.** Two answers of the owner. The first one: the image gets two lists, as built,
-    or the trace only (P17). The second one: 309 to 310 statements against 296 are accepted
-    for M6 ("not more code"), or not. The step stays open until then.
+    - The drive with lists of a new recording.
+  - **Open.** M6 does not hold with the lists of today: 6,052 statements against 296. The
+    step stays open until a build with newly recorded lists is measured.
 - [ ] **16 (O). The omnet IDE builds with the compiler server** through `bin/build_omnet_ide`.
   Check: the program runs; M1 and M2 with the real build command.
 
@@ -2082,15 +2098,9 @@ is `c101fa8ed`.
   it builds, with 161 packages in its manifest, and its executable starts, on our Julia
   with commit 35.
 - ~~If the build with the compiler server gets the code of a workload (P15).~~ Answered by
-  D19 and built in step 15: the builder traces the workload at a first build, and the drive
-  compiles 309 to 310 statements, against 296 of the merged program.
-- If the image of a build with the compiler server gets two lists of calls, as built, or the
-  trace only (P17). `compile-ahead.md` names one source for each step.
-- If 309 to 310 statements against 296 are accepted for M6.
-- The memory of the first build of the omnet IDE with the trace (M2, under 10 GiB). Step 16
-  measures it.
-- If each first build must have a new trace. A first build that the command makes again by
-  itself keeps the trace of before (P16).
+  D20: no. A build compiles the recorded calls and runs no workload.
+- On which Julia the new recording of the lists runs, and what the drive compiles with the
+  new lists.
 - If a measure of the steps 7 to 14 changes with commit 36. Their programs had the fault of
   commit `6d5c1cdef6`, and the measures were not made again.
 
