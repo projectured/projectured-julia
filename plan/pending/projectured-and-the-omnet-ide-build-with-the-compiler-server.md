@@ -98,6 +98,11 @@ conditions. Step 8 measured the first build of the omnet IDE on the same day: 2,
 commit 35. The record of step 8 has the conditions. Step 11 measured "an exported name comes"
 on the same day: the compiler server writes a file of changes in 25.1 s, and no whole image.
 The record of step 11 has the conditions.
+Step 15 measured the code that compiles when the program runs on 2026-12-06, as statements of
+the compile trace in one run of a drive of 174 gestures: 296 for the merged branch, 5,872 for
+the build of the compiler server as it is, and 312 when that build gets the statements of a
+workload trace. Code that the image holds is not slower. The record of step 15 has the
+conditions.
 
 ### 4.3 The memory of a first build, by kind
 
@@ -190,6 +195,11 @@ takes about 250 ms of the 313 ms. The record of step 14 has the conditions.
   one failure of a check of a time, which stock Julia has also. The slow parts did not run.
 - After step 8 our Julia is `1.14.0-beta2.35`: the branch at `054687f6c2`, 35 commits, 2,316
   new lines in 29 files (D14). The test parts of projectured and of omnet did not run on it.
+- Step 15 found a fault in commit `6d5c1cdef6` of the series (2026-12-06): an image that a
+  process writes with `--deterministic-object-ids=yes` holds zeros in place of each value of
+  a primitive type in an inline union field. Each program of the compiler server has the
+  fault. The record of step 15 has the demonstration and the cause. It is not corrected: the
+  question is with the owner.
 
 ## 5. The conditions of the switch
 
@@ -231,6 +241,7 @@ them.
 | P12 | The build environment gets CompilerServer.jl and the released PackageCompiler. No package of the platform gets a new dependency: the builder loads the compiler server as it loads PackageCompiler today. | |
 | P13 | After the switch, step 19 removes the merged way from the builder. The checkouts `julia-merged-next` and `package-compiler-levy` and the juliaup channel `merged` stay until the owner removes them. | |
 | P14 | This plan takes three open parts of the plan `test-project-builds.md` of the merged branch: the two designs of its step SY, a first build that makes only the image, and the second measure on projectured. Its other open parts are no condition of the switch. | |
+| P15 | (proposed on 2026-12-06, after the measure of step 15; not approved, the owner did not answer yet) A first build with the compiler server traces the workload of the binary on our Julia in a process of its own, as the merged build does, and gives the statements to `CompilerServer.executable_build`. The builder does it; CompilerServer.jl has the keyword `statements` already. | With no workload, the program compiles 5,872 statements in the drive of step 15, against 296 of the merged program; with the statements of a trace it compiles 312. The trace takes 640 s more for a first build only. Two other ways do not work today: the recorded lists do not all resolve on Julia 1.14, because a closure has another name there, and the tests keep the lists for stock Julia (P11); and a workload in the loaded process fails (`--precompile-calls=live`, the record of step 15). |
 
 ## 7. The steps
 
@@ -1701,6 +1712,163 @@ is `c101fa8ed`.
   - **The builds** are `bin/build_projectured` as it is, with an output of its own for each
     system. So the build with the compiler server gets no workload and no statements file
     (step 13), and the merged build traces its workload.
+  - **Measured 2026-12-06.** The sources are those of `main` `946a3c3fc`: the worktree is at
+    `58932f0e2`, which adds only records of this plan. Three programs ran the drive:
+    `build/m6-merged` from the merged Julia (1.13.4), `build/m6-cs` from our Julia
+    (1.14.0-beta2.35) with CompilerServer.jl `67948ba`, and `build/m6-cs-statements`, the
+    program of the experiment below. The data is in
+    `/var/tmp/ide-build-memory/run-compile-2026-12-06`.
+
+    | The drive: the start of the window, then 174 gestures | Merged Julia | Our Julia, CompilerServer.jl, the build as it is | Our Julia, CompilerServer.jl, with the statements of a workload trace |
+    |---|---|---|---|
+    | Statements that compile at the start of the window | 6 | 855 | 9 |
+    | Statements that compile in the 174 gestures | 290 | 5,017 | 303 |
+    | The sum | 296 | 5,872 | 312 |
+    | Compile time of these statements | 2.46 to 2.60 s | 16.76 to 16.85 s | 0.47 to 1.73 s |
+    | Gestures that compile more than 10 statements | 4 | 80 | 5 |
+    | Gestures that compile no statement | 130 | 53 | 126 |
+    | The most statements of one gesture (the menu File) | 52 | 587 | 51 |
+    | Wall time of the start of the window | 1.64 to 1.77 s | 4.38 to 4.69 s | 1.47 to 1.55 s |
+    | Wall time of the 53 gestures that compile no statement in each run of the three programs | 47.7 to 47.8 s | 47.2 to 47.4 s | 47.3 to 47.6 s |
+    | Wall time of the 126 gestures that compile no statement in each run of the first and the third program | 107.1 s | | 106.2 to 107.0 s |
+    | Wall time of the process | 153.5 to 153.9 s | 279.0 to 279.9 s | 149.9 to 151.8 s |
+    | Largest resident size of the process | 1.68 to 1.73 GiB | 1.71 to 1.72 GiB | 1.38 GiB |
+    | The end of the drive | exit 0 | exit 1: one gesture fails | exit 0 |
+
+    - **The conditions.** Each program ran the drive two times, and a range gives the two
+      runs. Each run is a job of `bounded-run` with 8 cores, and no other job of
+      `bounded-run` ran. The merged program and the program of the build as it is ran in
+      turns. The two runs of the third program came later on the same day. The two runs of
+      a program give the same counts.
+    - **What a number counts.** A statement is a line of `--trace-compile`: a function with
+      the types of its arguments, which the process compiles while it runs. The compile
+      time is the sum of the times that `--trace-compile-timing` gives. The counts hold the
+      start of the window and the gestures, and not the load of the drive.
+    - **The wall time of the process is no measure of the run speed.** The drive waits for
+      the window after each gesture, and the program of the build as it is waits 120 s for
+      the gesture that fails. So the run speed compares the gestures in which no program
+      compiles.
+  - **The build as it is does not meet M6.** Its program compiles 5,872 statements, against
+    296 of the merged program: 20 times as many. The start of the window takes 4.38 to
+    4.69 s, against 1.64 to 1.77 s. The code that the image holds is not slower: the 53
+    gestures that compile nothing take 47.2 to 47.4 s, against 47.7 to 47.8 s. The largest
+    resident size is the same.
+  - **The cause: the image of the compiler server holds only the recorded calls.**
+    - The merged build compiles two sets of calls. Each package compiles its recorded lists
+      (`precompile_calls = "recorded"`). And each first build traces the workload of the
+      binary in a process of its own and compiles the statements of the trace: 22,827 in
+      the build of this step. The build with the compiler server gets no workload and no
+      statements file (step 13), so its image holds the first set only.
+    - The lists are of 2026-11-26, and they are old for the sources of `main`. On our Julia
+      at least 7,494 of the 32,295 recorded calls do not resolve, and 19 packages give a
+      warning. With the merged Julia 11 packages give a warning.
+    - The 5,872 statements, by kind: 3,195 name a closure and are in no list and not in the
+      trace of the merged build. 1,920 are in the trace of the merged build and in no list.
+      382 are a line of a list when the name of each closure and the spelling of `Type{}`
+      are ignored. 350 are in neither and name no closure. 25 are a line of a list with the
+      same text. The new lowering of Julia 1.14 gives a closure another name than Julia
+      1.13 gives it, and Julia 1.14 prints `Type{T}` as `Core.TypeEgal{T}` (479
+      statements). So a list that one Julia recorded does not all resolve on the other one.
+  - **The experiment: the build gets the statements of a workload trace.** It answers if the
+    compiler server can meet M6. It changes no file of a repository.
+    - **The trace.** Our Julia ran `build/app/projectured/trace_workload.jl` from the
+      sources in a process of its own, as PackageCompiler does for the merged build
+      (`--pkgimages=no --compile=all --trace-compile`). It took 639.9 s of wall time in a
+      job of 8 cores, with a job peak of 3.5 GiB, and gave 23,434 statements.
+    - **The build.** `bin/build_projectured` on our Julia gave the file to
+      `CompilerServer.executable_build` in its keyword `statements`. A temporary edit of
+      `_make_compiler_server_step` did that. The edit is not committed, and the file is as
+      before. 13 of the 23,434 statements compiled no code. The build took 562.8 s in
+      `executable_build` (581.4 s for the command), the job peak was 13.3 GiB, and the image
+      has 960.7 MB. The build as it is took 465.1 s (470.9 s for the command), with a job
+      peak of 11.4 GiB and an image of 876.6 MB. The merged build of this step took
+      1,649.2 s for the command, with a job peak of 25.0 GiB and an image of 1,388.0 MB. Each
+      build is a job of 8 cores, and no other job of `bounded-run` ran.
+    - **The result.** The program compiles 312 statements, against 296 of the merged
+      program: 16 more, 5 %. Their compile time is 0.47 to 1.73 s, against 2.46 to 2.60 s.
+      The 126 gestures that compile nothing take 106.2 to 107.0 s, against 107.1 s. The
+      largest resident size is 1.38 GiB, against 1.68 to 1.73 GiB. So the run is not slower,
+      and the count of M6 ("not more code") misses by 16 statements.
+    - **The statements that stay are of the same kind in the two programs.** 214 statements
+      are the same when the name of each closure and the spelling of `Type{}` are ignored.
+      Of the rest, 98 in this program and 82 in the merged program, 72 in each name a
+      closure of `ProjecturedKernel`, mostly an argument of `_read_level`. The drive makes
+      gestures that the workload of the binary does not make.
+    - **The trace and the build together take 1,221 s** (639.9 s and 581.4 s), against
+      1,649.2 s for the merged build. The trace is work of the first build only: an edit
+      writes a file of changes.
+  - **`--precompile-calls=live` does not work with the compiler server.** The build failed
+    after 919.8 s (job peak 12.7 GiB). Three faults show, and the log is in the data folder.
+    - The workloads of ProjecturedSDL and ProjecturedBuild fail in the loaded process: it
+      finds no SDL library (`could not load symbol "SDL_WasInit"`).
+    - A workload gives the warning "The agent did not stop. MethodError: no method matching
+      stop_agent_connection!(::Nothing)".
+    - The image writer then throws, and the process ends with "attempted to enter inference
+      while writing out image": the `println` of the catch block at `executable.jl:629`
+      compiles. So the error of the writer itself is not printed.
+  - **A fault of our Julia: an image that is written with deterministic object ids holds
+    zeros in place of values.** The gesture that fails led to it.
+    - **What the program shows.** In the program of the build as it is, a press with the
+      right button on a row of the Explorer opens no menu. The scroll area of the tree has
+      the size 0 by 0 there, so no point hits a row. From the sources on our Julia, and in
+      the merged program, the area has 217 by 651 pixels and the menu opens.
+    - **The wrong values.** The constant `Fill` is `SizePolicy(0, 0, nothing, 1.0)`. The
+      image of the compiler server holds `SizePolicy(0, 0, nothing, 0.0)`. A row or a
+      column with the weight 0.0 gets no share, so it has 0 pixels. The same holds for
+      `_PIVOT_COLUMN_POLICY`, `_ASSISTANT_TITLE_POLICY` and `_ROSTER_COLUMN_POLICY`, which
+      have the weight 1.0 in the sources. `Relative(1.0)` gives the right value when the
+      program calls it. A comparison of the 5,556 constants with no pointer that the
+      modules of the two images share finds no other difference outside Base, Core and
+      Compiler, but one constant of StructUtils that follows the Julia version.
+    - **The demonstration needs no compiler server.** A package of 30 lines has a struct
+      with four fields of the types `Union{Nothing,Int}` and `Union{Nothing,Float64}`, and
+      constants of it. On our Julia,
+      ``Base.compilecache(pkg; flags = `--deterministic-object-ids=yes`)`` writes its
+      package image, and a new process loads it:
+      `Policy(7, 8, 9, 0.0)` reads as `Policy(0, 0, 0, 0.0)`, `Policy(7, nothing, 9, 2.5)`
+      as `Policy(0, nothing, 0, 0.0)`, and `Pair2(1.5, 2.5)` as `Pair2(0.0, 0.0)`. The same
+      values in a `Ref{Any}` and in a `Vector` are wrong also. A struct with plain fields
+      and a tuple are right. Without the option, each value is right, also with the merged
+      Julia. The program of the same package from `CompilerServer.executable_build` (a
+      first build of 187 s) reads the same wrong values.
+    - **The cause.** `zero_unheld_bytes` in `src/staticdata.c` writes zeros into the bytes
+      of an object that no field holds. It is of commit `6d5c1cdef6` of the series (row 18
+      of `documentation/design/julia-changes.md` of the compiler server). For an inline
+      union field, it calls itself for the type of the value with `gaps = 1`. A primitive
+      type has no field, so the function takes each byte of the value as a byte after the
+      fields. Its two other calls ask `jl_datatype_nfields(...) > 0` first, and this call
+      does not. The selector byte stays, so `nothing` stays `nothing`. The commit has no
+      test.
+    - **What it reaches.** Each image that a process writes with
+      `--deterministic-object-ids=yes`: each program of the compiler server, and each
+      package image that the compiler server writes with parts. In such an image, each
+      inline union field whose value has a primitive type (`Int`, `Float64`, `Bool`, an
+      enum) reads as zero. Stock Julia and the merged Julia do not have the function.
+    - **The fault can hide.** The program with the statements holds the same wrong `Fill`,
+      but its Explorer has the right size and the drive ends with exit 0. The code that the
+      build compiled holds the value of the constant in its machine code. Code that
+      compiles when the program runs reads the wrong object. So a program can show the
+      fault in one place and not in another one, and more compiled code hides more of it.
+    - **The checks did not find it.** The gates of the compiler server compare a program
+      from a rebuild with a program from a whole build (M8, D16), and the two have the same
+      wrong values. The checks of the steps before start the program with `--build-info`,
+      which draws no window.
+    - **Not corrected.** A correction is a change of our Julia, which the owner decides
+      (section 10). The assistant proposes one more condition in `zero_unheld_bytes`, as
+      its two other calls have it, and a test that writes the package of the demonstration.
+      No tree of Julia with the correction was built, so the correction is not tested.
+  - **Not measured.**
+    - The three programs of this step come from images with the fault. The counts of a
+      program with a right image can differ, and the program of the build as it is then
+      ends the drive. The measure runs again after a correction.
+    - The run speed of code that does numeric work. The drive is gestures of the window.
+    - The omnet IDE (step 16).
+    - Which other objects of an image of projectured hold a wrong value. The comparison
+      reads only the constants of the modules, not the fields of each object.
+  - **Open.** Two decisions, and then the measure again.
+    - The correction of the fault in our Julia: the question is with the owner (2026-12-06).
+    - How the build with the compiler server gets the code of the workload: P15 of section
+      6, proposed and not approved.
 - [ ] **16 (O). The omnet IDE builds with the compiler server** through `bin/build_omnet_ide`.
   Check: the program runs; M1 and M2 with the real build command.
 
@@ -1742,6 +1910,11 @@ is `c101fa8ed`.
   projectured held 39 of the 128 dependencies of `environment/all`.~~ Answered in step 8:
   it builds, with 161 packages in its manifest, and its executable starts, on our Julia
   with commit 35.
+- The counts of M6 for a program with a right image. The three programs of step 15 come from
+  images with the fault of commit `6d5c1cdef6`.
+- Which objects of an image of projectured hold a wrong value by that fault, other than the
+  four layout policies with the weight 1.0. Step 15 compared only the constants of the
+  modules.
 
 ## 10. How the work runs
 
