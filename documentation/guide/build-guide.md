@@ -248,8 +248,9 @@ runs `--status`, `--stop-server` and `--watch`:
 With a Julia that has the hooks of
 [CompilerServer.jl](https://github.com/projectured/CompilerServer.jl), the
 second build of an output writes a small file of changes beside the image.
-Such a Julia is a Julia 1.14 with the changes that `docs/julia-changes.md` of
-CompilerServer.jl lists. The commands are the same:
+Such a Julia is a Julia 1.14 with the changes that
+`documentation/design/julia-changes.md` of CompilerServer.jl lists. The commands
+are the same:
 
 ```bash
 bin/build_projectured                 # the first build: loads the sources, writes the image

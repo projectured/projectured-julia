@@ -1479,10 +1479,19 @@ is `c101fa8ed`.
     | It stops with a message | `--reactive`, `--dev`, `--watch`, `--refresh-trace`, `--no-server`, `--image`, `--delta-optimization`, `--compact`, `--trim`, `--status`, `--stop-server`: an option of the reactive store. `--strip-uncompiled`: our Julia does not have the option (the check of today) |
 
     No default build uses an option that stops.
-  - **Done 2026-12-06, not landed.** The compiler server: the commit `045c13d` on the branch
-    `julia-release-1-14` (the two changes of fact 5, with a unit test and the design
-    document). projectured-julia: the commit of this record on the branch
-    `builds-with-the-compiler-server`. No change of Julia.
+  - **Done 2026-12-06, landed and pushed on the same day by the word of the owner** ("land
+    and push all"). The compiler server: the commit `67948ba` on `main` (the two changes of
+    fact 5, with a unit test and the design document). projectured-julia: the commits
+    `89cea6e57` (the start record), `0f30e14d6` (the code, the tests, the documents and this
+    record) and `20db5c329` (the runs before a land) on `main`. No change of Julia.
+    Before the land, another session pushed document commits to the two repositories: the
+    folder `docs/` of the compiler server is now `documentation/`, and the plans name the new
+    places. So the commits of the step were rebased on them. The ids of the tested commits
+    (`045c13d` of the compiler server; `ceefd2df7`, `0a0de6469` and `65aa6b3d4` of
+    projectured-julia) are on no branch. The code of the landed commits is the tested code:
+    in the compiler server, the only difference is four comment lines of the other session
+    that name the new place of a document; in projectured-julia, the only difference is the
+    two plan files of the other session.
   - **What is built.**
     - `source/tool/builder/CompilerServerBuild.jl`, a new fragment: `has_compiler_server_julia`,
       `get_compiler_server_state`, `describe_compiler_server_build`, `_choose_build_way`
@@ -1518,7 +1527,7 @@ is `c101fa8ed`.
     | The sources of the first build again | "nothing changed": 1.5 s in `executable_build`, 2.8 s for the command. The program prints the first text |
 
     The logs and the scripts are in `/var/tmp/ide-build-memory/builder-2026-12-06/`.
-  - **The runs before a land** (2026-12-06, on the commit `0a0de6469` of the branch, with the
+  - **The runs before a land** (2026-12-06, on the tested commit `0a0de6469`, with the
     merged Julia and no network):
 
     | Run | Result |
