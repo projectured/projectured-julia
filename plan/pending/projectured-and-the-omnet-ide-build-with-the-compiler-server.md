@@ -53,6 +53,8 @@ a first build of the omnet IDE holds the two memory numbers.
 | D22 | (2026-12-06, after the measure with the new lists) The lists that were recorded on our Julia stay on the branch `builds-with-the-compiler-server` until the builds switch. They do not land on `main` before that. | "yes, keep them on the branch until the switch", the answer to the question "Do the new lists stay on the branch until the builds switch to Julia 1.14?". |
 | D23 | (2026-12-06, after step 16) The lists of omnet-julia are recorded again on our Julia 1.14 and are committed on the branch of omnet-julia, and the build and the drive of the omnet IDE are measured again. The assistant proposed in the same message that these lists stay on that branch until the switch, as D22 says for projectured. | "yes, record them on Julia 1.14", the answer to the question "Do I record the call lists of omnet-julia again on Julia 1.14, commit them on the omnet branch, and measure the build and the drive again?". |
 | D24 | (2026-12-07, after the cause of the whole image was found) The repair takes the first way of point 4 of step 12: one more commit of our Julia makes the two variables of the table of the global roots visible, and the check of the written pages of the compiler server gets a class for the table. Both stay on their branches, with no land and no push. | "yes, repair it the first way", the answer to the question "Do I repair it the first way: one more commit of our Julia that makes the two variables of the table visible, and a class for the table in the check of the compiler server, both on their branches with no land and no push?" |
+| D25 | (2026-12-07, in the verdicts of step 18) The compiler server builds and runs projectured, the omnet IDE and all the tests, and the merged Julia retires from these. This replaces P11 for the tests and closes open point 4 of step 18. The switch of the builds comes first, and the move of the tests and the retirement of the merged Julia get a short plan of their own. | "I'm ok with using the compiler server for running projectured, omnet IDE, and all tests. I would like to retire the merged branch from these." and then "yes, finish the switch first", the answer to the question "Do I finish the switch of the builds first, and write a separate short plan for the move of the tests and the retirement of the merged Julia?" |
+| D26 | (2026-12-07, about the pinned post for the colleagues) A build stays possible with any Julia. Our Julia with the compiler server is the recommended setup, and it is not required. So the plain way of the builder stays: step 19 removes only the merged way. The assistant adds one check to the land: a build of the omnet IDE with a stock Julia, because the colleagues build from `main` with a stock Julia. | "No we should keep the option to build with any Julia, it should just describe the steps to set it up for the compiler server." and then "I think it should be possible to build with stock Julia. The Google Chat pinned post will recommend to use the compiler server but it's not required". The owner said it after the assistant wrote that our Julia replaces the standard Julia for the build. |
 
 **The question after D11, answered by D17.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -257,9 +259,9 @@ them.
 | P8 | Each option of the build command gets one of three states: it works as today, it works through the compiler server, or it stops with a message. No default build uses an option that stops. | The parser refuses an unknown option today. |
 | P9 | The launcher of the builder stays, because it saves the compile of the parser at each start (about 90 ms). The prelink leaves with the merged way (D9). | |
 | P10 | A distribution build (many processor families) is a whole build on our Julia with no parts, with the heap limit of P5. | The parts of the store are for one processor target today. |
-| P11 | The tests stay on stock Julia, and CI does not change. Before the switch, each test part of projectured and of omnet runs one time on our Julia (M7). | The source must work for a user of stock Julia. The move of the tests is a later plan. |
+| P11 | (**replaced for the tests by D25:** the tests move to our Julia, in a plan of their own; CI does not change) The tests stay on stock Julia, and CI does not change. Before the switch, each test part of projectured and of omnet runs one time on our Julia (M7). | The source must work for a user of stock Julia. The move of the tests is a later plan. |
 | P12 | The build environment gets CompilerServer.jl and the released PackageCompiler. No package of the platform gets a new dependency: the builder loads the compiler server as it loads PackageCompiler today. | |
-| P13 | After the switch, step 19 removes the merged way from the builder. The checkouts `julia-merged-next` and `package-compiler-levy` and the juliaup channel `merged` stay until the owner removes them. | |
+| P13 | After the switch, step 19 removes the merged way from the builder. The plain way for each other Julia stays (D26). The checkouts `julia-merged-next` and `package-compiler-levy` and the juliaup channel `merged` stay until the owner removes them. | |
 | P14 | This plan takes three open parts of the plan `test-project-builds.md` of the merged branch: the two designs of its step SY, a first build that makes only the image, and the second measure on projectured. Its other open parts are no condition of the switch. | |
 | P15 | (proposed on 2026-12-06, after the measure of step 15; approved by D19 and built in step 15; **withdrawn by D20:** a build runs no workload, and the assistant proposed P15 before it read `compile-ahead.md`) A first build with the compiler server traces the workload of the binary on our Julia in a process of its own, as the merged build does, and gives the statements to `CompilerServer.executable_build`. The builder does it; CompilerServer.jl has the keyword `statements` already. | With no workload, the program compiles 6,052 statements in the drive of step 15, against 296 of the merged program; with the statements of a trace it compiles 309. The trace takes 640 s more for a first build only. Two other ways do not work today: the recorded lists do not all resolve on Julia 1.14, because a closure has another name there, and the tests keep the lists for stock Julia (P11); and a workload in the loaded process fails (`--precompile-calls=live`, the record of step 15). |
 | P16 | (proposed on 2026-12-06, in the work of P15; **withdrawn by D20** with P15) The rules of the trace. It belongs to the output, in `<output>.trace/statements.jl`. A build makes it when the output has none, and with `found`. A first build that the command makes again by itself keeps the trace, and the build says so. `precompile_calls = "none"` and a binary with no package that compiles ahead make no trace. A trace that fails stops the build. | The statements are an input of `executable_build`, so a trace at each build gives a first build each time. Only the command compares the other inputs of a build, in part in its process of the changes, so the builder can not make the trace before a first build that the command makes by itself. A keyword of the command for the trace is a change of CompilerServer.jl, which D19 does not name. U4 of `compile-ahead.md` says that the step `none` compiles nothing. |
@@ -2435,7 +2437,7 @@ is `c101fa8ed`.
     | M1 | First build of the omnet IDE, wall time of the command; not longer (step 16) | 2,005.6 s | 725.9 s | holds: 2.8 times shorter |
     | M2 | First build of the omnet IDE, memory of the job; under 10 GiB (step 16) | 28.25 GiB | 9.43 GiB | holds, with 0.4 to 0.6 GiB of room |
     | M2 | The largest process that writes a package file in that build; under 3 GiB (step 16) | 2.21 GiB | 0.73 GiB | holds for the build; open point 3 |
-    | M3 | Edit of the body of a function, wall time of the build command; not longer (this step, and step 18a) | 37.1 s | 7.9 to 9.1 s, a file of changes; 36.1 and 36.2 s, a file of changes, when a name that left an export line is in the changes | holds: 4.1 to 4.7 times shorter, and 0.9 to 1.0 s shorter after a name left; not measured after a name came; open point 1 |
+    | M3 | Edit of the body of a function, wall time of the build command; not longer (this step, and step 18a) | 37.1 s | 7.9 to 9.1 s, a file of changes; 36.1 and 36.2 s, a file of changes, when a name that left an export line is in the changes | holds: 4.1 to 4.7 times shorter, 0.9 to 1.0 s shorter after a name left, and 10.3 to 10.7 s shorter after a name came and stays (26.4 to 26.8 s, the third chain of step 18a); open point 1 |
     | M3 | A new `import` line; not longer (this step) | 29.7 s | 8.5 s, a file of changes | holds: 3.5 times shorter |
     | M4 | An exported name comes; a file of changes, and not longer (this step, and step 18a) | 33.1 s | 26.3 s, a file of changes; 27.4 s, a file of changes, when a body edit is in the changes | holds: 1.2 to 1.3 times shorter; open point 1 |
     | M4 | An exported name leaves; a file of changes, and not longer (this step, and step 18a) | 49.4 s | 19.3 to 19.4 s, a file of changes; 36.5 s, a file of changes, when a body edit is in the changes | holds: 1.4 to 2.6 times shorter; open point 1 |
@@ -2576,8 +2578,15 @@ is `c101fa8ed`.
          the commits of the compiler server are on its `main` (`ee36565`), on GitHub. A
          build of projectured takes CompilerServer.jl from there. Commit 37 of our Julia
          (`62c0006b64`) stays local, as the branch of our Julia is.
-       - *Not measured:* a body edit after a name came into an export line and stays there.
-         The build of the name itself, with a body edit in the changes, takes 27.4 s.
+       - **Measured 2026-12-07** by the word of the owner ("yes, run the chain"): a body
+         edit after a name came into an export line and stays there. One chain on
+         projectured, one job with 8 cores and 16 GiB and no other job, with
+         CompilerServer.jl from GitHub (`ee36565`). Each number is the wall time of
+         `bin/build_projectured`: the first build 518.3 s; the name comes 26.4 s; a body
+         edit 26.6 s; a body edit with no new string 26.4 s; a second word 26.8 s. Each
+         build of an edit writes a file of changes: 196,944 words of the image differ, and
+         the check accepts each one. The merged build of a body edit takes 37.1 s. Data:
+         the folder `repair/cs7` of the data folder.
     2. *M6 on the omnet IDE.* The program of the compiler server compiles 48 statements
        more in the drive (164 against 116), and it is not slower. On projectured the
        difference is 14. The limit says "not more code".
@@ -2590,7 +2599,8 @@ is `c101fa8ed`.
     4. *The lists after the switch.* A package has one list, and the lists of the two
        branches fit our Julia. On the merged Julia 29.6 % of their lines for projectured do
        not resolve (step 15), so a test run there compiles more after the lists land.
-       The tests stay on stock Julia (P11).
+       The tests stay on stock Julia (P11). **Closed by D25:** the tests move to our Julia,
+       in a plan of their own.
     5. *What lands at the switch.* The branch of projectured-julia (the lists, the order of
        a recording, this plan), the branch of omnet-julia (the second build environment,
        the lists), and the documents of CompilerServer.jl (`698afdc`). Commit 36 of our
@@ -2602,6 +2612,45 @@ is `c101fa8ed`.
        (`stop_agent_connection!(::Nothing)`); 13 of 142 examples fail in the workload of
        ProjecturedExample (step 15); two build tests of omnet-julia fail when a real build
        left `build/omnet_ide` (step 16).
+  - **The verdicts of the owner, 2026-12-07.** The assistant asked one question in each
+    message. The rows M1, M2 (10 GiB), M3, M4 and M8 meet their limit as it is written, M5
+    has D17, and the two known differences have D10. The other points got these answers:
+
+    | Point | The question of the assistant | The answer of the owner |
+    |---|---|---|
+    | M6 on the omnet IDE (open point 2) | "Do you accept the 48 more statements of the omnet IDE as good enough for the switch?" The message gave 164 against 116 statements, and 2.04 s against 1.39 s of compile in a drive of 230 s. | "yes, I accept it" |
+    | M2, the 3 GiB of a package binary (open point 3) | "Do you accept that the 3 GiB limit holds for the build, and that the start from source stays outside the switch?" | "yes, I accept it for the switch" |
+    | M7 (open point 6) | "Do you accept that the test condition holds for the switch, with these two notes kept for later?" The two notes: a test part needs about 1.2 times the memory on our Julia, and `test_editor_memory_cycle` fails at some times there. | "yes, I accept it" |
+    | The three faults of the sources (open point 7) | "Do you accept that these three faults stay outside the switch?" | "yes, I accept it" |
+    | The order of the switch (open point 5), and the lists after the switch (open point 4) | "Do you agree with this order, and does the correction change your answer on the test point?" | "yes, I agree, and my answer stays", and D25 in the same message |
+    | What comes first | "Do I finish the switch of the builds first, and write a separate short plan for the move of the tests and the retirement of the merged Julia?" | "yes, finish the switch first" |
+
+    - *Two corrections that the assistant made to the owner before the answers.* (1) A run
+      of all the test parts in the worktree does not measure what the new lists cost the
+      tests: in a worktree each package compiles with no list (`compile-ahead.md`,
+      Decision 12). (2) The tests do not all stay on the merged Julia after the switch: a
+      test run of the worktree tool and CI stay as they are, and a `julia` command that a
+      person types in the main checkout runs on our Julia, because the juliaup override
+      applies to each `julia` command there.
+    - *Each land and each push still needs the explicit word of the owner.*
+  - **The switch, in the order that the owner agreed to.**
+    1. [x] The plan branch of projectured is on top of `main` (`ef91c5a0e`), in its
+       worktree, by the word of the owner ("yes, rebase and run the tests"). No conflict.
+       The rule for a land changed on `main` on 2026-12-07: a land runs the suite of each
+       package that the branch changes, and no suite of a package that depends on it. The
+       branch changes the precompile tool, so the suite is `ProjecturedPrecompileTest
+       test_precompile`: 4 parts done, 65 checks pass, 0 fail, 0 error, 50 s.
+    2. [ ] The check that D26 adds: a build of the omnet IDE with a stock Julia from the two
+       branches, in the form of a main checkout, and the start of its program.
+    3. [ ] The plan branch of projectured lands on `main`, with a push.
+    4. [ ] The branch of omnet-julia goes on top of its `main` (1 commit behind), its land
+       checks run, and it lands, with a push.
+    5. [ ] The 3 local commits of our Julia (35, 36 and 37) go to the fork `levy/julia`, so
+       that a colleague can build our Julia (D26).
+    6. [ ] A new juliaup channel links to the tree of our Julia, and the override of the
+       two repositories moves from `merged` to that channel.
+    7. [ ] In each main checkout: `Pkg.update("CompilerServer")` in the build environment of
+       the compiler server, and one build of each program.
 - [x] **18a (J, CS). The table of the global roots of the runtime gets a class in the check
   of the written pages** (D24). It repairs open point 1 of the draft of step 18, and it
   closes point 4 of step 12. Check: the tests of Julia, the unit tests and the three gates
@@ -2699,8 +2748,21 @@ is `c101fa8ed`.
          Each of the last three builds runs the replay of the shown names and the check:
          197,595 words differ, and 0 are not accepted. The executable of each build of the
          two chains starts and shows the edited text.
-       - *Not measured:* a body edit after a name came into an export line and stays there;
-         the same edits on the omnet IDE; a second run of each chain.
+       - *The third chain,* by the word of the owner ("yes, run the chain"), after the land
+         of the compiler server part: a name comes into an export line and stays there.
+         The build environment took CompilerServer.jl from GitHub (`ee36565`).
+
+         | edit | with the repair |
+         |---|---|
+         | first build | 518.3 s |
+         | export comes | 26.4 s, a file of changes |
+         | body | 26.6 s, a file of changes |
+         | body, no new string | 26.4 s, a file of changes |
+         | body, a second word | 26.8 s, a file of changes |
+
+         Each build of an edit runs the check: 196,944 words differ, and 0 are not
+         accepted.
+       - *Not measured:* the same edits on the omnet IDE; a second run of each chain.
        - *Data:* `/var/tmp/ide-build-memory/edits-2026-12-07/repair` (the README of the
          data folder has the tables, the logs and the scripts).
   - **State after the parts, 2026-12-07.** Commit 37 of our Julia and the three commits of
@@ -2722,6 +2784,9 @@ is `c101fa8ed`.
     - Commit 37 of our Julia stays local. The tree of our Julia is built at that commit.
 - [ ] **19 (P, O). The merged way leaves the builder** (P13), and the build guide, the setup
   guide and the document of the builder describe the build as it is then.
+  - The plain way stays: each Julia with no hooks of the compiler server builds the
+    program whole, as today (D26). The guides name our Julia with the compiler server as
+    the recommended setup, and a stock Julia as a setup that works.
 
 ## 8. What this plan does not do
 
