@@ -2955,6 +2955,96 @@ is `c101fa8ed`.
   - The plain way stays: each Julia with no hooks of the compiler server builds the
     program whole, as today (D26). The guides name our Julia with the compiler server as
     the recommended setup, and a stock Julia as a setup that works.
+  - **Started 2026-12-07** by the word of the owner ("continue with step 19"), on the branch
+    `builds-with-the-compiler-server` of projectured-julia and of omnet-julia. In the work
+    the owner also said: "I think we should remove the references to "merged" from the Chat
+    message and also from the builder, etc". No change of Julia and no change of the compiler
+    server is planned.
+  - **Facts that the read of the code found, before the code:**
+    1. *Three features of the builder work only with the merged Julia.* The reactive build
+       reads the field `reactive_server` of `Base.JLOptions`, the prelink reads
+       `sysimage_prelink`, and `--strip-uncompiled` reads `strip_uncompiled`. The merged Julia
+       (1.13.4) has the three fields. Our Julia (`1.14.0-beta2.37`) has none of them, and a
+       stock Julia has none.
+    2. *The program that holds its image exists for the prelink.* The builder links it from
+       the object archive of the image, and only the fork of PackageCompiler keeps that
+       archive. With no prelink, that program restores its image at each start, as the
+       program that loads `lib/julia/sys.so` does.
+    3. *One build environment can not serve each Julia.* CompilerServer.jl has
+       `julia = "1.14"` in its `[compat]`, so a Julia 1.13 can not resolve an environment
+       that holds it. The sentence of step 13, "At step 19 one environment stays", is from
+       before D26, and it does not hold with D26.
+    4. *The fork of PackageCompiler has one feature that is not of the merged way:* its
+       branch `reactive` keeps the fresh base image of a build with `--no-incremental` in a
+       cache (`fresh_base_sysimage_cache`), so a second distribution build does not make that
+       image again. A build on our Julia runs in `environment/build-compiler-server` with the
+       released PackageCompiler, so it has no such cache today.
+    5. *The texts that name the branch `merged`:* `describe_reactive_build` and the message
+       of `_choose_prelink` in the builder, one test, the build guide, and in omnet-julia the
+       help text of the build command, the head comment of `source/tool/build_binary.jl` and
+       `documentation/guide/reactive-build-guide.md`.
+    6. *The builder is no released package* (`PROJECTURED_RELEASE_EXCLUSIONS` names
+       `ProjecturedBuilder`), so a removed export needs no version step.
+    7. *The lists `precompile/rebuild.txt` of `ProjecturedBuilder` and of `OmnetBuilder` hold
+       the calls of a reactive rebuild.* `tool/record-rebuild-calls.jl` and
+       `source/tool/record_rebuild_calls.jl` of omnet-julia record them from a traced reactive
+       rebuild on the merged Julia.
+    8. *No distribution build ran with the program that loads its image from a file.* Step 13
+       ran the plain way on our Julia with a package of one function only.
+  - **The parts of the step, fixed at the start:**
+    - [ ] **19a (P). The code of the builder.** `ReactiveBuild.jl` goes. From
+      `LinkedExecutable.jl` go the program that holds its image, the object archive, the
+      prelink and `strip_bundle!`; `launcher.c` keeps the one form that loads the image from
+      its file. `--strip-uncompiled` goes. `build_executable` and the command line lose the
+      options of the reactive store, and the tests follow.
+    - [ ] **19b (P). The environments and the scripts.** `environment/build` takes the
+      released PackageCompiler. The comments of the two environment files, of
+      `tool/build-binary.jl`, of `bin/build_projectured` and of `bin/projectured` say what
+      is.
+    - [ ] **19c (P). The documents:** the build guide, the setup guide, the document of the
+      builder, and each other guide that names the reactive Julia or the branch `merged`.
+    - [ ] **19d (O). The same in omnet-julia:** the build command, `build_executable`, the
+      two environment files, the scripts, the tests of the build, and the guide
+      `reactive-build-guide.md`, which gets a name that says what it holds.
+    - [ ] **19e. The checks:** `test_builder` on the merged Julia and on our Julia; the tests
+      of the build of omnet-julia; the static guards; `bin/build_projectured` on our Julia,
+      a first build and a build after an edit; a plain build of projectured with the
+      released PackageCompiler on the merged Julia, which stands in for a Julia with no
+      hooks; a distribution build of projectured on our Julia (fact 8).
+    - [ ] **19f. The lists `rebuild.txt`** (fact 7), see the decision below.
+  - **Decisions of the assistant (proposed):**
+    - *What leaves with the merged way* (P9, P13, fact 1, fact 2): the reactive build, the
+      prelink, `--strip-uncompiled`, and the program that holds its image with its object
+      archive. Each build on Linux gives the launcher of the builder and the image in
+      `lib/julia/sys.so`. The launcher stays (P9).
+    - *Two build environments stay* (fact 3, D26). `environment/build` is for each Julia
+      with no hooks and holds the released PackageCompiler (P12): no build needs the fork of
+      PackageCompiler then. `environment/build-compiler-server` stays as it is. The cost is
+      fact 4: a distribution build with a Julia with no hooks makes the fresh base image at
+      each build, as a build on our Julia does today.
+    - *The option that chooses the way gets a name that says what it does.* The keyword
+      `reactive` (`:auto`, `true`, `false`) becomes `compiler_server` (`true`, `false`), and
+      `--no-reactive` becomes `--no-compiler-server`. With `true`, the default, a build takes
+      the compiler server when the Julia has its hooks and the build asks for nothing that
+      this way does not give; each other build compiles the whole program and says so. This
+      replaces the line of the table of P8 that kept `--no-reactive`.
+    - *The options of the reactive store are unknown options then:* `--reactive`, `--dev`,
+      `--watch`, `--refresh-trace`, `--no-server`, `--image`, `--delta-optimization`,
+      `--compact`, `--trim`, `--status`, `--stop-server`, `--strip-uncompiled` and
+      `--no-prelink`. The parser refuses an unknown option, as P8 says. `--found` stays: the
+      first build again with the compiler server. With the plain way each build is a whole
+      build, so `--found` changes nothing there and the build does not stop.
+    - *A build with a Julia with no hooks says one line:* that it compiles the whole
+      program, and where a person reads about the compiler server. No text of the builder
+      names a branch of a Julia fork: the guides hold the setup.
+    - *No build cleans the output of the old ways.* A plain build and a first build with the
+      compiler server write the bundle new. The folder `<output>.object` of an old build
+      stays on disk until a person deletes it.
+    - *The lists `rebuild.txt` (19f).* The mechanism stays: a recorded list and
+      `@compile_ahead`. The two record scripts say what the traced build is then: a build
+      after an edit with the compiler server, on our Julia. The step measures how many
+      calls of each list still resolve after 19a and 19d. A new recording is a commit of its
+      own, and the owner decides when a list is recorded again.
 
 ## 8. What this plan does not do
 
