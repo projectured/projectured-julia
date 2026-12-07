@@ -2673,6 +2673,16 @@ is `c101fa8ed`.
          machine has the stock Julia 1.12.7 and no stock Julia 1.13, and the colleagues
          use 1.13. The download of Julia 1.13.4 into a temporary folder was denied by the
          permission check of the session, so the install needs the word of the owner.
+       - *One try with the plain way on the merged Julia* (`bin/build_omnet_ide --no-reactive
+         --no-prelink`, in the form of a main checkout, with no network) stopped after 28 s
+         at the resolve of the app project: Pkg asked for a version of DataStructures that
+         no depot holds, and it can not download. The registry of the machine got newer
+         versions when `Pkg.update("CompilerServer")` ran with the network for step 18a.
+         So this try shows nothing about the build. A build with a new app project needs
+         the network on this machine now.
+       - *What a person sees when a list fails,* from the code: the default of the
+         preference `precompile_failure` is `"warning"`, so each load of the package, and
+         each start of a program that holds it, shows one warning for that package.
     3. [ ] The plan branch of projectured lands on `main`, with a push.
     4. [ ] The branch of omnet-julia goes on top of its `main` (1 commit behind), its land
        checks run, and it lands, with a push.
