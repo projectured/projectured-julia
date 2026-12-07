@@ -51,6 +51,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D20 | (2026-12-06, after P15 was built) A build runs no workload, unless the owner asks for it. A build compiles the recorded calls, as `documentation/design/compile-ahead.md` says. A list that is not exact is no problem until it is very wrong, and the owner decides when a list is recorded again. So P15 leaves the builder again, and P16 and P17 go with it. The owner names a new recording as the possible next work: record, commit the lists, and build with them. | "the compiler workload should work from the recorded signatures, it's in the documents. If they are too stale then we rerecord them. What are you trying to invent here?" and then "no, the build does not run the workload unless I explicitly ask for it. Running the workload takes a lot of time while compiling the recorded list is faster. Even if the recorded list is inaccurate, it doesn't really matter until it gets very inaccurate. It is written in the document. We decide when to re-record it. Maybe this is a good time to do so, and commit the recorded signatures and use the new recording for build." |
 | D21 | (2026-12-06, after D20) The new recording of the lists runs on our Julia 1.14. Then the lists are committed on the branch, and a build with them is measured. | "record on Julia 1.14", the answer to the question on which Julia the new recording runs. |
 | D22 | (2026-12-06, after the measure with the new lists) The lists that were recorded on our Julia stay on the branch `builds-with-the-compiler-server` until the builds switch. They do not land on `main` before that. | "yes, keep them on the branch until the switch", the answer to the question "Do the new lists stay on the branch until the builds switch to Julia 1.14?". |
+| D23 | (2026-12-06, after step 16) The lists of omnet-julia are recorded again on our Julia 1.14 and are committed on the branch of omnet-julia, and the build and the drive of the omnet IDE are measured again. The assistant proposed in the same message that these lists stay on that branch until the switch, as D22 says for projectured. | "yes, record them on Julia 1.14", the answer to the question "Do I record the call lists of omnet-julia again on Julia 1.14, commit them on the omnet branch, and measure the build and the drive again?". |
 
 **The question after D11, answered by D17.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -2278,12 +2279,25 @@ is `c101fa8ed`.
       `main` too.
   - **The commit:** omnet-julia `54e7f1a30` on the branch `builds-with-the-compiler-server`.
     No land and no push.
-  - **Open, for the owner: the lists of omnet-julia.** They are of 2026-11-26, recorded on
-    the merged Julia. A recording on our Julia gives the numbers of M2 and M6 for the omnet
-    IDE with lists that fit, as step 15 did for projectured. The owner decides when a list
-    is recorded (D20). Lists recorded on our Julia do not all resolve on the merged Julia
-    (step 15: 29.6 % of the lines of projectured), so they stay on the branch until the
-    switch, as D22 says for projectured.
+  - **The lists of omnet-julia are recorded again (D23), 2026-12-07.** The question was
+    open at the end of the first measure: the lists were of 2026-11-26, recorded on the
+    merged Julia.
+    - *The recording.* `record_package_calls!` for each of the 19 packages of omnet-julia
+      with a workload, each one after the packages that it depends on
+      (`sort_packages_for_recording`), and then
+      `record_application_calls!("OmnetIdeBuild", "omnet_ide")`. The Julia is our Julia
+      `1.14.0-beta2.36`. The driver runs in `environment/all` of the worktree of this plan
+      (`ee5a6045c`), so the packages of projectured have the lists of step 15. One job of 8
+      cores with no network: 36m04s, job peak 12.2 GiB. A job of another session (a build
+      of INET C++ on 8 other cores) ran beside its first minutes.
+    - *No workload failed.* Each workload writes the warning "The agent did not stop" of
+      the fault below.
+    - *The lists.* 23 files hold 31,144 calls; they held 29,956. 15,062 calls stay, 14,894
+      leave and 16,082 come. `OmnetBuilder/precompile/rebuild.txt` is not recorded: it is
+      the list of the rebuild command of the merged way
+      (`source/tool/record_rebuild_calls.jl`).
+    - *The commit:* omnet-julia `3a3ac4a85` on the branch `builds-with-the-compiler-server`.
+      No land and no push. The lists stay on the branch until the switch.
   - **Data:** `/var/tmp/ide-build-memory/omnet-ide-builder-2026-12-06` holds the logs, the
     memory samples, the runs of the drive, the scripts and a README.
   - **Done 2026-12-06.** The omnet IDE builds with the compiler server through
@@ -2292,7 +2306,64 @@ is `c101fa8ed`.
 
 ### The switch
 
-- [ ] **17 (P, O). Each test part runs one time on our Julia** (M7).
+- [x] **17 (P, O). Each test part runs one time on our Julia** (M7).
+  - **Started 2026-12-06** by the word of the owner ("yes, run step 17 and draft step 18").
+  - **The conditions.** Our Julia `1.14.0-beta2.36`. Each run is the command of "Main is
+    green" of its repository, in the worktree of this plan, with no network. The store of
+    the test records is a copy (`PROJECTURED_TEST_RECORDS`), so no record of a run on our
+    Julia becomes the record of `main`. The memory limit of a worker comes from the records
+    of `main`, which are of the merged Julia: 1.25 times the peak there (`--memory-from
+    auto`). The process of a worktree compiles each package of projectured with no
+    recorded calls (`environment/worktree`).
+  - **projectured-julia `ee5a6045c`, all the suites** (10 cores, 1h20m, job peak 22.7 GiB;
+    the recording and then the tests of omnet-julia ran beside it on 8 other cores).
+    - 799 parts. 792 end, 7 pass the memory limit of their worker: 3,567,997 pass, 1 fail,
+      0 error, 3,823 marked.
+    - *The 7 parts that pass the memory limit:* `test_json_view_natural_row`,
+      `test_json_document_insertion_view`, `test_markdown_link_gestures`,
+      `test_rst_link_gestures`, `test_research_to_widget`, `test_research_assistant_api`
+      and `test_application_video`. Their limits were 1,630 to 2,077 MiB. With the default
+      limit of 8 GiB for a worker, each one passes in a second run: 413 pass, 0 fail, and
+      the peaks of their workers are 1.84 to 3.30 GiB.
+    - *The 1 failure:* `test_editor_memory_cycle`, the check `isempty(unused)`
+      (`test/projectured/performance/EditorMemoryCycleTest.jl`). The test names three
+      known growths of the memory (`_MC_KNOWN_GROWTH`), and it fails when one of them does
+      not show. In this run the third one did not show: the growth at the root that no
+      holder explains. Four more runs of the part alone pass, each with 1 pass and 3 marked,
+      as on `main`. So this check fails at some times on our Julia: 1 of 5 runs, and the
+      run of the failure had the load of all the parts. The 8 stored records of the part on
+      `main` each have 1 pass. The cause of the difference is not known.
+    - *The memory of a worker* at a part on our Julia is 1.22 times that of the merged
+      Julia at the median of 792 parts (against the record of the land run of step 13,
+      `0a0de6469`). The largest ratios are 3.7 (`test_chart_time_axis`: 3.48 GiB against
+      0.94 GiB) and 3.1 (`test_message_log_feed`: 7.98 GiB against 2.55 GiB). A worker
+      runs many parts, so the number of one part depends on the parts before it.
+  - **omnet-julia `3a3ac4a85`, with the lists of D23, against projectured-julia
+    `ee5a6045c`** (8 cores, 1h12m for the two commands, job peak 17.0 GiB).
+    - The suites of the test packages: 272 parts. 271 end, 1 passes the memory limit of
+      its worker: 897,046 pass, 0 fail, 0 error, 400 marked. The 265 parts that the record
+      of `main` holds have the counts of `main`.
+    - *The 1 part that passes the memory limit:* `test_cosim_presentation` (limit
+      1,783 MiB). With the default limit it passes in a second run: 23,476 pass, 4 marked,
+      peak 1.95 GiB.
+    - `test_routing_topology_graph` passed 8,192 MiB in its first worker and passed in a
+      new worker. Its record on `main` is 7.99 GiB.
+    - `test_repository_guards`, `test_build` and `test_native_samples`: 125 pass, 0 fail,
+      88 marked, as on the merged Julia.
+    - The memory of a worker at a part is 1.17 times that of the merged Julia at the
+      median of 265 parts.
+  - **So each part passes one time on our Julia.** 9 of the 1,071 parts of the two runs
+    need a second run: 7 of projectured and 1 of omnet for the memory limit, which comes
+    from the merged Julia, and `test_editor_memory_cycle` for a check that fails at some
+    times.
+  - **Open, for the owner.**
+    1. A test part needs about 1.2 times the memory on our Julia. The tests stay on stock
+       Julia (P11), so the limits of the workers stay right for them. The assistant
+       recommends no change now.
+    2. `test_editor_memory_cycle` fails at some times on our Julia. The assistant
+       recommends no marker and no change of the test before the cause is known.
+  - **Data:** `/var/tmp/ide-build-memory/tests-on-julia-1.14-2026-12-07`.
+  - **Done 2026-12-07.** Step 18 gives the verdict on M7.
 - [ ] **18. The report of the conditions M1 to M8,** with each number and what it measures.
   The owner says if the builds switch. The switch is the juliaup override of the two
   repositories.
