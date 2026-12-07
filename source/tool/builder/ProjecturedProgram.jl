@@ -108,16 +108,16 @@ end
 
 The sources that a `projectured` distribution gives beside its archive: the
 libraries under the LGPL and the GPL that the bundle carries, for exactly the
-versions it carries. Every URL and SHA-256 was checked by a download on
-2026-09-30. [`build_source_archive`](@ref) stops when the bundle carries
-another version of one of the JLLs.
+versions it carries. Every URL and SHA-256 was checked by a download: alsa-lib
+on 2026-12-07, each other part on 2026-09-30. [`build_source_archive`](@ref)
+stops when the bundle carries another version of one of the JLLs.
 """
 const PROJECTURED_SOURCE_OFFERS = [
-    SourceOffer("alsa-lib", "1.2.15.3"; jll = "alsa_jll", jll_version = "1.2.15+0",
-        url = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.15.3.tar.bz2",
-        sha256 = "7b079d614d582cade7ab8db2364e65271d0877a37df8757ac4ac0c8970be861e",
+    SourceOffer("alsa-lib", "1.2.16.1"; jll = "alsa_jll", jll_version = "1.2.16+0",
+        url = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2",
+        sha256 = "f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e",
         recipe = "https://github.com/JuliaPackaging/Yggdrasil/tree" *
-                "/3af3dd7c1c07c28c28d734f5d42a26c2972da25b/A/alsa",
+                "/0d1c70fc5a2988433cda5b0f24d10845067c8348/A/alsa",
         notes = "LGPL-2.1. The build applies no patch."),
     SourceOffer("GMP", "6.3.0"; jll = "GMP_jll", jll_version = "6.3.0+2",
         url = "https://gmplib.org/download/gmp/gmp-6.3.0.tar.bz2",

@@ -373,6 +373,26 @@ GCC itself are named by their recipe, not pinned to a commit.
 `build_projectured_distribution` builds it after the bundle and before the
 archive, and the README of the archive names it. `test_builder()` 217.
 
+**The offers on 2026-12-07.** The offer of alsa-lib names 1.2.16.1, the source
+of `alsa_jll` 1.2.16+0, which a new resolve of the app project takes. Its
+SHA-256 was checked by a download, and its recipe applies no patch. A kept
+`build/app/projectured/Manifest.toml` that holds `alsa_jll` 1.2.15+0 stops the
+check; delete that manifest one time. The other six offers name the parts of
+Julia 1.13.0. No Julia on the build machine carries those versions, so a
+distribution build there stops at the next offer:
+
+| Part | The offer | Julia 1.14.0-beta2 of the compiler server | Julia 1.13.4 of before the switch |
+| --- | --- | --- | --- |
+| `GMP_jll` | 6.3.0+2 | 6.3.0+5 | 6.3.0+2 |
+| `MPFR_jll` | 4.2.2+0 | 4.2.2+2 | 4.2.2+2 |
+| `CompilerSupportLibraries_jll` | 1.5.5+2 | 1.5.7+0 | 1.5.5+2 |
+| `LibGit2_jll` | 1.9.1+0 | 1.9.7+0 | 1.9.7+0 |
+| `p7zip_jll` | 17.8.2+0 | 17.8.5+0 | 17.8.5+0 |
+| Julia | 1.13.0 | 1.14.0-beta2.37 | 1.13.4 |
+
+The offers of these six parts follow the Julia that builds the release. This
+plan names no Julia for the build of the next binary release.
+
 **R3a, done on 2026-09-29.** `write_app_package` and `build_executable` take
 `stand_ins`, `"<name>" => "<uuid>"` of JLLs that a binary must not carry. The
 builder writes a package of the same name and uuid under `stand_in/` of the app
