@@ -1,9 +1,11 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-07): written by the assistant, not approved.** The owner asked for it on
-> 2026-12-07 ("yes, write the short plan for the tests first"). It is the first step toward the
-> next first goal that the owner agreed on the same day: a test starts from the image of the
-> compiler server. That goal gets a plan of its own.
+> **Status (2026-12-07): approved by the owner, not started.** The owner asked for it on
+> 2026-12-07 ("yes, write the short plan for the tests first") and approved it on the same day
+> with its proposed decisions ("yes, approved"; section 8). No step started: the start needs the
+> word of the owner. It is the first step toward the next first goal that the owner agreed on
+> the same day: a test starts from the image of the compiler server. That goal gets a plan of
+> its own.
 
 ## 1. The problem
 
@@ -59,7 +61,7 @@ branch from these."
     the juliaup channel `merged`, the seed of 1.13.4, and the checkout
     `workspace/package-compiler-levy` of the fork of PackageCompiler.
 
-## 4. Decisions of the assistant (proposed)
+## 4. Decisions of the assistant (proposed; approved with the plan on 2026-12-07)
 
 - **P1. The folder gets its name first** (fact 8). The seed and each depot compile one time
   for a build of Julia, so the build in the new folder comes before the seed.
@@ -114,3 +116,18 @@ branch from these."
 - Each Julia run and each long run is a job of `workspace/bin/bounded-run`.
 - No job starts from a tree of Julia while a build of that tree runs.
 - A land on `main`, a push and each delete of step 6 need the word of the owner.
+
+## 8. The answers of the owner
+
+2026-12-07, to the question "Do you approve the short plan, with its proposed decisions?" and to
+the list of the smaller things that the plan of the switch left open: "yes, approved, do 1 and
+land the plan branches" and "I agree with all recommendations, including smaller things". The
+recommendations of the assistant in that list were:
+
+1. The offer of alsa-lib in the licence table of the builder changes to the source of the
+   version that a new resolve takes. This is work outside this plan, on a branch of its own.
+2. No list is recorded again now.
+3. The folder name of the Julia is step 1 of this plan.
+4. The plan updates of CompilerServer.jl land.
+5. The juliaup channel `1.12` stays.
+6. The fork of PackageCompiler on GitHub stays (P7).
