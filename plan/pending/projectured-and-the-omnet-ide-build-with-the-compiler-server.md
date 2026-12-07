@@ -2692,7 +2692,7 @@ is `c101fa8ed`.
          in each of the 19 packages of omnet-julia with a list, 25 % to 37 % of the
          recorded calls do not resolve (OmnetIde: 2,418 of 7,446; OmnetPresentationExample:
          3,101 of 11,562). So each of the 19 lists fails by the rule of 10 % on that
-         Julia, and on our Julia none does.
+         Julia. The logs of the tests of step 17, on our Julia, hold no such warning.
     5. [ ] The 3 local commits of our Julia (35, 36 and 37) go to the fork `levy/julia`, so
        that a colleague can build our Julia (D26).
     6. [ ] A new juliaup channel links to the tree of our Julia, and the override of the
