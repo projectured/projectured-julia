@@ -183,22 +183,20 @@ leaves the slow parts out, `level = :slow` runs only them, and the default,
 
 The slow parts are those that took more than 60 s in the record of a whole run:
 the walks over every example and over the catalog, the click walks, the workloads
-of a window, and a few large suites. After a change, run the narrowest test, then
-`test_changed(level = :fast)`. Before a land, run all the parts: `test_all`, the tests that
-read this repository, and the suites of the CI that `test_all` does not call. Run them in
-`bwrap --unshare-net`, so that no part reaches a model:
+of a window, and a few large suites. After a change, run the narrowest test. Before a
+land, run the suite of each package that the change touches, and no suite of a package
+that depends on it: the tests of a package must be enough for a change of that package.
+The CI runs the suite of each test package after the push. Run the suites in
+`bwrap --unshare-net`, so that no part reaches a model. For a change of the platform:
 
 ```bash
-julia --project=environment/all tool/run-tests.jl --workers 2 --record /var/tmp/all.tsv \
-    ProjecturedTest test_all ProjecturedTest test_repository \
-    ProjecturedOpenRouterTest test_openrouter ProjecturedConsoleTest test_console \
-    ProjecturedPDFTest test_pdf ProjecturedWebTest test_web ProjecturedMCPTest test_mcp \
-    ProjecturedSDLTest test_sdl ProjecturedTulipTest test_tulip ProjecturedVideoTest test_video \
-    ProjecturedODBCTest test_odbc ProjecturedBuilderTest test_builder
+julia --project=environment/all tool/run-tests.jl --workers 2 --record /var/tmp/platform.tsv \
+    ProjecturedPlatformTest test_platform
 ```
 
-`main` is green: this run gives no unmarked `Fail` and no `Error` there, and each part
-ends with the result `done`. So the land of a branch needs the same.
+`main` is green: each suite gives no unmarked `Fail` and no `Error` there, and each part
+ends with the result `done`. So the land of a branch needs the same for the suites that
+it runs.
 
 ### Worker processes and a time limit
 
@@ -268,8 +266,9 @@ supervisor takes `--changed main`:
   tests of the platform.
 
 It prints the changed files and the test folders that they reach. With no stored
-map, a change in a low package reaches almost all parts. So a worktree runs it once
-before the run of all the parts, and after a change it names the parts with `only`.
+map, a change in a low package reaches almost all parts. So after a change, a worktree
+names the parts of the changed package with `only`, and a land does not use this
+selection.
 
 The supervisor chooses more narrowly when a map of what each part runs is stored. A
 run with `--coverage FOLDER` writes, for each part, the lines that it executes, and at
