@@ -1,0 +1,116 @@
+# The tests run on the Julia of the compiler server
+
+> **Status (2026-12-07): written by the assistant, not approved.** The owner asked for it on
+> 2026-12-07 ("yes, write the short plan for the tests first"). It is the first step toward the
+> next first goal that the owner agreed on the same day: a test starts from the image of the
+> compiler server. That goal gets a plan of its own.
+
+## 1. The problem
+
+The builds of projectured and of the omnet IDE use the Julia of the compiler server since
+2026-12-07. The tests of a worktree do not: `workspace/bin/julia-worktree` starts the Julia of
+before the switch, version 1.13.4. That Julia can not build a binary after the switch, and the
+recorded lists of `main` do not fit it. So a test run checks the code on a Julia that no
+product uses.
+
+The owner decided the move in the plan of the switch (its D25): "I'm ok with using the compiler
+server for running projectured, omnet IDE, and all tests. I would like to retire the merged
+branch from these."
+
+## 2. The goal
+
+- Each test run of a worktree of projectured-julia and of omnet-julia uses the Julia of the
+  compiler server, with no option.
+- `main` is green on that Julia: a run of all the parts gives no unmarked `Fail` and no
+  `Error`, and each part ends in its time and its memory.
+- Nothing on this machine starts the Julia of before the switch, and its files are removed.
+
+## 3. The facts
+
+1. **The worktree tool names the old Julia in two lines:** its default
+   (`workspace/julia-merged-next/usr/bin/julia`) and its help text. `JULIA_WORKTREE_JULIA`
+   chooses another Julia. The folder `workspace/bin` is not under version control.
+2. **The seed depot is one for each version of Julia.** Only the seed of 1.13.4 exists
+   (4.5 GB, made 2026-12-05). No seed of the Julia of the compiler server exists, so a worktree
+   on that Julia compiles each package from nothing.
+3. **A depot that exists keeps its files.** Five worktrees of other sessions have a depot with
+   files of Julia 1.13 only: four of projectured-julia (`content-print-no-view`,
+   `json-no-selection`, `print-in-a-cell`, `tests-from-tested-commit`) and one of omnet-julia
+   (`json-no-selection`).
+4. **Each test part ran one time on the Julia of the compiler server** (step 17 of the plan of
+   the switch, 2026-12-06). projectured-julia: 799 parts, 1 h 20 min on 10 cores, 22.7 GiB for
+   the job at its peak. 7 parts passed the memory limit of their worker and pass with the
+   default limit of 8 GiB. 1 check fails at some times: `test_editor_memory_cycle`, in 1 of 5
+   runs. omnet-julia: 272 of 272 parts, and its three other suites.
+5. **The stored records of `main` are of the old Julia.** The limit of a worker comes from them
+   (1.25 times the peak there). A part needs 1.22 times the memory on the new Julia, at the
+   median of 792 parts.
+6. **The numbers of the cycle are of the old Julia:** a new worker after an edit in a low
+   package is ready in 4.5 to 7 minutes (`CLAUDE.md`, `compile-ahead.md`; measured 2026-12-03).
+7. **CI runs on the released Julia** (`version: '1'`) and does not change (P11 and D25 of the
+   plan of the switch).
+8. **The folder of the Julia of the compiler server has its old name,**
+   `workspace/julia-linked-products-1.14`. The owner decided the name
+   `workspace/julia-compiler-server-1.14` (D27). A built tree can not move: the new name needs
+   a build in the new folder (380.6 s on 8 cores, 2026-12-07), and then each depot compiles
+   its packages again.
+9. **No tracked document of the two repositories names the old Julia,** outside `plan/`.
+10. **What belongs to the old Julia on this machine:** the tree `workspace/julia-merged-next`,
+    the juliaup channel `merged`, the seed of 1.13.4, and the checkout
+    `workspace/package-compiler-levy` of the fork of PackageCompiler.
+
+## 4. Decisions of the assistant (proposed)
+
+- **P1. The folder gets its name first** (fact 8). The seed and each depot compile one time
+  for a build of Julia, so the build in the new folder comes before the seed.
+- **P2. The tool takes its Julia from the juliaup channel `compiler-server`,** not from a
+  folder name. So one place names the Julia of this machine. `JULIA_WORKTREE_JULIA` stays.
+- **P3. A worktree of before the change gets a new depot from the new seed,** by
+  `julia-worktree depot WORKTREE --fresh`, when no job of it runs. Without it the worktree
+  works and compiles each package one time.
+- **P4. One run of all the parts on `main` gives the new records,** with the limit of 8 GiB
+  for a worker. Later runs take their limits from it.
+- **P5. The check that fails at some times gets no marker from this plan.** Step 3 measures it
+  again. If it fails again, the report gives the runs to the owner, who decides.
+- **P6. The numbers of the cycle are measured again,** and the two documents take them.
+- **P7. The branches on GitHub stay:** `merged-next` of `levy/julia`, which holds the first
+  plan of the compiler server, and the fork `projectured/PackageCompiler.jl`, which an old
+  checkout of a colleague can still name.
+
+## 5. The steps
+
+- [ ] **1. The Julia in its new folder** (P1): build the branch `compiler-server-1.14` in a
+  checkout at `workspace/julia-compiler-server-1.14`, and point the juliaup channel
+  `compiler-server` to it. Check: `julia --version` in each main checkout, and one
+  start of `bin/projectured --help` and of `bin/omnet_ide --help`. The old folder stays until
+  step 6.
+- [ ] **2. The seed of that Julia:** `julia-worktree seed` for the two repositories. The
+  record: the time and the size of the seed.
+- [ ] **3. All the parts on that Julia** (P4, P5): in a new worktree at the commit of `main`,
+  the run of "Main is green" for projectured-julia and for omnet-julia. The record: the counts,
+  the time, the memory of the job, and each part that does not end. Then
+  `test_editor_memory_cycle` alone, 10 runs.
+- [ ] **4. The tool** (P2, P3): the default and the help text of `julia-worktree`. Then a new
+  depot for each worktree of fact 3, at a time that the owner gives, because other sessions
+  work in them.
+- [ ] **5. The cycle, measured** (P6): a new worker after an edit in a low package, and one
+  request of a part in an open test session. `CLAUDE.md` and `compile-ahead.md` take the
+  numbers.
+- [ ] **6. The old Julia leaves this machine** (fact 10), on the word of the owner for each
+  delete: the juliaup channel `merged`, the seed of 1.13.4, the tree
+  `workspace/julia-merged-next`, the checkout `workspace/package-compiler-levy`, and the old
+  folder `workspace/julia-linked-products-1.14`. Before each delete, the step lists what on
+  this machine still names the thing.
+
+## 6. What this plan does not do
+
+- It does not change CI.
+- It does not start a test from an image. That is the plan of the next first goal.
+- It records no list again, and it does not change the offer of alsa-lib.
+- It deletes no branch on GitHub.
+
+## 7. How the work runs
+
+- Each Julia run and each long run is a job of `workspace/bin/bounded-run`.
+- No job starts from a tree of Julia while a build of that tree runs.
+- A land on `main`, a push and each delete of step 6 need the word of the owner.
