@@ -1,7 +1,8 @@
 # Projectured and the omnet IDE build with the compiler server
 
-**Status: pending, in work.** The owner and the assistant agreed the design by six questions
-on 2026-12-04. The owner approved the plan on the same day and gave the word for the start of
+**Status: done.** The plan closed on 2026-12-07 by the word of the owner ("yes, close the
+plan and push"). Section 11 names what stays open. The owner and the assistant agreed the
+design by six questions on 2026-12-04. The owner approved the plan on the same day and gave the word for the start of
 step 1 ("Yes to both, continue"). After the first try of step 1 on Julia master, the owner
 changed the base of our Julia to `release-1.14` on the same day (D11).
 
@@ -2417,9 +2418,11 @@ is `c101fa8ed`.
        recommends no marker and no change of the test before the cause is known.
   - **Data:** `/var/tmp/ide-build-memory/tests-on-julia-1.14-2026-12-07`.
   - **Done 2026-12-07.** Step 18 gives the verdict on M7.
-- [ ] **18. The report of the conditions M1 to M8,** with each number and what it measures.
+- [x] **18. The report of the conditions M1 to M8,** with each number and what it measures.
   The owner says if the builds switch. The switch is the juliaup override of the two
   repositories.
+  - **Done 2026-12-07.** The owner gave a verdict for each point ("The verdicts of the
+    owner" below), and the builds switched on the same day ("The switch" below).
   - **A draft of the assistant, 2026-12-07,** by the word of the owner ("yes, run step 17
     and draft step 18"). The verdict of each condition is the owner's. The column "Reading
     of the assistant" is a proposal, and the step stays open.
@@ -2747,7 +2750,9 @@ is `c101fa8ed`.
        - The memory of the job, with the file cache, reached its limit of 16 GiB. No
          process was stopped.
        - Data: the folder `repair/switch` of the data folder of step 18.
-    8. [ ] The new name of the branch and of the worktree of our Julia (D27).
+    8. [x] The new name of the branch and of the worktree of our Julia (D27). The branch
+       has its name. The folder of the worktree keeps the old name: section 11 holds this
+       open point.
        - Done 2026-12-07, local: the branch of the worktree has the name
          `compiler-server-1.14`. It still follows `linked-products-1.14` of the fork.
        - *The move of the worktree folder failed, and it is undone.* A built tree of
@@ -2953,10 +2958,16 @@ is `c101fa8ed`.
 - [x] **19 (P, O). The merged way leaves the builder** (P13), and the build guide, the setup
   guide and the document of the builder describe the build as it is then.
   - **What is built (2026-12-07).** The six parts are built on the branch
-    `builds-with-the-compiler-server` of the two repositories, not landed. The two
-    repositories land together, because omnet-julia reads the builder of projectured-julia
-    by its path. Two things stay open for the owner: the offer of alsa-lib in a
-    distribution build (19e), and when the lists are recorded again (19f).
+    `builds-with-the-compiler-server` of the two repositories. The two repositories land
+    together, because omnet-julia reads the builder of projectured-julia by its path. Two
+    things stay open for the owner: the offer of alsa-lib in a distribution build (19e),
+    and when the lists are recorded again (19f).
+  - **Landed and pushed on 2026-12-07, by the word of the owner** ("yes, land and push").
+    `main` of projectured-julia went forward from `1e09ac091` to `3eac0262c`, and `main` of
+    omnet-julia from `e7007024f` to `6d933f027`. The old file
+    `environment/build/Manifest.toml` of the two main checkouts is deleted. The two
+    worktrees, their depots and their branches are removed. The CI run 47877988449 of
+    projectured-julia for `3eac0262c` was in the queue when the plan closed.
   - The plain way stays: each Julia with no hooks of the compiler server builds the
     program whole, as today (D26). The guides name our Julia with the compiler server as
     the recommended setup, and a stock Julia as a setup that works.
@@ -3194,3 +3205,22 @@ is `c101fa8ed`.
   of #64840 (D17).
 - Each step ends with a commit in its repository and a mark in this file, with the facts that
   the work found.
+
+## 11. What stays open at the close
+
+The plan closed on 2026-12-07 with these points open. Each one needs the word of the owner.
+
+- **The offer of alsa-lib** (19e). A distribution build from a new app package stops in
+  `build_source_archive`: the resolve takes `alsa_jll` 1.2.16+0, and
+  `PROJECTURED_SOURCE_OFFERS` names the source of 1.2.15+0.
+- **The recorded lists** (19f). The lists `rebuild.txt` of the two builders and the list
+  `workload.txt` of `ProjecturedBuilderTest` hold names of the removed code. They stay
+  under the limit. The owner decides when a list is recorded again.
+- **The folder of the worktree of our Julia** (D27). It keeps the name
+  `workspace/julia-linked-products-1.14`. The new name needs a build of that Julia in a
+  new folder.
+- **The tests on our Julia** (D25). They move in a plan of their own. No such plan is
+  written.
+- **Three files of CompilerServer.jl name this plan by its old path** in `plan/pending/`:
+  `documentation/requirement/requirements.md`, `plan/pending/README.md` and
+  `plan/pending/the-compiler-server-meets-its-requirements.md`.
