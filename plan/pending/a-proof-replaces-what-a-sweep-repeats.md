@@ -650,6 +650,10 @@ place, such as a key leaf and its value field.
    `test_task_group_pane`: its `@test_broken` is in a loop that runs until a time, and the
    stored records give it 8 to 12 broken.
 
+   **Landed on `main` 2026-12-07** by the word of the owner ("ok, continue"), with a
+   fast-forward after a rebase onto `main` `946a3c3fc`. That `main` changes no file of the
+   branch, so the runs above stay the runs of the land.
+
 ## Appendix. The experiment of 2026-12-01
 
 The script is a model in Python of four functions of `SdlBackend.jl`: `_intersect_boxes`,
