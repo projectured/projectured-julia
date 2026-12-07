@@ -19,13 +19,10 @@ runs. `PackageRelease.jl` writes the other form a user can install: a copy of th
 packages in which each package folder holds everything it reads, for a registry.
 `build_projectured_package_release!(output)` writes the one of this repository.
 
-`ReactiveBuild.jl` is the build that founds a store under the bundle and then
-compiles the edit and no more, through the branch `reactive` of the fork of
-PackageCompiler and the reactive Julia.
-
 `CompilerServerBuild.jl` is the build through CompilerServer.jl, with a Julia
 that has its hooks: the first build writes the image, and a later build writes a
-file of changes beside it.
+file of changes beside it. Each other Julia compiles the whole program with
+PackageCompiler at each build.
 """
 module BuilderModule
 
@@ -44,16 +41,11 @@ export Preference, make_baked_preference, make_exposed_preferences,
 export Usage, format_usage, format_version_line, collect_option_flags
 export get_app_module_name, prepare_program_start!, LOG_LEVEL_NAMES, EDITOR_STANDARD_LIBRARIES, write_app_package,
        StandIn, check_stand_ins, write_if_changed
-export INCREMENTAL_MARK, PORTABLE_CPU_TARGET, STRIP_UNCOMPILED_FORMS, resolve_app_project, build_executable,
+export INCREMENTAL_MARK, PORTABLE_CPU_TARGET, resolve_app_project, build_executable,
        compile_app!, get_smoke_flag, build_info, bundle_fonts!, bundle_assets!,
        print_build_report!
 export UNUSED_RUNTIME_LIBRARIES, collect_product_paths, remove_unread_files!
-export LAUNCHER, get_object_archive, compile_linked_app!, compile_launcher_app!,
-       REACTIVE_HEADROOM, link_executable!, link_launcher!, is_launcher_stale,
-       prelink_executable!, strip_bundle!
-export REACTIVE_STORE, collect_tracked_sources, write_trace_workload,
-       print_reactive_status!, stop_reactive_server, watch_reactive_store!,
-       has_reactive_julia, describe_reactive_build
+export LAUNCHER, compile_launcher_app!, link_launcher!, is_launcher_stale
 export has_compiler_server_julia, get_compiler_server_state, describe_compiler_server_build
 export build_distribution, ARCHIVE_FORMATS, DEFAULT_ARCHIVE, check_archive_format,
        write_distribution_archive, GLIBC_LIBRARIES, collect_missing_libraries,
@@ -77,8 +69,8 @@ export PROJECTURED_BACKENDS, PROJECTURED_STAND_INS, ENVIRONMENT_STAND_INS,
        PROJECTURED_PACKAGE_READMES, collect_projectured_release_packages,
        build_projectured_package_release!, check_projectured_copy
 export get_fixed_build_binary, get_build_invocation, BUILD_BINARIES,
-       REACTIVE_BUILD_OPTIONS, BUILD_OPTIONS, format_build_usage,
-       apply_reactive_build_option!, run_reactive_build_action!, parse_build_arguments,
+       COMPILER_SERVER_BUILD_OPTIONS, BUILD_OPTIONS, format_build_usage,
+       apply_compiler_server_build_option!, parse_build_arguments,
        run_build_command, is_build_refusal
 
 include("BuildContext.jl")
@@ -89,7 +81,6 @@ include("AppPackage.jl")
 include("Executable.jl")
 include("UnreadFiles.jl")
 include("LinkedExecutable.jl")
-include("ReactiveBuild.jl")
 include("CompilerServerBuild.jl")
 include("Distribution.jl")
 include("LicenceTexts.jl")

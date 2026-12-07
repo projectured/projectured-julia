@@ -805,217 +805,53 @@ function test_build_executable()
             @test isfile(joinpath(project, "extra.jl"))
         end
 
-        @testset "a reactive build writes what a rebuild runs, and refuses a wrong option" begin
-            # No compiler loads here: a build with `compile = false` writes the
-            # trace workload with the package, and only a compile reads the
-            # tracked files.
-            context = _test_context()
-            build(; kw...) = build_executable(context; name = "reactive", packages = [A_PACKAGE],
-                                               main = :(begin; 0; end),
-                                               compile = false, resolve = false, kw...)
-            record(project) = read(joinpath(project, "src", "ReactiveApp.jl"), String)
-            # The trace runs the workload of each package that compiles ahead.
-            project = build(; reactive = true,
-                              packages = ["ProjecturedKernel", "ProjecturedPrecompile"])
-            trace = read(joinpath(project, "trace_workload.jl"), String)
-            @test occursin("using ProjecturedKernel, ProjecturedPrecompile\n", trace)
-            @test occursin("ProjecturedKernel.run_package_workload()", trace)
-            @test !occursin("ProjecturedPrecompile.run_package_workload()", trace)
-            # The record names the build that founded the store.
-            @test occursin("reactive: founded", record(project))
-            # A store under the output makes the next build a rebuild, and a build
-            # that asks for a fresh image builds plain.
-            output = mktempdir()
-            build(; output, reactive = true)
-            mkdir(joinpath(output, REACTIVE_STORE))
-            @test occursin("reactive: founded", record(build(; output)))
-            @test !occursin("reactive: founded", record(build(; output, reactive = false)))
-            @test !occursin("reactive: founded", record(build(; output, incremental = false)))
-            # The app module is fixed when the store is founded, so a rebuild of
-            # a store founded for another module is refused.
-            @test_throws ErrorException build(; output)
-            # Every wrong combination is refused before anything is written.
-            @test_throws ErrorException build(; reactive = :nonsense)
-            @test_throws ErrorException build(; reactive = true, image = :nonsense)
-            @test_throws ErrorException build(; reactive = true, delta_optimization = 4)
-            @test_throws ErrorException build(; reactive = true, incremental = false)
-            @test_throws ErrorException build(; reactive = true, performance_counters = true)
-            @test_throws ErrorException build(; found = true)
-            @test_throws ErrorException build(; trimmed = true)
-            @test_throws ErrorException build(; refresh_trace = true)
-            @test_throws ErrorException build(; tracked = Pair{String,String}[])
-            # A program that holds the founding image reads an overlay and no
-            # other image that a rebuild writes.
-            check(image; linked) = ProjecturedBuilder.BuilderModule._check_reactive_options(
-                true, true, false, nothing, false, image, 3, false, false; linked)
-            @test check(:overlay; linked = true) === nothing
-            @test check(:pages; linked = false) === nothing
-            @test_throws ErrorException check(:pages; linked = true)
-            @test_throws ErrorException check(:whole; linked = true)
-        end
-
-        @testset "a build founds a store with the reactive Julia, and says what it gives without it" begin
-            choose(reactive, stored; incremental = true, performance_counters = false,
-                   compile = true, reactive_julia = true, missing_part = nothing) =
-                mktempdir() do output
-                    stored && mkdir(joinpath(output, REACTIVE_STORE))
-                    ProjecturedBuilder.BuilderModule._choose_reactive_build(
-                        reactive, output, incremental, performance_counters, compile;
-                        reactive_julia, find_missing_part = () -> missing_part)
-                end
-            # With the reactive Julia, the first build founds a store, and every
-            # later build rebuilds it.
-            @test choose(:auto, false)
-            @test choose(:auto, true)
-            # Without it, a build compiles the whole program and says how to get it.
-            @test_logs (:info, r"no reactive compiler.*branch `merged`"s) begin
-                @test !choose(:auto, false; reactive_julia = false,
-                              missing_part = "this Julia has no reactive compiler")
-            end
-            @test occursin("juliaup default merged", describe_reactive_build())
-            # A plain build over a store would remove it, so it is refused, and so
-            # is a reactive build that this Julia can not do.
-            @test_throws ErrorException choose(:auto, true; reactive_julia = false)
-            @test_throws ErrorException choose(true, false; reactive_julia = false)
-            # What a rebuild can not give is a plain build.
-            @test !choose(:auto, true; incremental = false)
-            @test !choose(:auto, false; performance_counters = true)
-            @test !choose(false, true)
-            # A run from source compiles nothing: it writes the package that the
-            # store was founded for, with any Julia.
-            @test choose(:auto, true; compile = false, reactive_julia = false)
-            @test !choose(:auto, false; compile = false)
-        end
-
-        @testset "a build drops what the image holds of a call with no machine code" begin
-            module_of = ProjecturedBuilder.BuilderModule
-            # The form reaches the image writer as an option of Julia.
-            @test module_of._add_strip_uncompiled(`-O3`, :none) == `-O3`
-            @test module_of._add_strip_uncompiled(`-O3`, :entries) == `-O3 --strip-uncompiled=entries`
-            # The build record says what the image lacks.
-            function record(form)
-                project = build_executable(_test_context(); name = "strip_$(form)",
-                                           packages = [A_PACKAGE], main = :(begin 0 end),
-                                           compile = false, strip_uncompiled = form)
-                module_file = only(filter(f -> endswith(f, ".jl"), readdir(joinpath(project, "src"))))
-                read(joinpath(project, "src", module_file), String)
-            end
-            @test occursin("for native, without the calls that it holds no machine code for",
-                           record(:entries))
-            @test occursin("without the inferred code of the calls that it holds no machine code for",
-                           record(:code))
-            @test !occursin("no machine code", record(:none))
-            @test_throws ErrorException record(:everything)
-            # A Julia whose image writer does not know the option refuses a build
-            # that compiles, before it writes anything.
-            if !module_of._has_strip_uncompiled_option()
-                @test_throws ErrorException build_executable(_test_context(); name = "strip",
-                    packages = [A_PACKAGE], main = :(begin 0 end), reactive = false,
-                    strip_uncompiled = :entries)
-            end
-            # A rebuild goes on from the image of its founding build, so a reactive
-            # build refuses the option, and `:auto` builds plain.
-            @test_throws ErrorException module_of._check_reactive_options(
-                true, true, false, nothing, false, :overlay, 3, false, false;
-                strip_uncompiled = :entries, linked = true)
-            @test module_of._check_reactive_options(
-                false, true, false, nothing, false, :overlay, 3, false, false;
-                strip_uncompiled = :entries, linked = true) === nothing
-            chosen = mktempdir() do output
-                module_of._choose_reactive_build(:auto, output, true, false, true;
-                    strip_uncompiled = :code, reactive_julia = true, find_missing_part = () -> nothing)
-            end
-            @test chosen === false
-            # The command line takes the two forms that strip something.
-            parse(arguments) = parse_build_arguments(arguments; fixed = "projectured")[3]
-            @test parse(["--strip-uncompiled=entries"]) == Dict{Symbol,Any}(:strip_uncompiled => :entries)
-            @test parse(["--strip-uncompiled=code"]) == Dict{Symbol,Any}(:strip_uncompiled => :code)
-            @test_throws ErrorException parse(["--strip-uncompiled=none"])
-        end
-
-        @testset "a build prelinks one code variant with a runtime that can" begin
-            choose = ProjecturedBuilder.BuilderModule._choose_prelink
-            @test !choose(false, "native", true)
-            # Several code variants select at every start, so they keep the restore.
-            if Sys.islinux()
-                @test !(@test_logs (:info, r"several code variants") choose(true, "", true))
-                @test !(@test_logs (:info, r"several code variants") choose(true, "generic;haswell", true))
-            end
-            # A build says when its runtime can not prelink; a run from source says nothing.
-            if Sys.islinux() && !ProjecturedBuilder.BuilderModule._has_prelink_option()
-                @test !(@test_logs (:info, r"no --sysimage-prelink") choose(true, "native", true))
-                @test @test_logs choose(true, "native", false)
-            elseif Sys.islinux()
-                @test choose(true, "native", true)
-            end
-        end
-
         @testset "a build compiles with CompilerServer.jl on a Julia that has its hooks" begin
             builder = ProjecturedBuilder.BuilderModule
-            choose(reactive; incremental = true, performance_counters = false, compile = true,
-                   compiler_server_julia = true, reactive_julia = false, missing_part = nothing,
-                   reactive_missing_part = nothing, keywords...) =
-                mktempdir() do output
-                    builder._choose_build_way(
-                        reactive, output, incremental, performance_counters, compile;
-                        compiler_server_julia, reactive_julia,
-                        find_missing_compiler_server_part = () -> missing_part,
-                        find_missing_part = () -> reactive_missing_part, keywords...)
-                end
+            choose(compiler_server = true; incremental = true, compile = true,
+                   compiler_server_julia = true, missing_part = nothing, keywords...) =
+                builder._choose_build_way(
+                    compiler_server, incremental, compile; compiler_server_julia,
+                    find_missing_compiler_server_part = () -> missing_part, keywords...)
             # The Julia that runs the build chooses the way, and the build says
             # what the way gives.
-            @test (@test_logs (:info, r"compiles with CompilerServer\.jl.*file of changes"s) choose(:auto)) ===
+            @test (@test_logs (:info, r"compiles with CompilerServer\.jl.*file of changes"s) choose()) ===
                   :compiler_server
             @test occursin("file of changes", describe_compiler_server_build())
-            # `reactive = false` is the plain way with each Julia.
-            @test choose(false) === :plain
-            @test choose(false; compiler_server_julia = false, reactive_julia = true) === :plain
-            # The reactive build needs the reactive compiler.
-            refusal = try choose(true); nothing catch err; err end
-            @test is_build_refusal(refusal) && occursin("hooks of CompilerServer.jl", refusal.msg)
-            @test choose(true; reactive_julia = true) === :reactive
-            @test_throws ErrorException choose(:nonsense)
+            # `compiler_server = false` is the plain way with each Julia, and it
+            # says nothing.
+            @test (@test_logs choose(false)) === :plain
+            @test (@test_logs choose(false; compiler_server_julia = false)) === :plain
             # What the way does not give is a plain build, which says so.
             for (keywords, words) in (((; incremental = false), r"a fresh image.*PackageCompiler"s),
                                       ((; cpu_target = "generic;haswell"), r"several processor targets"),
                                       ((; cpu_target = ""), r"several processor targets"),
-                                      ((; strip_metadata = true), r"without docstrings"),
-                                      ((; strip_uncompiled = :code), r"no machine code"))
-                @test (@test_logs (:info, words) choose(:auto; keywords...)) === :plain
+                                      ((; strip_metadata = true), r"without docstrings"))
+                @test (@test_logs (:info, words) choose(; keywords...)) === :plain
             end
-            @test (@test_logs (:info, r"compiles with CompilerServer") choose(:auto; cpu_target = "haswell")) ===
+            @test (@test_logs (:info, r"compiles with CompilerServer") choose(; cpu_target = "haswell")) ===
                   :compiler_server
             # An environment without CompilerServer.jl builds plain, and says where it is.
-            @test (@test_logs (:info, r"no CompilerServer here.*PackageCompiler"s) choose(:auto;
+            @test (@test_logs (:info, r"no CompilerServer here.*PackageCompiler"s) choose(;
                        missing_part = "no CompilerServer here")) === :plain
-            # A run from source compiles nothing, so it takes no way of a compile.
-            @test choose(:auto; compile = false) === :plain
-            # A Julia without the hooks chooses between the reactive build and the plain one.
-            @test choose(:auto; compiler_server_julia = false, reactive_julia = true) === :reactive
-            @test (@test_logs (:info, r"no reactive compiler") choose(:auto;
-                       compiler_server_julia = false,
-                       reactive_missing_part = "this Julia has no reactive compiler")) === :plain
+            # A run from source compiles nothing, so it takes no way of a compile
+            # and says nothing.
+            @test (@test_logs choose(; compile = false)) === :plain
+            @test (@test_logs choose(; compile = false, compiler_server_julia = false)) === :plain
+            # A Julia without the hooks compiles the whole program, and says where
+            # a person reads about the compiler server. The text names no Julia
+            # to build.
+            said = r"no hooks of CompilerServer\.jl.*whole program.*github\.com/projectured/CompilerServer\.jl"s
+            @test (@test_logs (:info, said) choose(; compiler_server_julia = false)) === :plain
+            @test !occursin("git clone", describe_compiler_server_build())
             # The hooks are an option of the Julia, which its option table names.
             @test has_compiler_server_julia() == (:deterministic_object_ids in fieldnames(Base.JLOptions))
 
-            # Each option of the reactive store is refused before anything is written.
-            check(; tracked = nothing, refresh_trace = false, server = true, image = :overlay,
-                    delta_optimization = 3, optimization = 3,
-                    compact = builder._get_reactive_compact_default(), trimmed = false) =
-                builder._check_compiler_server_options(tracked, refresh_trace, server, image,
-                                                       delta_optimization, optimization, compact,
-                                                       trimmed)
-            @test check() === nothing
-            for (keywords, option) in (((; tracked = Pair{String,String}[]), "`tracked`"),
-                                       ((; refresh_trace = true), "--refresh-trace"),
-                                       ((; server = false), "--no-server"),
-                                       ((; image = :pages), "--image"),
-                                       ((; delta_optimization = 1), "--delta-optimization"),
-                                       ((; compact = (10, 0.5)), "--compact"),
-                                       ((; trimmed = true), "--trim"))
-                refusal = try check(; keywords...); nothing catch err; err end
-                @test is_build_refusal(refusal) && occursin(option, refusal.msg)
-            end
+            # `found` asks the compiler server for the first build again. A build
+            # that compiles the whole program takes it and changes nothing.
+            project = build_executable(_test_context(); name = "found", packages = [A_PACKAGE],
+                                       main = :(begin 0 end), compile = false, resolve = false,
+                                       compiler_server = false, found = true)
+            @test isfile(joinpath(project, "Project.toml"))
 
             # The call of the one command: no executable, because the builder
             # links its own launcher, and `found` as the first build again.
@@ -1026,9 +862,7 @@ function test_build_executable()
                                  include_lazy_artifacts = true, first = true)
             @test occursin("CompilerServer.executable_build", builder.COMPILER_SERVER_RECORD_LINE)
 
-            # The state is beside the bundle. A build of another way removes it,
-            # and a build with CompilerServer.jl removes the object archive of a
-            # linked program.
+            # The state is beside the bundle, and a build of another way removes it.
             mktempdir() do folder
                 output = joinpath(folder, "app")
                 state = get_compiler_server_state(output)
@@ -1037,11 +871,6 @@ function test_build_executable()
                 mkpath(joinpath(state, "store"))
                 @test @test_logs (:info, r"state of CompilerServer\.jl") builder._remove_compiler_server_state!(output)
                 @test !ispath(state)
-                @test !builder._remove_linked_output!(output)
-                mkpath(dirname(get_object_archive(output)))
-                write(get_object_archive(output), "archive")
-                @test @test_logs (:info, r"object archive") builder._remove_linked_output!(output)
-                @test !ispath(dirname(get_object_archive(output)))
                 # A first build makes the bundle new, so its program is linked
                 # again, and a later build keeps a program that is not older
                 # than the source of the launcher.
@@ -1050,11 +879,10 @@ function test_build_executable()
                 write(joinpath(output, "bin", "app"), "program")
                 @test !is_launcher_stale(output, "app")
             end
-            # The launcher has the form that holds the image and the form that
-            # loads it from a file of the bundle.
+            # The launcher loads the image from a file of the bundle.
             launcher = read(LAUNCHER, String)
-            @test occursin("#ifdef IMAGE_IN_FILE\n    jl_init();", launcher)
-            @test occursin("jl_init_with_image_handle(self);", launcher)
+            @test occursin("    jl_init();", launcher)
+            @test !occursin("jl_init_with_image_handle", launcher)
         end
 
         @testset "a start writes the package of the binary, and compiles nothing" begin
@@ -1644,8 +1472,7 @@ function test_build_executable()
             script = read(joinpath(root, "tool", "build-binary.jl"), String)
             @test occursin("run_build_command(ARGS)", script)
             # A Julia with the hooks of CompilerServer.jl builds in the environment
-            # that holds it, with the released PackageCompiler. The script reads the
-            # same field as the builder does.
+            # that holds it. The script reads the same field as the builder does.
             @test occursin(":deterministic_object_ids in fieldnames(Base.JLOptions)", script)
             @test occursin("\"environment\", \"build-compiler-server\"", script)
             environment = ProjecturedBuilder.BuilderModule.TOML.parsefile(
@@ -1653,7 +1480,13 @@ function test_build_executable()
             @test environment["deps"]["CompilerServer"] ==
                   string(ProjecturedBuilder.BuilderModule.COMPILER_SERVER.uuid)
             @test haskey(environment["deps"], "ProjecturedBuilder")
-            @test !haskey(environment["sources"], "PackageCompiler")
+            # Each build environment takes PackageCompiler from the registry.
+            for name in ("build", "build-compiler-server")
+                environment = ProjecturedBuilder.BuilderModule.TOML.parsefile(
+                    joinpath(root, "environment", name, "Project.toml"))
+                @test haskey(environment["deps"], "PackageCompiler")
+                @test !haskey(environment["sources"], "PackageCompiler")
+            end
             parse_arguments(arguments, fixed = "") = parse_build_arguments(arguments; fixed)
             usage = format_build_usage(; fixed = "")
             for (_, label, _) in BUILD_OPTIONS
@@ -1687,55 +1520,17 @@ function test_build_executable()
             @test_throws ErrorException parse_arguments(["--distribution", "--archive=rar"],
                                                         "projectured")
             @test_throws ErrorException parse_arguments(["--archive=zip"], "projectured")
-            # The command line reaches the store and the options of a rebuild.
-            @test parse_arguments(["--status"], "projectured")[2] === :status
-            @test parse_arguments(["--stop-server"], "projectured")[2] === :stop_server
-            @test parse_arguments(["--no-reactive", "--refresh-trace", "--found", "--no-prelink"],
-                                  "projectured")[3] ==
-                  Dict{Symbol,Any}(:reactive => false, :refresh_trace => true, :found => true,
-                                   :prelink => false)
+            # The two options of the build with the compiler server are the shared
+            # ones of the builder, which every build command takes.
+            @test parse_arguments(["--no-compiler-server", "--found"], "projectured")[3] ==
+                  Dict{Symbol,Any}(:compiler_server => false, :found => true)
             @test_throws ErrorException parse_arguments(["--distribution", "--found"], "projectured")
-            # The options of the reactive build are the shared ones of the builder,
-            # which every build command takes.
-            @test all(row -> row in BUILD_OPTIONS, REACTIVE_BUILD_OPTIONS)
-            binary, action, keywords = parse_arguments(["--dev", "--no-server", "--image=pages",
-                                                        "--delta-optimization=2",
-                                                        "--compact=10,0.5", "--trim"],
-                                                       "projectured")
-            @test action === :executable
-            @test keywords == Dict{Symbol,Any}(:reactive => true, :delta_optimization => 2,
-                :debug_info => 1, :server => false, :image => :pages, :compact => (10, 0.5),
-                :trimmed => true)
-            @test parse_arguments(["--reactive"], "projectured")[3] == Dict{Symbol,Any}(:reactive => true)
-            @test parse_arguments(["--watch"], "projectured")[2] === :watch
-            @test parse_arguments(["--status", "--status"], "projectured")[2] === :status
-            @test apply_reactive_build_option!(Dict{Symbol,Any}(), "--backends=web") === nothing
-            # A watch rebuilds a binary, and an action is one of the store.
-            built = Ref(0)
-            @test redirect_stderr(() -> run_reactive_build_action!(_ -> built[] += 1, :watch, "out",
-                                                                   Dict{Symbol,Any}(:compile => false)),
-                                  devnull) == 1
-            @test built[] == 0
-            @test_throws ErrorException run_reactive_build_action!(identity, :executable, "out",
-                                                                   Dict{Symbol,Any}())
-            # A Julia that builds with CompilerServer.jl keeps no store and no
-            # server, so each action says where the record of its builds is.
-            for action in (:status, :stop_server, :watch)
-                said = mktemp() do path, io
-                    code = redirect_stderr(io) do
-                        run_reactive_build_action!(_ -> built[] += 1, action, "out",
-                                                   Dict{Symbol,Any}();
-                                                   compiler_server_julia = true,
-                                                   reactive_julia = false)
-                    end
-                    close(io)
-                    @test code == 1
-                    read(path, String)
-                end
-                @test occursin("--" * replace(String(action), '_' => '-') * " is an action", said)
-                @test occursin(joinpath("out.build", "builds.txt"), said)
-            end
-            @test built[] == 0
+            @test all(row -> row in BUILD_OPTIONS, COMPILER_SERVER_BUILD_OPTIONS)
+            @test first.(COMPILER_SERVER_BUILD_OPTIONS) == ["--no-compiler-server", "--found"]
+            taken = Dict{Symbol,Any}()
+            @test apply_compiler_server_build_option!(taken, "--found")
+            @test !apply_compiler_server_build_option!(taken, "--backends=web")
+            @test taken == Dict{Symbol,Any}(:found => true)
             # Every option the build function takes is a keyword of it.
             method = only(methods(build_projectured_executable))
             for key in (:backends, :precompile_calls)
@@ -1744,8 +1539,7 @@ function test_build_executable()
             method = only(methods(build_executable))
             for key in (:incremental, :filter_stdlibs, :name, :output, :optimization,
                         :debug_info, :strip_metadata, :cpu_target, :logfile, :log_level,
-                        :compile, :reactive, :refresh_trace, :found, :prelink, :server,
-                        :image, :delta_optimization, :compact, :trimmed)
+                        :compile, :compiler_server, :found)
                 @test key in Base.kwarg_decl(method)
             end
 
@@ -1756,36 +1550,26 @@ function test_build_executable()
                               ["projectured", "--distribution", "--no-compile"],
                               ["projectured", "--distribution", "--no-incremental"],
                               ["projectured", "--distribution", "--cpu-target=native"],
-                              ["projectured", "--status", "--watch"],
-                              ["projectured", "--distribution", "--watch"],
-                              ["projectured", "--compact=10"],
-                              ["projectured", "--compact=ten,0.5"],
-                              ["projectured", "--delta-optimization=high"])
+                              # No build takes an option of a way that it does not have.
+                              ["projectured", "--reactive"],
+                              ["projectured", "--no-reactive"],
+                              ["projectured", "--dev"],
+                              ["projectured", "--watch"],
+                              ["projectured", "--status"],
+                              ["projectured", "--stop-server"],
+                              ["projectured", "--no-prelink"],
+                              ["projectured", "--strip-uncompiled=code"])
                 @test_throws ErrorException parse_arguments(arguments)
             end
+            @test !occursin("reactive", usage) && !occursin("prelink", usage)
             quiet = devnull
             @test redirect_stdout(() -> run_build_command(["--help"]), quiet) == 0
             @test redirect_stderr(() -> run_build_command(String[]), quiet) == 1
             @test redirect_stderr(() -> run_build_command(["--colour"]), quiet) == 1
             # A refusal of the build function is a message, and another error is not.
-            @test is_build_refusal(ErrorException("build_executable: a store"))
+            @test is_build_refusal(ErrorException("build_executable: a wrong option"))
             @test !is_build_refusal(ErrorException("another error"))
-            @test !is_build_refusal(ArgumentError("build_executable: a store"))
-            # A rebuild that the compiler refuses is a refusal of the build
-            # function, which names each reason once and the option that founds.
-            builder = ProjecturedBuilder.BuilderModule
-            refused = ErrorException(builder._COMPILER_REBUILD_REFUSAL *
-                                     "C4 A.jl:9 include: includes a file that is not tracked\n" *
-                                     "B2 B.jl:4 B: the untracked none:0 B names the type\n" *
-                                     "B2 B.jl:4 B: the untracked none:0 B names the type\n")
-            @test builder._is_compiler_rebuild_refusal(refused)
-            @test !builder._is_compiler_rebuild_refusal(ErrorException("materialize_app: the server answered `x`"))
-            message = builder._format_rebuild_refusal(refused, "omnet_ide")
-            @test is_build_refusal(ErrorException(message))
-            @test count("B2 B.jl:4", message) == 1
-            @test occursin("  C4 A.jl:9 include", message)
-            @test endswith(message, "Run the build again with --found. It founds the store again, " *
-                                    "and takes as long as a whole build.")
+            @test !is_build_refusal(ArgumentError("build_executable: a wrong option"))
         end
 
         @testset "a binary of the editor keeps the standard libraries that its code loads" begin

@@ -18,6 +18,9 @@
 const COMPILER_SERVER =
     Base.PkgId(Base.UUID("b9f42e07-4c72-477d-b783-e20d04cdfd76"), "CompilerServer")
 
+# Where a person reads what the compiler server is and which Julia it needs.
+const COMPILER_SERVER_URL = "https://github.com/projectured/CompilerServer.jl"
+
 # The line that the record of a build with the compiler server ends with. The
 # record is a part of the package of the binary, so each build writes the same
 # line.
@@ -60,7 +63,8 @@ describe_compiler_server_build() = """
     it. The first build of a binary loads the sources and writes the
     image. Every later build of the same output writes a small file of changes
     beside the image, or the whole image when a file can not carry the edit. No
-    edit is refused. --no-reactive compiles the whole program with PackageCompiler.
+    edit is refused. --no-compiler-server compiles the whole program with
+    PackageCompiler.
     """
 
 # What is missing for a build with the compiler server, or `nothing`. Only a
@@ -79,95 +83,53 @@ end
 # Julia, holds code for one processor target, and keeps its metadata, because a
 # later build applies an edit to it.
 function _find_compiler_server_limit(incremental::Bool, strip_metadata::Bool,
-                                     strip_uncompiled::Symbol, cpu_target::AbstractString)
+                                     cpu_target::AbstractString)
     incremental || return "a fresh image"
     (isempty(cpu_target) || occursin(';', cpu_target)) && return "code for several processor targets"
     strip_metadata && return "an image without docstrings and source locations"
-    strip_uncompiled === :none ||
-        return "an image without the calls that it holds no machine code for"
     nothing
 end
 
-# The way of a build: `:compiler_server`, `:reactive` or `:plain`.
+# The way of a build: `:compiler_server` or `:plain`.
 #
 # The Julia that runs the build chooses. With the hooks of the compiler server,
-# `reactive = :auto` builds with the compiler server, unless the build asks for
-# what that way does not give: such a build compiles the whole program with
-# PackageCompiler and says so. Without them, `_choose_reactive_build` chooses
-# between the reactive build and the plain one. `reactive = false` is the plain
-# way with each Julia, and `reactive = true` is the reactive build for a Julia
-# that has the reactive compiler. The facts about the Julia are keywords, so
-# that a test does not depend on the Julia that runs it.
-function _choose_build_way(reactive::Union{Bool,Symbol}, output::AbstractString,
-                           incremental::Bool, performance_counters::Bool, compile::Bool;
-                           strip_metadata::Bool = false, strip_uncompiled::Symbol = :none,
+# a build that compiles builds with the compiler server, unless it asks for what
+# that way does not give: such a build compiles the whole program with
+# PackageCompiler and says so. A Julia with no hooks compiles the whole program
+# and says where a person reads about the compiler server.
+# `compiler_server = false` is the plain way with each Julia, and it says
+# nothing. A call with `compile = false`, as a script that runs from source
+# makes, compiles nothing, so it says nothing. The facts about the Julia are
+# keywords, so that a test does not depend on the Julia that runs it.
+function _choose_build_way(compiler_server::Bool, incremental::Bool, compile::Bool;
+                           strip_metadata::Bool = false,
                            cpu_target::AbstractString = "native",
                            compiler_server_julia::Bool = has_compiler_server_julia(),
-                           find_missing_compiler_server_part = _find_missing_compiler_server_part,
-                           reactive_julia::Bool = has_reactive_julia(),
-                           find_missing_part = _find_missing_reactive_part)
-    if compiler_server_julia && compile &&
-       (reactive === :auto || (reactive === true && !reactive_julia))
-        reactive === true &&
-            error("build_executable: `reactive = true` (--reactive, --dev, --watch) asks for " *
-                  "the reactive build, and this Julia has no reactive compiler. It has the " *
-                  "hooks of CompilerServer.jl: a build with `reactive = :auto`, the default, " *
-                  "writes a file of changes for an edit")
-        limit = _find_compiler_server_limit(incremental, strip_metadata, strip_uncompiled, cpu_target)
-        if limit !== nothing
-            @info "build_executable: this build asks for $limit, which a build with " *
-                  "CompilerServer.jl does not give, so it compiles the whole program with " *
-                  "PackageCompiler"
-            return :plain
-        end
-        missing_part = find_missing_compiler_server_part()
-        if missing_part === nothing
-            @info "build_executable: this build compiles with CompilerServer.jl.\n" *
-                  describe_compiler_server_build()
-            return :compiler_server
-        end
-        @info "build_executable: $missing_part, so this build compiles the whole program " *
-              "with PackageCompiler"
+                           find_missing_compiler_server_part = _find_missing_compiler_server_part)
+    compiler_server && compile || return :plain
+    if !compiler_server_julia
+        @info "build_executable: this Julia has no hooks of CompilerServer.jl, so this " *
+              "build compiles the whole program with PackageCompiler. With such a Julia, " *
+              "a build after an edit compiles the edit only: see $COMPILER_SERVER_URL. " *
+              "--no-compiler-server asks for this build and says nothing."
         return :plain
     end
-    chosen = _choose_reactive_build(reactive, output, incremental, performance_counters, compile;
-                                    strip_uncompiled, reactive_julia, find_missing_part)
-    chosen isa Bool ||
-        error("build_executable: `reactive` is true, false or :auto, not $(repr(reactive))")
-    chosen ? :reactive : :plain
-end
-
-# A build with the compiler server takes none of the options of the reactive
-# store: each one is refused before anything is written. `found` is the one that
-# it takes, as the first build again.
-function _check_compiler_server_options(tracked, refresh_trace::Bool, server::Bool,
-                                        image::Symbol, delta_optimization::Integer,
-                                        optimization::Integer, compact::Tuple{Int,Float64},
-                                        trimmed::Bool)
-    asked = tracked !== nothing ? "`tracked`" :
-            refresh_trace ? "`refresh_trace` (--refresh-trace)" :
-            !server ? "`server = false` (--no-server)" :
-            image !== :overlay ? "`image = :$image` (--image)" :
-            delta_optimization != optimization ? "`delta_optimization` (--delta-optimization, --dev)" :
-            compact != _get_reactive_compact_default() ? "`compact` (--compact)" :
-            trimmed ? "`trimmed` (--trim)" : nothing
-    asked === nothing ||
-        error("build_executable: $asked is an option of the reactive build, and this build " *
-              "compiles with CompilerServer.jl, which has no such option. CompilerServer.jl " *
-              "tracks the sources of each path package of the build by itself, and it " *
-              "starts a process from the image for each build")
-    nothing
-end
-
-# What a build of another way leaves beside the bundle, which no build with the
-# compiler server reads: the folder of the object archive of a linked program.
-# The first build with the compiler server replaces the bundle itself.
-function _remove_linked_output!(output::AbstractString)
-    folder = dirname(get_object_archive(output))
-    isdir(folder) || return false
-    @info "build_executable: removing $folder, the object archive of a build of another way"
-    rm(folder; recursive = true)
-    true
+    limit = _find_compiler_server_limit(incremental, strip_metadata, cpu_target)
+    if limit !== nothing
+        @info "build_executable: this build asks for $limit, which a build with " *
+              "CompilerServer.jl does not give, so it compiles the whole program with " *
+              "PackageCompiler"
+        return :plain
+    end
+    missing_part = find_missing_compiler_server_part()
+    if missing_part === nothing
+        @info "build_executable: this build compiles with CompilerServer.jl.\n" *
+              describe_compiler_server_build()
+        return :compiler_server
+    end
+    @info "build_executable: $missing_part, so this build compiles the whole program " *
+          "with PackageCompiler"
+    :plain
 end
 
 # The state of the compiler server of `output` goes when a build of another way
@@ -198,8 +160,7 @@ _make_compiler_server_keywords(; optimization::Integer, debug_info::Integer,
 # keeps the program.
 function _make_compiler_server_step(found::Bool)
     (project, out, program; force, optimization, debug_info, strip_metadata,
-     strip_uncompiled, cpu_target, incremental, filter_stdlibs) -> begin
-        _remove_linked_output!(out)
+     cpu_target, incremental, filter_stdlibs) -> begin
         build = getfield(Base.require(COMPILER_SERVER), :executable_build)
         @info "Building $program with CompilerServer.jl" found
         Base.invokelatest(build, String(project), String(out);

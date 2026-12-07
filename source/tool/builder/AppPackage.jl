@@ -31,9 +31,7 @@ get_app_module_name(name::AbstractString) =
 Prepare what a script that starts the program `name` from the checkout runs,
 and answer it as `(path, module_name)`: the package of the binary, which
 `build(; compile = false, resolve = true)` writes, and its module. The script
-loads that package as Julia does and starts `julia_main`. With the reactive
-Julia, the first start after a small change compiles a patch of the changed
-package on top of its compiled file, and the packages above it keep theirs.
+loads that package as Julia does and starts `julia_main`.
 """
 function prepare_program_start!(build; name::AbstractString)
     project = build(; compile = false, resolve = true)

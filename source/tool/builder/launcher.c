@@ -6,31 +6,20 @@
 // `Base.ARGS` and `Base.PROGRAM_FILE` with `jl_eval_string`, and the first
 // such call compiles the JuliaSyntax parser to read one line: about 90 ms
 // before the program's first instruction, on every start. This entry uses only
-// the C API on objects the image already holds — the arrays, the bindings, and
-// the `julia_main` method the workload compiled — so the start pays the image
-// restore and nothing else.
+// the C API on objects that the image holds: the arrays, the bindings, and the
+// `julia_main` method. So the start pays the restore of the image and nothing
+// else.
 //
-// **Two forms, chosen when the launcher is compiled.**
-//
-// *The image is this executable*, the default. The build links the image's
-// object archive into the program, and links the program as an `ET_EXEC`, so
-// the image sits at the address the linker gave it, at every start, and a
-// restore done once can stay done. The loader finds the image through the
-// handle of the running program. `jl_options.image_file` then names the
-// directory of the executable, because the running program's link map has no
-// name; nothing in such a program reads it after the restore.
-//
-// *The image is a file of the bundle*, with `IMAGE_IN_FILE` defined. The
-// runtime loads `lib/julia/sys.so`, the image that it finds beside its own
-// libraries, and `jl_options.image_file` names that file. A program that a
-// build with the compiler server made reads the name: it loads the file of
-// changes of its image from the folder beside the image.
+// **The image is a file of the bundle.** The runtime loads `lib/julia/sys.so`,
+// the image that it finds beside its own libraries, and
+// `jl_options.image_file` names that file. A program that a build with the
+// compiler server made reads the name: it loads the file of changes of its
+// image from the folder beside the image.
 //
 // `JULIA_MAIN` is `<Module>.julia_main`, defined on the compiler command line
 // by the build, the same way PackageCompiler defines it.
 // ============================================================================
 
-#include <dlfcn.h>
 #include <errno.h>
 #include <libgen.h>
 #include <limits.h>
@@ -46,54 +35,6 @@
 JULIA_DEFINE_FAST_TLS
 #else
 JULIA_DEFINE_FAST_TLS()
-#endif
-
-// ---------------------------------------------------------------------------
-// The stub table: one fixed address in this program for each entry point of
-// the runtime that the image points at. Only a program that holds its image
-// has it.
-//
-// **The image is restored once, in the build, and the restore writes a pointer
-// into the image for every entry point it names.** Those entry points —
-// `jl_fptr_args` and its four companions, and the 67 builtin functions — live
-// in `libjulia-internal`, which the loader puts at a new address at every
-// start, so their pointers cannot be written into the file. There are 29,000
-// of them, spread over 8,500 pages of the image, and writing them costs 8 ms
-// of copy-on-write at each start.
-//
-// A stub is a jump through a pointer. The stubs are in this program, which is
-// an `ET_EXEC` at one address, so the image points at the stubs and the file
-// holds those pointers. The runtime fills `jl_prelink_stub_targets` at each
-// start, which is 72 stores into one page, and finds the table by these three
-// symbols. A program without them keeps its restore.
-//
-// The cost is one indirect jump on a call that goes through such a slot, which
-// is a dynamic dispatch. A call into the image's own code does not pass here.
-// ---------------------------------------------------------------------------
-
-#ifndef IMAGE_IN_FILE
-#define JL_PRELINK_STUB_COUNT 128
-#define JL_PRELINK_STUB_STRIDE 16
-
-void *jl_prelink_stub_targets[JL_PRELINK_STUB_COUNT];
-const size_t jl_prelink_stub_count = JL_PRELINK_STUB_COUNT;
-const size_t jl_prelink_stub_stride = JL_PRELINK_STUB_STRIDE;
-
-#if defined(__x86_64__)
-__asm__(
-    ".text\n"
-    ".balign 16\n"
-    ".globl jl_prelink_stubs\n"
-    ".type jl_prelink_stubs, @function\n"
-    "jl_prelink_stubs:\n"
-    ".set jl_prelink_stub_index, 0\n"
-    ".rept 128\n"
-    "  .balign 16\n"
-    "  jmp *jl_prelink_stub_targets+jl_prelink_stub_index*8(%rip)\n"
-    "  .set jl_prelink_stub_index, jl_prelink_stub_index + 1\n"
-    ".endr\n"
-    ".size jl_prelink_stubs, .-jl_prelink_stubs\n");
-#endif
 #endif
 
 // Print the pending exception and stop. `showerror` is fetched before the
@@ -219,16 +160,7 @@ int main(int argc, char *argv[]) {
     }
     set_depot_load_path(dirname(dirname(exe_path)));
 
-#ifdef IMAGE_IN_FILE
     jl_init();
-#else
-    void *self = dlopen(NULL, RTLD_NOW | RTLD_NOLOAD | RTLD_LOCAL);
-    if (self == NULL) {
-        fprintf(stderr, "ERROR: cannot open this executable as a library: %s\n", dlerror());
-        return 1;
-    }
-    jl_init_with_image_handle(self);
-#endif
     jl_set_ARGS(program_argc, argv);
     set_program_arguments(program_argc, argv);
 
