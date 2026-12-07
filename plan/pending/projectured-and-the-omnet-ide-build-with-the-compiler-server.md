@@ -2257,9 +2257,8 @@ is `c101fa8ed`.
       `OmnetLegacyFormat` 783 of 3,991, `OmnetLegacyResultPresentation` 660 of 2,712,
       `OmnetIdeBuild` 265 of 1,858. No projectured package warns, because the build takes
       the lists of step 15.
-    - **M2 with omnet lists that fit our Julia is not measured.** Lists that resolve put
-      more code into the image, so the memory of the job can rise, and the margin is
-      0.40 GiB.
+    - **M2 with omnet lists that fit our Julia** was not measured in this first measure.
+      The measure with the new lists is below.
     - **A fault of the sources, in the two programs:** each run writes one warning "The
       agent did not stop", a `MethodError` for `stop_agent_connection!(::Nothing)`. This
       plan does not correct it.
@@ -2298,6 +2297,56 @@ is `c101fa8ed`.
       (`source/tool/record_rebuild_calls.jl`).
     - *The commit:* omnet-julia `3a3ac4a85` on the branch `builds-with-the-compiler-server`.
       No land and no push. The lists stay on the branch until the switch.
+  - **Measured again with the new lists, 2026-12-07.** The build of the compiler server
+    and the drive, as in the first measure: `bin/build_omnet_ide`, one job of 8 cores with
+    no network, from a depot with the compiled files of the build tool only. The sources
+    are omnet-julia `3a3ac4a85` and projectured-julia `ee5a6045c`. A job of another session
+    ran beside each run, with the load of one core (simulations of INET C++). The merged
+    build was not made again: it takes the lists of `main`, which did not change.
+
+    | The first build of the compiler server | The lists of 2026-11-26 | The new lists |
+    |---|---|---|
+    | Wall time of the command | 697.8 s | 725.9 s |
+    | Memory of the job, largest (`memory.stat anon`) | 9.60 GiB | 9.43 GiB |
+    | The job with its file cache (`memory.peak`, cap 24 GiB) | 14.11 GiB | 14.31 GiB |
+    | Largest process (`VmHWM`), the loaded process in the save | 9.55 GiB | 9.66 GiB |
+    | Largest process that writes a package file (`DataFrames`) | 0.72 GiB | 0.73 GiB |
+    | Image file | 1,091 MiB | 1,101 MiB |
+    | Start of the program in the report of the builder | 0.41 s | 0.4 s |
+    | Packages with a list that fails | 4 | 0 |
+
+    | The drive of 287 gestures | Merged branch, one run | Compiler server, the lists of 2026-11-26, one run | Compiler server, the new lists, two runs |
+    |---|---|---|---|
+    | Statements at the start of the window | 4 | 191 | 18 and 18 |
+    | Statements in the gestures | 112 | 1,824 | 146 and 147 |
+    | The sum | 116 | 2,015 | 164 and 165 |
+    | Gestures that compile no statement | 263 | 195 | 260 and 259 |
+    | Compile time of the statements of the sum | 1.39 s | 29.34 s | 2.04 s and 0.43 s |
+    | Wall time of the start and the gestures | 232.3 s | 250.6 s | 229.7 s and 227.5 s |
+    | Largest resident size of the run | 2.39 GiB | 2.01 GiB | 1.92 GiB and 1.89 GiB |
+
+    - **M1 holds with the new lists:** 725.9 s against 2,005.6 s.
+    - **M2 holds with the new lists:** 9.43 GiB, under the 10 GiB of D15 by 0.57 GiB. The
+      two builds of this step give 9.60 and 9.43 GiB, and three builds of step 9 gave
+      9.03, 9.50 and 9.66 GiB. So the memory changes by about 0.6 GiB from build to build,
+      and the lists do not decide it.
+    - **The time by step** (`builds.txt`): the app folder 4.1 s; the package files 60.2 s;
+      the loaded process 600.9 s, of which the load 32.3 s, inference and machine code
+      512.8 s and the save 51.0 s; the link 1.9 s; the results of the image for later edits
+      51.7 s.
+    - **The code that compiles when the program runs:** 164 and 165 statements, against
+      116 of the merged program and 2,015 with the old lists. The difference of 48
+      statements is in 13 of the 291 marks of the drive: one press of the return key
+      gives 22 of them (methods of Base and of DataAPI for collections, such as `map`,
+      `mapreduce`, `copyto!`, `collect_similar` and `defaultarray`), the start of the
+      window 14, and a press on "Run" 5. 91 statements are in the two programs, 73 only in
+      the program of the compiler server and 25 only in the merged one. The run is not
+      slower.
+    - **The count of M6 misses by 48 statements (41 %) on the omnet IDE.** On projectured
+      it misses by 14 (4.7 %, step 15). The verdict is the owner's, in step 18.
+    - **The checks.** `test/build.jl` in `environment/build` on our Julia: 123 pass, 1
+      marked, as on the merged Julia. The parts of omnet-julia on our Julia are in step
+      17; the guard `test_ide_gestures_compile_little` passes there.
   - **Data:** `/var/tmp/ide-build-memory/omnet-ide-builder-2026-12-06` holds the logs, the
     memory samples, the runs of the drive, the scripts and a README.
   - **Done 2026-12-06.** The omnet IDE builds with the compiler server through
