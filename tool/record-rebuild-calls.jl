@@ -1,16 +1,15 @@
-# Record the calls that the build process compiles in a reactive rebuild into
+# Record the calls that the build process compiles in a build after an edit into
 # `package/ProjecturedBuilder/precompile/rebuild.txt`, from a file that
 # `--trace-compile` wrote:
 #
-#     julia --project=environment/build --trace-compile=<trace> tool/build-binary.jl projectured
-#     julia --project=environment/build tool/record-rebuild-calls.jl <trace>
+#     julia --trace-compile=<trace> tool/build-binary.jl projectured
+#     julia --project=environment/build-compiler-server tool/record-rebuild-calls.jl <trace>
 #
-# The traced build must be a rebuild: its output holds a reactive store, and the
-# Julia is the reactive one. The preference `precompile_calls` of
-# `ProjecturedBuilder` must be "none" for the traced build, so that the trace
-# sees the calls that the list holds now. The list keeps the calls that
-# `ProjecturedBuilder` sees. PackageCompiler, which a build loads by its
-# identity, compiles its own rebuild path in its package image.
+# The traced build must be a build after an edit with the compiler server: the
+# Julia has the hooks of CompilerServer.jl, and the output holds the state of an
+# earlier build. The preference `precompile_calls` of `ProjecturedBuilder` must
+# be "none" for the traced build, so that the trace sees the calls that the
+# list holds now. The list keeps the calls that `ProjecturedBuilder` sees.
 
 using ProjecturedBuilder
 
@@ -20,7 +19,7 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 
 length(ARGS) == 1 || error("record-rebuild-calls: give the file that --trace-compile wrote")
 calls = PRECOMPILE.collect_traced_calls(only(ARGS))
-closures = PRECOMPILE.collect_package_closures(joinpath(ROOT, "environment", "build"))
+closures = PRECOMPILE.collect_package_closures(joinpath(ROOT, "environment", "build-compiler-server"))
 kept = filter(call -> PRECOMPILE.find_call_owner(call, ["ProjecturedBuilder"], closures;
                                                  fallback = "") == "ProjecturedBuilder", calls)
 path = PRECOMPILE.write_recorded_calls!(joinpath(ROOT, "package", "ProjecturedBuilder",

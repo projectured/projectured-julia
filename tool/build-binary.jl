@@ -11,7 +11,8 @@
 # A Julia with the hooks of CompilerServer.jl builds in
 # `environment/build-compiler-server`, whichever project the command line names:
 # that environment holds CompilerServer.jl and the PackageCompiler that it
-# builds with.
+# builds with. Each other Julia builds in `environment/build`, and compiles the
+# whole program with PackageCompiler at each build.
 
 using Pkg
 

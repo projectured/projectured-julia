@@ -1,12 +1,11 @@
 # The build environment of a Julia with the hooks of CompilerServer.jl:
-# `ProjecturedBuilder`, CompilerServer.jl, and the released PackageCompiler that
+# `ProjecturedBuilder`, CompilerServer.jl, and the PackageCompiler that
 # CompilerServer.jl writes the bundle with. `tool/build-binary.jl` builds in
 # this environment with such a Julia, and in `environment/build` with each other
 # Julia.
 #
-# **Two environments, because one can not hold both compilers.**
-# `environment/build` holds the branch `reactive` of the fork of
-# PackageCompiler, and CompilerServer.jl needs the released one.
+# **Two environments, because CompilerServer.jl needs Julia 1.14 or later.** A
+# Julia 1.13 can not resolve an environment that holds it.
 # `Pkg.update("CompilerServer")` takes a newer commit of its branch `main`.
 
 [deps]

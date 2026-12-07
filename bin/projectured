@@ -15,11 +15,6 @@
 # the first start after a change compiles what changed. It uses the `julia`
 # that it finds on PATH.
 #
-# **After a small change, the reactive Julia starts in seconds.** Another Julia
-# compiles the changed package and every package above it again. The reactive
-# Julia compiles a patch of the changed package on top of its compiled file,
-# and the packages above it keep theirs.
-#
 # **It is the same program and not an imitation.** The build function writes the
 # package that a build compiles, and asked with `compile = false` it writes that
 # package and stops. There is one `julia_main`, and both reach it.
