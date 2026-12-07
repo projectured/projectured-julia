@@ -2416,6 +2416,160 @@ is `c101fa8ed`.
 - [ ] **18. The report of the conditions M1 to M8,** with each number and what it measures.
   The owner says if the builds switch. The switch is the juliaup override of the two
   repositories.
+  - **A draft of the assistant, 2026-12-07,** by the word of the owner ("yes, run step 17
+    and draft step 18"). The verdict of each condition is the owner's. The column "Reading
+    of the assistant" is a proposal, and the step stays open.
+  - **The two systems.** "Merged" is the merged Julia `merged-next` (1.13.4) with the
+    reactive build. "Compiler server" is our Julia `1.14.0-beta2.36` with CompilerServer.jl
+    (the source of `67948ba`). Each build is one job of `bounded-run` with 8 cores and no
+    network. The memory of a job is `memory.stat anon`: all its processes, with no file
+    cache. Each row names the step that holds the conditions of its numbers.
+
+    | | Condition and limit | Merged | Compiler server | Reading of the assistant |
+    |---|---|---|---|---|
+    | M1 | First build of projectured, wall time of the command; not longer (step 15) | 1,649.2 s | 512.6 s | holds: 3.2 times shorter |
+    | M1 | First build of the omnet IDE, wall time of the command; not longer (step 16) | 2,005.6 s | 725.9 s | holds: 2.8 times shorter |
+    | M2 | First build of the omnet IDE, memory of the job; under 10 GiB (step 16) | 28.25 GiB | 9.43 GiB | holds, with 0.4 to 0.6 GiB of room |
+    | M2 | The largest process that writes a package file in that build; under 3 GiB (step 16) | 2.21 GiB | 0.73 GiB | holds for the build; open point 3 |
+    | M3 | Edit of the body of a function, wall time of the build command; not longer (this step) | 37.1 s | 7.8 to 8.0 s, a file of changes; 101.9 and 121.0 s, the whole image, when an export edit is in the changes | holds with no export edit in the changes: 4.6 times shorter; else it does not hold; open point 1 |
+    | M3 | A new `import` line; not longer (this step) | 29.7 s | 8.5 s, a file of changes | holds: 3.5 times shorter |
+    | M4 | An exported name comes; a file of changes, and not longer (this step) | 33.1 s | 26.3 s, a file of changes; 164.0 to 166.9 s, the whole image, when a body edit is in the changes | holds with no body edit in the changes; else it does not hold; open point 1 |
+    | M4 | An exported name leaves; a file of changes, and not longer (this step) | 49.4 s | 19.3 to 19.4 s, a file of changes; a body edit after it gives the whole image, 121.0 s | holds with no body edit in the changes; else it does not hold; open point 1 |
+    | D10 | A new global variable with no `const`; a new module (the known difference; this step) | 29.6 s; 29.5 s | 113.7 s; 90.0 s, the whole image | accepted by D10 |
+    | M5 | Start of the executable of projectured: the median of 20 starts of `--build-info` (step 14) | 48.7 ms | 312.8 ms | accepted by D17 |
+    | M6 | Statements that compile in the drive of projectured, 174 gestures; not more (step 15) | 296 | 310 and 310 | 14 more (4.7 %); the run is not slower |
+    | M6 | Statements that compile in the drive of the omnet IDE, 287 gestures; not more (step 16) | 116 | 164 and 165 | 48 more (41 %); the run is not slower |
+    | M7 | Each test part passes one time on our Julia (step 17) | not applicable | projectured: 799 of 799 parts; omnet: 272 of 272 parts and its three other suites; 9 parts in a second run | holds |
+    | M8 | The unit tests and the gates of the compiler server (step 15, 2026-12-06) | not applicable | 473 of 473; the gates `project_run`, `changes` and `executable` pass | holds |
+
+  - **The edit measure of this step, 2026-12-07** (M3, M4, D10). The assistant chose the
+    edits and the order.
+    - *Conditions.* A chain is one job with 8 cores and no network: the first build of
+      projectured with `bin/build_projectured`, and then edits of the sources, each with a
+      build of the same output. The edits add up. Merged: a worktree of `main` `946a3c3fc`.
+      Compiler server: the plan branch `68356ed77`. Each number is the wall time of the
+      build command of one build. After each build the program started, and it printed the
+      edited text. A job of another session with the load of one core ran beside the
+      first two chains.
+    - *The edits.* Body: one more word in the text of an error message of
+      `run_application_command` (`Application.jl`). Import: a new line
+      `import ..PaneModule` in `ApplicationModule.jl`. Export: the name `_format_kinds`
+      comes into an `export` line of `source/kernel/agent/AgentModule.jl`, and leaves it
+      again (the edit of the steps 11 and 12). Global: a new line `p18_counter = 0`.
+      Module: a new module `P18Module`.
+    - *The first chain,* the same six edits for each system. The memory is the largest
+      `memory.stat anon` of the job in the build.
+
+      | Build | Merged | Compiler server | Its form with the compiler server |
+      |---|---|---|---|
+      | first | 1,372.2 s, 23.87 GiB | 525.0 s, 8.12 GiB | the first build |
+      | body | 37.1 s, 2.31 GiB | 8.0 s, 1.62 GiB | a file of changes |
+      | import | 29.7 s, 2.40 GiB | 8.5 s, 1.71 GiB | a file of changes |
+      | export comes | 33.1 s, 2.41 GiB | 166.9 s, 4.62 GiB | the whole image |
+      | export leaves | 49.4 s, 2.39 GiB | 19.4 s, 3.15 GiB | a file of changes |
+      | global | 29.6 s, 2.43 GiB | 113.7 s, 4.39 GiB | the whole image (D10) |
+      | module | 29.5 s, 2.46 GiB | 90.0 s, 4.67 GiB | the whole image (D10) |
+
+      Each merged build of an edit writes an overlay. Its compile step takes 4.7 to 5.0 s,
+      and the other 25 to 45 s are the build tool: its start, the resolve, the bundle.
+    - *Two more chains with the compiler server,* because step 11 gave a file of changes
+      in 25.1 s for the edit "export comes", and the first chain gave the whole image.
+
+      | The second chain | | The third chain | |
+      |---|---|---|---|
+      | first | 515.7 s | first | 513.4 s |
+      | export comes | 26.3 s, a file of changes | body | 7.8 s, a file of changes |
+      | export leaves | 2.9 s, nothing changed | export comes | 164.0 s, the whole image |
+      | body | 7.8 s, a file of changes | export leaves | 19.3 s, a file of changes |
+      | export comes | 166.2 s, the whole image | body, a second word | 121.0 s, the whole image |
+      | export leaves | 19.4 s, a file of changes | export comes | 11.3 s, a file of changes |
+      | import | 19.5 s, a file of changes | body, a third word | 101.9 s, the whole image |
+      | export comes | 7.1 s, a file of changes | | |
+
+    - *The result.* A file of changes carries each change since the last whole image. When
+      these changes hold the export edit and a body edit, the build writes the whole image:
+      5 of 5 such builds, 101.9 to 166.9 s. The export edit is "comes" in 4 of them and
+      "leaves" in 1. The body edit is the first of the two in 3 of them and the last in 2.
+      When the changes hold only one of the two, the build writes a file of changes: 7.8 to
+      26.3 s. The last "export comes" of the second chain carries only the import line,
+      because the image of before holds the name.
+    - *The cause, as far as the records of the store show it.* The export edit makes the
+      two loops run again that export the names of the kernel (`KernelModule.jl:15`,
+      `ProjecturedKernel.jl:56`). So the check of the written pages (step 11) runs around
+      the evaluations of the build. With the body edit in the changes, these evaluations
+      write 8,681 to 196,953 words of the image (three builds), and 4 of them have no owner
+      that the check knows. The reason of the build is "an evaluation wrote the word
+      +230de580 of the image, whose owner a search from the globals did not find, and 3
+      more words" (the second chain). With no body edit, they write 154 to 199 words (four
+      builds), and the check accepts each one. The 4 words are two words side by side that
+      change from 0 to a pointer, and two words in which two bytes change. Their owner was
+      not searched.
+    - *The steps 11 and 12* measured the export edit as the only edit after a first build.
+      Each case of the gate `changes` has one edit, and its last case has two: a body edit
+      and a new function. So no check had an export edit and a body edit in one build.
+    - *Not measured:* an export line of a module of another package; the same edits on the
+      omnet IDE; a second run of the first chain.
+    - *Data:* `/var/tmp/ide-build-memory/edits-2026-12-07` (the README has the tables, the
+      scripts and the records of the store after each build of the two last chains).
+  - **What each number measures, and what is not measured.**
+    - *M1.* One build of each system. The lists of the build of the compiler server are
+      those that were recorded on our Julia (D21, D23). The merged build runs its workload
+      for a trace; a build with the compiler server runs no workload (D20). In the merged
+      build of step 15 and of this step, the lists of 11 packages of `main` fail on the
+      merged Julia, because more than 10 % of their lines do not resolve. The first builds
+      of the edit measure, with one more job beside the merged one: 1,372.2 s merged, and
+      513.4 to 525.0 s with the compiler server (three builds).
+    - *M2.* The two builds of step 16, with the build command, gave 9.60 and 9.43 GiB.
+      The builds of the steps 8 and 9, before the builder had this way, gave 8.8 to
+      9.66 GiB. The limit was 8 GiB before D15.
+    - *M5.* The omnet IDE: 0.06 s against 0.4 s for one start in the report of the builder
+      (step 16), and 435 ms for the median of 10 starts with the compiler server (step 9).
+      The start from a cold file cache and the time to the first frame are not measured.
+    - *M6.* A statement is one line of `--trace-compile` in one run of the drive. The
+      gestures that compile nothing take the same time in the two programs. The run speed
+      of code that does numeric work is not measured.
+    - *M7.* The tests ran with the lists of the two branches. 8 parts passed a memory
+      limit that comes from the merged Julia, and one check fails at some times (step 17).
+    - *M8.* The gates `changes` and `executable` compare the program of a rebuild with the
+      program of a whole build of the same sources (D16). They ran on our Julia with commit
+      36 and the source of CompilerServer.jl that the builds of this report use.
+    - *The steps 7 to 14* measured programs of our Julia before commit 36 (the fault of
+      the zeros in inline union fields). Their build times, memory and start times were
+      not measured again. The rows M1 to M4, D10, M6 and M7 of this table are of commit 36.
+  - **Open points for the owner.**
+    1. *M3 and M4 when the changes hold an export edit and a body edit* (the edit measure
+       above). Each such build writes the whole image: 101.9 to 166.9 s, against 29.5 to
+       49.4 s for a merged build of an edit. The assistant expects that this is the usual
+       case of a work session, because a body edit is the most frequent edit. It was not
+       counted. D10 says that an exported name that comes and one that leaves block the
+       switch. The repair is a change of the compiler server, and it is not started: the
+       owner of the 4 words is not known, so its size is not known. Recommendation of the
+       assistant: a bounded step that finds the owner of the 4 words, before the verdict
+       of M4.
+    2. *M6 on the omnet IDE.* The program of the compiler server compiles 48 statements
+       more in the drive (164 against 116), and it is not slower. On projectured the
+       difference is 14. The limit says "not more code".
+    3. *M2, the 3 GiB of a package binary.* The number came from the start of the IDE from
+       source (`bin/omnet_ide` of the checkout, 2026-12-03), where the largest process
+       that writes a package image needed 7.3 GiB (`ProjecturedPlatform`). A build with
+       the compiler server writes no package image for a package of the two repositories:
+       their code is in the image of the program. The start from source on our Julia was
+       not measured. Open since step 8.
+    4. *The lists after the switch.* A package has one list, and the lists of the two
+       branches fit our Julia. On the merged Julia 29.6 % of their lines for projectured do
+       not resolve (step 15), so a test run there compiles more after the lists land.
+       The tests stay on stock Julia (P11).
+    5. *What lands at the switch.* The branch of projectured-julia (the lists, the order of
+       a recording, this plan), the branch of omnet-julia (the second build environment,
+       the lists), and the documents of CompilerServer.jl (`698afdc`). Commit 36 of our
+       Julia is local and not pushed. No land and no push were made for the steps 14 to 18.
+    6. *The two points of step 17:* a test part needs about 1.2 times the memory on our
+       Julia, and `test_editor_memory_cycle` fails at some times there.
+    7. *Faults of the sources that the measures found and this plan does not correct:* the
+       warning "The agent did not stop" at the end of each program
+       (`stop_agent_connection!(::Nothing)`); 13 of 142 examples fail in the workload of
+       ProjecturedExample (step 15); two build tests of omnet-julia fail when a real build
+       left `build/omnet_ide` (step 16).
 - [ ] **19 (P, O). The merged way leaves the builder** (P13), and the build guide, the setup
   guide and the document of the builder describe the build as it is then.
 
