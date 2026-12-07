@@ -1,6 +1,6 @@
 # The undo joins typed keys by their times
 
-Status (2026-12-07): APPROVED. The owner, 2026-12-07: "yes, change the undo package". The work
+Status (2026-12-07): DONE. The owner, 2026-12-07: "yes, change the undo package". The work
 runs on the branch `undo-key-times`, in the worktree `../projectured-julia-undo-key-times`.
 
 ## 1. The problem
@@ -43,6 +43,15 @@ that it wants.
   an outer buffer keeps the time of the key, also when it begins a new run below.
   `documentation/package/platform/undo/undo.md` says that a run compares the times of the
   keys. omnet-julia and inet-julia use none of the changed names.
-- [ ] 2. **The checks before a land.** All the parts of projectured-julia, and the fast parts
+- [x] 2. **The checks before a land.** All the parts of projectured-julia, and the fast parts
   of omnet-julia against the branch. **Done when:** each gives no unmarked fail and no error.
-- [ ] 3. **The land**, with the word of the owner.
+  **Done 2026-12-07, with a smaller scope by the word of the owner:** "we talked about only
+  testing the package that is changed and we should not test packages which depend on that".
+  The run of all the parts was stopped after 737 of its 801 parts, with no fail and no error
+  in them. The 302 parts of the changed package, `ProjecturedPlatform`, were all among them:
+  239 548 pass, 0 fail, 0 error. The fast parts of omnet-julia `5878ae4fc` against the branch
+  gave 265 parts, all `done`: 43 039 pass, 0 fail, 0 error and 264 broken (the count of
+  `test_task_group_pane` changes from run to run). The changed test packages hold no list of
+  recorded calls (`ProjecturedPlatformTest` has none), so no record follows the land.
+- [x] 3. **The land**, with the word of the owner: "if both pass, land and push". Landed on
+  `main` 2026-12-07 with a fast-forward.
