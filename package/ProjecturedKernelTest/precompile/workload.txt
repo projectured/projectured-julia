@@ -11,6 +11,11 @@ Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Array{Pro
 Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Float64, 1}, Array{Symbol, 1}}}, Int64}
 Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{String, 1}, Array{String, 1}}}, Int64}
 Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Array{Base.SubString{String}, 1}}}, Int64}
+Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{Int64, Int64}}}, Int64}
+Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{Int64}}}, Int64}
+Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{String, Int64}}}, Int64}
+Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{String}}}, Int64}
+Tuple{Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{}}}, Int64}
 Tuple{Base.Returns{Bool}, Any, Vararg{Any}}
 Tuple{Base.Returns{Bool}, Any}
 Tuple{Base.WeakKeyDictFinalizer{Base.WeakKeyDict{Task, ProjecturedKernel.ToolModule.EvaluationResult}}, Task}
@@ -264,8 +269,8 @@ Tuple{ProjecturedKernel.OperationModule.var"#describe_operation##0#describe_oper
 Tuple{ProjecturedKernel.ProjectionModule.var"##read_projection_gesture#43", Nothing, typeof(ProjecturedKernel.ProjectionModule.read_projection_gesture), ProjecturedKernelTest.DefaultsPrefixProjection, Nothing, ProjecturedKernel.IntentModule.CollectIntents}
 Tuple{ProjecturedKernel.ProjectionModule.var"##read_projection_gesture#43", Nothing, typeof(ProjecturedKernel.ProjectionModule.read_projection_gesture), ProjecturedKernelTest.DefaultsProbeProjection, Nothing, ProjecturedKernel.IntentModule.CollectIntents}
 Tuple{ProjecturedKernel.ProjectionModule.var"##read_projection_gesture#43", Nothing, typeof(ProjecturedKernel.ProjectionModule.read_projection_gesture), ProjecturedKernelTest.RerootProbeProjection, Nothing, ProjecturedKernel.IntentModule.CollectIntents}
-Tuple{ProjecturedKernel.ProjectionModule.var"#181#182"{ProjecturedKernel.ProjectionModule.var"#make_final_holding_cell##0#make_final_holding_cell##1", ProjecturedKernel.ProjectionModule._HeldFinalValue, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
-Tuple{ProjecturedKernel.ProjectionModule.var"#181#182"{ProjecturedKernelTest.var"#test_provisional_output##6#test_provisional_output##7", ProjecturedKernel.ProjectionModule._HeldFinalValue, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
+Tuple{ProjecturedKernel.ProjectionModule.var"#161#162"{ProjecturedKernel.ProjectionModule.var"#make_final_holding_cell##0#make_final_holding_cell##1", ProjecturedKernel.ProjectionModule._HeldFinalValue, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
+Tuple{ProjecturedKernel.ProjectionModule.var"#161#162"{ProjecturedKernelTest.var"#test_provisional_output##6#test_provisional_output##7", ProjecturedKernel.ProjectionModule._HeldFinalValue, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{ProjecturedKernel.ProjectionModule.var"#_get_inner_extent##0#_get_inner_extent##1"{ProjecturedKernel.CellModule.ReactiveCell{Any}, Int64}}
 Tuple{ProjecturedKernel.ProjectionModule.var"#_get_inner_extent##0#_get_inner_extent##1"{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{ProjecturedKernel.ProjectionModule.var"#_get_output_path_computations##0#_get_output_path_computations##1"{ProjecturedKernelTest.ChildPathProbeHolder{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ProjectionModule.var"#set_child_path_computations!##0#set_child_path_computations!##1"{Tuple{ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}, Nothing}}
@@ -279,8 +284,14 @@ Tuple{ProjecturedKernel.ReferenceModule.var"#_fields_equal##0#_fields_equal##1"{
 Tuple{ProjecturedKernel.ReferenceModule.var"#_fields_hash##0#_fields_hash##1"{ProjecturedKernel.ReferenceModule.PatStepField}, UInt64, Int64}
 Tuple{ProjecturedKernel.ReferenceModule.var"#_gen_build_path##2#_gen_build_path##3", ProjecturedKernel.ReferenceModule.ReferenceSyntaxExtension}
 Tuple{ProjecturedKernel.ReferenceModule.var"#_gen_build_path##2#_gen_build_path##3", ProjecturedKernel.ReferenceModule.ReferenceSyntaxField}
+Tuple{ProjecturedKernel.ReferenceModule.var"#_has_ordered_ranges##0#_has_ordered_ranges##1", ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{ProjecturedKernel.ReferenceModule.var"#_parse_value##0#_parse_value##1", ProjecturedKernel.ReferenceModule.PatValueBind}
 Tuple{ProjecturedKernel.ReferenceModule.var"#_parse_value##0#_parse_value##1", ProjecturedKernel.ReferenceModule.PatValueLiteral}
+Tuple{ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##0#_sample_pattern_values##1"{Array{Symbol, 1}}, Tuple{Int64, Int64}}
+Tuple{ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##0#_sample_pattern_values##1"{Array{Symbol, 1}}, Tuple{Int64}}
+Tuple{ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##0#_sample_pattern_values##1"{Array{Symbol, 1}}, Tuple{String, Int64}}
+Tuple{ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##0#_sample_pattern_values##1"{Array{Symbol, 1}}, Tuple{String}}
+Tuple{ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##0#_sample_pattern_values##1"{Array{Symbol, 1}}, Tuple{}}
 Tuple{ProjecturedKernel.ToolModule.var"##Resource#2", String, Function, String, Type{ProjecturedKernel.ToolModule.Resource}, String, String}
 Tuple{ProjecturedKernel.ToolModule.var"##_excerpt#135", Int64, typeof(ProjecturedKernel.ToolModule._excerpt), String, Array{ProjecturedKernel.ToolModule.SearchTerm, 1}, typeof(Base.Unicode.lowercase)}
 Tuple{ProjecturedKernel.ToolModule.var"##run_in_code_unit#18", Array{String, 1}, typeof(ProjecturedKernel.ToolModule.run_in_code_unit), ProjecturedKernel.ToolModule.var"#72#73"{typeof(ProjecturedKernel.ToolModule._describe_value_for_model), Task, ProjecturedKernel.ToolModule.ToolSet, NamedTuple{(:name,), Tuple{String}}, ProjecturedKernel.ToolModule.var"#53#54"{String}}, NamedTuple{(:name,), Tuple{String}}}
@@ -337,27 +348,27 @@ Tuple{ProjecturedKernel.ToolModule.var"#_start_meaning_vectors!##0#_start_meanin
 Tuple{ProjecturedKernel.ToolModule.var"#wait_in_code_unit##4#wait_in_code_unit##5"{Base.GenericCondition{Base.ReentrantLock}}}
 Tuple{ProjecturedKernelExample.var"##FakeLlm#9", Int64, Float64, String, String, Type{ProjecturedKernelExample.FakeLlm}, String}
 Tuple{ProjecturedKernelTest.var"##ICDmRuleY#795", Int64, Int64, String, Bool, Nothing, Nothing, Type{ProjecturedKernelTest.DmRuleY{ProjecturedKernel.CellModule.ImmutableCell{Int64}, ProjecturedKernel.CellModule.ImmutableCell{Int64}, ProjecturedKernel.CellModule.ImmutableCell{String}, ProjecturedKernel.CellModule.ImmutableCell{Bool}, ProjecturedKernel.CellModule.ImmutableCell{Union{Nothing, ProjecturedKernel.ReferenceModule.Reference, ProjecturedKernel.DocumentModule.SelectionDocument{C1, C2, C3} where C3<:(ProjecturedKernel.CellModule.AbstractCell{T} where T) where C2<:(ProjecturedKernel.CellModule.AbstractCell{T} where T) where C1<:(ProjecturedKernel.CellModule.AbstractCell{T} where T)}}, ProjecturedKernel.CellModule.ImmutableCell{Union{Nothing, ProjecturedKernel.ReferenceModule.Reference}}}}}
-Tuple{ProjecturedKernelTest.var"##IGestureProbeImmutable#1066", Int64, Nothing, Type{ProjecturedKernelTest.IGestureProbeImmutable}}
-Tuple{ProjecturedKernelTest.var"#1032#1033", ProjecturedKernelTest.CommandProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Nothing}
-Tuple{ProjecturedKernelTest.var"#1032#1033", ProjecturedKernelTest.CommandProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.EmptyReference}
-Tuple{ProjecturedKernelTest.var"#1038#1039", ProjecturedKernel.EventModule.KeyPress}
-Tuple{ProjecturedKernelTest.var"#1110#1111", ProjecturedKernelTest.MarkOperation}
-Tuple{ProjecturedKernelTest.var"#1112#1113", ProjecturedKernelTest.ClaimProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, ProjecturedKernelTest.MarkOperation}
-Tuple{ProjecturedKernelTest.var"#1123#1124", ProjecturedKernelTest.DeclineProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, Nothing}
-Tuple{ProjecturedKernelTest.var"#1169#1170", ProjecturedKernelTest.ShelfProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.ConcreteReference}
-Tuple{ProjecturedKernelTest.var"#1171#1172", ProjecturedKernel.EventModule.KeyDown}
-Tuple{ProjecturedKernelTest.var"#1173#1174", ProjecturedKernel.EventModule.KeyDown}
-Tuple{ProjecturedKernelTest.var"#1577#1578"{ProjecturedKernelTest.KernelFrameGuardProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}
-Tuple{ProjecturedKernelTest.var"#1583#1584"{Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, Int64}
-Tuple{ProjecturedKernelTest.var"#1585#1586"{ProjecturedKernelTest.var"#1593#1594", Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, ProjecturedKernel.EditorModule.Editor, Int64}
-Tuple{ProjecturedKernelTest.var"#1585#1586"{typeof(ProjecturedKernelTest._call_kernel_frame_guard_editor), Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, ProjecturedKernel.EditorModule.Editor, Int64}
-Tuple{ProjecturedKernelTest.var"#1585#1586"{typeof(ProjecturedKernelTest._post_kernel_frame_guard_operations), Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, ProjecturedKernel.EditorModule.Editor, Int64}
-Tuple{ProjecturedKernelTest.var"#1587#1588"{Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, ProjecturedKernel.EditorModule.Editor}
-Tuple{ProjecturedKernelTest.var"#1596#1597", Int64}
-Tuple{ProjecturedKernelTest.var"#1601#1602", Int64}
-Tuple{ProjecturedKernelTest.var"#1605#1606", ProjecturedKernel.EditorModule.Editor, Int64}
-Tuple{ProjecturedKernelTest.var"#1635#1636"{Base.Channel{Bool}, Array{Array{Any, 1}, 1}, Base.ReentrantLock}, Array{Any, 1}}
-Tuple{ProjecturedKernelTest.var"#1635#1636"{Nothing, Array{Array{Any, 1}, 1}, Base.ReentrantLock}, Array{Any, 1}}
+Tuple{ProjecturedKernelTest.var"##IGestureProbeImmutable#1069", Int64, Nothing, Type{ProjecturedKernelTest.IGestureProbeImmutable}}
+Tuple{ProjecturedKernelTest.var"#1035#1036", ProjecturedKernelTest.CommandProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Nothing}
+Tuple{ProjecturedKernelTest.var"#1035#1036", ProjecturedKernelTest.CommandProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.EmptyReference}
+Tuple{ProjecturedKernelTest.var"#1041#1042", ProjecturedKernel.EventModule.KeyPress}
+Tuple{ProjecturedKernelTest.var"#1113#1114", ProjecturedKernelTest.MarkOperation}
+Tuple{ProjecturedKernelTest.var"#1115#1116", ProjecturedKernelTest.ClaimProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, ProjecturedKernelTest.MarkOperation}
+Tuple{ProjecturedKernelTest.var"#1126#1127", ProjecturedKernelTest.DeclineProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, Nothing}
+Tuple{ProjecturedKernelTest.var"#1172#1173", ProjecturedKernelTest.ShelfProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.ConcreteReference}
+Tuple{ProjecturedKernelTest.var"#1174#1175", ProjecturedKernel.EventModule.KeyDown}
+Tuple{ProjecturedKernelTest.var"#1176#1177", ProjecturedKernel.EventModule.KeyDown}
+Tuple{ProjecturedKernelTest.var"#1580#1581"{ProjecturedKernelTest.KernelFrameGuardProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}
+Tuple{ProjecturedKernelTest.var"#1586#1587"{Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, Int64}
+Tuple{ProjecturedKernelTest.var"#1588#1589"{ProjecturedKernelTest.var"#1596#1597", Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, ProjecturedKernel.EditorModule.Editor, Int64}
+Tuple{ProjecturedKernelTest.var"#1588#1589"{typeof(ProjecturedKernelTest._call_kernel_frame_guard_editor), Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, ProjecturedKernel.EditorModule.Editor, Int64}
+Tuple{ProjecturedKernelTest.var"#1588#1589"{typeof(ProjecturedKernelTest._post_kernel_frame_guard_operations), Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, ProjecturedKernel.EditorModule.Editor, Int64}
+Tuple{ProjecturedKernelTest.var"#1590#1591"{Base.RefValue{Int64}, Base.Threads.Atomic{Int64}}, ProjecturedKernel.EditorModule.Editor}
+Tuple{ProjecturedKernelTest.var"#1599#1600", Int64}
+Tuple{ProjecturedKernelTest.var"#1604#1605", Int64}
+Tuple{ProjecturedKernelTest.var"#1608#1609", ProjecturedKernel.EditorModule.Editor, Int64}
+Tuple{ProjecturedKernelTest.var"#1638#1639"{Base.Channel{Bool}, Array{Array{Any, 1}, 1}, Base.ReentrantLock}, Array{Any, 1}}
+Tuple{ProjecturedKernelTest.var"#1638#1639"{Nothing, Array{Array{Any, 1}, 1}, Base.ReentrantLock}, Array{Any, 1}}
 Tuple{ProjecturedKernelTest.var"#647#648", ProjecturedKernelTest.JobProbeMid{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.GestureModule.MouseDwell, Nothing}
 Tuple{ProjecturedKernelTest.var"#649#650", ProjecturedKernelTest.JobProbeMid{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, Nothing}
 Tuple{ProjecturedKernelTest.var"#649#650", ProjecturedKernelTest.JobProbeMid{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, ProjecturedKernelTest.JobProbeText}
@@ -371,12 +382,12 @@ Tuple{ProjecturedKernelTest.var"#675#676", ProjecturedKernelTest.JobProbeTabled{
 Tuple{ProjecturedKernelTest.var"#756#757"{String}, ProjecturedKernelTest.ContractEntry{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{ProjecturedKernelTest.var"#758#759", ProjecturedKernelTest.ContractEntry{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{ProjecturedKernelTest.var"#760#761", ProjecturedKernelTest.ContractEntry{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
-Tuple{ProjecturedKernelTest.var"#952#953", ProjecturedKernel.EventModule.WindowInput{ProjecturedKernel.GestureModule.MouseClick}}
-Tuple{ProjecturedKernelTest.var"#974#975", ProjecturedKernelTest.GestureProbeArray{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.EmptyReference}
-Tuple{ProjecturedKernelTest.var"#974#975", ProjecturedKernelTest.GestureProbeLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Nothing}
-Tuple{ProjecturedKernelTest.var"#974#975", ProjecturedKernelTest.GestureProbeLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.EmptyReference}
-Tuple{ProjecturedKernelTest.var"#980#981", ProjecturedKernel.EventModule.KeyPress}
-Tuple{ProjecturedKernelTest.var"#982#983", ProjecturedKernelTest.GestureProbeLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, Nothing}
+Tuple{ProjecturedKernelTest.var"#955#956", ProjecturedKernel.EventModule.WindowInput{ProjecturedKernel.GestureModule.MouseClick}}
+Tuple{ProjecturedKernelTest.var"#977#978", ProjecturedKernelTest.GestureProbeArray{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.EmptyReference}
+Tuple{ProjecturedKernelTest.var"#977#978", ProjecturedKernelTest.GestureProbeLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Nothing}
+Tuple{ProjecturedKernelTest.var"#977#978", ProjecturedKernelTest.GestureProbeLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.EmptyReference}
+Tuple{ProjecturedKernelTest.var"#983#984", ProjecturedKernel.EventModule.KeyPress}
+Tuple{ProjecturedKernelTest.var"#985#986", ProjecturedKernelTest.GestureProbeLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, Nothing}
 Tuple{ProjecturedKernelTest.var"#_bare##0#_bare##1", Expr}
 Tuple{ProjecturedKernelTest.var"#_call_kernel_frame_guard_editor##0#_call_kernel_frame_guard_editor##1"{ProjecturedKernel.EditorModule.Editor, Int64, Base.Threads.Atomic{Int64}}}
 Tuple{ProjecturedKernelTest.var"#_job_nest_rule##0#_job_nest_rule##1", ProjecturedKernelTest.JobProbeBox{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.EventModule.KeyPress, ProjecturedKernelTest.JobProbeText}
@@ -397,6 +408,7 @@ Tuple{ProjecturedKernelTest.var"#_make_frame_guard_scene##2#_make_frame_guard_sc
 Tuple{ProjecturedKernelTest.var"#_make_headless_lazy_link##0#_make_headless_lazy_link##1"{Base.RefValue{Int64}, Int64}}
 Tuple{ProjecturedKernelTest.var"#_make_maker_of_dropped_fault_scope##2#_make_maker_of_dropped_fault_scope##3"}
 Tuple{ProjecturedKernelTest.var"#_make_read_cell##0#_make_read_cell##1"{ProjecturedKernel.CellModule.ReactiveCell{Any}}}
+Tuple{ProjecturedKernelTest.var"#_make_toy_node_pairs##0#_make_toy_node_pairs##1"{Array{ProjecturedKernel.ReferenceModule.ReferencePair, 1}}, Int64, Base.Dict{Symbol, Any}}
 Tuple{ProjecturedKernelTest.var"#_measure_detach_seconds##4#_measure_detach_seconds##5"{Int64, Array{ProjecturedKernel.CellModule.ReactiveCell{Any}, 1}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{ProjecturedKernelTest.var"#_out_probe_bindings##0#_out_probe_bindings##1"{String}, ProjecturedKernelTest.OutProbeBox{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.GestureModule.MouseDwell, Nothing}
 Tuple{ProjecturedKernelTest.var"#_out_probe_bindings##0#_out_probe_bindings##1"{String}, ProjecturedKernelTest.OutProbeRoom{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.GestureModule.MouseDwell, Nothing}
@@ -701,7 +713,7 @@ Tuple{ProjecturedKernelTest.var"#test_fault_store##37#test_fault_store##38"}
 Tuple{ProjecturedKernelTest.var"#test_frame_guard##4#test_frame_guard##5"{ProjecturedKernelTest.FrameGuardQueueFeed}, Int64}
 Tuple{ProjecturedKernelTest.var"#test_frame_guard##6#test_frame_guard##7"{ProjecturedKernelTest.FrameGuardQueueFeed}, ProjecturedKernel.EditorModule.Editor, Int64}
 Tuple{ProjecturedKernelTest.var"#test_gesture_module##1#test_gesture_module##2", ProjecturedKernel.EventModule.KeyPress}
-Tuple{ProjecturedKernelTest.var"#test_gesture_recognition##12#test_gesture_recognition##13"{ProjecturedKernelTest.var"#move#958#test_gesture_recognition##14"}, Int64, Float64}
+Tuple{ProjecturedKernelTest.var"#test_gesture_recognition##12#test_gesture_recognition##13"{ProjecturedKernelTest.var"#move#961#test_gesture_recognition##14"}, Int64, Float64}
 Tuple{ProjecturedKernelTest.var"#test_gesture_recognition##15#test_gesture_recognition##16", Float64}
 Tuple{ProjecturedKernelTest.var"#test_gesture_recognition##3#test_gesture_recognition##4", ProjecturedKernel.EventModule.WindowInput{ProjecturedKernel.EventModule.KeyDown}}
 Tuple{ProjecturedKernelTest.var"#test_headless_backend##2#test_headless_backend##3"{Base.RefValue{Int64}, Int64}}
@@ -744,6 +756,7 @@ Tuple{ProjecturedKernelTest.var"#test_reference_rules##73#test_reference_rules##
 Tuple{ProjecturedKernelTest.var"#test_reference_rules##73#test_reference_rules##74", ProjecturedKernel.ReferenceModule.EmptyReference}
 Tuple{ProjecturedKernelTest.var"#test_reference_rules##75#test_reference_rules##76", ProjecturedKernel.ReferenceModule.ConcreteReference}
 Tuple{ProjecturedKernelTest.var"#test_reference_rules##75#test_reference_rules##76", ProjecturedKernel.ReferenceModule.EmptyReference}
+Tuple{ProjecturedKernelTest.var"#test_reference_rules##84#test_reference_rules##85"{Int64}, Tuple{Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, Base.Dict{Symbol, Any}}}
 Tuple{ProjecturedKernelTest.var"#test_referenced_document##0#test_referenced_document##1", ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedBranch{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}
 Tuple{ProjecturedKernelTest.var"#test_referenced_document##0#test_referenced_document##1", ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}
 Tuple{ProjecturedKernelTest.var"#test_referenced_document##4#test_referenced_document##5", ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedBranch{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}
@@ -812,12 +825,15 @@ Tuple{Type{Base.Fix{1, F, T} where T where F}, typeof(Base.ScopedValues.getdefau
 Tuple{Type{Base.Fix{2, F, T} where T where F}, typeof(Base.in), Tuple{String, String}}
 Tuple{Type{Base.Generator{I, F} where F where I}, Base.var"#692#693", Tuple{Pair{String, String}}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernel.ReferenceModule.var"#@reference_rules##0#@reference_rules##1", Base.Iterators.Filter{ProjecturedKernel.ReferenceModule.var"#@reference_rules##2#@reference_rules##3", Array{Any, 1}}}
+Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##0#_sample_pattern_values##1"{Array{Symbol, 1}}, Base.Iterators.ProductIterator{Tuple{Array{Any, 1}, Array{Any, 1}}}}
+Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##0#_sample_pattern_values##1"{Array{Symbol, 1}}, Base.Iterators.ProductIterator{Tuple{Array{Any, 1}}}}
+Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##0#_sample_pattern_values##1"{Array{Symbol, 1}}, Base.Iterators.ProductIterator{Tuple{}}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernel.ToolModule.var"#107#108", Base.Iterators.Filter{ProjecturedKernel.ToolModule.var"#109#110", Tuple{Base.UnitRange{Int64}, Nothing}}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernel.ToolModule.var"#187#188", Array{ProjecturedKernel.ToolModule._ApiEntry, 1}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernelTest.var"#527#528"{Int64, Int64, Int64, Int64, ProjecturedKernelTest.FrameScene}, Array{Int64, 1}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernelTest.var"#758#759", Array{Any, 1}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernelTest.var"#760#761", Array{Any, 1}}
-Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernelTest.var"#932#933"{ProjecturedKernelTest.ToyList{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, Base.UnitRange{Int64}}
+Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernelTest.var"#935#936"{ProjecturedKernelTest.ToyList{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, Base.UnitRange{Int64}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernelTest.var"#_build_probe_steps##0#_build_probe_steps##1", Base.Iterators.Filter{ProjecturedKernelTest.var"#_build_probe_steps##2#_build_probe_steps##3", Array{Tuple{Symbol, Symbol, Any}, 1}}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernelTest.var"#_collect_frame_rows##2#_collect_frame_rows##3"{NTuple{12, Symbol}, NamedTuple{(:frames, :end_times, :columns), Tuple{Array{Int64, 1}, Array{Float64, 1}, Array{NamedTuple{(:name, :unit, :values), Tuple{Symbol, Symbol, Array{Float64, 1}}}, 1}}}}, Array{Int64, 1}}
 Tuple{Type{Base.Generator{I, F} where F where I}, ProjecturedKernelTest.var"#_gr_chords##0#_gr_chords##1", Tuple{Symbol, Symbol, Symbol}}
@@ -896,6 +912,7 @@ Tuple{Type{Base.Iterators.Filter{F, I} where I where F}, ProjecturedKernelTest.v
 Tuple{Type{Base.Iterators.Filter{F, I} where I where F}, ProjecturedKernelTest.var"#test_reference_evaluation##20#test_reference_evaluation##21"{ProjecturedKernelTest.var"#below_arm#test_reference_evaluation##16"}, NTuple{4, ProjecturedKernel.ReferenceModule.ConcreteReference}}
 Tuple{Type{Base.Iterators.Filter{F, I} where I where F}, ProjecturedKernelTest.var"#test_reference_evaluation##20#test_reference_evaluation##21"{ProjecturedKernelTest.var"#toward_arm#test_reference_evaluation##19"}, NTuple{4, ProjecturedKernel.ReferenceModule.ConcreteReference}}
 Tuple{Type{Base.Iterators.Filter{F, I} where I where F}, ProjecturedKernelTest.var"#test_reference_evaluation##20#test_reference_evaluation##21"{ProjecturedKernelTest.var"#within_arm#test_reference_evaluation##17"}, NTuple{4, ProjecturedKernel.ReferenceModule.ConcreteReference}}
+Tuple{Type{Base.Iterators.ProductIterator{T} where T<:Tuple}, Tuple{Array{Any, 1}, Array{Any, 1}}}
 Tuple{Type{Base.Iterators.Zip{Is} where Is<:Tuple}, Tuple{NTuple{15, Symbol}, NTuple{15, typeof(DataType)}}}
 Tuple{Type{Base.Iterators.Zip{Is} where Is<:Tuple}, Tuple{Tuple{Base.CoreLogging.LogLevel, String}, Tuple{Symbol, Base.Regex}}}
 Tuple{Type{Base.Iterators.Zip{Is} where Is<:Tuple}, Tuple{Tuple{Base.CoreLogging.LogLevel, String}, Tuple{Symbol, String}}}
@@ -975,6 +992,7 @@ Tuple{Type{NamedTuple{(:detail, :audience), T} where T<:Tuple}, Tuple{String, St
 Tuple{Type{NamedTuple{(:detail, :limit), T} where T<:Tuple}, Tuple{String, Int64}}
 Tuple{Type{NamedTuple{(:detail, :limit, :audience), T} where T<:Tuple}, Tuple{String, Int64, String}}
 Tuple{Type{NamedTuple{(:detail,), T} where T<:Tuple}, Tuple{String}}
+Tuple{Type{NamedTuple{(:direction,), T} where T<:Tuple}, Tuple{Symbol}}
 Tuple{Type{NamedTuple{(:directory,), T} where T<:Tuple}, Tuple{String}}
 Tuple{Type{NamedTuple{(:document,), T} where T<:Tuple}, Tuple{String}}
 Tuple{Type{NamedTuple{(:domain,), T} where T<:Tuple}, Tuple{String}}
@@ -1072,6 +1090,8 @@ Tuple{Type{NamedTuple{(:raw, :paths), T} where T<:Tuple}, Tuple{Bool, Bool}}
 Tuple{Type{NamedTuple{(:raw, :walk), T} where T<:Tuple}, Tuple{Bool, ProjecturedKernel.DocumentModule.DocumentWalk}}
 Tuple{Type{NamedTuple{(:raw,), T} where T<:Tuple}, Tuple{Bool}}
 Tuple{Type{NamedTuple{(:read, :write, :append, :truncate), T} where T<:Tuple}, Tuple{Bool, Bool, Nothing, Nothing}}
+Tuple{Type{NamedTuple{(:relation,), T} where T<:Tuple}, Tuple{ProjecturedKernel.ReferenceModule.TableValueRelation{typeof(Base.identity)}}}
+Tuple{Type{NamedTuple{(:rest,), T} where T<:Tuple}, Tuple{Symbol}}
 Tuple{Type{NamedTuple{(:rev, :alg), T} where T<:Tuple}, Tuple{Bool, Base.Sort.MergeSortAlg}}
 Tuple{Type{NamedTuple{(:scope, :document_type), T} where T<:Tuple}, Tuple{Module, Symbol}}
 Tuple{Type{NamedTuple{(:scope,), T} where T<:Tuple}, Tuple{Module}}
@@ -1293,8 +1313,11 @@ Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepGap}, Symbol, Bool}
 Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepIndex}, ProjecturedKernel.ReferenceModule.PatValueBind}
 Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepIndex}, ProjecturedKernel.ReferenceModule.PatValueLiteral}
 Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepIndex}, ProjecturedKernel.ReferenceModule.PatValueRange}
+Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepIndex}, ProjecturedKernel.ReferenceModule.PatValueTypedBind}
 Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepPosition}, ProjecturedKernel.ReferenceModule.PatValueBind}
+Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepPosition}, ProjecturedKernel.ReferenceModule.PatValueLiteral}
 Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepRange}, ProjecturedKernel.ReferenceModule.PatValueBind, ProjecturedKernel.ReferenceModule.PatValueBind, Symbol}
+Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepRange}, ProjecturedKernel.ReferenceModule.PatValueLiteral, ProjecturedKernel.ReferenceModule.PatValueLiteral, Symbol}
 Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepTypeBind}, Symbol}
 Tuple{Type{ProjecturedKernel.ReferenceModule.PatStepWholePathBind}, Symbol}
 Tuple{Type{ProjecturedKernel.ReferenceModule.PatValueBind}, Symbol}
@@ -1312,8 +1335,10 @@ Tuple{Type{ProjecturedKernel.ReferenceModule.ReferencedDocument{T} where T}, Pro
 Tuple{Type{ProjecturedKernel.ReferenceModule.Reference}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Vararg{ProjecturedKernel.ReferenceModule.ReferenceStep}}
 Tuple{Type{ProjecturedKernel.ReferenceModule.Reference}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{Type{ProjecturedKernel.ReferenceModule.Reference}, ProjecturedKernel.ReferenceModule.MFieldReferenceStep, Vararg{ProjecturedKernel.ReferenceModule.ReferenceStep}}
+Tuple{Type{ProjecturedKernel.ReferenceModule.Reference}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Vararg{ProjecturedKernel.ReferenceModule.ReferenceStep}}
 Tuple{Type{ProjecturedKernel.ReferenceModule.Reference}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{Type{ProjecturedKernel.ReferenceModule.Reference}}
+Tuple{Type{ProjecturedKernel.ReferenceModule.TableValueRelation{F} where F}, Symbol, Symbol, typeof(Base.identity)}
 Tuple{Type{ProjecturedKernel.ReferenceModule.TypeReferenceStep{C1, C2, C3} where C3<:(ProjecturedKernel.CellModule.AbstractCell{T} where T) where C2<:(ProjecturedKernel.CellModule.AbstractCell{T} where T) where C1<:(ProjecturedKernel.CellModule.AbstractCell{T} where T)}, Type}
 Tuple{Type{ProjecturedKernel.ToolModule.ApiEntry}, Module, Nothing}
 Tuple{Type{ProjecturedKernel.ToolModule.EvaluationResult}, String, Array{Base.UnitRange{Int64}, 1}, Nothing}
@@ -1439,10 +1464,12 @@ Tuple{Walkthrough.var"#38#39"}
 Tuple{Walkthrough.var"#45#46"}
 Tuple{Walkthrough.var"#5#6"}
 Tuple{Walkthrough.var"#8#9"}
+Tuple{typeof(Base.:(!=)), Base.Dict{Symbol, Any}, Base.Dict{Symbol, Any}}
 Tuple{typeof(Base.:(!=)), Char, Char}
 Tuple{typeof(Base.:(!=)), NTuple{5, String}, NTuple{5, String}}
 Tuple{typeof(Base.:(!=)), ProjecturedKernel.AgentModule.AgentPlanEntry, ProjecturedKernel.AgentModule.AgentPlanEntry}
 Tuple{typeof(Base.:(!=)), ProjecturedKernel.ProjectionModule.ProjectionReferenceStep, ProjecturedKernel.ProjectionModule.ProjectionReferenceStep}
+Tuple{typeof(Base.:(!=)), ProjecturedKernel.ReferenceModule.EmptyReference, ProjecturedKernel.ReferenceModule.EmptyReference}
 Tuple{typeof(Base.:(!=)), ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{typeof(Base.:(!=)), ProjecturedKernel.ReferenceModule.ReferenceRules, ProjecturedKernel.ReferenceModule.ReferenceRules}
 Tuple{typeof(Base.:(!=)), ProjecturedKernelTest.EvaluationToyStep, ProjecturedKernelTest.EvaluationToyStep}
@@ -1453,6 +1480,7 @@ Tuple{typeof(Base.:(*)), String, String, String, String, String, String, Vararg{
 Tuple{typeof(Base.:(*)), Vararg{String, 4}}
 Tuple{typeof(Base.:(+)), Bool, Int64}
 Tuple{typeof(Base.:(+)), Dates.Date, Dates.Day}
+Tuple{typeof(Base.:(+)), Vararg{Int64, 4}}
 Tuple{typeof(Base.:(+)), Vararg{Int64, 5}}
 Tuple{typeof(Base.:(-)), Int64, Float64}
 Tuple{typeof(Base.:(//)), Int64, Int64}
@@ -1463,8 +1491,10 @@ Tuple{typeof(Base.:(>)), Float64, Float64}
 Tuple{typeof(Base.:(>)), Float64, Int64}
 Tuple{typeof(Base.:(>)), Int64}
 Tuple{typeof(Base.:(>=)), Float64, Float64}
+Tuple{typeof(Base.:(>=)), Int64}
 Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{Expr, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{Int64, 1}}
+Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{Nothing, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{ProjecturedKernel.ReferenceModule.ConcreteReference, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{ProjecturedKernelTest.ToyNode{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{Symbol, 1}}
@@ -1472,6 +1502,7 @@ Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{Tuple{String, Int64}, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{Tuple{Symbol, Any}, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{UnionAll, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{Union{Nothing, Symbol}, 1}}
+Tuple{typeof(Base.:(var"==")), Array{Any, 1}, Array{Union{Nothing, typeof(DataType)}, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Array{Any, 1}, 1}, Array{Array{Int64, 1}, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Array{String, 1}, 1}, Array{Array{String, 1}, 1}}
 Tuple{typeof(Base.:(var"==")), Array{Array{Union{Base.Regex, String}, 1}, 1}, Array{Array{String, 1}, 1}}
@@ -1571,6 +1602,7 @@ Tuple{typeof(Base.:(var"==")), ProjecturedKernelTest.RulesToyStep, ProjecturedKe
 Tuple{typeof(Base.:(var"==")), ProjecturedKernelTest.RulesToyStep, ProjecturedKernelTest.RulesToyStep}
 Tuple{typeof(Base.:(var"==")), ProjecturedKernelTest.ShelfProbeOperation, ProjecturedKernelTest.ShelfProbeOperation}
 Tuple{typeof(Base.:(var"==")), Symbol, GlobalRef}
+Tuple{typeof(Base.:(var"==")), Tuple{Base.Dict{Symbol, Any}, ProjecturedKernel.ReferenceModule.EmptyReference}, Tuple{Base.Dict{Symbol, Any}, ProjecturedKernel.ReferenceModule.EmptyReference}}
 Tuple{typeof(Base.:(var"==")), Tuple{Bool, Symbol}, Tuple{Bool, Symbol}}
 Tuple{typeof(Base.:(var"==")), Tuple{Int32, Int32}, Tuple{Int64, Int64}}
 Tuple{typeof(Base.:(var"==")), Tuple{Int64, Base.SubString{String}}, Tuple{Int64, String}}
@@ -1674,6 +1706,7 @@ Tuple{typeof(Base.CoreLogging.with_logstate), ProjecturedKernelTest.var"#test_fa
 Tuple{typeof(Base.CoreLogging.with_logstate), ProjecturedKernelTest.var"#test_fault_store##27#test_fault_store##28"{ProjecturedKernel.FaultModule.FaultStore}, Base.CoreLogging.LogState}
 Tuple{typeof(Base.CoreLogging.with_logstate), ProjecturedKernelTest.var"#test_window_quit##0#test_window_quit##1"{ProjecturedKernel.EditorModule.Editor}, Base.CoreLogging.LogState}
 Tuple{typeof(Base.Filesystem.joinpath), NTuple{8, String}}
+Tuple{typeof(Base.HashArrayMappedTries.next), Base.HashArrayMappedTries.HashState{Base.ScopedValues.ScopedValue{Base.CoreLogging.LogState}}}
 Tuple{typeof(Base.Iterators._only), Array{Array{Float32, 1}, 1}, typeof(Base.iterate)}
 Tuple{typeof(Base.Iterators._only), Array{Base.SubString{String}, 1}, typeof(Base.iterate)}
 Tuple{typeof(Base.Iterators._only), Array{ProjecturedKernelTest.ContractOwnCopy{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, 1}, typeof(Base.iterate)}
@@ -1682,6 +1715,8 @@ Tuple{typeof(Base.Iterators._only), Array{Task, 1}, typeof(Base.iterate)}
 Tuple{typeof(Base.Iterators._only), Base.Generator{Base.Iterators.Filter{ProjecturedKernelTest.var"#test_command##8#test_command##9", Array{ProjecturedKernel.IntentModule.Intent, 1}}, typeof(Base.identity)}, typeof(Base.iterate)}
 Tuple{typeof(Base.Iterators._pairs_elt), Base.Pairs{Symbol, Function, Nothing, NamedTuple{(:selection, :mouse_target), Tuple{ProjecturedKernel.ProjectionModule.var"#_get_output_path_computations##0#_get_output_path_computations##1"{ProjecturedKernelTest.ChildPathProbeHolder{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ProjectionModule.var"#set_child_path_computations!##0#set_child_path_computations!##1"{Tuple{ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}, Nothing}, ProjecturedKernel.ProjectionModule.var"#_get_output_path_computations##4#_get_output_path_computations##5"{ProjecturedKernelTest.ChildPathProbeHolder{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ProjectionModule.var"#set_child_path_computations!##0#set_child_path_computations!##1"{Tuple{ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}}}}}, Symbol}
 Tuple{typeof(Base.Iterators._pairs_elt), Base.Pairs{Symbol, Function, Nothing, NamedTuple{(:selection, :mouse_target), Tuple{ProjecturedKernel.ProjectionModule.var"#_get_output_path_computations##0#_get_output_path_computations##1"{ProjecturedKernelTest.ChildPathProbeHolder{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ProjectionModule.var"#set_child_path_computations!##0#set_child_path_computations!##1"{Tuple{ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}, Nothing}, ProjecturedKernel.ProjectionModule.var"#_get_output_path_computations##4#_get_output_path_computations##5"{ProjecturedKernelTest.ChildPathProbeHolder{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ProjectionModule.var"#set_child_path_computations!##0#set_child_path_computations!##1"{Tuple{ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}}}}}, Symbol}
+Tuple{typeof(Base.Iterators._piterate), Array{Any, 1}, Array{Any, 1}}
+Tuple{typeof(Base.Iterators._piterate), Array{Any, 1}}
 Tuple{typeof(Base.Iterators.enumerate), Int64}
 Tuple{typeof(Base.Iterators.enumerate), NTuple{4, Symbol}}
 Tuple{typeof(Base.Iterators.enumerate), ProjecturedKernel.ReferenceModule.ReferencedDocument{Array{Any, 1}}}
@@ -1693,6 +1728,8 @@ Tuple{typeof(Base.Iterators.only), Array{Any, 1}}
 Tuple{typeof(Base.Iterators.only), Array{ProjecturedKernel.FaultModule.FaultRecord, 1}}
 Tuple{typeof(Base.Iterators.only), Array{String, 1}}
 Tuple{typeof(Base.Iterators.partition), Base.UnitRange{Int64}, Int64}
+Tuple{typeof(Base.Iterators.product), Array{Any, 1}, Vararg{Array{Any, 1}}}
+Tuple{typeof(Base.Iterators.product), Array{Any, 1}}
 Tuple{typeof(Base.Iterators.rest), Base.UnitRange{Int64}}
 Tuple{typeof(Base.Iterators.zip), NTuple{15, Symbol}, Vararg{Any}}
 Tuple{typeof(Base.Iterators.zip), Tuple{Base.CoreLogging.LogLevel, String}, Vararg{Any}}
@@ -1839,6 +1876,7 @@ Tuple{typeof(Base._array_for_inner), Type{Array{Symbol, 1}}, Base.HasShape{1}, T
 Tuple{typeof(Base._array_for_inner), Type{Float64}, Base.HasShape{1}, Tuple{Base.OneTo{Int64}}}
 Tuple{typeof(Base._array_for_inner), Type{NamedTuple{(:frame_time, :feed_time, :report_time, :input_time, :reader_time, :evaluate_time, :print_time, :paint_time, :held_time, :garbage_collection_time, :compile_time, :allocated_bytes), NTuple{12, Float64}}}, Base.HasShape{1}, Tuple{Base.OneTo{Int64}}}
 Tuple{typeof(Base._array_for_inner), Type{NamedTuple{(:rows, :count, :is_finished, :work), Tuple{Array{NamedTuple{(:frame_time, :feed_time, :report_time, :input_time, :reader_time, :evaluate_time, :print_time, :paint_time, :held_time, :garbage_collection_time, :compile_time, :allocated_bytes), NTuple{12, Float64}}, 1}, Int64, Bool, Nothing}}}, Base.HasShape{1}, Tuple{Base.OneTo{Int64}}}
+Tuple{typeof(Base._array_for_inner), Type{Nothing}, Base.HasShape{1}, Tuple{Base.OneTo{Int64}}}
 Tuple{typeof(Base._array_for_inner), Type{ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}, Base.HasLength, Int64}
 Tuple{typeof(Base._array_for_inner), Type{ProjecturedKernelTest.ClearShelfSlotCommand}, Base.HasShape{1}, Tuple{Base.OneTo{Int64}}}
 Tuple{typeof(Base._array_for_inner), Type{ProjecturedKernelTest.MarkOperation}, Base.HasShape{1}, Tuple{Base.OneTo{Int64}}}
@@ -1876,6 +1914,8 @@ Tuple{typeof(Base._unique_from), Base.Generator{Base.Iterators.Filter{Supervisor
 Tuple{typeof(Base.abs), UInt64}
 Tuple{typeof(Base.add_sum), Int64, Int64}
 Tuple{typeof(Base.afoldl), Base.var"#getindex##2#getindex##3"{Array{ProjecturedKernel.ReferenceModule.ReferenceStep, 1}}, Int64, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
+Tuple{typeof(Base.afoldl), Base.var"#getindex##2#getindex##3"{Array{Tuple{ProjecturedKernel.ReferenceModule.PatStep, Base.Dict{Symbol, Any}}, 1}}, Int64, Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepPosition, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepPosition, Base.Dict{Symbol, Any}}, Vararg{Tuple{ProjecturedKernel.ReferenceModule.PatStepRange, Base.Dict{Symbol, Any}}, 4}}
+Tuple{typeof(Base.afoldl), Base.var"#promote_typeof##0#promote_typeof##1", Type, Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepPosition, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepPosition, Base.Dict{Symbol, Any}}, Vararg{Tuple{ProjecturedKernel.ReferenceModule.PatStepRange, Base.Dict{Symbol, Any}}, 4}}
 Tuple{typeof(Base.alignment), Base.IOContext{Base.GenericIOBuffer{Memory{UInt8}}}, ErrorException}
 Tuple{typeof(Base.alignment), Base.IOContext{Base.GenericIOBuffer{Memory{UInt8}}}, Float64}
 Tuple{typeof(Base.alignment), Base.IOContext{Base.GenericIOBuffer{Memory{UInt8}}}, Int64}
@@ -1961,7 +2001,7 @@ Tuple{typeof(Base.collect), Base.Generator{Base.Iterators.Filter{ProjecturedKern
 Tuple{typeof(Base.collect), Base.Generator{Base.Iterators.Filter{ProjecturedKernelTest.var"#test_reference_evaluation##20#test_reference_evaluation##21"{ProjecturedKernelTest.var"#below_arm#test_reference_evaluation##16"}, NTuple{4, ProjecturedKernel.ReferenceModule.ConcreteReference}}, typeof(Base.identity)}}
 Tuple{typeof(Base.collect), Base.Generator{Base.Iterators.Filter{ProjecturedKernelTest.var"#test_reference_evaluation##20#test_reference_evaluation##21"{ProjecturedKernelTest.var"#toward_arm#test_reference_evaluation##19"}, NTuple{4, ProjecturedKernel.ReferenceModule.ConcreteReference}}, typeof(Base.identity)}}
 Tuple{typeof(Base.collect), Base.Generator{Base.Iterators.Filter{ProjecturedKernelTest.var"#test_reference_evaluation##20#test_reference_evaluation##21"{ProjecturedKernelTest.var"#within_arm#test_reference_evaluation##17"}, NTuple{4, ProjecturedKernel.ReferenceModule.ConcreteReference}}, typeof(Base.identity)}}
-Tuple{typeof(Base.collect), Base.Generator{Base.UnitRange{Int64}, ProjecturedKernelTest.var"#932#933"{ProjecturedKernelTest.ToyList{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}}
+Tuple{typeof(Base.collect), Base.Generator{Base.UnitRange{Int64}, ProjecturedKernelTest.var"#935#936"{ProjecturedKernelTest.ToyList{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}}
 Tuple{typeof(Base.collect), Base.Generator{Base.UnitRange{Int64}, ProjecturedKernelTest.var"#_measure_frame_work_at##2#_measure_frame_work_at##3"{ProjecturedKernelTest.FrameScene, Int64, Int64, ProjecturedKernel.EditorModule.Editor, ProjecturedKernelTest.var"#_measure_frame_work_at##0#_measure_frame_work_at##1"{ProjecturedKernelTest.FrameScene, UInt64, ProjecturedKernel.EditorModule.Editor}}}}
 Tuple{typeof(Base.collect), Base.Generator{Base.UnitRange{Int64}, Walkthrough.var"#14#15"}}
 Tuple{typeof(Base.collect), Base.Generator{ProjecturedKernel.ReferenceModule.ReferencedDocument{Array{Any, 1}}, ProjecturedKernelTest.var"#test_referenced_document##0#test_referenced_document##1"}}
@@ -1987,7 +2027,6 @@ Tuple{typeof(Base.collect_to_with_first!), Array{Bool, 1}, Bool, Base.Generator{
 Tuple{typeof(Base.collect_to_with_first!), Array{Bool, 1}, Bool, Base.Generator{Array{ProjecturedKernel.GestureBindingModule.GestureBinding, 1}, ProjecturedKernelTest.var"#test_gesture_binding##32#test_gesture_binding##33"{ProjecturedKernelTest.MarkOperation}}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Expr, 1}, Expr, Base.Generator{Array{Any, 1}, ProjecturedKernelTest.var"#_bare##0#_bare##1"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Expr, 1}, Expr, Base.Generator{Array{Int64, 1}, ProjecturedKernelTest.var"#test_cell_struct_plan##10#test_cell_struct_plan##11"{Array{Any, 1}}}, Int64}
-Tuple{typeof(Base.collect_to_with_first!), Array{Expr, 1}, Expr, Base.Generator{Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, typeof(ProjecturedKernel.ReferenceModule._quote_pat_step)}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Expr, 1}, Expr, Base.Generator{Array{ProjecturedKernel.ReferenceModule.ReferenceSyntaxStep, 1}, ProjecturedKernel.ReferenceModule.var"#_gen_build_path##2#_gen_build_path##3"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Float64, 1}, Float64, Base.Generator{Base.UnitRange{Int64}, Walkthrough.var"#14#15"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Int64, 1}, Int64, Base.Generator{Array{Any, 1}, ProjecturedKernelTest.var"#760#761"}, Int64}
@@ -1996,10 +2035,11 @@ Tuple{typeof(Base.collect_to_with_first!), Array{Int64, 1}, Int64, Base.Generato
 Tuple{typeof(Base.collect_to_with_first!), Array{Int64, 1}, Int64, Base.Generator{Array{ProjecturedKernel.CellModule.ReactiveCell{Any}, 1}, ProjecturedKernelTest.var"#test_cell##118#test_cell##119"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Int64, 1}, Int64, Base.Generator{Array{ProjecturedKernel.CellModule.ReactiveCell{Any}, 1}, ProjecturedKernelTest.var"#test_cell##134#test_cell##135"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Int64, 1}, Int64, Base.Generator{Array{ProjecturedKernel.CellModule.ReactiveCell{Any}, 1}, ProjecturedKernelTest.var"#test_cell##317#test_cell##318"}, Int64}
-Tuple{typeof(Base.collect_to_with_first!), Array{Int64, 1}, Int64, Base.Generator{Array{ProjecturedKernel.EventModule.WindowInput{E} where E, 1}, ProjecturedKernelTest.var"#952#953"}, Int64}
+Tuple{typeof(Base.collect_to_with_first!), Array{Int64, 1}, Int64, Base.Generator{Array{ProjecturedKernel.EventModule.WindowInput{E} where E, 1}, ProjecturedKernelTest.var"#955#956"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{NamedTuple{(:frame_time, :feed_time, :report_time, :input_time, :reader_time, :evaluate_time, :print_time, :paint_time, :held_time, :garbage_collection_time, :compile_time, :allocated_bytes), NTuple{12, Float64}}, 1}, NamedTuple{(:frame_time, :feed_time, :report_time, :input_time, :reader_time, :evaluate_time, :print_time, :paint_time, :held_time, :garbage_collection_time, :compile_time, :allocated_bytes), NTuple{12, Float64}}, Base.Generator{Array{Int64, 1}, ProjecturedKernelTest.var"#_collect_frame_rows##2#_collect_frame_rows##3"{NTuple{12, Symbol}, NamedTuple{(:frames, :end_times, :columns), Tuple{Array{Int64, 1}, Array{Float64, 1}, Array{NamedTuple{(:name, :unit, :values), Tuple{Symbol, Symbol, Array{Float64, 1}}}, 1}}}}}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{NamedTuple{(:rows, :count, :is_finished, :work), Tuple{Array{NamedTuple{(:frame_time, :feed_time, :report_time, :input_time, :reader_time, :evaluate_time, :print_time, :paint_time, :held_time, :garbage_collection_time, :compile_time, :allocated_bytes), NTuple{12, Float64}}, 1}, Int64, Bool, Nothing}}, 1}, NamedTuple{(:rows, :count, :is_finished, :work), Tuple{Array{NamedTuple{(:frame_time, :feed_time, :report_time, :input_time, :reader_time, :evaluate_time, :print_time, :paint_time, :held_time, :garbage_collection_time, :compile_time, :allocated_bytes), NTuple{12, Float64}}, 1}, Int64, Bool, Nothing}}, Base.Generator{Base.UnitRange{Int64}, ProjecturedKernelTest.var"#_measure_frame_work_at##2#_measure_frame_work_at##3"{ProjecturedKernelTest.FrameScene, Int64, Int64, ProjecturedKernel.EditorModule.Editor, ProjecturedKernelTest.var"#_measure_frame_work_at##0#_measure_frame_work_at##1"{ProjecturedKernelTest.FrameScene, UInt64, ProjecturedKernel.EditorModule.Editor}}}, Int64}
-Tuple{typeof(Base.collect_to_with_first!), Array{ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, 1}, ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, Base.Generator{Base.KeySet{String, Base.Dict{String, Any}}, ProjecturedKernel.ReferenceModule.var"#46#47"{ProjecturedKernel.ReferenceModule.ReferencedDocument{Base.Dict{String, Any}}}}, Int64}
+Tuple{typeof(Base.collect_to_with_first!), Array{Nothing, 1}, Nothing, Base.Generator{ProjecturedKernel.DocumentModule.DocumentMatches{Any}, ProjecturedKernelTest.var"#test_reference_evaluation##34#test_reference_evaluation##35"}, Int64}
+Tuple{typeof(Base.collect_to_with_first!), Array{ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, 1}, ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, Base.Generator{Base.KeySet{String, Base.Dict{String, Any}}, ProjecturedKernel.ReferenceModule.var"#58#59"{ProjecturedKernel.ReferenceModule.ReferencedDocument{Base.Dict{String, Any}}}}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{ProjecturedKernelTest.ClearShelfSlotCommand, 1}, ProjecturedKernelTest.ClearShelfSlotCommand, Base.Generator{Array{ProjecturedKernel.IntentModule.Intent, 1}, ProjecturedKernelTest.var"#test_command##0#test_command##1"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{ProjecturedKernelTest.MarkOperation, 1}, ProjecturedKernelTest.MarkOperation, Base.Generator{Array{ProjecturedKernel.IntentModule.Intent, 1}, ProjecturedKernelTest.var"#test_gesture_binding##20#test_gesture_binding##21"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, 1}, ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Base.Generator{Array{ProjecturedKernel.ReferenceModule.ReferencedDocument{T} where T, 1}, typeof(ProjecturedKernel.DocumentModule.get_document)}, Int64}
@@ -2012,7 +2052,6 @@ Tuple{typeof(Base.collect_to_with_first!), Array{String, 1}, String, Base.Genera
 Tuple{typeof(Base.collect_to_with_first!), Array{String, 1}, String, Base.Generator{Array{ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, 1}, ProjecturedKernelTest.var"#test_referenced_document##2#test_referenced_document##3"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{String, 1}, String, Base.Generator{NTuple{5, String}, SupervisorTests.var"#_record_counts##0#_record_counts##1"{Base.Dict{String, AbstractString}}}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{String, 1}, String, Base.Generator{ProjecturedKernel.DocumentModule.DocumentMatches{Any}, ProjecturedKernelTest.var"#test_document_contract##20#test_document_contract##21"}, Int64}
-Tuple{typeof(Base.collect_to_with_first!), Array{String, 1}, String, Base.Generator{ProjecturedKernel.DocumentModule.DocumentMatches{Any}, ProjecturedKernelTest.var"#test_reference_evaluation##34#test_reference_evaluation##35"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{String, 1}, String, Base.Generator{ProjecturedKernel.ReferenceModule.ReferencedDocument{Array{Any, 1}}, ProjecturedKernelTest.var"#test_referenced_document##0#test_referenced_document##1"}, ProjecturedKernel.ReferenceModule._ReferencedIterationState{Int64}}
 Tuple{typeof(Base.collect_to_with_first!), Array{Symbol, 1}, Symbol, Base.Generator{Array{Any, 1}, ProjecturedKernelTest.var"#test_editor_feeds##0#test_editor_feeds##1"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Symbol, 1}, Symbol, Base.Generator{Array{Any, 1}, ProjecturedKernelTest.var"#test_editor_feeds##4#test_editor_feeds##5"}, Int64}
@@ -2021,7 +2060,7 @@ Tuple{typeof(Base.collect_to_with_first!), Array{Symbol, 1}, Symbol, Base.Genera
 Tuple{typeof(Base.collect_to_with_first!), Array{Symbol, 1}, Symbol, Base.Generator{Array{Any, 1}, ProjecturedKernelTest.var"#test_editor_inbox##72#test_editor_inbox##73"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Symbol, 1}, Symbol, Base.Generator{Array{ProjecturedKernel.EventModule.WindowInput{E} where E, 1}, ProjecturedKernelTest.var"#test_gesture_recognition##3#test_gesture_recognition##4"}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{Tuple{Int64, String, Int64, Nothing}, 1}, Tuple{Int64, String, Int64, Nothing}, Base.Generator{Array{ProjecturedKernel.EditorModule.BackgroundWorkRecord, 1}, ProjecturedKernelTest.var"#test_editor_background_cell##31#test_editor_background_cell##32"}, Int64}
-Tuple{typeof(Base.collect_to_with_first!), Array{Tuple{ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernelTest.ToyLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, 1}, Tuple{ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernelTest.ToyLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, Base.Generator{Base.UnitRange{Int64}, ProjecturedKernelTest.var"#932#933"{ProjecturedKernelTest.ToyList{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}, Int64}
+Tuple{typeof(Base.collect_to_with_first!), Array{Tuple{ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernelTest.ToyLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, 1}, Tuple{ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernelTest.ToyLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, Base.Generator{Base.UnitRange{Int64}, ProjecturedKernelTest.var"#935#936"{ProjecturedKernelTest.ToyList{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}, Int64}
 Tuple{typeof(Base.collect_to_with_first!), Array{typeof(DataType), 1}, Type, Base.Generator{Array{ProjecturedKernel.GestureModule.GestureRecognition, 1}, ProjecturedKernelTest.var"#test_gesture_recognition##17#test_gesture_recognition##18"}, Int64}
 Tuple{typeof(Base.convert), Type{Array{Any, 1}}, Array{ProjecturedKernel.DocumentModule.Document, 1}}
 Tuple{typeof(Base.convert), Type{Array{ProjecturedKernelTest.DescriptionItem{C1, C2, C3} where C3<:(ProjecturedKernel.CellModule.AbstractCell{T} where T) where C2<:(ProjecturedKernel.CellModule.AbstractCell{T} where T) where C1<:(ProjecturedKernel.CellModule.AbstractCell{T} where T), 1}}, Array{ProjecturedKernelTest.DescriptionItem{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, 1}}
@@ -2051,6 +2090,7 @@ Tuple{typeof(Base.filter), ProjecturedKernelTest.var"#test_cell_struct_plan##4#t
 Tuple{typeof(Base.filter), ProjecturedKernelTest.var"#test_cell_struct_plan##8#test_cell_struct_plan##9", Array{Any, 1}}
 Tuple{typeof(Base.findall), Type, Base.Compiler.CachedMethodTable{Base.Compiler.InternalMethodTable}}
 Tuple{typeof(Base.findfirst), Function, NTuple{7, Symbol}}
+Tuple{typeof(Base.findnext), ProjecturedKernel.ReferenceModule.var"#find_output_values##2#find_output_values##3"{String}, Array{Symbol, 1}, Int64}
 Tuple{typeof(Base.first), Array{ProjecturedKernel.ToolModule._ApiEntry, 1}, Int64}
 Tuple{typeof(Base.first), Array{ProjecturedKernel.ToolModule._ApiEntry, 1}}
 Tuple{typeof(Base.first), Array{ProjecturedKernel.ToolModule._GuideSection, 1}, Int64}
@@ -2116,9 +2156,94 @@ Tuple{typeof(Base.getindex), ProjecturedKernel.ReferenceModule.ReferencedDocumen
 Tuple{typeof(Base.getindex), ProjecturedKernel.ReferenceModule.ReferencedDocument{Base.Dict{String, ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}, String}
 Tuple{typeof(Base.getindex), ProjecturedKernelTest.InvCells, Int64}
 Tuple{typeof(Base.getindex), Type{Base.SubString{String}}, Base.SubString{String}}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepPosition}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange, ProjecturedKernel.ReferenceModule.PatStepRange}
+Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.PatStep}, ProjecturedKernel.ReferenceModule.PatStepRange}
 Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.ReferenceStep}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Vararg{Any}}
 Tuple{typeof(Base.getindex), Type{ProjecturedKernel.ReferenceModule.ReferencedDocument{T} where T}, ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, ProjecturedKernel.ReferenceModule.ReferencedDocument{ProjecturedKernelTest.ReferencedBranch{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}}
 Tuple{typeof(Base.getindex), Type{Task}, Task}
+Tuple{typeof(Base.getindex), Type{Tuple{ProjecturedKernel.ReferenceModule.PatStep, Base.Dict{Symbol, Any}}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Vararg{Any}}
 Tuple{typeof(Base.getindex), Type{Union{Base.Regex, String}}, String, String}
 Tuple{typeof(Base.getindex), Type{Union{Base.Regex, String}}, String}
 Tuple{typeof(Base.getproperty), Base.BottomRF{typeof(Base._rf_findmax)}, Symbol}
@@ -2168,6 +2293,7 @@ Tuple{typeof(Base.getproperty), Base.Generator{Tuple{Symbol, Symbol}, Projecture
 Tuple{typeof(Base.getproperty), Base.Generator{Tuple{Symbol, Symbol}, ProjecturedKernelTest.var"#_plain_path##0#_plain_path##1"}, Symbol}
 Tuple{typeof(Base.getproperty), Base.Generator{Tuple{Symbol}, ProjecturedKernelTest.var"#_plain_path##0#_plain_path##1"}, Symbol}
 Tuple{typeof(Base.getproperty), Base.Generator{Tuple{}, Test.var"#eval_test_function##0#eval_test_function##1"}, Symbol}
+Tuple{typeof(Base.getproperty), Base.Generator{Tuple{}, typeof(Base.identity)}, Symbol}
 Tuple{typeof(Base.getproperty), Base.Iterators.Filter{ProjecturedKernel.EditorModule.var"#163#164", Base.Pairs{Symbol, Union{}, Nothing, NamedTuple{(), Tuple{}}}}, Symbol}
 Tuple{typeof(Base.getproperty), Base.Iterators.Filter{ProjecturedKernel.EditorModule.var"#_make_mcp_server##2#_make_mcp_server##3", Base.Pairs{Symbol, Union{}, Nothing, NamedTuple{(), Tuple{}}}}, Symbol}
 Tuple{typeof(Base.getproperty), Base.Iterators.Filter{ProjecturedKernel.ToolModule.var"#109#110", Tuple{Nothing, Nothing}}, Symbol}
@@ -2246,6 +2372,7 @@ Tuple{typeof(Base.getproperty), Pair{ProjecturedKernelTest._UnprintedKey, String
 Tuple{typeof(Base.getproperty), Pair{String, Int64}, Symbol}
 Tuple{typeof(Base.getproperty), Pair{String, String}, Symbol}
 Tuple{typeof(Base.getproperty), Pair{Symbol, Int64}, Symbol}
+Tuple{typeof(Base.getproperty), Pair{Symbol, String}, Symbol}
 Tuple{typeof(Base.getproperty), ProjecturedKernel.AgentModule.AgentBackgroundTaskUpdate, Symbol}
 Tuple{typeof(Base.getproperty), ProjecturedKernel.AgentModule.AgentCompactionUpdate, Symbol}
 Tuple{typeof(Base.getproperty), ProjecturedKernel.AgentModule.AgentNoticeUpdate, Symbol}
@@ -2450,6 +2577,8 @@ Tuple{typeof(Base.indexed_iterate), Pair{Symbol, String}, Int64, Int64}
 Tuple{typeof(Base.indexed_iterate), Pair{Symbol, String}, Int64}
 Tuple{typeof(Base.indexed_iterate), Pair{Symbol, Symbol}, Int64, Int64}
 Tuple{typeof(Base.indexed_iterate), Pair{Symbol, Symbol}, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, Base.Dict{Symbol, Any}}, Int64, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, Base.Dict{Symbol, Any}}, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{Array{Symbol, 1}, Array{Pair{Symbol, Array{Symbol, 1}}, 1}, Array{Symbol, 1}}, Int64, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{Array{Symbol, 1}, Array{Pair{Symbol, Array{Symbol, 1}}, 1}, Array{Symbol, 1}}, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{Array{Union{}, 1}, Symbol}, Int64, Int64}
@@ -2519,6 +2648,14 @@ Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.EventModule.KeyDown,
 Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.EventModule.KeyDown, Int64}, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, Int64, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Int64, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Int64, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.PatStepPosition, Base.Dict{Symbol, Any}}, Int64, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.PatStepPosition, Base.Dict{Symbol, Any}}, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.PatStepRange, Base.Dict{Symbol, Any}}, Int64, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ReferenceModule.PatStepRange, Base.Dict{Symbol, Any}}, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ToolModule.CodeUnit, Int64}, Int64, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernel.ToolModule.CodeUnit, Int64}, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{ProjecturedKernelTest.var"#test_cell_fault_scope##28#test_cell_fault_scope##29", ErrorException}, Int64, Int64}
@@ -2535,6 +2672,8 @@ Tuple{typeof(Base.indexed_iterate), Tuple{Symbol, Task}, Int64, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{Symbol, Task}, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{Task, Symbol}, Int64, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{Task, Symbol}, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{Tuple{}, typeof(Base.identity)}, Int64, Int64}
+Tuple{typeof(Base.indexed_iterate), Tuple{Tuple{}, typeof(Base.identity)}, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{UInt64, Bool}, Int64, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{UInt64, Bool}, Int64}
 Tuple{typeof(Base.indexed_iterate), Tuple{UnionAll, Expr}, Int64, Int64}
@@ -2569,6 +2708,7 @@ Tuple{typeof(Base.isempty), Array{ProjecturedKernel.EventModule.WindowInput{E} w
 Tuple{typeof(Base.isempty), Array{ProjecturedKernel.FaultModule.FaultRecord, 1}}
 Tuple{typeof(Base.isempty), Array{ProjecturedKernel.GestureBindingModule.GestureBinding, 1}}
 Tuple{typeof(Base.isempty), Array{ProjecturedKernel.GestureModule.GesturePattern{E} where E<:Union{ProjecturedKernel.EventModule.Event, ProjecturedKernel.GestureModule.Gesture}, 1}}
+Tuple{typeof(Base.isempty), Array{ProjecturedKernel.ReferenceModule.PatStep, 1}}
 Tuple{typeof(Base.isempty), Array{ProjecturedKernel.ToolModule.ApiEntry, 1}}
 Tuple{typeof(Base.isempty), Array{ProjecturedKernel.ToolModule._ApiEntry, 1}}
 Tuple{typeof(Base.isempty), Array{ProjecturedKernel.ToolModule._GuideSection, 1}}
@@ -2602,6 +2742,8 @@ Tuple{typeof(Base.iterate), Array{ProjecturedKernel.ToolModule._ApiEntry, 1}, In
 Tuple{typeof(Base.iterate), Array{ProjecturedKernel.ToolModule._ApiEntry, 1}}
 Tuple{typeof(Base.iterate), Array{ProjecturedKernel.ToolModule._GuideSection, 1}, Int64}
 Tuple{typeof(Base.iterate), Array{ProjecturedKernel.ToolModule._GuideSection, 1}}
+Tuple{typeof(Base.iterate), Array{Tuple{ProjecturedKernel.ReferenceModule.PatStep, Base.Dict{Symbol, Any}}, 1}, Int64}
+Tuple{typeof(Base.iterate), Array{Tuple{ProjecturedKernel.ReferenceModule.PatStep, Base.Dict{Symbol, Any}}, 1}}
 Tuple{typeof(Base.iterate), Array{Tuple{Symbol, Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, Nothing, Int64}, 1}, Int64}
 Tuple{typeof(Base.iterate), Array{Tuple{Symbol, Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, Nothing, Int64}, 1}}
 Tuple{typeof(Base.iterate), Array{Type, 1}, Int64}
@@ -2618,6 +2760,8 @@ Tuple{typeof(Base.iterate), Base.Generator{Array{Pair{Symbol, Symbol}, 1}, Proje
 Tuple{typeof(Base.iterate), Base.Generator{Array{Pair{Symbol, Symbol}, 1}, ProjecturedKernel.ToolModule.var"#_make_scratch_module!##2#_make_scratch_module!##3"}}
 Tuple{typeof(Base.iterate), Base.Generator{Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.var"#_answer_method##0#_answer_method##1"}, Int64}
 Tuple{typeof(Base.iterate), Base.Generator{Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.var"#_answer_method##0#_answer_method##1"}}
+Tuple{typeof(Base.iterate), Base.Generator{Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##2#_sample_pattern_values##3"{Base.Dict{Symbol, Array{Any, 1}}}}, Int64}
+Tuple{typeof(Base.iterate), Base.Generator{Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.var"#_sample_pattern_values##2#_sample_pattern_values##3"{Base.Dict{Symbol, Array{Any, 1}}}}}
 Tuple{typeof(Base.iterate), Base.Generator{Array{Symbol, 1}, ProjecturedKernel.ToolModule.var"#_flat_reexport!##0#_flat_reexport!##1"}, Int64}
 Tuple{typeof(Base.iterate), Base.Generator{Array{Symbol, 1}, ProjecturedKernel.ToolModule.var"#_flat_reexport!##0#_flat_reexport!##1"}}
 Tuple{typeof(Base.iterate), Base.Generator{Base.Iterators.Zip{Tuple{Tuple{Tuple{Symbol, Base.Regex}}, Array{Test.LogRecord, 1}}}, Test.var"#67#68"}, Tuple{Int64, Int64}}
@@ -2650,6 +2794,8 @@ Tuple{typeof(Base.iterate), Base.Iterators.Enumerate{Tuple{Symbol, Symbol, Symbo
 Tuple{typeof(Base.iterate), Base.Iterators.Enumerate{Tuple{Symbol, Symbol, Symbol}}}
 Tuple{typeof(Base.iterate), Base.Iterators.Enumerate{Tuple{Symbol, Symbol}}, Tuple{Int64, Int64}}
 Tuple{typeof(Base.iterate), Base.Iterators.Enumerate{Tuple{Symbol, Symbol}}}
+Tuple{typeof(Base.iterate), Base.Iterators.ProductIterator{Tuple{Array{Any, 1}, Array{Any, 1}}}, Tuple{Pair{Any, Int64}, Pair{Any, Int64}}}
+Tuple{typeof(Base.iterate), Base.Iterators.ProductIterator{Tuple{Array{Any, 1}}}, Tuple{Pair{Any, Int64}}}
 Tuple{typeof(Base.iterate), Base.Iterators.Zip{Tuple{NTuple{15, Symbol}, NTuple{15, typeof(DataType)}}}, Tuple{Int64, Int64}}
 Tuple{typeof(Base.iterate), Base.Iterators.Zip{Tuple{NTuple{15, Symbol}, NTuple{15, typeof(DataType)}}}}
 Tuple{typeof(Base.iterate), Base.KeySet{Any, Base.Dict{Any, Any}}, Int64}
@@ -2726,6 +2872,8 @@ Tuple{typeof(Base.lock), ProjecturedKernel.ToolModule.var"#attach_code_unit_stop
 Tuple{typeof(Base.lock), ProjecturedKernel.ToolModule.var"#attach_code_unit_stop!##0#attach_code_unit_stop!##1"{ProjecturedKernelTest.var"#test_editor_held_frames##58#test_editor_held_frames##59"{Base.Threads.Atomic{Bool}}, ProjecturedKernel.ToolModule.CodeUnit}, Base.ReentrantLock}
 Tuple{typeof(Base.lock), ProjecturedKernel.ToolModule.var"#attach_code_unit_stop!##0#attach_code_unit_stop!##1"{ProjecturedKernelTest.var"#test_editor_held_frames##66#test_editor_held_frames##67"{Base.Threads.Atomic{Bool}}, ProjecturedKernel.ToolModule.CodeUnit}, Base.ReentrantLock}
 Tuple{typeof(Base.lpad), String, Int64}
+Tuple{typeof(Base.map), Base.Iterators.var"#iterate##2#iterate##3", Tuple{Pair{Any, Int64}, Pair{Any, Int64}}}
+Tuple{typeof(Base.map), Base.Iterators.var"#iterate##2#iterate##3", Tuple{Pair{Any, Int64}}}
 Tuple{typeof(Base.map), Base.var"#_replace_init##0#_replace_init##1", Tuple{Pair{Char, Char}}}
 Tuple{typeof(Base.map), Base.var"#_replace_init##0#_replace_init##1", Tuple{Pair{String, String}}}
 Tuple{typeof(Base.map), Function, Array{Any, 1}}
@@ -2741,6 +2889,7 @@ Tuple{typeof(Base.mapfoldl_impl), typeof(Base.identity), ProjecturedKernel.Refer
 Tuple{typeof(Base.mapfoldl_impl), typeof(Base.identity), ProjecturedKernel.ReferenceModule.var"#_fields_hash##0#_fields_hash##1"{ProjecturedKernel.ReferenceModule.PatStepIndex}, UInt64, Base.UnitRange{Int64}}
 Tuple{typeof(Base.mapfoldl_impl), typeof(Base.identity), ProjecturedKernel.ReferenceModule.var"#_fields_hash##0#_fields_hash##1"{ProjecturedKernel.ReferenceModule.PatValueBind}, UInt64, Base.UnitRange{Int64}}
 Tuple{typeof(Base.mapfoldl_impl), typeof(Base.identity), ProjecturedKernel.ReferenceModule.var"#_fields_hash##0#_fields_hash##1"{ProjecturedKernel.ReferenceModule.PatValueLiteral}, UInt64, Base.UnitRange{Int64}}
+Tuple{typeof(Base.merge), Base.Dict{Symbol, Any}, Base.Dict{Symbol, Any}}
 Tuple{typeof(Base.merge), NamedTuple{(), Tuple{}}, Base.Generator{Base.Iterators.Filter{ProjecturedKernel.EditorModule.var"#_make_mcp_server##2#_make_mcp_server##3", Base.Pairs{Symbol, Union{}, Nothing, NamedTuple{(), Tuple{}}}}, ProjecturedKernel.EditorModule.var"#_make_mcp_server##0#_make_mcp_server##1"}}
 Tuple{typeof(Base.merge), NamedTuple{(), Tuple{}}, Base.Pairs{Symbol, Any, Nothing, NamedTuple{(:by, :rev), Tuple{SupervisorTests.var"#_print_summary##7#_print_summary##8", Bool}}}}
 Tuple{typeof(Base.merge), NamedTuple{(), Tuple{}}, Base.Pairs{Symbol, Base.CoreLogging.LogLevel, Nothing, NamedTuple{(:min_level,), Tuple{Base.CoreLogging.LogLevel}}}}
@@ -2775,6 +2924,11 @@ Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{
 Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Float64, 1}, Array{Symbol, 1}}}, Int64}
 Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{String, 1}, Array{String, 1}}}, Int64}
 Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Array{Base.SubString{String}, 1}}}, Int64}
+Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{Int64, Int64}}}, Int64}
+Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{Int64}}}, Int64}
+Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{String, Int64}}}, Int64}
+Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{String}}}, Int64}
+Tuple{typeof(Base.ntuple), Base.Iterators.var"#IteratorSize##0#IteratorSize##1"{Tuple{Array{Symbol, 1}, Tuple{}}}, Int64}
 Tuple{typeof(Base.ntuple), Base.Returns{Int64}, Base.Val{1}}
 Tuple{typeof(Base.ntuple), Base.var"#__cat_offset1!##2#__cat_offset1!##3"{Tuple{Bool}, Tuple{Int64}, ProjecturedKernel.EditorModule.InboxFeed}, Int64}
 Tuple{typeof(Base.ntuple), ProjecturedKernelTest.var"#test_event_module##0#test_event_module##1"{ProjecturedKernel.EventModule.MouseScroll}, Int64}
@@ -2851,6 +3005,7 @@ Tuple{typeof(Base.println), ProjecturedKernel.ToolModule._EvaluationStream}
 Tuple{typeof(Base.promote_rule), Type{Union{Nothing, String}}, Type}
 Tuple{typeof(Base.promote_rule), Type{Union{Nothing, Symbol}}, Type}
 Tuple{typeof(Base.promote_typeof), Function, ProjecturedKernelTest.TestSuite, Function}
+Tuple{typeof(Base.promote_typeof), Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Tuple{ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}}, Vararg{Any}}
 Tuple{typeof(Base.push!), Array{ArgumentError, 1}, ArgumentError}
 Tuple{typeof(Base.push!), Array{ErrorException, 1}, ErrorException}
 Tuple{typeof(Base.push!), Array{ProjecturedKernel.DocumentModule.Document, 1}, ProjecturedKernelTest.ToyBox{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
@@ -2924,11 +3079,11 @@ Tuple{typeof(Base.setindex!), ProjecturedKernelTest.InvSlots, ProjecturedKernel.
 Tuple{typeof(Base.setindex!), ProjecturedKernelTest.InvSlots, String, Int64}
 Tuple{typeof(Base.setindex), Tuple{Int64, Int64, Int64}, Int64, Int64}
 Tuple{typeof(Base.setindex_widen_up_to), Array{Expr, 1}, Symbol, Int64}
+Tuple{typeof(Base.setindex_widen_up_to), Array{Nothing, 1}, String, Int64}
 Tuple{typeof(Base.setindex_widen_up_to), Array{ProjecturedKernel.GestureBindingModule.Command, 1}, Nothing, Int64}
 Tuple{typeof(Base.setindex_widen_up_to), Array{ProjecturedKernelTest.ClearShelfSlotCommand, 1}, ProjecturedKernelTest.RestoreShelfSlotCommand, Int64}
 Tuple{typeof(Base.setindex_widen_up_to), Array{ProjecturedKernelTest.MarkOperation, 1}, Nothing, Int64}
 Tuple{typeof(Base.setindex_widen_up_to), Array{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, 1}, ProjecturedKernelTest.ReferencedBranch{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Int64}
-Tuple{typeof(Base.setindex_widen_up_to), Array{String, 1}, Nothing, Int64}
 Tuple{typeof(Base.setproperty!), ProjecturedKernel.CellModule.ReactiveCell{Int64}, Symbol, Int64}
 Tuple{typeof(Base.setproperty!), ProjecturedKernel.CellModule.ReactiveCell{Union{Nothing, Int64}}, Symbol, Int64}
 Tuple{typeof(Base.setproperty!), ProjecturedKernel.ClockModule.Clock, Symbol, Int64}
@@ -3115,6 +3270,7 @@ Tuple{typeof(Base.vect), ProjecturedKernel.ReferenceModule.ReferencedDocument{Pr
 Tuple{typeof(Base.vect), ProjecturedKernel.ToolModule.var"#wait_in_code_unit##4#wait_in_code_unit##5"{Base.GenericCondition{Base.ReentrantLock}}}
 Tuple{typeof(Base.vect), ProjecturedKernelTest.var"#test_editor_held_frames##66#test_editor_held_frames##67"{Base.Threads.Atomic{Bool}}}
 Tuple{typeof(Base.vect), Test.Pass, Vararg{Test.Pass}}
+Tuple{typeof(Base.vect), Tuple{ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}}, Vararg{Any}}
 Tuple{typeof(Base.vect), typeof(ChangedPartsFixture.test_json)}
 Tuple{typeof(Base.verify_ntasks), Base.Iterators.Enumerate{Base.Iterators.Zip{Tuple{Array{Array{ProjecturedKernel.ToolModule._ApiEntry, 1}, 1}}}}, Int64}
 Tuple{typeof(Base.with_output_color), Function, Symbol, Base.GenericIOBuffer{Memory{UInt8}}}
@@ -3240,6 +3396,8 @@ Tuple{typeof(Core.kwcall), NamedTuple{(:limit, :keepempty), Tuple{Int64, Bool}},
 Tuple{typeof(Core.kwcall), NamedTuple{(:limit, :keepempty), Tuple{Int64, Bool}}, typeof(Base.eachsplit), String, Function}
 Tuple{typeof(Core.kwcall), NamedTuple{(:loud,), Tuple{Bool}}, typeof(ToolScratch.show), ProjecturedKernel.ToolModule._EvaluationStream, ProjecturedKernelTest.ToyShown.ToyLoud}
 Tuple{typeof(Core.kwcall), NamedTuple{(:loud,), Tuple{Bool}}, typeof(ToolScratch.show), ProjecturedKernelTest.ToyShown.ToyLoud}
+Tuple{typeof(Core.kwcall), NamedTuple{(:map_child,), Tuple{typeof(ProjecturedKernelTest._map_toy_child_forward)}}, typeof(ProjecturedKernel.ReferenceModule.find_output_reference), Array{ProjecturedKernel.ReferenceModule.ReferencePair, 1}, Int64, ProjecturedKernel.ReferenceModule.ConcreteReference}
+Tuple{typeof(Core.kwcall), NamedTuple{(:map_child,), Tuple{typeof(ProjecturedKernelTest._map_toy_child_forward)}}, typeof(ProjecturedKernel.ReferenceModule.find_output_reference), Array{ProjecturedKernel.ReferenceModule.ReferencePair, 1}, Int64, ProjecturedKernel.ReferenceModule.EmptyReference}
 Tuple{typeof(Core.kwcall), NamedTuple{(:meaning_model, :relevance_model, :api), Tuple{Nothing, Nothing, Array{ProjecturedKernel.ToolModule.ApiEntry, 1}}}, typeof(ProjecturedKernel.ToolModule.search_api), String}
 Tuple{typeof(Core.kwcall), NamedTuple{(:meaning_model, :relevance_model, :mode, :api), Tuple{Nothing, Nothing, String, Array{ProjecturedKernel.ToolModule.ApiEntry, 1}}}, typeof(ProjecturedKernel.ToolModule.search_api), String}
 Tuple{typeof(Core.kwcall), NamedTuple{(:meaning_model, :relevance_model, :mode, :api), Tuple{ProjecturedKernel.ToolModule.MeaningModel, Nothing, String, Array{ProjecturedKernel.ToolModule.ApiEntry, 1}}}, typeof(ProjecturedKernel.ToolModule.search_api), String}
@@ -3334,10 +3492,12 @@ Tuple{typeof(Core.kwcall), NamedTuple{(:repeat, :time), Tuple{Bool, Float64}}, T
 Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.ConcreteReference}}, typeof(ProjecturedKernel.ProjectionModule._read_outward), ProjecturedKernel.IntentModule.Intent, Nothing, Array{Any, 1}, Array{ProjecturedKernel.ReferenceModule.ReferenceStep, 1}, Bool}
 Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.ConcreteReference}}, typeof(ProjecturedKernel.ProjectionModule._read_outward), ProjecturedKernel.IntentModule.Intent, ProjecturedKernel.OperationModule.ReplaceSelectionOperation, Array{Any, 1}, Array{ProjecturedKernel.ReferenceModule.ReferenceStep, 1}, Bool}
 Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.ConcreteReference}}, typeof(ProjecturedKernel.ProjectionModule._read_outward), ProjecturedKernel.IntentModule.Intent, ProjecturedKernelTest.OutProbeLayers, Array{Any, 1}, Array{ProjecturedKernel.ReferenceModule.ReferenceStep, 1}, Bool}
+Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.ConcreteReference}}, typeof(ProjecturedKernel.ReferenceModule.build_reference_from_pattern), Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, Base.Dict{Symbol, Any}}
 Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.EmptyReference}}, typeof(ProjecturedKernel.ProjectionModule._read_outward), ProjecturedKernel.IntentModule.Intent, Nothing, Array{Any, 1}, Array{ProjecturedKernel.ReferenceModule.ReferenceStep, 1}, Bool}
 Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.EmptyReference}}, typeof(ProjecturedKernel.ProjectionModule._read_outward), ProjecturedKernel.IntentModule.Intent, ProjecturedKernel.IntentModule.CollectedIntentsOperation, Array{Any, 1}, Array{ProjecturedKernel.ReferenceModule.ReferenceStep, 1}, Bool}
 Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.EmptyReference}}, typeof(ProjecturedKernel.ProjectionModule._read_outward), ProjecturedKernel.IntentModule.Intent, ProjecturedKernel.OperationModule.ReplaceSelectionOperation, Array{Any, 1}, Array{ProjecturedKernel.ReferenceModule.ReferenceStep, 1}, Bool}
 Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.EmptyReference}}, typeof(ProjecturedKernel.ProjectionModule._read_outward), ProjecturedKernel.IntentModule.Intent, ProjecturedKernelTest.ShelfProbeOperation, Array{Any, 1}, Array{ProjecturedKernel.ReferenceModule.ReferenceStep, 1}, Bool}
+Tuple{typeof(Core.kwcall), NamedTuple{(:rest,), Tuple{ProjecturedKernel.ReferenceModule.EmptyReference}}, typeof(ProjecturedKernel.ReferenceModule.build_reference_from_pattern), Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, Base.Dict{Symbol, Any}}
 Tuple{typeof(Core.kwcall), NamedTuple{(:rev, :alg), Tuple{Bool, Base.Sort.MergeSortAlg}}, typeof(Base.sortperm), Array{Float64, 1}}
 Tuple{typeof(Core.kwcall), NamedTuple{(:scope, :document_type), Tuple{Module, Symbol}}, typeof(ProjecturedKernel.GestureBindingModule._parse_gesture_block), Array{Any, 1}, String}
 Tuple{typeof(Core.kwcall), NamedTuple{(:scope, :document_type, :condition), Tuple{Module, Symbol, Nothing}}, typeof(ProjecturedKernel.GestureBindingModule._parse_gesture_rule), Expr, String}
@@ -3444,7 +3604,7 @@ Tuple{typeof(Core.kwcall), NamedTuple{(:traceback,), Tuple{Array{Union{Ptr{Nothi
 Tuple{typeof(Core.kwcall), NamedTuple{(:type, :default), Tuple{Symbol, String}}, typeof(ProjecturedKernel.CellStructModule.add_cell_struct_field!), ProjecturedKernel.CellStructModule.CellStructPlan, Symbol}
 Tuple{typeof(Core.kwcall), NamedTuple{(:use_color,), Tuple{Bool}}, typeof(Base.print_type_bicolor), Base.IOContext{Base.GenericIOBuffer{Memory{UInt8}}}, Core.TypeofVararg}
 Tuple{typeof(Core.kwcall), NamedTuple{(:value,), Tuple{Int64}}, Type{Walkthrough.Tagged}}
-Tuple{typeof(Core.kwcall), NamedTuple{(:window,), Tuple{Symbol}}, ProjecturedKernelTest.var"#test_gesture_recognition##12#test_gesture_recognition##13"{ProjecturedKernelTest.var"#move#958#test_gesture_recognition##14"}, Int64, Float64}
+Tuple{typeof(Core.kwcall), NamedTuple{(:window,), Tuple{Symbol}}, ProjecturedKernelTest.var"#test_gesture_recognition##12#test_gesture_recognition##13"{ProjecturedKernelTest.var"#move#961#test_gesture_recognition##14"}, Int64, Float64}
 Tuple{typeof(Core.kwcall), NamedTuple{(:window,), Tuple{Symbol}}, typeof(ProjecturedKernelTest._gr_up), Symbol, Int64, Int64, Float64}
 Tuple{typeof(Core.kwcall), NamedTuple{(:x,), Tuple{Int64}}, Type{Walkthrough.Point}}
 Tuple{typeof(Core.kwcall), NamedTuple{(:y,), Tuple{Int64}}, Type{Walkthrough.Point}}
@@ -4184,6 +4344,22 @@ Tuple{typeof(ProjecturedKernel.ProjectionModule.read_routed_intent), Projectured
 Tuple{typeof(ProjecturedKernel.ProjectionModule.read_routed_intent), ProjecturedKernelTest.RouteProbeLeafProjection, ProjecturedKernelTest.RouteProbeBoxProjection, ProjecturedKernel.IntentModule.Intent, ProjecturedKernel.IoMapModule.SimpleIoMap}
 Tuple{typeof(ProjecturedKernel.ProjectionModule.read_routed_intent), ProjecturedKernelTest.RouteProbeLeafProjection, ProjecturedKernelTest.RouteProbeWrapProjection, ProjecturedKernel.IntentModule.Intent, ProjecturedKernel.IoMapModule.SimpleIoMap}
 Tuple{typeof(ProjecturedKernel.ProjectionModule.read_routed_intent), ProjecturedKernelTest.ShelfProbeJarProjection, ProjecturedKernelTest.ShelfProbeProjection, ProjecturedKernel.IntentModule.Intent, ProjecturedKernel.IoMapModule.SimpleIoMap}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._add_binder_domain!), Base.Dict{Symbol, Array{Any, 1}}, ProjecturedKernel.ReferenceModule.PatValueBind, Base.UnitRange{Int64}}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepAny, Base.Dict{Symbol, Any}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Any}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, Int64}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepField, Base.Dict{Symbol, String}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Any}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepIndex, Base.Dict{Symbol, Int64}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepPosition, Base.Dict{Symbol, Any}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepPosition, Base.Dict{Symbol, Int64}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepRange, Base.Dict{Symbol, Any}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_step), ProjecturedKernel.ReferenceModule.PatStepRange, Base.Dict{Symbol, Int64}, Symbol}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_value), ProjecturedKernel.ReferenceModule.PatValueBind, Base.Dict{Symbol, Any}}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_value), ProjecturedKernel.ReferenceModule.PatValueBind, Base.Dict{Symbol, Int64}}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_value), ProjecturedKernel.ReferenceModule.PatValueBind, Base.Dict{Symbol, String}}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_value), ProjecturedKernel.ReferenceModule.PatValueTypedBind, Base.Dict{Symbol, Any}}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._build_value), ProjecturedKernel.ReferenceModule.PatValueWildcard, Base.Dict{Symbol, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._consume_path), ProjecturedKernel.ReferenceModule.ConcreteReference, ProjecturedKernel.ReferenceModule.ConcreteReference}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._copy_reference_step), ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._copy_reference_step), ProjecturedKernel.ReferenceModule.MFieldReferenceStep}
@@ -4196,6 +4372,7 @@ Tuple{typeof(ProjecturedKernel.ReferenceModule._gen_step_match), Symbol, Symbol,
 Tuple{typeof(ProjecturedKernel.ReferenceModule._gen_step_match), Symbol, Symbol, ProjecturedKernel.ReferenceModule.PatStepIndex, Expr, Base.Set{Symbol}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._gen_value_match), Expr, ProjecturedKernel.ReferenceModule.PatValueBind, Expr, Base.Set{Symbol}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._gen_value_match), Expr, ProjecturedKernel.ReferenceModule.PatValueLiteral, Expr, Base.Set{Symbol}}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._get_matched_direction), Array{ProjecturedKernel.ReferenceModule.PatStep, 1}, ProjecturedKernel.ReferenceModule.ConcreteReference, ProjecturedKernel.ReferenceModule.EmptyReference}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._has_recorded_type), Array{Any, 1}, Nothing}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._has_recorded_type), Array{Any, 1}, Type}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._has_recorded_type), Base.Dict{Any, Any}, Nothing}
@@ -4263,6 +4440,9 @@ Tuple{typeof(ProjecturedKernel.ReferenceModule._has_recorded_type), ProjecturedK
 Tuple{typeof(ProjecturedKernel.ReferenceModule._has_recorded_type), ProjecturedKernelTest.ToyNode{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Type}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._has_recorded_type), String, Nothing}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._has_recorded_type), String, Type}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._is_buildable_step), ProjecturedKernel.ReferenceModule.PatStepField}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._is_buildable_step), ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._is_buildable_step), ProjecturedKernel.ReferenceModule.PatStepRange}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._make_location_reference), Pair{Any, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._make_referenced_step), ProjecturedKernel.ReferenceModule.ReferencedDocument{Array{Any, 1}}, Tuple{ProjecturedKernelTest.ReferencedBranch{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Int64}, Int64}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._make_referenced_step), ProjecturedKernel.ReferenceModule.ReferencedDocument{Array{Any, 1}}, Tuple{ProjecturedKernelTest.ReferencedLeaf{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, Int64}, Int64}
@@ -4296,6 +4476,7 @@ Tuple{typeof(ProjecturedKernel.ReferenceModule._match_step), ProjecturedKernelTe
 Tuple{typeof(ProjecturedKernel.ReferenceModule._match_value), Int64, ProjecturedKernel.ReferenceModule.PatValueBind, Base.Dict{Symbol, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._match_value), Int64, ProjecturedKernel.ReferenceModule.PatValueLiteral, Base.Dict{Symbol, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._match_value), Int64, ProjecturedKernel.ReferenceModule.PatValueRange, Base.Dict{Symbol, Any}}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._match_value), Int64, ProjecturedKernel.ReferenceModule.PatValueTypedBind, Base.Dict{Symbol, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._match_value), Int64, ProjecturedKernel.ReferenceModule.PatValueWildcard, Base.Dict{Symbol, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._match_value), String, ProjecturedKernel.ReferenceModule.PatValueAny, Base.Dict{Symbol, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._match_value), String, ProjecturedKernel.ReferenceModule.PatValueBind, Base.Dict{Symbol, Any}}
@@ -4306,12 +4487,10 @@ Tuple{typeof(ProjecturedKernel.ReferenceModule._match_value), Symbol, Projecture
 Tuple{typeof(ProjecturedKernel.ReferenceModule._parse_path), Expr}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._parse_ref_path!), Array{ProjecturedKernel.ReferenceModule.ReferenceSyntaxStep, 1}, Symbol}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._parse_value), Int64}
-Tuple{typeof(ProjecturedKernel.ReferenceModule._parse_value), Symbol}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._pat_type_step), Symbol}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._pattern_has_gap), Array{ProjecturedKernel.ReferenceModule.PatStep, 1}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._print_part_hint), Base.GenericIOBuffer{Memory{UInt8}}, MethodError, Array{Any, 1}, Array{Any, 1}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._quote_pat_step), ProjecturedKernel.ReferenceModule.PatStepAlt}
-Tuple{typeof(ProjecturedKernel.ReferenceModule._quote_pat_step), ProjecturedKernel.ReferenceModule.PatStepField}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._quote_pat_step), ProjecturedKernel.ReferenceModule.PatStepGap}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._quote_pat_step), ProjecturedKernel.ReferenceModule.PatStepType}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._quote_pat_step), ProjecturedKernel.ReferenceModule.PatStepWholePathBind}
@@ -4320,7 +4499,6 @@ Tuple{typeof(ProjecturedKernel.ReferenceModule._reads_call_site), Expr}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._ref_leading_type!), Array{ProjecturedKernel.ReferenceModule.ReferenceSyntaxStep, 1}, Expr}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._ref_type_suffix!), Array{ProjecturedKernel.ReferenceModule.ReferenceSyntaxStep, 1}, Expr}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._ref_type_suffix!), Array{ProjecturedKernel.ReferenceModule.ReferenceSyntaxStep, 1}, Symbol}
-Tuple{typeof(ProjecturedKernel.ReferenceModule._rules_pattern), Expr}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._run_reference_rule_answer), Base.Val{:var":((i, j))|i,j"}, Base.Dict{Symbol, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._run_reference_rule_answer), Base.Val{:var":((s, e))|e,s"}, Base.Dict{Symbol, Any}}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._run_reference_rule_answer), Base.Val{:var":((tag, :alone))|tag"}, Base.Dict{Symbol, Any}}
@@ -4347,11 +4525,11 @@ Tuple{typeof(ProjecturedKernel.ReferenceModule._step_binder_names!), Array{Symbo
 Tuple{typeof(ProjecturedKernel.ReferenceModule._step_binder_names!), Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.PatStepField}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._step_binder_names!), Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.PatStepGap}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._step_binder_names!), Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.PatStepIndex}
+Tuple{typeof(ProjecturedKernel.ReferenceModule._step_binder_names!), Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.PatStepRange}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._step_binder_names!), Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.PatStepType}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._step_binder_names!), Array{Symbol, 1}, ProjecturedKernel.ReferenceModule.PatStepWholePathBind}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._take_leading_steps), ProjecturedKernel.ReferenceModule.EmptyReference, Int64}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._to_pat), ProjecturedKernel.ReferenceModule.ReferenceSyntaxField}
-Tuple{typeof(ProjecturedKernel.ReferenceModule._to_pat), ProjecturedKernel.ReferenceModule.ReferenceSyntaxIndex}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._to_pat), ProjecturedKernel.ReferenceModule.ReferenceSyntaxTailBind}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._to_pat), ProjecturedKernel.ReferenceModule.ReferenceSyntaxType}
 Tuple{typeof(ProjecturedKernel.ReferenceModule._type_step_node_type), ProjecturedKernel.ReferenceModule.ConcreteReference}
@@ -4542,7 +4720,6 @@ Tuple{typeof(ProjecturedKernel.ReferenceModule.is_fully_typed_reference), Projec
 Tuple{typeof(ProjecturedKernel.ReferenceModule.is_position_reference_step), ProjecturedKernel.ReferenceModule.MRangeReferenceStep}
 Tuple{typeof(ProjecturedKernel.ReferenceModule.is_reference_equal), ProjecturedKernel.ReferenceModule.ConcreteReference, ProjecturedKernel.ReferenceModule.ConcreteReference}
 Tuple{typeof(ProjecturedKernel.ReferenceModule.is_reference_equal), ProjecturedKernel.ReferenceModule.EmptyReference, ProjecturedKernel.ReferenceModule.EmptyReference}
-Tuple{typeof(ProjecturedKernel.ReferenceModule.is_reference_prefix), ProjecturedKernel.ReferenceModule.ConcreteReference, ProjecturedKernel.ReferenceModule.ConcreteReference}
 Tuple{typeof(ProjecturedKernel.ReferenceModule.is_valid_reference), ProjecturedKernelTest.BarrierProbe{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.ConcreteReference}
 Tuple{typeof(ProjecturedKernel.ReferenceModule.is_valid_reference), ProjecturedKernelTest.CheckpointList{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.ConcreteReference}
 Tuple{typeof(ProjecturedKernel.ReferenceModule.is_valid_reference), ProjecturedKernelTest.EvaluationBranch{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}, ProjecturedKernel.ReferenceModule.ConcreteReference}
@@ -4702,6 +4879,10 @@ Tuple{typeof(ProjecturedKernelTest._make_toy_meaning_model), String}
 Tuple{typeof(ProjecturedKernelTest._make_value_step), ProjecturedKernel.ReferenceModule.FieldReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{typeof(ProjecturedKernelTest._make_value_step), ProjecturedKernel.ReferenceModule.RangeReferenceStep{ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}, ProjecturedKernel.CellModule.ReactiveCell{Any}}}
 Tuple{typeof(ProjecturedKernelTest._make_value_step), ProjecturedKernelTest.RulesToyStep}
+Tuple{typeof(ProjecturedKernelTest._map_toy_child_backward), Array{ProjecturedKernel.ReferenceModule.ReferencePair, 1}, ProjecturedKernel.ReferenceModule.ConcreteReference}
+Tuple{typeof(ProjecturedKernelTest._map_toy_child_backward), Array{ProjecturedKernel.ReferenceModule.ReferencePair, 1}, ProjecturedKernel.ReferenceModule.EmptyReference}
+Tuple{typeof(ProjecturedKernelTest._map_toy_child_forward), Array{ProjecturedKernel.ReferenceModule.ReferencePair, 1}, ProjecturedKernel.ReferenceModule.ConcreteReference}
+Tuple{typeof(ProjecturedKernelTest._map_toy_child_forward), Array{ProjecturedKernel.ReferenceModule.ReferencePair, 1}, ProjecturedKernel.ReferenceModule.EmptyReference}
 Tuple{typeof(ProjecturedKernelTest._record_kernel_frame_guard_faults), ProjecturedKernel.EditorModule.Editor, Int64}
 Tuple{typeof(ProjecturedKernelTest._run_burst!), ProjecturedKernelTest.FrameScene, ProjecturedKernel.EditorModule.Editor, Int64, ProjecturedKernelTest.var"#_measure_frame_work_at##0#_measure_frame_work_at##1"{ProjecturedKernelTest.FrameScene, UInt64, ProjecturedKernel.EditorModule.Editor}, Int64}
 Tuple{typeof(ProjecturedKernelTest._run_entries), ProjecturedKernelTest.TestSuite, String, Array{ProjecturedKernelTest.PartRecord, 1}, Tuple{String, Base.SubString{String}}, Nothing}
@@ -4854,6 +5035,7 @@ Tuple{typeof(ProjecturedKernelTest.test_provisional_output)}
 Tuple{typeof(ProjecturedKernelTest.test_reader_jobs)}
 Tuple{typeof(ProjecturedKernelTest.test_reference_builder)}
 Tuple{typeof(ProjecturedKernelTest.test_reference_evaluation)}
+Tuple{typeof(ProjecturedKernelTest.test_reference_pair)}
 Tuple{typeof(ProjecturedKernelTest.test_reference_rules)}
 Tuple{typeof(ProjecturedKernelTest.test_referenced_document)}
 Tuple{typeof(ProjecturedKernelTest.test_relevance_search)}
