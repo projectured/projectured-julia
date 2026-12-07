@@ -1,8 +1,8 @@
 # A test session answers an edit fast
 
-Status (2026-12-03): APPROVED, in progress. The owner, 2026-12-03: "I agree with the proposals,
-implement". The work runs on the branch `worktree-compiles-none`, in the worktree
-`../projectured-julia-worktree-compiles-none`.
+Status (2026-12-05): DONE. The owner, 2026-12-03: "I agree with the proposals, implement".
+Landed on `main` `78fe68339` on 2026-12-04; step 2 after the land, with the two layers of the
+seed that the owner agreed to.
 
 ## 1. The purpose
 
@@ -215,7 +215,8 @@ in a repository: keep a copy of the file of before until the plan lands.
   the load path in `julia-worktree run`. **Done when:** in a new worktree with one changed line
   of the kernel, a new worker of a session loads `ProjecturedTest`, the log holds no warning of
   a stale list, and the plan holds the time and the peak of that load.
-- [ ] 2. **The seed holds both (P3).** **Done when:** after one run of `julia-worktree seed`, a
+- [x] 2. **The seed holds both (P3).** Done 2026-12-05 with two layers of the seed ("What the
+  work found", the last entry). **Done when:** after one run of `julia-worktree seed`, a
   new worktree with no change loads `ProjecturedJSONTest` in seconds through `julia-worktree
   run`, the main checkout loads it in seconds with no compile, and the plan holds the time and
   the peak of the seed run of before and of after.
@@ -449,6 +450,14 @@ in a repository: keep a copy of the file of before until the plan lands.
     `"none"` form, so a record of the calls in a worktree after an edit can replace one file of
     that worktree; the seed stays as it is. The copy of the tool of before is
     `julia-worktree.before-two-seeds` in the scratchpad of the session.
+  - **The check, 2026-12-05.** One run of `julia-worktree seed` from an empty seed on `main`
+    `b3afd8c12`: 62 minutes, a peak of 14.0 GB (projectured 2 381 s, the layer of a worktree
+    270 s, omnet 1 079 s). `seed/compiled` holds 4.1 GB, `seed/worktree/compiled` 464 MB. The
+    omnet pass compiles 10 projectured packages again, as before the land, not 39. A new
+    worktree of `main` with no change loads `ProjecturedJSONTest` in 3.8 s, a peak of 463 MB,
+    with `"none"`. The main checkout through `julia-worktree run` loads it in 8.1 s, a peak of
+    620 MB, with `"recorded"`, where it took 160 s before. Neither load wrote a compiled file
+    into its depot.
 
 ## 8. Not in this plan
 
