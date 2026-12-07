@@ -2651,7 +2651,10 @@ is `c101fa8ed`.
       - Not repeated. One run for each state gives no verdict, and D25 moves the tests
         to our Julia. Data: the folder `repair/lists` of the data folder of step 18.
     - *Each land and each push still needs the explicit word of the owner.*
-  - **The switch, in the order that the owner agreed to.**
+  - **The switch, in the order that the owner agreed to.** The owner approved the parts
+    3 to 6 on 2026-12-07: "yes, land and push", the answer to the question "Do I do these
+    four actions: the land and push of projectured, the land and push of omnet-julia, the
+    push of our Julia to your fork, and the new Julia setting of the two repositories?"
     1. [x] The plan branch of projectured is on top of `main` (`ef91c5a0e`), in its
        worktree, by the word of the owner ("yes, rebase and run the tests"). No conflict.
        The rule for a land changed on `main` on 2026-12-07: a land runs the suite of each
@@ -2685,9 +2688,14 @@ is `c101fa8ed`.
        - *What a person sees when a list fails,* from the code: the default of the
          preference `precompile_failure` is `"warning"`, so each load of the package, and
          each start of a program that holds it, shows one warning for that package.
-    3. [ ] The plan branch of projectured lands on `main`, with a push.
-    4. [ ] The branch of omnet-julia goes on top of its `main` (1 commit behind), its land
+    3. [x] The plan branch of projectured lands on `main`, with a push.
+       - Done 2026-12-07: `main` went forward from `ef91c5a0e` to `b321d0fe2`, the 28
+         commits of the branch, and the push sent them (`origin/main` = `b321d0fe2`).
+    4. [x] The branch of omnet-julia goes on top of its `main` (1 commit behind), its land
        checks run, and it lands, with a push.
+       - Done 2026-12-07: `main` of omnet-julia went forward from `a12fcd6b7` to
+         `e7007024f`, the 2 commits of the branch (`eafae2a50` and `e7007024f`), and the
+         push sent them.
        - *The rebase, 2026-12-07,* in the worktree, with no land: the 2 commits are on top
          of `main` `a12fcd6b7`, and the branch is at `e7007024f`. The commit of `main` that
          came in changes `CLAUDE.md` only: the rule for a land.
@@ -2705,10 +2713,21 @@ is `c101fa8ed`.
          recorded calls do not resolve (OmnetIde: 2,418 of 7,446; OmnetPresentationExample:
          3,101 of 11,562). So each of the 19 lists fails by the rule of 10 % on that
          Julia. The logs of the tests of step 17, on our Julia, hold no such warning.
-    5. [ ] The 3 local commits of our Julia (35, 36 and 37) go to the fork `levy/julia`, so
+    5. [x] The 3 local commits of our Julia (35, 36 and 37) go to the fork `levy/julia`, so
        that a colleague can build our Julia (D26).
-    6. [ ] A new juliaup channel links to the tree of our Julia, and the override of the
+       - Done 2026-12-07: the branch `linked-products-1.14` of the fork went forward from
+         `4a2d85356f` to `62c0006b64`.
+    6. [x] A new juliaup channel links to the tree of our Julia, and the override of the
        two repositories moves from `merged` to that channel.
+       - Done 2026-12-07: the channel `compiler-server` (a name that the assistant
+         proposed in the question) links to
+         `julia-linked-products-1.14/usr/bin/julia`. The override of
+         `workspace/projectured-julia` and of `workspace/omnet-julia` changed from
+         `merged` to `compiler-server`, and `julia --version` gives `1.14.0-beta2` in
+         each. The channel `merged` stays, and it is still the default of juliaup. The
+         way back is `juliaup override set merged` in each checkout.
+       - The tool `julia-worktree` names its Julia by itself, so a test run of a
+         worktree stays on the merged Julia until the plan for the tests (D25).
     7. [ ] In each main checkout: `Pkg.update("CompilerServer")` in the build environment of
        the compiler server, and one build of each program.
 - [x] **18a (J, CS). The table of the global roots of the runtime gets a class in the check
