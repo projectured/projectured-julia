@@ -1,9 +1,10 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-07): step 1 is done; the steps 2 to 6 did not start.** The owner asked for
-> the plan on 2026-12-07 ("yes, write the short plan for the tests first"), approved it on the
-> same day with its proposed decisions ("yes, approved"; section 8), and started step 1 ("start
-> step 1 of the plan of the tests"). Each next step needs the word of the owner. The plan is
+> **Status (2026-12-07): the steps 1 and 2 are done; the steps 3 to 6 did not start.** The
+> owner asked for the plan on 2026-12-07 ("yes, write the short plan for the tests first"),
+> approved it on the same day with its proposed decisions ("yes, approved"; section 8), and
+> started step 1 ("start step 1 of the plan of the tests") and step 2 ("yes, land and push,
+> then start step 2"). Each next step needs the word of the owner. The plan is
 > the first step toward the next first goal that the owner agreed on the same day: a test
 > starts from the image of the compiler server. That goal gets a plan of its own.
 
@@ -34,7 +35,7 @@ branch from these."
    chooses another Julia. The folder `workspace/bin` is not under version control.
 2. **The seed depot is one for each version of Julia.** Only the seed of 1.13.4 exists
    (4.5 GB, made 2026-12-05). No seed of the Julia of the compiler server exists, so a worktree
-   on that Julia compiles each package from nothing.
+   on that Julia compiles each package from nothing. Since step 2 that seed exists.
 3. **A depot that exists keeps its files.** Five worktrees of other sessions have a depot with
    files of Julia 1.13 only: four of projectured-julia (`content-print-no-view`,
    `json-no-selection`, `print-in-a-cell`, `tests-from-tested-commit`) and one of omnet-julia
@@ -123,8 +124,41 @@ branch from these."
     binaries), and 67 scripts and notes of the kept measures in `/var/tmp/ide-build-memory`.
     No tracked file outside `plan/` of projectured-julia, of omnet-julia and of
     CompilerServer.jl names it, and no tool of `workspace/bin`.
-- [ ] **2. The seed of that Julia:** `julia-worktree seed` for the two repositories. The
+- [x] **2. The seed of that Julia:** `julia-worktree seed` for the two repositories. The
   record: the time and the size of the seed.
+  - **Done 2026-12-07.** One job of 8 cores with 3 compile tasks, and no other job of
+    `bounded-run`. `JULIA_WORKTREE_JULIA` names the binary of the new folder, because the
+    default of the tool changes in step 4.
+  - **The seed** is `~/.cache/julia-seed/1.14.0-beta2.37`, from projectured-julia
+    `2b723a72a` and omnet-julia `6d933f027`. Its name is the version of the Julia, so a
+    later commit to our Julia gets a seed of its own.
+  - **The time:** 17 min 50 s for the job, and 15.7 GiB for the job at its peak. Each pass
+    ends with exit code 0:
+
+    | Pass | Time | Packages that compiled |
+    | --- | --- | --- |
+    | projectured-julia, the form of the main checkout | 661.2 s | 221 |
+    | projectured-julia with `environment/worktree` | 77.0 s | 125 |
+    | omnet-julia, the form of the main checkout | 331.4 s | 231 |
+
+    The seed of the Julia of before the switch took 2,381.1 s, 269.8 s and 1,078.8 s
+    (2026-12-05). The cause of the difference is not examined.
+  - **The size:** 3.4 GB, of which 2.9 GB is the form of the main checkouts and 356 MB is
+    the layer of the worktrees. The seed of 1.13.4 takes 4.5 GB.
+  - **The check that the seed serves a worktree:** `julia-worktree status` gives "current"
+    for each of the three passes. A depot that the tool makes from the seed for the plan
+    worktree loads `ProjecturedJSONTest` in 1.4 s with no compile, on the new Julia.
+  - **A fact that the seed log shows: the lists of the test packages of projectured-julia
+    do not fit the new Julia.** They were recorded on the Julia of before the switch. 35
+    test packages pass the limit of 10 % and warn at their compile in the main checkout:
+    17,605 of their 78,000 recorded calls do not resolve (22.6 %), from 10.5 %
+    (`ProjecturedDatabaseTest`) to 47.8 % (`ProjecturedYAMLTest`). No package of omnet-julia
+    warns. A worktree compiles with no recorded calls, so the runs of step 3 do not use
+    these lists. A test in the main checkout does, and it compiles more at its run. This
+    plan records no list again (section 6): the owner decides when.
+  - **Two warnings of Pkg in each pass:** the manifest of `environment/all` was resolved
+    with another Julia (1.13.1 in projectured-julia, 1.13.4 in omnet-julia), and the
+    project changed after the last resolve. Each pass compiled and ended with exit code 0.
 - [ ] **3. All the parts on that Julia** (P4, P5): in a new worktree at the commit of `main`,
   the run of "Main is green" for projectured-julia and for omnet-julia. The record: the counts,
   the time, the memory of the job, and each part that does not end. Then
@@ -170,3 +204,13 @@ recommendations of the assistant in that list were:
 6. The fork of PackageCompiler on GitHub stays (P7).
 
 2026-12-07, later: "start step 1 of the plan of the tests". The word starts step 1 only.
+
+2026-12-07, to the question "Do I land the plan commit of step 1 on main of projectured-julia,
+push it, and then start step 2?": "yes, land and push, then start step 2".
+
+## 9. Open points for the owner
+
+1. **The lists of the test packages of projectured-julia** (step 2): 35 lists pass the limit
+   of 10 % on the new Julia. The recommendation of the assistant: record them again after
+   step 3 shows that `main` is green on the new Julia, with the command of the rule "Main is
+   green" (`tool/record-test-calls.jl`), as work outside this plan. Not decided.
