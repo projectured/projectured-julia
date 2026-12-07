@@ -2760,10 +2760,25 @@ is `c101fa8ed`.
          3 minutes, `julia` did not work in the two repositories. So the new folder
          name needs a build of Julia in the new folder, and then each depot compiles
          its packages again.
-       - Open: the push of the branch to the fork under the new name, and the removal
-         of the old name there (no open pull request uses the old name); the document
-         `julia-changes.md` of CompilerServer.jl has the new name in a local commit
-         (`d349319`); the folder.
+       - Done 2026-12-07, by the word of the owner: "yes, land and push", the answer to
+         the question "Do I push the Julia branch to your fork under the name
+         compiler-server-1.14, delete the old name linked-products-1.14 on the fork, and
+         land and push the document commit of the compiler server and the two plan
+         commits of projectured?"
+         - The fork `levy/julia` has the branch `compiler-server-1.14` at `62c0006b64`,
+           and the local branch follows it. The name `linked-products-1.14` is removed
+           from the fork. No open pull request used it.
+         - `main` of CompilerServer.jl went forward from `ee36565` to `d349319`, and the
+           push sent it: `julia-changes.md` names the branch `compiler-server-1.14` of
+           the fork. The source of the package did not change.
+         - `main` of projectured-julia went forward from `b321d0fe2` to `1e09ac091`,
+           the two plan commits, and the push sent them. A push that changes only
+           `plan/` starts no CI run.
+       - Open: the folder of the worktree keeps the name
+         `workspace/julia-linked-products-1.14`. The assistant recommends the new
+         folder name at the next build of that Julia.
+       - In this plan, the name `linked-products-1.14` in a record of before D27 is
+         the same branch.
 - [x] **18a (J, CS). The table of the global roots of the runtime gets a class in the check
   of the written pages** (D24). It repairs open point 1 of the draft of step 18, and it
   closes point 4 of step 12. Check: the tests of Julia, the unit tests and the three gates
