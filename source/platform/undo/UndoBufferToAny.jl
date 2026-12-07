@@ -211,13 +211,16 @@ function _record_operation(p::UndoBufferToAnyProjection, iomap::UndoBufferToAnyI
         run = operation.run
         (run === :continues && !_is_copy_of_last_step(buffer, operation.buffer)) && (run = :starts)
         inner = run === operation.run ? operation :
-                RecordUndoOperation(operation.buffer, operation.operation, run)
-        return RecordUndoOperation(buffer, inner, run, iomap.input)
+                RecordUndoOperation(operation.buffer, operation.operation, run, operation.buffer,
+                                    operation.time)
+        return RecordUndoOperation(buffer, inner, run, iomap.input, operation.time)
     end
     # A buffer never records its own undo or redo.
     _is_own_history_step(buffer, operation) && return operation
     p.filter(gesture, operation) || return operation
-    RecordUndoOperation(buffer, operation, _compute_typing_run(buffer, iomap.input, gesture), iomap.input)
+    run = _compute_typing_run(buffer, iomap.input, gesture)
+    RecordUndoOperation(buffer, operation, run, iomap.input,
+                        run === :none ? 0.0 : get_event_time(gesture))
 end
 
 # Whether a step is typing, and whether it joins the run of the last step. A
@@ -226,18 +229,20 @@ end
 # own.
 _compute_typing_run(buffer::UndoBuffer, caret_holder, gesture) =
     !(gesture isa KeyPress) || any(iscntrl, gesture.text) ? :none :
-    _is_typing_run_open(buffer, caret_holder) ? :continues : :starts
+    _is_typing_run_open(buffer, caret_holder, get_event_time(gesture)) ? :continues : :starts
 
 # A run is open while its last step is typing and has a way back, nothing was
-# taken back since, the caret is where the run left it, and the pause since is
-# shorter than `TYPING_PAUSE`. The caret is the caret of `caret_holder`: the buffer,
-# or the view of the buffer that the projection printed.
-function _is_typing_run_open(buffer::UndoBuffer, caret_holder)
+# taken back since, the caret is where the run left it, and the key at `key_time`
+# comes less than `TYPING_PAUSE` seconds after the key of the last step. The times
+# are the times of the keys, so the speed of the process does not change a run. The
+# caret is the caret of `caret_holder`: the buffer, or the view of the buffer that
+# the projection printed.
+function _is_typing_run_open(buffer::UndoBuffer, caret_holder, key_time::Float64)
     entries = buffer.undo_entries
     (length(entries) > 0 && length(buffer.redo_entries) == 0) || return false
     last = entries[end]
     last.typing_caret !== nothing && !is_undo_barrier(last) &&
-        time() - last.time < TYPING_PAUSE && last.typing_caret == get_typing_caret(caret_holder)
+        key_time - last.time < TYPING_PAUSE && last.typing_caret == get_typing_caret(caret_holder)
 end
 
 # Whether the last step of `buffer` is its copy of a step of `inner`.

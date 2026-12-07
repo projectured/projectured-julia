@@ -34,10 +34,15 @@ that it wants.
 
 ## 3. Steps
 
-- [ ] 1. **The undo compares the times of the keys.** The three changes of §2, and the check
+- [x] 1. **The undo compares the times of the keys.** The three changes of §2, and the check
   of a pause in `UndoBufferTest` types a key that is `TYPING_PAUSE` or more after the last,
   in place of a change of the time of the last entry. **Done when:** the undo part of
-  `test_platform` and `test_json_view_root_write` pass.
+  `test_platform` and `test_json_view_root_write` pass. **Done 2026-12-07:**
+  `test_undo_buffer` 145 pass, `test_json_view_root_write` 130 pass and
+  `test_json_undo_buffer_view` 39 pass, each with 0 fail and 0 error. The copy of a step in
+  an outer buffer keeps the time of the key, also when it begins a new run below.
+  `documentation/package/platform/undo/undo.md` says that a run compares the times of the
+  keys. omnet-julia and inet-julia use none of the changed names.
 - [ ] 2. **The checks before a land.** All the parts of projectured-julia, and the fast parts
   of omnet-julia against the branch. **Done when:** each gives no unmarked fail and no error.
 - [ ] 3. **The land**, with the word of the owner.

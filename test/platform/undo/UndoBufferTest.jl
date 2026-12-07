@@ -415,11 +415,12 @@ function test_undo_buffer()
         type!("abcdx")
         @test length(buffer.undo_entries) == 5
 
-        # A pause ends the run: the last step is made older than `TYPING_PAUSE`.
-        entry = buffer.undo_entries[end]
-        buffer.undo_entries[end] = UndoEntry(entry.label, entry.inverse, entry.selection,
-                                             entry.typing_caret, entry.time - 2 * TYPING_PAUSE)
-        type!("abcdxy")
+        # The times of the keys decide a pause, not the time that the process takes: a
+        # key less than `TYPING_PAUSE` after the last joins the run, and a key
+        # `TYPING_PAUSE` after it begins a step of its own.
+        press!(KeyPress('y'; time = 0.5), "abcdxy")
+        @test length(buffer.undo_entries) == 5
+        press!(KeyPress('z'; time = 0.5 + TYPING_PAUSE), "abcdxyz")
         @test length(buffer.undo_entries) == 6
     end
 

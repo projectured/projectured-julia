@@ -21,7 +21,10 @@ One step that can be taken back.
 - `typing_caret` — for a step of typing, the caret of the buffer after the step,
   written as text; `nothing` for any other step. A typed character that finds the
   caret still there joins the step (see `RecordUndoOperation`).
-- `time` — when the step was made or last joined, in seconds of `time()`.
+- `time` — for a step of typing, the time of the key that typed its last
+  character, on the clock of the events; 0.0 for any other step. A typed
+  character joins the step only when its key comes less than `TYPING_PAUSE`
+  seconds after that time.
 
 An entry is a plain value and holds no cell: the buffer that keeps entries is
 the document, and an entry is one of the things it holds.
@@ -281,27 +284,31 @@ a history of a hundred steps is not filled by a hundred characters:
 - `:continues` — a typed character that joins the run of the last step.
 
 A caret move, a key that is not a character and a pause of `TYPING_PAUSE`
-seconds end a run. The projection of a buffer decides it when it reads the
-step; see `UndoBufferToAnyProjection`.
+seconds between the times of two keys end a run. The projection of a buffer
+decides it when it reads the step; see `UndoBufferToAnyProjection`.
 
 `caret_holder` is the document whose caret says where a run of typing stands:
 the buffer, or the view of the buffer when a view shows it. The form with no
 `caret_holder` names the buffer.
+
+`time` is, for a step of typing, the time of the key that typed it, on the clock
+of the events; 0.0 for any other step. The forms with no `time` give 0.0.
 """
 struct RecordUndoOperation <: WrappingOperation
     buffer::UndoBuffer
     operation::Any
     run::Symbol
     caret_holder::Any
+    time::Float64
 end
 
 RecordUndoOperation(buffer::UndoBuffer, operation) = RecordUndoOperation(buffer, operation, :none)
 RecordUndoOperation(buffer::UndoBuffer, operation, run::Symbol) =
-    RecordUndoOperation(buffer, operation, run, buffer)
+    RecordUndoOperation(buffer, operation, run, buffer, 0.0)
 
 get_wrapped_operation(op::RecordUndoOperation) = op.operation
 rewrap_operation(op::RecordUndoOperation, inner) =
-    RecordUndoOperation(op.buffer, inner, op.run, op.caret_holder)
+    RecordUndoOperation(op.buffer, inner, op.run, op.caret_holder, op.time)
 
 """
     TYPING_PAUSE
@@ -365,11 +372,11 @@ function evaluate_operation(editor, op::RecordUndoOperation)
         # keeps one step for it as well.
         last = buffer.undo_entries[end]
         joined = inverse === nothing ? nothing : _join_inverses(inverse, last.inverse)
-        buffer.undo_entries[end] = UndoEntry(last.label, joined, last.selection, caret, time())
+        buffer.undo_entries[end] = UndoEntry(last.label, joined, last.selection, caret, op.time)
         _empty_entries!(buffer.redo_entries)
         _record_unsaved_edits!(buffer)
     else
-        push_undo_entry!(buffer, UndoEntry(label, inverse, before, caret, time()))
+        push_undo_entry!(buffer, UndoEntry(label, inverse, before, caret, op.time))
     end
     nothing
 end
