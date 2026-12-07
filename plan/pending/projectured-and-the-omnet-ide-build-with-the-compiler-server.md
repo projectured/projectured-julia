@@ -2502,8 +2502,30 @@ is `c101fa8ed`.
       +230de580 of the image, whose owner a search from the globals did not find, and 3
       more words" (the second chain). With no body edit, they write 154 to 199 words (four
       builds), and the check accepts each one. The 4 words are two words side by side that
-      change from 0 to a pointer, and two words in which two bytes change. Their owner was
-      not searched.
+      change from 0 to a pointer, and two words in which two bytes change.
+    - *The cause, found 2026-12-07* by the word of the owner ("yes, find the cause"), with
+      reads and measures only. No code of a repository changed.
+      - The words are in the table of the global roots of the Julia runtime
+        (`jl_global_roots_list` and `jl_global_roots_keyset` of `src/staticdata.c`). It is
+        the table of point 4 of step 12, which the owner map gives no class. A probe in a
+        process from the image of a first build shows it: the two pointer words are the
+        slots 16640 and 16641 of the list, and the two other words are words of the key
+        set, a memory of 32,768 items of 16 bits.
+      - The definition of a method adds to the table each string literal of its body that
+        the table does not hold (`jl_encode_as_indexed_root` in `src/ircode.c` calls
+        `jl_as_global_root`). One new value writes one word of the list and one word of
+        the key set. The two values of the measured build are the new string of the body
+        edit and the string `", "` of the same body.
+      - The table of the image does not hold each string of its methods. Of the 4,951
+        methods of the packages of projectured that hold a string as a root, 1,402 hold a
+        string that the table does not hold (336 distinct strings). So a body edit with no
+        new string can also write the table. One more chain shows it: with an export edit
+        in the changes, the body edit `return Cint(1)` to `return Cint(1) + Cint(0)` gives
+        the whole image in 121.7 s, and the check names 2 words.
+      - In the measured builds the check accepts each other word: 196,879 of the 196,952
+        words that differ are accepted, 69 have a class of their own, and 4 are the table.
+      - Not searched: why the table of the image does not hold these 336 strings.
+      - Data: the folder `cause` of the data folder below.
     - *The steps 11 and 12* measured the export edit as the only edit after a first build.
       Each case of the gate `changes` has one edit, and its last case has two: a body edit
       and a new function. So no check had an export edit and a body edit in one build.
@@ -2542,10 +2564,16 @@ is `c101fa8ed`.
        49.4 s for a merged build of an edit. The assistant expects that this is the usual
        case of a work session, because a body edit is the most frequent edit. It was not
        counted. D10 says that an exported name that comes and one that leaves block the
-       switch. The repair is a change of the compiler server, and it is not started: the
-       owner of the 4 words is not known, so its size is not known. Recommendation of the
-       assistant: a bounded step that finds the owner of the 4 words, before the verdict
-       of M4.
+       switch. The cause is the open point 4 of step 12: the owner map has no class for
+       the table of the global roots of the runtime, and the definition of a method with
+       a string literal writes that table. The repair is not started. Step 12 names two
+       ways and decides none: our Julia exports the two symbols of the table (a change of
+       Julia), or the compiler server finds the table with no change of Julia (more code,
+       and a search that reads no typed field). Facts for the choice: the two variables
+       are local symbols of `libjulia-internal.so`, and `jl_as_global_root` is exported.
+       The image that Julia writes lacks 336 strings of its own methods in the table, so
+       a program runs with a table that lacks a string of a method. Recommendation of the
+       assistant: the first way.
     2. *M6 on the omnet IDE.* The program of the compiler server compiles 48 statements
        more in the drive (164 against 116), and it is not slower. On projectured the
        difference is 14. The limit says "not more code".
