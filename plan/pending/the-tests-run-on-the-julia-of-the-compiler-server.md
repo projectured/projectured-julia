@@ -214,3 +214,16 @@ push it, and then start step 2?": "yes, land and push, then start step 2".
    of 10 % on the new Julia. The recommendation of the assistant: record them again after
    step 3 shows that `main` is green on the new Julia, with the command of the rule "Main is
    green" (`tool/record-test-calls.jl`), as work outside this plan. Not decided.
+2. **`test_editor_memory_cycle` fails in 3 of 10 runs on the new Julia** (step 3). So about 3
+   of 10 runs of "Main is green" of projectured-julia show 1 `Fail` that no branch made. The
+   ways:
+   - **A.** Skip the one check `@test isempty(unused)` with `@test_skip` and a `# @broken:`
+     reason. The rule of `CLAUDE.md` for a check that fails only at some times asks for
+     this form, and a new marker needs the word of the owner.
+   - **B.** Change the test, so that a known growth that shows in one half only still
+     counts as that known growth. The holder grows in steps (141,560 bytes to 264,520
+     bytes), and the half in which a step comes changes from run to run.
+   - **C.** Leave it. Each session that sees the failure must know this note.
+
+   The recommendation of the assistant: A now, and B as work of its own on the test. Not
+   decided.
