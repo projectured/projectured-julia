@@ -55,6 +55,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D24 | (2026-12-07, after the cause of the whole image was found) The repair takes the first way of point 4 of step 12: one more commit of our Julia makes the two variables of the table of the global roots visible, and the check of the written pages of the compiler server gets a class for the table. Both stay on their branches, with no land and no push. | "yes, repair it the first way", the answer to the question "Do I repair it the first way: one more commit of our Julia that makes the two variables of the table visible, and a class for the table in the check of the compiler server, both on their branches with no land and no push?" |
 | D25 | (2026-12-07, in the verdicts of step 18) The compiler server builds and runs projectured, the omnet IDE and all the tests, and the merged Julia retires from these. This replaces P11 for the tests and closes open point 4 of step 18. The switch of the builds comes first, and the move of the tests and the retirement of the merged Julia get a short plan of their own. | "I'm ok with using the compiler server for running projectured, omnet IDE, and all tests. I would like to retire the merged branch from these." and then "yes, finish the switch first", the answer to the question "Do I finish the switch of the builds first, and write a separate short plan for the move of the tests and the retirement of the merged Julia?" |
 | D26 | (2026-12-07, about the pinned post for the colleagues) A build stays possible with any Julia. Our Julia with the compiler server is the recommended setup, and it is not required. So the plain way of the builder stays: step 19 removes only the merged way. The assistant proposed one more check for the land, a build of the omnet IDE with a stock Julia. **The owner declined it:** each colleague chooses Julia 1.13, Julia 1.14 or the compiler server. | "No we should keep the option to build with any Julia, it should just describe the steps to set it up for the compiler server." and then "I think it should be possible to build with stock Julia. The Google Chat pinned post will recommend to use the compiler server but it's not required". The owner said it after the assistant wrote that our Julia replaces the standard Julia for the build. On the check: "no, the colleagues will use 1.13 or 1.14 or the compiler server it's up to them", the answer to the question "Do I install the standard Julia 1.13 on this machine with `juliaup add 1.13`, and run one check build of the omnet IDE with it, with the network on for its package downloads?" |
+| D27 | (2026-12-07, after the switch) The branch of our Julia gets the name `compiler-server-1.14`, and its worktree the name `workspace/julia-compiler-server-1.14`. The old name `linked-products-1.14` names the method inside Julia and not the purpose, and other people will use the branch. | "it's a weird name as the official name for the branch and worktree we propose for others to use", and then "agreed", the answer to the proposal of the assistant: "`compiler-server-1.14` for the branch and `workspace/julia-compiler-server-1.14` for the worktree". |
 
 **The question after D11, answered by D17.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -2728,8 +2729,41 @@ is `c101fa8ed`.
          way back is `juliaup override set merged` in each checkout.
        - The tool `julia-worktree` names its Julia by itself, so a test run of a
          worktree stays on the merged Julia until the plan for the tests (D25).
-    7. [ ] In each main checkout: `Pkg.update("CompilerServer")` in the build environment of
+    7. [x] In each main checkout: `Pkg.update("CompilerServer")` in the build environment of
        the compiler server, and one build of each program.
+       - Done 2026-12-07. One job of 8 cores with 16 GiB, with the network, and one job
+         of another session beside it. Each build runs from its main checkout with the
+         `julia` of the override, into an output folder of its own, so the `build`
+         folder of the checkout stays as it was. The build made the manifest of the
+         build environment by itself: it holds the tree `f147ab5` of CompilerServer.jl
+         (`ee36565`).
+       - projectured (`b321d0fe2`): `bin/build_projectured` ends with exit code 0 after
+         996.7 s of wall time, with the resolve of the build environment and the first
+         compile of the builder in the depot of the user. `projectured --build-info`
+         ends with exit code 0 and no line on the error output.
+       - The omnet IDE (`e7007024f`): `bin/build_omnet_ide` ends with exit code 0 after
+         811.9 s of wall time. `omnet_ide --help` ends with exit code 0 and no line on
+         the error output.
+       - The memory of the job, with the file cache, reached its limit of 16 GiB. No
+         process was stopped.
+       - Data: the folder `repair/switch` of the data folder of step 18.
+    8. [ ] The new name of the branch and of the worktree of our Julia (D27).
+       - Done 2026-12-07, local: the branch of the worktree has the name
+         `compiler-server-1.14`. It still follows `linked-products-1.14` of the fork.
+       - *The move of the worktree folder failed, and it is undone.* A built tree of
+         Julia holds its own path: 68 links under `usr` (`usr/share/julia/base`, each
+         standard library) point to the old folder by a full path, and `sys.so` and
+         `libjulia-internal.so` hold the path 415 and 79 times. From the new folder the
+         Julia did not find `Pkg`, and no compiled file was valid. The folder is
+         `workspace/julia-linked-products-1.14` again, the juliaup channel points to it,
+         and the compiled files are valid. Between the move and the move back, about
+         3 minutes, `julia` did not work in the two repositories. So the new folder
+         name needs a build of Julia in the new folder, and then each depot compiles
+         its packages again.
+       - Open: the push of the branch to the fork under the new name, and the removal
+         of the old name there (no open pull request uses the old name); the document
+         `julia-changes.md` of CompilerServer.jl has the new name in a local commit
+         (`d349319`); the folder.
 - [x] **18a (J, CS). The table of the global roots of the runtime gets a class in the check
   of the written pages** (D24). It repairs open point 1 of the draft of step 18, and it
   closes point 4 of step 12. Check: the tests of Julia, the unit tests and the three gates
