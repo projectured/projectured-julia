@@ -90,8 +90,7 @@ Pick the narrowest scope that exercises your change:
 - One package's whole suite: `test_kernel()`, `test_platform()`, and one per domain — `test_json()`, `test_sql()`, … Each is its own test package (`package/Projectured<Name>Test`) that only depends on the packages below it, so these also run in an environment without SDL/ODBC/Tulip installed (`julia --project=package/ProjecturedKernelTest`, etc.). Each includes its package's static layering guard (`test_kernel_layering()`, `test_json_layering()`, …).
 - The reactive primitive only: `test_cell()`.
 - One part or a group of parts by name: `test_platform(only = "widget")`, and a walk over the examples by the names of its examples: `test_printers(only = "json")`.
-- Before the run of all the parts: `test_changed(level = :fast)` runs the fast parts of `test_all` that the changes since `main` reach. Until the map of a tested commit chooses the parts by line, a change in a low package reaches almost all parts, about 700. So after a change, name the parts instead ("The cycle of a change" below).
-- Before a land: all the parts in worker processes, with a time and a memory limit for each part, as "Main is green" below says.
+- Before a land: the suite of each package that the change touches, in worker processes, with a time and a memory limit for each part, as "Main is green" below says. Do not run the suite of a package that depends on it.
 - Want errors back as a `Vector{String}` instead of `@testset` output (less noise, keeps going on failure): the walker helpers `walk_printer_output(doc, proj)`, `walk_repl_loop(doc, proj)`, `explore_position_selections(doc, proj)`.
 
 Running `test_all()` is usually not needed — the targeted test above is enough to verify a change. Only reach for the per-package aggregators (`test_kernel()` / `test_platform()` / the eighteen `test_<domain>()`), the loop-over-every-example functions (`test_printers()` / `test_readers()` / `test_position_navigations()` / `test_repls()`), and rarely `test_all()` (which runs every per-package suite plus the umbrella integration tests, and takes about 47 minutes), when you specifically want a broad sweep after the targeted test already passes. See [documentation/guide/testing-guide.md](documentation/guide/testing-guide.md) for the full table of test functions and which package each one covers.
@@ -126,29 +125,25 @@ Work in a worktree that `workspace/bin/julia-worktree` makes. Its depot holds th
      --send $S --only <part> <test package> <suite>
    ```
 
-   The client of `--send` loads no package and needs no job of its own. Before the run of all the parts, send one request `--changed main --level fast ProjecturedTest test_all`. Until the map of a tested commit chooses the parts by line, it runs about 700 parts (plan `a-change-runs-only-the-tests-that-it-reaches`).
+   The client of `--send` loads no package and needs no job of its own. Name the parts and the suite of the changed package. Do not send `--changed main ... ProjecturedTest test_all`: it selects the parts of each package that depends on the change, about 700 parts.
 4. Run each other Julia command of the worktree with `julia-worktree run $W -- julia ...`, in a job of `bounded-run`.
-5. Before a land, run all the parts in the worktree, as "Main is green" says. Do not run the tests of `main` beside the branch.
+5. Before a land, run the suite of each package that the branch changes, as "Main is green" says. Do not run the suite of a package that depends on it, and do not run the tests of `main` beside the branch.
 6. When the work lands, send `--stop` to the session. Then remove the worktree, its depot and its branch.
 
 ## Main is green
 
 On `main`, a run of all the parts gives no unmarked `Fail` and no `Error`, and each part ends in its time and its memory. A known failure has a marker with its reason (testing guide, "Marking known-failing tests"). So an unmarked `Fail` or `Error` on a branch is a fault of the branch. Do not run `main` beside a branch to compare.
 
-- Before a land, run all the parts with no network, so that no part reaches a model. `julia-worktree run` gives no network:
+- Before a land, run the suite of each package that the branch changes, and no suite of a package that depends on it. The tests of a package must be enough for a change of that package: a fault that only the tests of a package above find shows a test that the package below lacks, so add that test to the package below. The CI of GitHub runs the suite of each test package after the push. The test package of `Projectured<Name>` is `Projectured<Name>Test`, and the testing guide names its suite. A change of a test file runs the suite that includes the file. Run the suites with no network, so that no part reaches a model. `julia-worktree run` gives no network. For example, for a change in `source/platform/undo`:
 
   ```bash
-  workspace/bin/bounded-run start <branch>-land --memory 8G --cores 10 --time 3h -- \
+  workspace/bin/bounded-run start <branch>-land --memory 8G --cores 8 --time 1h -- \
     workspace/bin/julia-worktree run $W -- julia --startup-file=no --project=environment/all \
       tool/run-tests.jl --workers auto --threads 2 --memory-from auto --record /var/tmp/<name>.tsv \
-      ProjecturedTest test_all ProjecturedTest test_repository \
-      ProjecturedOpenRouterTest test_openrouter ProjecturedConsoleTest test_console \
-      ProjecturedPDFTest test_pdf ProjecturedWebTest test_web ProjecturedMCPTest test_mcp \
-      ProjecturedSDLTest test_sdl ProjecturedTulipTest test_tulip ProjecturedVideoTest test_video \
-      ProjecturedODBCTest test_odbc ProjecturedBuilderTest test_builder
+      ProjecturedPlatformTest test_platform
   ```
 
-  The land needs 0 unmarked `Fail`, 0 `Error`, and the result `done` for each part. The supervisor stores the record of the run. When the land moves `main` to the commit of the run, it is the record of `main`: later runs compare with it and take the memory of their workers from it.
+  The land needs 0 unmarked `Fail`, 0 `Error`, and the result `done` for each part. The supervisor stores the record of the run. When the land moves `main` to the commit of the run, it is the record of `main` for those parts: later runs compare with it and take the memory of their workers from it.
 - After the land, record again the calls of each test package whose files the land changed, in the background, and land the new lists as a commit of their own. In the main checkout, the image of a test package holds the recorded calls of its parts, so a stale list makes the tests there compile again:
 
   ```bash
@@ -158,5 +153,5 @@ On `main`, a run of all the parts gives no unmarked `Fail` and no `Error`, and e
   ```
 - Do not mark a check that passes on `main`: fix the branch. A new marker for a fault that the branch did not make needs the word of the owner, and the report of the land names each new marker.
 - A check that fails only at some times gets no `@test_broken`, because its pass is then an error. Give a wait for a result a bound that holds under the load of the machine, and skip a check of a time with `@test_skip` and a `# @broken:` reason.
-- A repository that develops this one from its main checkout runs its tests against the code of `main` here. So a land here also runs the fast parts of each such repository against the branch, as its own `CLAUDE.md` says, and a failure there stops the land in the same way.
+- A repository that develops this one from its main checkout runs its tests against the code of `main` here. It depends on this repository, so a land here runs none of its tests.
 - A red CI run on `main` is a fault of `main`. The session that pushed fixes it, or marks it with the word of the owner, before more work lands.
