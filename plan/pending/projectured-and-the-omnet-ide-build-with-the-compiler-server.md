@@ -2572,11 +2572,10 @@ is `c101fa8ed`.
        - **Repaired on the branches by step 18a** (D24, the first way, by the word of the
          owner). Each such build now writes a file of changes: 27.4 s when a name comes,
          and 36.1 to 36.5 s when a name leaves and for each body edit after it.
-       - *Open for the owner:* the repair is not landed and not pushed. It is commit 37 of
-         our Julia (`62c0006b64`, local) and three commits of the branch
-         `julia-release-1-14` of CompilerServer.jl (`5b98077`, `388b799`, `3225d36`, local).
-         A build of projectured takes CompilerServer.jl from `main` of GitHub, so it gets
-         the repair only after a push there.
+       - **Landed and pushed 2026-12-07** by the word of the owner ("yes, land and push"):
+         the commits of the compiler server are on its `main` (`ee36565`), on GitHub. A
+         build of projectured takes CompilerServer.jl from there. Commit 37 of our Julia
+         (`62c0006b64`) stays local, as the branch of our Julia is.
        - *Not measured:* a body edit after a name came into an export line and stays there.
          The build of the name itself, with a body edit in the changes, takes 27.4 s.
     2. *M6 on the omnet IDE.* The program of the compiler server compiles 48 statements
@@ -2704,9 +2703,23 @@ is `c101fa8ed`.
          the same edits on the omnet IDE; a second run of each chain.
        - *Data:* `/var/tmp/ide-build-memory/edits-2026-12-07/repair` (the README of the
          data folder has the tables, the logs and the scripts).
-  - **State after the parts, 2026-12-07.** Nothing is landed or pushed: commit 37 of our
-    Julia and the three commits of CompilerServer.jl are local. The merged Julia does not
-    build with the compiler server, so the repair changes no build of `main`.
+  - **State after the parts, 2026-12-07.** Commit 37 of our Julia and the three commits of
+    CompilerServer.jl are local. The merged Julia does not build with the compiler server,
+    so the repair changes no build of `main`.
+  - **The compiler server part is landed and pushed, 2026-12-07,** by the word of the owner
+    ("yes, land and push").
+    - The branch `julia-release-1-14` was 4 commits ahead of `origin/main` (`80b51fc`) and
+      7 behind. The 7 are document and plan commits of another session, and they change
+      no file of the 4. A rebase put the 4 on top, so they have new hashes: `2e07ecc` (the
+      document commit of commit 36 of Julia, `698afdc` before), `1f60f8e` (`5b98077`),
+      `18e09a3` (`388b799`) and `ee36565` (`3225d36`). The source, the tests and the
+      generator are those of the tested commit: the diff is empty.
+    - `main` of CompilerServer.jl went forward to `ee36565`, and the push sent these 4
+      commits: `origin/main` = `ee36565`.
+    - The build environment of the compiler server of this worktree and of the worktree of
+      omnet-julia took the new commit (`Pkg.update("CompilerServer")`, tree `f147ab5`).
+      Its manifest is not in git, so each other checkout needs the same update one time.
+    - Commit 37 of our Julia stays local. The tree of our Julia is built at that commit.
 - [ ] **19 (P, O). The merged way leaves the builder** (P13), and the build guide, the setup
   guide and the document of the builder describe the build as it is then.
 
