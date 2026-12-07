@@ -2632,6 +2632,24 @@ is `c101fa8ed`.
       test run of the worktree tool and CI stay as they are, and a `julia` command that a
       person types in the main checkout runs on our Julia, because the juliaup override
       applies to each `julia` command there.
+    - *The small measure of the lists,* by the word of the owner ("yes, run the small
+      measure"), before D25: the suite `test_json` in the form of the main checkout, on the
+      merged Julia 1.13.4, one job of 8 cores, with one job of another session beside it.
+      Each time is the wall time of the command.
+      - With the lists of `main` (`ef91c5a0e`): the load with its compile 390.5 s; two
+        runs of the suite, 48.9 s and 33.3 s.
+      - With the lists of the branch: the load failed after 275.4 s, because the compile
+        of ProjecturedPlatform ended with signal 9 (the memory of the job: the largest
+        value 13.2 GiB, and the limit of the job went from 16 to 9.2 GiB). The first run
+        of the suite compiled the rest in 586.0 s, and the second run took 51.1 s.
+      - Each of the four runs: 23 parts done, 1,443 checks pass, 0 fail, 0 error.
+      - With the lists of the branch, 80 of the 358 recorded calls of ProjecturedKernel
+        and 4,746 of the 16,305 of ProjecturedPlatform do not resolve on Julia 1.13.4.
+        That is more than 10 %, so the precompilation of the two packages fails by the
+        rule of `compile-ahead.md`: the calls that resolve compile, and each load of the
+        package shows a warning.
+      - Not repeated. One run for each state gives no verdict, and D25 moves the tests
+        to our Julia. Data: the folder `repair/lists` of the data folder of step 18.
     - *Each land and each push still needs the explicit word of the owner.*
   - **The switch, in the order that the owner agreed to.**
     1. [x] The plan branch of projectured is on top of `main` (`ef91c5a0e`), in its
@@ -2642,6 +2660,19 @@ is `c101fa8ed`.
        test_precompile`: 4 parts done, 65 checks pass, 0 fail, 0 error, 50 s.
     2. [ ] The check that D26 adds: a build of the omnet IDE with a stock Julia from the two
        branches, in the form of a main checkout, and the start of its program.
+       - *What the two branches change for a Julia with no hooks* (read 2026-12-07). The
+         builder of projectured with its three ways is on `main` since step 13. The
+         branch of projectured changes the recording of the lists and the lists. The
+         branch of omnet-julia changes a help text, one `if` that is false on such a
+         Julia (`source/tool/build_binary.jl`), a second build environment and the
+         lists. So the land changes no build code for a stock Julia: it changes the
+         lists. On Julia 1.13 a part of their lines does not resolve (the small measure
+         above), so a program compiles more when it runs, and a package whose list has
+         more than 10 % of such lines shows a warning at each load.
+       - *No build with a stock Julia ran:* not for step 13, and not for this check. The
+         machine has the stock Julia 1.12.7 and no stock Julia 1.13, and the colleagues
+         use 1.13. The download of Julia 1.13.4 into a temporary folder was denied by the
+         permission check of the session, so the install needs the word of the owner.
     3. [ ] The plan branch of projectured lands on `main`, with a push.
     4. [ ] The branch of omnet-julia goes on top of its `main` (1 commit behind), its land
        checks run, and it lands, with a push.
