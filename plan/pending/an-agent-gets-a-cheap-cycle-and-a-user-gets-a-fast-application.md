@@ -164,6 +164,12 @@ from a compiled image" is open.
 | The start of the built executable | | it starts and answers in 0.9 to 1.2 s (compiler server session, 2026-12-01) |
 | Compile ahead | a workload and a recorded list of calls decide what a package or a binary compiles before its use | the design is [compile-ahead.md](../../documentation/design/compile-ahead.md); example there: the first frame of a data frame takes 48.3 s with no precompilation |
 | After a land | the user builds the binary again | the full build time above |
+| **Since 2026-12-07:** a binary by the compiler server, the default of the builder | the first build writes the image; a later build writes a small file of changes beside it, or the whole image | first build: 513 to 525 s and 8.12 GiB for projectured, 725.9 s and 9.43 GiB for the IDE of omnet-julia. A build after an edit of a function body: 7.8 to 9.1 s, 1.62 GiB. A new global variable or a new module: 90 to 114 s. Start of the program: 313 ms. (the job of the build command, 8 cores; step 18 of the plan of the switch) |
+
+The rows above the last one are from before the switch of the builds. The plan of the switch is
+[projectured-and-the-omnet-ide-build-with-the-compiler-server.md](../done/projectured-and-the-omnet-ide-build-with-the-compiler-server.md).
+A test run of a worktree still uses the Julia of before the switch: the tests move in a plan of
+their own, which is not written (D25 of that plan).
 
 ## 5. What we know about stock Julia
 
@@ -215,6 +221,10 @@ Measured by the session that builds it; the numbers are in its status file.
 | An edit of a function body, to a new executable | 6.8 s to 15.9 s on projectured; 0.6 to 1.4 s on a small test project, where a stock build takes 72 s |
 | An edit that the small file can not carry | 170 to 221 s from the image of before; 929 to 937 s by a load of the sources |
 | A plain process that starts with the image of the projectured application | 0.44 to 0.94 s, 0.81 GB; with the stock image 0.08 s, 0.16 GB |
+| **2026-12-07, through the builder of projectured-julia, 8 cores:** the first build | 513 to 525 s for projectured, 725.9 s for the IDE of omnet-julia |
+| **2026-12-07:** an edit of a function body; a new `import` line | 7.8 to 9.1 s; 8.5 s, each by a file of changes |
+| **2026-12-07:** an exported name comes; an exported name leaves | 26.3 s; 19.3 to 19.4 s, each by a file of changes |
+| **2026-12-07:** a new global variable; a new module | 113.7 s; 90.0 s, the whole image from the image of before |
 
 - Of the last 400 commits that change the sources of projectured, an exported name comes in
   121 and leaves in 23, and a new module comes in 4. These take the slow path today.
