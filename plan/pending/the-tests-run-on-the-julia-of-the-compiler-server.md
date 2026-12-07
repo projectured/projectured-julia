@@ -1,11 +1,11 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-07): approved by the owner, not started.** The owner asked for it on
-> 2026-12-07 ("yes, write the short plan for the tests first") and approved it on the same day
-> with its proposed decisions ("yes, approved"; section 8). No step started: the start needs the
-> word of the owner. It is the first step toward the next first goal that the owner agreed on
-> the same day: a test starts from the image of the compiler server. That goal gets a plan of
-> its own.
+> **Status (2026-12-07): step 1 is done; the steps 2 to 6 did not start.** The owner asked for
+> the plan on 2026-12-07 ("yes, write the short plan for the tests first"), approved it on the
+> same day with its proposed decisions ("yes, approved"; section 8), and started step 1 ("start
+> step 1 of the plan of the tests"). Each next step needs the word of the owner. The plan is
+> the first step toward the next first goal that the owner agreed on the same day: a test
+> starts from the image of the compiler server. That goal gets a plan of its own.
 
 ## 1. The problem
 
@@ -55,7 +55,8 @@ branch from these."
    `workspace/julia-linked-products-1.14`. The owner decided the name
    `workspace/julia-compiler-server-1.14` (D27). A built tree can not move: the new name needs
    a build in the new folder (380.6 s on 8 cores, 2026-12-07), and then each depot compiles
-   its packages again.
+   its packages again. Since step 1 the Julia is in the new folder, and the juliaup channel
+   `compiler-server` names it.
 9. **No tracked document of the two repositories names the old Julia,** outside `plan/`.
 10. **What belongs to the old Julia on this machine:** the tree `workspace/julia-merged-next`,
     the juliaup channel `merged`, the seed of 1.13.4, and the checkout
@@ -81,11 +82,47 @@ branch from these."
 
 ## 5. The steps
 
-- [ ] **1. The Julia in its new folder** (P1): build the branch `compiler-server-1.14` in a
+- [x] **1. The Julia in its new folder** (P1): build the branch `compiler-server-1.14` in a
   checkout at `workspace/julia-compiler-server-1.14`, and point the juliaup channel
   `compiler-server` to it. Check: `julia --version` in each main checkout, and one
   start of `bin/projectured --help` and of `bin/omnet_ide --help`. The old folder stays until
   step 6.
+  - **Done 2026-12-07.** No other job of `bounded-run` ran during the build and the checks.
+  - **The checkout** is a worktree of the shared repository `workspace/julia`, as each other
+    tree of Julia on this machine. It holds the branch `compiler-server-1.14` at
+    `62c0006b64`. A branch has one worktree, so the old folder now has a detached HEAD at
+    the same commit. No file of the old folder changed. A commit to our Julia is made in the
+    new folder.
+  - **The build:** `make -j8` on 8 cores, 7 min 38 s for the job with the downloads of the
+    libraries, 7.6 GiB for the job at its peak, exit code 0. The tree takes 1.9 GB. The
+    binary gives `1.14.0-beta2.37`, the commit `62c0006b64`, and it has the hooks.
+  - **The channel:** `juliaup link` refuses a channel name that exists, and a remove of the
+    channel needs a change of the default channel and of the two overrides first. So the one
+    value `Command` of the channel changed in `~/.julia/juliaup/juliaup.json`, by a replace
+    of the file in one move. The default channel and the overrides of the two main checkouts
+    did not change. The way back is the old value,
+    `workspace/julia-linked-products-1.14/usr/bin/julia`.
+  - **The checks,** one job of 8 cores with 4 compile tasks, 10.3 GiB for the job at its
+    peak. In each main checkout `julia --version` gives `julia version 1.14.0-beta2`, and
+    `Sys.BINDIR` is in the new folder. `bin/projectured --help`: 194.5 s with the compile of
+    the packages, then 8.8 s. `bin/omnet_ide --help`: 319.2 s, then 6.1 s. Each of the four
+    starts ends with exit code 0. The warning "Some loaded packages differ from the active
+    environment" (Preferences, PrecompileTools) shows at the first start of each program;
+    the logs of the starts of before this step hold it too.
+  - **One check more than the step names,** for a fact that the work found: the state of a
+    build in place records the Julia by its version and its commit (`inputs.toml` of
+    `<output>.build`), so a build does not see that the binary is another one. One build in
+    place in each main checkout on the new binary: `bin/build_projectured` writes a file of
+    changes in 6.8 s (14 s for the job), `bin/build_omnet_ide` in 7.5 s, and each program
+    starts. So the state of the binary of the old folder serves the binary of the new
+    folder, which is a build of the same commit. A built program carries its own libraries
+    (`RUNPATH` `$ORIGIN/../lib`), and no file of the two outputs is a link into the old
+    folder.
+  - **What still names the old folder** (for step 6): the compiled files of the main depot
+    that its binary wrote (`~/.julia/compiled/v1.14` takes 3.3 GB with the files of the two
+    binaries), and 67 scripts and notes of the kept measures in `/var/tmp/ide-build-memory`.
+    No tracked file outside `plan/` of projectured-julia, of omnet-julia and of
+    CompilerServer.jl names it, and no tool of `workspace/bin`.
 - [ ] **2. The seed of that Julia:** `julia-worktree seed` for the two repositories. The
   record: the time and the size of the seed.
 - [ ] **3. All the parts on that Julia** (P4, P5): in a new worktree at the commit of `main`,
@@ -131,3 +168,5 @@ recommendations of the assistant in that list were:
 4. The plan updates of CompilerServer.jl land.
 5. The juliaup channel `1.12` stays.
 6. The fork of PackageCompiler on GitHub stays (P7).
+
+2026-12-07, later: "start step 1 of the plan of the tests". The word starts step 1 only.
