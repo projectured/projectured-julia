@@ -2779,6 +2779,46 @@ is `c101fa8ed`.
          folder name at the next build of that Julia.
        - In this plan, the name `linked-products-1.14` in a record of before D27 is
          the same branch.
+    9. [x] The default channel of juliaup, by the word of the owner ("udpate the default
+       julia channel too"): `juliaup default compiler-server`, 2026-12-07. Each `julia`
+       command of this machine outside a folder with an override runs our Julia. The
+       channels `merged` and `1.12` stay. Only the release guide uses `1.12`
+       (`julia +1.12`).
+    10. [x] The start from source and the build in place, in each main checkout, 2026-12-07.
+       - *A fault of the old build folder.* `bin/omnet_ide --help` failed one time: "the
+         store .../build/omnet_ide/reactive-store was founded for another package: what
+         the binary holds, or its workload, changed since". The folder `build/omnet_ide`
+         was of the merged Julia, of 2026-12-06, and the land changed the lists. The second
+         start passed. A person with an output of the merged way gets this error at the
+         first start from source after each change of the lists, until a build replaces
+         the output.
+       - *The builds in place,* which the assistant told the owner before it ran them:
+         `Pkg.update("CompilerServer")` in the build environment (the tree of `d349319`),
+         then `bin/build_omnet_ide` (676.5 s) and `bin/build_projectured` (740.6 s), each
+         into its default output. The old output of the merged way went. Each binary
+         starts. One job of 8 cores with 20 GiB, 14.6 GiB at most with the file cache.
+       - *The starts from source after it:* `bin/omnet_ide --help` 13.3 s and 18.6 s;
+         `bin/projectured --help` 372.9 s, because the packages compile one more time
+         after the build, and then 9.6 s. Each ends with exit code 0.
+       - Data: the folder `repair/post-checks` of the data folder of step 18.
+  - **The post for the colleagues** ("Install, run, build", pinned in Google Chat), by the
+    word of the owner ("update the pinned Google post now"). The checks of its commands,
+    2026-12-07:
+    - A new clone of the fork branch and `make -j8` in a temporary folder: 13.3 s and
+      380.6 s on 8 cores, the tree takes 2.2 GB, and the Julia has the hooks.
+    - Each clone address of the post answers with no login, but `omnetpp/omnetpp-julia`,
+      which needs one.
+    - The omnet IDE needs 4 folders beside it: `projectured-julia`,
+      `AgentClientProtocol.jl`, `ClaudeCodeACP.jl` and `ModelContextProtocol.jl`. The
+      folder `PackageCompiler.jl` is not needed: each build environment takes its
+      compiler from GitHub. `AutoIntegration.jl` is a need of the package `Projectured`
+      only, and the omnet IDE does not load it.
+    - Not run, by the word of the owner: a standard Julia 1.13 or 1.14. Not run: the start
+      of a window with a sample project.
+    - **For step 19:** with a standard Julia, a build still prints how to get the branch
+      `merged` (`describe_reactive_build` in `ReactiveBuild.jl`, and the message of
+      `LinkedExecutable.jl` about `--sysimage-prelink`). The post tells a colleague that
+      this text is old.
 - [x] **18a (J, CS). The table of the global roots of the runtime gets a class in the check
   of the written pages** (D24). It repairs open point 1 of the draft of step 18, and it
   closes point 4 of step 12. Check: the tests of Julia, the unit tests and the three gates
