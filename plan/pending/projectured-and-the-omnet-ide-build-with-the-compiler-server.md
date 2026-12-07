@@ -52,6 +52,7 @@ a first build of the omnet IDE holds the two memory numbers.
 | D21 | (2026-12-06, after D20) The new recording of the lists runs on our Julia 1.14. Then the lists are committed on the branch, and a build with them is measured. | "record on Julia 1.14", the answer to the question on which Julia the new recording runs. |
 | D22 | (2026-12-06, after the measure with the new lists) The lists that were recorded on our Julia stay on the branch `builds-with-the-compiler-server` until the builds switch. They do not land on `main` before that. | "yes, keep them on the branch until the switch", the answer to the question "Do the new lists stay on the branch until the builds switch to Julia 1.14?". |
 | D23 | (2026-12-06, after step 16) The lists of omnet-julia are recorded again on our Julia 1.14 and are committed on the branch of omnet-julia, and the build and the drive of the omnet IDE are measured again. The assistant proposed in the same message that these lists stay on that branch until the switch, as D22 says for projectured. | "yes, record them on Julia 1.14", the answer to the question "Do I record the call lists of omnet-julia again on Julia 1.14, commit them on the omnet branch, and measure the build and the drive again?". |
+| D24 | (2026-12-07, after the cause of the whole image was found) The repair takes the first way of point 4 of step 12: one more commit of our Julia makes the two variables of the table of the global roots visible, and the check of the written pages of the compiler server gets a class for the table. Both stay on their branches, with no land and no push. | "yes, repair it the first way", the answer to the question "Do I repair it the first way: one more commit of our Julia that makes the two variables of the table visible, and a class for the table in the check of the compiler server, both on their branches with no land and no push?" |
 
 **The question after D11, answered by D17.** D5 says that the start gap blocks the switch. D9
 says that the upstream image format is the limit, and section 10 said that the series carries
@@ -2598,6 +2599,29 @@ is `c101fa8ed`.
        (`stop_agent_connection!(::Nothing)`); 13 of 142 examples fail in the workload of
        ProjecturedExample (step 15); two build tests of omnet-julia fail when a real build
        left `build/omnet_ide` (step 16).
+- [ ] **18a (J, CS). The table of the global roots of the runtime gets a class in the check
+  of the written pages** (D24). It repairs open point 1 of the draft of step 18, and it
+  closes point 4 of step 12. Check: the tests of Julia, the unit tests and the three gates
+  of the compiler server with a new gate case, and the edit measure on projectured.
+  - **Started 2026-12-07** by the word of the owner ("yes, repair it the first way"). No
+    land and no push.
+  - **The parts** (fixed at the start):
+    1. [ ] (J) Commit 37 of our Julia: `jl_global_roots_list` and `jl_global_roots_keyset`
+       are exported, with a test. The build of Julia, and its tests `compile_apart` and
+       `use_record`.
+    2. [ ] (CS) The owner map gives the two memory objects of the table and their data
+       the class "accepted" (`pages_global_roots!` in `src/pages.jl`), with unit tests.
+       With a Julia that does not export the variables, the map is as before.
+    3. [ ] (CS) The generated test project gets a body edit with a new string, and the
+       gate of the changes gets two cases: that edit alone, and that edit with an export
+       that makes the build evaluate the loops again. The answer must be a file of
+       changes.
+    4. [ ] (CS) The design document and the document of the changes of Julia.
+    5. [ ] The unit tests and the gates `project_run`, `changes` and `executable` on the
+       new Julia.
+    6. [ ] The edit measure on projectured with the new Julia and the branch of the
+       compiler server: body, export comes, export leaves, a body edit with no new
+       string, a body edit with a new string.
 - [ ] **19 (P, O). The merged way leaves the builder** (P13), and the build guide, the setup
   guide and the document of the builder describe the build as it is then.
 
