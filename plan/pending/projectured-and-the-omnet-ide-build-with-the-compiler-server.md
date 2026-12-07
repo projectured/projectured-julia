@@ -2424,7 +2424,10 @@ is `c101fa8ed`.
     reactive build. "Compiler server" is our Julia `1.14.0-beta2.36` with CompilerServer.jl
     (the source of `67948ba`). Each build is one job of `bounded-run` with 8 cores and no
     network. The memory of a job is `memory.stat anon`: all its processes, with no file
-    cache. Each row names the step that holds the conditions of its numbers.
+    cache. Each row names the step that holds the conditions of its numbers. The numbers
+    of step 18a in the rows M3, M4 and M8 are of our Julia `1.14.0-beta2.37` with the branch
+    `julia-release-1-14` of CompilerServer.jl (`388b799`). The other numbers of these rows
+    are of before the repair, for builds whose changes hold only the edit of the row.
 
     | | Condition and limit | Merged | Compiler server | Reading of the assistant |
     |---|---|---|---|---|
@@ -2432,16 +2435,16 @@ is `c101fa8ed`.
     | M1 | First build of the omnet IDE, wall time of the command; not longer (step 16) | 2,005.6 s | 725.9 s | holds: 2.8 times shorter |
     | M2 | First build of the omnet IDE, memory of the job; under 10 GiB (step 16) | 28.25 GiB | 9.43 GiB | holds, with 0.4 to 0.6 GiB of room |
     | M2 | The largest process that writes a package file in that build; under 3 GiB (step 16) | 2.21 GiB | 0.73 GiB | holds for the build; open point 3 |
-    | M3 | Edit of the body of a function, wall time of the build command; not longer (this step) | 37.1 s | 7.8 to 8.0 s, a file of changes; 101.9 and 121.0 s, the whole image, when an export edit is in the changes | holds with no export edit in the changes: 4.6 times shorter; else it does not hold; open point 1 |
+    | M3 | Edit of the body of a function, wall time of the build command; not longer (this step, and step 18a) | 37.1 s | 7.9 to 9.1 s, a file of changes; 36.1 and 36.2 s, a file of changes, when a name that left an export line is in the changes | holds: 4.1 to 4.7 times shorter, and 0.9 to 1.0 s shorter after a name left; not measured after a name came; open point 1 |
     | M3 | A new `import` line; not longer (this step) | 29.7 s | 8.5 s, a file of changes | holds: 3.5 times shorter |
-    | M4 | An exported name comes; a file of changes, and not longer (this step) | 33.1 s | 26.3 s, a file of changes; 164.0 to 166.9 s, the whole image, when a body edit is in the changes | holds with no body edit in the changes; else it does not hold; open point 1 |
-    | M4 | An exported name leaves; a file of changes, and not longer (this step) | 49.4 s | 19.3 to 19.4 s, a file of changes; a body edit after it gives the whole image, 121.0 s | holds with no body edit in the changes; else it does not hold; open point 1 |
+    | M4 | An exported name comes; a file of changes, and not longer (this step, and step 18a) | 33.1 s | 26.3 s, a file of changes; 27.4 s, a file of changes, when a body edit is in the changes | holds: 1.2 to 1.3 times shorter; open point 1 |
+    | M4 | An exported name leaves; a file of changes, and not longer (this step, and step 18a) | 49.4 s | 19.3 to 19.4 s, a file of changes; 36.5 s, a file of changes, when a body edit is in the changes | holds: 1.4 to 2.6 times shorter; open point 1 |
     | D10 | A new global variable with no `const`; a new module (the known difference; this step) | 29.6 s; 29.5 s | 113.7 s; 90.0 s, the whole image | accepted by D10 |
     | M5 | Start of the executable of projectured: the median of 20 starts of `--build-info` (step 14) | 48.7 ms | 312.8 ms | accepted by D17 |
     | M6 | Statements that compile in the drive of projectured, 174 gestures; not more (step 15) | 296 | 310 and 310 | 14 more (4.7 %); the run is not slower |
     | M6 | Statements that compile in the drive of the omnet IDE, 287 gestures; not more (step 16) | 116 | 164 and 165 | 48 more (41 %); the run is not slower |
     | M7 | Each test part passes one time on our Julia (step 17) | not applicable | projectured: 799 of 799 parts; omnet: 272 of 272 parts and its three other suites; 9 parts in a second run | holds |
-    | M8 | The unit tests and the gates of the compiler server (step 15, 2026-12-06) | not applicable | 473 of 473; the gates `project_run`, `changes` and `executable` pass | holds |
+    | M8 | The unit tests and the gates of the compiler server (step 15, 2026-12-06; step 18a) | not applicable | 473 of 473; the gates `project_run`, `changes` and `executable` pass. With the repair of step 18a: 483 of 483, and the three gates pass | holds |
 
   - **The edit measure of this step, 2026-12-07** (M3, M4, D10). The assistant chose the
     edits and the order.
@@ -2561,20 +2564,21 @@ is `c101fa8ed`.
       not measured again. The rows M1 to M4, D10, M6 and M7 of this table are of commit 36.
   - **Open points for the owner.**
     1. *M3 and M4 when the changes hold an export edit and a body edit* (the edit measure
-       above). Each such build writes the whole image: 101.9 to 166.9 s, against 29.5 to
-       49.4 s for a merged build of an edit. The assistant expects that this is the usual
-       case of a work session, because a body edit is the most frequent edit. It was not
-       counted. D10 says that an exported name that comes and one that leaves block the
-       switch. The cause is the open point 4 of step 12: the owner map has no class for
-       the table of the global roots of the runtime, and the definition of a method with
-       a string literal writes that table. The repair is not started. Step 12 names two
-       ways and decides none: our Julia exports the two symbols of the table (a change of
-       Julia), or the compiler server finds the table with no change of Julia (more code,
-       and a search that reads no typed field). Facts for the choice: the two variables
-       are local symbols of `libjulia-internal.so`, and `jl_as_global_root` is exported.
-       The image that Julia writes lacks 336 strings of its own methods in the table, so
-       a program runs with a table that lacks a string of a method. Recommendation of the
-       assistant: the first way.
+       above). Before the repair each such build wrote the whole image: 101.9 to 166.9 s,
+       against 29.5 to 49.4 s for a merged build of an edit. D10 says that an exported name
+       that comes and one that leaves block the switch. The cause was the open point 4 of
+       step 12: the owner map had no class for the table of the global roots of the
+       runtime, and the definition of a method with a string literal writes that table.
+       - **Repaired on the branches by step 18a** (D24, the first way, by the word of the
+         owner). Each such build now writes a file of changes: 27.4 s when a name comes,
+         and 36.1 to 36.5 s when a name leaves and for each body edit after it.
+       - *Open for the owner:* the repair is not landed and not pushed. It is commit 37 of
+         our Julia (`62c0006b64`, local) and three commits of the branch
+         `julia-release-1-14` of CompilerServer.jl (`5b98077`, `388b799`, `3225d36`, local).
+         A build of projectured takes CompilerServer.jl from `main` of GitHub, so it gets
+         the repair only after a push there.
+       - *Not measured:* a body edit after a name came into an export line and stays there.
+         The build of the name itself, with a body edit in the changes, takes 27.4 s.
     2. *M6 on the omnet IDE.* The program of the compiler server compiles 48 statements
        more in the drive (164 against 116), and it is not slower. On projectured the
        difference is 14. The limit says "not more code".
@@ -2599,29 +2603,110 @@ is `c101fa8ed`.
        (`stop_agent_connection!(::Nothing)`); 13 of 142 examples fail in the workload of
        ProjecturedExample (step 15); two build tests of omnet-julia fail when a real build
        left `build/omnet_ide` (step 16).
-- [ ] **18a (J, CS). The table of the global roots of the runtime gets a class in the check
+- [x] **18a (J, CS). The table of the global roots of the runtime gets a class in the check
   of the written pages** (D24). It repairs open point 1 of the draft of step 18, and it
   closes point 4 of step 12. Check: the tests of Julia, the unit tests and the three gates
   of the compiler server with a new gate case, and the edit measure on projectured.
   - **Started 2026-12-07** by the word of the owner ("yes, repair it the first way"). No
     land and no push.
   - **The parts** (fixed at the start):
-    1. [ ] (J) Commit 37 of our Julia: `jl_global_roots_list` and `jl_global_roots_keyset`
+    1. [x] (J) Commit 37 of our Julia: `jl_global_roots_list` and `jl_global_roots_keyset`
        are exported, with a test. The build of Julia, and its tests `compile_apart` and
        `use_record`.
-    2. [ ] (CS) The owner map gives the two memory objects of the table and their data
+       - Done 2026-12-07: commit `62c0006b64` on the branch `linked-products-1.14`, local
+         (7 lines in `src/julia_internal.h` and `src/staticdata.c`, 13 lines of the test in
+         `test/compile_apart.jl`). The branch has 37 commits, 29 files, 2,394 lines added and
+         89 removed against `v1.14.0-beta2`.
+       - The build (`make -j8`, 8 cores) takes 4m09s, and the library exports the two
+         symbols (`nm -D usr/lib/libjulia-internal.so`). The tests `compile_apart` and
+         `use_record` give 43 of 43 checks (39 before, and the 4 of the new test).
+    2. [x] (CS) The owner map gives the two memory objects of the table and their data
        the class "accepted" (`pages_global_roots!` in `src/pages.jl`), with unit tests.
        With a Julia that does not export the variables, the map is as before.
-    3. [ ] (CS) The generated test project gets a body edit with a new string, and the
+       - Done 2026-12-07: commit `5b98077` on the branch `julia-release-1-14` of
+         CompilerServer.jl, local. The unit tests give 483 of 483 checks (473 before).
+       - *A limit, in the code comment and in the design document.* The walk gives the
+         class to the table that the results process has at the walk. The runtime packs a
+         full list in place, or it copies the list to a new memory object outside the
+         image (`jl_idset_put_key` in `src/idset.c`). A part of the table that left the
+         image before the walk gets no class, and a process that still writes that part in
+         the image gives the whole image. That is slow, and it is not wrong.
+       - In the process of the unit tests, the data of one of the two memory objects is in
+         the image, so the unit test checks the class of one of them. The gate cases of
+         part 3 are the test of the two.
+    3. [x] (CS) The generated test project gets a body edit with a new string, and the
        gate of the changes gets two cases: that edit alone, and that edit with an export
        that makes the build evaluate the loops again. The answer must be a file of
        changes.
-    4. [ ] (CS) The design document and the document of the changes of Julia.
-    5. [ ] The unit tests and the gates `project_run`, `changes` and `executable` on the
+       - Done 2026-12-07: commit `388b799` on the same branch, local. The edit is "the
+         body of a leaf function of the application with a new text", and
+         `bench/check_edits.jl` passes for it.
+       - *Found: the place of the method decides.* The check starts before the first
+         statement that runs again, so it sees the definition of a method only after such a
+         statement. The first form of the edit took a function of the low package. The
+         build defines it before the loops of the application, and the gate passed with
+         the class turned off. So the edit takes a function that the application defines
+         after its loops. On projectured the edit of the measure is in the platform, after
+         the loops of the kernel.
+       - *The cases fail with no class.* One run of the gate with the class turned off (a
+         temporary edit, not committed) fails for three cases with the whole image: the
+         pair (2 words of the table), and the two edits that take a name out of an export
+         line of the low package (18 words each). The gate asked for no way for these two
+         edits. They are now in the list of the edits that a file of changes must carry.
+    4. [x] (CS) The design document and the document of the changes of Julia.
+       - Done 2026-12-07: commit `3225d36` on the same branch, local.
+         `documentation/design/architecture.md` has the class, the reason why a write into
+         the table changes no result of the program, the place of the check among the
+         evaluations and the limit. `documentation/design/julia-changes.md` has change 29
+         and the state of the branch of Julia.
+    5. [x] The unit tests and the gates `project_run`, `changes` and `executable` on the
        new Julia.
-    6. [ ] The edit measure on projectured with the new Julia and the branch of the
+       - Done 2026-12-07, on our Julia `1.14.0-beta2.37` with the source of `388b799`. The
+         unit tests: 483 of 483 checks, 2m50s. The gate `changes` passes in 9m18s,
+         `executable` in 8m34s, and `project_run` in 3m30s. Each gate is one job with 8
+         cores and a limit of 8 GiB, alone; the largest memory of a job is 6.2 GiB.
+    6. [x] The edit measure on projectured with the new Julia and the branch of the
        compiler server: body, export comes, export leaves, a body edit with no new
        string, a body edit with a new string.
+       - Done 2026-12-07. *Conditions:* as the edit measure of step 18: a chain is one job
+         with 8 cores, a limit of 16 GiB and no network, and no other job of `bounded-run`
+         ran. The build environment took CompilerServer.jl from the local branch by a
+         temporary path source, which is not committed. A time is the wall time of
+         `bin/build_projectured`; the memory is `memory.stat anon` of the job.
+       - *The first chain,* with the same edits as the chain of the cause search:
+
+         | edit | before the repair | with the repair |
+         |---|---|---|
+         | body | 8.0 s, a file of changes | 9.1 s, 1.62 GiB, a file of changes |
+         | export comes | 171.4 s, the whole image | 27.4 s, 3.50 GiB, a file of changes |
+         | export leaves | 19.9 s, a file of changes | 8.1 s, 1.65 GiB, a file of changes |
+         | body, no new string | 121.7 s, the whole image | 8.0 s, 1.58 GiB, a file of changes |
+         | body, a second word | 7.4 s, a file of changes | 7.9 s, 1.63 GiB, a file of changes |
+
+         The check of "export comes" accepts each word: 197,612 words differ, and 0 are
+         not accepted. With the repair, "export leaves" gives the export line of the first
+         image back, because no build wrote a new image. So the last three builds hold no
+         export edit, and no check runs in them.
+       - *The second chain,* which the assistant added for a name that leaves the image:
+         the sources of the first build have the edit "export comes".
+
+         | edit | with the repair |
+         |---|---|
+         | body | 7.9 s, 1.64 GiB, a file of changes |
+         | export leaves | 36.5 s, 3.94 GiB, a file of changes |
+         | body, no new string | 36.2 s, 3.95 GiB, a file of changes |
+         | body, a second word | 36.1 s, 3.93 GiB, a file of changes |
+
+         Each of the last three builds runs the replay of the shown names and the check:
+         197,595 words differ, and 0 are not accepted. The executable of each build of the
+         two chains starts and shows the edited text.
+       - *Not measured:* a body edit after a name came into an export line and stays there;
+         the same edits on the omnet IDE; a second run of each chain.
+       - *Data:* `/var/tmp/ide-build-memory/edits-2026-12-07/repair` (the README of the
+         data folder has the tables, the logs and the scripts).
+  - **State after the parts, 2026-12-07.** Nothing is landed or pushed: commit 37 of our
+    Julia and the three commits of CompilerServer.jl are local. The merged Julia does not
+    build with the compiler server, so the repair changes no build of `main`.
 - [ ] **19 (P, O). The merged way leaves the builder** (P13), and the build guide, the setup
   guide and the document of the builder describe the build as it is then.
 
