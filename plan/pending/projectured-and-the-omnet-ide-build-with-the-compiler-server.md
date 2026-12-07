@@ -2950,8 +2950,13 @@ is `c101fa8ed`.
       omnet-julia took the new commit (`Pkg.update("CompilerServer")`, tree `f147ab5`).
       Its manifest is not in git, so each other checkout needs the same update one time.
     - Commit 37 of our Julia stays local. The tree of our Julia is built at that commit.
-- [ ] **19 (P, O). The merged way leaves the builder** (P13), and the build guide, the setup
+- [x] **19 (P, O). The merged way leaves the builder** (P13), and the build guide, the setup
   guide and the document of the builder describe the build as it is then.
+  - **What is built (2026-12-07).** The six parts are built on the branch
+    `builds-with-the-compiler-server` of the two repositories, not landed. The two
+    repositories land together, because omnet-julia reads the builder of projectured-julia
+    by its path. Two things stay open for the owner: the offer of alsa-lib in a
+    distribution build (19e), and when the lists are recorded again (19f).
   - The plain way stays: each Julia with no hooks of the compiler server builds the
     program whole, as today (D26). The guides name our Julia with the compiler server as
     the recommended setup, and a stock Julia as a setup that works.
@@ -2992,26 +2997,113 @@ is `c101fa8ed`.
     8. *No distribution build ran with the program that loads its image from a file.* Step 13
        ran the plain way on our Julia with a package of one function only.
   - **The parts of the step, fixed at the start:**
-    - [ ] **19a (P). The code of the builder.** `ReactiveBuild.jl` goes. From
+    - [x] **19a (P). The code of the builder.** `ReactiveBuild.jl` goes. From
       `LinkedExecutable.jl` go the program that holds its image, the object archive, the
       prelink and `strip_bundle!`; `launcher.c` keeps the one form that loads the image from
       its file. `--strip-uncompiled` goes. `build_executable` and the command line lose the
       options of the reactive store, and the tests follow.
-    - [ ] **19b (P). The environments and the scripts.** `environment/build` takes the
+      Done on 2026-12-07, commit `fcacd541e`. `build_executable` has the keywords
+      `compiler_server::Bool = true` and `found::Bool = false`. `_choose_build_way` answers
+      `:compiler_server` or `:plain`. On Linux the plain compile is `compile_launcher_app!`,
+      and on each other system `compile_app!`. The command line has `--no-compiler-server`
+      and `--found` (`COMPILER_SERVER_BUILD_OPTIONS`, `apply_compiler_server_build_option!`).
+      `--distribution --found` stops, because a distribution always compiles the whole
+      program.
+    - [x] **19b (P). The environments and the scripts.** `environment/build` takes the
       released PackageCompiler. The comments of the two environment files, of
       `tool/build-binary.jl`, of `bin/build_projectured` and of `bin/projectured` say what
       is.
-    - [ ] **19c (P). The documents:** the build guide, the setup guide, the document of the
+      Done on 2026-12-07, commit `0f4af299e`. *A fact of Pkg found here:* with an
+      `environment/build/Manifest.toml` from before, which tracks the fork, `Pkg.resolve()`
+      writes the fork back into `[sources]` of the tracked `Project.toml`. Pkg 1.13 and
+      Pkg 1.14 both do it. So each checkout needs that old manifest deleted one time after
+      the update. The manifest is an ignored file. No script does it: the post for the
+      colleagues holds the line (a proposed decision of the assistant).
+    - [x] **19c (P). The documents:** the build guide, the setup guide, the document of the
       builder, and each other guide that names the reactive Julia or the branch `merged`.
-    - [ ] **19d (O). The same in omnet-julia:** the build command, `build_executable`, the
+      Done on 2026-12-07, commit `f04c51509`. The build guide has the new section "The Julia
+      for builds" with the steps for the Julia that has the hooks. No tracked file outside
+      `plan/` names the merged Julia or the branch `merged` then; the recorded lists still
+      hold names of the removed code (19f).
+    - [x] **19d (O). The same in omnet-julia:** the build command, `build_executable`, the
       two environment files, the scripts, the tests of the build, and the guide
       `reactive-build-guide.md`, which gets a name that says what it holds.
-    - [ ] **19e. The checks:** `test_builder` on the merged Julia and on our Julia; the tests
+      Done on 2026-12-07, commit `6d933f027` of omnet-julia. The guide is
+      `documentation/guide/build-guide.md`. `parse_omnet_build_arguments` answers
+      `(what, sample, keywords, distribution)`.
+    - [x] **19e. The checks:** `test_builder` on the merged Julia and on our Julia; the tests
       of the build of omnet-julia; the static guards; `bin/build_projectured` on our Julia,
       a first build and a build after an edit; a plain build of projectured with the
       released PackageCompiler on the merged Julia, which stands in for a Julia with no
       hooks; a distribution build of projectured on our Julia (fact 8).
-    - [ ] **19f. The lists `rebuild.txt`** (fact 7), see the decision below.
+      Run on 2026-12-07. Each job ran with 8 cores unless a line says other. Two checks did
+      not go as planned: the plain build on the merged Julia, and the last steps of the
+      distribution build.
+      - *`test_builder`:* 653 pass, 0 fail, 0 error, 2 broken (markers from before) on Julia
+        1.13.4 and on our Julia. The run needs `--memory-from` with a stored record: with no
+        record for the commit of `main`, the limit of a worker is 1536 MiB, and the part
+        `test_build_executable` peaks at about 2.2 GB.
+      - *omnet-julia, `test_build` and `test_repository_guards`:* 91 pass, 0 fail, 0 error,
+        1 broken, and 14 pass, 0 fail, 0 error, 84 broken, on Julia 1.13.4 and on our Julia.
+        On Julia 1.13.4 the run prints that the lists of 19 packages are stale, because
+        the commit `e7007024f` recorded them on Julia 1.14. This is no effect of the step.
+      - *The six static guards of projectured* (`test/suite/*.jl`): each ends with 0.
+      - *A first build with CompilerServer.jl,* `bin/build_projectured` on our Julia:
+        543.69 s by `builds.txt` (way `first`), 9 min 11 s for the job, memory peak of the
+        job 13.5 GB, bundle 1195.0 MB, start of the program 0.34 s. Beside it ran the omnet
+        guards (3 min 12 s, peak 4.0 GB) and four list jobs of some seconds each.
+      - *A build after an edit of one text in `Application.jl`:* way `changes`, 6.52 s by
+        `builds.txt`, 9 s for the job, memory peak 1.9 GB. No other job ran. The program
+        printed the new text. The edit is taken back.
+      - *The plain build on the merged Julia fails, for a reason of that Julia.*
+        PackageCompiler 2.4.5 of the registry calls
+        `Base.Compiler.collect_all_method_defs(nothing, nothing)` on a Julia 1.13. The
+        upstream branch `release-1.13` has this method with two arguments. The merged Julia
+        has it with three arguments, so the compile of the image stops with a
+        `MethodError`. So the merged Julia builds only with the fork of PackageCompiler, and
+        it can not stand in for a standard Julia. After this step, no build environment
+        serves the merged Julia.
+      - *The plain build on our Julia,* `bin/build_projectured --no-compiler-server`, with
+        PackageCompiler 2.4.5 of the registry: 5 min 49 s for the job, memory peak 20.9 GB,
+        bundle 1120.5 MB, start of the program 0.37 s. No other job ran after its first
+        30 seconds.
+      - *No check ran with a standard Julia.* None is installed here, and the owner declined
+        a check build with one. What stands for a standard Julia 1.13: `test_builder` on
+        1.13.4, which compiles no image, and the read of PackageCompiler 2.4.5 against
+        `release-1.13`.
+      - *The distribution build on our Julia,* `bin/build_projectured --distribution`: the
+        fresh image for several processor families compiled, the launcher linked, and the
+        program started in 0.38 s. Bundle 1215.1 MB, 10 min 51 s for the job to its stop,
+        memory peak 18.0 GB. Beside it ran the omnet guards on our Julia (9 min 28 s, peak
+        14.9 GB). A copy of the bundle in another folder, with an empty depot, served the
+        web client, the list of fonts and the tool list of the MCP server. This covers
+        fact 8.
+      - *The distribution build then stopped in `build_source_archive`,* and this is no
+        effect of the step: "the binary carries alsa_jll 1.2.16+0, and the offer of alsa-lib
+        is the source of 1.2.15+0". The app package of the worktree was new, so its resolve
+        took the newest `alsa_jll`. The main checkout holds an app manifest from before with
+        1.2.15+0. The step changed neither `SourceArchive.jl` nor
+        `PROJECTURED_SOURCE_OFFERS`. So the archive and `check_projectured_copy` of the build
+        did not run. **Open for the owner:** a distribution build from a new clone stops
+        there until the offer of alsa-lib names the source of 1.2.16. This plan does not
+        change the offer.
+    - [x] **19f. The lists `rebuild.txt`** (fact 7), see the decision below.
+      Measured on 2026-12-07, after 19a and 19d: the count of the recorded calls that
+      `_compile_recorded_call` can not compile, against the limit of 10 % that stops the
+      precompile of a package (`PRECOMPILE_STALE_SHARE`).
+
+      | List | Calls | Do not resolve on Julia 1.13.4 | Do not resolve on our Julia |
+      | --- | --- | --- | --- |
+      | `package/ProjecturedBuilder/precompile/rebuild.txt` | 227 | 13 (5.7 %) | 17 (7.5 %) |
+      | `package/OmnetBuilder/precompile/rebuild.txt` | 120 | 7 (5.8 %) | 9 (7.5 %) |
+
+      Both lists stay under the limit, so the builder compiles its recorded calls as before.
+      One call of the projectured list names removed code (`_call_reactive_compiler`); the
+      others are closures of Pkg and of Dates, whose names differ between the two Julias. The
+      list `package/ProjecturedBuilderTest/precompile/workload.txt` holds 41 lines of 545
+      that name removed things, by a text search; no run of `test_builder` printed that the
+      list is stale. No list is recorded again in this step. A new recording waits for the
+      word of the owner.
   - **Decisions of the assistant (proposed):**
     - *What leaves with the merged way* (P9, P13, fact 1, fact 2): the reactive build, the
       prelink, `--strip-uncompiled`, and the program that holds its image with its object
@@ -3040,6 +3132,13 @@ is `c101fa8ed`.
     - *No build cleans the output of the old ways.* A plain build and a first build with the
       compiler server write the bundle new. The folder `<output>.object` of an old build
       stays on disk until a person deletes it.
+    - *No text names the merged Julia, and no code finds it* (the word of the owner on the
+      references to "merged", and the fact of 19e). A person who builds with the merged Julia
+      after this step gets the `MethodError` of PackageCompiler. The post for the colleagues
+      told them not to build that Julia, so the post gets no line for it.
+    - *The old manifest of `environment/build` is deleted by hand, one time* (the fact of
+      19b). The post for the colleagues holds the line, and the land deletes the file in
+      the two main checkouts.
     - *The lists `rebuild.txt` (19f).* The mechanism stays: a recorded list and
       `@compile_ahead`. The two record scripts say what the traced build is then: a build
       after an edit with the compiler server, on our Julia. The step measures how many
