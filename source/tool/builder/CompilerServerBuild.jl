@@ -123,8 +123,8 @@ function _choose_build_way(compiler_server::Bool, incremental::Bool, compile::Bo
     end
     missing_part = find_missing_compiler_server_part()
     if missing_part === nothing
-        @info "build_executable: this build compiles with CompilerServer.jl.\n" *
-              describe_compiler_server_build()
+        @info "build_executable: this build compiles with CompilerServer.jl; " *
+              "--help says what such a build gives"
         return :compiler_server
     end
     @info "build_executable: $missing_part, so this build compiles the whole program " *
@@ -162,7 +162,6 @@ function _make_compiler_server_step(found::Bool)
     (project, out, program; force, optimization, debug_info, strip_metadata,
      cpu_target, incremental, filter_stdlibs) -> begin
         build = getfield(Base.require(COMPILER_SERVER), :executable_build)
-        @info "Building $program with CompilerServer.jl" found
         Base.invokelatest(build, String(project), String(out);
                           _make_compiler_server_keywords(; optimization, debug_info,
                                                          cpu_target, found)...)

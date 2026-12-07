@@ -812,9 +812,9 @@ function test_build_executable()
                 builder._choose_build_way(
                     compiler_server, incremental, compile; compiler_server_julia,
                     find_missing_compiler_server_part = () -> missing_part, keywords...)
-            # The Julia that runs the build chooses the way, and the build says
-            # what the way gives.
-            @test (@test_logs (:info, r"compiles with CompilerServer\.jl.*file of changes"s) choose()) ===
+            # The Julia that runs the build chooses the way, and the build names
+            # it in one line: the help text says what the way gives.
+            @test (@test_logs (:info, r"^build_executable: this build compiles with CompilerServer\.jl; --help [^\n]*$") choose()) ===
                   :compiler_server
             @test occursin("file of changes", describe_compiler_server_build())
             # `compiler_server = false` is the plain way with each Julia, and it

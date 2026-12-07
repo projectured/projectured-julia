@@ -342,7 +342,10 @@ function build_executable(context::BuildContext; name::AbstractString,
                                  info, usage, log_level, stand_ins)
     write_preferences(preferences, project)
     after_write === nothing || after_write(project)
-    @info "build_executable: wrote $project\n" * info
+    # A build that compiles shows its progress on the console, so the
+    # description of the binary stays out of it: the binary prints it.
+    compile ? (@info "build_executable: wrote $project; `$name --build-info` prints what the binary holds") :
+              (@info "build_executable: wrote $project\n" * info)
     # A caller that only wants to SEE what a build would write pays nothing for
     # it. A caller that will compile the package, or run it, needs it resolved.
     # Skip the precompile only when `compile_app` is going to do it again anyway.
