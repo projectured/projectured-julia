@@ -2676,6 +2676,23 @@ is `c101fa8ed`.
     3. [ ] The plan branch of projectured lands on `main`, with a push.
     4. [ ] The branch of omnet-julia goes on top of its `main` (1 commit behind), its land
        checks run, and it lands, with a push.
+       - *The rebase, 2026-12-07,* in the worktree, with no land: the 2 commits are on top
+         of `main` `a12fcd6b7`, and the branch is at `e7007024f`. The commit of `main` that
+         came in changes `CLAUDE.md` only: the rule for a land.
+       - *The land checks, on `e7007024f`,* on the merged Julia with the worktree of
+         projectured (`182cda443`) beside it, with no network. The branch changes the
+         build, so the checks are the two commands of the rule for the build.
+         - `test_repository_guards`, `test_build` and `test_native_samples`
+           (`test/runtests.jl --only`): 125 pass, 0 fail, 0 error, 88 marked. One job of 4
+           cores with 16 GiB: 47m11s, most of it the compile of the packages after the
+           rebase, and the largest memory of the job is 14.8 GiB.
+         - `test/build.jl` in `environment/build`: 123 pass, 1 marked. 18 s.
+         - The counts are those of step 16 and step 17.
+       - *The lists of the branch on Julia 1.13.4,* from the warnings of the first check:
+         in each of the 19 packages of omnet-julia with a list, 25 % to 37 % of the
+         recorded calls do not resolve (OmnetIde: 2,418 of 7,446; OmnetPresentationExample:
+         3,101 of 11,562). So each of the 19 lists fails by the rule of 10 % on that
+         Julia, and on our Julia none does.
     5. [ ] The 3 local commits of our Julia (35, 36 and 37) go to the fork `levy/julia`, so
        that a colleague can build our Julia (D26).
     6. [ ] A new juliaup channel links to the tree of our Julia, and the override of the
