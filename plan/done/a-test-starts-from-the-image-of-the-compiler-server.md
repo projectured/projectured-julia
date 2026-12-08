@@ -9,8 +9,10 @@
 > build takes 32 min 20 s, a process starts from the image in 0.6 s, and a test part gives
 > its result 103.5 s after an edit of one function of the kernel. That last number needs the
 > correction of a third fault of CompilerServer.jl (its `main` at `d39b2d1`). A fourth fault
-> is not corrected (section 9, point 4). Step 3, the questions of the design, needs the word
-> of the owner.** The owner agreed the goal
+> is not corrected (section 9, point 4). The plan ends after its step 2 (2026-12-09): the
+> tests get package files as their base, in the plan
+> `the-tests-run-from-package-binaries-of-the-compiler-server.md`, and the end of this plan is
+> the decision P1 there, approved with that plan. The steps 3 to 5 did not run.** The owner agreed the goal
 > on 2026-12-07 ("yes", the answer to the question "Do you agree that the next first goal is
 > 'a test starts from the image of the compiler server', with the move of the tests to our
 > Julia as its first step?"), and asked for this plan on 2026-12-08 ("yes, write the short
@@ -337,6 +339,9 @@ test_json()               # today: its parts compile the code that they use
   testing guide take them, and so do the requirements and the overview plan of
   CompilerServer.jl.
 
+**2026-12-09: the steps 3 to 5 did not run.** The plan ends after step 2 (the status). Its
+measures are facts of the plan `the-tests-run-from-package-binaries-of-the-compiler-server.md`.
+
 ## 6. What this plan does not do
 
 - It does not change the count of the workers, and it does not split the slow parts. That is
@@ -378,6 +383,11 @@ land and push both, then go the way A".
 
 2026-12-09, to the question "Do I land the correction of the third fault on main of
 CompilerServer.jl and push it to its GitHub repository (one commit, d39b2d1)?": "Land it".
+
+2026-12-09, after the report of step 2: "So what can we do about the tests? We should be
+better than stock Julia and the merged branch was. We can run from package binaries too if
+that helps." Then, to the question "Do I write a short plan for 'the tests run from package
+binaries that the compiler server writes', with that measure as its first step?": "Yes".
 
 ## 9. Open points for the owner
 
@@ -438,7 +448,8 @@ CompilerServer.jl and push it to its GitHub repository (one commit, d39b2d1)?": 
    Each build after an edit then compares each candidate, which is 71 s of its 99 s. The
    correction has a known place (`src/reach.jl:266`). The assistant did not correct it. The
    recommendation of the assistant: correct it on a branch, with a test, and measure the
-   build after the edit again. Not decided.
+   build after the edit again. Not decided. The point is open in the plan
+   `the-tests-run-from-package-binaries-of-the-compiler-server.md` (its section 9, point 1).
 
 Step 3 holds the other questions of the design. The facts of step 2 add these to it: a
 project image takes no preference of its project, so the preference of the test packages was
