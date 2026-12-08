@@ -4,8 +4,10 @@ Status: PROPOSED, an outline, with approved parts. The owner made the decisions 
 design of the template engine as rules (§11, step 5 of §8) is approved and done; it is on `main`
 since 2026-12-07. The owner approved on 2026-12-08: step 1, the drop of step 3, and step 2 ("yes,
 approved, drop step 3 and start step 2"), and the fix of fault 1 of §4.1 ("yes, fix fault 1 on this
-branch"). Steps 1 and 2 are done, and fault 1 is fixed. The other proposed decisions, the other
-steps of §8 and the fixes of the other faults of §4.1 wait for the owner.
+branch"). Steps 1 and 2 are done, and fault 1 is fixed; they are on `main` since 2026-12-08. The owner
+then approved the first part of step 6: "yes, write the check and report the list". It is done (§4.5).
+The other proposed decisions, the other steps of §8 and the fix of each fault of §4.5 wait for the
+owner.
 
 ## 1. The purpose
 
@@ -180,6 +182,10 @@ has no meaning for a stage that draws graphics. The exact statement:
 2. **An answer comes back.** When `B(o)` has an answer `r`, `r` has an image. When that image is a
    place, `B(F(r)) ≅ r`.
 
+An image names a part of the output, and an answer names a part of the input, or an introduced part.
+The words above say this, and the first measure did not check it. Two maps that give each reference
+back unchanged keep both laws and break this condition (§4.5).
+
 `r` is **canonical** in a stage when `B(F(r)) ≅ r`. So `B` gives only canonical references, or
 references whose image is a drawing. A reference that is not canonical has the same image as a
 canonical one: the same caret has two names. In a template each reference with an image is
@@ -313,6 +319,50 @@ needs an assumption on the font: each glyph has a positive advance.
 
 A step to the right and a step to the left are inverse, away from the two ends. The statement
 must name the caret at a line boundary, where one logical caret has two places.
+
+### 4.5 The check of the round trip, and what it found (step 6, 2026-12-08)
+
+[ReferenceRoundTripTest.jl](../../test/platform/projection/ReferenceRoundTripTest.jl) holds the check,
+`find_reference_round_trip_faults(iomap)`, and its tester, `test_reference_round_trip(example)`. It
+takes the IO maps of one print, at most 20 of each projection type, and tries the laws of §4.1 on each
+document stage: each caret, each text as a range in both directions, and each whole part, at most 100
+of each kind. The form:
+
+- **Real children, no stand-ins.** The check asks each IO map below a fault for the same fault at the
+  rest of the path, and it reports only the IO map that makes the fault. So the nine Markdown nodes
+  that only give the fault of a text are not in the list.
+- **No suite runs it over the examples.** It would fail today. The test of the check,
+  `test_reference_round_trip_check`, has maps that are wrong on purpose, and it is in the platform
+  suite. The check replaces `walk_reference_roundtrip`, which no test ran.
+- **The time.** The check itself, with its compile time, took 71 s over the 142 examples, 125 s over
+  1 264 documents of the catalog, and 279 s over 416 app variants. One app variant, the appearance
+  page, took 136 s of the last number. That job needed 8.2 GB.
+
+**The faults.** The run was over the examples, the catalog and the app variants of the atoms. The check
+reached 133 of the types with a map by hand as a document stage, and 357 projections with those of the
+template. 31 projections break a law. No source changed.
+
+| Cause | Projections |
+|---|---|
+| A. The backward map gives the whole input, and the forward map has no image for it | `AssistantToWidgetSplitPane`, `ConversationComposerToWidget`, `ConversationConversationToWidgetComposite`, `ConversationTurnToWidgetComposite`, `MarkdownStyledTextToSyntaxLeaf`, `MarkedTextToText`, `RstStyledTextToSyntaxLeaf`, `SettingsToWidget`, `TerminalToWidget` |
+| B. The forward map gives the whole output, and the backward map has no answer for it. For the two lists, the backward map has no answer for any reference | `CollectionListNodeToSyntax`, `SyntaxListToText`, `ResearchMapToGraph` |
+| C. A map gives the rest of a path to a part that has no such field | `FileSystemFileToSyntaxLeaf` (it gives each reference back unchanged); by the template `JuliaDocstringToSyntaxNode`, `MarkdownCodeBlockToSyntaxNode`, `MermaidNodeToSyntaxLabel`, `MermaidStateToSyntaxLabel` (the long name of a place in a text of many lines, `.value.elements[1]…`); `ResearchItemToWidget`, `ResearchStudyToWidget`, `WorkflowEntryToWidget`, `WorkflowNodeToWidget` (the placeholder of a text field, `.title.placeholder{0}`) |
+| D. The forward map writes a caret between two elements where the element belongs: `.children{0}` for `.children[1]` | `CollectionCellVectorToSyntax` |
+| E. The forward map gives a place for a range in a separator, and the backward map declines it, as its comment says | `SyntaxCompoundToText` |
+| F. The backward map gives a place of an embedded document that the forward map does not show | `AssistantWorkToWidget`, `WorkPlanToWidget`, `ObjectToWidget` |
+| G. The forward map is finer than the backward map, so the image of the answer is another one | `PivotTableToWidget`, `RosterRowsToWidget`, `MermaidFlowchartToGraph`, `MermaidPieChartToChart`, `FileViewToWidget`, and `TerminalToWidget` for its input field |
+
+Eleven of the 31 are fault 2 of §4.1: cause A without `SettingsToWidget` and `TerminalToWidget`, cause F,
+and `PivotTableToWidget`. The open half of fault 4, the throw in
+the example `files`, comes from `FileSystemFileToSyntaxLeaf` of cause C: the text stage gives the path of
+a whole file with no type at its end, the map of the file gives it back unchanged, and the map of the
+directory refuses it. The other 19 projections are new.
+
+**What the check does not reach.** 74 entries of the method table are in no print of the run: 28
+projections that compose others or wrap the window, 3 that give graphics or an image file, 13 of the
+databases and the data frames, and 30 others, such as the panes, the Git views, `TextFolding` and
+`TextFirstLine`. 65 more types print only graphics, where the laws do not apply. 19 variants
+of 12 atoms do not print alone, such as a text with no recursion, so the check can not run on them.
 
 ## 5. The parts and the estimate
 
@@ -464,7 +514,9 @@ decisions".
    allows. Then run the four shared drivers on the catalog and on the cover.
 5. Establish §4.1 for the engine by its design as rules: the steps of §11.6. The answers O3 and
    O4 replace the choice of a tool, and the rules cover the seven wirings at once.
-6. Write the local check, and run it on each pair by hand.
+6. Write the local check, and run it on each pair by hand. **The check is written, and it ran
+   2026-12-08** (§4.5). Three parts wait for the owner: the fix of each cause A to G, a small document
+   for the projections that the check does not reach, and the parts of the suites that run it.
 7. Make the three navigation sweeps smaller: technique A.
 8. Establish §4.2 and make `test_typeins()` smaller: technique C.
 9. Establish §4.3 and §4.4, and make the click sweeps and the walks smaller: techniques E and F.
