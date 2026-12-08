@@ -1,7 +1,7 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-08): the steps 1 to 5 are done; step 6 has its lists, and no delete is
-> made: each one waits for the word of the owner (section 9, point 4).** The
+> **Status (2026-12-08): done. Each of the 6 steps is done.** The plan left open the points
+> 1 and 2 of section 9, and the compiled files of Julia 1.13 that step 6 names. The
 > owner asked for the plan on 2026-12-07 ("yes, write the short plan for the tests first"),
 > approved it on the same day with its proposed decisions ("yes, approved"; section 8), and
 > started step 1 ("start step 1 of the plan of the tests"), step 2 ("yes, land and push,
@@ -240,7 +240,7 @@ branch from these."
     numbers. The static guard of the documentation finds no new violation. The numbers of
     the recorded calls in these texts (about 22 minutes, up to 17 GB, and the times of the
     parts of `test_json`) are of the Julia of before. The step does not measure them.
-- [ ] **6. The old Julia leaves this machine** (fact 10), on the word of the owner for each
+- [x] **6. The old Julia leaves this machine** (fact 10), on the word of the owner for each
   delete: the juliaup channel `merged`, the seed of 1.13.4, the tree
   `workspace/julia-merged-next`, the checkout `workspace/package-compiler-levy`, and the old
   folder `workspace/julia-linked-products-1.14`. Before each delete, the step lists what on
@@ -276,6 +276,26 @@ branch from these."
   - **More files of Julia 1.13 that the list of fact 10 does not name:**
     `~/.julia/compiled/v1.13` (4.6 GB) and the folder `compiled/v1.13` of each of the five
     depots of step 4.
+  - **Done 2026-12-08, on the word of the owner for the five actions of section 9, point 4.**
+    Before each action, no job of `bounded-run` ran and no process had a file of the thing
+    open.
+    1. The aliases `jp`, `jo` and `ji` of `~/.bashrc` name `+compiler-server`. No other line
+       of the file changed. No REPL was started as a check, and inet-julia has no test run
+       on the new Julia.
+    2. `juliaup remove merged`. The channels that stay are `compiler-server`, the default,
+       and `1.12`.
+    3. `git worktree remove` of `workspace/julia-merged-next`. The branch `merged-next`
+       stays in `workspace/julia` and on `levy/julia`. The one local setting of its build
+       was the line `JULIA_PRECOMPILE=1` in `Make.user`.
+    4. The seed `~/.cache/julia-seed/1.13.4` is removed. The seed of 1.14.0-beta2.37 stays.
+    5. `git worktree remove` of `workspace/julia-linked-products-1.14`, and its depot
+       `/var/tmp/julia-linked-products-1.14-depot` is removed. The depot held only data
+       that Julia makes again.
+  - **`workspace/package-compiler-levy` stays,** as the owner decided: it holds work that
+    is only on this machine.
+  - **What is left of Julia 1.13 on this machine:** the compiled files that the list above
+    names, and the bundle `omnet-julia/build/omnet_ide.old` of the omnet IDE that runs
+    since 2026-12-05. No command of this machine starts the Julia of before the switch.
 
 ## 6. What this plan does not do
 
@@ -324,6 +344,9 @@ push".
 projectured-julia (1 commit: the new numbers in the three documents, and the record of step 5
 in the plan)?": "yes, land and push, then start step 6", and: "take care a lot of other stuff
 is running".
+
+2026-12-08, to the question "Do I do the five actions of this order, and keep
+`package-compiler-levy`?" (section 9, point 4): "yes, do it, then land and push".
 
 ## 9. Open points for the owner
 
@@ -382,4 +405,4 @@ is running".
       `git worktree remove`, and its depot.
    6. Keep `workspace/package-compiler-levy`: it holds work that is only on this machine.
 
-   Not decided.
+   **The owner agreed on 2026-12-08** (section 8), and step 6 has its record.
