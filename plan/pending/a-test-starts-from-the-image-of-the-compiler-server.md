@@ -1,9 +1,10 @@
 # A test starts from the image of the compiler server
 
 > **Status (2026-12-08): approved by the owner with its proposed decisions ("yes, approved,
-> land and push, then start step 1"). Step 1 started and stopped: two faults of
-> CompilerServer.jl stop the build of the image, so the plan has no numbers of an image yet
-> (section 9, point 1).** The owner agreed the goal
+> land and push, then start step 1"). Step 1 found two faults of CompilerServer.jl that stop
+> the build of the image. Both have a correction on the branch `image-faults` of
+> CompilerServer.jl, which is not landed. The second run of step 1 comes next.** The owner
+> agreed the goal
 > on 2026-12-07 ("yes", the answer to the question "Do you agree that the next first goal is
 > 'a test starts from the image of the compiler server', with the move of the tests to our
 > Julia as its first step?"), and asked for this plan on 2026-12-08 ("yes, write the short
@@ -150,6 +151,25 @@ test_json()               # today: its parts compile the code that they use
     runs no `__init__` function: "could not load symbol __bid32_isNaN".
   - **The folders of these runs are removed.** The second probe ran while a job of another
     session ran; it gives no time.
+  - **The cause of fault 1, found 2026-12-08.** At the failed import, the active project of
+    the process is a temporary project, and not the project of the application. Pkg has an
+    extension `REPLExt`, which Julia loads when Pkg and REPL are loaded; `Revise` brings
+    REPL. The build made a package file for each package of the manifest that is not
+    tracked, and none for an extension. So the process that loads the sources evaluated the
+    sources of the extension. That process is in the output mode of Julia, so the precompile
+    workload of the extension ran there (`ext/REPLExt/precompile.jl` of Pkg runs it when
+    `Base.generating_output()` holds). The workload calls `Pkg.activate` in a temporary
+    folder and puts back the depot path and the load path, but not the active project.
+  - **The two corrections, on the branch `image-faults` of CompilerServer.jl** (the owner,
+    2026-12-08: way A of section 9, point 1), each with a unit test; the 482 unit tests
+    pass:
+    - `bb13214`: the hash of a method source calls `hash` only for the value types of
+      Base. A number of another type enters by its fields, or by its bytes when its type is
+      primitive.
+    - `b283e10`: an extension of a package that is not tracked gets its package file with
+      the packages, when each package that triggers it is in the manifest and is no path
+      package. The loaded process then loads the extension from its file, and its workload
+      does not run there.
 - [ ] **2. One sample from the image, before and after an edit.** The 23 parts of
   `test_json` and the parts of `test_kernel` in a process that starts with the image: the
   time, the compile, and the counts beside those of a run without the image. Then an edit of
@@ -202,6 +222,9 @@ the compiler server'?": "yes, write the short plan".
 2026-12-08, to the question "Do you approve the plan with its proposed decisions, and do I land
 and push it (1 commit, the plan file only)?": "yes, approved, land and push, then start step 1".
 
+2026-12-08, to the question "Do I go the way A: find and correct the two faults in
+CompilerServer.jl on a branch?": "yes, go the way A".
+
 ## 9. Open points for the owner
 
 1. **The two faults of CompilerServer.jl that stop step 1.** P2 says that a step stops when a
@@ -215,6 +238,7 @@ and push it (1 commit, the plan file only)?": "yes, approved, land and push, the
    - **C. Stop the plan here,** and move it to `plan/done` with these facts.
 
    The recommendation of the assistant: A. Each fault can also stop the build of a binary
-   that imports `Revise` or that has a decimal constant in a method. Not decided.
+   that imports `Revise` or that has a decimal constant in a method. **The owner chose A on
+   2026-12-08** (section 8); step 1 has the record.
 
 Step 3 holds the questions of the design.
