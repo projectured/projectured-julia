@@ -2,9 +2,9 @@
 
 Status: PROPOSED, an outline, with approved parts. The owner made the decisions of §7.1. The
 design of the template engine as rules (§11, step 5 of §8) is approved and done; it is on `main`
-since 2026-12-07. The owner approved on 2026-12-08: step 1, which is done, the drop of step 3, and
-the start of step 2 ("yes, approved, drop step 3 and start step 2"). The other proposed decisions
-and the other steps of §8 wait for the owner.
+since 2026-12-07. The owner approved on 2026-12-08: step 1, the drop of step 3, and step 2 ("yes,
+approved, drop step 3 and start step 2"). Steps 1 and 2 are done. The other proposed decisions, the
+other steps of §8, question 6 of §9 and the fixes of the faults of §4.1 wait for the owner.
 
 ## 1. The purpose
 
@@ -148,14 +148,122 @@ part".
 
 ## 4. The laws
 
-Each statement here is a sketch. Step 2 of §8 writes the first one exactly.
+The statement of §4.1 is exact since 2026-12-08 (step 2 of §8). The three others are sketches.
 
 ### 4.1 The round trip of the reference maps
 
-`map_reference_backward(map_reference_forward(r))` gives `r`, for each reference `r` that has an
-image. Two references are equal here when `strip_reference_types` gives the same path for both.
-The statement must also say what holds for a `ProjectionReferenceStep`, which names a part that
-the projection printed.
+The first sketch was: the backward map of the forward image of `r` gives `r`, for each `r` that
+has an image. The measure below shows that this is false for a stage that prints text, and that it
+has no meaning for a stage that draws graphics. The exact statement:
+
+**The words.**
+
+- `F(r)` is `map_reference_forward(p, m, r)` and `B(o)` is `map_reference_backward(p, m, o)`, for
+  one stage: a projection `p` and one IO map `m` of it. `r` is a reference in the input of the
+  stage, and `o` is a reference in its output.
+- `a ≅ b`: the two references have the same steps when the node types are dropped, also in the path
+  inside an introduced step. The direction of a range counts. `strip_reference_types` alone does not
+  drop the types inside an introduced step. The law assumes that `F` and `B` give equal answers for
+  equal references.
+- **An image** of `r` is an answer `F(r)` that is not `nothing`.
+- **A drawing** is an image that says only where to paint: a band of a text
+  (`TextSpanReferenceStep`, `▢(s:e)`), and each reference into a graphics document. No reader gives
+  a drawing to `B`. From the screen, `B` gets a point. Each other image is **a place**.
+- **A document stage** is a stage whose output is no graphics document. The law is for document
+  stages. For a graphics stage, §4.3 takes its part: the point in, the part out, and the drawn node
+  of that part holds the point.
+
+**The law.** For each document stage:
+
+1. **The image stays.** When `F(r)` is a place, `B(F(r))` has an answer `r′`, and `F(r′) ≅ F(r)`.
+2. **An answer comes back.** When `B(o)` has an answer `r`, `r` has an image. When that image is a
+   place, `B(F(r)) ≅ r`.
+
+`r` is **canonical** in a stage when `B(F(r)) ≅ r`. So `B` gives only canonical references, or
+references whose image is a drawing. A reference that is not canonical has the same image as a
+canonical one: the same caret has two names. In a template each reference with an image is
+canonical: that is the stronger statement of §11.5, and it follows from the pairs.
+
+**The introduced step** has no rule of its own. A reference `x‹p, q›` that `B` gives is a canonical
+reference. `F` maps the steps of `x`, takes the introduced step off, and puts `q` after them (law 2).
+
+**The join of a chain.** The two laws of each stage do not give the laws of the chain. They do when
+the join keeps one more condition, for each `r` that has an image in the chain and for each answer
+`r` of the backward map of the chain:
+
+3. **The join.** The image `F₁(r)` has an image in the next stage. When that image is a place,
+   `F₁(r)` is canonical in the next stage.
+
+The proof, for two stages. Law 1: let `s = F₁(r)` and `o = F₂(s)`. By the join, `B₂(o) ≅ s`, so
+`B₁(B₂(o)) ≅ B₁(F₁(r)) = r′`, and by law 1 of the first stage `F₁(r′) ≅ s`, so `F₂(F₁(r′)) ≅ o`.
+Law 2: let `r = B₁(B₂(o))` and `s = F₁(r)`, which is there by law 2 of the first stage. By the join,
+`B₂(F₂(s)) ≅ s`, and `B₁(s) ≅ r` by law 2 of the first stage. A chain of more stages follows by
+induction.
+
+**The references with no image.** The law says nothing about them in the forward direction. The
+measure gives these kinds:
+
+- A list as a whole, such as `.entries`: the `CellVector` is no part that a gesture names.
+- A field that the stage does not print, or prints in another form or at another node, and each
+  place below it: the `.url` of a rendered link, or the name of the target state in a transition of
+  a state machine.
+- A long name of a place that has a shorter one: `.value.elements[1].elements[1].content{0}` of a
+  text value, whose name is `.value{0}`.
+- A part that is not shown: the separator of a node with no separator printed, or a child of a
+  folded node.
+- The whole input `∅` of some maps by hand. That is a gap of those maps and not a kind of reference
+  (fault 3 below).
+
+**The measure (2026-12-08).** A script printed each of the 142 examples and the 1,268 atoms of the
+catalog, took each IO map with no graphics output, at most 6 for each projection type in an example
+and 3 in an atom, and at most 40 carets and 40 whole nodes of its input and of its output (20 in an
+atom), and put each answer of `F` and `B` in a class. The IO maps are of 259 projections. So this is
+a sample, and it proves no law. Two projections, `FilteredTextToText` and `HighlightedTextToText`,
+throw in their atoms, because an atom prints them with no recursion; the measure does not count that
+as a fault.
+
+| What | Count |
+|---|---|
+| input references with a place as image that come back as themselves | 56 527 |
+| input references that come back as another name with the same image | 3 841 |
+| input references that come back with another image (against law 1) | 46, in `PivotTableToWidget` |
+| output references whose answer has the same output reference as image | 65 186 |
+| output references whose answer has another output reference as image, and is stable | 40 668 |
+| output references whose answer has no image (against law 2) | 391 |
+
+In 229 of the 259 projections each image in the sample is canonical. The other names of one place
+come from `SyntaxCompoundToText` and `SyntaxLeafToText`, from `DocumentTreeToWidgetTree`, from
+`FilteredTextToText`, and from the conversation maps, which name a whole part for each place in it.
+In the chains that end in a text, 1 882 carets of the documents are canonical and 136 are not, and
+each of the 13 712 carets of the texts gives a stable answer.
+
+**The faults that the measure found.** None of them comes from the template engine. Each fix waits
+for the owner.
+
+1. **The end of a token is not canonical, and typing there does nothing.** When a printed delimiter
+   follows a token with no closing quote, the caret at the end of the token and the caret at the
+   start of the delimiter have one offset in the text. `SyntaxCompoundToText` gives the delimiter.
+   `SyntaxLeafToText` gives the value in the same case, with a comment that says why. Checked with
+   keys in the pipeline of the catalog, not in the running application: in `xml/element/graphics`,
+   Right from `.tag{2}` gives `‹.children[2].close{0}›`, and a typed `x` there gives no operation.
+   The same `x` at `.tag{3}`, which draws the same caret, gives an insert. Markdown, math and Julia
+   atoms do the same. Of 39 such pairs of names in the catalog, a typed `x` gives another answer in
+   24, and Backspace and Delete give the same answer in all 39. The sweep `test_typeins` does not
+   find it, because it sets the caret by the name in the document.
+2. **Eleven projections give an answer that has no image** (against law 2):
+   `MarkdownStyledTextToSyntaxLeaf`, `RstStyledTextToSyntaxLeaf` and `MarkedTextToText`, whose `B`
+   has an arm for the whole and whose `F` has none; `ConversationTurnToWidgetComposite`,
+   `ConversationConversationToWidgetComposite`, `ConversationComposerToWidget`,
+   `AssistantToWidgetSplitPane`, `AssistantWorkToWidget`, `WorkPlanToWidget`, `ObjectToWidget` and
+   `PivotTableToWidget`. Nine more Markdown nodes lose a place only through the first one.
+   `PivotTableToWidget` is also the one that breaks law 1.
+3. **The whole input has no image in the maps by hand of the math and the book domain:** the
+   assignment, the binary operation and the parentheses, and the book, the chapter and the list.
+   `B` of the whole output gives the introduced step `‹∅›` there. The laws hold, but a selection
+   `∅` of such a node draws nothing.
+4. **Two maps throw** "under-typed @reference": the forward map of the example `formula_report` at
+   `.elements[3].formulas[2].name{1}`, in its graphics stage, and the backward map of the example
+   `files` at a whole span of a line, such as `.elements[3].elements[1]`.
 
 ### 4.2 The splice of a text
 
@@ -311,7 +419,9 @@ decisions".
 
 1. Read the record of `main` and write the run time and the compile time of each part of §5 into
    this plan. Drop a part whose run time is small. **Done 2026-12-08** (§3, §5).
-2. Write the law of §4.1 exactly, with the references that have no image.
+2. Write the law of §4.1 exactly, with the references that have no image. **Done 2026-12-08**: §4.1
+   has two laws for a stage and a condition for the join of a chain, the kinds of references with no
+   image, the measure, and the faults that it found.
 3. ~~Apply technique B to `test_printers()` and `test_readers()`.~~ **Dropped 2026-12-08** by the
    word of the owner ("drop step 3"): the run of their checks is 8 s and 2 s.
 4. Add the forms of O1 to the compound atoms. Then measure the overlap of the catalog and the
@@ -337,11 +447,19 @@ decisions".
    those two functions. **Answered** 2026-12-04 for the engine: yes (O4). The pairs by hand are
    not decided.
 3. Are some wirings not symmetric by nature? The candidates are the introduced steps and the
-   removal of the type checkpoints.
+   removal of the type checkpoints. **What step 2 found** (2026-12-08): the two candidates are
+   symmetric in the sense of §4.1. Of 33 541 introduced references of the sample, 3 have no image,
+   all in `PivotTableToWidget`, and the law compares references without their types. Two kinds of
+   stage are not symmetric by nature: a stage that prints text, where one offset has two names, and
+   a graphics stage, where `F` gives a drawn node and `B` takes a point.
 4. Does a proof count for the test check of the audit of [SEALING.md](../../SEALING.md)?
    `ProjectionTemplate.jl` is not sealed. A proof of a sealed file stays valid while the seal
    holds.
 5. Where does a proof tool run: on each machine, or only on GitHub?
+6. When a caret at the end of a token and a caret at the start of a printed delimiter have one
+   offset, which one does `SyntaxCompoundToText` give (§4.1, fault 1)? The proposal of the
+   assistant: the token, as `SyntaxLeafToText` does. The join condition then holds at such a place,
+   and a typed character goes into the token that the user sees at the caret.
 
 ## 10. Not in this plan
 
