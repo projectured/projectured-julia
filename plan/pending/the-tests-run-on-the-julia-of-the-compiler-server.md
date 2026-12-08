@@ -1,8 +1,6 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-08): the steps 1 to 3 are done; of step 4, the tool is done and the
-> depots wait for the answer of the owner (section 9, point 3); the steps 5 and 6 did not
-> start.** The
+> **Status (2026-12-08): the steps 1 to 4 are done; the steps 5 and 6 did not start.** The
 > owner asked for the plan on 2026-12-07 ("yes, write the short plan for the tests first"),
 > approved it on the same day with its proposed decisions ("yes, approved"; section 8), and
 > started step 1 ("start step 1 of the plan of the tests"), step 2 ("yes, land and push,
@@ -180,7 +178,7 @@ branch from these."
   - **`test_editor_memory_cycle` alone, 10 runs:** 7 runs pass and 3 runs fail, each at the
     check `@test isempty(unused)` of `EditorMemoryCycleTest.jl`. The 10 runs took 28 min
     14 s. Section 9, point 2, has the ways to treat it.
-- [ ] **4. The tool** (P2, P3): the default and the help text of `julia-worktree`. Then a new
+- [x] **4. The tool** (P2, P3): the default and the help text of `julia-worktree`. Then a new
   depot for each worktree of fact 3, at a time that the owner gives, because other sessions
   work in them.
   - **The tool: done 2026-12-08.** With no `JULIA_WORKTREE_JULIA`, the tool takes the binary
@@ -197,10 +195,21 @@ branch from these."
     no commit.
   - **Since this change, each worktree starts the new Julia.** A worktree of fact 3 compiles
     each package one time at its next run, until its depot has the files of the new seed.
-  - **The depots: not done.** A fact changes P3: `julia-worktree depot WORKTREE --fresh`
-    removes the whole folder of the depot, and three of the five depots also hold work
-    files of their sessions. Section 9, point 3, has the facts and the ways. No job of the
-    five worktrees ran on 2026-12-08 at 10:00.
+  - **The depots: done 2026-12-08, by another way than P3.** `julia-worktree depot WORKTREE
+    --fresh` removes the whole folder of the depot, and three of the five depots also hold
+    work files of their sessions (section 9, point 3). The owner chose the way that removes
+    nothing. So each of the five depots got the compiled files of the new seed by the two
+    copies by hard links that the tool makes for a new depot: the 424 package folders of the
+    main checkouts in `main/compiled`, and the 125 package folders of the worktree layer in
+    `compiled/v1.14`. The copies ran under the shared lock of the seed, and no job ran on
+    the machine. Each file of before is in its place, the files of Julia 1.13 too.
+  - **The check of the depots:** in each of the five worktrees, with no option, `julia` is
+    1.14.0-beta2.37 and the layer `main` is on its depot path. A count with
+    `Base.isprecompiled`, which compiles nothing: 192 of the 312 packages of the environment
+    have a compiled file that loads in each of the four worktrees of projectured-julia, and
+    330 of 399 in the worktree of omnet-julia. In the worktree `tests-from-tested-commit`,
+    the 120 others are all packages of the repository: the branch is behind the commit of
+    the seed, so they compile one time at its next run.
 - [ ] **5. The cycle, measured** (P6): a new worker after an edit in a low package, and one
   request of a part in an open test session. `CLAUDE.md` and `compile-ahead.md` take the
   numbers.
@@ -242,6 +251,14 @@ recommendations of the assistant in that list were:
 
 2026-12-07, to the question "Do I land the plan commit of step 1 on main of projectured-julia,
 push it, and then start step 2?": "yes, land and push, then start step 2".
+
+2026-12-08, to the question "Do I land and push the branch `tests-on-new-julia` of
+projectured-julia (1 commit: the mark and the record of step 3 in the plan)?": "yes, land and
+push, then start step 4".
+
+2026-12-08, to the question "Do I add the compiled files of the new Julia now, with no delete,
+to the depots of these five worktrees?" (section 9, point 3, way A): "yes, do it, then land and
+push".
 
 ## 9. Open points for the owner
 
@@ -287,4 +304,4 @@ push it, and then start step 2?": "yes, land and push, then start step 2".
    - **C. No new depot.** Each worktree compiles each package one time at its next run.
 
    The recommendation of the assistant: A for the five depots, at a time when no job of
-   them runs. Not decided.
+   them runs. **The owner chose A on 2026-12-08** (section 8), and step 4 has its record.
