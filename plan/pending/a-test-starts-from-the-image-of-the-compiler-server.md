@@ -1,12 +1,16 @@
 # A test starts from the image of the compiler server
 
 > **Status (2026-12-08): approved by the owner with its proposed decisions ("yes, approved,
-> land and push, then start step 1"). Step 1 is done with this result: two faults of
-> CompilerServer.jl stopped the build, and their corrections are on the branch
-> `image-faults` of CompilerServer.jl, not landed; with them the build of the image of all
-> the tests with their lists runs 37 minutes with a peak of 28.6 GiB, and its link fails,
-> because the image is larger than the format permits. The plan waits for the owner
-> (section 9, point 2).** The owner agreed the goal
+> land and push, then start step 1"). The steps 1 and 2 are done. Step 1: with the
+> corrections of two faults of CompilerServer.jl (its `main` at `a51affa`), the image of all
+> the tests with their lists does not link: its code and its data are more than 2 GiB apart,
+> and the code of an image of Julia names its data by offsets of 32 bits. Step 2, with the
+> smaller image that the owner chose (the test packages with no compiled lists): the first
+> build takes 32 min 20 s, a process starts from the image in 0.6 s, and a test part gives
+> its result 103.5 s after an edit of one function of the kernel. That last number needs the
+> correction of a third fault of CompilerServer.jl (its `main` at `d39b2d1`). A fourth fault
+> is not corrected (section 9, point 4). Step 3, the questions of the design, needs the word
+> of the owner.** The owner agreed the goal
 > on 2026-12-07 ("yes", the answer to the question "Do you agree that the next first goal is
 > 'a test starts from the image of the compiler server', with the move of the tests to our
 > Julia as its first step?"), and asked for this plan on 2026-12-08 ("yes, write the short
@@ -204,12 +208,121 @@ test_json()               # today: its parts compile the code that they use
     recorded list is too large for the format of an image of Julia. Step 1 ends with this
     fact, and it has no image and no number of a process that starts from one. Which
     smaller image the plan builds is the first question of step 3 (section 9, point 2).
-- [ ] **2. One sample from the image, before and after an edit.** The 23 parts of
+- [x] **2. One sample from the image, before and after an edit.** The 23 parts of
   `test_json` and the parts of `test_kernel` in a process that starts with the image: the
   time, the compile, and the counts beside those of a run without the image. Then an edit of
   the body of one function of the kernel, in a file that is not sealed: the time of the
   build, the proof that a new process has the edit, and the time from the edit to the result
   of one part. **Done when** the plan holds these numbers beside the numbers of today.
+  - **2026-12-08: done. The numbers after an edit need the correction of fault 3 of
+    CompilerServer.jl** (below, and section 9, point 3), which is on its `main` since
+    2026-12-09 (`d39b2d1`).
+  - **The image of way A** (section 9, point 2). Each of the 41 test packages reads
+    `precompile_calls = "none"` in the build, from a `LocalPreferences.toml` in the folder of
+    the application in the store. That file is put there by hand after
+    `project_application!`: no part of CompilerServer.jl carries the preferences of a project
+    into its application. The image links. It holds 141,881 functions, `sys.so` is 2.22 GB,
+    and the store is 7.9 GB.
+  - **The first build takes 32 min 20 s.** The worktree of this plan at `9b5ca56d8`,
+    CompilerServer.jl at `a51affa`, a job with 8 cores and a cap of 31 GiB, no other job of
+    `bounded-run`, a load of 1.2 at the start:
+
+    | step of the first build | time |
+    |---|---|
+    | bundle the libraries | 2.8 s |
+    | the package files of the packages that are not tracked | 0.4 s |
+    | load the sources of 127 packages | 1 min 5 s |
+    | compile 141,881 functions | 25 min 39 s |
+    | write the image | 1 min 33 s |
+    | link the image | 4.8 s |
+    | prepare the next builds | 3 min 56 s |
+
+    The compile has 127,296 functions after 8 min 31 s. The next 4,224 functions take 10
+    minutes, on one core. A second first build, with the branch of fault 3 and a load of 6.9
+    at its start, takes 34 min 4 s. The peak of the job is 27.7 GiB in the first run and
+    24.7 GiB in the second; each job holds the first build and the builds after it.
+  - **A process that starts with the image:** `julia -e nothing` takes 0.61 to 0.62 s, with
+    1.56 GB of resident memory (3 starts). It holds 331 modules, and `using` of three test
+    packages takes 2.1 ms. With the image of Julia the same command takes 0.06 s, with
+    0.15 GB.
+  - **A build with no edit takes 3.2 to 3.4 s** ("nothing changed"). The command with its
+    process takes 4.7 to 5.0 s.
+  - **The samples.** One worker with 2 threads, a quiet machine, the wall time of the command
+    of the runner. "Without the image" is a process of the worktree of today: the packages
+    are compiled with no recorded calls, and their files are in the depot.
+
+    | sample | from the image | without the image |
+    |---|---|---|
+    | `test_json`, 23 parts: time | 20.0 to 21.2 s | 44.3 s |
+    | `test_json`: compile in the parts | 8.5 s | 33.5 s |
+    | `test_kernel`, 88 parts: time | 94.2 to 95.4 s | 106.4 s |
+    | `test_kernel`: compile in the parts | 6.8 s | 36.2 s |
+    | `test_kernel`: counts | 5585 pass, 2 fail, 6 broken | 5588 pass, 0 fail, 5 broken |
+
+    The image holds the recorded code of each package that is no test package, and a
+    worktree of today compiles those packages with none. So the image also removes most of
+    the compile in the parts.
+  - **Two parts of `test_kernel` give other counts from the image.** `test_supervised_runs`
+    (`TestSupervisorTest.jl:87`): its fixture gives a worker 1024 MiB, and a worker from the
+    image holds 1.56 GB at its start. `test_standard_library` (`StandardLibraryTest.jl:55`).
+    Step 4 must answer both.
+  - **The edit:** in `Base.show(io::IO, c::ReactiveCell{T})` of
+    `source/kernel/cell/ReactiveCell.jl`, the text `"value"` becomes `"a value"`. The proof
+    is `sprint(show, ProjecturedKernel.Cell(1))` in a new process from the image: it prints
+    `Cell(value, 1)` before the edit and `Cell(a value, 1)` after it.
+  - **Fault 3 of CompilerServer.jl: the build after the edit never ends.** The process of the
+    changes applies the edit in 71.6 s, compiles 3 functions again in 14.1 s, and selects the
+    code in 0.4 s. Then it exits, so that Julia writes the file of changes, and Julia waits:
+    "Waiting for background task / IO / timer to finish: fs_event". The build stood there
+    for 2 h 27 min, to the time bound of the job. **The cause:** the image holds `Revise`,
+    because `environment/all` names it for the test sessions. The process of the changes
+    starts as a normal process, so the `__init__` function of Revise starts a task that
+    watches the manifest of the active project (`packagedef.jl:2998` of Revise 3.17.1). That
+    task waits for all the time of the process. Julia waits for each open handle before it
+    writes a file. A probe proves it: a plain process from the image has one open
+    `FileWatching.FileMonitor`, on `ProjectImageApplication/Manifest.toml`, one second after
+    its start. The process of the next image has no such fault with Revise: it is in the
+    output mode of Julia from its start, and the `__init__` of Revise does nothing there.
+  - **The correction (`d39b2d1` of CompilerServer.jl, one commit, measured on a branch and
+    then landed and pushed on 2026-12-09).** `changes_release_start_handles!` runs at the start of
+    `changes_build`: the tasks that are ready run to their first wait, and then each handle
+    of the event loop loses its reference (`uv_unref`). The task keeps its wait, and no wait
+    of the process counts the handle. A handle that the apply opens later keeps its
+    reference. A new test set starts a process with such a task: with the release it ends,
+    and without it it does not. The 491 unit tests pass (2 min 42 s), and so do the gates
+    `project_run`, `changes` and `executable` (20 min 17 s, a peak of 8.6 GiB). The form of
+    the correction was a proposal of the assistant, and the owner landed it (section 9,
+    point 3).
+  - **With the correction, the build after the edit takes 1 min 39 s** (98.8 s), by a file of
+    changes:
+
+    | step of the process of the changes | time |
+    |---|---|
+    | apply the edit | 75.4 s |
+    | of it: the replay compares 3,724 of 3,766 candidates | 71.1 s |
+    | compile 3 functions again | 3.6 s |
+    | select the code | 0.4 s |
+    | from the select to the end of the process: Julia writes the file | 17.5 s |
+    | link the file | 0.02 s |
+
+    The file of changes is 0.56 MB of data and 1.36 MB of code. A new process from the image
+    prints `Cell(a value, 1)`. The part `test_cell_writer_check` then runs from the image in
+    3.0 s (the command of the runner, one worker; 11 pass). **From the edit to the result of
+    the part: 103.5 s.** The way back of the edit is a build of 3.2 s ("nothing changed"),
+    and a new process prints `Cell(value, 1)` again.
+  - **Fault 4 of CompilerServer.jl: the rule of the reach fails on this program, so the
+    replay compares each candidate.** The log of the apply says "reach: each candidate,
+    because the rule failed: Constant binding was imported from multiple modules". The rule
+    calls `Base.binding_module` for a defined name (`src/reach.jl:266`), and that call
+    throws for a name that a module gets from more than one used module. A probe in a
+    process from the image: it throws for 2,814 names of the 298 modules of the Projectured
+    packages, for example `ProjecturedMCP.McpModule.CellModule`. The result of the build is
+    correct. The cost is the 71 s of the replay, in each build after an edit. Not corrected.
+  - **Beside the numbers of today** (`CLAUDE.md`, "The cycle of a change"): an open test
+    session applies an edit with Revise, and a request for one part takes 3 to 5 s. A new
+    worker after a change in a low package is ready in 2 min 8 s to 2 min 35 s, and then
+    each part compiles the code that it uses. From the image, a new process is ready 99 s
+    after the edit, 0.6 s after its start, and its parts compile little.
 - [ ] **3. The questions of the design, to the owner,** with the facts of the steps 1 and 2,
   one at a time. They are at least: if the two large test packages get a list for this
   image; if a session keeps its workers with Revise or starts a new worker from the image
@@ -259,6 +372,13 @@ and push it (1 commit, the plan file only)?": "yes, approved, land and push, the
 2026-12-08, to the question "Do I go the way A: find and correct the two faults in
 CompilerServer.jl on a branch?": "yes, go the way A".
 
+2026-12-08, to the question for the land and the push of the corrections of CompilerServer.jl
+and of the record of step 1, and for the way to the smaller image (section 9, point 2): "yes,
+land and push both, then go the way A".
+
+2026-12-09, to the question "Do I land the correction of the third fault on main of
+CompilerServer.jl and push it to its GitHub repository (one commit, d39b2d1)?": "Land it".
+
 ## 9. Open points for the owner
 
 1. **The two faults of CompilerServer.jl that stop step 1.** P2 says that a step stops when a
@@ -291,6 +411,36 @@ CompilerServer.jl on a branch?": "yes, go the way A".
    The recommendation of the assistant: A for step 2, because it is the smallest image that
    serves the first half of the goal, the start of a new worker with no compile of the
    packages, and its build is that of the binary with more sources. Then step 3 asks about
-   the code of the tests with the numbers of A. Not decided.
+   the code of the tests with the numbers of A. **The owner chose A on 2026-12-08**
+   (section 8); step 2 has the record.
 
-Step 3 holds the other questions of the design.
+3. **Fault 3 of CompilerServer.jl: a task of the start of a package stops the write of a
+   file of changes** (step 2). The assistant went on by the way that the owner chose for the
+   faults 1 and 2: the cause found, a correction with a test on a branch of
+   CompilerServer.jl, then the measure again. The owner did not see this fault before the
+   correction, so the branch `changes-wait` (`d39b2d1`) is a proposal: it is not landed and
+   not pushed. The ways:
+   - **A. Land the correction as it is.** The process of the changes takes the reference
+     from each handle that is open before its apply. The unit tests and the three gates
+     pass on the branch.
+   - **B. Another form of the correction.** For example: the process of the changes is in
+     the output mode of Julia from its start, as the process of the next image is, so a
+     package that looks at that mode starts no task. This changes what an evaluation of the
+     apply sees, and Julia refuses an evaluation into a closed module in that mode.
+   - **C. No correction: the image holds no package that starts such a task.** Then
+     `environment/all` can not name `Revise` for an image, and each other package of that
+     kind stops a build in the same way.
+
+   The recommendation of the assistant: A. **The owner chose A on 2026-12-09** (section 8):
+   the correction is on `main` of CompilerServer.jl and pushed (`d39b2d1`).
+
+4. **Fault 4 of CompilerServer.jl: the rule of the reach fails on this program** (step 2).
+   Each build after an edit then compares each candidate, which is 71 s of its 99 s. The
+   correction has a known place (`src/reach.jl:266`). The assistant did not correct it. The
+   recommendation of the assistant: correct it on a branch, with a test, and measure the
+   build after the edit again. Not decided.
+
+Step 3 holds the other questions of the design. The facts of step 2 add these to it: a
+project image takes no preference of its project, so the preference of the test packages was
+put by hand; the two parts of `test_kernel` that give other counts from the image; and the
+slow part of the first compile, 4,224 functions in 10 minutes on one core.
