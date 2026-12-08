@@ -1,0 +1,838 @@
+#!/usr/bin/env python3
+"""development-cycle: where the time of a change goes, from its first edit to main.
+
+A change is one land: one move of main by a merge of a branch that changes more than
+the ignored paths of the project (its plans). `collect` copies what the report needs
+from the logs of this machine and from GitHub into a store, because these logs do not
+stay. `report` reads the store only.
+
+Commands:
+
+    development-cycle collect [--again]      copy the new records into the store
+    development-cycle report [--days 14] [--part github|local]
+    development-cycle selftest
+
+The sources:
+
+* git: the reflog of main gives the time and the branch of each land.
+* The transcripts of the Claude sessions of this machine (~/.claude/projects): the time
+  of each edit, of each command, of each turn of the agent and of each message of a
+  person. The text of a session stays out of the store.
+* bounded-run: the time and the result of each job.
+* GitHub, through `gh`: the CI runs, the jobs of the runs that passed, and the pull requests.
+
+The store is ~/.local/state/development-cycle/REPOSITORY, or the folder REPOSITORY under
+DEVELOPMENT_CYCLE_ROOT. A record is one line of JSON with the project, the change (the
+branch), the step, the start, the end, the result, the source and a name. A session is
+linked to a change by the folder of the worktree, REPOSITORY-BRANCH, in the calls of its
+tools.
+
+The report has two parts that never mix. The part `github` reads only what GitHub gives.
+The part `local` reads the records of this machine, and it is private to its person.
+
+Each moment of a change has one label, the first that is true: a test runs, a build runs,
+another command or job runs, the agent works, the change waits for approval while the
+person is active, the change waits for approval while the person is away, no record. The
+person is active between two messages, in any session, that are at most
+`away_after_minutes` apart.
+
+A wait for approval is the time from the end of a turn to the next message of a person, and
+the time that a command waits for a permission. The transcript has no mark for the second.
+But a command of the foreground runs at most to its limit, so the part of a call before its
+last `limit` seconds is the wait.
+
+The settings of the project are in tool/cycle-guard/project.toml.
+"""
+
+import argparse
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+from datetime import datetime
+from pathlib import Path
+
+SETTINGS = Path("tool") / "cycle-guard" / "project.toml"
+# The labels of the moments of a change, in the order in which they win.
+LABELS = ("test", "build", "command", "agent", "approval, person active", "approval, person away",
+          "no record")
+EDIT_TOOLS = ("Edit", "Write", "NotebookEdit")
+# The tools whose call waits for the answer of the person.
+QUESTION_TOOLS = ("AskUserQuestion", "ExitPlanMode")
+# The tools that run a shell command. Each stops a command of the foreground at its limit, or
+# moves it to the background: the `timeout` of the call in milliseconds, else the default, and
+# at most the longest limit.
+COMMAND_TOOLS = ("Bash", "mcp__claude_code_acp__Bash")
+COMMAND_SECONDS = 120.0
+LONGEST_COMMAND_SECONDS = 600.0
+# The words of a command that stand before its program.
+PASSED_WORDS = ("cd", "export", "set", "echo", "sleep", "time", "timeout", "source", "unset")
+
+
+def fail(message, code=2):
+    print(f"development-cycle: {message}", file=sys.stderr, flush=True)
+    sys.exit(code)
+
+
+def git_text(folder, *words):
+    answer = subprocess.run(["git", "-C", str(folder), *words], capture_output=True, text=True)
+    return answer.stdout.strip() if answer.returncode == 0 else ""
+
+
+def parse_time(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+
+
+def read_lines(path):
+    """The records of a file of the store; none when there is no file."""
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def write_lines(path, records):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".new")
+    temporary.write_text("".join(json.dumps(record) + "\n" for record in records))
+    os.replace(temporary, path)
+
+
+class Project:
+    """One repository: its main checkout, its settings, its store and the logs of the machine."""
+
+    def __init__(self, checkout, settings, store=None, transcripts=None, jobs=None):
+        self.checkout = checkout
+        self.name = checkout.name
+        self.settings = settings
+        root = os.environ.get("DEVELOPMENT_CYCLE_ROOT", Path.home() / ".local/state/development-cycle")
+        self.store = Path(store or Path(root) / self.name)
+        self.transcripts = Path(transcripts or Path.home() / ".claude" / "projects")
+        self.jobs = Path(jobs or os.environ.get("BOUNDED_RUN_ROOT", "/var/tmp/bounded-run"))
+        self.worktree_pattern = re.compile(re.escape(self.name) + r"-([A-Za-z0-9][A-Za-z0-9_.-]*)")
+
+    def make_record(self, change, step, start, end, source, result="", name=""):
+        return {"project": self.name, "change": change or "", "step": step, "start": round(start, 3),
+                "end": round(end, 3), "result": result, "source": source, "name": name}
+
+    def find_change(self, *texts):
+        """The branch of the first worktree that the texts name, or None."""
+        for text in texts:
+            found = self.worktree_pattern.search(text or "")
+            if found:
+                return found[1].removesuffix("-depot").rstrip(".")
+        return None
+
+    def is_ignored_path(self, path):
+        return any(path.startswith(prefix) for prefix in self.settings["ignored_paths"])
+
+    def get_step(self, command):
+        """The step of a command, by the table of the programs of the project; None for a
+        command that only waits for requests, such as a test session that stays open."""
+        if any(word in command for word in self.settings["idle_commands"]):
+            return None
+        for step in ("test", "build"):
+            if any(re.search(pattern, command) for pattern in self.settings["programs"][step]):
+                return step
+        return "command"
+
+
+def load_project():
+    here = Path(__file__).resolve().parent.parent
+    common = git_text(here, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not common:
+        fail(f"{here} is in no git checkout")
+    with open(here / SETTINGS, "rb") as handle:
+        return Project(Path(common).parent, tomllib.load(handle))
+
+
+# ── The readers ───────────────────────────────────────────────────────────────
+
+def get_program(command):
+    """The name of the first program of a shell command, with no argument."""
+    for part in re.split(r"[;&|\n]+", command):
+        words = [word for word in part.split() if not re.match(r"\w+=", word)]
+        if words and words[0] not in PASSED_WORDS:
+            return words[0].strip("\"'()").rsplit("/", 1)[-1][:40]
+    return ""
+
+
+def get_limit(words):
+    """The seconds at which a command of the foreground ends, from the input of its call."""
+    try:
+        return min(float(words.get("timeout") or 1000 * COMMAND_SECONDS) / 1000, LONGEST_COMMAND_SECONDS)
+    except (TypeError, ValueError):
+        return COMMAND_SECONDS
+
+
+def get_text(content):
+    if isinstance(content, str):
+        return content
+    return " ".join(block.get("text", "") for block in content or [] if isinstance(block, dict))
+
+
+def get_sender(event, text, is_editor):
+    """Who sent a message that is no result of a tool: `person`, `system` for a message that
+    wakes the agent, or None for a note that starts no work, such as the summary of a
+    session. A message that the person writes in an editor (`is_editor`) has no origin."""
+    origin = event.get("origin")
+    kind = origin.get("kind") if isinstance(origin, dict) else None
+    if kind:
+        return "person" if kind == "human" else "system"
+    if text.startswith("[Request interrupted") or "<command-name>" in text:
+        return "person"
+    is_note = event.get("isMeta") or event.get("isCompactSummary") or text.lstrip().startswith("<")
+    return "person" if is_editor and not is_note else None
+
+
+def read_events(path):
+    """The messages of a transcript, in the order of their times."""
+    events = []
+    with open(path, errors="replace") as handle:
+        for line in handle:
+            if '"user"' not in line and '"assistant"' not in line:
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue                        # the last line of a session that still writes
+            if event.get("type") in ("user", "assistant") and "timestamp" in event:
+                events.append((parse_time(event["timestamp"]), event))
+    return sorted(events, key=lambda pair: pair[0])
+
+
+def read_transcript(project, path):
+    """The records of one transcript: the steps of each change that it names, and the
+    moments of the messages of a person, with no text."""
+    records, calls, job_steps = [], {}, {}
+    # `last` is the time of the last event of a turn; `ended` the end of the turn, when the
+    # agent works no more.
+    change, last, ended = None, None, None
+    is_agent = path.parent.name == "subagents"
+
+    def add(step, start, end, of, result="", name=""):
+        if of and step and end >= start:
+            records.append(project.make_record(of, step, start, end, "transcript", result, name))
+
+    def add_call(call, now, result, is_foreground):
+        start, step, of, name, limit = call
+        if is_foreground and limit and now - start > limit:
+            add("approval", start, now - limit, of)
+            start = now - limit
+        add(step, start, now, of, result, name)
+
+    for now, event in read_events(path):
+        message = event.get("message") or {}
+        content = message.get("content")
+        blocks = [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
+        if event["type"] == "assistant":
+            for block in blocks:
+                if block.get("type") != "tool_use":
+                    continue
+                words = block.get("input") or {}
+                file, command = str(words.get("file_path") or ""), str(words.get("command") or "")
+                change = project.find_change(file, command, event.get("cwd")) or change
+                tool, limit = block["name"], None
+                step, name = "command", tool
+                if tool in EDIT_TOOLS:
+                    inside = file.split(f"{project.name}-{change}/", 1)
+                    if len(inside) == 2 and not project.is_ignored_path(inside[1]):
+                        add("edit", now, now, change)
+                elif tool in QUESTION_TOOLS:
+                    step = "approval"
+                elif tool in ("Agent", "Task"):
+                    step = "agent"
+                elif tool in COMMAND_TOOLS:
+                    step, name, limit = project.get_step(command), get_program(command), get_limit(words)
+                    job = re.search(r"bounded-run\s+(start|watch)\s+([a-z0-9][a-z0-9-]*)", command)
+                    if job and job[1] == "start":
+                        job_steps[job[2]] = step
+                    elif job:
+                        step = job_steps.get(job[2], step)
+                calls[block["id"]] = (now, step, change, name, limit)
+            if last is not None and ended is None:
+                add("agent", last, now, change)
+            last = now
+            ended = now if message.get("stop_reason") in ("end_turn", "stop_sequence") else None
+            continue
+        results = [block for block in blocks if block.get("type") == "tool_result"]
+        for block in results:
+            call = calls.get(block.get("tool_use_id"))
+            if call and "background" not in get_text(block.get("content"))[:200]:
+                del calls[block["tool_use_id"]]
+                add_call(call, now, "error" if block.get("is_error") else "ok", is_foreground=True)
+        if results:
+            last, ended = now, None
+            continue
+        text = get_text(content)
+        sender = None if is_agent else get_sender(event, text, event.get("entrypoint") == "sdk-cli")
+        if sender == "system":
+            finished = re.search(r"<tool-use-id>(.*?)</tool-use-id>", text)
+            call = calls.pop(finished[1], None) if finished else None
+            if call:
+                status = re.search(r"<status>(.*?)</status>", text)
+                add_call(call, now, status[1] if status else "", is_foreground=False)
+        if sender == "person":
+            records.append(project.make_record("", "person", now, now, "transcript"))
+            if ended is not None:
+                add("approval", ended, now, change)
+        if sender or ended is None:
+            last, ended = now, None
+    return records
+
+
+def collect_transcripts(project, again=False):
+    """One file of the store for each transcript, so that the records stay when the
+    transcript goes. A transcript with no change since its file was written is not read."""
+    count = 0
+    for path in project.transcripts.rglob("*.jsonl"):
+        stem = f"{path.parent.parent.name}.{path.stem}" if path.parent.name == "subagents" else path.stem
+        target = project.store / "session" / f"{stem}.jsonl"
+        changed = path.stat().st_mtime
+        if not again and target.exists() and target.stat().st_mtime >= changed:
+            continue
+        write_lines(target, read_transcript(project, path))
+        os.utime(target, (changed, changed))
+        count += 1
+    return count
+
+
+def collect_jobs(project):
+    """The jobs of bounded-run that ended, beside the jobs that the store holds."""
+    path = project.store / "job.jsonl"
+    old = read_lines(path)
+    records = {(record["name"], record["start"]): record for record in old}
+    for folder in project.jobs.glob("*/"):
+        try:
+            meta = json.loads((folder / "meta.json").read_text())
+            result = json.loads((folder / "result.json").read_text())
+        except (OSError, ValueError):
+            continue                                                # a job that runs
+        command = " ".join(meta["command"]) if isinstance(meta["command"], list) else meta["command"]
+        step, change = project.get_step(command), project.find_change(command, meta.get("cwd"))
+        if step and change:
+            record = project.make_record(change, step, meta["created"], result["ended"], "bounded-run",
+                                         f"{result['reason']} {result['exit_code']}", meta["name"])
+            records[(record["name"], record["start"])] = record
+    write_lines(path, sorted(records.values(), key=lambda record: record["start"]))
+    return len(records) - len(old)
+
+
+def collect_lands(project):
+    """Each move of main by a merge or by a commit, beside the moves that the store holds.
+    The start is the time of its first commit; the name is the commit of main after it."""
+    path = project.store / "land.jsonl"
+    old = read_lines(path)
+    records = {record["name"]: record for record in old}
+    moves = git_text(project.checkout, "reflog", "show", "main", "--date=unix",
+                     "--format=%H%x09%gd%x09%gs").splitlines()[::-1]
+    for before, move in zip(moves, moves[1:]):
+        commit, at, subject = move.split("\t", 2)
+        base = before.split("\t", 1)[0]
+        merge = re.match(r"merge (?!origin/)([^:]+):", subject)
+        if commit in records or not (merge or subject.startswith("commit")):
+            continue
+        files = git_text(project.checkout, "diff", "--name-only", base, commit).splitlines()
+        first = git_text(project.checkout, "log", "--reverse", "--format=%at", f"{base}..{commit}").split()
+        now = float(re.search(r"\{(\d+)", at)[1])
+        kind = "code" if any(not project.is_ignored_path(file) for file in files) else "ignored"
+        records[commit] = project.make_record(merge[1] if merge else "", "land",
+                                              float(first[0]) if first else now, now, "git", kind, commit)
+    write_lines(path, sorted(records.values(), key=lambda record: record["end"]))
+    return len(records) - len(old)
+
+
+def request_github(path):
+    """The answer of the API of GitHub. It fails at times with no data, so there are three tries."""
+    error = ""
+    for wait in (0, 3, 10):
+        time.sleep(wait)
+        try:
+            answer = subprocess.run(["gh", "api", path], capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as problem:
+            error = str(problem)
+            continue
+        if answer.returncode == 0:
+            return json.loads(answer.stdout)
+        error = answer.stderr.strip()
+    raise ConnectionError(error.splitlines()[0] if error else "no answer")
+
+
+def collect_github(project, request=request_github):
+    """The CI runs, the jobs of the last runs that passed, and the pull requests that were
+    merged, beside those that the store holds. What GitHub does not answer stays as it is,
+    and the store records the fault."""
+    path = project.store / "github.json"
+    state = json.loads(path.read_text()) if path.exists() else {"runs": {}, "jobs": {}, "pulls": {}}
+    state["faults"] = {}
+    origin = git_text(project.checkout, "config", "--get", "remote.origin.url")
+    found = re.search(r"github\.com[:/](.+?)(?:\.git)?/?$", origin)
+    repository = f"repos/{found[1]}" if found else ""
+
+    def read(name, action):
+        try:
+            if not repository:
+                raise ConnectionError("the origin is not on GitHub")
+            action()
+            state.setdefault("read", {})[name] = time.time()
+        except (ConnectionError, KeyError, ValueError) as error:
+            state["faults"][name] = str(error) or type(error).__name__
+
+    def read_runs():
+        workflow = project.settings["github"]["workflow"]
+        for page in (1, 2):
+            answer = request(f"{repository}/actions/workflows/{workflow}/runs?per_page=100&page={page}")
+            for run in answer["workflow_runs"]:
+                state["runs"][str(run["id"])] = {
+                    "commit": run["head_sha"], "branch": run["head_branch"], "event": run["event"],
+                    "result": run["conclusion"] or run["status"], "start": parse_time(run["created_at"]),
+                    "end": parse_time(run["updated_at"])}
+
+    def read_jobs():
+        passed = sorted(((run["start"], key) for key, run in state["runs"].items()
+                         if run["result"] == "success"), reverse=True)
+        for _start, key in passed[:5]:
+            if key not in state["jobs"]:
+                answer = request(f"{repository}/actions/runs/{key}/jobs?per_page=100")
+                state["jobs"][key] = [{"name": job["name"], "created": parse_time(job["created_at"]),
+                                       "start": parse_time(job["started_at"]),
+                                       "end": parse_time(job["completed_at"])} for job in answer["jobs"]]
+
+    def read_pulls():
+        for pull in request(f"{repository}/pulls?state=closed&per_page=100"):
+            if pull["merged_at"]:
+                state["pulls"][str(pull["number"])] = {"start": parse_time(pull["created_at"]),
+                                                       "end": parse_time(pull["merged_at"])}
+
+    for name, action in (("runs", read_runs), ("jobs", read_jobs), ("pulls", read_pulls)):
+        read(name, action)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state))
+    return state["faults"]
+
+
+# ── The times ─────────────────────────────────────────────────────────────────
+
+def merge_intervals(intervals):
+    merged = []
+    for start, end in sorted(intervals):
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        elif end > start:
+            merged.append([start, end])
+    return merged
+
+
+def cut_intervals(intervals, others):
+    """(the parts of `intervals` inside `others`, the parts outside); both are merged."""
+    inside, outside = [], []
+    others = merge_intervals(others)
+    for start, end in merge_intervals(intervals):
+        at = start
+        for first, last in others:
+            first, last = max(first, at), min(last, end)
+            if last > first:
+                if first > at:
+                    outside.append([at, first])
+                inside.append([first, last])
+                at = last
+        if end > at:
+            outside.append([at, end])
+    return inside, outside
+
+
+def sum_intervals(intervals):
+    return sum(end - start for start, end in intervals)
+
+
+def split_change(start, end, records, active):
+    """The seconds of each label between `start` and `end`. `active` are the times at which
+    the person is active."""
+    by_step = {}
+    for record in records:
+        by_step.setdefault(record["step"], []).append([record["start"], record["end"]])
+    seconds, rest = {}, [[start, end]]
+    for label in ("test", "build", "command", "agent"):
+        inside, rest = cut_intervals(rest, by_step.get(label, []))
+        seconds[label] = sum_intervals(inside)
+    waits, rest = cut_intervals(rest, by_step.get("approval", []))
+    near, away = cut_intervals(waits, active)
+    seconds["approval, person active"], seconds["approval, person away"] = sum_intervals(near), sum_intervals(away)
+    seconds["no record"] = sum_intervals(rest)
+    return seconds
+
+
+def find_start(land, records, before):
+    """(the start of the change, what shows it): the first edit, else the first command, else
+    the first commit, after the land `before` of the same branch."""
+    for step, shown in (("edit", "edit"), (None, "command")):
+        times = [record["start"] for record in records
+                 if before < record["start"] < land["end"] and (step is None or record["step"] == step)]
+        if times:
+            return min(times), shown
+    return min(max(land["start"], before), land["end"]), "commit"
+
+
+def list_changes(project, since):
+    """Each land with code of a branch after `since`, with its start and the split of its time."""
+    lands = read_lines(project.store / "land.jsonl")
+    by_change, moments = {}, []
+    files = [*sorted((project.store / "session").glob("*.jsonl")), project.store / "job.jsonl"]
+    for record in (record for file in files for record in read_lines(file)):
+        if record["step"] == "person":
+            moments.append(record["start"])
+        else:
+            by_change.setdefault(record["change"], []).append(record)
+    moments.sort()
+    limit = project.settings["away_after_minutes"] * 60
+    active = merge_intervals([[a, b] for a, b in zip(moments, moments[1:]) if b - a <= limit])
+    changes, before = [], {}
+    for land in lands:
+        branch = land["change"]
+        if not branch or land["result"] != "code":
+            continue
+        if land["end"] >= since:
+            records = by_change.get(branch, [])
+            start, shown = find_start(land, records, before.get(branch, 0.0))
+            inside = [record for record in records if record["end"] > start and record["start"] < land["end"]]
+            changes.append({"branch": branch, "commit": land["name"], "start": start, "end": land["end"],
+                            "shown": shown, "records": inside,
+                            "seconds": split_change(start, land["end"], inside, active)})
+        before[branch] = land["end"]
+    return changes, [land for land in lands if land["end"] >= since]
+
+
+def read_pushes(project, runs):
+    """Each run of a push to main, oldest first, with the time at which a run that passed
+    and holds its commit ended (None when there is none)."""
+    pushes = sorted((run for run in runs.values() if run["event"] == "push" and run["branch"] == "main"),
+                    key=lambda run: run["start"])
+    for index, push in enumerate(pushes):
+        ends = [run["end"] for run in pushes[index:]
+                if run["result"] == "success" and holds_commit(project, run["commit"], push["commit"])]
+        push["confirmed"] = min(ends, default=None)
+    return pushes
+
+
+def holds_commit(project, commit, other):
+    """Whether the history of `commit` holds `other`."""
+    return commit == other or subprocess.run(
+        ["git", "-C", str(project.checkout), "merge-base", "--is-ancestor", other, commit],
+        capture_output=True).returncode == 0
+
+
+# ── The report ────────────────────────────────────────────────────────────────
+
+def format_duration(seconds):
+    if seconds is None:
+        return "-"
+    minutes = round(seconds / 60)
+    return f"{minutes // 60} h {minutes % 60:02d}" if minutes >= 60 else f"{minutes} min"
+
+
+def format_quartiles(values):
+    if not values:
+        return "none"
+    if len(values) < 4:
+        return f"median {format_duration(statistics.median(values))} of {len(values)}"
+    low, middle, high = statistics.quantiles(values, n=4)
+    return (f"median {format_duration(middle)}, a quarter under {format_duration(low)}, "
+            f"a quarter over {format_duration(high)}, longest {format_duration(max(values))}")
+
+
+def make_table(header, rows):
+    lines = ["| " + " | ".join(row) + " |" for row in [header, ["---"] * len(header), *rows]]
+    return "\n".join(lines)
+
+
+def read_github(project):
+    path = project.store / "github.json"
+    if not path.exists():
+        return {"runs": {}, "jobs": {}, "pulls": {}, "faults": {"all": "not collected"}, "read": {}}
+    return json.loads(path.read_text())
+
+
+def report_github(project, since, days):
+    state = read_github(project)
+    lines = [f"## GitHub, {days} days", ""]
+    for name, fault in state["faults"].items():
+        read = state.get("read", {}).get(name)
+        age = f"the numbers are of {time.strftime('%Y-%m-%d %H:%M', time.localtime(read))}" if read else "no numbers"
+        lines.append(f"- **not read: {name}** ({fault}); {age}")
+    runs = {key: run for key, run in state["runs"].items() if run["start"] >= since}
+    if "runs" in state.get("read", {}):
+        pushes = [push for push in read_pushes(project, state["runs"]) if push["start"] >= since]
+        results = {}
+        for push in pushes:
+            results[push["result"]] = results.get(push["result"], 0) + 1
+        text = ", ".join(f"{count} {result}" for result, count in sorted(results.items(), key=lambda pair: -pair[1]))
+        confirmed = [push["confirmed"] - push["start"] for push in pushes if push["confirmed"]]
+        lines += [f"- CI runs of a push to main: {len(pushes)} ({text})",
+                  f"- from a push to the first run that passed and holds it: {format_quartiles(confirmed)}",
+                  f"- pushes that no run confirmed yet: {len(pushes) - len(confirmed)}",
+                  "- a run that passed: " + format_quartiles(
+                      [run["end"] - run["start"] for run in runs.values() if run["result"] == "success"])]
+    jobs = {}
+    for key, of_run in state["jobs"].items():
+        if key in runs:
+            for job in of_run:
+                jobs.setdefault(job["name"], []).append((job["end"] - job["start"], job["start"] - job["created"]))
+    if jobs:
+        slowest = sorted(((statistics.median(run for run, _wait in times), name) for name, times in jobs.items()),
+                         reverse=True)[:5]
+        longest = max(wait for times in jobs.values() for _run, wait in times)
+        lines += [f"- the longest wait of a job for a machine: {format_duration(longest)}", "",
+                  make_table(["The longest jobs of the runs that passed", "Median"],
+                             [[name, format_duration(median)] for median, name in slowest])]
+    if "pulls" in state.get("read", {}):
+        pulls = [pull["end"] - pull["start"] for pull in state["pulls"].values() if pull["end"] >= since]
+        lines += ["", f"Pull requests merged: {len(pulls)}. From open to merge: {format_quartiles(pulls)}."]
+    return "\n".join(lines)
+
+
+def count_first_results(project, changes):
+    """The result of the first CI run of main that finished and holds each change."""
+    pushes = [push for push in read_pushes(project, read_github(project)["runs"])
+              if push["result"] in ("success", "failure")]
+    counts = {"success": 0, "failure": 0, "no finished run": 0}
+    for change in changes:
+        results = (push["result"] for push in pushes
+                   if push["end"] >= change["end"] and holds_commit(project, push["commit"], change["commit"]))
+        counts[next(results, "no finished run")] += 1
+    return counts
+
+
+def report_local(project, since, days):
+    changes, lands = list_changes(project, since)
+    ignored = sum(land["result"] != "code" for land in lands)
+    direct = sum(land["result"] == "code" and not land["change"] for land in lands)
+    lines = [f"## This machine, {days} days (private)", "",
+             f"- moves of main: {len(lands)}; {len(changes)} changes, {direct} direct commits with code "
+             f"(not measured), {ignored} with ignored paths only"]
+    if not changes:
+        return "\n".join(lines)
+    total = sum(change["end"] - change["start"] for change in changes)
+    sums = {label: sum(change["seconds"][label] for change in changes) for label in LABELS}
+    shown = {kind: sum(change["shown"] == kind for change in changes) for kind in ("edit", "command", "commit")}
+    waits = [change["seconds"][LABELS[4]] + change["seconds"][LABELS[5]] for change in changes]
+    results = count_first_results(project, changes)
+    lines += [f"- the start is shown by: " + ", ".join(f"{kind} {count}" for kind, count in shown.items()),
+              "- **from the first edit to main:** " + format_quartiles([c["end"] - c["start"] for c in changes]),
+              "- the same without the wait for approval: " + format_quartiles(
+                  [c["end"] - c["start"] - wait for c, wait in zip(changes, waits)]),
+              "- **the wait for approval:** " + format_quartiles(waits),
+              f"- the first CI run that finished and holds the change: passed {results['success']}, "
+              f"failed {results['failure']}, none finished {results['no finished run']}", "",
+              "The time of all changes together. Changes that run at the same time count each. A change has",
+              "no record while its session works on another change, and while a session works that never",
+              "names its worktree.", "",
+              make_table(["Label", "Time", "Share"],
+                         [[label, format_duration(sums[label]), f"{100 * sums[label] / total:.0f} %"]
+                          for label in LABELS]), "",
+              "The slowest changes:", "",
+              make_table(["Land", "Branch", "Time", *LABELS],
+                         [[time.strftime("%m-%d %H:%M", time.localtime(change["end"])), change["branch"],
+                           format_duration(change["end"] - change["start"]),
+                           *(format_duration(change["seconds"][label]) for label in LABELS)]
+                          for change in sorted(changes, key=lambda c: c["start"] - c["end"])[:10]])]
+    names = {}
+    for change in changes:
+        for record in change["records"]:
+            if record["step"] == "command":
+                span = min(record["end"], change["end"]) - max(record["start"], change["start"])
+                names[record["name"]] = names.get(record["name"], 0) + span
+    longest = sorted(names.items(), key=lambda pair: -pair[1])[:8]
+    lines += ["", "The other commands and jobs, by the first program. Commands at the same time count each.", "",
+              make_table(["Name", "Time"], [[name or "-", format_duration(span)] for name, span in longest])]
+    return "\n".join(lines)
+
+
+# ── The commands ──────────────────────────────────────────────────────────────
+
+def command_collect(arguments):
+    project = load_project()
+    lands, jobs = collect_lands(project), collect_jobs(project)
+    sessions = collect_transcripts(project, arguments.again)
+    print(f"{project.store}: {lands} new moves of main, {jobs} new jobs, {sessions} sessions read", flush=True)
+    for name, fault in collect_github(project).items():
+        print(f"GitHub, {name}: not read ({fault})", flush=True)
+    return 0
+
+
+def command_report(arguments):
+    project = load_project()
+    since = time.time() - arguments.days * 86400
+    print(f"# The development cycle of {project.name}, {time.strftime('%Y-%m-%d %H:%M')}")
+    for part, report in (("github", report_github), ("local", report_local)):
+        if arguments.part in (None, part):
+            print("\n" + report(project, since, arguments.days), flush=True)
+    return 0
+
+
+def make_example(root):
+    """A small project with two lands whose times are known, in minutes after `base`."""
+    base = 1_700_000_000.0
+    checkout, transcripts, jobs = root / "example", root / "transcripts", root / "jobs"
+    checkout.mkdir()
+    settings = {"ignored_paths": ["plan/"], "away_after_minutes": 30, "idle_commands": ["--stay"],
+                "programs": {"test": ["run-tests"], "build": ["build-it"]}, "github": {"workflow": "CI.yml"}}
+
+    def git(minute, *words):
+        date = f"{int(base + 60 * minute)} +0000"
+        environment = dict(os.environ, GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date, GIT_AUTHOR_NAME="example",
+                           GIT_AUTHOR_EMAIL="example@example.invalid", GIT_COMMITTER_NAME="example",
+                           GIT_COMMITTER_EMAIL="example@example.invalid")
+        subprocess.run(["git", "-C", str(checkout), *words], env=environment, check=True, capture_output=True)
+
+    def commit(minute, path):
+        (checkout / path).parent.mkdir(exist_ok=True)
+        (checkout / path).write_text(str(minute))
+        git(minute, "add", ".")
+        git(minute, "commit", "-m", f"change {path}")
+
+    git(-10, "init", "-b", "main")
+    commit(-10, "source/first")
+    for minute, path, branch in ((84, "source/a", "fast"), (100, "source/b", "fast"), (110, "plan/c", "words"),
+                                 (224, "source/d", "asked")):
+        git(minute, "checkout", "-B", branch)
+        commit(minute - 0.5, path)
+        git(minute, "checkout", "main")
+        git(minute, "merge", "--ff-only", branch)
+
+    def write(name, events, entrypoint="cli"):
+        path = transcripts / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lines = []
+        for minute, kind, value in events:
+            event = {"type": "assistant" if kind in ("call", "end") else "user", "entrypoint": entrypoint,
+                     "timestamp": datetime.fromtimestamp(base + 60 * minute).astimezone().isoformat()}
+            if kind == "call":
+                key, tool, words = value
+                event["message"] = {"stop_reason": "tool_use", "content": [
+                    {"type": "tool_use", "id": key, "name": tool, "input": words}]}
+            elif kind == "end":
+                event["message"] = {"stop_reason": "end_turn", "content": [{"type": "text", "text": value}]}
+            elif kind == "result":
+                event["message"] = {"content": [{"type": "tool_result", "tool_use_id": value[0], "content": value[1]}]}
+            else:
+                event["message"] = {"content": value}
+                if kind:
+                    event["origin"] = {"kind": kind}
+            lines.append(json.dumps(event))
+        path.write_text("\n".join(lines) + "\n{\"type\":\"assistant\", cut")
+
+    tree = "/work/example-fast"
+    write("example/one.jsonl", [
+        (0, "human", "SECRET request"),
+        (1, "call", ("t1", "Edit", {"file_path": f"{tree}/source/a"})), (2, "result", ("t1", "done")),
+        (5, "call", ("t2", "Bash", {"command": f"cd {tree} && julia run-tests SECRET", "timeout": 600000})), (15, "result", ("t2", "SECRET")),
+        (16, "call", ("t3", "Bash", {"command": f"cd {tree}; grep SECRET", "timeout": 300000})), (20, "result", ("t3", "")),
+        (21, "end", "May I land it?"), (60, None, "<summary> of the session"), (81, "human", "yes"),
+        (82, "call", ("t4", "Bash", {"command": f"git -C {tree} merge"})), (84, "result", ("t4", "")),
+        (90, "call", ("t5", "Write", {"file_path": f"{tree}/source/b"})), (91, "result", ("t5", "done")),
+        (92, "call", ("t6", "Bash", {"command": f"cd {tree} && run-tests", "run_in_background": True})),
+        (92, "result", ("t6", "Command running in background with ID: b1.")), (93, "end", "I wait."),
+        (97, "task-notification", "<tool-use-id>t6</tool-use-id><status>completed</status>")])
+    write("other/two.jsonl", [(25, "human", "another session"), (40, "human", "and again")])
+    write("editor/three.jsonl", [
+        (200, None, "a request in the editor"),
+        (201, "call", ("e1", "Edit", {"file_path": "/work/example-asked/source/d"})), (201, "result", ("e1", "done")),
+        (202, "call", ("e2", "mcp__claude_code_acp__Bash", {"command": "grep x", "timeout": 60000})),
+        (212, "result", ("e2", "found")), (213, "end", "Done."), (223, None, "land it")], entrypoint="sdk-cli")
+    for name, command, start, end in (("build", "build-it", 22, 30), ("session", "run-tests --stay", 0, 200)):
+        (jobs / name).mkdir(parents=True)
+        (jobs / name / "meta.json").write_text(json.dumps(
+            {"name": name, "command": [command], "cwd": tree, "created": base + 60 * start}))
+        (jobs / name / "result.json").write_text(json.dumps(
+            {"ended": base + 60 * end, "reason": "exit", "exit_code": 0}))
+    return Project(checkout, settings, root / "store", transcripts, jobs), base
+
+
+def command_selftest(_arguments):
+    failures = []
+
+    def expect(condition, text):
+        print(("ok    " if condition else "FAIL  ") + text, flush=True)
+        if not condition:
+            failures.append(text)
+
+    def minutes(change):
+        return {label: round(seconds / 60, 1) for label, seconds in change["seconds"].items() if seconds}
+
+    with tempfile.TemporaryDirectory(prefix="development-cycle-selftest-") as folder:
+        project, base = make_example(Path(folder).resolve())
+        collect_lands(project), collect_jobs(project)
+        expect(collect_transcripts(project) == 3, "each transcript is read")
+        expect(collect_transcripts(project) == 0, "a transcript with no change is not read again")
+        expect(collect_lands(project) == 0 and collect_jobs(project) == 0, "a second collect adds no record twice")
+        changes, lands = list_changes(project, base)
+        expect(len(changes) == 3 and len(lands) == 4, "a land of ignored paths is no change, and each land is one")
+        first, second, third = changes
+        expect((first["start"] - base) / 60 == 1 and first["shown"] == "edit", "a change starts at its first edit")
+        expect((second["start"] - base) / 60 == 90, "the next change of a branch starts after the land before it")
+        expect(minutes(first) == {"test": 10, "build": 8, "command": 7, "agent": 6, "approval, person active": 11,
+                                  "approval, person away": 41}, f"the labels of the first change: {minutes(first)}")
+        expect(minutes(second) == {"test": 5, "command": 1, "agent": 1, "no record": 3},
+               f"the labels of the second change, with a background test: {minutes(second)}")
+        expect(minutes(third) == {"command": 1, "agent": 2, "approval, person active": 19, "no record": 1},
+               f"a wait for a permission and for a message in an editor are waits for approval: {minutes(third)}")
+        stored = "".join(path.read_text() for path in project.store.rglob("*.jsonl"))
+        expect("SECRET" not in stored, "the store holds no text of a session")
+        for path in project.transcripts.rglob("*.jsonl"):
+            path.unlink()
+        collect_transcripts(project)
+        expect(minutes(list_changes(project, base)[0][0]) == minutes(first), "the records stay when a transcript goes")
+
+        git_text(project.checkout, "remote", "add", "origin", "https://github.com/example/example.git")
+        commits = [land["name"] for land in lands]
+
+        def date(minute):
+            return datetime.fromtimestamp(base + 60 * minute).astimezone().isoformat()
+
+        def answer(path):
+            if "/jobs" in path:
+                raise ConnectionError("HTTP 502")
+            if "/pulls" in path:
+                return [{"number": 1, "created_at": date(0), "merged_at": date(60)},
+                        {"number": 2, "created_at": date(0), "merged_at": None}]
+            runs = [(1, commits[0], "cancelled", 85, 101), (2, commits[1], "success", 101, 220)]
+            return {"workflow_runs": [
+                {"id": key, "head_sha": commit, "head_branch": "main", "event": "push", "conclusion": result,
+                 "status": "completed", "created_at": date(start), "updated_at": date(end)}
+                for key, commit, result, start, end in runs] if path.endswith("page=1") else []}
+
+        faults = collect_github(project, answer)
+        expect(faults == {"jobs": "HTTP 502"}, "a source that does not answer is a fault, and the others are read")
+        pushes = read_pushes(project, read_github(project)["runs"])
+        expect([(push["confirmed"] - push["start"]) / 60 for push in pushes] == [135, 119],
+               "the next run that passes confirms a push whose run was cancelled")
+        expect(count_first_results(project, changes) == {"success": 2, "failure": 0, "no finished run": 1},
+               "a change has the result of the first run that finished and holds it")
+        text = report_github(project, base, 14)
+        expect("not read: jobs" in text and "longest jobs" not in text, "the report says what was not read")
+        expect("fast" not in text and "agent" not in text, "the part of GitHub holds nothing of this machine")
+        expect("| fast | 1 h 23 |" in report_local(project, base, 14), "the part of this machine names the change")
+    print(f"selftest: {'all pass' if not failures else f'{len(failures)} failures'}", flush=True)
+    return 1 if failures else 0
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="development-cycle", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="name", required=True)
+    collect = commands.add_parser("collect", help="copy the new records into the store")
+    collect.add_argument("--again", action="store_true",
+                         help="read each transcript again, such as after a change of the settings")
+    report = commands.add_parser("report", help="where the time of the changes went")
+    report.add_argument("--days", type=int, default=14, help="the days before now (default 14)")
+    report.add_argument("--part", choices=("github", "local"), help="one part only (default: both)")
+    commands.add_parser("selftest", help="a small example with known times; it needs no network")
+    arguments = parser.parse_args()
+    return {"collect": command_collect, "report": command_report,
+            "selftest": command_selftest}[arguments.name](arguments)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

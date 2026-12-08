@@ -1,0 +1,19 @@
+# The settings of this project for tool/development-cycle.
+
+# A land that changes only files under these folders is no change.
+ignored_paths = ["plan/"]
+
+# The person is away between two messages, in any session, that are more than these minutes apart.
+away_after_minutes = 30
+
+# A command that holds one of these words only waits for requests. Its time is not counted.
+idle_commands = ["--stay"]
+
+# The regular expressions that name the step of a command. A command that none of them
+# matches is another command.
+[programs]
+test = ['run-tests\.jl', 'record-test-calls\.jl', 'test/suite/', '\btest_\w+\(']
+build = ['build-binary\.jl', 'build_projectured', 'Pkg\.precompile', 'Pkg\.instantiate', 'julia-worktree seed']
+
+[github]
+workflow = "CI.yml"

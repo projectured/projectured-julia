@@ -42,6 +42,8 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: Run the self test of the report on the development cycle
+        run: python3 tool/development-cycle selftest
 
   test:
     name: ${{ matrix.name || matrix.package }}

@@ -1,9 +1,10 @@
 # A guard finds what slows the development cycle
 
-> **Status (2026-12-08): approved, step 1 done.** The owner asked for this plan on
-> 2026-12-08 ("yes, I agree, write the plan") and approved it the same day ("yes, I approve,
-> include julia-rename.jl and start with step 1"). The answers of the owner are in section 8. The
-> decisions of section 4 are proposals of the assistant, approved with the plan.
+> **Status (2026-12-08): approved, steps 1 and 2 done. Step 3 waits for the owner.** The owner
+> asked for this plan on 2026-12-08 ("yes, I agree, write the plan") and approved it the same day
+> ("yes, I approve, include julia-rename.jl and start with step 1"). The answers of the owner are
+> in section 8. The decisions of section 4 are proposals of the assistant, approved with the
+> plan.
 
 ## 1. The problem
 
@@ -96,8 +97,9 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
 - **P4. One program, `tool/development-cycle`, in Python with no package.** In the discussion I
   named two programs, one in Julia and one in Python. One is better: the two tools that write
   records are Python, the program loads no Julia package, and the other two projects can use it.
-- **P5. One record is one line of JSON:** project, change, step, start, end, result, and source.
-  It holds times, names and results. It holds no text of a session and no output of a command.
+- **P5. One record is one line of JSON:** project, change, step, start, end, result, source and a
+  name, such as the name of a job or of a program. It holds times, names and results. It holds no
+  text of a session and no output of a command.
 - **P6. The records are in `~/.local/state/development-cycle/<repository>/`,** outside git, on
   the machine of the developer. The program copies what the report needs before it goes (fact 4).
 - **P7. The clock of one change.** It starts at the first edit outside `plan/` after the land
@@ -109,7 +111,8 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
   2. a build job runs;
   3. another job or a command of the agent runs;
   4. the agent works;
-  5. the change waits for approval, and the approver works in another session;
+  5. the change waits for approval, and the approver is active: between two messages, in any
+     session, that are at most 30 minutes apart;
   6. the change waits for approval, and the approver is away;
   7. no record explains the time.
 
@@ -127,7 +130,7 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
 ### The guard
 
 - **P13. A script decides if the agent starts.** Once a day, the program makes the report and
-  compares it with the limits in `tool/cycle-guard/limits.toml`. If no number passed its limit, or
+  compares it with the limits in `tool/cycle-guard/project.toml`. If no number passed its limit, or
   if a finding is open, no agent starts and nothing is written.
 - **P14. The guard has no tool that writes.** It can read files, `git` history and CI output. The
   program takes the answer of the agent and writes the finding beside the records. The
@@ -163,13 +166,50 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
     ran with 2 cores and one worker, because other sessions held the rest of the budget.
   - The machine itself changes at the land, not in the repository: the three links of P3 in
     `workspace/bin`, and the two variables in the `env` of `~/.claude/settings.json`.
-- [ ] **2. The report from the logs that exist** (P4 to P12). The program gets the commands
+- [x] **2. The report from the logs that exist** (P4 to P12). The program gets the commands
   `collect`, `report` and `selftest`. The self test makes its own small logs, with a known answer
   for each label. It needs no network, and the job `guards` of CI runs it. **Done when** the self
   test passes, the report covers the lands of the last 14 days, and I checked three of its lands
-  by hand against the transcripts and git.
+  by hand against the transcripts and git. **Done (2026-12-08).** The program is
+  `tool/development-cycle`, and its settings are `tool/cycle-guard/project.toml`. The first
+  `collect` read 571 transcripts in 1 min 7 s, and the store has 48 MB. What the work found:
+  - Sessions remove their job records with `bounded-run clean` long before 7 days. The store got 27
+    jobs, so the times of commands come from the transcripts first.
+  - A test session that stays open (`--stay`) runs for hours and tests only on a request. Its
+    job does not count. The setting `idle_commands` names such commands.
+  - **The hand check found two faults of the first version.** A wait for approval was lost when the
+    summary of a session came between the question and the answer. And a command that waited for
+    a permission in the editor counted as a command that ran, up to 12.7 h for one `grep`.
+  - Both tools that run a command stop it at its limit, 10 minutes at most. Of 49,139 calls of
+    `Bash` in 20 days, none took longer. So the part of a call past its limit is a wait for a
+    permission.
+  - A message that a person writes in the editor has no mark of its sender. The program takes a
+    plain message of an editor session as one of a person. A program that drives such a session
+    counts as a person too.
+  - The lands that I checked: `innermost-click` and `an-agent-event-wakes-the-window` (the waits
+    agree with the raw events), and `worktree-compiles-none` (tests ran during the waits that the
+    report does not show).
+  - "No record" has two known causes: the session of the change works on another change, and a
+    parent session never names the worktree in which its subagent works. Step 4 closes the second.
+
+  The numbers of the first report:
+
+  | | 14 days | 7 days |
+  | --- | --- | --- |
+  | changes | 66 | 31 |
+  | from the first edit to `main`, median | 3 h 22 | 2 h 23 |
+  | the wait for approval, median | 16 min | 21 min |
+  | share of the time: wait for approval, approver away | 48 % | 43 % |
+  | share: wait for approval, approver active | 9 % | 3 % |
+  | share: tests | 15 % | 15 % |
+  | share: other commands and jobs | 15 % | 20 % |
+  | share: the agent | 2 % | 3 % |
+  | share: no record | 10 % | 15 % |
+  | from a push to the CI run that confirms it, median | 28 h 14 | 3 h 23 |
+  | CI runs of a push: passed, failed, cancelled | 10, 9, 38 | 8, 2, 19 |
+  | changes whose first finished CI run failed | 41 of 64 | 11 of 29 |
 - [ ] **3. The owner reads the first report.** I show the report and the largest losses of time
-  in it. The owner says if it is useful, and sets the limits of `limits.toml` from its numbers.
+  in it. The owner says if it is useful, and sets the limits of `project.toml` from its numbers.
   **Done when** the owner answered. If the answer is "not useful", the plan stops here and moves
   to `plan/done` with the report.
 - [ ] **4. The logs that are missing.** `julia-worktree new` and `run` record the session, the
