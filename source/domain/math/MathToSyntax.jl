@@ -345,25 +345,14 @@ _math_is_sequence(doc) =
     doc isa MathBinaryOperation || doc isa MathAssignment || doc isa MathRow ||
     doc isa MathFraction || doc isa MathUnaryOperation
 
-# Append `marker` to `children`, in parentheses when `wrap` asks for them.
-function _push_operand!(children, wrap::Bool, marker, style)
-    if wrap
-        push!(children, SyntaxLeaf(TextString("(", style)))
-        push!(children, marker)
-        push!(children, SyntaxLeaf(TextString(")", style)))
-    else
-        push!(children, marker)
-    end
-    children
-end
+# `marker` between `open` and `close`, which are the delimiters of a node and not
+# leaves: a caret at the edge of a value and a delimiter is on the value, so a
+# character typed after a name goes into the name.
+_make_delimited(open::AbstractString, marker, close::AbstractString, style) =
+    SyntaxNode(Any[marker]; open=TextString(open, style), close=TextString(close, style))
 
-# `_{…}` / `^{…}` around an optional script, limit or index.
-function _push_braced!(children, prefix::AbstractString, marker, style)
-    push!(children, SyntaxLeaf(TextString(prefix, style)))
-    push!(children, marker)
-    push!(children, SyntaxLeaf(TextString("}", style)))
-    children
-end
+# `marker`, in parentheses when `wrap` asks for them.
+_make_operand(wrap::Bool, marker, style) = wrap ? _make_delimited("(", marker, ")", style) : marker
 
 # ── MathSymbolToSyntaxLeaf ───────────────────────────────────────────────────
 #
@@ -420,12 +409,9 @@ end
 
 @projection_template MathUnaryOperationToSyntaxNode MathUnaryOperation (p, doc) ->
     SyntaxConcatenation(() -> begin
-        children = Any[]
-        text = SyntaxLeaf(TextString(() -> _operator_string(doc.operator), p.op))
-        doc.postfix || push!(children, text)
-        _push_operand!(children, _math_is_sequence(doc.operand), project(:operand), p.chrome)
-        doc.postfix && push!(children, text)
-        children
+        operand = _make_operand(_math_is_sequence(doc.operand), project(:operand), p.chrome)
+        text = TextString(() -> _operator_string(doc.operator), p.op)
+        Any[ doc.postfix ? SyntaxNode(Any[operand]; close=text) : SyntaxNode(Any[operand]; open=text) ]
     end)
 
 # ── MathFractionToSyntaxNode ─────────────────────────────────────────────────
@@ -436,13 +422,10 @@ end
 end
 
 @projection_template MathFractionToSyntaxNode MathFraction (p, doc) ->
-    SyntaxConcatenation(() -> begin
-        children = Any[]
-        _push_operand!(children, _math_is_sequence(doc.numerator), project(:numerator), p.chrome)
-        push!(children, SyntaxLeaf(TextString("/", p.op)))
-        _push_operand!(children, _math_is_sequence(doc.denominator), project(:denominator), p.chrome)
-        children
-    end)
+    SyntaxNode(() -> Any[
+        _make_operand(_math_is_sequence(doc.numerator), project(:numerator), p.chrome),
+        _make_operand(_math_is_sequence(doc.denominator), project(:denominator), p.chrome)];
+        sep=TextString("/", p.op))
 
 # ── MathScriptToSyntaxNode ───────────────────────────────────────────────────
 
@@ -452,12 +435,11 @@ end
 
 @projection_template MathScriptToSyntaxNode MathScript (p, doc) ->
     SyntaxConcatenation(() -> begin
-        children = Any[]
-        _push_operand!(children, _math_is_sequence(doc.base), project(:base), p.chrome)
+        children = Any[ _make_operand(_math_is_sequence(doc.base), project(:base), p.chrome) ]
         doc.subscript === nothing ||
-            _push_braced!(children, "_{", project(:subscript), p.chrome)
+            push!(children, _make_delimited("_{", project(:subscript), "}", p.chrome))
         doc.superscript === nothing ||
-            _push_braced!(children, "^{", project(:superscript), p.chrome)
+            push!(children, _make_delimited("^{", project(:superscript), "}", p.chrome))
         children
     end)
 
@@ -471,15 +453,8 @@ end
 @projection_template MathRadicalToSyntaxNode MathRadical (p, doc) ->
     SyntaxConcatenation(() -> begin
         children = Any[ SyntaxLeaf(TextString("\\sqrt", p.name)) ]
-        if doc.index !== nothing
-            push!(children, SyntaxLeaf(TextString("[", p.chrome)))
-            push!(children, project(:index))
-            push!(children, SyntaxLeaf(TextString("]", p.chrome)))
-        end
-        push!(children, SyntaxLeaf(TextString("{", p.chrome)))
-        push!(children, project(:radicand))
-        push!(children, SyntaxLeaf(TextString("}", p.chrome)))
-        children
+        doc.index === nothing || push!(children, _make_delimited("[", project(:index), "]", p.chrome))
+        push!(children, _make_delimited("{", project(:radicand), "}", p.chrome))
     end)
 
 # ── MathBigOperatorToSyntaxNode ──────────────────────────────────────────────
@@ -492,11 +467,10 @@ end
 @projection_template MathBigOperatorToSyntaxNode MathBigOperator (p, doc) ->
     SyntaxConcatenation(() -> begin
         children = Any[ SyntaxLeaf(TextString(() -> get_math_big_operator_name(doc.operator), p.name)) ]
-        doc.lower === nothing || _push_braced!(children, "_{", project(:lower), p.chrome)
-        doc.upper === nothing || _push_braced!(children, "^{", project(:upper), p.chrome)
+        doc.lower === nothing || push!(children, _make_delimited("_{", project(:lower), "}", p.chrome))
+        doc.upper === nothing || push!(children, _make_delimited("^{", project(:upper), "}", p.chrome))
         push!(children, SyntaxLeaf(TextString(" ", p.chrome)))
-        _push_operand!(children, _math_is_sequence(doc.body), project(:body), p.chrome)
-        children
+        push!(children, _make_operand(_math_is_sequence(doc.body), project(:body), p.chrome))
     end)
 
 # ── MathDifferentialToSyntaxNode ─────────────────────────────────────────────
@@ -523,13 +497,12 @@ end
     SyntaxConcatenation(() -> begin
         sign  = () -> doc.kind === :partial ? "\\partial" : "d"
         order = () -> doc.order == 1 ? "" : "^" * string(doc.order)
-        children = Any[ SyntaxLeaf(TextString(() -> sign() * order(), p.name)) ]
-        _push_operand!(children, true, project(:body), p.chrome)
-        push!(children, SyntaxLeaf(TextString("/", p.op)))
-        push!(children, SyntaxLeaf(TextString(sign, p.name)))
-        _push_operand!(children, true, project(:variable), p.chrome)
-        push!(children, SyntaxLeaf(TextString(order, p.name)))
-        children
+        Any[ SyntaxLeaf(TextString(() -> sign() * order(), p.name)),
+             _make_operand(true, project(:body), p.chrome),
+             SyntaxLeaf(TextString("/", p.op)),
+             SyntaxLeaf(TextString(sign, p.name)),
+             _make_operand(true, project(:variable), p.chrome),
+             SyntaxLeaf(TextString(order, p.name)) ]
     end)
 
 # ── MathFunctionToSyntaxNode ─────────────────────────────────────────────────
@@ -542,14 +515,9 @@ end
 @projection_template MathFunctionToSyntaxNode MathFunction (p, doc) ->
     SyntaxConcatenation(() -> begin
         children = Any[ SyntaxLeaf(bound(:name, String, TextString(() -> doc.name, p.name))) ]
-        doc.base === nothing || _push_braced!(children, "_{", project(:base), p.chrome)
-        if doc.parenthesized
-            _push_operand!(children, true, project(:argument), p.chrome)
-        else
-            push!(children, SyntaxLeaf(TextString(" ", p.chrome)))
-            push!(children, project(:argument))
-        end
-        children
+        doc.base === nothing || push!(children, _make_delimited("_{", project(:base), "}", p.chrome))
+        push!(children, doc.parenthesized ? _make_operand(true, project(:argument), p.chrome) :
+                        SyntaxNode(Any[project(:argument)]; open=TextString(" ", p.chrome)))
     end)
 
 # ── MathAccentToSyntaxNode ───────────────────────────────────────────────────
@@ -560,10 +528,9 @@ end
 end
 
 @projection_template MathAccentToSyntaxNode MathAccent (p, doc) ->
-    SyntaxConcatenation(() -> Any[
-        SyntaxLeaf(TextString(() -> "\\" * String(doc.accent) * "{", p.name)),
-        project(:base),
-        SyntaxLeaf(TextString("}", p.chrome))])
+    SyntaxNode(Any[project(:base)];
+               open=TextString(() -> "\\" * String(doc.accent) * "{", p.name),
+               close=TextString("}", p.chrome))
 
 # ── MathMatrixToSyntaxNode ───────────────────────────────────────────────────
 #
@@ -590,16 +557,10 @@ end
 end
 
 @projection_template MathCaseToSyntaxNode MathCase (p, doc) ->
-    SyntaxConcatenation(() -> begin
-        children = Any[ project(:value) ]
-        if doc.condition === nothing
-            push!(children, SyntaxLeaf(TextString(" otherwise", p.keyword)))
-        else
-            push!(children, SyntaxLeaf(TextString(" if ", p.keyword)))
-            push!(children, project(:condition))
-        end
-        children
-    end)
+    SyntaxConcatenation(() -> Any[
+        doc.condition === nothing ?
+            SyntaxNode(Any[project(:value)]; close=TextString(" otherwise", p.keyword)) :
+            SyntaxNode(Any[project(:value), project(:condition)]; sep=TextString(" if ", p.keyword))])
 
 @projection UntrackedCell struct MathCasesToSyntaxNode
     name::StyleText = get_math_style(nothing, :name_text)

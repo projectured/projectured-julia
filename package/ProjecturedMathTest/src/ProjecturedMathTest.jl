@@ -41,6 +41,7 @@ for _src in _SOURCES
     end
 end
 
+include("../../../test/domain/math/projection/MathToSyntaxTest.jl")
 include("../../../test/domain/math/projection/MathToGraphicsTest.jl")
 include("../../../test/domain/math/projection/MathThemeTest.jl")
 include("../../../test/domain/math/document/MathParserTest.jl")

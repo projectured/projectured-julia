@@ -22,9 +22,10 @@ Run this package's whole suite: the layering guard and every math test.
 """
 const test_math = TestSuite("ProjecturedMath", [
     test_math_layering,
+    test_math_to_syntax,
     test_math_to_graphics,
     test_math_theme,
     test_math_parser,
 ])
 
-export test_math, test_math_layering, test_math_to_graphics, test_math_theme, test_math_parser
+export test_math, test_math_layering, test_math_to_syntax, test_math_to_graphics, test_math_theme, test_math_parser
