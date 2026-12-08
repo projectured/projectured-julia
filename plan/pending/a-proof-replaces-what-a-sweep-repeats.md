@@ -6,8 +6,9 @@ since 2026-12-07. The owner approved on 2026-12-08: step 1, the drop of step 3, 
 approved, drop step 3 and start step 2"), and the fix of fault 1 of §4.1 ("yes, fix fault 1 on this
 branch"). Steps 1 and 2 are done, and fault 1 is fixed; they are on `main` since 2026-12-08. The owner
 then approved the first part of step 6: "yes, write the check and report the list". It is done (§4.5).
-The other proposed decisions, the other steps of §8 and the fix of each fault of §4.5 wait for the
-owner.
+The owner then approved the fix of cause A of §4.5 in its nine projections. It is done on the branch
+`round-trip-check`. The other proposed decisions, the other steps of §8 and the fix of each other cause
+of §4.5 wait for the owner.
 
 ## 1. The purpose
 
@@ -340,7 +341,7 @@ of each kind. The form:
 
 **The faults.** The run was over the examples, the catalog and the app variants of the atoms. The check
 reached 133 of the types with a map by hand as a document stage, and 357 projections with those of the
-template. 31 projections break a law. No source changed.
+template. 31 projections break a law.
 
 | Cause | Projections |
 |---|---|
@@ -357,6 +358,23 @@ and `PivotTableToWidget`. The open half of fault 4, the throw in
 the example `files`, comes from `FileSystemFileToSyntaxLeaf` of cause C: the text stage gives the path of
 a whole file with no type at its end, the map of the file gives it back unchanged, and the map of the
 directory refuses it. The other 19 projections are new.
+
+**Cause A is fixed** (2026-12-08, the owner approved the nine projections). The whole node maps to the
+whole output, as in about 20 other views; the settings view takes the default maps of the kernel. Each
+of the nine projections has a check in the suite of its package that fails with the old map. The facts:
+
+- **What a person sees.** A whole run of rendered Markdown or RST text shows its mark, in blue while the
+  selection is live and in grey after that. It showed nothing before. In 28 documents no other
+  drawing, no answer to a key and no pointer target changed.
+- **The click test skipped eight documents** with the line "the document has no forward image": the six
+  below, and the Markdown text and the RST text, which pass now. It finds 99 lines of failure in the
+  six: `assistant` (36), `conversation_widget` (37), `conversation_editor` (2), `settings/settings` (15),
+  `terminal/terminal` (8), and `assistant/assistant` (1, it draws no element). The fix does not make
+  them: 159 points with four gestures give the same answers with the old map. The marks of the click
+  test for these documents must change before a land, and a new mark needs the word of the owner.
+- **Two more views have the fault**, and the check did not reach them: `AssistantToWidgetCard` and
+  `SettingsGroupToWidget`. They are not changed.
+- `TerminalToWidget` still breaks law 1 for its input field, which is cause G.
 
 **What the check does not reach.** 74 entries of the method table are in no print of the run: 28
 projections that compose others or wrap the window, 3 that give graphics or an image file, 13 of the
@@ -515,7 +533,7 @@ decisions".
 5. Establish §4.1 for the engine by its design as rules: the steps of §11.6. The answers O3 and
    O4 replace the choice of a tool, and the rules cover the seven wirings at once.
 6. Write the local check, and run it on each pair by hand. **The check is written, and it ran
-   2026-12-08** (§4.5). Three parts wait for the owner: the fix of each cause A to G, a small document
+   2026-12-08** (§4.5). Cause A is fixed. Three parts wait for the owner: the fix of each cause B to G, a small document
    for the projections that the check does not reach, and the parts of the suites that run it.
 7. Make the three navigation sweeps smaller: technique A.
 8. Establish §4.2 and make `test_typeins()` smaller: technique C.
