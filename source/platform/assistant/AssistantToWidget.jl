@@ -206,12 +206,13 @@ _CARD_PANE_PREFIX(i) = Any[FieldReferenceStep("children"), RangeReferenceStep(0,
                            FieldReferenceStep("children"), RangeReferenceStep(i - 1, i),
                            FieldReferenceStep("content")]
 
-# `conversation.<rest>` / `draft.<rest>` → the pane that holds it, plus `<rest>`.
-# A part that the view drew is the path in the card that its introduced reference
-# holds.
+# The whole assistant → the whole column. `conversation.<rest>` / `draft.<rest>` →
+# the pane that holds it, plus `<rest>`. A part that the view drew is the path in the
+# column that its introduced reference holds.
 function map_reference_forward(p::AssistantToWidgetCard, iomap::SimpleIoMap, reference)
     introduced = find_introduced_path(p, reference)
     introduced === nothing || return introduced
+    reference isa EmptyReference && return EmptyReference(get_reference_node_type(iomap.output))
     reference isa ConcreteReference || return nothing
     head = reference.head
     head isa FieldReferenceStep || return nothing

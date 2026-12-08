@@ -122,6 +122,13 @@ end
     @test isempty(collect_unwired_output_documents(print_document(SettingsToWidget(), nothing, settings, nothing).output))
 end
 
+@testset "a group is its whole page, and the maps agree" begin
+    make_group() = find_settings_group(make_settings(SettingsTestProbeSettings()), SettingsTestProbeSettings)
+    iomap = print_document(SettingsGroupToWidget(), make_group())
+    @test map_reference_forward(iomap.projection, iomap, EmptyReference()) isa EmptyReference
+    test_reference_round_trip("a group of settings", make_group(), SettingsGroupToWidget())
+end
+
 @testset "a Settings holds one group of each type, and two are independent" begin
     settings = Settings()
     group = get_settings_group!(settings, SettingsTestProbeSettings)

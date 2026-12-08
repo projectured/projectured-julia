@@ -81,10 +81,10 @@ function print_document(p::SettingsGroupToWidget, recursion, group::SettingsGrou
     set_cell_computation!(getfield(summary, :content), () -> something(_format_group_summary(group), ""))
     grid = _make_group_grid(group, controls, styles, gaps)
     output = VerticalLayout(Any[summary, grid]; gap = unwrap_cell(p.gap))
-    # Each kind of path of the group names a part of its widgets: the output holds
+    # Each kind of path of the group names its page or a part of it: the output holds
     # its image, and each widget below it the part of the paths of the widget that
     # holds it, from the place where the printer makes it.
-    set_output_path_computations!(output, group, path -> find_introduced_path(p, path))
+    set_output_path_computations!(output, group, path -> map_reference_forward(p, nothing, path))
     set_children_path_computations!((summary, grid), output, FieldReferenceStep("children"))
     SettingsGroupToWidgetIoMap(p, group, output, controls)
 end
@@ -210,8 +210,9 @@ _make_setting_write(group, name::Symbol, value) =
         ConcreteReference(FieldReferenceStep(String(name)), EmptyReference()), value)
 
 # The write of a control becomes the write of its setting. Every other operation
-# takes the default way back of the kernel: a path in the widgets becomes a path
-# that this projection introduces into the group.
+# takes the default way back of the kernel, and a path the default maps: the group is
+# its whole page, and a path in the widgets becomes a path that this projection
+# introduces into the group.
 map_operation_backward(::SettingsGroupToWidget, iomap::SettingsGroupToWidgetIoMap, operation::ReplaceReferencedValueOperation) =
     _read_control_write(iomap, operation)
 
@@ -281,10 +282,3 @@ function _place_caret(reference, offset::Integer)
         return ConcreteReference(PositionReferenceStep(offset), EmptyReference())
     ConcreteReference(reference.head, _place_caret(reference.tail, offset))
 end
-
-# ── Reference mapping ─────────────────────────────────────────────────────
-# A path of the group through this projection names a path in its widgets, and
-# a widget maps back to such a path.
-
-map_reference_forward(p::SettingsGroupToWidget, ::SettingsGroupToWidgetIoMap, reference) =
-    find_introduced_path(p, reference)

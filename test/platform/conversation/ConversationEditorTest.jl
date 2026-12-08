@@ -125,8 +125,9 @@ end
 """
     test_assistant_round_trip()
 
-The reference maps of an assistant, of its conversation, of each turn and of its draft
-agree, also for a whole one: a whole turn is the whole card that shows it.
+The reference maps of an assistant, in its split pane and in its card, of its
+conversation, of each turn and of its draft agree, also for a whole one: a whole turn is
+the whole card that shows it.
 """
 function test_assistant_round_trip()
     @testset "the reference maps of an assistant agree" begin
@@ -141,5 +142,8 @@ function test_assistant_round_trip()
             @test all(iomap -> map_reference_forward(iomap.projection, iomap, EmptyReference()) isa EmptyReference, found)
         end
         test_reference_round_trip("an assistant with two turns", a, _make_draft_press_projection())
+        card = print_document(AssistantToWidgetCard(), a)
+        @test map_reference_forward(card.projection, card, EmptyReference()) isa EmptyReference
+        test_reference_round_trip("an assistant in a card", a, AssistantToWidgetCard())
     end
 end
