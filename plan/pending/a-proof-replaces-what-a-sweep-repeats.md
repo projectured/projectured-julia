@@ -1,10 +1,10 @@
 # A proof replaces what a sweep repeats
 
-Status: PROPOSED, an outline, with one approved part. The owner made the decisions of §7.1. The
-design of the template engine as rules (§11) is APPROVED (2026-12-04, with P-R1 and P-R2); its
-steps (§11.6) start after the land of
-[a-test-session-answers-an-edit-fast.md](a-test-session-answers-an-edit-fast.md). The other
-proposed decisions and the other steps of §8 wait for the owner.
+Status: PROPOSED, an outline, with approved parts. The owner made the decisions of §7.1. The
+design of the template engine as rules (§11, step 5 of §8) is approved and done; it is on `main`
+since 2026-12-07. The owner approved on 2026-12-08: step 1, which is done, the drop of step 3, and
+the start of step 2 ("yes, approved, drop step 3 and start step 2"). The other proposed decisions
+and the other steps of §8 wait for the owner.
 
 ## 1. The purpose
 
@@ -112,6 +112,37 @@ part".
   each element: the hit test (a point gives an element), the backward map (§4.1: an element
   gives the part that printed it) and the rule of the gesture. The run of all the parts at
   `"none"` on 2026-12-03 gave the click sweeps 144 minutes, 55 of them compile.
+- **The time of 2026-12-07 (step 1 of §8, read on 2026-12-08).** The full record of `main` on the
+  Julia of the compiler server (`604fee1fe139`, 1.14.0-beta2.37): 805 parts, 13 801 s in sum,
+  11 287 s of them compile (82 %) and 2 514 s run of the checks. The run was in a worktree, where
+  the packages compile with no recorded calls; in the main checkout the share of the compile can
+  be lower, and it is not measured. The sums are sums over the parts. The job ran several workers
+  and took 53 min 38 s.
+
+  | Part | Total (s) | Compile (s) | Run of the checks (s) |
+  |---|---|---|---|
+  | `test_catalog_clicks` (8 parts) | 1401 | 963 | 438 |
+  | `test_part_clicks` (5 parts) | 634 | 222 | 412 |
+  | `test_tree_navigations` | 307 | 30 | 276 |
+  | `test_position_navigations` | 163 | 30 | 133 |
+  | `test_text_navigation_invariants_all` | 76 | 13 | 64 |
+  | `test_repls` | 66 | 23 | 44 |
+  | `test_catalog` | 665 | 628 | 36 |
+  | `test_click_roundtrips` | 82 | 49 | 33 |
+  | `test_typeins` | 46 | 14 | 32 |
+  | `test_application` | 282 | 253 | 28 |
+  | `test_natural_renders_every_atom` | 291 | 268 | 24 |
+  | `test_history_sweep` | 163 | 154 | 8 |
+  | `test_domain_examples` | 289 | 280 | 8 |
+  | `test_evaluator_toplevel` | 43 | 35 | 8 |
+  | `test_printers` | 141 | 134 | 8 |
+  | `test_mouse_clicks` | 22 | 17 | 5 |
+  | `test_readers` | 24 | 22 | 2 |
+  | `test_natural_round_trips_every_atom` | 116 | 115 | 1 |
+
+  The part that compiles a method first pays for it, so the compile time of a part depends on the
+  parts that ran before it in its worker. A part that a run drops gives back its run of the
+  checks, and only the compile that no other part needs.
 - **One experiment ran.** The appendix gives it. Z3 decided ten claims on the box functions of
   `source/backend/sdl/SdlBackend.jl` in 0.14 s. It proved nine and refuted one.
 
@@ -143,8 +174,21 @@ must name the caret at a line boundary, where one logical caret has two places.
 
 ## 5. The parts and the estimate
 
-The column "After" is a judgment from what each part asserts. It is not a measurement. It
-assumes that the run time of the part is most of its time, which §3 says is not known.
+**What the record of 2026-12-07 leaves of this table (step 1 of §8).** The estimate below
+assumes that the run time of a part is most of its time. That is wrong for most parts (§3), so a
+part can win at most its run of the checks:
+
+- The parts that stay, with their run of the checks: the click sweeps `test_catalog_clicks` and
+  `test_part_clicks` (850 s, no estimate below), the three navigation sweeps
+  `test_tree_navigations`, `test_position_navigations` and
+  `test_text_navigation_invariants_all` (473 s), and then `test_repls`, `test_catalog`,
+  `test_click_roundtrips` and `test_typeins` (32 to 44 s each).
+- The parts that go, because their run of the checks is 8 s or less: `test_printers`,
+  `test_readers`, `test_domain_examples`, `test_mouse_clicks`, `test_evaluator_toplevel` and
+  `test_natural_round_trips_every_atom`.
+
+The table of 2026-12-01: the column "After" is a judgment from what each part asserts. It is not
+a measurement.
 
 | Part | Now (s) | Technique | After (s) | Confidence |
 |---|---|---|---|---|
@@ -249,7 +293,8 @@ decisions".
 
 ### 7.2 Proposed decisions
 
-- **D1.** Technique B is the first step. It needs no law and no tool.
+- **D1.** Technique B is the first step. It needs no law and no tool. **Dropped** 2026-12-08 with
+  step 3 of §8: the two sweeps that it removes have 10 s of run in sum.
 - **D2.** The first law is §4.1, for the engine: all seven wirings by the rules of §11.
 - **D3.** A sweep becomes smaller only after its law is established. Before that, the smaller
   sweep asserts less than the sweep of today.
@@ -265,9 +310,10 @@ decisions".
 ## 8. Steps
 
 1. Read the record of `main` and write the run time and the compile time of each part of §5 into
-   this plan. Drop a part whose run time is small.
+   this plan. Drop a part whose run time is small. **Done 2026-12-08** (§3, §5).
 2. Write the law of §4.1 exactly, with the references that have no image.
-3. Apply technique B to `test_printers()` and `test_readers()`.
+3. ~~Apply technique B to `test_printers()` and `test_readers()`.~~ **Dropped 2026-12-08** by the
+   word of the owner ("drop step 3"): the run of their checks is 8 s and 2 s.
 4. Add the forms of O1 to the compound atoms. Then measure the overlap of the catalog and the
    examples, by lines and by combinations: technique H. Write the cover, and each combination
    that no example reaches, into this plan. Apply O2 to each variant that the measure by lines
