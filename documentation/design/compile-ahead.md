@@ -194,7 +194,7 @@ a change below it, and a list to record again.
 
 **Decision 12.** In a worktree, each package of the repository compiles with
 `precompile_calls = "none"` (U3). The environment `environment/worktree` names each
-package with that preference, and `julia-worktree run` puts it last on the load path
+package with that preference, and `tool/julia-worktree run` puts it last on the load path
 of each process of a worktree, so a preference that the project of the worktree sets
 wins. After an edit in a low package each package above it compiles again: a new
 process that loads `ProjecturedTest` waited 22 minutes in the middle case of the test

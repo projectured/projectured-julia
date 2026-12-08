@@ -49,7 +49,7 @@ The parts that are broken most often:
 - **An operation type is a verb-first phrase** ending in `Operation`; an event
   is `<Source><Action>`; an exception ends in `Exception`.
 
-**To rename an existing name, use `workspace/bin/julia-rename.jl`.** It walks
+**To rename an existing name, use `tool/julia-rename.jl`.** It walks
 the syntax tree that Julia's own parser builds, so it tells a call from a field
 access, a local variable, a keyword argument and a word in prose. A text
 substitution can not, and it will corrupt the code. Run it with `--report`
@@ -101,27 +101,27 @@ Always narrow down tests to the smallest reasonable scope — never default to `
 
 ## The cycle of a change
 
-Work in a worktree that `workspace/bin/julia-worktree` makes. Its depot holds the compiled files of `main`, so only the packages that the branch changes compile. Each process of the worktree compiles the packages with no recorded calls, because `julia-worktree run` puts `environment/worktree` on its load path ([compile-ahead.md](documentation/design/compile-ahead.md), Decision 12). So after a change in a low package, a new worker is ready in about 2.5 minutes in place of about 22, and each part compiles the code that it uses. A test session keeps its workers open with Revise, so a change needs no new load: a request for one part to an open session takes 3 to 5 s.
+Work in a worktree that `tool/julia-worktree` makes. Its depot holds the compiled files of `main`, so only the packages that the branch changes compile. Each process of the worktree compiles the packages with no recorded calls, because `julia-worktree run` puts `environment/worktree` on its load path ([compile-ahead.md](documentation/design/compile-ahead.md), Decision 12). So after a change in a low package, a new worker is ready in about 2.5 minutes in place of about 22, and each part compiles the code that it uses. A test session keeps its workers open with Revise, so a change needs no new load: a request for one part to an open session takes 3 to 5 s.
 
 1. Make the worktree and its depot:
 
    ```bash
-   workspace/bin/julia-worktree new projectured-julia <branch>
+   tool/julia-worktree new projectured-julia <branch>
    W=../projectured-julia-<branch>; S=/var/tmp/projectured-julia-<branch>-depot/session
    ```
 
 2. Start the test session of the worktree once. Its job grows when a worker needs more memory and the machine has room. Start it with 8 GB: a worker that loads after a change in a low package compiles many images:
 
    ```bash
-   workspace/bin/bounded-run start <branch>-session --memory 8G --cores 8 --time 12h -- \
-     workspace/bin/julia-worktree run $W -- julia --startup-file=no --project=environment/all \
+   tool/bounded-run start <branch>-session --memory 8G --cores 8 --time 12h -- \
+     tool/julia-worktree run $W -- julia --startup-file=no --project=environment/all \
      tool/run-tests.jl --stay $S --workers auto --threads 2 --memory-from auto
    ```
 
 3. After each change, send a request for the parts that the change reaches. The workers apply the change with Revise:
 
    ```bash
-   workspace/bin/julia-worktree run $W -- julia --startup-file=no tool/run-tests.jl \
+   tool/julia-worktree run $W -- julia --startup-file=no tool/run-tests.jl \
      --send $S --only <part> <test package> <suite>
    ```
 
@@ -137,8 +137,8 @@ On `main`, a run of all the parts gives no unmarked `Fail` and no `Error`, and e
 - Before a land, run the suite of each package that the branch changes, and no suite of a package that depends on it. The tests of a package must be enough for a change of that package: a fault that only the tests of a package above find shows a test that the package below lacks, so add that test to the package below. The CI of GitHub runs the suite of each test package after the push. The test package of `Projectured<Name>` is `Projectured<Name>Test`, and the testing guide names its suite. A change of a test file runs the suite that includes the file. Run the suites with no network, so that no part reaches a model. `julia-worktree run` gives no network. For example, for a change in `source/platform/undo`:
 
   ```bash
-  workspace/bin/bounded-run start <branch>-land --memory 8G --cores 8 --time 1h -- \
-    workspace/bin/julia-worktree run $W -- julia --startup-file=no --project=environment/all \
+  tool/bounded-run start <branch>-land --memory 8G --cores 8 --time 1h -- \
+    tool/julia-worktree run $W -- julia --startup-file=no --project=environment/all \
       tool/run-tests.jl --workers auto --threads 2 --memory-from auto --record /var/tmp/<name>.tsv \
       ProjecturedPlatformTest test_platform
   ```
@@ -147,8 +147,8 @@ On `main`, a run of all the parts gives no unmarked `Fail` and no `Error`, and e
 - After the land, record again the calls of each test package whose files the land changed, in the background, and land the new lists as a commit of their own. In the main checkout, the image of a test package holds the recorded calls of its parts, so a stale list makes the tests there compile again:
 
   ```bash
-  workspace/bin/bounded-run start <branch>-record --memory 16G --cores 8 --time 3h -- \
-    workspace/bin/julia-worktree run $W -- julia --startup-file=no --project=environment/all \
+  tool/bounded-run start <branch>-record --memory 16G --cores 8 --time 3h -- \
+    tool/julia-worktree run $W -- julia --startup-file=no --project=environment/all \
       tool/record-test-calls.jl --changed <the commit of main before the land>
   ```
 - Do not mark a check that passes on `main`: fix the branch. A new marker for a fault that the branch did not make needs the word of the owner, and the report of the land names each new marker.

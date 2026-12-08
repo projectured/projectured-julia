@@ -1,6 +1,6 @@
 # A guard finds what slows the development cycle
 
-> **Status (2026-12-08): approved, step 1 in progress.** The owner asked for this plan on
+> **Status (2026-12-08): approved, step 1 done.** The owner asked for this plan on
 > 2026-12-08 ("yes, I agree, write the plan") and approved it the same day ("yes, I approve,
 > include julia-rename.jl and start with step 1"). The answers of the owner are in section 8. The
 > decisions of section 4 are proposals of the assistant, approved with the plan.
@@ -80,8 +80,9 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
 ### The tools
 
 - **P1. Each tool finds its own values, and a variable replaces them.** The budget of
-  `bounded-run` is three quarters of the memory of the machine, and its pool is each core that is
-  not isolated. This machine keeps 48 GiB and its cores by the two variables that exist.
+  `bounded-run` is three quarters of the memory of the machine. Its pool leaves the first quarter
+  of the cores to the person, and it leaves out the cores of the kernel lists `isolated` and
+  `nohz_full`. This machine keeps 48 GiB and its cores by the two variables that exist.
 - **P2. `julia-worktree` names no repository in its code.** Its workspace is the folder beside
   the main checkout that holds the tool. It mounts that repository, the repository of the worktree
   that the command names, and those of `--with`. When the channel `compiler-server` does not
@@ -143,11 +144,25 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
 
 ## 5. The steps
 
-- [ ] **1. The three tools move into `tool/`** (P1, P2, P3): `bounded-run`, `julia-worktree` and
-  `julia-rename.jl`. `CLAUDE.md` and the guides name the new
-  paths. **Done when** `bounded-run selftest` passes from `tool/`; a new worktree, a test session
-  and one request work with the new paths; the same commands work through the links; a report of
-  `julia-rename.jl` works; and no file of the three names a private repository.
+- [x] **1. The three tools move into `tool/`** (P1, P2, P3): `bounded-run`, `julia-worktree` and
+  `julia-rename.jl`. `CLAUDE.md` and the guides name the new paths. **Done when** `bounded-run
+  selftest` passes from `tool/`; a new worktree, a test session and one request work with the new
+  paths; the same commands work through the links; a report of `julia-rename.jl` works; and no
+  file of the three names a private repository. **Done (2026-12-08).** What the work found:
+  - The self test passes its 25 checks, two of them new. On this machine the defaults give 45.8
+    GiB and the cores `8-12,14-28,30-31`. The first version of P1 took each core that is not
+    isolated, so a job would take the cores 0 to 7, which the pool of today leaves to the person.
+  - A job did not pass `BOUNDED_RUN_TOTAL` to its command. The test runner grows its own job, so
+    it used the default and not the value of the machine. The two variables now go to the command.
+  - `julia-worktree` gives the same mounts and the same load path as the tool of before for each
+    worktree of a repository that depends on this one. A worktree of this repository no longer
+    mounts the main checkout of such a repository. No file here reads it.
+  - `seed` with no option compiles this repository and each one that the seed of this Julia
+    holds. For a new Julia, name the others once with `--repositories`.
+  - `new` was tried in a small repository with another folder name and an empty seed. The session
+    ran with 2 cores and one worker, because other sessions held the rest of the budget.
+  - The machine itself changes at the land, not in the repository: the three links of P3 in
+    `workspace/bin`, and the two variables in the `env` of `~/.claude/settings.json`.
 - [ ] **2. The report from the logs that exist** (P4 to P12). The program gets the commands
   `collect`, `report` and `selftest`. The self test makes its own small logs, with a known answer
   for each label. It needs no network, and the job `guards` of CI runs it. **Done when** the self

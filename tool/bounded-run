@@ -28,11 +28,13 @@ A start removes the folder of each job that ended more than 7 days ago. A
 running job stays, whatever its age.
 
 The budget of a start, under a lock: the caps of the running jobs and the new
-cap are 48 GiB at most together (BOUNDED_RUN_TOTAL, for example 48G), and the
-memory that is available now holds the new cap and a reserve of 6 GiB. With
-`--cores N`, the job also gets N cores of the pool that no running
-job holds (BOUNDED_RUN_CORE_POOL, default 8-12,14-27), and its command runs
-on them only.
+cap are three quarters of the memory of the machine at most together, or
+BOUNDED_RUN_TOTAL (for example 48G), and the memory that is available now holds
+the new cap and a reserve of 6 GiB. With `--cores N`, the job also gets N cores of
+the pool that no running job holds, and its command runs on them only. The pool
+leaves the first quarter of the cores to the person at the machine, and it leaves
+out each core that the kernel keeps for measurements (isolated, nohz_full).
+BOUNDED_RUN_CORE_POOL names another pool (for example 8-12,14-27).
 
 Commands (`bounded-run COMMAND --help` tells more):
 
@@ -73,10 +75,9 @@ from pathlib import Path
 ROOT = Path(os.environ.get("BOUNDED_RUN_ROOT", "/var/tmp/bounded-run"))
 UNIT_PREFIX = "bounded-run-"
 CGROUP_ROOT = Path("/sys/fs/cgroup")
+CPU_ROOT = Path("/sys/devices/system/cpu")
 GIB = 1024 ** 3
 RESERVE = 6 * GIB    # memory that stays free when a job starts with its whole cap
-TOTAL_DEFAULT = "48G"  # the caps of all running jobs together (the owner, 2026-11-22)
-CORE_POOL_DEFAULT = "8-12,14-27"   # the cores that a job can hold; 13 and 29 are isolated
 TERM_GRACE = 20      # seconds from SIGTERM to SIGKILL of the command
 SAMPLE_WAIT = 5      # seconds for julia to print its stacks after SIGUSR1
 BACKSTOP = 120       # seconds after the bound when systemd ends the unit
@@ -84,7 +85,8 @@ STOP_TIMEOUT = TERM_GRACE + 20
 NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
 PASSED_NAMES = ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TERM", "DISPLAY",
                 "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
-                "SSH_AUTH_SOCK", "BOUNDED_RUN_ROOT")
+                "SSH_AUTH_SOCK", "BOUNDED_RUN_ROOT", "BOUNDED_RUN_TOTAL",
+                "BOUNDED_RUN_CORE_POOL")
 PASSED_PREFIXES = ("JULIA_", "SDL_")
 ENDED_STATES = ("ended", "lost", "missing")
 OLD_JOB_DAYS = 7     # a start removes the jobs that ended this many days ago
@@ -149,11 +151,12 @@ def write_json(path, data):
     os.replace(temporary, path)
 
 
-def read_available_memory():
+def read_machine_memory(key):
+    """The bytes of a line of /proc/meminfo, such as MemTotal or MemAvailable."""
     for line in Path("/proc/meminfo").read_text().splitlines():
-        if line.startswith("MemAvailable:"):
+        if line.startswith(f"{key}:"):
             return int(line.split()[1]) * 1024
-    fail("no MemAvailable in /proc/meminfo")
+    fail(f"no {key} in /proc/meminfo")
 
 
 def emit(text):
@@ -348,16 +351,37 @@ def format_cores(cores):
     return ",".join(str(a) if a == b else f"{a}-{b}" for a, b in parts)
 
 
+def read_kernel_cores(name):
+    """The cores of a list of the kernel, such as `isolated`; none when it has no such list."""
+    try:
+        text = (CPU_ROOT / name).read_text().strip()
+    except OSError:
+        return set()
+    return parse_cores(text) if text[:1].isdigit() else set()
+
+
 def read_core_pool():
+    """The cores that the jobs can hold."""
     usable = os.sched_getaffinity(0)
-    return parse_cores(os.environ.get("BOUNDED_RUN_CORE_POOL", CORE_POOL_DEFAULT)) & usable
+    named = os.environ.get("BOUNDED_RUN_CORE_POOL")
+    if named:
+        return parse_cores(named) & usable
+    first = (os.cpu_count() or 1) // 4
+    return ({core for core in usable if core >= first}
+            - read_kernel_cores("isolated") - read_kernel_cores("nohz_full"))
+
+
+def read_total():
+    """The bytes that the caps of all running jobs can have together."""
+    named = os.environ.get("BOUNDED_RUN_TOTAL")
+    return parse_size(named) if named else read_machine_memory("MemTotal") * 3 // 4
 
 
 def check_room(memory, cores=0):
     """Whether a job of `memory` and `cores` fits now: the text of the budget and the cores
     that it gets."""
-    available = read_available_memory()
-    total = parse_size(os.environ.get("BOUNDED_RUN_TOTAL", TOTAL_DEFAULT))
+    available = read_machine_memory("MemAvailable")
+    total = read_total()
     running = [job for job in list_jobs() if job.get_state() in ("running", "starting")]
     caps = sum(job.meta["memory"] for job in running)
     used = sum(job.get_usage()["memory"] or 0 for job in running)
@@ -901,7 +925,7 @@ def command_check(arguments):
 
 def command_selftest(_arguments):
     root = Path(tempfile.mkdtemp(prefix="bounded-run-selftest-", dir="/var/tmp"))
-    environment = dict(os.environ, BOUNDED_RUN_ROOT=str(root))
+    environment = dict(os.environ, BOUNDED_RUN_ROOT=str(root), BOUNDED_RUN_TOTAL=str(read_total()))
     me = [sys.executable, "-I", str(Path(__file__).resolve())]
     prefix = f"selftest{os.getpid()}"
     failures = []
@@ -970,6 +994,12 @@ def command_selftest(_arguments):
         expect(512 * 2**20 <= kept < 700 * 2**20, "a shrink keeps the cap 512 MiB above the use of the job")
         expect("BOUNDED_RUN_JOB" in Path(f"/proc/{read_json(root / f'{prefix}-stop' / 'runtime.json')['pid']}/environ").read_bytes().decode(errors="replace"),
                "the command of a job knows the name of its job")
+        expect(f"BOUNDED_RUN_TOTAL={read_total()}" in Path(f"/proc/{read_json(root / f'{prefix}-stop' / 'runtime.json')['pid']}/environ").read_bytes().decode(errors="replace"),
+               "the command of a job knows the budget of the machine, so it grows its job by the same budget")
+        pool = read_core_pool()
+        expect(bool(pool) and (bool(os.environ.get("BOUNDED_RUN_CORE_POOL"))
+                               or min(pool) >= os.cpu_count() // 4 and not pool & read_kernel_cores("nohz_full")),
+               f"the pool has cores, and by default not those of the person and of the kernel: {format_cores(pool)}")
         status = run("status", check=0).stdout
         expect(f"{prefix}-stop: running" in status, "status shows a running job")
         run("stop", f"{prefix}-stop", check=0)

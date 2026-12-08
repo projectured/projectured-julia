@@ -353,7 +353,7 @@ that it does not hold compiles while the part runs, and a list of which more tha
 10 % no longer resolves gives a warning when its package loads.
 
 In a worktree, each package compiles with no recorded calls, as Decision 12 of that
-design says. `julia-worktree run` puts the environment `environment/worktree` last on
+design says. `tool/julia-worktree run` puts the environment `environment/worktree` last on
 the load path of each process of a worktree, and that environment gives each package
 of the repository `precompile_calls = "none"`. After an edit in a low package, a new
 worker that loads `ProjecturedTest` is ready in about 2.5 minutes with a peak of at

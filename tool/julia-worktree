@@ -2,15 +2,17 @@
 """julia-worktree: a Julia worktree that compiles only what changed.
 
 Julia keeps the compiled code of a package in a depot, and a compiled file is valid
-for the paths of the files that it was compiled from. So each worktree had a depot
-of its own and compiled every package again. This tool keeps one seed depot for
-each Julia, compiled from the main checkouts, and runs each worktree at the same
-neutral path where the seed was compiled:
+for the paths of the files that it was compiled from. So a worktree at a path of its
+own compiles every package again. This tool keeps one seed depot for each Julia,
+compiled from the main checkouts, and runs each worktree at the same neutral path
+where the seed was compiled:
 
 * A neutral folder (~/.cache/julia-work) holds a mount point for each repository
   and a link to each sibling repository that the environments name by a relative
   path. Inside `bwrap`, the worktree is mounted at the mount point of its
-  repository, and the main checkout of each other repository at its own.
+  repository, each worktree of `--with` at its own, and the main checkout of the
+  repository of this tool at its own when no worktree takes its place. So a
+  repository that depends on this one runs its worktrees with the same tool.
 * `seed` compiles the environments of the main checkouts at those paths into the
   seed depot. A second `seed` compiles only the packages that changed.
 * `depot` makes the depot of a worktree as a copy of the seed by hard links, so
@@ -34,19 +36,23 @@ Commands:
     julia-worktree seed [--repositories A,B] [--tasks N]
     julia-worktree status
 
+REPOSITORY is the folder of a main checkout in the workspace: the folder that holds
+the main checkout of the repository of this tool, or JULIA_WORKTREE_WORKSPACE.
+`seed` compiles the repository of this tool and each repository that the seed holds;
+`--repositories` names others, such as the first time that one is compiled.
+
 `run` puts the Julia of the tool first in PATH and sets JULIA_DEPOT_PATH to the
 depot of the worktree. With no `--net`, the command has no network. So before it
 enters the sandbox, `run` brings the clone of the repository of tested commits of each
 mounted repository up to date, at most one time in ten minutes: the runner of the
-tests of projectured-julia reads it (plan a-change-runs-only-the-tests-that-it-reaches).
+tests of projectured-julia reads it.
 
 `run` puts the folder `environment/worktree` of each mounted worktree that has one last
 on JULIA_LOAD_PATH; a main checkout gives none. In projectured-julia that environment
 gives each package the preference `precompile_calls = "none"`, so each process of a
 worktree compiles each package with no recorded calls: after an edit below a package,
-a new process compiles it quickly, and each test part compiles what it uses (plan
-a-test-session-answers-an-edit-fast). An environment before it on the load path that
-sets the preference wins. `seed` compiles the main checkout of such a repository two
+a new process compiles it quickly, and each test part compiles what it uses. An
+environment before it on the load path that sets the preference wins. `seed` compiles the main checkout of such a repository two
 times: without that environment into `seed`, and with it into the layer
 `seed/worktree`, so that a new worktree finds both.
 A long or large command runs under bounded-run, for example:
@@ -54,8 +60,8 @@ A long or large command runs under bounded-run, for example:
     bounded-run start NAME --memory 8G --cores 4 -- julia-worktree run WORKTREE -- julia ...
 
 The Julia is JULIA_WORKTREE_JULIA, or the Julia that the juliaup channel
-`compiler-server` links: the Julia of the compiler server, which builds the binaries
-and runs the tests of this machine.
+`compiler-server` links (the Julia of the compiler server), or the `julia` of the PATH
+when juliaup has no such channel.
 """
 
 import argparse
@@ -69,16 +75,37 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+
+
+def fail(message, code=2):
+    print(f"julia-worktree: {message}", file=sys.stderr, flush=True)
+    sys.exit(code)
+
+
+def git_text(folder, *words):
+    answer = subprocess.run(["git", "-C", str(folder), *words], capture_output=True, text=True)
+    return answer.stdout.strip() if answer.returncode == 0 else ""
+
+
+def get_main_checkout(folder):
+    """The main checkout of the git repository that holds `folder`."""
+    common = git_text(folder, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not common:
+        fail(f"{folder} is in no git checkout")
+    return Path(common).parent
+
+
 HOME = Path.home()
-WORKSPACE = Path(os.environ.get("JULIA_WORKTREE_WORKSPACE", HOME / "workspace"))
+# The main checkout of the repository that holds this tool. Each other repository of the
+# tool is a folder beside it.
+OWN_CHECKOUT = get_main_checkout(Path(__file__).resolve().parent)
+WORKSPACE = Path(os.environ.get("JULIA_WORKTREE_WORKSPACE", OWN_CHECKOUT.parent))
 NEUTRAL = Path(os.environ.get("JULIA_WORKTREE_NEUTRAL", HOME / ".cache" / "julia-work"))
 SEEDS = Path(os.environ.get("JULIA_WORKTREE_SEEDS", HOME / ".cache" / "julia-seed"))
 # The juliaup channel that links the Julia of the tool, and the file in which juliaup
 # records its channels.
 JULIA_CHANNEL = "compiler-server"
 JULIAUP_CHANNELS = HOME / ".julia" / "juliaup" / "juliaup.json"
-# The repositories that the tool mounts, in the order that `seed` compiles them.
-REPOSITORIES = ("projectured-julia", "omnet-julia")
 # The clones of the repositories of tested commits, one for each repository, as the runner
 # of the tests finds them.
 TESTED_COMMITS = Path(os.environ.get("PROJECTURED_TESTED_COMMITS",
@@ -97,26 +124,38 @@ SIBLINGS = ("AgentClientProtocol.jl", "AutoIntegration.jl", "ClaudeCodeACP.jl",
             "ModelContextProtocol.jl")
 
 
-def fail(message, code=2):
-    print(f"julia-worktree: {message}", file=sys.stderr, flush=True)
-    sys.exit(code)
-
-
-def get_channel_julia():
-    """The binary that the juliaup channel `JULIA_CHANNEL` links, as juliaup recorded it."""
+def find_channel_julia():
+    """The binary that the juliaup channel `JULIA_CHANNEL` links, as juliaup recorded it, or
+    None when juliaup has no such channel."""
     try:
         channels = json.loads(JULIAUP_CHANNELS.read_text()).get("InstalledChannels", {})
+    except FileNotFoundError:
+        return None
     except (OSError, ValueError) as error:
         fail(f"can not read {JULIAUP_CHANNELS} ({error}); set JULIA_WORKTREE_JULIA")
     command = channels.get(JULIA_CHANNEL, {}).get("Command")
-    if not command:
-        fail(f"the juliaup channel `{JULIA_CHANNEL}` links no Julia; set JULIA_WORKTREE_JULIA")
-    return Path(command)
+    return Path(command) if command else None
+
+
+def find_path_julia():
+    """The binary of the `julia` of the PATH, or None. That `julia` can be the launcher of
+    juliaup, which is not the binary, so Julia itself gives the path."""
+    if shutil.which("julia") is None:
+        return None
+    answer = subprocess.run(["julia", "--startup-file=no", "-e", 'print(joinpath(Sys.BINDIR, "julia"))'],
+                            capture_output=True, text=True)
+    if answer.returncode != 0:
+        return None
+    print(f"julia-worktree: juliaup has no channel `{JULIA_CHANNEL}`; the Julia is {answer.stdout}",
+          file=sys.stderr, flush=True)
+    return Path(answer.stdout)
 
 
 def get_julia():
     named = os.environ.get("JULIA_WORKTREE_JULIA")
-    julia = Path(named) if named else get_channel_julia()
+    julia = Path(named) if named else find_channel_julia() or find_path_julia()
+    if julia is None:
+        fail(f"no juliaup channel `{JULIA_CHANNEL}` and no julia in the PATH; set JULIA_WORKTREE_JULIA")
     if not julia.is_file():
         fail(f"no Julia at {julia}; set JULIA_WORKTREE_JULIA")
     return julia
@@ -145,31 +184,23 @@ def locked(folder, shared=False):
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def make_neutral():
+def make_neutral(mounts):
     """The neutral folder: a mount point for each repository, a link to each sibling."""
     NEUTRAL.mkdir(parents=True, exist_ok=True)
-    for name in REPOSITORIES:
-        (NEUTRAL / name).mkdir(exist_ok=True)
+    for _source, neutral in mounts:
+        neutral.mkdir(exist_ok=True)
     for name in SIBLINGS:
         link = NEUTRAL / name
         if not link.is_symlink() and (WORKSPACE / name).exists():
             link.symlink_to(WORKSPACE / name)
 
 
-def git_text(folder, *words):
-    answer = subprocess.run(["git", "-C", str(folder), *words], capture_output=True, text=True)
-    return answer.stdout.strip() if answer.returncode == 0 else ""
-
-
 def get_repository(worktree):
     """The name of the repository of a checkout: the folder of its main checkout."""
-    common = git_text(worktree, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if not common:
-        fail(f"{worktree} is no git checkout")
-    name = Path(common).parent.name
-    if name not in REPOSITORIES:
-        fail(f"{worktree} belongs to {name}, which is not one of {', '.join(REPOSITORIES)}")
-    return name
+    main = get_main_checkout(worktree)
+    if main != (WORKSPACE / main.name).resolve():
+        fail(f"the main checkout of {worktree} is {main}, which is not in the workspace {WORKSPACE}")
+    return main.name
 
 
 def get_depot(worktree):
@@ -207,14 +238,12 @@ def get_depot_path(depot):
 
 
 def get_mounts(worktree, others):
-    """(source, neutral) for the worktree, each worktree of `others`, and the main
-    checkout of each other repository."""
+    """(source, neutral) for the worktree, each worktree of `others`, and the main checkout
+    of the repository of this tool when none of them belongs to it."""
     mounts = {get_repository(worktree): Path(worktree).resolve()}
     for other in others:
         mounts.setdefault(get_repository(other), Path(other).resolve())
-    for name in REPOSITORIES:
-        if name not in mounts and (WORKSPACE / name).is_dir():
-            mounts[name] = WORKSPACE / name
+    mounts.setdefault(OWN_CHECKOUT.name, OWN_CHECKOUT)
     return [(source, NEUTRAL / name) for name, source in mounts.items()]
 
 
@@ -308,8 +337,8 @@ def get_neutral_cwd(mounts, cwd):
 
 def command_new(arguments):
     main = WORKSPACE / arguments.repository
-    if arguments.repository not in REPOSITORIES or not main.is_dir():
-        fail(f"no repository {arguments.repository} in {WORKSPACE}")
+    if not (main / ".git").is_dir():
+        fail(f"no main checkout {arguments.repository} in {WORKSPACE}")
     worktree = WORKSPACE / f"{arguments.repository}-{arguments.branch}"
     if worktree.exists():
         fail(f"{worktree} exists")
@@ -322,7 +351,6 @@ def command_new(arguments):
         copy = worktree / manifest.relative_to(main)
         if not copy.exists():
             shutil.copy2(manifest, copy)
-    make_neutral()
     depot = make_depot(worktree, get_julia())
     print(f"worktree {worktree}\n  run: julia-worktree run {worktree} -- julia --project=environment/all\n"
           f"  depot: {depot}", flush=True)
@@ -330,7 +358,6 @@ def command_new(arguments):
 
 
 def command_depot(arguments):
-    make_neutral()
     make_depot(Path(arguments.worktree), get_julia(), fresh=arguments.fresh)
     return 0
 
@@ -339,11 +366,11 @@ def command_run(arguments):
     command = arguments.command
     if not command:
         fail("give the command after --")
-    make_neutral()
     julia = get_julia()
     worktree = Path(arguments.worktree)
     depot = make_depot(worktree, julia)
     mounts = get_mounts(worktree, arguments.others)
+    make_neutral(mounts)
     fetch_tested_commits(mounts)
     words = make_command(mounts, get_depot_path(depot), julia, command,
                          get_neutral_cwd(mounts, os.getcwd()),
@@ -351,17 +378,33 @@ def command_run(arguments):
     os.execvp(words[0], words)
 
 
+def read_seed_state(seed):
+    """What `seed` recorded of each compile: the repository, or the repository and the
+    environment of a worktree, with the commit, the exit code and the time."""
+    file = seed / "SEED.json"
+    return json.loads(file.read_text()) if file.exists() else {}
+
+
+def list_seeded_repositories(state):
+    """The repository of this tool, and then each other repository of the recorded compiles."""
+    return list(dict.fromkeys([OWN_CHECKOUT.name, *(key.split()[0] for key in state)]))
+
+
 def command_seed(arguments):
-    make_neutral()
     julia = get_julia()
     seed = get_seed(julia)
-    names = arguments.repositories.split(",") if arguments.repositories else list(REPOSITORIES)
+    names = (arguments.repositories.split(",") if arguments.repositories
+             else list_seeded_repositories(read_seed_state(seed)))
+    for name in names:
+        if not (WORKSPACE / name / ".git").is_dir():
+            fail(f"no main checkout {name} in {WORKSPACE}")
+    mounts = [(WORKSPACE / name, NEUTRAL / name) for name in dict.fromkeys([OWN_CHECKOUT.name, *names])]
+    make_neutral(mounts)
     script = ("using Pkg; Pkg.instantiate(); Pkg.precompile(); "
               "println(\"SEEDED \", Base.active_project())")
     status = {}
     with locked(seed):
         (seed / "tmp").mkdir(parents=True, exist_ok=True)
-        mounts = [(WORKSPACE / name, NEUTRAL / name) for name in REPOSITORIES if (WORKSPACE / name).is_dir()]
         environment = dict(os.environ, JULIA_NUM_PRECOMPILE_TASKS=str(arguments.tasks))
         (seed / WORKTREE_LAYER / "tmp").mkdir(parents=True, exist_ok=True)
         for name in names:
@@ -379,11 +422,7 @@ def command_seed(arguments):
                                "exit_code": answer.returncode, "seconds": round(time.time() - started, 1),
                                "ended": time.time()}
                 print(f"seed {key}: exit code {answer.returncode}, {status[key]['seconds']} s", flush=True)
-        old = {}
-        if (seed / "SEED.json").exists():
-            old = json.loads((seed / "SEED.json").read_text())
-        old.update(status)
-        (seed / "SEED.json").write_text(json.dumps(old, indent=1))
+        (seed / "SEED.json").write_text(json.dumps(read_seed_state(seed) | status, indent=1))
     return 0 if all(entry["exit_code"] == 0 for entry in status.values()) else 1
 
 
@@ -391,8 +430,8 @@ def command_status(_arguments):
     julia = get_julia()
     seed = get_seed(julia)
     print(f"Julia {julia}\nseed {seed}")
-    state = json.loads((seed / "SEED.json").read_text()) if (seed / "SEED.json").exists() else {}
-    for name in REPOSITORIES:
+    state = read_seed_state(seed)
+    for name in list_seeded_repositories(state):
         head = git_text(WORKSPACE / name, "rev-parse", "HEAD")
         keys = [name]
         if (WORKSPACE / name / WORKTREE_ENVIRONMENT / "Project.toml").is_file():
@@ -425,7 +464,7 @@ def main():
     run.add_argument("--net", action="store_true", help="keep the network")
     run.set_defaults(command=[])
     seed = commands.add_parser("seed", help="compile the main checkouts into the seed depot")
-    seed.add_argument("--repositories", help="a comma list (default: all)")
+    seed.add_argument("--repositories", help="a comma list (default: the repository of this tool and each one that the seed holds)")
     seed.add_argument("--tasks", type=int, default=4, help="parallel precompile tasks (default 4)")
     commands.add_parser("status", help="the seed and how it stands to main")
     words = sys.argv[1:]

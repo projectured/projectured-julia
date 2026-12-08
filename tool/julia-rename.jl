@@ -17,7 +17,7 @@
 #   "name", # name  a string or a comment, which are never Identifier leaves
 #
 # Usage
-#   julia julia-rename.jl [options] <old> <new> [path ...]
+#   julia tool/julia-rename.jl [options] <old> <new> [path ...]
 #
 #   --apply         write the files; without it the run only reports
 #   --calls-only    rewrite a definition, a call, an export and an import only,
@@ -33,9 +33,9 @@
 #   path            a file or a directory; the default is the working directory
 #
 # Examples
-#   julia julia-rename.jl --report title get_title source test
-#   julia julia-rename.jl --apply db_close! close_db! source test package
-#   julia julia-rename.jl --apply --calls-only content get_content source
+#   julia tool/julia-rename.jl --report title get_title source test
+#   julia tool/julia-rename.jl --apply db_close! close_db! source test package
+#   julia tool/julia-rename.jl --apply --calls-only content get_content source
 
 const JS = Base.JuliaSyntax
 
