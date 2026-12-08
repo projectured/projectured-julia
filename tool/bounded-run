@@ -1,0 +1,1097 @@
+#!/usr/bin/env python3
+"""bounded-run: run a command with a memory cap and a time bound, watch it, and
+clean up after it.
+
+Each job is a transient systemd user service, the unit bounded-run-NAME.service:
+
+* The kernel holds the job to its memory cap (MemoryMax, no swap). The command
+  is the first choice of the OOM killer, so the runner survives an OOM kill and
+  records it (OOMPolicy=continue).
+* The runner ends the job at its time bound: SIGUSR1 to each julia process, so
+  Julia prints its stacks into the log, then SIGTERM to the process group of the
+  command, then SIGKILL. systemd ends the unit at a backstop after the bound.
+* The end of the runner, a stop and the backstop end the whole control group:
+  no child, grandchild or wait loop of the job survives it.
+* The job survives the end of the Claude session that started it.
+* The output goes through a pipe into the log as it comes. A Julia process
+  holds output to a plain file until it exits, but not output to a pipe.
+
+The state of a job is in $BOUNDED_RUN_ROOT/NAME (default /var/tmp/bounded-run):
+
+    meta.json     what the start asked: command, folder, cap, bound, note
+    runtime.json  the runner: its process, the process of the command, the control group
+    log           stdout and stderr of the command, between a first and a last line of the runner
+    result.json   the end: exit code, reason (exit, timeout, oom, signal NAME,
+                  stopped), elapsed time, peak memory, CPU time, OOM kills
+
+A start removes the folder of each job that ended more than 7 days ago. A
+running job stays, whatever its age.
+
+The budget of a start, under a lock: the caps of the running jobs and the new
+cap are 48 GiB at most together (BOUNDED_RUN_TOTAL, for example 48G), and the
+memory that is available now holds the new cap and a reserve of 6 GiB. With
+`--cores N`, the job also gets N cores of the pool that no running
+job holds (BOUNDED_RUN_CORE_POOL, default 8-12,14-27), and its command runs
+on them only.
+
+Commands (`bounded-run COMMAND --help` tells more):
+
+    start NAME [--memory 8G] [--cores N] [--time 30m] [--cwd DIR] [--env K=V]... [--pass-env NAME]...
+               [--note TEXT] [--wait-for-room 20m] [--replace]
+               [--watch [--report REGEX] [--every 30] [--heartbeat 300] [--stall 600]]
+               -- COMMAND [ARGUMENT...]
+    grow NAME SIZE|+SIZE   raise the cap of a running job when the budget has room
+    shrink NAME SIZE       lower the cap of a running job, not below its use and 512 MiB
+    watch [NAME...] [--every 30] [--heartbeat 300] [--stall 600] [--timeout DURATION] [--report REGEX]
+    status [NAME...]
+    log NAME [-n 40]
+    sample NAME
+    stop NAME... | --all
+    clean [NAME...] [--older DURATION]
+    check [--hours 3]
+    selftest
+
+A size is 512M, 8G or 1.5G. A duration is 90 (seconds), 90s, 30m, 2h or 1h30m.
+"""
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import select
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+ROOT = Path(os.environ.get("BOUNDED_RUN_ROOT", "/var/tmp/bounded-run"))
+UNIT_PREFIX = "bounded-run-"
+CGROUP_ROOT = Path("/sys/fs/cgroup")
+GIB = 1024 ** 3
+RESERVE = 6 * GIB    # memory that stays free when a job starts with its whole cap
+TOTAL_DEFAULT = "48G"  # the caps of all running jobs together (the owner, 2026-11-22)
+CORE_POOL_DEFAULT = "8-12,14-27"   # the cores that a job can hold; 13 and 29 are isolated
+TERM_GRACE = 20      # seconds from SIGTERM to SIGKILL of the command
+SAMPLE_WAIT = 5      # seconds for julia to print its stacks after SIGUSR1
+BACKSTOP = 120       # seconds after the bound when systemd ends the unit
+STOP_TIMEOUT = TERM_GRACE + 20
+NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
+PASSED_NAMES = ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TERM", "DISPLAY",
+                "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+                "SSH_AUTH_SOCK", "BOUNDED_RUN_ROOT")
+PASSED_PREFIXES = ("JULIA_", "SDL_")
+ENDED_STATES = ("ended", "lost", "missing")
+OLD_JOB_DAYS = 7     # a start removes the jobs that ended this many days ago
+
+
+# ── Small helpers ─────────────────────────────────────────────────────────────
+
+def fail(message, code=2):
+    print(f"bounded-run: {message}", file=sys.stderr, flush=True)
+    sys.exit(code)
+
+
+def parse_size(text):
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([kmgt]?)(?:i?b)?", text.strip().lower())
+    if not match:
+        fail(f"not a size: {text!r}; write 512M or 8G")
+    return int(float(match[1]) * 1024 ** "_kmgt".index(match[2] or "_"))
+
+
+def format_size(size):
+    if size is None:
+        return "-"
+    for unit, scale in (("G", GIB), ("M", 1024 ** 2), ("K", 1024)):
+        if size >= scale:
+            return f"{size / scale:.1f}{unit}"
+    return f"{size}B"
+
+
+def parse_duration(text):
+    text = text.strip().lower()
+    if re.fullmatch(r"\d+(?:\.\d+)?", text):
+        return float(text)
+    parts = re.findall(r"(\d+(?:\.\d+)?)([smhd])", text)
+    if not parts or "".join(number + unit for number, unit in parts) != text:
+        fail(f"not a duration: {text!r}; write 90s, 30m, 2h or 1h30m")
+    return sum(float(number) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[unit]
+               for number, unit in parts)
+
+
+def format_duration(seconds):
+    if seconds is None:
+        return "-"
+    seconds = int(round(seconds))
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    if hours:
+        return f"{hours}h{minutes:02d}m"
+    return f"{minutes}m{seconds:02d}s" if minutes else f"{seconds}s"
+
+
+def read_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+
+def write_json(path, data):
+    path = Path(path)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(data, indent=1))
+    os.replace(temporary, path)
+
+
+def read_available_memory():
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) * 1024
+    fail("no MemAvailable in /proc/meminfo")
+
+
+def emit(text):
+    print(f"{time.strftime('%H:%M:%S')} {text}", flush=True)
+
+
+@contextmanager
+def locked():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    with open(ROOT / ".lock", "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def get_unit(name):
+    return f"{UNIT_PREFIX}{name}.service"
+
+
+def is_unit_active(name):
+    answer = subprocess.run(["systemctl", "--user", "is-active", get_unit(name)],
+                            capture_output=True, text=True)
+    return answer.stdout.strip() in ("active", "activating", "deactivating", "reloading")
+
+
+def read_cgroup(path):
+    """The live numbers of a control group, or empty numbers when it is gone."""
+    usage = {"memory": None, "peak": None, "cpu": None, "oom_kills": 0, "processes": []}
+    if path is None or not path.is_dir():
+        return usage
+
+    def read_number(file_name):
+        try:
+            return int((path / file_name).read_text().split()[0])
+        except (OSError, ValueError, IndexError):
+            return None
+
+    usage["memory"] = read_number("memory.current")
+    usage["peak"] = read_number("memory.peak")
+    try:
+        for line in (path / "cpu.stat").read_text().splitlines():
+            key, value = line.split()
+            if key == "usage_usec":
+                usage["cpu"] = int(value) / 1e6
+        for line in (path / "memory.events").read_text().splitlines():
+            key, value = line.split()
+            if key == "oom_kill":
+                usage["oom_kills"] = int(value)
+        usage["processes"] = [int(pid) for pid in (path / "cgroup.procs").read_text().split()]
+    except OSError:
+        pass
+    return usage
+
+
+def find_julia_processes(processes, exclude):
+    found = []
+    for pid in processes:
+        if pid == exclude:
+            continue
+        try:
+            if Path(f"/proc/{pid}/comm").read_text().strip() == "julia":
+                found.append(pid)
+        except OSError:
+            pass
+    return found
+
+
+def send_signal(pid, number, group=False):
+    try:
+        (os.killpg if group else os.kill)(pid, number)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def read_log_tail(path, count):
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            handle.seek(max(0, size - 512 * 1024))
+            data = handle.read()
+    except OSError:
+        return []
+    lines = data.decode(errors="replace").splitlines()
+    return lines[-count:] if count else []
+
+
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def read_last_line(path):
+    for line in reversed(read_log_tail(path, 40)):
+        line = ANSI.sub("", line).strip()
+        if line:
+            return line[:110]
+    return ""
+
+
+# ── Jobs ──────────────────────────────────────────────────────────────────────
+
+class Job:
+    def __init__(self, name):
+        self.name = name
+        self.folder = ROOT / name
+        self.meta = read_json(self.folder / "meta.json")
+        self.runtime = read_json(self.folder / "runtime.json")
+        self.result = read_json(self.folder / "result.json")
+        self.log = self.folder / "log"
+
+    def get_state(self):
+        if self.meta is None:
+            return "missing"
+        if self.result is not None:
+            return "ended"
+        if is_unit_active(self.name):
+            return "running" if self.runtime else "starting"
+        if time.time() - self.meta["created"] < 30:
+            return "starting"
+        return "lost"
+
+    def get_cgroup(self):
+        if not self.runtime:
+            return None
+        return CGROUP_ROOT / self.runtime["cgroup"].lstrip("/")
+
+    def get_usage(self):
+        return read_cgroup(self.get_cgroup())
+
+    def get_started(self):
+        return (self.runtime or {}).get("started", self.meta["created"])
+
+    def is_success(self):
+        return bool(self.result) and self.result["reason"] == "exit" and self.result["exit_code"] == 0
+
+    def describe(self, state=None):
+        state = state or self.get_state()
+        meta = self.meta
+        if state == "missing":
+            return f"{self.name}: no such job"
+        bound = format_duration(meta["time"])
+        cap = format_size(meta["memory"])
+        if state == "ended":
+            result = self.result
+            text = (f"{self.name}: ENDED {result['reason']}, exit code {result['exit_code']}, "
+                    f"{format_duration(result['elapsed'])} of {bound}, "
+                    f"peak {format_size(result['peak_memory'])} of {cap}, "
+                    f"CPU {format_duration(result['cpu_seconds'])}")
+            if result.get("oom_kills"):
+                text += f", {result['oom_kills']} OOM kills"
+            if result.get("leftover_processes"):
+                text += f", {result['leftover_processes']} leftover processes ended by systemd"
+            return text
+        if state == "running":
+            usage = self.get_usage()
+            elapsed = time.time() - self.get_started()
+            return (f"{self.name}: running {format_duration(elapsed)} of {bound}, "
+                    f"memory {format_size(usage['memory'])} (peak {format_size(usage['peak'])}) of {cap}, "
+                    f"CPU {format_duration(usage['cpu'])}, log {format_size(self.log.stat().st_size if self.log.exists() else 0)}"
+                    f" | {read_last_line(self.log)}")
+        if state == "lost":
+            return (f"{self.name}: LOST: the unit is gone and left no result "
+                    f"(a reboot, a logout or a kill of the runner); log {self.log}")
+        return f"{self.name}: {state}"
+
+
+def list_jobs():
+    if not ROOT.is_dir():
+        return []
+    return [Job(folder.name) for folder in sorted(ROOT.iterdir())
+            if folder.is_dir() and (folder / "meta.json").exists()]
+
+
+def parse_cores(text):
+    """The cores of a list such as `8-12,14-27`."""
+    cores = set()
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        first, _, last = part.partition("-")
+        cores.update(range(int(first), int(last or first) + 1))
+    return cores
+
+
+def format_cores(cores):
+    """A list of cores, with runs as ranges: `16-19,22`."""
+    ordered, parts = sorted(cores), []
+    for core in ordered:
+        if parts and core == parts[-1][1] + 1:
+            parts[-1][1] = core
+        else:
+            parts.append([core, core])
+    return ",".join(str(a) if a == b else f"{a}-{b}" for a, b in parts)
+
+
+def read_core_pool():
+    usable = os.sched_getaffinity(0)
+    return parse_cores(os.environ.get("BOUNDED_RUN_CORE_POOL", CORE_POOL_DEFAULT)) & usable
+
+
+def check_room(memory, cores=0):
+    """Whether a job of `memory` and `cores` fits now: the text of the budget and the cores
+    that it gets."""
+    available = read_available_memory()
+    total = parse_size(os.environ.get("BOUNDED_RUN_TOTAL", TOTAL_DEFAULT))
+    running = [job for job in list_jobs() if job.get_state() in ("running", "starting")]
+    caps = sum(job.meta["memory"] for job in running)
+    used = sum(job.get_usage()["memory"] or 0 for job in running)
+    # What the running jobs can still take, each up to its cap: the total bounds it.
+    growth = sum(max(0, job.meta["memory"] - (job.get_usage()["memory"] or 0)) for job in running)
+    is_room = caps + memory <= total and available - memory >= RESERVE
+    held = set()
+    for job in running:
+        held.update(job.meta.get("cores") or [])
+    free = sorted(read_core_pool() - held)
+    chosen = free[:cores] if cores else []
+    is_room = is_room and len(chosen) == cores
+    text = (f"available {format_size(available)}, {len(running)} running jobs with caps "
+            f"{format_size(caps)} using {format_size(used)} (can grow {format_size(growth)}), "
+            f"new cap {format_size(memory)}, total of caps {format_size(total)}, reserve {format_size(RESERVE)}")
+    if cores:
+        text += f", cores {len(free)} free of {cores}"
+    return is_room, text, chosen
+
+
+def describe_top_processes():
+    answer = subprocess.run(["ps", "-eo", "rss,etime,user,args", "--sort=-rss"],
+                            capture_output=True, text=True)
+    lines = answer.stdout.splitlines()[1:6]
+    return "largest processes:\n" + "\n".join(
+        f"  {format_size(int(line.split()[0]) * 1024):>7} {line.split(None, 1)[1][:140]}" for line in lines)
+
+
+def make_environment(pairs, passed_names):
+    environment = {}
+    for key, value in os.environ.items():
+        if "\n" in value:
+            continue
+        if key in PASSED_NAMES or key.startswith(PASSED_PREFIXES) or key in passed_names:
+            environment[key] = value
+    path = os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin").split(":")
+    juliaup = str(Path.home() / ".juliaup" / "bin")
+    if juliaup not in path:
+        path.insert(0, juliaup)
+    environment["PATH"] = ":".join(path)
+    environment.setdefault("JULIA_NUM_PRECOMPILE_TASKS", "2")
+    for pair in pairs:
+        if "=" not in pair:
+            fail(f"not KEY=VALUE: {pair!r}")
+        key, value = pair.split("=", 1)
+        environment[key] = value
+    return environment
+
+
+def launch(name, command, folder, memory, bound, environment, note, cores=()):
+    job_folder = ROOT / name
+    job_folder.mkdir(parents=True)
+    write_json(job_folder / "meta.json",
+               {"name": name, "command": command, "cwd": folder, "memory": memory,
+                "time": bound, "created": time.time(), "note": note or "",
+                "cores": list(cores)})
+    (job_folder / "log").touch()
+    runtime_max = int(bound) + SAMPLE_WAIT + TERM_GRACE + BACKSTOP
+    arguments = ["systemd-run", "--user", "--quiet", "--collect",
+                 f"--unit={get_unit(name)}", f"--description=bounded-run {name}",
+                 f"--working-directory={folder}",
+                 "-p", f"MemoryMax={memory}", "-p", "MemorySwapMax=0",
+                 "-p", "OOMPolicy=continue", "-p", f"RuntimeMaxSec={runtime_max}",
+                 "-p", "KillMode=control-group", "-p", f"TimeoutStopSec={STOP_TIMEOUT}",
+                 *[f"--setenv={key}={value}" for key, value in environment.items()],
+                 f"--setenv=BOUNDED_RUN_JOB={name}",
+                 f"--setenv=BOUNDED_RUN_BIN={Path(__file__).resolve()}",
+                 sys.executable, "-I", str(Path(__file__).resolve()), "_runner", name]
+    answer = subprocess.run(arguments, capture_output=True, text=True)
+    if answer.returncode != 0:
+        shutil.rmtree(job_folder, ignore_errors=True)
+        fail(f"systemd-run did not start {name}: {answer.stderr.strip()}")
+
+
+# ── The runner, inside the unit ───────────────────────────────────────────────
+
+class Runner:
+    def __init__(self, name):
+        self.folder = ROOT / name
+        self.meta = read_json(self.folder / "meta.json")
+        self.cgroup = next(line[3:] for line in Path("/proc/self/cgroup").read_text().splitlines()
+                           if line.startswith("0::"))
+        self.is_stop_asked = False
+        self.is_output_open = True
+        self.child = None
+        self.pipe = None
+        self.log = None
+
+    def note(self, text):
+        self.log.write(f"[bounded-run {time.strftime('%H:%M:%S')}] {text}\n".encode())
+
+    def pump(self, seconds):
+        """Copy output into the log for `seconds`, or until the output ends."""
+        end = time.monotonic() + seconds
+        while self.is_output_open:
+            left = end - time.monotonic()
+            if left <= 0:
+                return
+            ready, _, _ = select.select([self.pipe], [], [], min(left, 1.0))
+            if not ready:
+                continue
+            try:
+                chunk = os.read(self.pipe, 1 << 16)
+            except BlockingIOError:
+                continue
+            if not chunk:
+                self.is_output_open = False
+                return
+            self.log.write(chunk)
+
+    def wait_a_while(self, seconds):
+        if self.is_output_open:
+            self.pump(seconds)
+        else:
+            time.sleep(seconds)
+
+    def end_group(self):
+        send_signal(self.child.pid, signal.SIGTERM, group=True)
+        end = time.monotonic() + TERM_GRACE
+        while self.child.poll() is None and time.monotonic() < end:
+            self.wait_a_while(0.2)
+        if self.child.poll() is None:
+            self.note(f"no end {TERM_GRACE}s after SIGTERM: SIGKILL to the process group")
+            send_signal(self.child.pid, signal.SIGKILL, group=True)
+
+    def prepare_child(self):
+        """In the child before the command: a higher OOM score, and the cores of the job."""
+        Path("/proc/self/oom_score_adj").write_text("500")
+        if self.meta.get("cores"):
+            os.sched_setaffinity(0, set(self.meta["cores"]))
+
+    def run(self):
+        signal.signal(signal.SIGTERM, lambda *_: setattr(self, "is_stop_asked", True))
+        started = time.time()
+        meta = self.meta
+        with open(self.folder / "log", "ab", buffering=0) as self.log:
+            cores = f", cores {format_cores(meta['cores'])}" if meta.get("cores") else ""
+            self.note(f"start: {shlex.join(meta['command'])} | folder {meta['cwd']}, "
+                      f"cap {format_size(meta['memory'])}{cores}, bound {format_duration(meta['time'])}")
+            try:
+                self.child = subprocess.Popen(
+                    meta["command"], cwd=meta["cwd"], stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                    preexec_fn=self.prepare_child)
+            except OSError as exception:
+                self.note(f"the command did not start: {exception}")
+                write_json(self.folder / "result.json",
+                           {"exit_code": None, "reason": f"not started: {exception}",
+                            "ended": time.time(), "elapsed": 0, "peak_memory": None,
+                            "cpu_seconds": None, "oom_kills": 0, "leftover_processes": 0})
+                return
+            write_json(self.folder / "runtime.json",
+                       {"runner": os.getpid(), "pid": self.child.pid, "cgroup": self.cgroup,
+                        "started": started})
+            self.pipe = self.child.stdout.fileno()
+            os.set_blocking(self.pipe, False)
+            reason = None
+            deadline = started + meta["time"]
+            while self.child.poll() is None:
+                self.wait_a_while(1.0)
+                if self.is_stop_asked:
+                    reason = "stopped"
+                    break
+                if time.time() >= deadline:
+                    reason = "timeout"
+                    break
+            if reason == "timeout":
+                julia = find_julia_processes(read_cgroup(CGROUP_ROOT / self.cgroup.lstrip("/"))["processes"],
+                                             exclude=os.getpid())
+                if julia:
+                    self.note(f"the time bound is reached: SIGUSR1 to julia {julia}, for its stacks")
+                    for pid in julia:
+                        send_signal(pid, signal.SIGUSR1)
+                    self.wait_a_while(SAMPLE_WAIT)
+            if reason is not None:
+                self.note(f"{reason}: SIGTERM to the process group of the command")
+                self.end_group()
+            # A grandchild can hold the output open after the command ends, so the
+            # last copy is short.
+            if self.is_output_open:
+                self.pump(2.0)
+            code = self.child.wait()
+            usage = read_cgroup(CGROUP_ROOT / self.cgroup.lstrip("/"))
+            if reason is None:
+                if code < 0 and -code == signal.SIGKILL and usage["oom_kills"] > 0:
+                    reason = "oom"
+                elif code < 0:
+                    reason = f"signal {signal.Signals(-code).name}"
+                else:
+                    reason = "exit"
+            leftovers = [pid for pid in usage["processes"] if pid != os.getpid()]
+            elapsed = time.time() - started
+            self.note(f"end: {reason}, exit code {code}, {format_duration(elapsed)}, "
+                      f"peak {format_size(usage['peak'])}"
+                      + (f", {len(leftovers)} leftover processes, which systemd ends now" if leftovers else ""))
+            write_json(self.folder / "result.json",
+                       {"exit_code": code, "reason": reason, "ended": time.time(),
+                        "elapsed": elapsed, "peak_memory": usage["peak"],
+                        "cpu_seconds": usage["cpu"], "oom_kills": usage["oom_kills"],
+                        "leftover_processes": len(leftovers)})
+
+
+# ── Commands ──────────────────────────────────────────────────────────────────
+
+def command_start(arguments):
+    name = arguments.name
+    if not NAME_PATTERN.fullmatch(name):
+        fail("a name has 1 to 48 of a-z, 0-9 and '-', and starts with a letter or a digit")
+    command = arguments.command
+    if not command:
+        fail("give the command after --")
+    memory = parse_size(arguments.memory)
+    bound = parse_duration(arguments.time)
+    folder = str(Path(arguments.cwd).resolve()) if arguments.cwd else os.getcwd()
+    if not Path(folder).is_dir():
+        fail(f"no folder {folder}")
+    environment = make_environment(arguments.env, arguments.pass_env)
+    try:
+        removed, _ = remove_ended_jobs(list_jobs(), OLD_JOB_DAYS * 86400)
+    except OSError as error:
+        removed = []
+        print(f"bounded-run: old jobs not removed: {error}", file=sys.stderr, flush=True)
+    if removed:
+        subprocess.run(["systemctl", "--user", "reset-failed", f"{UNIT_PREFIX}*"], capture_output=True)
+        print(f"bounded-run: removed {len(removed)} jobs that ended more than {OLD_JOB_DAYS} days ago",
+              file=sys.stderr, flush=True)
+    room_deadline = time.time() + (parse_duration(arguments.wait_for_room) if arguments.wait_for_room else 0)
+    while True:
+        with locked():
+            job = Job(name)
+            if job.meta is not None:
+                state = job.get_state()
+                if state in ("running", "starting"):
+                    fail(f"{name} is {state}: stop it, or take another name")
+                if not arguments.replace:
+                    fail(f"{name} exists ({state}): pass --replace, or run `bounded-run clean {name}`")
+                shutil.rmtree(job.folder)
+            is_room, text, chosen = check_room(memory, arguments.cores)
+            if is_room:
+                launch(name, command, folder, memory, bound, environment, arguments.note, chosen)
+                break
+        if time.time() >= room_deadline:
+            fail(f"no room for {name}: {text}\n{describe_top_processes()}", code=3)
+        emit(f"{name}: waiting for room: {text}")
+        time.sleep(30)
+    cores_text = ""
+    if arguments.cores:
+        cores_text = f", cores {format_cores(Job(name).meta.get('cores') or [])}"
+    print(f"started {name}: cap {format_size(memory)}{cores_text}, bound {format_duration(bound)} "
+          f"(ends by {time.strftime('%H:%M:%S', time.localtime(time.time() + bound))}), "
+          f"unit {get_unit(name)}\n  log: {ROOT / name / 'log'}\n  watch: bounded-run watch {name}",
+          flush=True)
+    if arguments.watch:
+        return watch([name], every=parse_duration(arguments.every),
+                     heartbeat=parse_duration(arguments.heartbeat),
+                     stall=parse_duration(arguments.stall), report=arguments.report)
+    return 0
+
+
+def watch(names, every=30.0, heartbeat=300.0, stall=600.0, timeout=None, report=None):
+    names = names or [job.name for job in list_jobs() if job.get_state() in ("running", "starting")]
+    if not names:
+        emit("no running job")
+        return 0
+    for name in names:
+        if Job(name).meta is None:
+            fail(f"no job {name}")
+    if timeout is None:
+        ends = [Job(name).get_started() + Job(name).meta["time"] + SAMPLE_WAIT + TERM_GRACE + BACKSTOP
+                for name in names]
+        watch_end = max(ends) + 60
+    else:
+        watch_end = time.time() + timeout
+    history = {name: [] for name in names}
+    said = {name: 0.0 for name in names}
+    warned = {name: set() for name in names}
+    done = {}
+    while True:
+        now = time.time()
+        for name in names:
+            if name in done:
+                continue
+            job = Job(name)
+            state = job.get_state()
+            if state in ENDED_STATES:
+                done[name] = job
+                emit(job.describe(state))
+                if report:
+                    pattern = re.compile(report)
+                    matches = [line for line in read_log_tail(job.log, 100000) if pattern.search(line)]
+                    for line in matches[-30:]:
+                        print(f"    {ANSI.sub('', line)[:200]}", flush=True)
+                emit(f"{name}: log {job.log}")
+                continue
+            if state != "running":
+                continue
+            usage = job.get_usage()
+            cpu = usage["cpu"] or 0.0
+            warnings = []
+            if usage["memory"] and usage["memory"] >= 0.9 * job.meta["memory"]:
+                warnings.append("memory at 90% of the cap")
+            samples = history[name]
+            samples.append((now, cpu))
+            while len(samples) > 2 and now - samples[1][0] >= stall:
+                samples.pop(0)
+            if now - samples[0][0] >= stall and cpu - samples[0][1] < 1.0:
+                warnings.append(f"no CPU for {format_duration(now - samples[0][0])}: a deadlock or a wait")
+            if now - job.get_started() >= 0.9 * job.meta["time"]:
+                warnings.append("past 90% of the time bound")
+            is_new = any(warning not in warned[name] for warning in warnings)
+            warned[name] = set(warnings)
+            if is_new or now - said[name] >= heartbeat:
+                emit(job.describe(state) + ("".join(f" | WARNING: {w}" for w in warnings)))
+                said[name] = now
+        if len(done) == len(names):
+            break
+        if now >= watch_end:
+            emit(f"the watch ends at its bound; still running: {', '.join(n for n in names if n not in done)}")
+            return 2
+        # Until each job has its first line, check each second. Between two
+        # checks, look each second for the result of a job, so an end shows at once.
+        is_first_line_due = any(said[name] == 0.0 for name in names if name not in done)
+        pause_end = time.time() + (min(every, 1.0) if is_first_line_due else every)
+        while time.time() < pause_end:
+            time.sleep(min(1.0, max(0.0, pause_end - time.time())))
+            if any((ROOT / name / "result.json").exists() for name in names if name not in done):
+                break
+    failed = [name for name, job in done.items() if not job.is_success()]
+    emit(f"all {len(names)} ended" + (f"; not a success: {', '.join(failed)}" if failed else ", each with exit code 0"))
+    return 1 if failed else 0
+
+
+def command_grow(arguments):
+    """Raise the cap of a running job, when the budget has room for the difference."""
+    name = arguments.name
+    with locked():
+        job = Job(name)
+        if job.meta is None or job.get_state() not in ("running", "starting"):
+            fail(f"{name} does not run")
+        old = job.meta["memory"]
+        text = arguments.size
+        new = old + parse_size(text[1:]) if text.startswith("+") else parse_size(text)
+        if new <= old:
+            print(f"{name}: cap {format_size(old)}, no change", flush=True)
+            return 0
+        is_room, room, _ = check_room(new - old)
+        if not is_room:
+            print(f"{name}: no room to grow to {format_size(new)}: {room}", flush=True)
+            return 3
+        answer = subprocess.run(["systemctl", "--user", "set-property", "--runtime", get_unit(name),
+                                 f"MemoryMax={new}"], capture_output=True, text=True)
+        if answer.returncode != 0:
+            fail(f"systemctl did not raise the cap of {name}: {answer.stderr.strip()}")
+        meta = dict(job.meta, memory=new)
+        write_json(job.folder / "meta.json", meta)
+    print(f"{name}: cap {format_size(old)} -> {format_size(new)}", flush=True)
+    return 0
+
+
+# A cap that a shrink sets stays this much above the memory that the job uses, so the
+# kernel does not reclaim or end a process of the job at once.
+SHRINK_MARGIN = 512 * 2**20
+
+
+def command_shrink(arguments):
+    """Lower the cap of a running job, not below what it uses and SHRINK_MARGIN, so the
+    budget of the other jobs gets the memory that this job no longer needs."""
+    name = arguments.name
+    with locked():
+        job = Job(name)
+        if job.meta is None or job.get_state() not in ("running", "starting"):
+            fail(f"{name} does not run")
+        old = job.meta["memory"]
+        used = job.get_usage()["memory"] or 0
+        new = max(parse_size(arguments.size), used + SHRINK_MARGIN)
+        new = -(-new // 2**20) * 2**20                  # a whole number of MiB
+        if new >= old:
+            print(f"{name}: cap {format_size(old)}, no change (it uses {format_size(used)})", flush=True)
+            return 0
+        answer = subprocess.run(["systemctl", "--user", "set-property", "--runtime", get_unit(name),
+                                 f"MemoryMax={new}"], capture_output=True, text=True)
+        if answer.returncode != 0:
+            fail(f"systemctl did not lower the cap of {name}: {answer.stderr.strip()}")
+        meta = dict(job.meta, memory=new)
+        write_json(job.folder / "meta.json", meta)
+    print(f"{name}: cap {format_size(old)} -> {format_size(new)}", flush=True)
+    return 0
+
+
+def command_watch(arguments):
+    return watch(arguments.names, every=parse_duration(arguments.every),
+                 heartbeat=parse_duration(arguments.heartbeat), stall=parse_duration(arguments.stall),
+                 timeout=parse_duration(arguments.timeout) if arguments.timeout else None,
+                 report=arguments.report)
+
+
+def command_status(arguments):
+    jobs = [Job(name) for name in arguments.names] if arguments.names else list_jobs()
+    if not jobs:
+        print("no job")
+    for job in jobs:
+        print(job.describe())
+        if job.meta and job.meta.get("note"):
+            print(f"    note: {job.meta['note']}")
+    return 0
+
+
+def command_log(arguments):
+    job = Job(arguments.name)
+    if job.meta is None:
+        fail(f"no job {arguments.name}")
+    for line in read_log_tail(job.log, arguments.lines):
+        print(line)
+    return 0
+
+
+def command_sample(arguments):
+    job = Job(arguments.name)
+    if job.get_state() != "running":
+        fail(f"{arguments.name} is not running")
+    julia = find_julia_processes(job.get_usage()["processes"], exclude=job.runtime["runner"])
+    if not julia:
+        fail("no julia process in the job")
+    for pid in julia:
+        send_signal(pid, signal.SIGUSR1)
+    print(f"SIGUSR1 to julia {julia}: the stacks and a profile of 1 s go to the log; "
+          f"read them with `bounded-run log {arguments.name} -n 300` in a few seconds")
+    return 0
+
+
+def command_stop(arguments):
+    names = arguments.names
+    if arguments.all:
+        names = [job.name for job in list_jobs() if job.get_state() in ("running", "starting")]
+    if not names:
+        print("no running job")
+        return 0
+    for name in names:
+        if Job(name).meta is None:
+            print(f"{name}: no such job")
+            continue
+        subprocess.run(["systemctl", "--user", "stop", get_unit(name)], capture_output=True,
+                       timeout=STOP_TIMEOUT + 30)
+        job = Job(name)
+        if job.result is None:
+            write_json(job.folder / "result.json",
+                       {"exit_code": None, "reason": "stopped", "ended": time.time(),
+                        "elapsed": time.time() - job.get_started(), "peak_memory": None,
+                        "cpu_seconds": None, "oom_kills": 0, "leftover_processes": 0})
+            job = Job(name)
+        print(job.describe())
+    return 0
+
+
+def remove_ended_jobs(jobs, older=0.0):
+    """Remove, under the lock, the folder of each job of `jobs` that ended at least `older`
+    seconds ago. A running or a starting job stays. Answer the names of the removed jobs,
+    and a line for each job that stays because it runs."""
+    removed, kept = [], []
+    with locked():
+        for job in jobs:
+            state = job.get_state()
+            if state == "missing":
+                continue
+            if state in ("running", "starting"):
+                kept.append(f"{job.name}: {state}, kept")
+                continue
+            ended = (job.result or {}).get("ended", job.meta["created"])
+            if time.time() - ended < older:
+                continue
+            shutil.rmtree(job.folder)
+            removed.append(job.name)
+    return removed, kept
+
+
+def command_clean(arguments):
+    older = parse_duration(arguments.older) if arguments.older else 0
+    jobs = [Job(name) for name in arguments.names] if arguments.names else list_jobs()
+    removed, kept = remove_ended_jobs(jobs, older)
+    for line in kept:
+        print(line)
+    for name in removed:
+        print(f"{name}: removed")
+    subprocess.run(["systemctl", "--user", "reset-failed", f"{UNIT_PREFIX}*"], capture_output=True)
+    print(f"{len(removed)} removed")
+    return 0
+
+
+def command_check(arguments):
+    problems = 0
+    for job in list_jobs():
+        if job.get_state() == "lost":
+            print(job.describe("lost"))
+            problems += 1
+    answer = subprocess.run(["systemctl", "--user", "list-units", "--all", "--plain", "--no-legend",
+                             f"{UNIT_PREFIX}*"], capture_output=True, text=True)
+    for line in answer.stdout.splitlines():
+        unit = line.split()[0]
+        name = unit[len(UNIT_PREFIX):].removesuffix(".service")
+        if not (ROOT / name / "meta.json").exists():
+            print(f"unit {unit} has no job folder: systemctl --user stop {unit}")
+            problems += 1
+    uptime = float(Path("/proc/uptime").read_text().split()[0])
+    ticks = os.sysconf("SC_CLK_TCK")
+    me = os.getuid()
+    old = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            if entry.stat().st_uid != me:
+                continue
+            stat = (entry / "stat").read_text()
+            command = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+            cgroup = (entry / "cgroup").read_text()
+        except OSError:
+            continue
+        if UNIT_PREFIX in cgroup:
+            continue
+        process_name = stat[stat.index("(") + 1:stat.rindex(")")]
+        age = uptime - int(stat[stat.rindex(")") + 2:].split()[19]) / ticks
+        if age < arguments.hours * 3600:
+            continue
+        lowered = command.lower()
+        if "vscode" in lowered or "languageserver" in lowered:
+            continue
+        if process_name in ("julia", "sleep", "timeout", "tail", "watch", "inotifywait") or "shell-snapshots" in command:
+            old.append((age, entry.name, process_name, command))
+    for age, pid, process_name, command in sorted(old, reverse=True):
+        print(f"old process {pid}, {format_duration(age)}, {process_name}: {command[-160:]}")
+        problems += 1
+    if old:
+        print(f"these {len(old)} processes run outside bounded-run for more than {arguments.hours} h; "
+              f"read each command, then `kill PID` the ones that a session left behind")
+    if not problems:
+        print("no lost job, no unit without a job, no old process outside bounded-run")
+    return 1 if problems else 0
+
+
+# ── Self test ─────────────────────────────────────────────────────────────────
+
+def command_selftest(_arguments):
+    root = Path(tempfile.mkdtemp(prefix="bounded-run-selftest-", dir="/var/tmp"))
+    environment = dict(os.environ, BOUNDED_RUN_ROOT=str(root))
+    me = [sys.executable, "-I", str(Path(__file__).resolve())]
+    prefix = f"selftest{os.getpid()}"
+    failures = []
+
+    def run(*words, check=None):
+        answer = subprocess.run([*me, *words], env=environment, capture_output=True, text=True, timeout=300)
+        if check is not None and answer.returncode != check:
+            failures.append(f"`{' '.join(words[:2])}` gave {answer.returncode}, not {check}: "
+                            f"{answer.stdout.strip()} {answer.stderr.strip()}")
+        return answer
+
+    def expect(condition, text):
+        print(("ok    " if condition else "FAIL  ") + text, flush=True)
+        if not condition:
+            failures.append(text)
+
+    def result(name):
+        return read_json(root / f"{prefix}-{name}" / "result.json") or {}
+
+    def log(name):
+        path = root / f"{prefix}-{name}" / "log"
+        return path.read_text(errors="replace") if path.exists() else ""
+
+    def start(name, *command, memory="64M", bound="60s"):
+        run("start", f"{prefix}-{name}", "--memory", memory, "--time", bound, "--", *command, check=0)
+
+    has_julia = shutil.which("julia") is not None
+    try:
+        start("ok", "bash", "-c", "echo one; sleep 1; echo two")
+        start("code", "bash", "-c", "exit 3")
+        start("timeout", "sleep", "300", bound="3s")
+        start("oom", sys.executable, "-c", "x = b'x' * (400 * 2**20); import time; time.sleep(5)", memory="100M")
+        start("stop", "sleep", "300")
+        start("leftover", "bash", "-c", "sleep 300 & echo forked")
+        start("live", "bash", "-c", "echo early; sleep 6; echo late")
+        if has_julia:
+            start("julia", "julia", "--startup-file=no", "-e",
+                  'println("julia early"); sleep(300)', memory="1G", bound="20s")
+        for name in ("cores-a", "cores-b"):
+            run("start", f"{prefix}-{name}", "--memory", "64M", "--time", "60s", "--cores", "2", "--",
+                "bash", "-c", "grep Cpus_allowed_list /proc/self/status; sleep 4", check=0)
+        many = run("start", f"{prefix}-cores-many", "--memory", "64M", "--cores", "1000", "--", "true")
+        expect(many.returncode == 3, "more cores than the pool holds are refused with exit code 3")
+        time.sleep(3)
+        held = [set(read_json(root / f"{prefix}-{name}" / "meta.json").get("cores") or [])
+                for name in ("cores-a", "cores-b")]
+        shown = [log(name) for name in ("cores-a", "cores-b")]
+        expect(all(len(cores) == 2 for cores in held) and not (held[0] & held[1])
+               and all(f"Cpus_allowed_list:\t{format_cores(cores)}" in text for cores, text in zip(held, shown)),
+               "two jobs with --cores 2 hold two cores each, not the same ones, and run on them only")
+        live = log("live").splitlines()
+        expect("early" in live and "late" not in live, "the log holds the output as it comes")
+        again = run("start", f"{prefix}-stop", "--", "true")
+        expect(again.returncode != 0 and "running" in again.stderr, "a second start of a running name is refused")
+        room = run("start", f"{prefix}-huge", "--memory", "100000G", "--", "true")
+        expect(room.returncode == 3, "a cap with no room is refused with exit code 3")
+        grown = run("grow", f"{prefix}-stop", "+64M")
+        expect(grown.returncode == 0 and read_json(root / f"{prefix}-stop" / "meta.json")["memory"] == 2 * 64 * 2**20
+               and "MemoryMax" not in grown.stderr, "a running job grows its cap when the budget has room")
+        run("grow", f"{prefix}-stop", "1G", check=0)
+        shrunk = run("shrink", f"{prefix}-stop", "700M")
+        expect(shrunk.returncode == 0 and read_json(root / f"{prefix}-stop" / "meta.json")["memory"] == 700 * 2**20,
+               "a running job shrinks its cap to a size above its use")
+        run("shrink", f"{prefix}-stop", "1M", check=0)
+        kept = read_json(root / f"{prefix}-stop" / "meta.json")["memory"]
+        expect(512 * 2**20 <= kept < 700 * 2**20, "a shrink keeps the cap 512 MiB above the use of the job")
+        expect("BOUNDED_RUN_JOB" in Path(f"/proc/{read_json(root / f'{prefix}-stop' / 'runtime.json')['pid']}/environ").read_bytes().decode(errors="replace"),
+               "the command of a job knows the name of its job")
+        status = run("status", check=0).stdout
+        expect(f"{prefix}-stop: running" in status, "status shows a running job")
+        run("stop", f"{prefix}-stop", check=0)
+        expect(result("stop").get("reason") == "stopped", "a stop ends the job with the reason stopped")
+        expect(not is_unit_active(f"{prefix}-stop"), "a stop leaves no unit")
+        names = ["ok", "code", "timeout", "oom", "leftover", "live", "cores-a", "cores-b"] + (["julia"] if has_julia else [])
+        watched = run("watch", *[f"{prefix}-{name}" for name in names], "--every", "1", "--timeout", "120s")
+        expect(watched.returncode == 1, "a watch of jobs with a failure ends with exit code 1")
+        ok = run("watch", f"{prefix}-ok", "--every", "1", "--timeout", "30s")
+        expect(ok.returncode == 0 and "exit code 0" in ok.stdout, "a watch of a success ends with exit code 0")
+        expect(result("ok").get("reason") == "exit" and result("ok").get("exit_code") == 0
+               and {"one", "two"} <= set(log("ok").splitlines()), "a command that ends well: exit code 0 and its output")
+        expect(result("code").get("exit_code") == 3, "the exit code of the command is kept")
+        expect(result("timeout").get("reason") == "timeout" and result("timeout").get("elapsed", 99) < 3 + TERM_GRACE + 5,
+               "the runner ends a command at its time bound")
+        expect(result("oom").get("reason") == "oom" and result("oom").get("oom_kills", 0) >= 1,
+               "an OOM kill at the cap is recorded, and the runner survives it")
+        expect("late" in log("live").splitlines(), "the log holds the late output")
+        time.sleep(2)
+        expect(result("leftover").get("leftover_processes", 0) >= 1 and not is_unit_active(f"{prefix}-leftover"),
+               "a grandchild that outlives the command ends with the unit")
+        if has_julia:
+            expect(result("julia").get("reason") == "timeout" and "julia early" in log("julia").splitlines()
+                   and "Information request received" in log("julia"),
+                   "a julia process prints its stacks into the log at the time bound")
+        old_end = time.time() - (OLD_JOB_DAYS + 1) * 86400
+        recent_end = time.time() - (OLD_JOB_DAYS - 1) * 86400
+        for name, end in [("old", old_end), ("recent", recent_end)]:
+            (root / f"{prefix}-{name}").mkdir()
+            write_json(root / f"{prefix}-{name}" / "meta.json", {"created": end - 60})
+            write_json(root / f"{prefix}-{name}" / "result.json",
+                       {"exit_code": 0, "reason": "exit", "ended": end})
+        start("after", "true")
+        expect(not (root / f"{prefix}-old").exists() and (root / f"{prefix}-recent").exists(),
+               f"a start removes a job that ended more than {OLD_JOB_DAYS} days ago, and keeps a newer one")
+        run("watch", f"{prefix}-after", "--every", "1", "--timeout", "30s")
+        run("clean", check=0)
+        expect(not any(root.glob(f"{prefix}-*")), "clean removes every ended job")
+    finally:
+        for name in ["ok", "code", "timeout", "oom", "stop", "leftover", "live", "julia", "after", "cores-a", "cores-b"]:
+            if is_unit_active(f"{prefix}-{name}"):
+                subprocess.run(["systemctl", "--user", "stop", get_unit(f"{prefix}-{name}")], capture_output=True)
+        shutil.rmtree(root, ignore_errors=True)
+    print(f"selftest: {'all pass' if not failures else f'{len(failures)} failures'}", flush=True)
+    return 1 if failures else 0
+
+
+# ── Entry ─────────────────────────────────────────────────────────────────────
+
+def main():
+    if sys.argv[1:2] == ["_runner"]:
+        Runner(sys.argv[2]).run()
+        return 0
+    parser = argparse.ArgumentParser(prog="bounded-run", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command_name", required=True)
+
+    start = commands.add_parser("start", help="start a job: bounded-run start NAME [options] -- COMMAND...")
+    start.add_argument("name")
+    start.add_argument("--memory", default="8G", help="the memory cap (default 8G)")
+    start.add_argument("--time", default="30m", help="the time bound (default 30m)")
+    start.add_argument("--cwd", help="the folder of the command (default: the current folder)")
+    start.add_argument("--env", action="append", default=[], help="KEY=VALUE for the command; repeat it")
+    start.add_argument("--pass-env", action="append", default=[],
+                       help="pass this variable of the caller; HOME, PATH, DISPLAY, JULIA_* and SDL_* pass always")
+    start.add_argument("--note", help="what the job is for, shown by status")
+    start.add_argument("--cores", type=int, default=0,
+                       help="hold this many free cores of the pool and run on them only (default: no cores held)")
+    start.add_argument("--wait-for-room", help="wait at most this long for the memory and the cores (default: no wait)")
+    start.add_argument("--replace", action="store_true", help="remove an ended job of the same name first")
+    start.add_argument("--watch", action="store_true", help="watch the job until it ends, then exit with its success")
+    start.add_argument("--report", help="with --watch: at the end, print the log lines that match this regex")
+    start.add_argument("--every", default="30", help="with --watch: seconds between two checks (default 30)")
+    start.add_argument("--heartbeat", default="300", help="with --watch: a line at least this often (default 300 s)")
+    start.add_argument("--stall", default="600", help="with --watch: warn after this long with no CPU (default 600 s)")
+
+    watch_parser = commands.add_parser("watch", help="watch jobs until they end; exit 0 when each ended with exit code 0")
+    watch_parser.add_argument("names", nargs="*", help="default: every running job")
+    watch_parser.add_argument("--every", default="30", help="seconds between two checks (default 30)")
+    watch_parser.add_argument("--heartbeat", default="300", help="a line at least this often (default 300 s)")
+    watch_parser.add_argument("--stall", default="600", help="warn after this long with no CPU (default 600 s)")
+    watch_parser.add_argument("--timeout", help="the bound of the watch (default: the latest backstop of the jobs + 60 s)")
+    watch_parser.add_argument("--report", help="at the end of a job, print the log lines that match this regex")
+
+    status = commands.add_parser("status", help="the state of the jobs")
+    status.add_argument("names", nargs="*")
+    log = commands.add_parser("log", help="the last lines of the log of a job")
+    log.add_argument("name")
+    log.add_argument("-n", dest="lines", type=int, default=40)
+    sample = commands.add_parser("sample", help="SIGUSR1 to each julia process of a running job: stacks into the log")
+    sample.add_argument("name")
+    stop = commands.add_parser("stop", help="stop jobs and everything that they started")
+    stop.add_argument("names", nargs="*")
+    stop.add_argument("--all", action="store_true")
+    clean = commands.add_parser("clean", help="remove the folders of ended and lost jobs")
+    clean.add_argument("names", nargs="*")
+    clean.add_argument("--older", help="only jobs that ended at least this long ago")
+    check = commands.add_parser("check", help="find lost jobs, units with no job, and old processes outside bounded-run")
+    check.add_argument("--hours", type=float, default=3.0)
+    commands.add_parser("selftest", help="test bounded-run itself, in a folder of its own (about 1 minute)")
+    grow = commands.add_parser("grow", help="raise the cap of a running job when the budget has room")
+    grow.add_argument("name")
+    grow.add_argument("size", help="the new cap, such as 12G, or +SIZE for more")
+    shrink = commands.add_parser("shrink", help="lower the cap of a running job, not below its use and 512 MiB")
+    shrink.add_argument("name")
+    shrink.add_argument("size", help="the new cap, such as 4G")
+
+    # The command of a start follows the first `--`, so that its own options never
+    # reach this parser.
+    words = sys.argv[1:]
+    command = []
+    if "--" in words:
+        command = words[words.index("--") + 1:]
+        words = words[:words.index("--")]
+    arguments = parser.parse_args(words)
+    arguments.command = command
+    handlers = {"start": command_start, "watch": command_watch, "status": command_status,
+                "log": command_log, "sample": command_sample, "stop": command_stop,
+                "clean": command_clean, "check": command_check, "selftest": command_selftest,
+                "grow": command_grow, "shrink": command_shrink}
+    return handlers[arguments.command_name](arguments)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
