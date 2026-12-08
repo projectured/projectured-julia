@@ -161,8 +161,7 @@ test_json()               # today: its parts compile the code that they use
     `Base.generating_output()` holds). The workload calls `Pkg.activate` in a temporary
     folder and puts back the depot path and the load path, but not the active project.
   - **The two corrections, on the branch `image-faults` of CompilerServer.jl** (the owner,
-    2026-12-08: way A of section 9, point 1), each with a unit test; the 482 unit tests
-    pass:
+    2026-12-08: way A of section 9, point 1), each with a unit test:
     - `bb13214`: the hash of a method source calls `hash` only for the value types of
       Base. A number of another type enters by its fields, or by its bytes when its type is
       primitive.
@@ -170,6 +169,13 @@ test_json()               # today: its parts compile the code that they use
       the packages, when each package that triggers it is in the manifest and is no path
       package. The loaded process then loads the extension from its file, and its workload
       does not run there.
+  - **The second run, 2026-12-08, with these two corrections** (a test session of another
+    session ran on the machine, so the run gives no time): the application of
+    `environment/all` loads, `Revise` too, and the program is 177,707 functions. The compile
+    stops in a second place of the kind of fault 2: `apart_same` compares two parts of a
+    record with `isequal`, which is a method of DecFP for two `Dec32` values. The correction
+    is `a51affa` on the same branch, with its unit test; the 488 unit tests pass. A value of
+    a bits type that is no value of Base compares by its bits, and an array by its elements.
 - [ ] **2. One sample from the image, before and after an edit.** The 23 parts of
   `test_json` and the parts of `test_kernel` in a process that starts with the image: the
   time, the compile, and the counts beside those of a run without the image. Then an edit of
