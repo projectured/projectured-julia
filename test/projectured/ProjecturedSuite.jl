@@ -80,6 +80,7 @@ import ProjecturedKernelTest: test_printer, test_reader, test_repl,
                               _ALL_READER_EVENTS, _assert_reaches_all
 import ProjecturedPlatformTest: collect_position_selections, collect_tree_selections,
                                  test_focusing
+import ProjecturedPlatformTest: find_reference_round_trip_faults, _collect_iomaps, _format_round_trip_fault
 # The navigation presets over the generic driver (position + tree gesture sets).
 import ProjecturedPlatformTest: test_position_navigation, test_tree_navigation,
                               explore_position_selections, explore_tree_selections
@@ -725,7 +726,7 @@ export measure_printer_locality, explore_selection_locality, test_selection_loca
 export explore_structural_locality, report_structural_locality, test_template_structural_locality, test_graphics_structural_locality
 export explore_value_locality, test_value_locality, test_value_localities
 export explore_position_selections, collect_position_selections, collect_tree_selections, collect_json_tree_selections
-export test_recursion_contract, test_recursion_contracts, walk_recursion_contract, walk_reference_roundtrip, probe_delegation
+export test_recursion_contract, test_recursion_contracts, walk_recursion_contract, probe_delegation
 export test_reader, test_readers, walk_reader_events
 export test_repl, test_repls, walk_repl_loop
 export test_catalog, test_catalog_clicks, test_catalog_typeins

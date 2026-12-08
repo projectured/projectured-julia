@@ -794,9 +794,11 @@ walkers rather than introducing an interface method:
   `collect_tree_selections` and assert `map_reference_forward` returns a non-`nothing`
   image for each. A deeply nested reference can only have an image if the mapper
   delegated all the way down; a flattening mapper drops what it never recursed into.
-- **Round-trip** — `map_reference_backward(map_reference_forward(ref))` returns the
-  original, a reference to a projection-introduced position included. Round-tripping
-  at every level is the signature of lockstep recursion.
+- **Round-trip** — the two reference maps of each IO map of a print keep two laws. The
+  image of a reference of the input has an answer, and that answer has the same image.
+  The answer for a reference of the output has an image, and the image gives the answer
+  again. An image names a part of the output, and an answer names a part of the input.
+  Round-tripping at every level is the signature of lockstep recursion.
 - **Printer lockstep** — reuse `_walk!` to reach every iomap; for any iomap carrying
   `child_iomaps`, assert each `child_iomap.output` is object-identical to the
   corresponding child of the parent output (the printer spliced delegated children,
@@ -814,17 +816,24 @@ The harness lives in
 |---|---|
 | `test_recursion_contract(example)` / `test_recursion_contracts()` | `@testset` running the delegation probe over the curated structural pipelines (`json`, `xml`, `syntax`, `math`). |
 | `probe_delegation(doc, proj)` | Re-invokes each node projection with a spy `recursion` and reports `(projection_name, count, delegated, broken)` per node. |
-| `walk_reference_roundtrip(doc, proj)` | The reachability + round-trip check, returning findings as a `Vector{String}` for REPL use. |
 | `walk_recursion_contract(doc, proj)` | Both checks combined, findings as a `Vector{String}`. |
+
+The check of the round trip is in
+[ReferenceRoundTripTest.jl](../../test/platform/projection/ReferenceRoundTripTest.jl) of the
+platform tests, so the tests of each package can run it on their own documents:
+
+| Function | What it does |
+|---|---|
+| `find_reference_round_trip_faults(iomap)` | Each reference at which an IO map of the print breaks a law, with the IO map that makes the fault. It tries carets, ranges and whole parts, and no IO map that prints graphics. |
+| `test_reference_round_trip(example)` | `@testset` that prints the example and asserts that the print has no such fault. |
 
 The asserted check is the **delegation probe** — the discriminating test, which adds
 no per-projection generic function (the spy is an ordinary higher-order projection).
 Every probed node now delegates: `SyntaxCompoundToText` was the last flattener (reached
 transitively by all four examples) and the refactor in
 [plan/done/syntaxtotext-delegation.md](../../plan/done/syntaxtotext-delegation.md) converted it to School A, so it is now a plain
-`@test`. `test_recursion_contracts()` is opt-in (not yet wired into `test_all`); the
-reference round-trip is exposed as the REPL walkers above rather than asserted,
-pending calibration on a running editor.
+`@test`. `test_recursion_contracts()` is opt-in (not yet wired into `test_all`), and no suite runs
+`test_reference_round_trip` over the examples.
 
 ## Scale: does a pane of 20,000 tasks stay a window?
 

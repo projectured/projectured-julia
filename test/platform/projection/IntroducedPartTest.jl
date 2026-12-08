@@ -2,13 +2,6 @@
 # the projection that printed it: its introduced step holds the path of the part
 # in that projection's output, and the path maps forward to the same place again.
 
-# The path without its types, also inside an introduced step.
-_ip_strip(path::ConcreteReference) =
-    ConcreteReference(_ip_strip(path.head), _ip_strip(strip_reference_types(path.tail)))
-_ip_strip(step::ProjectionReferenceStep) =
-    ProjectionReferenceStep(step.projection, _ip_strip(strip_reference_types(step.output_path)))
-_ip_strip(other) = strip_reference_types(other)
-
 # The steps of `path`, the steps inside an introduced step included.
 _ip_steps(path::ConcreteReference) = vcat(Any[path.head], _ip_steps(path.head), _ip_steps(path.tail))
 _ip_steps(step::ProjectionReferenceStep) = _ip_steps(step.output_path)
@@ -32,7 +25,7 @@ function test_introduced_part_round_trip()
     paths = Any[]
     for k in 0:200
         path = map_reference_backward(chain, iomap, caret(k))
-        path === nothing || push!(paths, _ip_strip(path))
+        path === nothing || push!(paths, _strip_every_type(path))
     end
     @test length(paths) > 10
 
@@ -41,7 +34,7 @@ function test_introduced_part_round_trip()
             forward = map_reference_forward(chain, iomap, path)
             @test forward !== nothing
             forward === nothing && continue
-            @test _ip_strip(map_reference_backward(chain, iomap, forward)) == path
+            @test _strip_every_type(map_reference_backward(chain, iomap, forward)) == path
         end
     end
 
@@ -98,15 +91,15 @@ function test_every_kind_of_path()
         target = point(k)
         @test target isa ReplaceMouseTargetOperation
         target isa ReplaceMouseTargetOperation || continue
-        @test _ip_strip(get_operation_path(target)) ==
-              _ip_strip(find_whole_part(document, get_operation_path(selection)))
+        @test _strip_every_type(get_operation_path(target)) ==
+              _strip_every_type(find_whole_part(document, get_operation_path(selection)))
         compared += 1
     end
     @test compared > 10
 
     @testset "the pointer on the inner bracket" begin
         is_inner_bracket(path) = begin
-            path = _ip_strip(path)
+            path = _strip_every_type(path)
             path isa ConcreteReference && path.head == ElementReferenceStep(2) &&
                 path.tail isa ConcreteReference && path.tail.head isa ProjectionReferenceStep &&
                 get_reference_head(path.tail.head.output_path) == FieldReferenceStep("open")
@@ -116,7 +109,7 @@ function test_every_kind_of_path()
         k === nothing && return
         evaluate_operation((document = document,), point(k - 1))
         inner = document[2]
-        @test _ip_strip(document.mouse_target).head == ElementReferenceStep(2)
+        @test _strip_every_type(document.mouse_target).head == ElementReferenceStep(2)
         @test inner.mouse_target isa ConcreteReference
         @test inner.mouse_target.head isa ProjectionReferenceStep
         @test inner.mouse_target.head.projection isa CollectionCellVectorToSyntax
@@ -141,7 +134,7 @@ function test_output_paths()
     caret(k) = ConcreteReference(RangeReferenceStep(k, k), EmptyReference())
     select(k) = read_intent(chain, nothing, Intent(ReplaceSelectionOperation(caret(k))), iomap).operation
     is_inner_bracket(path) = begin
-        path = _ip_strip(path)
+        path = _strip_every_type(path)
         path isa ConcreteReference && path.head == ElementReferenceStep(2) &&
             path.tail isa ConcreteReference && path.tail.head isa ProjectionReferenceStep
     end

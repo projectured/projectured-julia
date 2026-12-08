@@ -11,25 +11,17 @@
 #
 # This harness is the *external* validation the contract calls for: it drives
 # the existing four functions over example pipelines and adds NO new
-# per-projection generic function. It reuses `_walk!` (PrinterTest.jl),
-# `collect_position_selections` (SelectionEnumeration.jl), and `strip_reference_types`.
+# per-projection generic function. It reuses `_walk!` (PrinterTest.jl) and
+# `_collect_iomaps` (ReferenceRoundTripTest.jl).
 #
-# Two checks:
+# The delegation probe re-invokes a node projection's `print_document` with a *spy*
+# recursion that counts how often it is called, and forces the result so the lazy child
+# cells run. A node whose input has projectable children MUST call the spy at least once;
+# a projection that flattens its subtree (ignores `recursion`) never does. There are no
+# known flatteners, so every probed node is a plain `@test`.
 #
-#   1. Delegation probe (the discriminating check).  Re-invokes a node
-#      projection's `print_document` with a *spy* recursion that counts how
-#      often it is called, and forces the result so the lazy child cells run.
-#      A node whose input has projectable children MUST call the spy at least
-#      once; a projection that flattens its subtree (ignores `recursion`) never
-#      does. There are no known flatteners, so every probed node is a plain
-#      `@test`.
-#
-#   2. Reference reachability + round-trip.  For every content caret enumerated
-#      from the document, `map_reference_forward` must yield an image (the
-#      mapper descended all the way to the leaf), and `map_reference_backward`
-#      of that image must return the original (modulo TypeReferenceStep checkpoints
-#      and the documented ProjectionReferenceStep/flat-offset collapse) — the
-#      signature of lockstep recursion across the whole pipeline.
+# The other half of the contract, that the two reference maps recurse in lockstep, is the
+# round trip of each IO map: `find_reference_round_trip_faults` of `ProjecturedPlatformTest`.
 # ═══════════════════════════════════════════════════════════════════════════
 
 # ── Spy recursion ─────────────────────────────────────────────────────────
@@ -70,35 +62,6 @@ end
 # `@test_broken` until fixed.
 _is_known_flattener(p) = nameof(typeof(p)) in ()
 
-# Collect every IoMap reachable from `iomap`, forcing cells along the way, so we
-# can probe each node projection that actually ran in the pipeline.
-function _collect_iomaps!(x, visited::Set{UInt64}, out::Vector{Any})
-    x === nothing && return
-    x isa Bool && return; x isa Number && return
-    x isa AbstractString && return; x isa Symbol && return
-    x isa Function && return; x isa DataType && return; x isa Module && return
-    # Same node cap `_walk!` uses, so a lazy/infinite document (e.g. an infinite
-    # ListNode) can't run the collector away.
-    length(visited) >= _WALK_MAX_NODES && return
-    id = objectid(x)
-    id in visited && return
-    push!(visited, id)
-    if x isa IoMap
-        push!(out, x)
-    end
-    if x isa Cell
-        val = try x[] catch; return end
-        _collect_iomaps!(val, visited, out)
-    elseif x isa Vector
-        for el in x; _collect_iomaps!(el, visited, out); end
-    else
-        for fname in fieldnames(typeof(x))
-            fval = try getfield(x, fname) catch; continue end
-            _collect_iomaps!(fval, visited, out)
-        end
-    end
-end
-
 """
     probe_delegation(document, projection) -> Vector{NamedTuple}
 
@@ -114,10 +77,8 @@ function probe_delegation(document, projection)
     catch e
         return results
     end
-    iomaps = Any[]
-    _collect_iomaps!(top, Set{UInt64}(), iomaps)
     seen = Set{Tuple{UInt64,UInt64}}()
-    for im in iomaps
+    for im in _collect_iomaps(top)
         p = im.projection
         input = im.input
         # Higher-order composers delegate to pipeline *stages*, not to a child
@@ -148,50 +109,6 @@ function probe_delegation(document, projection)
     results
 end
 
-# ── Reference reachability + round-trip ───────────────────────────────────
-
-"""
-    walk_reference_roundtrip(document, projection) -> errors::Vector{String}
-
-For every caret in `collect_position_selections(document)`, map it forward through
-the top projection and assert it has an image (reachability), then map that
-image back and assert it equals the original (round-trip, modulo TypeReferenceStep
-checkpoints). Errors are returned as strings for REPL use.
-"""
-function walk_reference_roundtrip(document, projection)
-    errors = String[]
-    clear_selection!(document)
-    iomap = try
-        print_document(projection, document)
-    catch e
-        push!(errors, "print_document threw: $e")
-        return errors
-    end
-    for ref in collect_position_selections(document)
-        fwd = try
-            map_reference_forward(projection, iomap, ref)
-        catch e
-            push!(errors, "forward threw on $(strip_reference_types(ref)): $e")
-            continue
-        end
-        if fwd === nothing
-            push!(errors, "no forward image (mapper did not reach) for $(strip_reference_types(ref))")
-            continue
-        end
-        back = try
-            map_reference_backward(projection, iomap, fwd)
-        catch e
-            push!(errors, "backward threw on $(strip_reference_types(ref)): $e")
-            continue
-        end
-        back === nothing && continue   # projection-introduced position with no pre-image
-        if strip_reference_types(back) != strip_reference_types(ref)
-            push!(errors, "round-trip mismatch: $(strip_reference_types(ref)) -> $(strip_reference_types(back))")
-        end
-    end
-    errors
-end
-
 # ── Combined walker (non-@testset, REPL-friendly) ─────────────────────────
 
 """
@@ -208,7 +125,8 @@ function walk_recursion_contract(document, projection)
         marker = r.broken ? " (known — recorded in _is_known_flattener)" : ""
         push!(errors, "$(r.projection_name) has projectable children but never delegated to `recursion`$marker")
     end
-    append!(errors, walk_reference_roundtrip(document, projection))
+    append!(errors, map(_format_round_trip_fault,
+                        find_reference_round_trip_faults(print_document(projection, document))))
     errors
 end
 
@@ -232,11 +150,6 @@ function test_recursion_contract(label, document, projection)
                 @test r.delegated
             end
         end
-        # Reference reachability + round-trip is exposed as the `walk_reference_roundtrip`
-        # / `walk_recursion_contract` REPL walkers rather than asserted here: it maps
-        # through the full graphics pipeline and its tolerance to the documented
-        # ProjectionReferenceStep / flat-offset collapse needs calibrating on a running
-        # editor before it becomes a hard assertion (see the plan's Verification).
     end
 end
 

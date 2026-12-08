@@ -484,6 +484,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     TestPart(() -> test_part_click(text_example); name = "test_part_click(text_example)"),
     test_syntax_part_click,
     test_row_part_click,
+    test_reference_round_trip_check,
     test_application_workload,
     TestPart(test_window_workload; level = :slow),
     test_file_workload,
@@ -552,6 +553,8 @@ export POSITION_NAVIGATION_KEYS, POSITION_SEED_GESTURE, TREE_NAVIGATION_KEYS, TR
 export walk_typein, test_typein
 export is_link_text_underlined
 export walk_part_clicks, test_part_click, test_syntax_part_click, test_row_part_click, classify_part_click_failure, find_part_click_mark
+export ReferenceRoundTripFault, find_reference_round_trip_faults, test_reference_round_trip,
+       test_reference_round_trip_check
 export CATALOG_TESTERS, test_catalog_examples, find_catalog_coverage_gap, test_atom_coverage
 export test_click_roundtrip, test_text_navigation_invariants,
        _find_text_iomap, _find_cursor_rect, _pipeline_measure, _segment_x_at,
