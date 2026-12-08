@@ -256,6 +256,7 @@ function map_reference_forward(p::AssistantToWidgetSplitPane, iomap, reference)
     introduced = find_introduced_path(p, reference)
     introduced === nothing || return introduced
     @reference_case reference begin
+        ∅                                => @reference ::WidgetSplitPane
         ::Assistant.conversation.rest... => @reference ::WidgetSplitPane.elements::CellVector[1]::LayoutConstraint.child::WidgetScrollPane.content.^(rest)
         ::Assistant.draft.rest...        => @reference ::WidgetSplitPane.elements::CellVector[2]::LayoutConstraint.child::WidgetScrollPane.content.^(rest)
     end

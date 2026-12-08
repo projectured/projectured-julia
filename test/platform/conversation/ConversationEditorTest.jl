@@ -121,3 +121,25 @@ function test_control_bar_light()
         @test _count_drawn_rects(content(), x, y) == at_rest
     end
 end
+
+"""
+    test_assistant_round_trip()
+
+The reference maps of an assistant, of its conversation, of each turn and of its draft
+agree, also for a whole one: a whole turn is the whole card that shows it.
+"""
+function test_assistant_round_trip()
+    @testset "the reference maps of an assistant agree" begin
+        a = Assistant(; llm = FakeLlm("ok"))
+        push!(a.conversation.turns, ConversationTurn(:user, [ConversationPart("hi")]))
+        push!(a.conversation.turns, ConversationTurn(:assistant, [ConversationPart("there")]))
+        iomaps = ProjecturedPlatformTest._collect_iomaps(print_document(_make_draft_press_projection(), a))
+        for projection_type in (AssistantToWidgetSplitPane, ConversationConversationToWidgetComposite,
+                                ConversationTurnToWidgetComposite, ConversationComposerToWidget)
+            found = filter(iomap -> iomap.projection isa projection_type, iomaps)
+            @test !isempty(found)
+            @test all(iomap -> map_reference_forward(iomap.projection, iomap, EmptyReference()) isa EmptyReference, found)
+        end
+        test_reference_round_trip("an assistant with two turns", a, _make_draft_press_projection())
+    end
+end

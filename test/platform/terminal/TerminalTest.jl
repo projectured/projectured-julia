@@ -127,6 +127,12 @@ end
     @test startswith(only(_terminal_texts(missing)), "The program can not start: ")
 end
 
+@testset "the whole terminal is the whole column, both ways" begin
+    iomap = print_document(TerminalToWidget(), TerminalDocument(`true`))
+    @test map_reference_forward(iomap.projection, iomap, EmptyReference()) isa EmptyReference
+    @test map_reference_backward(iomap.projection, iomap, EmptyReference()) isa EmptyReference
+end
+
 @testset "an undo of a send gives the line back, and a bar beside the input line is no caret" begin
     terminal = TerminalDocument(`true`)
     terminal.input.value = "code"

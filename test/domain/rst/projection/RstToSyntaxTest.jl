@@ -1,12 +1,15 @@
 # The rendered form of an RST image draws the picture file that the image holds as an
 # inline picture, sized from the head of the file, and the figures and the images of
-# an RST file in a tab hold the editor's one picture file of their path.
+# an RST file in a tab hold the editor's one picture file of their path. The reference
+# maps of the rendered form agree.
 
 """
     test_rst_to_syntax()
 
-The image span of the rendered RST form asks for the size of its file, and a figure
-and an image of a file in a tab hold one picture file of their path, watched once.
+The image span of the rendered RST form asks for the size of its file, the reference
+maps of a paragraph agree, a whole run of text shows its mark when an Alt+double click
+selects it, and a figure and an image of a file in a tab hold one picture file of their
+path, watched once.
 """
 function test_rst_to_syntax()
 @testset "RstToSyntax" begin
@@ -20,6 +23,13 @@ function test_rst_to_syntax()
             image.picture = file => held
             print_document(projection, image).output.value
         end
+    end
+
+    @testset "the reference maps agree, and a whole run of text shows its mark" begin
+        test_reference_round_trip("a paragraph", parse_rst("abc **bold** *it*\n"),
+                                  RecursiveProjection(RstToSyntax(; style = :rendered)))
+        test_part_click(Example("rst_text", () -> RstText("some text"),
+                                () -> NaturalToGraphics(measure = FontFileMeasure())))
     end
 
     @testset "a figure and an image of a file in a tab hold one picture of their path" begin

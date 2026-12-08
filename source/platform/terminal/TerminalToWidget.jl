@@ -90,11 +90,13 @@ function print_document(p::TerminalToWidget, recursion, terminal::TerminalDocume
     iomap
 end
 
-# `input.<rest>` → the pane of the input line, and `<rest>` in it. A part that the
-# view drew is the path that its introduced reference holds.
+# The whole terminal → the whole column. `input.<rest>` → the pane of the input
+# line, and `<rest>` in it. A part that the view drew is the path that its introduced
+# reference holds.
 function map_reference_forward(p::TerminalToWidget, iomap::SimpleIoMap, reference)
     introduced = find_introduced_path(p, reference)
     introduced === nothing || return introduced
+    reference isa EmptyReference && return EmptyReference(get_reference_node_type(iomap.output))
     reference isa ConcreteReference || return nothing
     head = reference.head
     head isa FieldReferenceStep && head.name == "input" || return nothing

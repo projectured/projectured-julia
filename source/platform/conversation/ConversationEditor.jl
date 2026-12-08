@@ -724,7 +724,9 @@ end
 # selection is.
 
 # parts[i].content.value{s:e}  →  children[i].content.elements[k].content{s:e}
+# The whole draft is the whole stack of cards.
 function map_reference_forward(::ConversationComposerToWidget, iomap, reference)
+    reference isa EmptyReference && return EmptyReference(get_reference_node_type(iomap.output))
     reference isa ConcreteReference || return nothing
     h = reference.head
     (h isa FieldReferenceStep && h.name == "parts") || return nothing

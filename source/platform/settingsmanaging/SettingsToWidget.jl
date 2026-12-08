@@ -78,10 +78,10 @@ function print_document(p::SettingsToWidget, recursion, settings::Settings, ctx)
     column = VerticalLayout(Any[cards..., buttons]; gap = unwrap_cell(p.section_gap))
     set_children_path_computations!((cards..., buttons), column, FieldReferenceStep("children"))
     output = WidgetScrollPane(column; grows = (width = false, height = true))
-    # Each kind of path of the settings names a part of the tab: the output holds
+    # Each kind of path of the settings names the tab or a part of it: the output holds
     # its image, and each widget below it the part of the paths of the widget that
     # holds it, from the place where the printer makes it.
-    set_output_path_computations!(output, settings, path -> find_introduced_path(p, path))
+    set_output_path_computations!(output, settings, path -> map_reference_forward(p, nothing, path))
     set_child_path_computations!(column, output, FieldReferenceStep("content"))
     SettingsToWidgetIoMap(p, settings, output, controls)
 end
@@ -102,15 +102,9 @@ end
 
 # The write of a control becomes the write of its setting, and an edit of the text
 # of a setting the write of the whole text, as on the page of a group. Every other
-# operation takes the default way back of the kernel.
+# operation takes the default way back of the kernel, and a path the default maps:
+# the settings are the tab, and each part of the tab is a part that the view drew.
 map_operation_backward(::SettingsToWidget, iomap::SettingsToWidgetIoMap, operation::ReplaceReferencedValueOperation) =
     _read_control_write(iomap, operation)
 map_operation_backward(p::SettingsToWidget, iomap::SettingsToWidgetIoMap, operation::ReplaceStringRangeOperation) =
     _read_text_edit(p, iomap, operation)
-
-# ── Reference mapping ─────────────────────────────────────────────────────
-# A path of the settings through this projection names a path in the widgets of
-# the tab, and a widget of the tab maps back to such a path.
-
-map_reference_forward(p::SettingsToWidget, ::SettingsToWidgetIoMap, reference) =
-    find_introduced_path(p, reference)

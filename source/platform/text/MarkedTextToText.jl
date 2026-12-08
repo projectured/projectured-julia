@@ -45,10 +45,12 @@ MarkedTextToText(; theme = nothing, style = get_text_style(theme, :plain_text),
 
 # ── The places ──────────────────────────────────────────────────────────────
 
-# Forward: the place `.text{s:e}` of the document is the flat range `{s:e}` of the
-# block, because the lines of the block are the lines of the string.
+# Forward: the whole document is the whole block. The place `.text{s:e}` of the
+# document is the flat range `{s:e}` of the block, because the lines of the block
+# are the lines of the string.
 function _forward_marked_text(reference)
     @reference_case reference begin
+        ∅ => @reference ::TextBlock
         text{s:e} => make_flat_range_reference(s, e; direction = get_range_direction(reference))
     end
 end

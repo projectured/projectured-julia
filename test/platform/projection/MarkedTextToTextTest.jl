@@ -116,6 +116,12 @@ end
     @test get_range_direction(map_reference_forward(p, iomap, back)) === :backward
 end
 
+@testset "the whole document is the whole block, and the maps agree" begin
+    iomap = _mt_print(MarkedText(text = _MT_SOURCE, marks = _mt_marks()))
+    @test map_reference_forward(iomap.projection, iomap, EmptyReference()) isa EmptyReference
+    test_reference_round_trip("a marked text", MarkedText(text = _MT_SOURCE, marks = _mt_marks()), MarkedTextToText())
+end
+
 @testset "an edit of lines is an edit of the string at the same offsets" begin
     iomap = _mt_print(MarkedText(text = _MT_SOURCE, marks = _mt_marks()))
     op = read_intent(MarkedTextToText(), nothing, Intent(ReplaceTextRangeOperation(make_flat_range_reference(2, 30), "x\ny")), iomap).operation

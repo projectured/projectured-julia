@@ -351,6 +351,12 @@ end
     @test place("Reset all") == scrolled
 end
 
+@testset "the settings are the whole tab, and the maps agree" begin
+    iomap = print_document(SettingsToWidget(), make_settings())
+    @test map_reference_forward(iomap.projection, iomap, EmptyReference()) isa EmptyReference
+    test_reference_round_trip("the settings", make_settings(), SettingsToWidget())
+end
+
 @testset "the settings of an editor are found under its root" begin
     settings = make_settings()
     editor, _ = _stab_editor(WidgetLabel("Name"), settings)

@@ -18,6 +18,7 @@ const test_conversation = TestSuite("ProjecturedPlatform", [
     test_conversation_tree,
     test_draft_press,
     test_control_bar_light,
+    test_assistant_round_trip,
 ])
 
 export test_conversation
@@ -35,3 +36,4 @@ export test_assistant_picture
 export test_conversation_tree
 export test_draft_press
 export test_control_bar_light
+export test_assistant_round_trip

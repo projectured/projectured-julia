@@ -909,11 +909,13 @@ function _backward_level(iomap, reference, out_name::AbstractString,
 end
 
 # And one level of the walk up: strip this level's own step, ask the child to
-# place the rest, and put back the widget steps this level printed.
+# place the rest, and put back the widget steps this level printed. The whole node
+# is the whole output.
 function _forward_level(iomap, reference, in_name::AbstractString,
                         prefix::Vector, out_name::AbstractString)
     steps = _steps(reference)
     steps === nothing && return nothing
+    isempty(steps) && return EmptyReference(get_reference_node_type(iomap.output))
     found = _indexed(steps, in_name)
     found === nothing && return nothing
     (i, rest) = found
@@ -954,6 +956,7 @@ end
 function map_reference_forward(::ConversationTurnToWidgetComposite, iomap, reference)
     steps = _steps(reference)
     steps === nothing && return nothing
+    isempty(steps) && return EmptyReference(get_reference_node_type(iomap.output))
     found = _indexed(steps, "parts")
     found === nothing && return nothing
     (j, rest) = found

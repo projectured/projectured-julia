@@ -343,6 +343,7 @@ end
 
 function map_reference_forward(p::MarkdownStyledTextToSyntaxLeaf, iomap, reference)
     @reference_case reference begin
+        ∅ => @reference ::SyntaxLeaf
         proj(^(p), inner) => inner
         # A caret or a range is built again in the types of the output, because a
         # caller can give the path with no types.
