@@ -18,14 +18,15 @@ The sources:
 * The transcripts of the Claude sessions of this machine (~/.claude/projects): the time
   of each edit, of each command, of each turn of the agent and of each message of a
   person. The text of a session stays out of the store.
-* bounded-run: the time and the result of each job.
+* bounded-run: the time and the result of each job, also of a job that was removed.
+* julia-worktree: which session works in which worktree.
 * GitHub, through `gh`: the CI runs, the jobs of the runs that passed, and the pull requests.
 
 The store is ~/.local/state/development-cycle/REPOSITORY, or the folder REPOSITORY under
 DEVELOPMENT_CYCLE_ROOT. A record is one line of JSON with the project, the change (the
 branch), the step, the start, the end, the result, the source and a name. A session is
 linked to a change by the folder of the worktree, REPOSITORY-BRANCH, in the calls of its
-tools.
+tools, by the record of julia-worktree, and by the worktree in which its subagents work.
 
 The report has two parts that never mix. The part `github` reads only what GitHub gives.
 The part `local` reads the records of this machine, and it is private to its person.
@@ -39,12 +40,15 @@ person is active between two messages, in any session, that are at most
 A wait for approval is the time from the end of a turn to the next message of a person, and
 the time that a command waits for a permission. The transcript has no mark for the second.
 But a command of the foreground runs at most to its limit, so the part of a call before its
-last `limit` seconds is the wait.
+last `limit` seconds is the wait. When a session ends with no message that the agent still has
+to answer, its change waits for a person from its last event to the next work on the change in
+another session.
 
 The settings of the project are in tool/cycle-guard/project.toml.
 """
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -203,14 +207,37 @@ def read_events(path):
     return sorted(events, key=lambda pair: pair[0])
 
 
-def read_transcript(project, path):
-    """The records of one transcript: the steps of each change that it names, and the
-    moments of the messages of a person, with no text."""
-    records, calls, job_steps = [], {}, {}
+def get_session(path):
+    """(the session of a transcript, whether the transcript is of a subagent of the session)."""
+    if "subagents" in path.parts:
+        return path.parts[path.parts.index("subagents") - 1], True
+    return path.stem, False
+
+
+def list_links(project, session):
+    """(time, change) for a session whose own calls name no worktree: the records of
+    julia-worktree, and the changes of its subagents."""
+    links = [(record["start"], record["change"]) for record in read_lines(project.store / "link.jsonl")
+             if record["name"] == session]
+    for file in (project.store / "session").glob(f"{session}.*.jsonl"):
+        before = None
+        for record in sorted(read_lines(file), key=lambda record: record["start"]):
+            if record["change"] and record["change"] != before:
+                before = record["change"]
+                links.append((record["start"], before))
+    return sorted(links)
+
+
+def read_transcript(project, path, links=()):
+    """The records of one transcript: the steps of each change that it names, or that
+    `links` gives as long as it names none, and the moments of the messages of a person, with
+    no text."""
+    records, calls, job_steps, links = [], {}, {}, list(links)
     # `last` is the time of the last event of a turn; `ended` the end of the turn, when the
     # agent works no more.
     change, last, ended = None, None, None
-    is_agent = path.parent.name == "subagents"
+    is_answered = True                          # whether the last message is not one of a person
+    is_agent = get_session(path)[1]
 
     def add(step, start, end, of, result="", name=""):
         if of and step and end >= start:
@@ -224,6 +251,8 @@ def read_transcript(project, path):
         add(step, start, now, of, result, name)
 
     for now, event in read_events(path):
+        while links and links[0][0] <= now:
+            change = links.pop(0)[1]
         message = event.get("message") or {}
         content = message.get("content")
         blocks = [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
@@ -233,7 +262,9 @@ def read_transcript(project, path):
                     continue
                 words = block.get("input") or {}
                 file, command = str(words.get("file_path") or ""), str(words.get("command") or "")
-                change = project.find_change(file, command, event.get("cwd")) or change
+                named = project.find_change(file, command, event.get("cwd"))
+                if named:
+                    change, links = named, []
                 tool, limit = block["name"], None
                 step, name = "command", tool
                 if tool in EDIT_TOOLS:
@@ -254,7 +285,7 @@ def read_transcript(project, path):
                 calls[block["id"]] = (now, step, change, name, limit)
             if last is not None and ended is None:
                 add("agent", last, now, change)
-            last = now
+            last, is_answered = now, True
             ended = now if message.get("stop_reason") in ("end_turn", "stop_sequence") else None
             continue
         results = [block for block in blocks if block.get("type") == "tool_result"]
@@ -274,47 +305,55 @@ def read_transcript(project, path):
             if call:
                 status = re.search(r"<status>(.*?)</status>", text)
                 add_call(call, now, status[1] if status else "", is_foreground=False)
+        if sender:
+            is_answered = sender != "person"
         if sender == "person":
             records.append(project.make_record("", "person", now, now, "transcript"))
             if ended is not None:
                 add("approval", ended, now, change)
         if sender or ended is None:
             last, ended = now, None
+    if last is not None and is_answered and not is_agent:
+        add("left", last, last, change)
     return records
 
 
 def collect_transcripts(project, again=False):
     """One file of the store for each transcript, so that the records stay when the
-    transcript goes. A transcript with no change since its file was written is not read."""
+    transcript goes. A transcript with no change since its file was written is not read. The
+    subagents come first, because their changes are the links of their session."""
     count = 0
-    for path in project.transcripts.rglob("*.jsonl"):
-        stem = f"{path.parent.parent.name}.{path.stem}" if path.parent.name == "subagents" else path.stem
-        target = project.store / "session" / f"{stem}.jsonl"
+    for path in sorted(project.transcripts.rglob("*.jsonl"), key=lambda path: not get_session(path)[1]):
+        session, is_agent = get_session(path)
+        target = project.store / "session" / (f"{session}.{path.stem}.jsonl" if is_agent else f"{session}.jsonl")
         changed = path.stat().st_mtime
         if not again and target.exists() and target.stat().st_mtime >= changed:
             continue
-        write_lines(target, read_transcript(project, path))
+        write_lines(target, read_transcript(project, path, () if is_agent else list_links(project, session)))
         os.utime(target, (changed, changed))
         count += 1
     return count
 
 
 def collect_jobs(project):
-    """The jobs of bounded-run that ended, beside the jobs that the store holds."""
+    """The jobs of bounded-run that ended, beside the jobs that the store holds: each job
+    with a folder, and each job with a line in the file of the jobs that ended."""
     path = project.store / "job.jsonl"
     old = read_lines(path)
     records = {(record["name"], record["start"]): record for record in old}
+    jobs = read_lines(project.jobs / "ended.jsonl")
     for folder in project.jobs.glob("*/"):
         try:
-            meta = json.loads((folder / "meta.json").read_text())
-            result = json.loads((folder / "result.json").read_text())
+            jobs.append(json.loads((folder / "meta.json").read_text())
+                        | json.loads((folder / "result.json").read_text()))
         except (OSError, ValueError):
             continue                                                # a job that runs
-        command = " ".join(meta["command"]) if isinstance(meta["command"], list) else meta["command"]
-        step, change = project.get_step(command), project.find_change(command, meta.get("cwd"))
+    for job in jobs:
+        command = " ".join(job["command"])
+        step, change = project.get_step(command), project.find_change(command, job.get("cwd"))
         if step and change:
-            record = project.make_record(change, step, meta["created"], result["ended"], "bounded-run",
-                                         f"{result['reason']} {result['exit_code']}", meta["name"])
+            record = project.make_record(change, step, job["created"], job["ended"], "bounded-run",
+                                         f"{job['reason']} {job['exit_code']}", job["name"])
             records[(record["name"], record["start"])] = record
     write_lines(path, sorted(records.values(), key=lambda record: record["start"]))
     return len(records) - len(old)
@@ -464,12 +503,25 @@ def split_change(start, end, records, active):
     return seconds
 
 
+def close_waits(records, end):
+    """The records of a change, where each session that a person left (`left`) is a wait for
+    approval up to the next work on the change, or up to `end`."""
+    starts = sorted(record["start"] for record in records if record["step"] not in ("left", "approval"))
+    closed = []
+    for record in records:
+        if record["step"] == "left":
+            later = starts[bisect.bisect_right(starts, record["start"]):]
+            record = record | {"step": "approval", "end": min(later[0] if later else end, end)}
+        closed.append(record)
+    return closed
+
+
 def find_start(land, records, before):
     """(the start of the change, what shows it): the first edit, else the first command, else
     the first commit, after the land `before` of the same branch."""
-    for step, shown in (("edit", "edit"), (None, "command")):
+    for steps, shown in ((("edit",), "edit"), (("test", "build", "command", "agent"), "command")):
         times = [record["start"] for record in records
-                 if before < record["start"] < land["end"] and (step is None or record["step"] == step)]
+                 if before < record["start"] < land["end"] and record["step"] in steps]
         if times:
             return min(times), shown
     return min(max(land["start"], before), land["end"]), "commit"
@@ -496,7 +548,8 @@ def list_changes(project, since):
         if land["end"] >= since:
             records = by_change.get(branch, [])
             start, shown = find_start(land, records, before.get(branch, 0.0))
-            inside = [record for record in records if record["end"] > start and record["start"] < land["end"]]
+            inside = [record for record in close_waits(records, land["end"])
+                      if record["end"] > start and record["start"] < land["end"]]
             changes.append({"branch": branch, "commit": land["name"], "start": start, "end": land["end"],
                             "shown": shown, "records": inside,
                             "seconds": split_change(start, land["end"], inside, active)})
@@ -695,7 +748,8 @@ def make_example(root):
     git(-10, "init", "-b", "main")
     commit(-10, "source/first")
     for minute, path, branch in ((84, "source/a", "fast"), (100, "source/b", "fast"), (110, "plan/c", "words"),
-                                 (224, "source/d", "asked")):
+                                 (224, "source/d", "asked"), (323, "source/e", "helped"),
+                                 (411, "source/f", "linked"), (534, "source/g", "left")):
         git(minute, "checkout", "-B", branch)
         commit(minute - 0.5, path)
         git(minute, "checkout", "main")
@@ -741,6 +795,36 @@ def make_example(root):
         (201, "call", ("e1", "Edit", {"file_path": "/work/example-asked/source/d"})), (201, "result", ("e1", "done")),
         (202, "call", ("e2", "mcp__claude_code_acp__Bash", {"command": "grep x", "timeout": 60000})),
         (212, "result", ("e2", "found")), (213, "end", "Done."), (223, None, "land it")], entrypoint="sdk-cli")
+    # A session that never names the worktree: its subagent does, then julia-worktree does.
+    write("other/four.jsonl", [
+        (300, "human", "let an agent do it"), (301, "call", ("a1", "Agent", {"prompt": "do it"})),
+        (301, "result", ("a1", "Agent running in background")), (302, "end", "It works."),
+        (310, "task-notification", "<tool-use-id>a1</tool-use-id><status>completed</status>"),
+        (312, "end", "It is done. May I land it?"), (322, "human", "yes")])
+    write("other/four/subagents/agent-a.jsonl", [
+        (303, None, "do it"), (304, "call", ("s1", "Edit", {"file_path": "/work/example-helped/source/e"})),
+        (304, "result", ("s1", "done")), (309, "end", "done")])
+    write("other/five.jsonl", [
+        (400, "human", "run the script"), (402, "call", ("c1", "Bash", {"command": "sh run-all"})),
+        (403, "result", ("c1", "")), (404, "end", "May I land it?"), (410, "human", "yes")])
+    # A session that ends in a call; another one goes on with the change. A subagent of the
+    # second works in another worktree.
+    left_tree = "/work/example-left"
+    write("other/six.jsonl", [
+        (500, "human", "start it"), (501, "call", ("l1", "Edit", {"file_path": f"{left_tree}/source/g"})),
+        (501, "result", ("l1", "done")), (502, "call", ("l2", "Bash", {"command": f"cd {left_tree}; grep x"}))])
+    write("other/seven.jsonl", [
+        (520, "human", "go on"), (521, "call", ("l3", "Bash", {"command": f"cd {left_tree}; grep x"})),
+        (522, "result", ("l3", "")), (523, "end", "May I land it?"), (533, "human", "yes")])
+    write("other/seven/subagents/agent-b.jsonl", [
+        (522, None, "read it"), (522.5, "call", ("s2", "Read", {"file_path": "/work/example-fast/source/a"})),
+        (522.5, "result", ("s2", ""))])
+    write_lines(root / "store" / "link.jsonl", [
+        {"change": "linked", "start": base + 60 * 401, "name": "five"},
+        {"change": "wrong", "start": base + 60 * 401, "name": "another session"}])
+    write_lines(jobs / "ended.jsonl", [{"name": "removed", "command": ["run-tests"], "cwd": "/work/example-linked",
+                                        "created": base + 60 * 405, "ended": base + 60 * 408, "reason": "exit",
+                                        "exit_code": 0}])
     for name, command, start, end in (("build", "build-it", 22, 30), ("session", "run-tests --stay", 0, 200)):
         (jobs / name).mkdir(parents=True)
         (jobs / name / "meta.json").write_text(json.dumps(
@@ -764,20 +848,26 @@ def command_selftest(_arguments):
     with tempfile.TemporaryDirectory(prefix="development-cycle-selftest-") as folder:
         project, base = make_example(Path(folder).resolve())
         collect_lands(project), collect_jobs(project)
-        expect(collect_transcripts(project) == 3, "each transcript is read")
+        expect(collect_transcripts(project) == 9, "each transcript is read")
         expect(collect_transcripts(project) == 0, "a transcript with no change is not read again")
         expect(collect_lands(project) == 0 and collect_jobs(project) == 0, "a second collect adds no record twice")
         changes, lands = list_changes(project, base)
-        expect(len(changes) == 3 and len(lands) == 4, "a land of ignored paths is no change, and each land is one")
-        first, second, third = changes
+        expect(len(changes) == 6 and len(lands) == 7, "a land of ignored paths is no change, and each land is one")
+        first, second, third, fourth, fifth, sixth = changes
         expect((first["start"] - base) / 60 == 1 and first["shown"] == "edit", "a change starts at its first edit")
         expect((second["start"] - base) / 60 == 90, "the next change of a branch starts after the land before it")
         expect(minutes(first) == {"test": 10, "build": 8, "command": 7, "agent": 6, "approval, person active": 11,
                                   "approval, person away": 41}, f"the labels of the first change: {minutes(first)}")
-        expect(minutes(second) == {"test": 5, "command": 1, "agent": 1, "no record": 3},
+        expect(minutes(second) == {"test": 5, "command": 1, "agent": 1, "approval, person away": 3},
                f"the labels of the second change, with a background test: {minutes(second)}")
         expect(minutes(third) == {"command": 1, "agent": 2, "approval, person active": 19, "no record": 1},
                f"a wait for a permission and for a message in an editor are waits for approval: {minutes(third)}")
+        expect(minutes(fourth) == {"agent": 7, "approval, person active": 10, "no record": 2},
+               f"a session has the change of its subagent: {minutes(fourth)}")
+        expect(minutes(fifth) == {"test": 3, "command": 1, "agent": 3, "approval, person active": 3, "no record": 1},
+               f"a session has the change of julia-worktree, and a removed job counts: {minutes(fifth)}")
+        expect(minutes(sixth) == {"command": 1, "agent": 3, "approval, person active": 28, "no record": 1},
+               f"a change waits for a person between two sessions: {minutes(sixth)}")
         stored = "".join(path.read_text() for path in project.store.rglob("*.jsonl"))
         expect("SECRET" not in stored, "the store holds no text of a session")
         for path in project.transcripts.rglob("*.jsonl"):
@@ -808,7 +898,7 @@ def command_selftest(_arguments):
         pushes = read_pushes(project, read_github(project)["runs"])
         expect([(push["confirmed"] - push["start"]) / 60 for push in pushes] == [135, 119],
                "the next run that passes confirms a push whose run was cancelled")
-        expect(count_first_results(project, changes) == {"success": 2, "failure": 0, "no finished run": 1},
+        expect(count_first_results(project, changes) == {"success": 2, "failure": 0, "no finished run": 4},
                "a change has the result of the first run that finished and holds it")
         text = report_github(project, base, 14)
         expect("not read: jobs" in text and "longest jobs" not in text, "the report says what was not read")

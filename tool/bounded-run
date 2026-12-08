@@ -27,6 +27,10 @@ The state of a job is in $BOUNDED_RUN_ROOT/NAME (default /var/tmp/bounded-run):
 A start removes the folder of each job that ended more than 7 days ago. A
 running job stays, whatever its age.
 
+The file $BOUNDED_RUN_ROOT/ended.jsonl has one line for each job that ended: its name,
+command, folder, start and result. A removed job keeps its line, for 30 days, so a
+report on the jobs finds it.
+
 The budget of a start, under a lock: the caps of the running jobs and the new
 cap are three quarters of the memory of the machine at most together, or
 BOUNDED_RUN_TOTAL (for example 48G), and the memory that is available now holds
@@ -90,6 +94,8 @@ PASSED_NAMES = ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TERM", "DISPLAY",
 PASSED_PREFIXES = ("JULIA_", "SDL_")
 ENDED_STATES = ("ended", "lost", "missing")
 OLD_JOB_DAYS = 7     # a start removes the jobs that ended this many days ago
+OLD_LINE_DAYS = 30   # a start removes the lines of ENDED of the jobs that ended this many days ago
+ENDED = ROOT / "ended.jsonl"
 
 
 # ── Small helpers ─────────────────────────────────────────────────────────────
@@ -169,6 +175,28 @@ def locked():
     with open(ROOT / ".lock", "w") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield
+
+
+def write_result(folder, meta, result):
+    """The end of a job: its result, and its line in ENDED."""
+    write_json(folder / "result.json", result)
+    line = {key: meta.get(key) for key in ("name", "command", "cwd", "created")}
+    line |= {key: result[key] for key in ("ended", "reason", "exit_code")}
+    with locked(), open(ENDED, "a") as handle:
+        handle.write(json.dumps(line) + "\n")
+
+
+def remove_old_lines():
+    """Remove, under the lock, the old lines of ENDED."""
+    if not ENDED.exists():
+        return
+    with locked():
+        lines = ENDED.read_text().splitlines(keepends=True)
+        kept = [line for line in lines if time.time() - json.loads(line)["ended"] < OLD_LINE_DAYS * 86400]
+        if len(kept) < len(lines):
+            temporary = ENDED.with_name(ENDED.name + ".tmp")
+            temporary.write_text("".join(kept))
+            os.replace(temporary, ENDED)
 
 
 def get_unit(name):
@@ -528,10 +556,10 @@ class Runner:
                     preexec_fn=self.prepare_child)
             except OSError as exception:
                 self.note(f"the command did not start: {exception}")
-                write_json(self.folder / "result.json",
-                           {"exit_code": None, "reason": f"not started: {exception}",
-                            "ended": time.time(), "elapsed": 0, "peak_memory": None,
-                            "cpu_seconds": None, "oom_kills": 0, "leftover_processes": 0})
+                write_result(self.folder, meta,
+                             {"exit_code": None, "reason": f"not started: {exception}",
+                              "ended": time.time(), "elapsed": 0, "peak_memory": None,
+                              "cpu_seconds": None, "oom_kills": 0, "leftover_processes": 0})
                 return
             write_json(self.folder / "runtime.json",
                        {"runner": os.getpid(), "pid": self.child.pid, "cgroup": self.cgroup,
@@ -577,11 +605,11 @@ class Runner:
             self.note(f"end: {reason}, exit code {code}, {format_duration(elapsed)}, "
                       f"peak {format_size(usage['peak'])}"
                       + (f", {len(leftovers)} leftover processes, which systemd ends now" if leftovers else ""))
-            write_json(self.folder / "result.json",
-                       {"exit_code": code, "reason": reason, "ended": time.time(),
-                        "elapsed": elapsed, "peak_memory": usage["peak"],
-                        "cpu_seconds": usage["cpu"], "oom_kills": usage["oom_kills"],
-                        "leftover_processes": len(leftovers)})
+            write_result(self.folder, meta,
+                         {"exit_code": code, "reason": reason, "ended": time.time(),
+                          "elapsed": elapsed, "peak_memory": usage["peak"],
+                          "cpu_seconds": usage["cpu"], "oom_kills": usage["oom_kills"],
+                          "leftover_processes": len(leftovers)})
 
 
 # ── Commands ──────────────────────────────────────────────────────────────────
@@ -601,6 +629,7 @@ def command_start(arguments):
     environment = make_environment(arguments.env, arguments.pass_env)
     try:
         removed, _ = remove_ended_jobs(list_jobs(), OLD_JOB_DAYS * 86400)
+        remove_old_lines()
     except OSError as error:
         removed = []
         print(f"bounded-run: old jobs not removed: {error}", file=sys.stderr, flush=True)
@@ -827,10 +856,10 @@ def command_stop(arguments):
                        timeout=STOP_TIMEOUT + 30)
         job = Job(name)
         if job.result is None:
-            write_json(job.folder / "result.json",
-                       {"exit_code": None, "reason": "stopped", "ended": time.time(),
-                        "elapsed": time.time() - job.get_started(), "peak_memory": None,
-                        "cpu_seconds": None, "oom_kills": 0, "leftover_processes": 0})
+            write_result(job.folder, job.meta,
+                         {"exit_code": None, "reason": "stopped", "ended": time.time(),
+                          "elapsed": time.time() - job.get_started(), "peak_memory": None,
+                          "cpu_seconds": None, "oom_kills": 0, "leftover_processes": 0})
             job = Job(name)
         print(job.describe())
     return 0
@@ -1032,12 +1061,19 @@ def command_selftest(_arguments):
             write_json(root / f"{prefix}-{name}" / "meta.json", {"created": end - 60})
             write_json(root / f"{prefix}-{name}" / "result.json",
                        {"exit_code": 0, "reason": "exit", "ended": end})
+        lines = [json.loads(line) for line in (root / "ended.jsonl").read_text().splitlines()]
+        expect({"ok", "code", "timeout", "oom", "stop"} <= {line["name"].removeprefix(f"{prefix}-") for line in lines},
+               "each job that ended has a line, with the one that a stop ended")
+        with open(root / "ended.jsonl", "a") as handle:
+            handle.write(json.dumps(lines[0] | {"name": "old-line", "ended": time.time() - 31 * 86400}) + "\n")
         start("after", "true")
+        expect("old-line" not in (root / "ended.jsonl").read_text(), "a start removes a line that is older than 30 days")
         expect(not (root / f"{prefix}-old").exists() and (root / f"{prefix}-recent").exists(),
                f"a start removes a job that ended more than {OLD_JOB_DAYS} days ago, and keeps a newer one")
         run("watch", f"{prefix}-after", "--every", "1", "--timeout", "30s")
         run("clean", check=0)
         expect(not any(root.glob(f"{prefix}-*")), "clean removes every ended job")
+        expect(f"{prefix}-code" in (root / "ended.jsonl").read_text(), "a removed job keeps its line")
     finally:
         for name in ["ok", "code", "timeout", "oom", "stop", "leftover", "live", "julia", "after", "cores-a", "cores-b"]:
             if is_unit_active(f"{prefix}-{name}"):

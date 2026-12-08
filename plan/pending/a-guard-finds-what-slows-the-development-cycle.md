@@ -1,6 +1,6 @@
 # A guard finds what slows the development cycle
 
-> **Status (2026-12-08): approved, steps 1 and 2 done. Step 3 waits for the owner.** The owner
+> **Status (2026-12-08): approved, steps 1 to 4 done.** The owner
 > asked for this plan on 2026-12-08 ("yes, I agree, write the plan") and approved it the same day
 > ("yes, I approve, include julia-rename.jl and start with step 1"). The answers of the owner are
 > in section 8. The decisions of section 4 are proposals of the assistant, approved with the
@@ -208,15 +208,39 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
   | from a push to the CI run that confirms it, median | 28 h 14 | 3 h 23 |
   | CI runs of a push: passed, failed, cancelled | 10, 9, 38 | 8, 2, 19 |
   | changes whose first finished CI run failed | 41 of 64 | 11 of 29 |
-- [ ] **3. The owner reads the first report.** I show the report and the largest losses of time
+- [x] **3. The owner reads the first report.** I show the report and the largest losses of time
   in it. The owner says if it is useful, and sets the limits of `project.toml` from its numbers.
   **Done when** the owner answered. If the answer is "not useful", the plan stops here and moves
-  to `plan/done` with the report.
-- [ ] **4. The logs that are missing.** `julia-worktree new` and `run` record the session, the
-  worktree and the branch. `bounded-run` records the end of each job in the store of P6. If the
-  report of step 2 shows another large gap, the plan names it here before the work starts.
-  **Done when** the report of new lands takes the link from these records, and the plan holds the
-  share of the time with no record, before and after.
+  to `plan/done` with the report. **Done (2026-12-08):** "it is useful but the from push to CI
+  confirm 3 h 23 minutes is ridiculously long", and "continue with step 4". The limits, over 7
+  days; the owner named no value, so these are proposals of the assistant:
+
+  | Number | Now | Limit |
+  | --- | --- | --- |
+  | from a push to the CI run that confirms it, median | 3 h 23 | 1 h |
+  | changes whose first finished CI run failed | 11 of 29 | 10 % |
+  | from the first edit to `main`, without the time when the approver is away, median | 2.3 h | 3 h |
+  | time with no record | 15 % | 20 % |
+
+  The first limit was 3 h in my question. After the answer of the owner I set it to 1 h.
+- [x] **4. The logs that are missing.** `julia-worktree new` and `run` record the session, the
+  worktree and the branch. `bounded-run` records the end of each job. If the report of step 2 shows
+  another large gap, the plan names it here before the work starts. **Done when** the report of new
+  lands takes the link from these records, and the plan holds the share of the time with no
+  record, before and after. **Done (2026-12-08),** with these facts:
+  - `bounded-run` writes one line for each job that ended in its own file `ended.jsonl`, and not
+    in the store of P6. So it knows nothing of the report, and the store holds no command line.
+    `clean` leaves the line, and a start removes it after 30 days.
+  - `julia-worktree` writes the session to `link.jsonl` of the store. A subagent has the ID of its
+    parent, so the link names the parent.
+  - The report also links a parent session through the worktree of its subagents. This works for
+    old transcripts too. A link counts only while the session names no worktree itself: without
+    this rule, one change lost 9 h to the worktree of its subagent.
+  - When a session ends, its change waits for a person until the next session works on it.
+  - The share with no record, before and after: 15 % and 11 % for 7 days, 10 % and 9 % for 14 days.
+    This is from the new rules on old transcripts. The two new logs have an effect only for the
+    work after the land, so the numbers of that work come with step 6.
+  - What stays is mostly the time in which the session of a change works on another change.
 - [ ] **5. The guard** (P13 to P17). The commands `guard`, `findings` and `publish`, the
   instructions, and a systemd timer of the user that runs `guard` once a day on this machine. A
   desktop notification says that there is a finding. **Done when** a limit that I set low for the
@@ -224,7 +248,8 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
   write no file; and `publish` shows the text and stops before the issue. The first real issue
   needs the word of the owner.
 - [ ] **6. The documents.** A guide `documentation/guide/development-cycle-guide.md`, its line in
-  the index, and the section "The cycle of a change" of `CLAUDE.md`. The guide says what another
+  the index, and the section "The cycle of a change" of `CLAUDE.md`. The plan also gets the share
+  of the time with no record for the lands after step 4. The guide says what another
   developer needs: Linux with systemd, `bwrap`, Python 3.11 and `gh`. **Done when** the guard of
   the documentation passes, and the commands of the guide work in a new clone.
 
@@ -234,7 +259,10 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
   `a-change-runs-only-the-tests-that-it-reaches.md` and
   `a-test-starts-from-the-image-of-the-compiler-server.md` do that. The report can show what each
   of them gained.
-- It does not fix CI. Fact 7 is a candidate for the first finding.
+- It does not fix CI. Fact 7 is a candidate for the first finding. The data of the newest run that
+  passed (2026-12-08): 43 jobs, 644 minutes in sum, 20 jobs at the same time at most, 117 minutes
+  for the run. The longest job, `integration 2 of 4`, has 19 minutes of `Instantiate` and 96 minutes
+  of tests in one process. The `Instantiate` of `integration 1 of 4` took 2 minutes.
 - It does not cover omnet-julia and inet-cpp. Each one gets its own short plan after step 3.
 - The guard starts no build and no test, and it prepares no fix.
 - The guard does not run in CI.
@@ -265,6 +293,10 @@ All of 2026-12-08, in the discussion before this plan:
   for projectured-julia only: "yes, I agree, write the plan".
 - If the plan is approved, and if step 1 starts: "yes, I approve, include julia-rename.jl and start
   with step 1".
+- If step 1 lands with the two changes of the machine, and if `main` is pushed: "yes, land it, push,
+  and continue with step 2".
+- If the report is useful, and if the work continues with the limits that I named: "it is useful
+  but the from push to CI confirm 3 h 23 minutes is ridiculously long", "continue with step 4".
 
 ## 9. Open points for the owner
 

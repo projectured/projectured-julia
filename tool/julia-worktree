@@ -55,6 +55,10 @@ a new process compiles it quickly, and each test part compiles what it uses. An
 environment before it on the load path that sets the preference wins. `seed` compiles the main checkout of such a repository two
 times: without that environment into `seed`, and with it into the layer
 `seed/worktree`, so that a new worktree finds both.
+`new` and `run` record which Claude session works in the worktree, by CLAUDE_CODE_SESSION_ID,
+in the store of tool/development-cycle: the report on the development cycle links the
+time of the session to the branch. A command outside a session records nothing.
+
 A long or large command runs under bounded-run, for example:
 
     bounded-run start NAME --memory 8G --cores 4 -- julia-worktree run WORKTREE -- julia ...
@@ -110,6 +114,8 @@ JULIAUP_CHANNELS = HOME / ".julia" / "juliaup" / "juliaup.json"
 # of the tests finds them.
 TESTED_COMMITS = Path(os.environ.get("PROJECTURED_TESTED_COMMITS",
                                      HOME / ".cache" / "projectured-tested-commits"))
+# The store of tool/development-cycle, with one folder for each repository.
+CYCLE_STORE = Path(os.environ.get("DEVELOPMENT_CYCLE_ROOT", HOME / ".local" / "state" / "development-cycle"))
 # The seconds between two fetches of the clone of a repository of tested commits.
 FETCH_SECONDS = 600
 # The environment of a worktree, in a repository that has one: `run` puts it last on the
@@ -326,6 +332,29 @@ def fetch_tested_commits(mounts):
             pass
 
 
+def record_session(worktree):
+    """One line in the store of the development cycle: this session works in `worktree`. A
+    line that says the same as the last one of the file is not written. A fault of the
+    store stops no command."""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    repository, name = get_repository(worktree), Path(worktree).resolve().name
+    if not session or not name.startswith(f"{repository}-"):
+        return
+    now = round(time.time(), 3)
+    record = {"project": repository, "change": name.removeprefix(f"{repository}-"), "step": "link",
+              "start": now, "end": now, "result": "", "source": "julia-worktree", "name": session}
+    path = CYCLE_STORE / repository / "link.jsonl"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lines = path.read_text().splitlines() if path.exists() else []
+        last = json.loads(lines[-1]) if lines else {}
+        if (last.get("change"), last.get("name")) != (record["change"], record["name"]):
+            with open(path, "a") as handle:
+                handle.write(json.dumps(record) + "\n")
+    except (OSError, ValueError) as error:
+        print(f"julia-worktree: the session is not recorded: {error}", file=sys.stderr, flush=True)
+
+
 def get_neutral_cwd(mounts, cwd):
     """The folder of the sandbox for the folder `cwd`: the same place under its mount."""
     cwd = Path(cwd).resolve()
@@ -352,6 +381,7 @@ def command_new(arguments):
         if not copy.exists():
             shutil.copy2(manifest, copy)
     depot = make_depot(worktree, get_julia())
+    record_session(worktree)
     print(f"worktree {worktree}\n  run: julia-worktree run {worktree} -- julia --project=environment/all\n"
           f"  depot: {depot}", flush=True)
     return 0
@@ -371,6 +401,7 @@ def command_run(arguments):
     depot = make_depot(worktree, julia)
     mounts = get_mounts(worktree, arguments.others)
     make_neutral(mounts)
+    record_session(worktree)
     fetch_tested_commits(mounts)
     words = make_command(mounts, get_depot_path(depot), julia, command,
                          get_neutral_cwd(mounts, os.getcwd()),
