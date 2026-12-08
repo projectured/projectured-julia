@@ -49,11 +49,12 @@ function test_sdl_pointer_shape()
         end
 
         @testset "each shape has a cursor, made once" begin
-            # The offscreen driver, which SDL uses where no display is, makes no
-            # system cursor, and whether it makes a cursor of a glyph depends on
-            # the machine. So a cursor is asserted only with a display; that each
-            # shape asks SDL once is asserted everywhere.
-            has_display = unsafe_string(_SDL.SDL_GetCurrentVideoDriver()) != "offscreen"
+            # The offscreen driver, which SDL uses where no display is, and the dummy
+            # driver, which a recording of the calls uses, make no system cursor, and
+            # whether they make a cursor of a glyph depends on the machine. So a cursor
+            # is asserted only with a display; that each shape asks SDL once is asserted
+            # everywhere.
+            has_display = !(unsafe_string(_SDL.SDL_GetCurrentVideoDriver()) in ("offscreen", "dummy"))
             made = backend.cursors[:open_hand]
             has_display && @test made != C_NULL
             _push_window_motion!(resource, 105, 10, ratio)
