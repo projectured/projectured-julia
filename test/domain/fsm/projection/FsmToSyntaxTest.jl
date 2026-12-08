@@ -73,6 +73,21 @@ end
     @test occursin("when m.ready -> C", _render(c))
 end
 
+@testset "the caret at the end of a name is on the name" begin
+    # A default value or the initial state follows the name.
+    projection = ChainingProjection(RecursiveProjection(FsmToSyntax()), RecursiveProjection(SyntaxToText()))
+    for (document, text) in (
+            FsmVariable("count"; default = parse_julia("0")) => "variable count = 0",
+            FsmVariable("count"; type = parse_julia("Int"), default = parse_julia("0")) => "variable count::Int = 0",
+            FsmMachine("Light"; initial = FsmState("START")) => "machine Light initial START")
+        path = @reference(document, name{5})
+        iomap = print_document(projection, document)
+        @test get_flat_string(iomap.output) == text
+        caret = map_reference_backward(projection, iomap, map_reference_forward(projection, iomap, path))
+        @test strip_reference_types(caret) == strip_reference_types(path)
+    end
+end
+
 @testset "identity references render the referent's name" begin
     a = FsmState("A")
     b = FsmState("B")

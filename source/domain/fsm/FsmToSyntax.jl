@@ -111,10 +111,8 @@ end
                                    open=TextString("variable ", p.keyword),
                                    close=TextString(doc.type === nothing ? "" : "::", p.chrome)) ]
         doc.type === nothing || push!(children, project(:type))
-        if doc.default !== nothing
-            push!(children, SyntaxLeaf(TextString(" = ", p.chrome)))
-            push!(children, project(:default))
-        end
+        doc.default === nothing ||
+            push!(children, SyntaxNode([project(:default)]; open=TextString(" = ", p.chrome)))
         children
     end)
 
@@ -221,7 +219,7 @@ end
         # inside a bracketed literal separates elements, so this thunk is
         # bound here rather than written inline.)
         initial_text = () -> begin
-            text = " initial " * _referent_name(doc.initial)
+            text = "initial " * _referent_name(doc.initial)
             doc.on_unhandled === :ignore ? text * " ignoring unhandled" : text
         end
         children = Any[ SyntaxLeaf(bound(:name, String,
@@ -230,7 +228,8 @@ end
                                                           placeholder = "enter machine name",
                                                           style = p.name));
                                    open=TextString("machine ", p.keyword)),
-                        SyntaxLeaf(TextString(initial_text, p.state_reference)) ]
+                        SyntaxLeaf(TextString(initial_text, p.state_reference);
+                                   open=TextString(" ", p.state_reference)) ]
         isempty(doc.states) ||
             push!(children, SyntaxNode(collection(:states); open="\n", sep="\n", close="\n",
                                        indentation=1))

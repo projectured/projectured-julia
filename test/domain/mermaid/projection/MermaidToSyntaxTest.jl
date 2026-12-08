@@ -168,6 +168,25 @@ end
     @test print_document(view, diagram).output isa GraphicsCanvas
 end
 
+@testset "the caret at the end of a name is on the name" begin
+    # An arrow, a link or the `end` of a subgraph follows the name.
+    projection = ChainingProjection(RecursiveProjection(MermaidToSyntax()), RecursiveProjection(SyntaxToText()))
+    subgraph_text = "flowchart LR\n    subgraph S\n        A --> B\n    end"
+    for (text, make_path) in (
+            "sequenceDiagram\n    A->>B: hello" => diagram -> @reference(diagram, statements[1].source{1}),
+            "sequenceDiagram\n    A->>B: hello" => diagram -> @reference(diagram, statements[1].target{1}),
+            "stateDiagram-v2\n    A --> B" => diagram -> @reference(diagram, statements[1].source{1}),
+            subgraph_text => diagram -> @reference(diagram, statements[1].statements[1].parts[1].name{1}),
+            subgraph_text => diagram -> @reference(diagram, statements[1].statements[1].parts[3].name{1}))
+        diagram = parse_mermaid(text)
+        path = make_path(diagram)
+        iomap = print_document(projection, diagram)
+        @test get_flat_string(iomap.output) == text
+        caret = map_reference_backward(projection, iomap, map_reference_forward(projection, iomap, path))
+        @test strip_reference_types(caret) == strip_reference_types(path)
+    end
+end
+
 @testset "a key in the text of a statement edits the text" begin
     view = make_mermaid_projection_example(; measure = FixedMeasure(8, 12, 4, 0))
     diagram = parse_mermaid("sequenceDiagram\n    participant A as host\n    A->>B: hello")

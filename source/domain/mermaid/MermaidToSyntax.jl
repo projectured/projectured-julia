@@ -123,8 +123,8 @@ end
 @projection_template MermaidMessageToSyntaxNode MermaidMessage (p, doc) ->
     SyntaxConcatenation([
         SyntaxLeaf(bound(:source, String, TextString(() -> doc.source, p.name))),
-        SyntaxLeaf(TextString(() -> _format_mermaid_message_arrow(doc.line, doc.head), p.arrow)),
-        SyntaxLeaf(bound(:target, String, TextString(() -> doc.target, p.name))),
+        SyntaxLeaf(bound(:target, String, TextString(() -> doc.target, p.name));
+                   open = TextString(() -> _format_mermaid_message_arrow(doc.line, doc.head), p.arrow)),
         SyntaxLeaf(bound(:text, String, TextString(() -> _format_mermaid_text(doc.text), p.text));
                    open = TextString(() -> isempty(doc.text) ? ":" : ": ", p.punctuation))])
 
@@ -240,7 +240,7 @@ end
                                    open = TextString("\n", p.punctuation),
                                    sep = TextString("\n", p.punctuation),
                                    indentation = 2))
-        push!(children, SyntaxLeaf(TextString("\nend", p.keyword)))
+        push!(children, SyntaxLeaf(TextString("end", p.keyword); open = TextString("\n", p.punctuation)))
         children
     end)
 
@@ -282,8 +282,8 @@ end
 @projection_template MermaidTransitionToSyntaxNode MermaidTransition (p, doc) ->
     SyntaxConcatenation(() -> begin
         children = Any[SyntaxLeaf(bound(:source, String, TextString(() -> doc.source, p.name))),
-                       SyntaxLeaf(TextString(" --> ", p.arrow)),
-                       SyntaxLeaf(bound(:target, String, TextString(() -> doc.target, p.name)))]
+                       SyntaxLeaf(bound(:target, String, TextString(() -> doc.target, p.name));
+                                  open = TextString(" --> ", p.arrow))]
         isempty(doc.text) ||
             push!(children, SyntaxLeaf(bound(:text, String,
                                              TextString(() -> _format_mermaid_text(doc.text), p.text));
