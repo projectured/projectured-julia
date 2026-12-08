@@ -1,7 +1,8 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-08): done. Each of the 6 steps is done.** The plan left open the points
-> 1 and 2 of section 9, and the compiled files of Julia 1.13 that step 6 names. The
+> **Status (2026-12-08): done. Each of the 6 steps is done.** The owner answered the points
+> 1 and 2 of section 9 on the same day, after the plan. The plan left open the compiled
+> files of Julia 1.13 that step 6 names. The
 > owner asked for the plan on 2026-12-07 ("yes, write the short plan for the tests first"),
 > approved it on the same day with its proposed decisions ("yes, approved"; section 8), and
 > started step 1 ("start step 1 of the plan of the tests"), step 2 ("yes, land and push,
@@ -353,7 +354,17 @@ is running".
 1. **The lists of the test packages of projectured-julia** (step 2): 35 lists pass the limit
    of 10 % on the new Julia. The recommendation of the assistant: record them again after
    step 3 shows that `main` is green on the new Julia, with the command of the rule "Main is
-   green" (`tool/record-test-calls.jl`), as work outside this plan. Not decided.
+   green" (`tool/record-test-calls.jl`), as work outside this plan. **The owner, 2026-12-08:
+   "record the lists again".** Done on the same day, outside this plan: each of the 39 test
+   packages with a list recorded again on Julia 1.14.0-beta2.37, in 22 min 27 s on 8 cores
+   with two recordings at a time and a peak of 6.8 GB. The lists hold 89,153 calls, where
+   those of before held 79,208. A compile of the packages with the new lists, in the form of
+   the main checkout, took 465 s with a peak of 11.5 GB on 3 tasks: no list gives a warning,
+   and the slowest image takes 83 s. A fact that the recording shows: the part
+   `test_sdl_pointer_shape` fails 7 checks in each recording, because a recording runs SDL
+   on its dummy video driver and the part asserts a system cursor for each driver that is
+   not "offscreen". The other parts of `ProjecturedSDLTest` run after it, so its list holds
+   their calls.
 2. **`test_editor_memory_cycle` fails in 3 of 10 runs on the new Julia** (step 3). So about 3
    of 10 runs of "Main is green" of projectured-julia show 1 `Fail` that no branch made. The
    ways:
@@ -365,8 +376,10 @@ is running".
      bytes), and the half in which a step comes changes from run to run.
    - **C.** Leave it. Each session that sees the failure must know this note.
 
-   The recommendation of the assistant: A now, and B as work of its own on the test. Not
-   decided.
+   The recommendation of the assistant: A now, and B as work of its own on the test. **The
+   owner, 2026-12-08: "skip the memory cycle check".** Done on the same day, outside this
+   plan: the check is `@test_skip` with its `# @broken:` reason, and the part ends with
+   0 fail and 3 broken. B stays open.
 3. **`--fresh` deletes work files of other sessions** (step 4). The command of P3 removes the
    whole folder of a depot and makes it again from the seed. Each of the five depots of
    fact 3 holds compiled files of Julia 1.13 only, with no `main` layer. Three of them hold
