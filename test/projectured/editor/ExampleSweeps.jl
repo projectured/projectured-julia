@@ -662,12 +662,12 @@ const _EXAMPLE_CLICK_MARKS = (
     #   view draws the text from a value that no field holds, such as a label that the
     #   view computes, a tick of an axis or a glyph that a view adds
     :alt_no_caret => (
-        "assistant_work", "chart", "chart_inspector", "filesystem", "math_table",
-          "natural", "pivot", "sequencechart_inspector", "sequencechart_pair", "syntax",
-          "widget", "widget_card", "widget_collapsible_card", "widget_disabled",
-          "widget_offered", "widget_radio_group", "widget_select", "widget_shell",
-          "widget_split_pane", "widget_title_pane", "widget_toggle", "widget_tooltip",
-          "work_plan",
+        "assistant", "assistant_work", "chart", "chart_inspector", "conversation_widget",
+          "filesystem", "math_table", "natural", "pivot", "sequencechart_inspector",
+          "sequencechart_pair", "syntax", "widget", "widget_card",
+          "widget_collapsible_card", "widget_disabled", "widget_offered",
+          "widget_radio_group", "widget_select", "widget_shell", "widget_split_pane",
+          "widget_title_pane", "widget_toggle", "widget_tooltip", "work_plan",
     ),
     # @click-broken the caret of an Alt+click lies outside the innermost part that drew
     #   the text
@@ -681,59 +681,63 @@ const _EXAMPLE_CLICK_MARKS = (
         "formula_report", "pivot", "widget", "widget_text", "widget_textarea",
           "workflow_goal",
     ),
-    # @click-broken the caret of an Alt+click is drawn off the character under the point
+    # @click-broken the caret of an Alt+click is drawn off the character under the point,
+    #   as in the placeholder of an empty draft, where the caret is at the start
     :alt_caret_off => (
-        "graphics_image", "json", "json_insertion", "json_sorted", "natural",
+        "assistant", "conversation_editor", "graphics_image", "json", "json_insertion",
+          "json_sorted", "natural",
     ),
     # @click-broken an Alt+double click selects a part around the innermost part that
     #   drew the point, because the view names a whole row, card or page there
     :double_outside => (
-        "document_tree", "graph", "graphics_image", "json", "json_sorted",
-          "layout_fill_in_scroll_area", "layout_row_edge", "layout_rows_in_slot_and_page",
-          "layout_scroll_area_in_page", "layout_shares", "layout_text_above_table",
-          "natural", "rotating_vector", "syntax", "system_process_tree", "widget",
-          "widget_split_pane", "widget_tabbed_pane", "widget_title_pane", "work_plan",
-          "workflow_recorded",
+        "assistant", "conversation_widget", "document_tree", "graph", "graphics_image",
+          "json", "json_sorted", "layout_fill_in_scroll_area", "layout_row_edge",
+          "layout_rows_in_slot_and_page", "layout_scroll_area_in_page", "layout_shares",
+          "layout_text_above_table", "natural", "rotating_vector", "syntax",
+          "system_process_tree", "widget", "widget_split_pane", "widget_tabbed_pane",
+          "widget_title_pane", "work_plan", "workflow_recorded",
     ),
     # @click-broken an Alt+double click selects a part that does not hold the caret of
     #   the Alt+click
     :double_not_caret_part => (
-        "filesystem", "filtering", "pivot", "sorting",
+        "conversation_widget", "filesystem", "filtering", "pivot", "sorting",
     ),
     # @click-broken a whole part that a view drew shows no ring or band when an
     #   Alt+double click selects it, because a part that a projection step names draws
-    #   no mark (the plan "a projection step evaluates to what it names")
+    #   no mark (the plan "a projection step evaluates to what it names"); the whole text
+    #   of a draft shows none, because the forward map of the draft takes only a caret or
+    #   a range of it
     :double_not_drawn => (
-        "chart", "chart_inspector", "filtering", "formula_queue", "graph",
-          "layout_fill_in_scroll_area", "layout_row_edge", "layout_rows_in_slot_and_page",
-          "layout_scroll_area_in_page", "layout_shares", "layout_text_above_table",
-          "natural", "pivot", "sequencechart_inspector", "sequencechart_pair", "sorting",
-          "widget", "widget_menu", "widget_menu_item", "widget_offered",
-          "widget_scroll_pane", "widget_shell", "widget_split_pane", "widget_tabbed_pane",
-          "widget_table_frozen", "widget_toolbar", "widget_toolbar_item",
-          "widget_transform_pane",
+        "assistant", "chart", "chart_inspector", "conversation_editor", "filtering",
+          "formula_queue", "graph", "layout_fill_in_scroll_area", "layout_row_edge",
+          "layout_rows_in_slot_and_page", "layout_scroll_area_in_page", "layout_shares",
+          "layout_text_above_table", "natural", "pivot", "sequencechart_inspector",
+          "sequencechart_pair", "sorting", "widget", "widget_menu", "widget_menu_item",
+          "widget_offered", "widget_scroll_pane", "widget_shell", "widget_split_pane",
+          "widget_tabbed_pane", "widget_table_frozen", "widget_toolbar",
+          "widget_toolbar_item", "widget_transform_pane",
     ),
     # @click-broken a move names another part than the Alt+double click selects, because
     #   the view names the part under the pointer by a rule of its own, such as a scroll
     #   bar or the edge of a column of a data frame, which have no part in the view
     :move_differs => (
-        "assistant_work", "chart_inspector", "filesystem", "graph",
-          "layout_fill_in_scroll_area", "layout_rows_in_slot_and_page",
-          "layout_scroll_area_in_page", "layout_text_above_table", "pivot", "research",
-          "research_contested", "research_framed", "research_grounded", "research_planned",
+        "assistant", "assistant_work", "chart_inspector", "conversation_widget",
+          "filesystem", "graph", "layout_fill_in_scroll_area",
+          "layout_rows_in_slot_and_page", "layout_scroll_area_in_page",
+          "layout_text_above_table", "pivot", "research", "research_contested",
+          "research_framed", "research_grounded", "research_planned",
           "sequencechart_inspector", "syntax", "widget", "widget_disabled", "widget_focus",
-          "widget_offered", "widget_scroll_pane", "widget_split_pane",
-          "widget_tabbed_pane", "widget_table_frozen", "widget_title_pane",
-          "widget_toggle_group", "work_plan", "workflow_journal",
+          "widget_offered", "widget_scroll_pane", "widget_split_pane", "widget_tabbed_pane",
+          "widget_table_frozen", "widget_title_pane", "widget_toggle_group", "work_plan",
+          "workflow_journal",
     ),
     # @click-broken the document has no forward image in the window, so the walk presses
     #   no element
     :no_image => (
-        "assistant", "book", "chart_bar", "chart_histogram", "chart_line", "chart_scatter",
-          "chart_strip", "conversation_editor", "conversation_widget", "files", "focusing",
-          "fsm_alternating_bit_diagram", "fsm_diagram", "math", "sequencechart",
-          "sequencechart_linear", "sequencechart_vertical", "text_filtering",
-          "text_highlighting",
+        "book", "chart_bar", "chart_histogram", "chart_line", "chart_scatter",
+          "chart_strip", "files", "focusing", "fsm_alternating_bit_diagram", "fsm_diagram",
+          "math", "sequencechart", "sequencechart_linear", "sequencechart_vertical",
+          "text_filtering", "text_highlighting",
     ),
 )
 

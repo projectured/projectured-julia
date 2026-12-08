@@ -118,7 +118,8 @@ _catalog_nav_state_broken(name) = any(p -> occursin(p, name), _CATALOG_NAV_BROKE
 const _CATALOG_CLICK_MARKS = (
     # @click-broken a plain click on a text that is no control does nothing: the view
     #   maps the point to no part, or to the part that was selected, such as a badge in
-    #   the title of a card or a text that a view computes
+    #   the title of a card or a text that a view computes; the buttons of the settings
+    #   have nothing to do, because the atom has no group and no file
     :plain_does_nothing => (
         "arrangement/document/natural", "assistant/work/natural",
           "backgroundwork/log/natural", "conversation/evaluator_form/natural",
@@ -134,9 +135,9 @@ const _CATALOG_CLICK_MARKS = (
           "research/experiment/natural", "research/hypothesis/natural",
           "research/map/natural", "research/question/natural", "research/result/natural",
           "research/source/natural", "research/study/natural", "rst/section/natural",
-          "systemprocess/tree/natural", "task/group/natural", "task/group_list/natural",
-          "task/stream/natural", "task/task/natural", "widget/card/natural",
-          "widget/choice_list/natural", "widget/dialog/natural",
+          "settings/settings/natural", "systemprocess/tree/natural", "task/group/natural",
+          "task/group_list/natural", "task/stream/natural", "task/task/natural",
+          "widget/card/natural", "widget/choice_list/natural", "widget/dialog/natural",
           "widget/insertion/natural", "widget/select/natural", "widget/shell/natural",
           "widget/spin_box/natural", "widget/split_pane/natural",
           "widget/status_bar/natural", "widget/title_pane/natural",
@@ -217,15 +218,16 @@ const _CATALOG_CLICK_MARKS = (
           "filesystem/file/natural", "formula/environment/natural", "graph/graph/natural",
           "help/entry/natural", "math/fraction/natural", "mcplog/log/natural",
           "pane/group/natural", "pane/split/natural", "pivot/part_table/natural",
-          "pivot/table/natural", "roster/roster/natural",
+          "pivot/table/natural", "roster/roster/natural", "settings/settings/natural",
           "statistics/frame_statistics/natural", "task/execution/natural",
           "task/group/natural", "task/group_list/natural", "task/task/natural",
-          "tooltip/content/natural", "widget/choice_list/natural", "widget/dialog/natural",
-          "widget/menu/natural", "widget/menu_item/natural", "widget/scroll_pane/natural",
-          "widget/shell/natural", "widget/split_pane/natural",
-          "widget/tabbed_pane/natural", "widget/toolbar/natural",
-          "widget/toolbar_item/natural", "widget/transform_pane/natural",
-          "workflow/list/natural", "workspace/folder/natural",
+          "terminal/terminal/natural", "tooltip/content/natural",
+          "widget/choice_list/natural", "widget/dialog/natural", "widget/menu/natural",
+          "widget/menu_item/natural", "widget/scroll_pane/natural", "widget/shell/natural",
+          "widget/split_pane/natural", "widget/tabbed_pane/natural",
+          "widget/toolbar/natural", "widget/toolbar_item/natural",
+          "widget/transform_pane/natural", "workflow/list/natural",
+          "workspace/folder/natural",
     ),
     # @click-broken a move names another part than the Alt+double click selects, because
     #   the view names the part under the pointer by a rule of its own, such as a scroll
@@ -237,33 +239,32 @@ const _CATALOG_CLICK_MARKS = (
           "graph/graph/natural", "mcplog/log/natural", "pane/group/natural",
           "pane/split/natural", "pivot/part_table/natural", "pivot/table/natural",
           "research/map/natural", "research/study/natural", "roster/roster/natural",
-          "statistics/frame_statistics/natural", "task/group/natural",
-          "task/group_list/natural", "task/stream/natural", "task/task/natural",
-          "widget/dialog/natural", "widget/scroll_pane/natural",
-          "widget/split_pane/natural", "widget/tabbed_pane/natural",
-          "widget/title_pane/natural", "widget/toggle_group/natural",
-          "workflow/journal/natural", "workflow/list/natural", "workplan/plan/natural",
-          "workspace/folder/natural",
+          "settings/settings/natural", "statistics/frame_statistics/natural",
+          "task/group/natural", "task/group_list/natural", "task/stream/natural",
+          "task/task/natural", "terminal/terminal/natural", "widget/dialog/natural",
+          "widget/scroll_pane/natural", "widget/split_pane/natural",
+          "widget/tabbed_pane/natural", "widget/title_pane/natural",
+          "widget/toggle_group/natural", "workflow/journal/natural",
+          "workflow/list/natural", "workplan/plan/natural", "workspace/folder/natural",
     ),
     # @click-broken the document has no forward image in the window, so the walk presses
     #   no element; a chart and a sequence chart map no part forward, only a caret in
     #   a text, so a document that draws as one has none
     :no_image => (
-        "arrangement/chips/natural", "assistant/assistant/natural", "book/book/natural",
-          "book/chapter/natural", "book/list/natural", "filesystem/chooser/natural",
-          "inspector/selection/natural", "markdown/image/natural", "markdown/text/natural",
-          "mermaid/pie_chart/natural", "mermaid/sequence_diagram/natural",
-          "pivot/chart_cell/natural", "rst/text/natural", "settings/settings/natural",
-          "statistics/frame_time_series/natural", "terminal/terminal/natural",
-          "widget/reference_inspector/natural", "workspace/explorer/natural",
-          "workspace/workspace/natural",
+        "arrangement/chips/natural", "book/book/natural", "book/chapter/natural",
+          "book/list/natural", "filesystem/chooser/natural", "inspector/selection/natural",
+          "markdown/image/natural", "mermaid/pie_chart/natural",
+          "mermaid/sequence_diagram/natural", "pivot/chart_cell/natural",
+          "statistics/frame_time_series/natural", "widget/reference_inspector/natural",
+          "workspace/explorer/natural", "workspace/workspace/natural",
     ),
     # @click-broken the natural view of the example draws no element in the window, so
     #   the walk presses none: an empty part of Julia code draws nothing by design; the
-    #   other four are not studied
+    #   other five are not studied
     :no_element => (
-        "collection/list_node/natural", "julia/empty/natural", "julia/insertion/natural",
-          "math/space/natural", "widget/progress_ring/natural",
+        "assistant/assistant/natural", "collection/list_node/natural",
+          "julia/empty/natural", "julia/insertion/natural", "math/space/natural",
+          "widget/progress_ring/natural",
     ),
     # @click-broken a press takes the document out of the editor, so the walk stops
     #   there; not studied
