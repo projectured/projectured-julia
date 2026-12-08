@@ -198,8 +198,10 @@ package with that preference, and `julia-worktree run` puts it last on the load 
 of each process of a worktree, so a preference that the project of the worktree sets
 wins. After an edit in a low package each package above it compiles again: a new
 process that loads `ProjecturedTest` waited 22 minutes in the middle case of the test
-sessions with the recorded calls, and it is ready in 4.5 to 7 minutes with `"none"`,
-with a peak of at most 3.7 GB (2026-12-03, 8 and 6 cores). Each part then compiles the
+sessions with the recorded calls (2026-12-03, Julia 1.13). With `"none"`, its 104
+packages of the repository compile again, and it is ready in 2 min 8 s to 2 min 35 s,
+with a peak of at most 3.1 GB (2026-12-08, Julia 1.14.0-beta2.37, 8 cores, no other
+job on the machine). Each part then compiles the
 code that it uses: the parts of `test_json` take 197 s in a new process, where their
 list gives 7.6 s. The main checkout, CI and a binary keep their preferences: the
 builder writes the preference of each package of a build into the project of the

@@ -101,7 +101,7 @@ Always narrow down tests to the smallest reasonable scope — never default to `
 
 ## The cycle of a change
 
-Work in a worktree that `workspace/bin/julia-worktree` makes. Its depot holds the compiled files of `main`, so only the packages that the branch changes compile. Each process of the worktree compiles the packages with no recorded calls, because `julia-worktree run` puts `environment/worktree` on its load path ([compile-ahead.md](documentation/design/compile-ahead.md), Decision 12). So after a change in a low package, a new worker is ready in 4.5 to 7 minutes in place of about 22, and each part compiles the code that it uses. A test session keeps its workers open with Revise, so a change needs no new load.
+Work in a worktree that `workspace/bin/julia-worktree` makes. Its depot holds the compiled files of `main`, so only the packages that the branch changes compile. Each process of the worktree compiles the packages with no recorded calls, because `julia-worktree run` puts `environment/worktree` on its load path ([compile-ahead.md](documentation/design/compile-ahead.md), Decision 12). So after a change in a low package, a new worker is ready in about 2.5 minutes in place of about 22, and each part compiles the code that it uses. A test session keeps its workers open with Revise, so a change needs no new load: a request for one part to an open session takes 3 to 5 s.
 
 1. Make the worktree and its depot:
 

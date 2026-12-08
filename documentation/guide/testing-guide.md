@@ -356,8 +356,9 @@ In a worktree, each package compiles with no recorded calls, as Decision 12 of t
 design says. `julia-worktree run` puts the environment `environment/worktree` last on
 the load path of each process of a worktree, and that environment gives each package
 of the repository `precompile_calls = "none"`. After an edit in a low package, a new
-worker that loads `ProjecturedTest` is ready in 4.5 to 7 minutes with a peak of at
-most 3.7 GB, where the recorded calls took about 22 minutes and up to 17 GB. Each part
+worker that loads `ProjecturedTest` is ready in about 2.5 minutes with a peak of at
+most 3.1 GB (2026-12-08, 8 cores), where the recorded calls took about 22 minutes and
+up to 17 GB. A request for one part to an open session takes 3 to 5 s. Each part
 then compiles the code that it uses: the parts of `test_json` take 197 s in a new
 process. A worker of a session keeps the code that its parts compiled. A preference
 that the project of the worktree sets wins. A recording and a measure of compile ahead

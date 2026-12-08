@@ -1,11 +1,12 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-08): the steps 1 to 4 are done; the steps 5 and 6 did not start.** The
+> **Status (2026-12-08): the steps 1 to 5 are done; step 6 did not start.** The
 > owner asked for the plan on 2026-12-07 ("yes, write the short plan for the tests first"),
 > approved it on the same day with its proposed decisions ("yes, approved"; section 8), and
 > started step 1 ("start step 1 of the plan of the tests"), step 2 ("yes, land and push,
-> then start step 2"), step 3 ("yes, land and push, then start step 3") and step 4 ("yes,
-> land and push, then start step 4"). Each next step needs the word of the owner. The plan is
+> then start step 2"), step 3 ("yes, land and push, then start step 3"), step 4 ("yes,
+> land and push, then start step 4") and step 5 ("yes, start step 5"). Each next step needs
+> the word of the owner. The plan is
 > the first step toward the next first goal that the owner agreed on the same day: a test
 > starts from the image of the compiler server. That goal gets a plan of its own.
 
@@ -51,6 +52,7 @@ branch from these."
    median of 792 parts.
 6. **The numbers of the cycle are of the old Julia:** a new worker after an edit in a low
    package is ready in 4.5 to 7 minutes (`CLAUDE.md`, `compile-ahead.md`; measured 2026-12-03).
+   Since step 5 the documents hold the numbers of the new Julia.
 7. **CI runs on the released Julia** (`version: '1'`) and does not change (P11 and D25 of the
    plan of the switch).
 8. **The folder of the Julia of the compiler server has its old name,**
@@ -210,9 +212,33 @@ branch from these."
     330 of 399 in the worktree of omnet-julia. In the worktree `tests-from-tested-commit`,
     the 120 others are all packages of the repository: the branch is behind the commit of
     the seed, so they compile one time at its next run.
-- [ ] **5. The cycle, measured** (P6): a new worker after an edit in a low package, and one
+- [x] **5. The cycle, measured** (P6): a new worker after an edit in a low package, and one
   request of a part in an open test session. `CLAUDE.md` and `compile-ahead.md` take the
   numbers.
+  - **Done 2026-12-08.** The conditions: Julia 1.14.0-beta2.37 by the default of the tool,
+    the worktree of this plan at `3d2f889db`, 8 cores for each job, and no other job of
+    `bounded-run`. The edit is one blank line at the end of
+    `source/kernel/cell/CellInterface.jl`, which is not sealed, as in the measure of
+    2026-12-03. The file has its text of `main` again after the measure.
+  - **A new worker of a session:** the session of "The cycle of a change" of `CLAUDE.md`,
+    with 8 GB. The first request asked for the part `test_worktree_environment` of
+    `ProjecturedTest test_repository`. It waited 155.2 s: 104 packages of the repository
+    compiled again, and the log says "Loaded ProjecturedTest in 133.2 s". The peak of the
+    job of the session was 3.1 GB.
+  - **A request to the open session:** the same request waited 4.7 s and 3.6 s with no
+    edit. After one more blank line in the same file, which the workers applied with
+    Revise, it waited 3.1 s.
+  - **The load in a new process:** after one more blank line, `using ProjecturedTest` took
+    128.1 s, of which the 104 packages compiled for 115 s. The peak of the job was 2.3 GB.
+  - **Against the measure of 2026-12-03** (fact 6): 272 s and 3.7 GB for the load in a new
+    process on 8 cores, and a wait of 439 s for the first request of a session on 6 cores.
+    Other jobs ran on the machine on that day, and the Julia was 1.13. So the difference is
+    not that of the Julia alone.
+  - **The documents:** "The cycle of a change" of `CLAUDE.md`, Decision 12 of
+    `compile-ahead.md`, and the testing guide, which holds the same sentence, have the new
+    numbers. The static guard of the documentation finds no new violation. The numbers of
+    the recorded calls in these texts (about 22 minutes, up to 17 GB, and the times of the
+    parts of `test_json`) are of the Julia of before. The step does not measure them.
 - [ ] **6. The old Julia leaves this machine** (fact 10), on the word of the owner for each
   delete: the juliaup channel `merged`, the seed of 1.13.4, the tree
   `workspace/julia-merged-next`, the checkout `workspace/package-compiler-levy`, and the old
@@ -259,6 +285,8 @@ push, then start step 4".
 2026-12-08, to the question "Do I add the compiled files of the new Julia now, with no delete,
 to the depots of these five worktrees?" (section 9, point 3, way A): "yes, do it, then land and
 push".
+
+2026-12-08, to the question "Do I start step 5?": "yes, start step 5".
 
 ## 9. Open points for the owner
 
