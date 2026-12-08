@@ -1,11 +1,15 @@
 # A test starts from the image of the compiler server
 
-> **Status (2026-12-08): written, not approved. No step started.** The owner agreed the goal
+> **Status (2026-12-08): approved by the owner with its proposed decisions ("yes, approved,
+> land and push, then start step 1"). Step 1 started and stopped: two faults of
+> CompilerServer.jl stop the build of the image, so the plan has no numbers of an image yet
+> (section 9, point 1).** The owner agreed the goal
 > on 2026-12-07 ("yes", the answer to the question "Do you agree that the next first goal is
 > 'a test starts from the image of the compiler server', with the move of the tests to our
 > Julia as its first step?"), and asked for this plan on 2026-12-08 ("yes, write the short
 > plan"). That first step is done: the tests run on the Julia of the compiler server. The
-> decisions of section 4 are proposals of the assistant.
+> decisions of section 4 were proposals of the assistant; the owner approved them with the
+> plan. Each next step needs the word of the owner.
 
 ## 1. The problem
 
@@ -85,7 +89,7 @@ test_json()               # today: its parts compile the code that they use
 10. **A worktree compiles each package with no recorded calls** (Decision 12 of
     `compile-ahead.md`). The main checkout compiles with the recorded lists.
 
-## 4. Decisions of the assistant (proposed)
+## 4. Decisions of the assistant (proposed; approved with the plan on 2026-12-08)
 
 - **P1. The measures come before the design questions.** The steps 1 and 2 measure on
   projectured. Step 3 gives the owner the facts and asks, one question at a time. The plan of
@@ -113,6 +117,39 @@ test_json()               # today: its parts compile the code that they use
   of the job, the size of the image, the count of the packages that it holds, and the time
   and the resident memory of a plain process that starts with it. **Done when** the plan
   holds these numbers, or the build passes the bound of P6 and the plan says where.
+  - **2026-12-08: the build does not end. Two faults of CompilerServer.jl stop it, and no
+    image exists.** The command, in the worktree of this plan at `397256970`, in a job with
+    8 cores and a cap of 32 GiB, with no other job of `bounded-run`:
+    `julia --project=environment/build-compiler-server -m CompilerServer run <store>
+    --project=environment/all -- -e ...`. The child processes of a build have the project
+    of the application first on their load path, and not `environment/worktree`, so each
+    package reads `precompile_calls = "recorded"`.
+  - **What ran before the first fault:** the libraries were bundled in 11 s; the 186
+    packages that are not tracked got their package files in 1 min 37 s, of which 46 were
+    made; the 127 tracked packages, which are the 126 path packages of the manifest and the
+    application, loaded from their sources in 2 min 31 s. The peak of the job was 4.2 GiB.
+  - **Fault 1, in the load of the sources.** The application of `environment/all` imports
+    its 133 dependencies in the order of their names. Its line `import
+    SimpleDirectMediaLayer` stops the load: "package ProjectImageApplication does not have
+    SimpleDirectMediaLayer in its dependencies". The project file and the manifest of the
+    application name that package, and the stock loader finds it in a plain process with
+    the same project and the same load path, also after a load of each of the last
+    packages. Two probe projects with the manifest of the application show the trigger:
+    an application that imports only `SimpleDirectMediaLayer` and `alsa_plugins_jll` loads,
+    and so do the 126 path packages; an application that imports `Revise` before them
+    loads, and then the load of `ProjecturedBuilder` stops at `import TOML` with the same
+    error, where the manifest names `TOML` for that package. So after `Revise` is loaded in
+    the process that loads the sources, a later import in that process does not find a
+    dependency that the environment names. The cause inside is not found.
+  - **Fault 2, in the compile.** With the first probe project the build compiles the
+    program: 167,076 functions, where the binary of projectured has 87,527. After 76,672
+    functions in 6 min 2 s, with a peak of 6.8 GiB for the job, the process stops:
+    `apart_hash_node` (`src/apart.jl` of CompilerServer.jl) calls `hash` on a value of the
+    type `DecFP.Dec32` in the source of a method, and that `hash` calls the library of
+    DecFP. The process did not load that library, because a process that writes an image
+    runs no `__init__` function: "could not load symbol __bid32_isNaN".
+  - **The folders of these runs are removed.** The second probe ran while a job of another
+    session ran; it gives no time.
 - [ ] **2. One sample from the image, before and after an edit.** The 23 parts of
   `test_json` and the parts of `test_kernel` in a process that starts with the image: the
   time, the compile, and the counts beside those of a run without the image. Then an edit of
@@ -162,6 +199,22 @@ image of the compiler server', with the move of the tests to our Julia as its fi
 2026-12-08, to the question "Do I write the short plan for 'a test starts from the image of
 the compiler server'?": "yes, write the short plan".
 
+2026-12-08, to the question "Do you approve the plan with its proposed decisions, and do I land
+and push it (1 commit, the plan file only)?": "yes, approved, land and push, then start step 1".
+
 ## 9. Open points for the owner
 
-None now. Step 3 holds the questions of the design.
+1. **The two faults of CompilerServer.jl that stop step 1.** P2 says that a step stops when a
+   part is missing. Here the parts exist and fail on the real project. The ways:
+   - **A. Find the cause of fault 1 and correct both faults in CompilerServer.jl,** on a
+     branch there, each with a test in its small test project; then step 1 again. Fault 2 has
+     a known place. Fault 1 needs a search first.
+   - **B. Measure around the faults first:** an image of `environment/all` without `Revise`
+     and without the packages that use DecFP. It gives numbers sooner, it is another project
+     than P2 names, and more faults can follow.
+   - **C. Stop the plan here,** and move it to `plan/done` with these facts.
+
+   The recommendation of the assistant: A. Each fault can also stop the build of a binary
+   that imports `Revise` or that has a decimal constant in a method. Not decided.
+
+Step 3 holds the questions of the design.
