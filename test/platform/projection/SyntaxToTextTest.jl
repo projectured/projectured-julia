@@ -384,6 +384,91 @@ end # let
 
 end # @testset "SyntaxToText flat-position round-trip"
 
+@testset "SyntaxToText caret at the edge of a value" begin
+let
+pipe = RecursiveProjection(SyntaxToText())
+caret_at(iomap, k) = map_reference_backward(iomap.projection, iomap, make_flat_range_reference(k, k))
+# The operation of `key` with the selection `path` in `node`.
+press = function (node, path, key)
+    clear_selection!(node)
+    set_selection!(node, path)
+    read_intent(pipe, nothing, Intent(key), print_document(pipe, node)).operation
+end
+right = KeyDown(:right, ModifierKeys(); time = 0.0)
+typed = KeyPress('x'; time = 0.0)
+
+# The end of the value at `value_path` in `node` is the flat offset `k`, where a printed
+# text starts. The caret there is on the value, an arrow reaches it, and a typed
+# character goes into the value.
+check_value_end = function (label, node, text, k, value_path)
+    @testset "$label" begin
+        iomap = print_document(pipe, node)
+        @test get_flat_string(iomap.output) == text
+        stop = value_path(node, 1)
+        @test is_reference_equal(caret_at(iomap, k), stop)
+        moved = press(node, value_path(node, 0), right)
+        @test moved isa ReplaceSelectionOperation && is_reference_equal(moved.path, stop)
+        edit = press(node, stop, typed)
+        @test edit isa ReplaceStringRangeOperation && is_reference_equal(edit.reference, stop)
+    end
+end
+
+first_child(node, k) = @reference(node, children[1].value{k})
+check_value_end("before a closing delimiter",
+    SyntaxNode(SyntaxDocument[SyntaxLeaf("a")]; open = "(", close = ")"), "(a)", 2, first_child)
+check_value_end("before a break in a closing delimiter",
+    SyntaxNode(SyntaxDocument[SyntaxLeaf("a")]; open = "[\n", close = "\n]", indentation = 1),
+    "[\n  a\n]", 5, first_child)
+check_value_end("before a separator",
+    SyntaxNode(SyntaxDocument[SyntaxLeaf("a"), SyntaxLeaf("b")]; sep = ", "), "a, b", 1, first_child)
+check_value_end("before a separator with a break",
+    SyntaxNode(SyntaxDocument[SyntaxLeaf("a"), SyntaxLeaf("b")]; sep = ",\n"), "a,\nb", 1, first_child)
+check_value_end("before the opening delimiter of the next leaf",
+    SyntaxConcatenation(SyntaxDocument[SyntaxLeaf("a"), SyntaxLeaf("b"; open = "<", close = ">")]),
+    "a<b>", 1, first_child)
+check_value_end("before the opening delimiter of the next node",
+    SyntaxConcatenation(SyntaxDocument[SyntaxLeaf("a"), SyntaxNode(SyntaxDocument[SyntaxLeaf("b")]; open = "(", close = ")")]),
+    "a(b)", 1, first_child)
+check_value_end("before the closing delimiter of an outer node",
+    SyntaxNode(SyntaxDocument[SyntaxConcatenation(SyntaxDocument[SyntaxLeaf("a")])]; open = "(", close = ")"),
+    "(a)", 2, (node, k) -> @reference(node, children[1].children[1].value{k}))
+
+@testset "where two values meet, the caret is at the start of the second one" begin
+    node = SyntaxConcatenation(SyntaxDocument[SyntaxLeaf("a"), SyntaxLeaf("b")])
+    @test is_reference_equal(caret_at(print_document(pipe, node), 1), @reference(node, children[2].value{0}))
+end
+
+@testset "an empty value between two printed texts takes the caret" begin
+    node = SyntaxNode(SyntaxDocument[SyntaxLeaf("")]; open = "(", close = ")")
+    @test is_reference_equal(caret_at(print_document(pipe, node), 1), @reference(node, children[1].value{0}))
+    leaf = SyntaxLeaf(""; open = "<")
+    @test is_reference_equal(caret_at(print_document(pipe, leaf), 1), @reference(leaf, value{0}))
+end
+
+@testset "a caret that no value touches is in the printed text" begin
+    node = SyntaxNode(SyntaxDocument[SyntaxLeaf("a"; open = "<", close = ">")]; open = "(", close = ")")
+    iomap = print_document(pipe, node)
+    @test get_flat_string(iomap.output) == "(<a>)"
+    @test is_reference_equal(caret_at(iomap, 0), @reference(node, open{0}))
+    @test is_reference_equal(caret_at(iomap, 1), @reference(node, children[1].open{0}))
+    @test is_reference_equal(caret_at(iomap, 3), @reference(node, children[1].value{1}))
+    @test is_reference_equal(caret_at(iomap, 4), @reference(node, close{0}))
+end
+
+@testset "a character after a value belongs to the node that drew it" begin
+    # The separator of an inner compound, after a value that ends where it starts.
+    node = SyntaxNode(SyntaxDocument[SyntaxSeparation(SyntaxDocument[SyntaxLeaf("a"), SyntaxLeaf("b")]; separator = "|")];
+                      open = "(", close = ")")
+    iomap = print_document(pipe, node)
+    alt = MouseClick(:left, 0, 0, 2, ModifierKeys(alt = true); time = 0.0)
+    whole = read_intent(iomap.projection, pipe,
+                        Intent(alt, ReplaceSelectionOperation(make_flat_range_reference(2, 3))), iomap).operation
+    @test is_reference_equal(whole.path, @reference(node, children[1]))
+end
+end # let
+
+end # @testset "SyntaxToText caret at the edge of a value"
+
 @testset "SyntaxToText collapse/expand marker" begin
 
 # The inline expand/collapse marker is an optional projection-introduced span

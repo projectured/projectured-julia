@@ -72,7 +72,12 @@ The reader has the same shape. An edit in a span of child `i` goes to the reader
 
 **An Alt+double click and a move name the character under the pointer.** The text view names it as a range of one character, so the map above gives the delimiter or the value under the pointer, also beside the edge of the two, where a caret belongs to one of them only. On a character that no field holds, such as a separator or an indentation, the reader of the compound takes the place at the start of the character, which lies in the entry of the character and names the node that drew it.
 
-At the seam between a value and its closing delimiter, the backward map of a leaf returns `value{n}` and not `close{0}`. The two are the same place on the screen, but only the value is editable. Without this, the only caret of an empty string could not be reached.
+**A caret at the edge of a value is on the value.** A value can end where a printed text starts: a delimiter, a separator or a break. The two carets are one place on the screen, but only the value takes a typed character. So the backward map gives the caret on the value:
+
+- In a leaf, the map returns `value{n}` and not `close{0}`. Without this, the only caret of an empty string could not be reached.
+- In a compound, the map asks the children that touch the caret, the nearest child first. In `(a)`, where `a` is a leaf with no quotes, the caret before `)` is `.children[1].value{1}` and not `.close{0}`.
+
+Where two values meet, as in a concatenation of `a` and `b`, the caret is at the start of the second value. So a domain must print a fixed text, such as a parenthesis, as a delimiter or a separator of a compound. If it prints the text as the value of a leaf, the caret at the end of the token before it goes to that fixed text, and a typed character is lost.
 
 ### Tree gestures
 

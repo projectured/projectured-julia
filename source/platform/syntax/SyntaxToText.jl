@@ -111,16 +111,19 @@ function map_reference_backward(::SyntaxLeafToText, iomap, reference)
     span_idx, char_idx = loc
     leaf = iomap.input
     field = _leaf_field_at(leaf, span_idx)
-    # Prefer content over the projection's own closing delimiter at the value/close
-    # seam: a caret at the *start* of the close span is the same visual position as
-    # the *end* of the value, and the editable one is the value (typing there extends
-    # the string). Without this a delimited leaf's value-end caret — every string's
-    # last cursor, and an empty `""`'s only one — is unreachable, shadowed by
-    # `close{0}`. Mirrors the open→value redirect in the `ReplaceStringRangeOperation`
+    # Prefer content over a delimiter at a seam: a caret at the start of the close
+    # span is the same visual position as the end of the value, and the editable one
+    # is the value (typing there extends the string). Without this a delimited leaf's
+    # value-end caret, every string's last cursor, is unreachable, and so is the only
+    # caret of an empty value, at the end of the open span or at the start of the
+    # close span. Mirrors the open→value redirect in the `ReplaceStringRangeOperation`
     # reader below.
-    if field === :close && char_idx == 0 && leaf.value !== nothing
-        field = :value
-        char_idx = _span_len(leaf.value)
+    if field !== :value
+        value_start = leaf.open === nothing ? 0 : _span_len(leaf.open)
+        if value_start <= flat <= value_start + _span_len(leaf.value)
+            field = :value
+            char_idx = flat - value_start
+        end
     end
     field === :open  && return @reference(leaf, open{char_idx})
     field === :value && return @reference(leaf, value{char_idx})
@@ -705,7 +708,81 @@ function map_reference_backward(p::SyntaxCompoundToText, iomap::SyntaxCompoundTo
     flat === nothing && return nothing
     loc = _flat_to_span_char(elements, flat)
     loc === nothing && return nothing
-    _backward_zone(p, iomap, loc[1], loc[2])
+    _map_caret_backward(p, iomap, loc[1], loc[2])
+end
+
+# The place in the source of the caret at `char` of entry `j`. A value can end where
+# a printed text starts: a delimiter, a separator or a break. The two carets are one
+# place on the screen, and only the value takes a typed character, so the caret is on
+# the value, as `SyntaxLeafToText` gives it inside one leaf. Where two values meet,
+# the caret is at the start of the second one.
+function _map_caret_backward(p::SyntaxCompoundToText, iomap::SyntaxCompoundToTextIoMap, j::Int, char::Int)
+    answer = _backward_zone(p, iomap, j, char)
+    _is_printed_caret(answer) || return answer
+    elements = iomap.flat_elements
+    ranges = iomap.child_elem_ranges
+    # The child that holds `j` gave its own value where it has one at this offset.
+    own = findfirst(range -> j in range, ranges)
+    for k in _find_touching_entries(elements, j, char)
+        child = findfirst(range -> k in range, ranges)
+        (child === nothing || child == own) && continue
+        value = _backward_zone(p, iomap, k, _span_len(elements[k]))
+        _is_value_caret(value) && return value
+    end
+    answer
+end
+
+# The other entries that the caret at `char` of entry `j` touches, the nearest one
+# first: before the start of `j` the empty entries and the one that ends there, and
+# after the end of `j` the empty entries.
+function _find_touching_entries(elements, j::Int, char::Int)
+    touching = Int[]
+    if char == 0
+        for k in (j - 1):-1:1
+            push!(touching, k)
+            _span_len(elements[k]) > 0 && break
+        end
+    end
+    if char == _span_len(elements[j])
+        for k in (j + 1):length(elements)
+            _span_len(elements[k]) > 0 && break
+            push!(touching, k)
+        end
+    end
+    touching
+end
+
+# The type of the node and the name of the field when `path` ends in a caret or a range
+# in a field, `.<field>{s:e}`, or `nothing`.
+function _find_last_field(path)
+    path isa ConcreteReference || return nothing
+    while path.tail isa ConcreteReference && path.tail.tail isa ConcreteReference
+        path = path.tail
+    end
+    (path.tail isa ConcreteReference && path.tail.head isa RangeReferenceStep &&
+     path.head isa FieldReferenceStep) || return nothing
+    (path.type, path.head.name)
+end
+
+_is_syntax_type(type) = type isa Type && type <: SyntaxDocument
+
+# Whether `path` is a caret in the value of a leaf, the text of a syntax document that
+# a projection can bind to a string of its input.
+function _is_value_caret(path)
+    field = _find_last_field(path)
+    field !== nothing && _is_syntax_type(field[1]) && field[2] == "value"
+end
+
+# Whether `path` is a caret in a text that is no value: a delimiter, or a part that a
+# compound printed, such as a separator, a break or an indentation.
+function _is_printed_caret(path)
+    field = _find_last_field(path)
+    field === nothing || return _is_syntax_type(field[1]) && field[2] != "value"
+    path isa ConcreteReference || return false
+    while path.tail isa ConcreteReference
+        path = path.tail
+    end
+    path.head isa ProjectionReferenceStep && path.head.projection isa SyntaxCompoundToText
 end
 
 # Classify entry `j` of the flat list into a zone and produce the source-domain
@@ -1363,7 +1440,25 @@ end
 function _read_character_place(p::SyntaxCompoundToText, iomap::SyntaxCompoundToTextIoMap, op::ReplacePathOperation)
     range = _find_output_flat_range(iomap.output, op.path)
     range === nothing && return nothing
-    map_operation_backward(p, iomap, make_path_operation(op, _flat_text_path(first(range))))
+    place = _map_character_backward(p, iomap, first(range))
+    place === nothing ? nothing : make_path_operation(op, place)
+end
+
+# The place at the start of the character after the flat offset `flat`, in the entry
+# of that character. A caret there can belong to a value that ends at `flat`, and a
+# character belongs to the node that drew it.
+function _map_character_backward(p::SyntaxCompoundToText, iomap::SyntaxCompoundToTextIoMap, flat::Int)
+    elements = iomap.flat_elements
+    loc = _flat_to_span_char(elements, flat)
+    loc === nothing && return nothing
+    j, char = loc
+    i = findfirst(range -> j in range, iomap.child_elem_ranges)
+    child = i === nothing ? nothing : get_content_iomap(iomap.child_iomaps[i])
+    (child isa SyntaxCompoundToTextIoMap && !(elements[j] isa _LineIndentation)) ||
+        return _backward_zone(p, iomap, j, char)
+    entry = j - first(iomap.child_elem_ranges[i]) + 1
+    place = _map_character_backward(child.projection, child, _text_elem_path_to_flat(child.flat_elements, entry, char))
+    place === nothing ? nothing : _prepend_child(iomap.input, i, place)
 end
 
 # Resolve a click (given as an output reference `path`) to a tree Operation, or
