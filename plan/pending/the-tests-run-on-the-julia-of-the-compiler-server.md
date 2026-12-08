@@ -1,11 +1,13 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-08): the steps 1 to 3 are done; the steps 4 to 6 did not start.** The
+> **Status (2026-12-08): the steps 1 to 3 are done; of step 4, the tool is done and the
+> depots wait for the answer of the owner (section 9, point 3); the steps 5 and 6 did not
+> start.** The
 > owner asked for the plan on 2026-12-07 ("yes, write the short plan for the tests first"),
 > approved it on the same day with its proposed decisions ("yes, approved"; section 8), and
 > started step 1 ("start step 1 of the plan of the tests"), step 2 ("yes, land and push,
-> then start step 2") and step 3 ("yes, land and push, then start step 3"). Each next step
-> needs the word of the owner. The plan is
+> then start step 2"), step 3 ("yes, land and push, then start step 3") and step 4 ("yes,
+> land and push, then start step 4"). Each next step needs the word of the owner. The plan is
 > the first step toward the next first goal that the owner agreed on the same day: a test
 > starts from the image of the compiler server. That goal gets a plan of its own.
 
@@ -181,6 +183,24 @@ branch from these."
 - [ ] **4. The tool** (P2, P3): the default and the help text of `julia-worktree`. Then a new
   depot for each worktree of fact 3, at a time that the owner gives, because other sessions
   work in them.
+  - **The tool: done 2026-12-08.** With no `JULIA_WORKTREE_JULIA`, the tool takes the binary
+    that the juliaup channel `compiler-server` links. It reads it from the file
+    `~/.julia/juliaup/juliaup.json`, where juliaup records its channels, and it starts no
+    process for this. When the file or the link is missing, the tool stops with a message
+    that names `JULIA_WORKTREE_JULIA`. The help text names the channel.
+  - **The checks of the tool:** `julia-worktree status` names the Julia of the folder
+    `julia-compiler-server-1.14` and the seed of 1.14.0-beta2.37. In the worktree of this
+    plan, with no variable, `julia` is 1.14.0-beta2.37, and it loads `ProjecturedJSONTest`
+    in 1.4 s with no compile. A wrong path in the variable, a channel that links no binary
+    and a missing file each stop the tool with exit code 2.
+  - **`workspace/bin` is not under version control** (fact 1), so the change of the tool has
+    no commit.
+  - **Since this change, each worktree starts the new Julia.** A worktree of fact 3 compiles
+    each package one time at its next run, until its depot has the files of the new seed.
+  - **The depots: not done.** A fact changes P3: `julia-worktree depot WORKTREE --fresh`
+    removes the whole folder of the depot, and three of the five depots also hold work
+    files of their sessions. Section 9, point 3, has the facts and the ways. No job of the
+    five worktrees ran on 2026-12-08 at 10:00.
 - [ ] **5. The cycle, measured** (P6): a new worker after an edit in a low package, and one
   request of a part in an open test session. `CLAUDE.md` and `compile-ahead.md` take the
   numbers.
@@ -242,3 +262,29 @@ push it, and then start step 2?": "yes, land and push, then start step 2".
 
    The recommendation of the assistant: A now, and B as work of its own on the test. Not
    decided.
+3. **`--fresh` deletes work files of other sessions** (step 4). The command of P3 removes the
+   whole folder of a depot and makes it again from the seed. Each of the five depots of
+   fact 3 holds compiled files of Julia 1.13 only, with no `main` layer. Three of them hold
+   more:
+   - `projectured-julia-content-print-no-view`: 22 request logs, one note file, and the
+     folder of a test session.
+   - `projectured-julia-json-no-selection`: scripts and probes (`.py`, `.jl`, `.sh`), their
+     outputs, 20 agent logs, 56 request logs, and the folder of a test session.
+   - `projectured-julia-print-in-a-cell`: a folder `carry` with measure scripts and their
+     outputs, and the folder of a test session. Its worktree has 5 changed files with no
+     commit.
+
+   The other two (`projectured-julia-tests-from-tested-commit`, `omnet-julia-json-no-selection`)
+   hold only compiled files, logs of Pkg and scratch folders. The last commit of each of
+   the five worktrees is of 2026-12-01 to 2026-12-03. The ways:
+   - **A. Keep each file, and add the compiled files of the new seed.** For each depot: the
+     two copies by hard links that the tool makes for a new depot, the files of the main
+     checkouts into `main/compiled` and the files of the worktree layer into
+     `compiled/v1.14`. Nothing is removed. The files of Julia 1.13 stay beside them until
+     step 6.
+   - **B. `--fresh` as P3 says,** after the owner or the session of each worktree saves its
+     files.
+   - **C. No new depot.** Each worktree compiles each package one time at its next run.
+
+   The recommendation of the assistant: A for the five depots, at a time when no job of
+   them runs. Not decided.
