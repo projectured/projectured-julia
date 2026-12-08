@@ -1,12 +1,13 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-08): the steps 1 to 5 are done; step 6 did not start.** The
+> **Status (2026-12-08): the steps 1 to 5 are done; step 6 has its lists, and no delete is
+> made: each one waits for the word of the owner (section 9, point 4).** The
 > owner asked for the plan on 2026-12-07 ("yes, write the short plan for the tests first"),
 > approved it on the same day with its proposed decisions ("yes, approved"; section 8), and
 > started step 1 ("start step 1 of the plan of the tests"), step 2 ("yes, land and push,
 > then start step 2"), step 3 ("yes, land and push, then start step 3"), step 4 ("yes,
-> land and push, then start step 4") and step 5 ("yes, start step 5"). Each next step needs
-> the word of the owner. The plan is
+> land and push, then start step 4"), step 5 ("yes, start step 5") and step 6 ("yes, land
+> and push, then start step 6"). The plan is
 > the first step toward the next first goal that the owner agreed on the same day: a test
 > starts from the image of the compiler server. That goal gets a plan of its own.
 
@@ -244,6 +245,37 @@ branch from these."
   `workspace/julia-merged-next`, the checkout `workspace/package-compiler-levy`, and the old
   folder `workspace/julia-linked-products-1.14`. Before each delete, the step lists what on
   this machine still names the thing.
+  - **The lists, 2026-12-08. No delete is made.** The search read: the start files of the
+    shell and of Julia, the settings of the editor and of the assistant, the timers and the
+    units of the user, `workspace/bin`, the tracked files of each repository of the
+    workspace outside `plan/`, each `Project.toml` and `Manifest.toml` of the environments,
+    and the files that each process has open or mapped.
+  - **No process uses a file of the five things.** The omnet IDE that runs since
+    2026-12-05 is a bundle of Julia 1.13.4 in `omnet-julia/build/omnet_ide.old`, with its
+    own libraries.
+  - **The juliaup channel `merged`:** the three aliases `jp`, `jo` and `ji` in `~/.bashrc`
+    start `julia +merged`. They are the REPL of projectured-julia, of omnet-julia and of
+    inet-julia. So they start the old Julia today, and they fail when the channel is
+    removed. Nothing else names the channel. The tests of step 3 did not run inet-julia.
+  - **The seed of 1.13.4** (`~/.cache/julia-seed/1.13.4`, 4.5 GB): nothing names it. The
+    tool reads it only when `JULIA_WORKTREE_JULIA` names a Julia 1.13.4. The five depots of
+    step 4 hold links to its files, so the space comes back when their files of 1.13 go too.
+  - **The tree `workspace/julia-merged-next`** (2.6 GB): a worktree of `workspace/julia` on
+    the branch `merged-next`, with no changed file, and its commits are on `levy/julia`.
+    Only the channel `merged` names it.
+  - **The old folder `workspace/julia-linked-products-1.14`** (1.9 GB): a worktree of
+    `workspace/julia` with a detached HEAD at `62c0006b64`, the commit of the new folder,
+    with no changed file. Nothing names it. Its depot is
+    `/var/tmp/julia-linked-products-1.14-depot` (1.4 GB).
+  - **The checkout `workspace/package-compiler-levy`** (5.2 MB) is not free to delete.
+    It is the main checkout of a repository with three more worktrees
+    (`package-compiler-maturity`, `package-compiler-pr`, `package-compiler-upstream`), and
+    four of its branches (`pr1131-kc`, `reactive-maturity`, `reactive-upstream`,
+    `try-on-new`) hold 9 commits of September 2026 that are on no remote. No project file
+    names it.
+  - **More files of Julia 1.13 that the list of fact 10 does not name:**
+    `~/.julia/compiled/v1.13` (4.6 GB) and the folder `compiled/v1.13` of each of the five
+    depots of step 4.
 
 ## 6. What this plan does not do
 
@@ -287,6 +319,11 @@ to the depots of these five worktrees?" (section 9, point 3, way A): "yes, do it
 push".
 
 2026-12-08, to the question "Do I start step 5?": "yes, start step 5".
+
+2026-12-08, to the question "Do I land and push the branch `tests-on-new-julia` of
+projectured-julia (1 commit: the new numbers in the three documents, and the record of step 5
+in the plan)?": "yes, land and push, then start step 6", and: "take care a lot of other stuff
+is running".
 
 ## 9. Open points for the owner
 
@@ -333,3 +370,16 @@ push".
 
    The recommendation of the assistant: A for the five depots, at a time when no job of
    them runs. **The owner chose A on 2026-12-08** (section 8), and step 4 has its record.
+4. **The deletes of step 6.** Each one needs the word of the owner. The recommendation of
+   the assistant, in this order:
+   1. The aliases `jp`, `jo` and `ji` of `~/.bashrc` name `+compiler-server` in place of
+      `+merged`. Without it the three REPL commands fail after the next line.
+   2. Remove the juliaup channel `merged`.
+   3. Remove the tree `workspace/julia-merged-next` with `git worktree remove`. The branch
+      `merged-next` stays in `workspace/julia` and on `levy/julia` (P7).
+   4. Remove the seed of 1.13.4.
+   5. Remove the old folder `workspace/julia-linked-products-1.14` with
+      `git worktree remove`, and its depot.
+   6. Keep `workspace/package-compiler-levy`: it holds work that is only on this machine.
+
+   Not decided.
