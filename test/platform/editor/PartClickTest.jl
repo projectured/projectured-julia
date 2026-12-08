@@ -133,21 +133,31 @@ function _pc_is_caret_at_mark(session, x, y, caret_x)
     end
 end
 
-# Whether `part`, the part of the caret, which the selected part `whole` holds,
-# draws a mark that holds the point when it is selected. Then the character under
-# the point is in `part`, so an Alt+double click there must select `part`, the
-# innermost part, and not `whole` around it, as a table around the text of a
-# cell. A part around a character of its own, as a node around its separator,
-# holds the part of the caret beside that character, which draws no mark at the
-# point. The selection is `whole` again after the check.
-function _pc_is_caret_part_at_point(session, whole, part, x, y)
+# Whether the part of `caret`, which the selected part `whole` holds, draws a mark
+# that holds the point when it is selected. Then the character under the point is
+# in that part, so an Alt+double click there must select it, the innermost part,
+# and not `whole` around it, as a table around the text of a cell. A part around a
+# character of its own, as a node around its separator, holds the part of the
+# caret beside that character, which draws no mark at the point. A caret is no
+# mark, so a mark that is drawn while `caret` is selected is of something around
+# the part: a row draws its band while the selection is anywhere inside it. The
+# selection is `whole` again after the check.
+function _pc_is_caret_part_at_point(session, whole, caret, x, y)
+    part = _pc_cut_place(caret)
     (_pc_is_part_within(whole, part) && !_pc_is_same_part(whole, part)) || return false
-    _pc_select!(session, part)
-    run_frame!(session.editor)
-    held = _pc_is_selection_drawn(session, x, y)
+    around = _pc_collect_marks_at_point(session, caret, x, y)
+    held = !isempty(setdiff(_pc_collect_marks_at_point(session, part, x, y), around))
     _pc_select!(session, whole)
     run_frame!(session.editor)
     held
+end
+
+# The box and the colors of each mark that holds the point while `path` is selected.
+function _pc_collect_marks_at_point(session, path, x, y)
+    _pc_select!(session, path)
+    run_frame!(session.editor)
+    [(mark.box, _pc_read_value(mark.node.color), _pc_read_value(mark.node.border_color))
+     for mark in _pc_collect_selection_marks(session) if _pc_is_in_box(mark.box, x, y)]
 end
 
 # The marks of the selection that the output draws now.
@@ -536,7 +546,7 @@ function _pc_check_point!(session, element)
         caret === nothing || _pc_is_same_part(_pc_cut_place(caret), whole) ||
             blank && (_pc_is_part_within(whole, _pc_cut_place(caret)) || _pc_is_caret_at_edge(top.box, caret_x)) ||
             caret_x !== nothing && _pc_is_caret_at_mark(session, x, y, caret_x) &&
-                !_pc_is_caret_part_at_point(session, whole, _pc_cut_place(caret), x, y) ||
+                !_pc_is_caret_part_at_point(session, whole, caret, x, y) ||
             push!(session.failures, "$at: an Alt+double click selects $(format(whole)), not " *
                                     "$(format(_pc_cut_place(caret))), the part of the caret")
         _pc_is_selection_drawn(session, x, y; anywhere = blank) ||
@@ -731,6 +741,25 @@ Run [`test_part_click`](@ref) on the syntax of a call, `f(a = b)`.
 """
 test_syntax_part_click() = test_part_click(Example("syntax_call", make_syntax_call_document,
     () -> ChainingProjection(RecursiveProjection(SyntaxToText()), TextToGraphics(measure = FontFileMeasure()))))
+
+"""
+    test_row_part_click()
+
+Assert that the click test takes the band of a row for no mark of a part inside it. A
+row draws its band while the selection is anywhere inside it. In the list `[a,b]` in a
+row, an Alt+click on the separator puts the caret at the end of `a`, and an Alt+double
+click there selects the list, which drew the separator.
+"""
+function test_row_part_click()
+    @testset "the band of a row is no mark of a part inside it" begin
+        list = SyntaxNode(SyntaxDocument[SyntaxLeaf("a"), SyntaxLeaf("b")]; open = "[", sep = ",", close = "]")
+        counts = Dict{Symbol,Int}()
+        failures = walk_part_clicks(WidgetCard(; variant = :row, content = list),
+                                    NaturalToGraphics(measure = FontFileMeasure()); label = "row", counts)
+        @test get(counts, :carets, 0) == 5
+        @test filter(line -> classify_part_click_failure(line) === :double_not_caret_part, failures) == String[]
+    end
+end
 
 # The kinds of a line of failure, in the order that a line is tried: the first text that
 # the line holds gives its kind.
