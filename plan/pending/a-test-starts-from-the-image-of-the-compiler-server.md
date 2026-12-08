@@ -1,10 +1,12 @@
 # A test starts from the image of the compiler server
 
 > **Status (2026-12-08): approved by the owner with its proposed decisions ("yes, approved,
-> land and push, then start step 1"). Step 1 found two faults of CompilerServer.jl that stop
-> the build of the image. Both have a correction on the branch `image-faults` of
-> CompilerServer.jl, which is not landed. The second run of step 1 comes next.** The owner
-> agreed the goal
+> land and push, then start step 1"). Step 1 is done with this result: two faults of
+> CompilerServer.jl stopped the build, and their corrections are on the branch
+> `image-faults` of CompilerServer.jl, not landed; with them the build of the image of all
+> the tests with their lists runs 37 minutes with a peak of 28.6 GiB, and its link fails,
+> because the image is larger than the format permits. The plan waits for the owner
+> (section 9, point 2).** The owner agreed the goal
 > on 2026-12-07 ("yes", the answer to the question "Do you agree that the next first goal is
 > 'a test starts from the image of the compiler server', with the move of the tests to our
 > Julia as its first step?"), and asked for this plan on 2026-12-08 ("yes, write the short
@@ -113,7 +115,7 @@ test_json()               # today: its parts compile the code that they use
 
 ## 5. The steps
 
-- [ ] **1. The image of the tests, measured.** In a worktree at `main`: the first build of
+- [x] **1. The image of the tests, measured.** In a worktree at `main`: the first build of
   the image of `environment/all` with the recorded lists. The record: the time, the memory
   of the job, the size of the image, the count of the packages that it holds, and the time
   and the resident memory of a plain process that starts with it. **Done when** the plan
@@ -176,6 +178,32 @@ test_json()               # today: its parts compile the code that they use
     record with `isequal`, which is a method of DecFP for two `Dec32` values. The correction
     is `a51affa` on the same branch, with its unit test; the 488 unit tests pass. A value of
     a bits type that is no value of Base compares by its bits, and an array by its elements.
+  - **The third run, with the three corrections and a cap of 14 GiB, then 20 GiB:** the
+    compile passes each place of the faults and ends. The system stops the process at the
+    cap of 20 GiB in the write of the image.
+  - **The fourth run, with a cap of 31 GiB** (8 cores; one test session of another session
+    on the machine, which used 4 GiB, and a load of 18 to 26 at the start): the build goes
+    to the link, and the link fails. The numbers:
+
+    | stage | time |
+    |---|---|
+    | the libraries | 2.9 s |
+    | the package files of the 186 packages and of their extensions, all made before | 0.4 s |
+    | the load of the 127 tracked packages from their sources | 1 min 33 s |
+    | the compile of the program, 177,745 functions | 33 min 35 s |
+    | the write of the image | 2 min 1 s or more |
+    | the job to the failed link | 37 min 20 s |
+
+    The peak of the job is 28.6 GiB, 18.5 GiB of it in the compile. The object file of the
+    image is 4.39 GB. The binary of projectured has 87,527 functions, a first build of 513
+    to 525 s with 8.12 GiB, and an image of 0.94 GB; the image of the omnet IDE is 1.16 GB.
+  - **The image of all the tests with their lists does not link.** The linker reports 20
+    times "relocation R_X86_64_PC32 out of range": the code of the image names its data by
+    an offset of 32 bits, and here the distance is 2.3 GiB, above the limit of 2 GiB. So
+    one image that holds each package of `environment/all` with the compiled code of each
+    recorded list is too large for the format of an image of Julia. Step 1 ends with this
+    fact, and it has no image and no number of a process that starts from one. Which
+    smaller image the plan builds is the first question of step 3 (section 9, point 2).
 - [ ] **2. One sample from the image, before and after an edit.** The 23 parts of
   `test_json` and the parts of `test_kernel` in a process that starts with the image: the
   time, the compile, and the counts beside those of a run without the image. Then an edit of
@@ -247,4 +275,22 @@ CompilerServer.jl on a branch?": "yes, go the way A".
    that imports `Revise` or that has a decimal constant in a method. **The owner chose A on
    2026-12-08** (section 8); step 1 has the record.
 
-Step 3 holds the questions of the design.
+2. **The image of all the tests with their lists is too large to link** (step 1, the fourth
+   run). The plan needs a smaller image for step 2. The ways:
+   - **A. The test packages compile with no recorded calls in the image.** The image holds
+     the code that the binary holds, and the sources of the tests with no compiled code.
+     A new worker then loads nothing, and each part compiles the code that it uses, as
+     today in a worktree. It is the size of the image of the binary, about 1 GB, plus the
+     data of the tests.
+   - **B. An image with the lists of some test packages,** chosen by the size that still
+     links. It needs a rule for the choice and a measure for each try, about 40 minutes and
+     29 GiB for a try of this size.
+   - **C. More than one image,** for example one for each group of test packages. A worker
+     starts from the image of its package. It is a new part of the design.
+
+   The recommendation of the assistant: A for step 2, because it is the smallest image that
+   serves the first half of the goal, the start of a new worker with no compile of the
+   packages, and its build is that of the binary with more sources. Then step 3 asks about
+   the code of the tests with the numbers of A. Not decided.
+
+Step 3 holds the other questions of the design.
