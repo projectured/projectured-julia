@@ -23,6 +23,11 @@
 # characters that draw, so the mark of the part that the Alt+double click selects
 # there can lie beside the point, and that part can hold the part of the caret and
 # of the move, as a leaf holds the space around its operator.
+#
+# A caret at an edge of the text under the point stands between that text and the
+# text beside it. It belongs to a value that ends or starts there, because only the
+# value takes a typed character, so it can be outside the part that drew the point:
+# in `(a)`, a click on the left half of `)` puts the caret at the end of `a`.
 
 import ProjecturedKernelExample: HeadlessBackend, push_event!
 import ProjecturedKernel.EditorModule: build_editor, run_frame!
@@ -434,6 +439,24 @@ function _pc_format_origin(backtrace; count = 3)
     isempty(frames) ? "" : " at " * join(frames, " < ")
 end
 
+# The x at which the window draws the caret `path`, or `nothing`.
+function _pc_find_caret_x(session, path)
+    editor = session.editor
+    image = try
+        map_reference_forward(editor.projection, editor.iomap, annotate_reference_types(editor.document, path))
+    catch
+        nothing
+    end
+    box = image === nothing ? nothing :
+        (try find_reference_box(session.output, image; visible = true) catch; nothing end)
+    box === nothing ? nothing : box.x - session.window_box.x
+end
+
+# Whether the caret that is drawn at `caret_x`, or at no place for `nothing`, stands at
+# the left or the right edge of `box`.
+_pc_is_caret_at_edge(box, caret_x) =
+    caret_x !== nothing && (abs(caret_x - box.x) <= 1 || abs(caret_x - (box.x + box.width)) <= 1)
+
 # The checks at the centre of `element`.
 function _pc_check_point!(session, element)
     base = session.base
@@ -464,7 +487,8 @@ function _pc_check_point!(session, element)
             push!(session.failures, "$at: a plain click does nothing: $(format(plain.selection))")
         elseif !_pc_is_within(base, plain.selection)
             push!(session.failures, "$at: a plain click selects $(format(plain.selection)), outside the document")
-        elseif _pc_is_place(plain.selection) && !_pc_is_within(deepest, plain.selection)
+        elseif _pc_is_place(plain.selection) && !_pc_is_within(deepest, plain.selection) &&
+               !_pc_is_caret_at_edge(top.box, _pc_find_caret_x(session, plain.selection))
             push!(session.failures, "$at: the caret of the plain click $(format(plain.selection)) is not inside $(format(deepest))")
         end
     end
@@ -484,24 +508,15 @@ function _pc_check_point!(session, element)
         else
             caret = alt.selection
             _pc_count!(session, :carets)
-            _pc_is_within(deepest, caret) ||
+            caret_x = _pc_find_caret_x(session, caret)
+            _pc_is_within(deepest, caret) || _pc_is_caret_at_edge(top.box, caret_x) ||
                 push!(session.failures, "$at: the caret of the Alt+click $(format(caret)) is not inside $(format(deepest))")
-            editor = session.editor
-            image = try
-                map_reference_forward(editor.projection, editor.iomap, annotate_reference_types(editor.document, caret))
-            catch
-                nothing
-            end
-            box = image === nothing ? nothing :
-                (try find_reference_box(session.output, image; visible = true) catch; nothing end)
-            if box === nothing
+            if caret_x === nothing
                 push!(session.failures, "$at: the caret of the Alt+click $(format(caret)) is not drawn")
             else
-                cx = box.x - session.window_box.x
-                caret_x = cx
                 one = max(2, top.box.width ÷ max(1, length(String(_pc_read_value(top.node.text)))))
-                abs(cx - x) <= one + 1 ||
-                    push!(session.failures, "$at: the caret of the Alt+click is drawn at x = $cx, not at the character")
+                abs(caret_x - x) <= one + 1 ||
+                    push!(session.failures, "$at: the caret of the Alt+click is drawn at x = $caret_x, not at the character")
             end
         end
     end
@@ -519,7 +534,7 @@ function _pc_check_point!(session, element)
         _pc_is_within(deepest, whole) ||
             push!(session.failures, "$at: an Alt+double click selects $(format(whole)), outside $(format(deepest))")
         caret === nothing || _pc_is_same_part(_pc_cut_place(caret), whole) ||
-            blank && _pc_is_part_within(whole, _pc_cut_place(caret)) ||
+            blank && (_pc_is_part_within(whole, _pc_cut_place(caret)) || _pc_is_caret_at_edge(top.box, caret_x)) ||
             caret_x !== nothing && _pc_is_caret_at_mark(session, x, y, caret_x) &&
                 !_pc_is_caret_part_at_point(session, whole, _pc_cut_place(caret), x, y) ||
             push!(session.failures, "$at: an Alt+double click selects $(format(whole)), not " *
@@ -701,6 +716,21 @@ function test_part_click(example; limit = 200, broken = nothing)
         isempty(known) || @test_broken isempty(known)
     end
 end
+
+# A call with names, parentheses and an operator between blanks, which ends each name
+# at a text that the syntax prints.
+make_syntax_call_document() = SyntaxConcatenation(SyntaxDocument[
+    SyntaxLeaf("f"),
+    SyntaxNode(SyntaxDocument[SyntaxLeaf("a"), SyntaxLeaf("="; open = " ", close = " "), SyntaxLeaf("b")];
+               open = "(", close = ")")])
+
+"""
+    test_syntax_part_click()
+
+Run [`test_part_click`](@ref) on the syntax of a call, `f(a = b)`.
+"""
+test_syntax_part_click() = test_part_click(Example("syntax_call", make_syntax_call_document,
+    () -> ChainingProjection(RecursiveProjection(SyntaxToText()), TextToGraphics(measure = FontFileMeasure()))))
 
 # The kinds of a line of failure, in the order that a line is tried: the first text that
 # the line holds gives its kind.

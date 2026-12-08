@@ -180,6 +180,17 @@ end
     @test get_formula_dependencies(cells.formulas[2], cells) == [cells.formulas[1]]
 end
 
+@testset "the caret at the end of the name of a formula is on the name" begin
+    sheet = FormulaEnvironment([FormulaFormula("load", parse_julia("42"))])
+    projection = ChainingProjection(RecursiveProjection(FormulaToSyntax()), RecursiveProjection(SyntaxToText()))
+    iomap = print_document(projection, sheet)
+    path = @reference(sheet, formulas[1].name{4})
+    image = map_reference_forward(projection, iomap, path)
+    @test strip_reference_types(map_reference_backward(projection, iomap, image)) == strip_reference_types(path)
+    # A layout gives the path of a child with no types, and its image is the same.
+    @test is_reference_equal(map_reference_forward(projection, iomap, strip_reference_types(path)), image)
+end
+
 @testset "keys that turn the name of a formula into a function name compute it" begin
     platform = ProjecturedPlatformTest
     sheet = FormulaEnvironment([

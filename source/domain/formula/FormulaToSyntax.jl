@@ -167,10 +167,9 @@ function map_reference_forward(p::FormulaFormulaToSyntaxNode, iomap::ChildrenIoM
         ::FormulaFormula.name => if f.display_mode === :both
             @reference ::SyntaxNode.children::CellVector[1]::SyntaxLeaf
         end
-        ::FormulaFormula.name.rest... => if f.display_mode === :both &&
-                                            rest isa ConcreteReference &&
-                                            rest.head isa RangeReferenceStep
-            @reference ::SyntaxNode.children::CellVector[1]::SyntaxLeaf.value::TextString.^(rest)
+        ::FormulaFormula.name{s:e} => if f.display_mode === :both
+            (a, m) = get_range_ends(reference)
+            @reference ::SyntaxNode.children::CellVector[1]::SyntaxLeaf.value::TextString{a:m}::Position
         end
         ::FormulaFormula.code.rest... => f.draft === nothing ? _map_code_forward(f, iomap, rest) : nothing
         ::FormulaFormula.draft.rest... => f.draft === nothing ? nothing : _map_code_forward(f, iomap, rest)
