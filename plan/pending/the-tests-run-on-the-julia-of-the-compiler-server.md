@@ -1,10 +1,11 @@
 # The tests run on the Julia of the compiler server
 
-> **Status (2026-12-07): the steps 1 and 2 are done; the steps 3 to 6 did not start.** The
+> **Status (2026-12-08): the steps 1 to 3 are done; the steps 4 to 6 did not start.** The
 > owner asked for the plan on 2026-12-07 ("yes, write the short plan for the tests first"),
 > approved it on the same day with its proposed decisions ("yes, approved"; section 8), and
-> started step 1 ("start step 1 of the plan of the tests") and step 2 ("yes, land and push,
-> then start step 2"). Each next step needs the word of the owner. The plan is
+> started step 1 ("start step 1 of the plan of the tests"), step 2 ("yes, land and push,
+> then start step 2") and step 3 ("yes, land and push, then start step 3"). Each next step
+> needs the word of the owner. The plan is
 > the first step toward the next first goal that the owner agreed on the same day: a test
 > starts from the image of the compiler server. That goal gets a plan of its own.
 
@@ -159,10 +160,24 @@ branch from these."
   - **Two warnings of Pkg in each pass:** the manifest of `environment/all` was resolved
     with another Julia (1.13.1 in projectured-julia, 1.13.4 in omnet-julia), and the
     project changed after the last resolve. Each pass compiled and ended with exit code 0.
-- [ ] **3. All the parts on that Julia** (P4, P5): in a new worktree at the commit of `main`,
+- [x] **3. All the parts on that Julia** (P4, P5): in a new worktree at the commit of `main`,
   the run of "Main is green" for projectured-julia and for omnet-julia. The record: the counts,
   the time, the memory of the job, and each part that does not end. Then
   `test_editor_memory_cycle` alone, 10 runs.
+  - **Done 2026-12-07.** Each run was one job of `bounded-run` with no other job, in a
+    worktree at `main` with a depot from the seed of step 2. The supervisor stored the record
+    of each run (P4).
+  - **projectured-julia** (`604fee1fe`): 805 parts, each one `done`: 3,571,424 pass, 0 fail,
+    0 error, 3,823 broken. The job took 53 min 38 s, and its memory peak was 23.1 GiB. The
+    805 parts are each suite of a test package: 799 parts and the 6 parts of
+    `ProjecturedPrecompileTest test_precompile`.
+  - **omnet-julia** (`6d933f027`): 272 parts, each one `done`: 920,521 pass, 0 fail, 0 error,
+    403 broken. The job took 31 min 33 s, and its memory peak was 25.0 GiB. The run needs
+    `julia-worktree run --with <the worktree of projectured-julia>`: a first try without it
+    did not start.
+  - **`test_editor_memory_cycle` alone, 10 runs:** 7 runs pass and 3 runs fail, each at the
+    check `@test isempty(unused)` of `EditorMemoryCycleTest.jl`. The 10 runs took 28 min
+    14 s. Section 9, point 2, has the ways to treat it.
 - [ ] **4. The tool** (P2, P3): the default and the help text of `julia-worktree`. Then a new
   depot for each worktree of fact 3, at a time that the owner gives, because other sessions
   work in them.
