@@ -370,10 +370,14 @@ of the nine projections has a check in the suite of its package that fails with 
   below, and the Markdown text and the RST text, which pass now. It finds 99 lines of failure in the
   six: `assistant` (36), `conversation_widget` (37), `conversation_editor` (2), `settings/settings` (15),
   `terminal/terminal` (8), and `assistant/assistant` (1, it draws no element). The fix does not make
-  them: 159 points with four gestures give the same answers with the old map. The marks of the click
-  test for these documents must change before a land, and a new mark needs the word of the owner.
-- **Two more views have the fault**, and the check did not reach them: `AssistantToWidgetCard` and
-  `SettingsGroupToWidget`. They are not changed.
+  them: 159 points with four gestures give the same answers with the old map. By the word of the owner,
+  17 marks of what the test finds there replace the 8 marks of no image.
+- **What the new marks name.** The buttons of the settings have nothing to do, because the atom has no
+  group and no file. The caret on the placeholder of an empty draft is at its start. The whole text of a
+  draft shows no mark, which is a defect: `ConversationComposerToWidget` takes only a caret or a range of
+  it. The marks of the conversation and of the assistant are not studied in detail.
+- **Two more views had the fault**, and the check did not reach them: `AssistantToWidgetCard` and
+  `SettingsGroupToWidget`. The owner approved the same change there, and it is done.
 - `TerminalToWidget` still breaks law 1 for its input field, which is cause G.
 
 **What the check does not reach.** 74 entries of the method table are in no print of the run: 28
