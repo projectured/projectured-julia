@@ -1,0 +1,216 @@
+# A guard finds what slows the development cycle
+
+> **Status (2026-12-08): approved, step 1 in progress.** The owner asked for this plan on
+> 2026-12-08 ("yes, I agree, write the plan") and approved it the same day ("yes, I approve,
+> include julia-rename.jl and start with step 1"). The answers of the owner are in section 8. The
+> decisions of section 4 are proposals of the assistant, approved with the plan.
+
+## 1. The problem
+
+Each step of the development cycle leaves a record, but the records do not connect. No record
+can answer this question: "this change took 9 hours from the first edit to `main`: where did the
+hours go?" So a slow step shows only when a person notices it.
+
+```text
+today:      bounded-run   one job took 22 minutes
+            GitHub        one CI run took 116 minutes
+            git           the branch moved main at 14:09
+
+with this   land 14:09 of branch X: 9 h 10 min from the first edit
+plan:         tests 2 h 05, builds 0 h 40, commands 1 h 10, the agent 1 h 25,
+              wait for approval 3 h 00 (the approver was away for 2 h 20 of it),
+              no record 0 h 50
+              CI confirmed main 4 h 30 min after the land
+```
+
+The numbers of the second part are an example, not a measure.
+
+## 2. The goal
+
+- A script records the steps of each change and joins them into one report. It uses no agent.
+- A guard agent reads the report when a number passes its limit. It writes one finding: the
+  evidence, the probable cause, the expected gain, and the measurement that would prove it.
+- The main number is the time from the first edit to `main`. The wait for approval is a separate
+  number beside it.
+- Another developer can use the same cycle and the same guard from a clone of this repository.
+
+## 3. The facts
+
+All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 14 days before.
+
+1. **The lands are in git.** The reflog of `main` gives the time and the branch of each merge. In
+   14 days `main` moved 138 times. 87 moves were merges, and 64 of these changed a file outside
+   `plan/`. Three direct commits did so too. The reflog is local: GitHub does not have it.
+2. **The start of a change is in the transcripts.** For 39 of the 64 merges with code, a
+   transcript holds an `Edit` or a `Write` call in the worktree of the branch. For 23, it holds
+   only commands that name the worktree. For 2, only the first commit gives a time. The time from
+   this first trace to the land has a median of 3.4 h. A quarter of the lands took less than
+   0.2 h, and a quarter took more than 14.6 h. These times include the nights.
+3. **The branch field of a transcript does not help.** It is almost always `main` or empty. The
+   path of the worktree in a tool call is the better link. Of 46 sessions, 12 name no worktree.
+4. **The local records do not stay.** `bounded-run` removes a job 7 days after its end, at the
+   next start of a job. The oldest transcript is of 2026-11-11, so the transcripts seem to go
+   after about 30 days. The settings of this machine name no other time.
+5. **`bounded-run` records what a job needs:** the command, the folder, the cores, the elapsed
+   time, the CPU time, the peak memory and the exit code. It had 158 results, 20.5 hours in sum.
+6. **The test runner stores a record for each commit,** in
+   `~/.cache/projectured-test-records`: the result, the time, the compile time and the memory of
+   each part. There were records of 206 commits.
+7. **CI confirms few lands.** Of the last 200 runs, 15 passed, 91 failed and 94 were cancelled.
+   Of the runs of 14 days, 10 passed, 10 failed and 39 were cancelled. A run that passed took 116
+   minutes (median, of the 15). A new push cancels the run before it (`cancel-in-progress`). In
+   the newest run that passed, the longest of the 43 jobs is `integration 2 of 4`, with 116
+   minutes. The longest wait of a job for a machine is 10 minutes.
+8. **GitHub does not always answer.** `gh run view --json jobs` failed two times with no data, the
+   second time with HTTP 502. A direct request for the same jobs then worked.
+9. **The tools of the cycle are in no repository.** `CLAUDE.md` tells a developer to use
+   `bounded-run` (1,097 lines) and `julia-worktree` (445 lines). They are only in
+   `workspace/bin` of this machine, which is not under git. Both are Python with no package. The
+   same is true for `julia-rename.jl` (215 lines), a Julia script with no package.
+10. **The tools hold values of this machine:**
+    - `bounded-run`: a budget of 48 GiB, and the cores `8-12,14-27`. The machine has 61 GiB and
+      32 cores. The variables `BOUNDED_RUN_TOTAL` and `BOUNDED_RUN_CORE_POOL` replace them.
+    - `julia-worktree`: the folder `~/workspace`, the Julia of the juliaup channel
+      `compiler-server`, and a list of repositories that names a private one.
+11. **A command of a Claude session knows its session,** by the variable
+    `CLAUDE_CODE_SESSION_ID`.
+
+## 4. Decisions of the assistant (approved with the plan)
+
+### The tools
+
+- **P1. Each tool finds its own values, and a variable replaces them.** The budget of
+  `bounded-run` is three quarters of the memory of the machine, and its pool is each core that is
+  not isolated. This machine keeps 48 GiB and its cores by the two variables that exist.
+- **P2. `julia-worktree` names no repository in its code.** Its workspace is the folder beside
+  the main checkout that holds the tool. It mounts that repository, the repository of the worktree
+  that the command names, and those of `--with`. When the channel `compiler-server` does not
+  exist, it uses the `julia` of the `PATH` and prints which one.
+- **P3. The old paths stay as links.** `bounded-run`, `julia-worktree` and `julia-rename.jl` in
+  `workspace/bin` become links to `tool/` of the main checkout. So open sessions, older branches
+  and the other repositories work as before.
+
+### The record and the report
+
+- **P4. One program, `tool/development-cycle`, in Python with no package.** In the discussion I
+  named two programs, one in Julia and one in Python. One is better: the two tools that write
+  records are Python, the program loads no Julia package, and the other two projects can use it.
+- **P5. One record is one line of JSON:** project, change, step, start, end, result, and source.
+  It holds times, names and results. It holds no text of a session and no output of a command.
+- **P6. The records are in `~/.local/state/development-cycle/<repository>/`,** outside git, on
+  the machine of the developer. The program copies what the report needs before it goes (fact 4).
+- **P7. The clock of one change.** It starts at the first edit outside `plan/` after the land
+  before it of the same branch. With no edit call, it starts at the first command that names the
+  worktree, and then at the first commit. The report says which one it used. It ends when `main`
+  moves. A land that changes only `plan/` is not a change.
+- **P8. Each moment of a change has one label,** the first of this list that is true:
+  1. a test job runs;
+  2. a build job runs;
+  3. another job or a command of the agent runs;
+  4. the agent works;
+  5. the change waits for approval, and the approver works in another session;
+  6. the change waits for approval, and the approver is away;
+  7. no record explains the time.
+
+  The program that a job runs gives its label, by a table of program names in the project
+  settings. A program that is not in the table is "another job", and the report names it.
+- **P9. The report has two parts that never mix.** The GitHub part reads only GitHub: the time
+  until CI confirms `main`, the runs that passed, failed and were cancelled, the longest jobs, and
+  the time of a pull request. The local part reads the records of this machine.
+- **P10. CI confirms a push** at the end of the first run that passed and that holds the commit
+  of the push. So a cancelled run does not count, and the next run that passes confirms both.
+- **P11. A source that does not answer is "not read".** The report never shows it as zero.
+- **P12. Each speed number has a quality number beside it:** the lands whose CI run failed. So a
+  change that removes tests to save time shows its cost.
+
+### The guard
+
+- **P13. A script decides if the agent starts.** Once a day, the program makes the report and
+  compares it with the limits in `tool/cycle-guard/limits.toml`. If no number passed its limit, or
+  if a finding is open, no agent starts and nothing is written.
+- **P14. The guard has no tool that writes.** It can read files, `git` history and CI output. The
+  program takes the answer of the agent and writes the finding beside the records. The
+  instructions are the plain file `tool/cycle-guard/guard.md`, for any agent.
+- **P15. A finding for an issue never sees local data.** When a number of the GitHub part passed
+  its limit, the agent gets only that part, and it can not read the records or the transcripts.
+  So the text of an issue can not hold them. A finding of the local part has no way to an issue.
+- **P16. The program opens an issue only by a command that a person gives,**
+  `development-cycle publish`. It shows the text first. The issue has the label
+  `development-cycle`.
+- **P17. A finding stays open until its number is checked.** The finding holds the number of its
+  day. After the fix lands, the report shows the number of the next 20 lands beside it. Then the
+  person closes the finding, and the next one can come.
+
+## 5. The steps
+
+- [ ] **1. The three tools move into `tool/`** (P1, P2, P3): `bounded-run`, `julia-worktree` and
+  `julia-rename.jl`. `CLAUDE.md` and the guides name the new
+  paths. **Done when** `bounded-run selftest` passes from `tool/`; a new worktree, a test session
+  and one request work with the new paths; the same commands work through the links; a report of
+  `julia-rename.jl` works; and no file of the three names a private repository.
+- [ ] **2. The report from the logs that exist** (P4 to P12). The program gets the commands
+  `collect`, `report` and `selftest`. The self test makes its own small logs, with a known answer
+  for each label. It needs no network, and the job `guards` of CI runs it. **Done when** the self
+  test passes, the report covers the lands of the last 14 days, and I checked three of its lands
+  by hand against the transcripts and git.
+- [ ] **3. The owner reads the first report.** I show the report and the largest losses of time
+  in it. The owner says if it is useful, and sets the limits of `limits.toml` from its numbers.
+  **Done when** the owner answered. If the answer is "not useful", the plan stops here and moves
+  to `plan/done` with the report.
+- [ ] **4. The logs that are missing.** `julia-worktree new` and `run` record the session, the
+  worktree and the branch. `bounded-run` records the end of each job in the store of P6. If the
+  report of step 2 shows another large gap, the plan names it here before the work starts.
+  **Done when** the report of new lands takes the link from these records, and the plan holds the
+  share of the time with no record, before and after.
+- [ ] **5. The guard** (P13 to P17). The commands `guard`, `findings` and `publish`, the
+  instructions, and a systemd timer of the user that runs `guard` once a day on this machine. A
+  desktop notification says that there is a finding. **Done when** a limit that I set low for the
+  test gives one finding; a second run gives none, because the first is open; the guard could
+  write no file; and `publish` shows the text and stops before the issue. The first real issue
+  needs the word of the owner.
+- [ ] **6. The documents.** A guide `documentation/guide/development-cycle-guide.md`, its line in
+  the index, and the section "The cycle of a change" of `CLAUDE.md`. The guide says what another
+  developer needs: Linux with systemd, `bwrap`, Python 3.11 and `gh`. **Done when** the guard of
+  the documentation passes, and the commands of the guide work in a new clone.
+
+## 6. What this plan does not do
+
+- It makes no step of the cycle faster. The plans `agents-work-fast.md`,
+  `a-change-runs-only-the-tests-that-it-reaches.md` and
+  `a-test-starts-from-the-image-of-the-compiler-server.md` do that. The report can show what each
+  of them gained.
+- It does not fix CI. Fact 7 is a candidate for the first finding.
+- It does not cover omnet-julia and inet-cpp. Each one gets its own short plan after step 3.
+- The guard starts no build and no test, and it prepares no fix.
+- The guard does not run in CI.
+
+## 7. How the work runs
+
+- The work is in a worktree of its own, with one commit for each step.
+- Steps 1 and 4 change tools that other sessions use. The links of P3 change only after the land
+  of step 1, and only while no job of `bounded-run` is at its start.
+- The timer of step 5, the variables of P1 and the links of P3 are changes of this machine
+  outside the repository. Each one is named in the report of its step.
+- A land on `main`, a push, the new label and each issue need the word of the owner.
+
+## 8. The answers of the owner
+
+All of 2026-12-08, in the discussion before this plan:
+
+- What the guard must make smaller, with the time from the first edit to `main` as option A: "A,
+  with the wait for me as a separate number".
+- If each land of a branch is one change: "yes, each land is one change".
+- What the guard may do before it asks, with "read and report" as level 1: "yes, level 1 for the
+  start".
+- If the shared part goes into a new private repository: "no, why not the respsective
+  repositories? other developers will need that too. I'm in control of each 3".
+- If `bounded-run` and `julia-worktree` can move into `tool/` of projectured-julia: "yes, move
+  them into projectured-julia".
+- If findings become GitHub issues, each one after the yes of the owner, and if I write the plan
+  for projectured-julia only: "yes, I agree, write the plan".
+- If the plan is approved, and if step 1 starts: "yes, I approve, include julia-rename.jl and start
+  with step 1".
+
+## 9. Open points for the owner
+
+None now. Step 3 holds the next decision.
