@@ -3,8 +3,9 @@
 Status: PROPOSED, an outline, with approved parts. The owner made the decisions of §7.1. The
 design of the template engine as rules (§11, step 5 of §8) is approved and done; it is on `main`
 since 2026-12-07. The owner approved on 2026-12-08: step 1, the drop of step 3, and step 2 ("yes,
-approved, drop step 3 and start step 2"). Steps 1 and 2 are done. The other proposed decisions, the
-other steps of §8, question 6 of §9 and the fixes of the faults of §4.1 wait for the owner.
+approved, drop step 3 and start step 2"), and the fix of fault 1 of §4.1 ("yes, fix fault 1 on this
+branch"). Steps 1 and 2 are done, and fault 1 is fixed. The other proposed decisions, the other
+steps of §8 and the fixes of the other faults of §4.1 wait for the owner.
 
 ## 1. The purpose
 
@@ -237,10 +238,11 @@ come from `SyntaxCompoundToText` and `SyntaxLeafToText`, from `DocumentTreeToWid
 In the chains that end in a text, 1 882 carets of the documents are canonical and 136 are not, and
 each of the 13 712 carets of the texts gives a stable answer.
 
-**The faults that the measure found.** None of them comes from the template engine. Each fix waits
-for the owner.
+**The faults that the measure found.** None of them comes from the template engine. Fault 1 and the
+first half of fault 4 are fixed. The other fixes wait for the owner.
 
-1. **The end of a token is not canonical, and typing there does nothing.** When a printed delimiter
+1. **The end of a token is not canonical, and typing there does nothing. Fixed 2026-12-08, see "The
+   fix of fault 1" below.** When a printed delimiter
    follows a token with no closing quote, the caret at the end of the token and the caret at the
    start of the delimiter have one offset in the text. `SyntaxCompoundToText` gives the delimiter.
    `SyntaxLeafToText` gives the value in the same case, with a comment that says why. Checked with
@@ -263,7 +265,39 @@ for the owner.
    `∅` of such a node draws nothing.
 4. **Two maps throw** "under-typed @reference": the forward map of the example `formula_report` at
    `.elements[3].formulas[2].name{1}`, in its graphics stage, and the backward map of the example
-   `files` at a whole span of a line, such as `.elements[3].elements[1]`.
+   `files` at a whole span of a line, such as `.elements[3].elements[1]`. The first one is fixed with
+   fault 1: the name of a formula now has the map of a math variable, which takes a path with no
+   types. The second one is open.
+
+**The fix of fault 1 (2026-12-08).** A caret at the edge of a value is on the value.
+
+- **The text stage.** Where a value ends and a delimiter, a separator or a break starts,
+  `SyntaxCompoundToText` asks the children that touch the caret, the nearest child first, and gives
+  the caret on the value. Where two values meet, the caret stays at the start of the second one. The
+  forward map did not change. An Alt+double click on a printed character must still select the node
+  that drew it, so that click has a map of its own, `_map_character_backward`.
+- **The domains.** The text stage can not tell a fixed text from a token when a domain prints both as
+  the value of a leaf. So a domain prints a fixed text that can follow a token as a delimiter or a
+  separator. Math changed in most of its templates, Mermaid in three (the arrow of a message, the
+  arrow of a transition, the `end` of a subgraph) and the state machines in two (the default value
+  of a variable, the initial state of a machine). The alternative was a mark on a leaf that the
+  domain printed. It is a new mechanism, and the nodes with delimiters exist already.
+- **Julia did not change.** It prints `.`, `::`, `:` and `...` as leaves after a name, but no name of
+  Julia code takes a typed character, so no character is lost there.
+- **The click test changed.** `test_part_click` asked that the caret of a click is inside the part
+  that drew the character. On the left half of the `)` of `(a)` the caret is now at the end of `a`,
+  so the test accepts a caret at an edge of the pressed text. A new part of the platform suite,
+  `test_syntax_part_click`, presses each character of `f(a = b)`. Only the sweeps of the umbrella
+  package found this.
+
+| The measure over the examples and the catalog | Before | After |
+|---|---|---|
+| carets of the catalog with a second name, in a chain that ends in a text | 39 | 0 |
+| of these, carets where a typed `x` is lost at the second name | 24 | 0 |
+| carets of the documents in the sample that are not canonical in such a chain | 136 of 2 018 | 12 of 2 058 |
+
+The 12 carets are places where two texts of a Markdown paragraph meet. Both names take a typed
+character, so the join condition fails there with no harm. A proof of the join must state this case.
 
 ### 4.2 The splice of a text
 
@@ -457,9 +491,10 @@ decisions".
    holds.
 5. Where does a proof tool run: on each machine, or only on GitHub?
 6. When a caret at the end of a token and a caret at the start of a printed delimiter have one
-   offset, which one does `SyntaxCompoundToText` give (§4.1, fault 1)? The proposal of the
-   assistant: the token, as `SyntaxLeafToText` does. The join condition then holds at such a place,
-   and a typed character goes into the token that the user sees at the caret.
+   offset, which one does `SyntaxCompoundToText` give (§4.1, fault 1)? **Answered by the owner
+   2026-12-08: the token** ("yes, fix fault 1 on this branch"), as `SyntaxLeafToText` does. The join
+   condition then holds at such a place, and a typed character goes into the token that the user
+   sees at the caret.
 
 ## 10. Not in this plan
 
