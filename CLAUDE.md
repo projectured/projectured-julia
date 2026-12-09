@@ -130,6 +130,8 @@ Work in a worktree that `tool/julia-worktree` makes. Its depot holds the compile
 5. Before a land, run the suite of each package that the branch changes, as "Main is green" says. Do not run the suite of a package that depends on it, and do not run the tests of `main` beside the branch.
 6. When the work lands, send `--stop` to the session. Then remove the worktree, its depot and its branch.
 
+`tool/development-cycle report` shows where the time of the changes went, from the first edit to `main`, and how long CI needed to confirm a push. Its guard runs once a day and writes a finding when a number passed its limit ([development-cycle-guide.md](documentation/guide/development-cycle-guide.md)). The report links a session to its change by the folder of the worktree, so do the work of a branch in its worktree, and run each long command as a job of `bounded-run`.
+
 ## Main is green
 
 On `main`, a run of all the parts gives no unmarked `Fail` and no `Error`, and each part ends in its time and its memory. A known failure has a marker with its reason (testing guide, "Marking known-failing tests"). So an unmarked `Fail` or `Error` on a branch is a fault of the branch. Do not run `main` beside a branch to compare.

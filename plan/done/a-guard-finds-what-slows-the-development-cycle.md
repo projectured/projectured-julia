@@ -1,6 +1,6 @@
 # A guard finds what slows the development cycle
 
-> **Status (2026-12-08): approved, steps 1 to 4 done.** The owner
+> **Status (2026-12-09): done, steps 1 to 6.** The owner
 > asked for this plan on 2026-12-08 ("yes, I agree, write the plan") and approved it the same day
 > ("yes, I approve, include julia-rename.jl and start with step 1"). The answers of the owner are
 > in section 8. The decisions of section 4 are proposals of the assistant, approved with the
@@ -314,11 +314,33 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
     of 4" failed. A failure in a run that a push cancels is not in `first_run_failed_percent`.
   - `timer` wrote and started the timer, and `timer --remove` removed it. The timer stays off until
     step 5 lands, because the timer runs the program of the main checkout.
-- [ ] **6. The documents.** A guide `documentation/guide/development-cycle-guide.md`, its line in
+- [x] **6. The documents.** A guide `documentation/guide/development-cycle-guide.md`, its line in
   the index, and the section "The cycle of a change" of `CLAUDE.md`. The plan also gets the share
   of the time with no record for the lands after step 4. The guide says what another
   developer needs: Linux with systemd, `bwrap`, Python 3.11 and `gh`. **Done when** the guard of
-  the documentation passes, and the commands of the guide work in a new clone.
+  the documentation passes, and the commands of the guide work in a new clone. **Done
+  (2026-12-09),** with these facts:
+  - The guide also names Claude Code, because its transcripts give the times of the agent and
+    of the person, and `claude` is the agent of the guard. `CLAUDE.md` got one paragraph after
+    the list of "The cycle of a change".
+  - The guard of the documentation passes, with the same 10 known faults of `main` and the same
+    176 lines for a person to read as before the change.
+  - The commands of the guide, in a new clone of `main` at `1e87dc813` with its origin on GitHub
+    and a store of its own, all ended with code 0: `selftest`, `collect` (573 sessions),
+    `report`, `guard` (an agent wrote finding 1 on `confirm_hours`, 2.72 h of 32 pushes),
+    `findings`, `findings 1`, `publish 1` with a piped `yes` (no issue), `findings 1 --close`,
+    `timer --at 08:30` and `timer --remove`. The clone had no changed file after the run. Its
+    folder was `fresh-clone`: a folder `<repository>-<name>` counts as a worktree of that
+    repository in the report of this machine.
+  - The job of the clone had a peak of 2.7 GB. The program of `main` and a version that keeps
+    only the fields that the reader uses both read all transcripts again in jobs of their own:
+    321 MB and 124 MB, with the largest transcript at 172 MB. So the peak of the clone was the
+    file cache of the first read of 2.9 GB of transcripts, which `bounded-run` counts to the job.
+    The kernel frees that cache under a limit, so the reader stays as it is.
+  - The lands after step 4: one change, `cycle-guard` with step 5, of 36 minutes. No record
+    explains 0 % of it: the agent 52 %, the wait for approval while the approver was away 32 %,
+    and the commands 17 %. One change is too few for a share; the report of the next weeks
+    gives it.
 
 ## 6. What this plan does not do
 
@@ -368,6 +390,8 @@ Of 2026-12-09:
 - If steps 2 and 4 land and `main` is pushed, and if CI is fixed before step 5: "1: yes", "2:
   don't fix anything only identify the problems".
 - If step 5 starts: "yes, continue with step 5".
+- If step 5 lands, `main` is pushed and the daily timer starts, and if step 6 starts: "yes, land
+  it, push, and continue with step 6".
 
 ## 9. Open points for the owner
 

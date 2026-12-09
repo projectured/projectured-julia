@@ -87,6 +87,7 @@ In the order of the chain. The kind is the one in the document's header.
 | [examples-tour.md](guide/examples-tour.md) | reference | Which examples exist, what does each show, and what should I try? |
 | [debugging-guide.md](guide/debugging-guide.md) | procedure | How do I drive the printer and the reader by hand, and force a cell? |
 | [testing-guide.md](guide/testing-guide.md) | procedure | Which test covers my change, and how do I read the summary? |
+| [development-cycle-guide.md](guide/development-cycle-guide.md) | procedure | Where does the time of a change go from its first edit to `main`, and what does the guard of the cycle find? |
 | [new-domain-guide.md](guide/new-domain-guide.md) | procedure | How do I add a domain: documents, projection, reader, example, test? |
 | [build-guide.md](guide/build-guide.md) | procedure | How do I build a native binary, and what does it need to run elsewhere? |
 | [release-guide.md](guide/release-guide.md) | procedure | How do I release the packages to the registry, check the release as a new user, and publish it? |
