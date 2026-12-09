@@ -10,6 +10,10 @@ Commands:
 
     development-cycle collect [--again]      copy the new records into the store
     development-cycle report [--days 14] [--part github|local]
+    development-cycle guard                  collect, then compare the numbers with their limits
+    development-cycle findings [ID] [--fixed COMMIT] [--close]
+    development-cycle publish ID             show the issue of a finding, and open it on a yes
+    development-cycle timer [--at 06:00] [--remove]
     development-cycle selftest
 
 The sources:
@@ -44,14 +48,26 @@ last `limit` seconds is the wait. When a session ends with no message that the a
 to answer, its change waits for a person from its last event to the next work on the change in
 another session.
 
+The guard reads and reports only. When no finding is open and a number passed its limit in
+the last `days`, it gives the instructions tool/cycle-guard/guard.md, the number and its part
+of the report to an agent. The agent runs in a sandbox: it can read the files of the machine,
+but not the transcripts, the records and the jobs, and it can write no file but its own state.
+Its answer is a finding of the store. A finding of the GitHub part becomes an issue only by
+`publish`, from a person at a terminal. A finding of the local part never leaves the machine.
+A finding stays open until the person closes it, so that the next one waits.
+
 The settings of the project are in tool/cycle-guard/project.toml.
 """
 
 import argparse
 import bisect
+import contextlib
+import fcntl
 import json
+import math
 import os
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -73,6 +89,8 @@ QUESTION_TOOLS = ("AskUserQuestion", "ExitPlanMode")
 # at most the longest limit.
 COMMAND_TOOLS = ("Bash", "mcp__claude_code_acp__Bash")
 COMMAND_SECONDS = 120.0
+# The states of a CI run that has no result yet.
+RUNNING = ("requested", "queued", "waiting", "pending", "in_progress")
 LONGEST_COMMAND_SECONDS = 600.0
 # The words of a command that stand before its program.
 PASSED_WORDS = ("cd", "export", "set", "echo", "sleep", "time", "timeout", "source", "unset")
@@ -399,16 +417,23 @@ def request_github(path):
     raise ConnectionError(error.splitlines()[0] if error else "no answer")
 
 
+def get_repository(project):
+    """OWNER/NAME of the repository on GitHub, from the address of `origin`; "" when it is
+    not on GitHub."""
+    origin = git_text(project.checkout, "config", "--get", "remote.origin.url")
+    found = re.search(r"github\.com[:/](.+?)(?:\.git)?/?$", origin)
+    return found[1] if found else ""
+
+
 def collect_github(project, request=request_github):
     """The CI runs, the jobs of the last runs that passed, and the pull requests that were
     merged, beside those that the store holds. What GitHub does not answer stays as it is,
-    and the store records the fault."""
+    and the store records the fault. A run that GitHub runs again keeps its ID, so a run also
+    keeps the result and the end of its first attempt."""
     path = project.store / "github.json"
     state = json.loads(path.read_text()) if path.exists() else {"runs": {}, "jobs": {}, "pulls": {}}
     state["faults"] = {}
-    origin = git_text(project.checkout, "config", "--get", "remote.origin.url")
-    found = re.search(r"github\.com[:/](.+?)(?:\.git)?/?$", origin)
-    repository = f"repos/{found[1]}" if found else ""
+    repository = get_repository(project) and f"repos/{get_repository(project)}"
 
     def read(name, action):
         try:
@@ -424,10 +449,20 @@ def collect_github(project, request=request_github):
         for page in (1, 2):
             answer = request(f"{repository}/actions/workflows/{workflow}/runs?per_page=100&page={page}")
             for run in answer["workflow_runs"]:
-                state["runs"][str(run["id"])] = {
-                    "commit": run["head_sha"], "branch": run["head_branch"], "event": run["event"],
-                    "result": run["conclusion"] or run["status"], "start": parse_time(run["created_at"]),
-                    "end": parse_time(run["updated_at"])}
+                key, attempt = str(run["id"]), run.get("run_attempt") or 1
+                record = {"commit": run["head_sha"], "branch": run["head_branch"], "event": run["event"],
+                          "result": run["conclusion"] or run["status"], "start": parse_time(run["created_at"]),
+                          "end": parse_time(run["updated_at"]), "attempt": attempt}
+                old = state["runs"].get(key, {})
+                if attempt == 1:
+                    first = record
+                elif old.get("first_result") and old["first_result"] not in RUNNING:
+                    first = {"result": old["first_result"], "end": old["first_end"]}
+                else:
+                    first = request(f"{repository}/actions/runs/{key}/attempts/1")
+                    first = {"result": first["conclusion"] or first["status"], "end": parse_time(first["updated_at"])}
+                record["first_result"], record["first_end"] = first["result"], first["end"]
+                state["runs"][key] = record
 
     def read_jobs():
         passed = sorted(((run["start"], key) for key, run in state["runs"].items()
@@ -557,16 +592,23 @@ def list_changes(project, since):
     return changes, [land for land in lands if land["end"] >= since]
 
 
-def read_pushes(project, runs):
-    """Each run of a push to main, oldest first, with the time at which a run that passed
-    and holds its commit ended (None when there is none)."""
-    pushes = sorted((run for run in runs.values() if run["event"] == "push" and run["branch"] == "main"),
+def read_pushes(project, runs, since=0.0, count=None):
+    """Each run of a push to main after `since`, oldest first, at most `count`, with
+    `confirmed`, the time at which a run that passed and holds its commit ended, and `first`,
+    the result of the first run that finished and holds it, by the first attempt of each run.
+    Each is None when there is no such run."""
+    pushes = sorted((dict(run) for run in runs.values() if run["event"] == "push" and run["branch"] == "main"),
                     key=lambda run: run["start"])
-    for index, push in enumerate(pushes):
-        ends = [run["end"] for run in pushes[index:]
-                if run["result"] == "success" and holds_commit(project, run["commit"], push["commit"])]
-        push["confirmed"] = min(ends, default=None)
-    return pushes
+    later = [push for push in pushes if push["start"] >= since]
+    for index, push in enumerate(later[:count]):
+        holding = [run for run in later[index:]
+                   if (run["result"] == "success" or run.get("first_result", run["result"]) in ("success", "failure"))
+                   and holds_commit(project, run["commit"], push["commit"])]
+        push["confirmed"] = min((run["end"] for run in holding if run["result"] == "success"), default=None)
+        firsts = sorted((run.get("first_end", run["end"]), run.get("first_result", run["result"]))
+                        for run in holding if run.get("first_result", run["result"]) in ("success", "failure"))
+        push["first"] = firsts[0][1] if firsts else None
+    return later[:count]
 
 
 def holds_commit(project, commit, other):
@@ -616,7 +658,7 @@ def report_github(project, since, days):
         lines.append(f"- **not read: {name}** ({fault}); {age}")
     runs = {key: run for key, run in state["runs"].items() if run["start"] >= since}
     if "runs" in state.get("read", {}):
-        pushes = [push for push in read_pushes(project, state["runs"]) if push["start"] >= since]
+        pushes = read_pushes(project, state["runs"], since)
         results = {}
         for push in pushes:
             results[push["result"]] = results.get(push["result"], 0) + 1
@@ -646,13 +688,17 @@ def report_github(project, since, days):
 
 
 def count_first_results(project, changes):
-    """The result of the first CI run of main that finished and holds each change."""
-    pushes = [push for push in read_pushes(project, read_github(project)["runs"])
-              if push["result"] in ("success", "failure")]
+    """The result of the first CI run of main that finished and holds each change, by the
+    first attempt of each run."""
+    since = min((change["start"] for change in changes), default=0.0)
+    runs = sorted((run.get("first_end", run["end"]), run.get("first_result", run["result"]), run["commit"])
+                  for run in read_github(project)["runs"].values()
+                  if run["event"] == "push" and run["branch"] == "main" and run["start"] >= since)
+    runs = [run for run in runs if run[1] in ("success", "failure")]
     counts = {"success": 0, "failure": 0, "no finished run": 0}
     for change in changes:
-        results = (push["result"] for push in pushes
-                   if push["end"] >= change["end"] and holds_commit(project, push["commit"], change["commit"]))
+        results = (result for end, result, commit in runs
+                   if end >= change["end"] and holds_commit(project, commit, change["commit"]))
         counts[next(results, "no finished run")] += 1
     return counts
 
@@ -702,15 +748,401 @@ def report_local(project, since, days):
     return "\n".join(lines)
 
 
+# ── The guard ─────────────────────────────────────────────────────────────────
+
+# The numbers that a limit of the project can name: (the part of the report, what it measures,
+# what it counts, one and more).
+NUMBERS = {
+    "confirm_hours": ("github", "the median time from a push to main to the CI run that confirms it, in hours",
+                      ("push", "pushes")),
+    "first_run_failed_percent": ("github", "the share of the pushes to main whose first finished CI run failed, "
+                                           "in percent", ("push", "pushes")),
+    "edit_to_main_hours": ("local", "the median time from the first edit of a change to main, without the time "
+                                    "in which the approver is away, in hours", ("change", "changes")),
+    "no_record_percent": ("local", "the share of the time of the changes that no record explains, in percent",
+                          ("change", "changes")),
+}
+REPORTS = {"github": report_github, "local": report_local}
+FINDINGS = "finding.jsonl"
+ISSUE_LABEL = "development-cycle"
+
+
+def compute_numbers(project, since, count=None):
+    """{name: (value, size)} for each number of NUMBERS, over the pushes and the changes after
+    `since`, at most `count` of each. The value is None when nothing was measured: each number
+    of GitHub when the last collect could not read the runs, and each number of this machine
+    when the store holds no session."""
+    numbers = {name: (None, 0) for name in NUMBERS}
+    state = read_github(project)
+    if "runs" in state.get("read", {}) and "runs" not in state["faults"]:
+        pushes = read_pushes(project, state["runs"], since, count)
+        confirmed = [push["confirmed"] - push["start"] for push in pushes if push["confirmed"]]
+        firsts = [push["first"] for push in pushes if push["first"]]
+        if confirmed:
+            numbers["confirm_hours"] = (statistics.median(confirmed) / 3600, len(confirmed))
+        if firsts:
+            numbers["first_run_failed_percent"] = (100 * firsts.count("failure") / len(firsts), len(firsts))
+    changes = list_changes(project, since)[0][:count]
+    if changes and any((project.store / "session").glob("*.jsonl")):
+        total = sum(change["end"] - change["start"] for change in changes)
+        numbers["edit_to_main_hours"] = (statistics.median(
+            change["end"] - change["start"] - change["seconds"][LABELS[5]] for change in changes) / 3600, len(changes))
+        if total:
+            numbers["no_record_percent"] = (100 * sum(change["seconds"][LABELS[6]] for change in changes) / total,
+                                            len(changes))
+    return numbers
+
+
+def format_number(value, size, name):
+    return "not measured" if value is None else f"{value:.2f} over {size} {NUMBERS[name][2][size != 1]}"
+
+
+def format_span(finding):
+    """The span of time of the number of a finding."""
+    return (f"from {time.strftime('%Y-%m-%d %H:%M', time.localtime(finding['since']))} "
+            f"to {time.strftime('%Y-%m-%d %H:%M', time.localtime(finding['made']))}")
+
+
+def read_instructions():
+    return (Path(__file__).resolve().parent / "cycle-guard" / "guard.md").read_text()
+
+
+def list_commits(project, since):
+    """The commits of origin/main after `since`, newest first: the history that GitHub shows."""
+    text = git_text(project.checkout, "log", "--max-count=300", "--format=%h %ad %s", "--date=format:%Y-%m-%d %H:%M",
+                    f"--since={time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(since))}", "origin/main", "--")
+    return text or "(none)"
+
+
+def make_prompt(project, finding):
+    """The instructions of the guard, the number that passed its limit, the part of the report
+    that the number comes from, and no other part, and the commits of origin/main."""
+    name, since = finding["number"], finding["since"]
+    part, meaning, _counted = NUMBERS[name]
+    report = REPORTS[part](project, since, math.ceil((finding["made"] - since) / 86400))
+    return (f"{read_instructions()}\n\n## The number\n\n`{name}`: {meaning}. {format_span(finding)}, it is "
+            f"{format_number(finding['value'], finding['size'], name)}. Its limit is {finding['limit']}.\n\n"
+            f"## The part of the report that it comes from\n\n{report}\n\n"
+            f"## The commits of origin/main in this time, newest first\n\n{list_commits(project, since)}\n")
+
+
+def make_sandbox(project, folders, protected):
+    """The command that runs a program of the guard with its own processes, so that none
+    outlives it, and with all files read-only but the `folders` in which the agent keeps its
+    own state. In them, the `protected` files, which set what the agent runs, stay read-only.
+    The runtime folder of the user (its services and its bus), the git folder of the checkout,
+    the transcripts, the records, the jobs, /tmp and /var/tmp are empty folders."""
+    words = ["bwrap", "--die-with-parent", "--new-session", "--unshare-all", "--share-net",
+             "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
+    for folder in (Path(folder).expanduser() for folder in folders):
+        if folder.is_dir():
+            words += ["--bind", str(folder), str(folder)]
+    for path in (Path(path).expanduser() for path in protected):
+        if path.exists():
+            words += ["--ro-bind", str(path), str(path)]
+    hidden = (Path("/tmp"), Path("/var/tmp"), Path(f"/run/user/{os.getuid()}"), project.checkout / ".git",
+              project.transcripts, project.store.parent, project.jobs)
+    for folder in dict.fromkeys(hidden):
+        if folder.is_dir():
+            words += ["--tmpfs", str(folder)]
+    return words
+
+
+def run_agent(project, prompt):
+    """The answer of the agent of the guard, in its sandbox, in the main checkout. A guard that
+    starts in a session of Claude Code must not run as a part of that session, so the agent
+    gets no variable of that session. `gh` finds the repository by GH_REPO, because the
+    sandbox hides the git folder."""
+    guard = project.settings["guard"]
+    environment = {key: value for key, value in os.environ.items()
+                   if not key.startswith("CLAUDE") or key == "CLAUDE_CONFIG_DIR"}
+    environment["GH_REPO"] = get_repository(project)
+    command = [*make_sandbox(project, guard["agent_folders"], guard["agent_protected"]), *guard["agent"]]
+    answer = subprocess.run(command, input=prompt, capture_output=True, text=True, cwd=project.checkout,
+                            env=environment, timeout=guard["agent_minutes"] * 60)
+    if answer.returncode != 0:
+        raise RuntimeError(f"the agent ended with code {answer.returncode}: {answer.stderr.strip()[-500:]}")
+    return answer.stdout
+
+
+def read_answer(answer):
+    """(the title, the text) of the answer of the agent: from its first line that starts with
+    `# `; None when there is no such line."""
+    lines = answer.strip().splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith("# "):
+            return line[2:].strip(), "\n".join(lines[index + 1:]).strip()
+    return None
+
+
+def notify(title, text):
+    try:
+        subprocess.run(["notify-send", "--app-name=development-cycle", title, text], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+@contextlib.contextmanager
+def hold_lock(project, name, wait=True):
+    """Hold the lock `name` of the store. True when it is held; False when another process
+    holds it and `wait` is false."""
+    project.store.mkdir(parents=True, exist_ok=True)
+    with open(project.store / f"{name}.lock", "a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            yield False
+            return
+        yield True
+
+
+def change_findings(project, change):
+    """Apply `change` to the findings of the store, as they are now, and write them. Its value."""
+    with hold_lock(project, "finding"):
+        findings = read_lines(project.store / FINDINGS)
+        value = change(findings)
+        write_lines(project.store / FINDINGS, findings)
+    return value
+
+
+def update_finding(findings, key, changes):
+    """The finding `key` of `findings`, with `changes`."""
+    finding = next(finding for finding in findings if finding["id"] == key)
+    finding.update(changes)
+    return finding
+
+
+def find_window(findings, name, now, days):
+    """The start of the time of the number `name`: `days` before `now`, but not before the land
+    of the fix of its last finding, or the close of that finding when it has no fix."""
+    last = [finding for finding in findings if finding["number"] == name and finding["state"] == "closed"]
+    end = (last[-1]["fixed_at"] or last[-1]["closed"]) if last else 0.0
+    return max(now - days * 86400, end + 0.001 if end else 0.0)
+
+
+def run_guard(project, now, agent=run_agent, alert=notify):
+    """Compare the numbers with their limits. When no finding is open and a number passed its
+    limit, the first in the order of the limits, start the agent and write its finding.
+    (the finding or None, the fault of the agent or None). An alert tells the person of a
+    finding and of a fault."""
+    limits, days = project.settings["limits"], project.settings["guard"]["days"]
+    for name, limit in limits.items():
+        if name not in NUMBERS or not isinstance(limit, (int, float)):
+            fail(f"the limit {name} = {limit!r} names no number or is no number; the numbers are {', '.join(NUMBERS)}")
+    findings = read_lines(project.store / FINDINGS)
+    opened = [finding for finding in findings if finding["state"] == "open"]
+    if opened:
+        print(f"finding {opened[0]['id']} is open, so no agent starts: {opened[0]['title']}", flush=True)
+        return None, None
+    measured, over = {}, None
+    for name, limit in limits.items():
+        since = find_window(findings, name, now, days)
+        if since not in measured:
+            measured[since] = compute_numbers(project, since)
+        value, size = measured[since][name]
+        passed = value is not None and value > limit
+        print(f"{name}: {format_number(value, size, name)}, limit {limit}{', passed' if passed else ''}", flush=True)
+        if passed and over is None:
+            over = {"number": name, "since": since, "value": value, "size": size, "limit": limit}
+    if over is None:
+        print("no number passed its limit", flush=True)
+        return None, None
+    finding = over | {"made": now, "day": time.strftime("%Y-%m-%d", time.localtime(now)),
+                      "part": NUMBERS[over["number"]][0], "state": "open", "fixed": "", "fixed_at": None,
+                      "closed": None, "issue": ""}
+    print(f"the agent of the guard starts for {over['number']}", flush=True)
+    try:
+        answer = read_answer(agent(project, make_prompt(project, finding)))
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        fault = f"the agent of the guard failed: {error}"
+        print(fault, flush=True)
+        alert(f"{project.name}: the guard of the development cycle failed", fault)
+        return None, fault
+    if answer is None:
+        print("the answer of the agent has no title line, so no finding is written", flush=True)
+        return None, None
+    finding["title"], finding["text"] = answer
+
+    def add(findings):
+        if any(other["state"] == "open" for other in findings):
+            return None
+        finding["id"] = max((other["id"] for other in findings), default=0) + 1
+        findings.append(finding)
+        return finding
+
+    if change_findings(project, add) is None:
+        print("another finding was opened meanwhile, so this one is not written", flush=True)
+        return None, None
+    print(f"finding {finding['id']}: {finding['title']}", flush=True)
+    alert(f"{project.name}: finding {finding['id']} of the development cycle",
+          f"{finding['title']}\ndevelopment-cycle findings {finding['id']}")
+    return finding, None
+
+
+def describe_finding(project, finding):
+    """The lines that show a finding: its number on its day, and the number over at most 20
+    pushes or changes after the land of its fix, or after its day when it has no fix."""
+    name, part = finding["number"], finding["part"]
+    since, after = ((finding["fixed_at"] + 0.001, f"after the land of its fix {finding['fixed'][:9]}")
+                    if finding["fixed"] else (finding["made"], "after its day"))
+    value, size = compute_numbers(project, since, 20)[name]
+    return [f"#{finding['id']} {finding['state']}, {part}, {finding['day']}: {finding['title']}",
+            f"    {name}: {format_number(finding['value'], finding['size'], name)} {format_span(finding)}, "
+            f"limit {finding['limit']}",
+            f"    {after}: {format_number(value, size, name)} (of 20)"
+            + (f"\n    the issue: {finding['issue']}" if finding["issue"] else "")]
+
+
+def find_land(project, commit):
+    """The time of the land on main that brought `commit`, or None."""
+    for land in read_lines(project.store / "land.jsonl"):
+        if holds_commit(project, land["name"], commit):
+            return land["end"]
+    return None
+
+
+def make_issue(finding):
+    """(the title, the text) of the issue of a finding of the GitHub part."""
+    name = finding["number"]
+    return finding["title"], (
+        f"{finding['text']}\n\n---\n\n`{name}`, {NUMBERS[name][1]}: "
+        f"{format_number(finding['value'], finding['size'], name)} {format_span(finding)}. The limit is "
+        f"{finding['limit']}.\n\nThe guard of the development cycle (`tool/development-cycle guard`) wrote this "
+        f"text from the CI runs of GitHub and the files of the repository.")
+
+
+def publish_finding(project, finding, ask, run=subprocess.run):
+    """Show the issue of a finding of the GitHub part, and open it when `ask` gives `yes`.
+    `ask` is None when no person can answer. The address of the issue, or None. A ValueError
+    when the finding can not become an issue."""
+    if finding["part"] != "github":
+        raise ValueError(f"finding {finding['id']} is of the part of this machine, so it stays on this machine")
+    if finding["issue"]:
+        raise ValueError(f"finding {finding['id']} is already the issue {finding['issue']}")
+    title, text = make_issue(finding)
+    print(f"Title: {title}\n\n{text}\n\nThe label of the issue: {ISSUE_LABEL}.", flush=True)
+    if ask is None:
+        print("No person can answer here, so no issue was opened.", flush=True)
+        return None
+    if ask("Open this issue on GitHub? Type yes to open it: ").strip() != "yes":
+        print("No issue was opened.", flush=True)
+        return None
+    run(["gh", "label", "create", ISSUE_LABEL, "--force", "--color", "c5def5",
+         "--description", "A finding of the guard of the development cycle"],
+        cwd=project.checkout, check=True, capture_output=True, text=True)
+    answer = run(["gh", "issue", "create", "--title", title, "--body-file", "-", "--label", ISSUE_LABEL],
+                 cwd=project.checkout, input=text, check=True, capture_output=True, text=True)
+    return answer.stdout.strip()
+
+
 # ── The commands ──────────────────────────────────────────────────────────────
 
+def collect_all(project, again=False):
+    with hold_lock(project, "collect"):
+        lands, jobs = collect_lands(project), collect_jobs(project)
+        sessions = collect_transcripts(project, again)
+        print(f"{project.store}: {lands} new moves of main, {jobs} new jobs, {sessions} sessions read", flush=True)
+        if not project.transcripts.is_dir():
+            print(f"the transcripts: not read ({project.transcripts} does not exist)", flush=True)
+        for name, fault in collect_github(project).items():
+            print(f"GitHub, {name}: not read ({fault})", flush=True)
+
+
 def command_collect(arguments):
+    collect_all(load_project(), arguments.again)
+    return 0
+
+
+def command_guard(_arguments):
     project = load_project()
-    lands, jobs = collect_lands(project), collect_jobs(project)
-    sessions = collect_transcripts(project, arguments.again)
-    print(f"{project.store}: {lands} new moves of main, {jobs} new jobs, {sessions} sessions read", flush=True)
-    for name, fault in collect_github(project).items():
-        print(f"GitHub, {name}: not read ({fault})", flush=True)
+    if shutil.which("bwrap") is None:
+        fail("the guard needs bwrap for the sandbox of its agent")
+    with hold_lock(project, "guard", wait=False) as held:
+        if not held:
+            print("another guard runs now", flush=True)
+            return 0
+        collect_all(project)
+        _finding, fault = run_guard(project, time.time())
+    return 1 if fault else 0
+
+
+def command_findings(arguments):
+    project = load_project()
+    path = project.store / FINDINGS
+    findings = read_lines(path)
+    if arguments.id is None:
+        if arguments.fixed or arguments.close:
+            fail("--fixed and --close need the number of a finding")
+        for finding in sorted(findings, key=lambda finding: (finding["state"] != "open", -finding["id"])):
+            print("\n".join(describe_finding(project, finding)), flush=True)
+        if not findings:
+            print("no finding")
+        return 0
+    finding = next((finding for finding in findings if finding["id"] == arguments.id), None)
+    if finding is None:
+        fail(f"there is no finding {arguments.id}")
+    changes = {}
+    if arguments.fixed:
+        commit = git_text(project.checkout, "rev-parse", "--verify", arguments.fixed + "^{commit}")
+        landed = find_land(project, commit) if commit else None
+        if landed is None:
+            fail(f"{arguments.fixed} is no commit of a land on main; run collect after the land")
+        changes |= {"fixed": commit, "fixed_at": landed}
+    if arguments.close:
+        changes |= {"state": "closed", "closed": time.time()}
+    if changes:
+        finding = change_findings(project, lambda findings: update_finding(findings, arguments.id, changes))
+    print("\n".join(describe_finding(project, finding)) + f"\n\n# {finding['title']}\n\n{finding['text']}")
+    return 0
+
+
+def command_publish(arguments):
+    project = load_project()
+    path = project.store / FINDINGS
+    findings = read_lines(path)
+    finding = next((finding for finding in findings if finding["id"] == arguments.id), None)
+    if finding is None:
+        fail(f"there is no finding {arguments.id}")
+    try:
+        address = publish_finding(project, finding, input if sys.stdin.isatty() and sys.stdout.isatty() else None)
+    except ValueError as refusal:
+        fail(str(refusal))
+    if address:
+        change_findings(project, lambda findings: update_finding(findings, arguments.id, {"issue": address}))
+        print(f"the issue: {address}")
+    return 0
+
+
+def command_timer(arguments):
+    """Write the service and the timer of systemd that run the guard of this project once a
+    day, from its main checkout, and start the timer; or stop and remove them."""
+    project = load_project()
+    name = f"development-cycle-{project.name}"
+    folder = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd" / "user"
+    files = {folder / f"{name}.service": (
+        f"[Unit]\nDescription=The guard of the development cycle of {project.name}\n\n"
+        f"[Service]\nType=oneshot\nWorkingDirectory={project.checkout}\n"
+        f"Environment=PATH={os.environ.get('PATH', '/usr/bin:/bin')}\n"
+        f"ExecStart={project.checkout / 'tool' / 'development-cycle'} guard\n"
+        f"Nice=10\nMemoryMax=4G\nTimeoutStartSec=2h\n"),
+        folder / f"{name}.timer": (
+        f"[Unit]\nDescription=Start the guard of the development cycle of {project.name} once a day\n\n"
+        f"[Timer]\nOnCalendar=*-*-* {arguments.at}\nPersistent=true\nRandomizedDelaySec=10min\n\n"
+        f"[Install]\nWantedBy=timers.target\n")}
+    if arguments.remove:
+        subprocess.run(["systemctl", "--user", "disable", "--now", f"{name}.timer"], capture_output=True)
+        for path in files:
+            path.unlink(missing_ok=True)
+        subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+        print(f"removed {name}.timer and {name}.service")
+        return 0
+    folder.mkdir(parents=True, exist_ok=True)
+    for path, text in files.items():
+        path.write_text(text)
+    subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "--user", "enable", "--now", f"{name}.timer"], check=True)
+    print(f"wrote {', '.join(str(path) for path in files)}; the timer runs the guard each day at {arguments.at}")
+    print(f"its output: journalctl --user -u {name}.service")
     return 0
 
 
@@ -730,7 +1162,9 @@ def make_example(root):
     checkout, transcripts, jobs = root / "example", root / "transcripts", root / "jobs"
     checkout.mkdir()
     settings = {"ignored_paths": ["plan/"], "away_after_minutes": 30, "idle_commands": ["--stay"],
-                "programs": {"test": ["run-tests"], "build": ["build-it"]}, "github": {"workflow": "CI.yml"}}
+                "programs": {"test": ["run-tests"], "build": ["build-it"]}, "github": {"workflow": "CI.yml"},
+                "guard": {"days": 1, "agent_minutes": 1, "agent": ["false"], "agent_folders": [],
+                          "agent_protected": []}, "limits": {}}
 
     def git(minute, *words):
         date = f"{int(base + 60 * minute)} +0000"
@@ -819,7 +1253,7 @@ def make_example(root):
     write("other/seven/subagents/agent-b.jsonl", [
         (522, None, "read it"), (522.5, "call", ("s2", "Read", {"file_path": "/work/example-fast/source/a"})),
         (522.5, "result", ("s2", ""))])
-    write_lines(root / "store" / "link.jsonl", [
+    write_lines(root / "state" / "example" / "link.jsonl", [
         {"change": "linked", "start": base + 60 * 401, "name": "five"},
         {"change": "wrong", "start": base + 60 * 401, "name": "another session"}])
     write_lines(jobs / "ended.jsonl", [{"name": "removed", "command": ["run-tests"], "cwd": "/work/example-linked",
@@ -831,7 +1265,7 @@ def make_example(root):
             {"name": name, "command": [command], "cwd": tree, "created": base + 60 * start}))
         (jobs / name / "result.json").write_text(json.dumps(
             {"ended": base + 60 * end, "reason": "exit", "exit_code": 0}))
-    return Project(checkout, settings, root / "store", transcripts, jobs), base
+    return Project(checkout, settings, root / "state" / "example", transcripts, jobs), base
 
 
 def command_selftest(_arguments):
@@ -881,29 +1315,113 @@ def command_selftest(_arguments):
         def date(minute):
             return datetime.fromtimestamp(base + 60 * minute).astimezone().isoformat()
 
+        asked = []
+
         def answer(path):
             if "/jobs" in path:
                 raise ConnectionError("HTTP 502")
             if "/pulls" in path:
                 return [{"number": 1, "created_at": date(0), "merged_at": date(60)},
                         {"number": 2, "created_at": date(0), "merged_at": None}]
-            runs = [(1, commits[0], "cancelled", 85, 101), (2, commits[1], "success", 101, 220)]
+            if path.endswith("/attempts/1"):
+                asked.append(path)
+                return {"conclusion": "failure", "status": "completed", "updated_at": date(290)}
+            runs = [(1, commits[0], "cancelled", 85, 101, 1), (2, commits[1], "success", 101, 220, 1),
+                    (3, commits[3], "success", 230, 330, 2)]
             return {"workflow_runs": [
                 {"id": key, "head_sha": commit, "head_branch": "main", "event": "push", "conclusion": result,
-                 "status": "completed", "created_at": date(start), "updated_at": date(end)}
-                for key, commit, result, start, end in runs] if path.endswith("page=1") else []}
+                 "status": "completed", "created_at": date(start), "updated_at": date(end), "run_attempt": attempt}
+                for key, commit, result, start, end, attempt in runs] if path.endswith("page=1") else []}
 
         faults = collect_github(project, answer)
         expect(faults == {"jobs": "HTTP 502"}, "a source that does not answer is a fault, and the others are read")
+        collect_github(project, answer)
+        expect(len(asked) == 1, "the first attempt of a run that ran again is asked for once")
         pushes = read_pushes(project, read_github(project)["runs"])
-        expect([(push["confirmed"] - push["start"]) / 60 for push in pushes] == [135, 119],
+        expect([(push["confirmed"] - push["start"]) / 60 for push in pushes] == [135, 119, 100],
                "the next run that passes confirms a push whose run was cancelled")
-        expect(count_first_results(project, changes) == {"success": 2, "failure": 0, "no finished run": 4},
+        expect([push["first"] for push in pushes] == ["success", "success", "failure"],
+               "a push has the result of the first run that finished, and a run that ran again its first attempt")
+        expect(count_first_results(project, changes) == {"success": 2, "failure": 1, "no finished run": 3},
                "a change has the result of the first run that finished and holds it")
         text = report_github(project, base, 14)
         expect("not read: jobs" in text and "longest jobs" not in text, "the report says what was not read")
         expect("fast" not in text and "agent" not in text, "the part of GitHub holds nothing of this machine")
         expect("| fast | 1 h 23 |" in report_local(project, base, 14), "the part of this machine names the change")
+        numbers = compute_numbers(project, base)
+        expect({name: (round(value, 2), size) for name, (value, size) in numbers.items() if name in NUMBERS
+                and NUMBERS[name][0] == "github"} == {"confirm_hours": (1.98, 3), "first_run_failed_percent": (33.33, 3)},
+               f"the numbers of GitHub: {numbers}")
+        expect(compute_numbers(project, base, 2)["edit_to_main_hours"][1] == 2, "a number can count the first changes only")
+        empty = Project(project.checkout, project.settings, project.store.parent / "empty", project.transcripts,
+                        project.jobs)
+        expect(all(value is None for value, _size in compute_numbers(empty, base).values()),
+               "with no records and no runs, no number is measured")
+
+        prompts, calls, alerts = [], [], []
+
+        def agent(_project, prompt):
+            prompts.append(prompt)
+            if "`no_record_percent`:" in prompt:
+                raise RuntimeError("the agent ended with code 1")
+            return "A line before the finding.\n# The runs of CI wait\n\nThe text of the finding."
+
+        def run(words, **_options):
+            calls.append(words)
+
+        def alert(title, _text):
+            alerts.append(title)
+
+        def close(key, **changes):
+            change_findings(project, lambda findings: update_finding(findings, key, {"state": "closed",
+                                                                                    "closed": now} | changes))
+
+        now = base + 60 * 600
+        project.settings["limits"] = {"confirm_hours": 1.0, "edit_to_main_hours": 0.1}
+        first_finding, fault = run_guard(project, now, agent, alert)
+        expect(bool(first_finding) and first_finding["number"] == "confirm_hours" and len(prompts) == 1
+               and first_finding["title"] == "The runs of CI wait" and first_finding["text"] == "The text of the finding."
+               and fault is None and len(alerts) == 1, "the first number over its limit gives one finding, from the "
+                                                         "answer of the agent, and an alert")
+        expect("## GitHub" in prompts[0] and "This machine" not in prompts[0] and "| fast |" not in prompts[0],
+               "the agent of a number of GitHub gets the part of GitHub only")
+        expect(run_guard(project, now, agent, alert) == (None, None) and len(prompts) == 1,
+               "no agent starts while a finding is open")
+        expect(publish_finding(project, first_finding, None, run) is None and not calls,
+               "publish opens no issue when no person can answer")
+        expect(publish_finding(project, first_finding, lambda _question: "no", run) is None and not calls,
+               "publish opens no issue without a yes")
+        close(1, fixed=commits[4], fixed_at=lands[4]["end"])
+        findings = read_lines(project.store / FINDINGS)
+        expect("(of 20)" in describe_finding(project, findings[0])[2], "a finding shows its number after its fix")
+        second_finding, _fault = run_guard(project, now, agent, alert)
+        expect(bool(second_finding) and second_finding["number"] == "edit_to_main_hours" and "| fast |" in prompts[1],
+               "a number counts only after the fix of its last finding, so the next number gives the next "
+               "finding, with the part of this machine")
+        try:
+            publish_finding(project, second_finding, lambda _question: "yes", run)
+            refused = False
+        except ValueError:
+            refused = True
+        expect(refused and not calls, "a finding of this machine never becomes an issue")
+        close(2)
+        project.settings["limits"] = {"edit_to_main_hours": 0.1, "no_record_percent": 0.1}
+        expect(run_guard(project, now, agent, alert)[1] is not None and len(read_lines(project.store / FINDINGS)) == 2
+               and "failed" in alerts[-1], "a number counts only after the close of its last finding, and an agent "
+                                           "that fails gives an alert and no finding")
+        sandbox = make_sandbox(project, [project.checkout], [project.checkout / "source"])
+        expect(all(str(folder) in sandbox for folder in (project.transcripts, project.store.parent, project.jobs,
+                                                         project.checkout / ".git"))
+               and sandbox.index("--ro-bind", sandbox.index("--bind")) > sandbox.index("--bind"),
+               "the sandbox hides the transcripts, the records, the jobs and the git folder, and it protects files")
+        sandbox = make_sandbox(project, [], [])
+        probe = Path(__file__).resolve().parent / ".sandbox-probe"
+        if shutil.which("bwrap") is None or subprocess.run([*sandbox, "true"], capture_output=True).returncode != 0:
+            print("skip  a program in the sandbox writes no file: bwrap does not run here", flush=True)
+        else:
+            written = subprocess.run([*sandbox, "sh", "-c", 'echo x > "$1"', "sh", str(probe)], capture_output=True)
+            expect(written.returncode != 0 and not probe.exists(), "a program in the sandbox writes no file")
+            probe.unlink(missing_ok=True)
     print(f"selftest: {'all pass' if not failures else f'{len(failures)} failures'}", flush=True)
     return 1 if failures else 0
 
@@ -918,9 +1436,22 @@ def main():
     report = commands.add_parser("report", help="where the time of the changes went")
     report.add_argument("--days", type=int, default=14, help="the days before now (default 14)")
     report.add_argument("--part", choices=("github", "local"), help="one part only (default: both)")
+    commands.add_parser("guard", help="collect, compare the numbers with their limits, and start the agent "
+                                      "of the guard when a number passed its limit and no finding is open")
+    findings = commands.add_parser("findings", help="the findings of the guard, or one finding with its text")
+    findings.add_argument("id", type=int, nargs="?", help="the number of a finding")
+    findings.add_argument("--fixed", metavar="COMMIT", help="the commit on main that fixes the finding")
+    findings.add_argument("--close", action="store_true", help="close the finding, so that the next one can come")
+    publish = commands.add_parser("publish", help="show the issue of a finding of the GitHub part, and open it "
+                                                  "on GitHub when the person at the terminal types yes")
+    publish.add_argument("id", type=int, help="the number of the finding")
+    timer = commands.add_parser("timer", help="start a timer of systemd that runs the guard once a day")
+    timer.add_argument("--at", default="06:00", help="the time of the day (default 06:00)")
+    timer.add_argument("--remove", action="store_true", help="stop and remove the timer")
     commands.add_parser("selftest", help="a small example with known times; it needs no network")
     arguments = parser.parse_args()
-    return {"collect": command_collect, "report": command_report,
+    return {"collect": command_collect, "report": command_report, "guard": command_guard,
+            "findings": command_findings, "publish": command_publish, "timer": command_timer,
             "selftest": command_selftest}[arguments.name](arguments)
 
 

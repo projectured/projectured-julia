@@ -241,12 +241,79 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
     This is from the new rules on old transcripts. The two new logs have an effect only for the
     work after the land, so the numbers of that work come with step 6.
   - What stays is mostly the time in which the session of a change works on another change.
-- [ ] **5. The guard** (P13 to P17). The commands `guard`, `findings` and `publish`, the
+- [x] **5. The guard** (P13 to P17). The commands `guard`, `findings` and `publish`, the
   instructions, and a systemd timer of the user that runs `guard` once a day on this machine. A
   desktop notification says that there is a finding. **Done when** a limit that I set low for the
   test gives one finding; a second run gives none, because the first is open; the guard could
   write no file; and `publish` shows the text and stops before the issue. The first real issue
-  needs the word of the owner.
+  needs the word of the owner. **Done (2026-12-09),** with these facts:
+  - The four numbers have names in `NUMBERS` of the program, and `[limits]` of `project.toml`
+    names them in the order in which the guard checks them. `[guard]` holds the days (7), the
+    agent command, its folders and its time (30 min).
+  - The quality number of step 3 counted the changes whose first finished CI run failed. The guard
+    counts the pushes to `main` instead, because a number of the GitHub part reads only GitHub
+    (P15). Over the 7 days before 2026-12-09, the two give 36 % of 33 pushes and 38 % of 34
+    changes (13 of 34).
+  - `guard` collects first, because the logs of the machine do not stay. Then it writes nothing
+    when a finding is open or when no number passed its limit. The time of a number starts at
+    the land of the fix of its last finding, or at its close when it has no fix, so that a closed
+    finding does not come back from the data before its fix.
+  - The agent is `claude -p --restricted` with the tools `Read`, `Grep` and `Glob`, and `Bash`
+    only for `gh run list` and `gh run view`. It has no `git`, because `git log --output=FILE`
+    writes a file and the allow list of `claude` lets it pass. The program gives the commits of
+    `origin/main` in the prompt, and `GH_REPO` names the repository for `gh`. The permission
+    check of `claude` stops a redirection and `tee`.
+  - The agent runs in `bwrap`, with its own processes, so that none outlives it. All files are
+    read-only but `~/.claude`, where `claude` keeps its login: it writes a new token through a
+    temporary file and a rename in that folder, so a token that it can not write would be lost.
+    In that folder, the files that set what `claude` runs (`agent_protected`: its settings,
+    hooks, skills, agents, commands and plugins) stay read-only. `/tmp`, `/var/tmp`, the runtime
+    folder of the user with its services and its bus, the git folder of the checkout, the
+    transcripts, the records and the jobs are empty folders. So the agent of both parts gets the
+    data of this machine only from its prompt, and P15 holds without a second rule. With no
+    `bwrap`, the guard starts no agent.
+  - The finding is the answer from its first line that starts with `# `. An answer with no such
+    line gives no finding. An agent that fails or takes more than its time gives a desktop
+    notification and no finding, and `guard` ends with code 1.
+  - The findings change under a lock of the store, from the file as it is at that moment. So a
+    `publish` or a `--close` during the run of the agent stays. A second `guard` while one runs
+    does nothing.
+  - A run that GitHub runs again keeps its ID. So the store keeps the result and the end of the
+    first attempt of each run, and `first_run_failed_percent` and the count of the local part
+    use the first attempt. A failure that a run again hides still counts.
+  - With no record of a session, the numbers of the local part are "not measured" (P11).
+  - `findings ID --fixed COMMIT` names the commit of the fix. Then the number counts at most 20
+    pushes or changes after its land, and without a fix, those after the day of the finding.
+    `findings ID --close` closes it.
+  - `publish` asks only a person at a terminal. A piped `yes` opens no issue. The label
+    `development-cycle` is made with the first issue.
+  - The program has a fourth command, `timer`, which writes the service and the timer of systemd
+    for the main checkout and starts the timer: each day at 06:00, also after a missed day. The
+    service has `MemoryMax=4G` and `TimeoutStartSec=2h`, so systemd bounds it as `bounded-run`
+    would. `RuntimeMaxSec` has no effect on a service of the type `oneshot`. `timer --remove`
+    stops and removes both.
+  - The self test has 36 checks, with a fake agent and a fake `gh`. Where `bwrap` does not run,
+    such as in CI, it prints a `skip` line for the check of the sandbox.
+  - A review of the diff found the faults that the points above fix: a closed finding came back
+    the next day, a change of the findings during the run of the agent was lost, the agent could
+    reach the services of the user and write to the settings of `claude`, `git` reached the
+    reflog and the local branches, a run again erased a failure, the time bound of the service
+    had no effect, and a failed agent gave no notification.
+  - The test with the real data, on a new copy of the store, after the fixes: the numbers of 7
+    days were 2.76 h for `confirm_hours` and 36 % for `first_run_failed_percent`. Both passed
+    their limits, so no low limit was needed. The agent wrote finding 1 on `confirm_hours` in
+    3 min, with a peak of 381 MB. It counted the 33 pushes itself and got the median of the
+    report. It names the length of a run that passes (at least 1 h 31), the runs that a push
+    cancels (20 of 33), the jobs that took too long before `dc2d86dee`, and three failed runs. It
+    proposes to split the long jobs so that no job takes more than about 40 min. A second run
+    started no agent, because finding 1 was open. The main checkout had no changed file after the
+    run. `publish 1` with a piped `yes` showed the text and opened no issue, and GitHub has no
+    label `development-cycle`. Before the fixes, `findings 1 --fixed f3eb78382` and `--close`
+    worked on the first copy of the store.
+  - The agent also found that run 48030060300 counts as cancelled, while its job "integration 3
+    of 4" failed. A failure in a run that a push cancels is not in `first_run_failed_percent`.
+  - `timer` wrote and started the timer, and `timer --remove` removed it. The timer stays off until
+    step 5 lands, because the timer runs the program of the main checkout.
 - [ ] **6. The documents.** A guide `documentation/guide/development-cycle-guide.md`, its line in
   the index, and the section "The cycle of a change" of `CLAUDE.md`. The plan also gets the share
   of the time with no record for the lands after step 4. The guide says what another
@@ -296,9 +363,16 @@ All of 2026-12-08, in the discussion before this plan:
 - If the report is useful, and if the work continues with the limits that I named: "it is useful
   but the from push to CI confirm 3 h 23 minutes is ridiculously long", "continue with step 4".
 
+Of 2026-12-09:
+
+- If steps 2 and 4 land and `main` is pushed, and if CI is fixed before step 5: "1: yes", "2:
+  don't fix anything only identify the problems".
+- If step 5 starts: "yes, continue with step 5".
+
 ## 9. Open points for the owner
 
-None now. Step 3 holds the next decision.
+- The limit of the time from a push to the CI run that confirms it, 1 h. The owner named no value.
+- The first real issue (step 5).
 
 ## 10. The problems of CI (2026-12-09, found, not fixed)
 

@@ -17,3 +17,29 @@ build = ['build-binary\.jl', 'build_projectured', 'Pkg\.precompile', 'Pkg\.insta
 
 [github]
 workflow = "CI.yml"
+
+# The guard compares the numbers of the last `days` with the limits below. When a number passed
+# its limit and no finding is open, it gives the instructions guard.md to the `agent`, a command
+# that reads the prompt from its input and writes the finding to its output. The agent runs in
+# a sandbox in which all files are read-only but `agent_folders`, where it keeps its own state
+# such as its login. In them, the files of `agent_protected`, which set what the agent runs,
+# stay read-only. The tools of the agent read only: no `git`, because `git log --output` writes
+# a file; the program gives the commits of origin/main in the prompt.
+[guard]
+days = 7
+agent_minutes = 30
+agent = ["claude", "-p", "--restricted", "--strict-mcp-config", "--no-session-persistence",
+         "--tools", "Read,Grep,Glob,Bash",
+         "--allowedTools", "Read,Grep,Glob,Bash(gh run list:*),Bash(gh run view:*)"]
+agent_folders = ["~/.claude"]
+agent_protected = ["~/.claude/settings.json", "~/.claude/settings.local.json", "~/.claude/CLAUDE.md",
+                   "~/.claude/agents", "~/.claude/commands", "~/.claude/skills", "~/.claude/hooks",
+                   "~/.claude/plugins", "~/.claude/output-styles", "~/.claude/keybindings.json"]
+
+# The limits, in the order in which the guard checks them. The names are those of NUMBERS in
+# tool/development-cycle.
+[limits]
+confirm_hours = 1.0
+first_run_failed_percent = 10
+edit_to_main_hours = 3.0
+no_record_percent = 20
