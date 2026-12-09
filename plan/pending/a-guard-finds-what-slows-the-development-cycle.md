@@ -259,10 +259,8 @@ All numbers are of projectured-julia, measured on 2026-12-08. "14 days" are the 
   `a-change-runs-only-the-tests-that-it-reaches.md` and
   `a-test-starts-from-the-image-of-the-compiler-server.md` do that. The report can show what each
   of them gained.
-- It does not fix CI. Fact 7 is a candidate for the first finding. The data of the newest run that
-  passed (2026-12-08): 43 jobs, 644 minutes in sum, 20 jobs at the same time at most, 117 minutes
-  for the run. The longest job, `integration 2 of 4`, has 19 minutes of `Instantiate` and 96 minutes
-  of tests in one process. The `Instantiate` of `integration 1 of 4` took 2 minutes.
+- It does not fix CI. The owner asked on 2026-12-09 to find its problems and to fix nothing
+  ("don't fix anything only identify the problems"). They are in section 10.
 - It does not cover omnet-julia and inet-cpp. Each one gets its own short plan after step 3.
 - The guard starts no build and no test, and it prepares no fix.
 - The guard does not run in CI.
@@ -301,3 +299,40 @@ All of 2026-12-08, in the discussion before this plan:
 ## 9. Open points for the owner
 
 None now. Step 3 holds the next decision.
+
+## 10. The problems of CI (2026-12-09, found, not fixed)
+
+The data: the runs of a push to `main` of the 14 days before 2026-12-09, and the jobs of the 6
+newest runs that finished. A CI run that passes takes about 2 hours, and a push waits 3 h 23 for
+the run that confirms it (median, 7 days).
+
+1. **A push cancels the run in progress.** 32 of 53 runs were cancelled, after 38 minutes of
+   work each (median), 41 hours in sum. Two pushes are 156 minutes apart (median), and 23 of 52
+   are less than 2 hours apart. So a run often ends only when no push comes for 2 hours.
+2. **The long tests compile in CI.** In the longest job, `test_catalog` takes 28 minutes and
+   `test_application` 27 minutes. On this machine they take 11.1 and 4.7 minutes, of which 10.5
+   and 4.2 minutes are compile. The probable cause is the option `--code-coverage=@.`: the comment
+   of the workflow says that the coverage leaves the compiled code of the package images out. No
+   run without coverage measured it.
+3. **One job decides the length of the run.** `integration 2 of 4` holds the two slowest parts and
+   takes 1 h 55. The other three integration jobs take 58 to 99 minutes.
+4. **Each job compiles the packages of the repository again.** In the setup of the longest job,
+   27 packages compile in 7 minutes. The setup of the five jobs of `environment/all` takes 11 to
+   22 minutes (median). The 86 caches of the repository have 10.7 GB, more than the 10 GB that
+   GitHub keeps for a repository, and each job saves a new cache of up to 370 MB in each run.
+   Whether the limit makes some setups slower is not proven.
+5. **Each push runs all 43 jobs,** 650 to 750 minutes of jobs, whatever it changes. Only a change
+   of `plan/` alone runs no job.
+6. **Some faults show only after the land.** The rule of a land runs the suite of the changed
+   package and no suite of a package that depends on it, and it names no static guard. In 14 days,
+   8 runs of `main` failed. The failed jobs in the runs of 11-25 to 12-04 were integration jobs,
+   and the static guards in 4 runs. The red run of 2026-12-08 (`01977a832`) failed one click
+   test in `integration 4 of 4`, and the next commit fixed it.
+
+Not a problem: the first job starts at most 1 minute after the push, and a long job waits at most
+3 minutes for a machine.
+
+The self test of `bounded-run` fails one check on 2026-12-09 after a restart with a new kernel:
+"a grandchild that outlives the command ends with the unit". The version from before this plan
+fails the same way. The unit ends about 40 seconds after the start of the job, which is the stop
+limit of the unit, and the check waits only 2 seconds. A single job ends at once.
