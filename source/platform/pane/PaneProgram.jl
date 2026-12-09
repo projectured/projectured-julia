@@ -265,7 +265,7 @@ call takes, and `get_reference` gives its reference:
 ```julia
 chart_tab_1 = open_pane!(chart)
 show_pane!(chart_tab_1)
-replace_referenced_value!(chart_tab_1, PaneTab(other, "something else"))
+replace_referenced_value!(chart_tab_1, PaneTab("something else", other))
 ```
 
 `title` is what the tab is called: a string, or a [`PaneTabTitle`](@ref) whose
