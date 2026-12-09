@@ -65,6 +65,22 @@ end
                                                            annotate_reference_types(iomap.output, field))) == field
     end
 end
+
+@testset "an element of an array maps to its element of the syntax node, and the maps agree" begin
+    document = CellVector([PrimitiveNumber(1),
+                           CellVector([PrimitiveNumber(2), PrimitiveNumber(3)])])
+    to_syntax = RecursiveProjection(TypeDispatchingProjection(
+        CellVector      => CollectionCellVectorToSyntax(),
+        PrimitiveNumber => PrimitiveNumberToSyntaxLeaf()))
+    iomap = print_document(to_syntax, document)
+    forward(path) = strip_reference_types(
+        map_reference_forward(to_syntax, iomap, annotate_reference_types(document, path)))
+    child(k, rest = EmptyReference()) =
+        ConcreteReference(FieldReferenceStep("children"), ConcreteReference(ElementReferenceStep(k), rest))
+    @test forward(Reference(ElementReferenceStep(1))) == child(1)
+    @test forward(Reference(ElementReferenceStep(2), ElementReferenceStep(2))) == child(2, child(2))
+    test_reference_round_trip("an array of numbers", document, to_syntax)
+end
 end # test_introduced_part_round_trip
 
 # Every kind of path maps back as the selection does: a mouse target at a text

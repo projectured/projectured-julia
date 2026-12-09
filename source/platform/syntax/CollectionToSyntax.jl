@@ -20,7 +20,8 @@ CollectionCellVectorToSyntax(; theme = nothing,
 
 # A bracket, a separator or the layout of the array is a part that this projection
 # printed: the backward map names it by the projection's own introduced step, which
-# holds its path in the syntax node, and the forward map answers that path.
+# holds its path in the syntax node, and the forward map answers that path. Element
+# `j` of the array maps to element `j` of the children of the syntax node.
 function map_reference_forward(p::CollectionCellVectorToSyntax, iomap::ChildrenIoMap, reference)
     reference === nothing && return nothing
     @reference_case reference begin
@@ -32,7 +33,7 @@ function map_reference_forward(p::CollectionCellVectorToSyntax, iomap::ChildrenI
             inner = map_reference_forward(child.projection, child, rest)
             inner === nothing && return nothing
             ConcreteReference(FieldReferenceStep("children"),
-                ConcreteReference(RangeReferenceStep(j - 1, j - 1), inner))
+                ConcreteReference(ElementReferenceStep(j), inner))
         end
     end
 end
