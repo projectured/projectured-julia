@@ -6,9 +6,11 @@ since 2026-12-07. The owner approved on 2026-12-08: step 1, the drop of step 3, 
 approved, drop step 3 and start step 2"), and the fix of fault 1 of §4.1 ("yes, fix fault 1 on this
 branch"). Steps 1 and 2 are done, and fault 1 is fixed; they are on `main` since 2026-12-08. The owner
 then approved the first part of step 6: "yes, write the check and report the list". It is done (§4.5).
-The owner then approved the fix of cause A of §4.5 in its nine projections. It is done on the branch
-`round-trip-check`. The other proposed decisions, the other steps of §8 and the fix of each other cause
-of §4.5 wait for the owner.
+The owner then approved the fix of cause A of §4.5 in its nine projections. It is done, and it is on
+`main` since 2026-12-09. The owner then approved the fix of cause D: "yes, fix cause D on a new branch.
+yes, elements should be mapped to elements if possible". It is done on the branch `element-to-element`.
+The other proposed decisions, the other steps of §8 and the fix of each other cause of §4.5 wait for the
+owner.
 
 ## 1. The purpose
 
@@ -380,6 +382,22 @@ of the nine projections has a check in the suite of its package that fails with 
   `SettingsGroupToWidget`. The owner approved the same change there, and it is done.
 - `TerminalToWidget` still breaks law 1 for its input field, which is cause G.
 
+**Cause D is fixed** (2026-12-09, approved by the owner, with the rule "elements should be mapped to
+elements if possible"). `CollectionCellVectorToSyntax` maps element `j` of an array to
+`ElementReferenceStep(j)` of the children of the syntax node, which is the range `{j-1:j}`, as about
+eight other views do for an element. The backward map reads `children{s:_}`, so it needs no change. The
+facts:
+
+- **The fault.** With the caret `{j-1}`, a part of an element of an inner array had an image that names
+  no part: `[2][2] -> .children{1}.children{1}`. A new testset of `test_introduced_part_round_trip`
+  fails with the old map (3 failures) and passes with the new map.
+- **What a person sees: no change.** Five examples print through the view: `collection`, `reversing`,
+  `filtering`, `searching` and `sorting`. No catalog atom does; five natural variants of text atoms do
+  not print, also in an editor, and they hold no array. In each of the five examples, the marks, the
+  answers to five keys, the answers to a click and an Alt+click, and the pointer targets are the same
+  with both maps (2990 lines). A control shows that the old map was in use in that pass, and that the
+  mark of a whole element is the same box with both maps.
+
 **What the check does not reach.** 74 entries of the method table are in no print of the run: 28
 projections that compose others or wrap the window, 3 that give graphics or an image file, 13 of the
 databases and the data frames, and 30 others, such as the panes, the Git views, `TextFolding` and
@@ -537,7 +555,7 @@ decisions".
 5. Establish §4.1 for the engine by its design as rules: the steps of §11.6. The answers O3 and
    O4 replace the choice of a tool, and the rules cover the seven wirings at once.
 6. Write the local check, and run it on each pair by hand. **The check is written, and it ran
-   2026-12-08** (§4.5). Cause A is fixed. Three parts wait for the owner: the fix of each cause B to G, a small document
+   2026-12-08** (§4.5). Causes A and D are fixed. Three parts wait for the owner: the fix of each cause B, C, E, F and G, a small document
    for the projections that the check does not reach, and the parts of the suites that run it.
 7. Make the three navigation sweeps smaller: technique A.
 8. Establish §4.2 and make `test_typeins()` smaller: technique C.
