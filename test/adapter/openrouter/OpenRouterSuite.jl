@@ -4,13 +4,16 @@
 Static layered-architecture guard for `ProjecturedOpenRouter`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedOpenRouter`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_openrouter_layering()
     main = get_package_source_root(ProjecturedOpenRouter)
     check_layering(main, pathof(ProjecturedOpenRouter);
                    name = "openrouter")
     check_projectured_top_level("ProjecturedOpenRouter")
+    check_projectured_global_state("ProjecturedOpenRouter")
 end
 
 """

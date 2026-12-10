@@ -16,7 +16,9 @@ entry file, and the file inventory of `source/platform/`. The rule of the edges
 between its slices is `test_platform_slice_edges`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedPlatform`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_platform_layering()
     for pkg in _SOURCES
@@ -26,6 +28,7 @@ function test_platform_layering()
         check_layering(main, pathof(pkg); name = String(nameof(pkg)), known)
     end
     check_projectured_top_level("ProjecturedPlatform")
+    check_projectured_global_state("ProjecturedPlatform")
 end
 
 """

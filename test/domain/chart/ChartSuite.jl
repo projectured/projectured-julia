@@ -4,13 +4,16 @@
 Static layered-architecture guard for `ProjecturedChart`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedChart`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_chart_layering()
     main = get_package_source_root(ProjecturedChart)
     check_layering(main, pathof(ProjecturedChart);
                    name = "chart")
     check_projectured_top_level("ProjecturedChart")
+    check_projectured_global_state("ProjecturedChart")
 end
 
 """

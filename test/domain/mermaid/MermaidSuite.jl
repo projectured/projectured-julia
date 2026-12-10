@@ -4,13 +4,16 @@
 Static layered-architecture guard for `ProjecturedMermaid`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedMermaid`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_mermaid_layering()
     main = get_package_source_root(ProjecturedMermaid)
     check_layering(main, pathof(ProjecturedMermaid);
                    name = "mermaid")
     check_projectured_top_level("ProjecturedMermaid")
+    check_projectured_global_state("ProjecturedMermaid")
 end
 
 """

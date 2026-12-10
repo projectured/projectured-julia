@@ -4,13 +4,16 @@
 Static layered-architecture guard for `ProjecturedJSON`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedJSON`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_json_layering()
     main = get_package_source_root(ProjecturedJSON)
     check_layering(main, pathof(ProjecturedJSON);
                    name = "json")
     check_projectured_top_level("ProjecturedJSON")
+    check_projectured_global_state("ProjecturedJSON")
 end
 
 """

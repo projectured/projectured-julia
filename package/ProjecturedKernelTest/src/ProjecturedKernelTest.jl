@@ -56,6 +56,8 @@ include("../../../test/kernel/layering/KnownViolations.jl")
 include("../../../test/kernel/layering/CheckLayering.jl")
 include("../../../test/kernel/layering/CheckTopLevel.jl")
 include("../../../test/kernel/layering/ProjecturedTopLevel.jl")
+include("../../../test/kernel/layering/CheckGlobalState.jl")
+include("../../../test/kernel/layering/ProjecturedGlobalState.jl")
 
 # ── the runner of a suite: a suite is a table of its parts ──────────────────
 # The supervisor of `tool/run-tests.jl` (`TestSupervisor.jl`) is not part of the package:

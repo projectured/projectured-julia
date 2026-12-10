@@ -528,10 +528,11 @@ patterns of examples, and 3 tables with a write.
 
 - **D10. The types of D9** are `ImmutableTable{K,V} <: AbstractDict{K,V}`,
   `ImmutableList{T} <: AbstractVector{T}` and `ImmutableSet{T} <: AbstractSet{T}`, as
-  `ImmutableCell` names a cell that can not change. They are a new layer 6 of the kernel,
-  `source/kernel/immutable/` with `ImmutableModule`, between the clock and the events: the
-  layers 1 to 5 are sealed and hold no such value, so no sealed file changes. The layer numbers
-  of `SEALING.md`, `ProjecturedKernel.jl` and the guides move by one.
+  `ImmutableCell` names a cell that can not change. They are a new layer 1 of the kernel,
+  `source/kernel/immutable/` with `ImmutableModule`, below the fault layer: they use nothing
+  of the kernel, and each layer above can use them. No sealed file changes, because a source
+  file names the layers that it uses and never its number. The layer numbers of `SEALING.md`,
+  `ProjecturedKernel.jl` and the guides move by one.
 - **D11. A cache belongs to the editor.** The carve-out of `PAR-PER-EDITOR-STATE` for read-only
   data derived from process-invariant sources leaves the rule: an index that reflection over the
   loaded code builds is stale after an edit that the compiler server carries, and the owner
@@ -550,7 +551,28 @@ patterns of examples, and 3 tables with a write.
    passes; the list of the values that a part removes (`PROJECTURED_GLOBAL_STATE_KNOWN`, each
    with its end and its part) gives one broken test for each value, as the list of step 1 does.
    The layering function of each test package calls it for its package and its example package.
-2. **The types of D10**, with their tests, in the new layer 6.
+   *Done (2026-12-10).* `check_global_state` and its self-test `test_global_state_checker`
+   are in `test/kernel/layering/CheckGlobalState.jl`, and the lists of projectured in
+   `ProjecturedGlobalState.jl` beside it. The 40 layering functions that call
+   `check_projectured_top_level` call `check_projectured_global_state` too, and the umbrella
+   part `test_global_state` of `ProjecturedTest` reads each loaded package that is not a test
+   package. Found in the work:
+   - A `Regex` and a `ScopedValue` do not count (a scoped value holds the binding of each
+     task), and neither does a mutable struct whose fields are all `const`, such as
+     `BackgroundSource`: it is mutable only to have an identity.
+   - The search of the text misses a cache that `get!(() -> …, TABLE, key)` fills, because the
+     table is not the first argument: `_FONT_AVAILABLE`, `_TTF_CACHE` and `_DECLARED_INDEX`
+     are such caches. A wider search, a line that names the value and calls a function with a
+     `!`, gave the ends of the list, read one by one where it found a read.
+   - **The lists on `main`:** 577 values. 6 stay (`PROJECTURED_PROCESS_STATE`): the probes of
+     the machine of the SDL backend and the replaced methods of AppKit, which its `__init__`
+     resets. 571 are known: 193 data (part 3), 105 references (part 4), 220 values of the
+     examples (part 5: 215 caches of `Example`, and `_STEP_CACHE`, `_BESIDE_TITLES`,
+     `_LAZY_LIST_TITLES`, `EDITOR_DOMAINS` and `examples`, which the examples write), 30 values
+     of a session with their locks and 15 caches (part 6), 1 fact of the process that no
+     `__init__` resets (`_WARNED_UNAVAILABLE`, part 6), and 7 checks of the process with their
+     locks (part 7).
+2. **The types of D10**, with their tests, in the new layer 1.
 3. **The data:** the 170 tables, lists and sets with no write, and the 25 of the examples, get
    a type of D10 or a tuple. A write that the search missed fails in the suites.
 4. **The references:** the 105 constants in their cell form get the `IC…` form.

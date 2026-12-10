@@ -9,7 +9,9 @@ name only exported symbols, and every interface file declares without
 implementing (PAR-INTERFACE-DECLARES-ONLY).
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedKernel`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_kernel_layering()
     # `pkgdir` rejects the flat entryfile-at-root layout (main/ProjecturedKernel.jl
@@ -41,6 +43,7 @@ function test_kernel_layering()
                        "projection/ProjectionInterface.jl" => :ProjectionModule,
                        "iomap/IoMapInterface.jl"     => :IoMapModule))
     check_projectured_top_level("ProjecturedKernel")
+    check_projectured_global_state("ProjecturedKernel")
 end
 
 """
@@ -53,6 +56,7 @@ const test_kernel = TestSuite("ProjecturedKernel", [
     test_kernel_layering,
     test_layering_checkers,
     test_top_level_checker,
+    test_global_state_checker,
     test_suite_runner,
     test_supervised_runs,
     test_changed_parts,
@@ -154,6 +158,9 @@ export check_layering, check_slice_edges, get_package_source_root, test_layering
 # the guard of PAR-TOP-LEVEL-DECLARES (shared with each test package and downstream)
 export collect_top_level_violations, check_top_level, test_top_level_checker,
        check_projectured_top_level
+# the check of PAR-PER-EDITOR-STATE at a load (shared with each test package and downstream)
+export collect_package_modules, collect_global_state, check_global_state, test_global_state_checker,
+       check_projectured_global_state
 # kernel unit suites
 export test_fault_defaults, test_fault_record, test_fault_store,
        test_fault_cascade, test_fault_barrier, test_fault_example,

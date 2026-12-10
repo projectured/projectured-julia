@@ -4,13 +4,16 @@
 Static layered-architecture guard for `ProjecturedACP`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedACP`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_acp_layering()
     main = get_package_source_root(ProjecturedACP)
     check_layering(main, pathof(ProjecturedACP);
                    name = "acp")
     check_projectured_top_level("ProjecturedACP")
+    check_projectured_global_state("ProjecturedACP")
 end
 
 """
