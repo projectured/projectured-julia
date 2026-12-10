@@ -375,7 +375,7 @@ module whose docstring has the mark `For the assistant.`
 ([`collect_marked_api`](@ref)), with every subtype of a marked type except the
 placeholders that a domain makes for the editor ([`is_domain_placeholder`](@ref)),
 and the names of the other packages that an
-adapter registered with [`register_assistant_api!`](@ref), such as the verbs of
+adapter gives with [`get_assistant_api_declaration`](@ref), such as the verbs of
 `DataFrames`, whose docstrings no mark can reach. Every name here is a name the
 assistant reaches through `execute_julia_code`, and nothing else resolves.
 
@@ -514,7 +514,7 @@ make_application_system(; backend::Symbol = :anthropic, settings = AssistantInde
     make_domain_system() -> String
 
 The paragraph of the system text that the loaded domains give: the sentence that
-each domain registered with its names ([`describe_registered_assistant_api`](@ref)),
+each domain gives with its names ([`describe_registered_assistant_api`](@ref)),
 after a blank line, or an empty string when no loaded domain gave one. The system
 text of every window holds it after [`EDITOR_SYSTEM`](@ref), so a window tells its
 model about a domain exactly while the window loads that domain.

@@ -616,11 +616,8 @@ function _render_paragraph_content(content)
     get_flat_string(content)
 end
 
-# ── Natural-projection registration ─────────────────────────────────────────
-# The row that teaches the render-anything projection what this domain is. The
-# factory form, so every renderer builds its own projection instance.
-
-function __init__()
-    register_natural_syntax!(:book, (; appearance) -> Pair{Type,Any}[
-        BookDocument => BookToSyntax(theme = get_scaled_theme!(appearance, BookTheme))])
-end
+# ── Natural-projection rows ──────────────────────────────────────────────────
+# The row that teaches the render-anything projection what this domain is. Each
+# call builds its own projection instance.
+make_natural_syntax_rows(::Val{:book}; appearance) = Pair{Type,Any}[
+    BookDocument => BookToSyntax(theme = get_scaled_theme!(appearance, BookTheme))]

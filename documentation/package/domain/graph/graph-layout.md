@@ -51,12 +51,12 @@ caller's business, and what `:pin` means to an algorithm is this package's.
 | `FruchtermanReingoldLayout` | the force-directed placement of Fruchterman and Reingold (1991), written from the paper | carried: `k` and the distances come from the boxes | 0.13 s at 300 vertices |
 | `LayeredLayout` | the layered placement of Sugiyama, Tagawa and Toda (1981): ranks in the direction of the graph, and groups | honoured, never changed | see "The layered engine" |
 | `AdaptagramsLayout` | libcola placement and libavoid routing, through a C shim | carried | native |
-| `DeferredLayout` | becomes one of the above, or a registered engine, when the layout runs | — | — |
+| `DeferredLayout` | becomes one of the above, or a preferred engine, when the layout runs | — | — |
 
 `AdaptagramsLayout` has a native dependency, so it lives in its own package. A
 projection that wants it names it as its engine. When its shim is not built
 it says so once and hands each layout to the engine of this package. A package
-can register any engine with `register_layout_engine!`, for example one that
+can prefer any engine with a method of `make_preferred_layout_engine`, for example one that
 reproduces the pictures of another program.
 
 ## The force-directed engine
@@ -193,13 +193,13 @@ It is the default engine of `GraphGraphToGraphLayout`, `GraphToGraphics` and
 `make_graph_projection_example`, so a graph in a tab gets it. It never becomes
 `LayeredLayout`: a projection that draws a flow names that engine.
 
-With nothing registered it is `FruchtermanReingoldLayout`, for a graph of any
-size. A registered engine takes over; `resolve_layout_engine(engine,
-vertex_count)` passes the size of the graph, so a registered engine can draw a
+With no preferred engine it is `FruchtermanReingoldLayout`, for a graph of any
+size. A preferred engine takes over; `resolve_layout_engine(engine,
+vertex_count)` passes the size of the graph, so a preferred engine can draw a
 small graph and a large one differently.
 
 The layout says which one ran. `GraphLayout.engine` is `:grid`,
-`:fruchterman_reingold`, `:layered`, or the name of a registered engine such as
+`:fruchterman_reingold`, `:layered`, or the name of a preferred engine such as
 `:adaptagrams`, so a view can tell a reader what it is looking at and a test can
 assert the choice went the way it should have.
 

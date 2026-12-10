@@ -105,7 +105,7 @@ The two methods, with the format `JsonFileFormat`, give the domain these, withou
 - a row in `NaturalToGraphics`, so that a tab draws the document when it has no designed view;
 - the text form that a tool gives to a language model.
 
-A domain calls `register_natural_syntax!` or `register_natural_graphics!` as well when the general renderer must use a different projection. Markdown draws the rendered page in a tab and prints the source form to a file. [natural.md](../package/platform/natural/natural.md) describes the seams and the renderer table.
+A domain adds a method of `make_natural_syntax_rows` or `make_natural_graphics_rows` as well when the general renderer must use a different projection. Markdown draws the rendered page in a tab and prints the source form to a file. [natural.md](../package/platform/natural/natural.md) describes the seams and the renderer table.
 
 ## One domain inside another
 

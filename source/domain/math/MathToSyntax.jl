@@ -624,16 +624,13 @@ make_syntax_projection(::Type{<:MathDocument}; appearance) =
     MathToSyntax(; theme = get_scaled_theme!(appearance, MathTheme),
                  syntax_theme = get_scaled_theme!(appearance, SyntaxTheme))
 
-# ── Natural-projection registration ─────────────────────────────────────────
-# The rows that teach the render-anything projection what this domain is. The
-# factory form, so every renderer builds its own projection instance.
+# ── Natural-projection rows ──────────────────────────────────────────────────
+# The rows that teach the render-anything projection what this domain is. Each
+# call builds its own projection instance.
+make_natural_syntax_rows(::Val{:math}; appearance) = Pair{Type,Any}[MathDocument => MathToSyntax(;
+    theme = get_scaled_theme!(appearance, MathTheme),
+    syntax_theme = get_scaled_theme!(appearance, SyntaxTheme))]
 
-# One module, one `__init__`. The slice registers its rows here.
-function __init__()
-    register_natural_syntax!(:math, (; appearance) -> Pair{Type,Any}[MathDocument => MathToSyntax(;
-        theme = get_scaled_theme!(appearance, MathTheme),
-        syntax_theme = get_scaled_theme!(appearance, SyntaxTheme))])
-    register_natural_graphics!(:math, (; measure, appearance) ->
-        make_math_to_graphics_dispatch(measure = measure,
-                                       theme = get_scaled_theme!(appearance, MathTheme)))
-end
+make_natural_graphics_rows(::Val{:math}; measure, appearance) =
+    make_math_to_graphics_dispatch(measure = measure,
+                                   theme = get_scaled_theme!(appearance, MathTheme))

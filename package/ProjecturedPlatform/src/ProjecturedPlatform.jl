@@ -92,12 +92,6 @@ for _n in names(PlatformModule)
     _n === :PlatformModule || Core.eval(@__MODULE__, Expr(:export, _n))
 end
 
-# The fallback of the syntax.
-function __init__()
-    SyntaxModule.register_syntax_fallback!()
-    nothing
-end
-
 # The display of a value beside the REPL, at the level of the package.
 using .DisplayModule
 export EditorDisplay, display_in_editor, close_display_editor!, refresh_display_editor!
@@ -109,9 +103,8 @@ export EditorDisplay, display_in_editor, close_display_editor!, refresh_display_
 using ProjecturedPrecompile: @compile_ahead
 @compile_ahead begin
     run_display_workload(make_workload_table())
-    # Each slice registers its rows in its `__init__`, which runs when the package
-    # loads, after its workload. Without them the window would show its parts as
-    # reflected structs.
+    # The `__init__` functions of the slices, which Julia runs only after the
+    # workload.
     run_module_initializers!(@__MODULE__)
     ApplicationModule.run_window_workload()
 end

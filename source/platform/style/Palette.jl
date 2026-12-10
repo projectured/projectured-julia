@@ -106,9 +106,15 @@ function find_palette_ramp(palette::TablePalette, hue::Symbol, mode::Symbol;
     get(ramps, name, nothing)
 end
 
-# ── The registry ────────────────────────────────────────────────────────────
+# ── The palettes of the loaded packages ─────────────────────────────────────
 
-const _PALETTES = Dict{String,Palette}()
+"""
+    get_palette(::Val{name}) -> Palette
+
+The palette named `name`. A file that defines a palette adds a method for its
+name, the name that `get_palette_name` gives for the palette.
+"""
+function get_palette end
 
 """
     DEFAULT_PALETTE_NAME
@@ -119,26 +125,19 @@ no palette falls back to: `"radix"`.
 const DEFAULT_PALETTE_NAME = "radix"
 
 """
-    register_palette!(palette) -> palette
-
-Put `palette` into the registry under its name, in place of a palette of the same
-name.
-"""
-register_palette!(palette::Palette) = (_PALETTES[get_palette_name(palette)] = palette; palette)
-
-"""
     find_palette(name) -> Palette or nothing
 
-The palette of the registry named `name`, or `nothing`.
+The palette named `name` ([`get_palette`](@ref)), or `nothing`.
 """
-find_palette(name::AbstractString) = get(_PALETTES, name, nothing)
+find_palette(name::AbstractString) =
+    Symbol(name) in collect_method_keys(get_palette) ? get_palette(Val(Symbol(name))) : nothing
 
 """
     get_palette_names() -> Vector{String}
 
-The names of the palettes of the registry, in alphabetical order.
+The names of the palettes ([`get_palette`](@ref)), in alphabetical order.
 """
-get_palette_names() = sort!(collect(keys(_PALETTES)))
+get_palette_names() = String[String(name) for name in collect_method_keys(get_palette)]
 
 # ── The colour of a step ────────────────────────────────────────────────────
 

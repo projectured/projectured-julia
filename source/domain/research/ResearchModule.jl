@@ -39,6 +39,8 @@ import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explore
 import ..DomainModule: acquire_document!, release_document!, get_document_decoration, get_insertion_aliases, make_insertion_document,
                        make_pasted_document_operation, insertable
 import ..DisplayModule: make_workload_file
+import ..AssistantModule: get_assistant_api_description
+import ..NaturalModule: make_natural_graphics_rows
 
 export ResearchDocument, ResearchItem, ResearchStudy, ResearchQuestion, ResearchSource,
        ResearchHypothesis, ResearchEvidence, ResearchDecision, ResearchAnswer, ResearchExperiment,
@@ -69,18 +71,17 @@ include("ResearchExplorer.jl")
 include("ResearchVerbs.jl")
 include("ResearchFolder.jl")
 
-function __init__()
-    # The rows that let the renderer draw a study as its outline, and an item of
-    # one as its card inside any other document.
-    register_natural_graphics!(:research, make_research_graphics_entries)
+# The rows that let the renderer draw a study as its outline, and an item of
+# one as its card inside any other document.
+make_natural_graphics_rows(::Val{:research}; measure, appearance) =
+    make_research_graphics_entries(; measure, appearance)
 
-    # The sentence that the system text of a window says about a study: what a
-    # study records, and the one rule of the decisions, which are the person's.
-    register_assistant_api!(Any[];
-        description = "A study records the work on one problem by the scientific approach: " *
-                      "questions, sources, hypotheses, experiments, analyses, results, evidence, " *
-                      "decisions and answers. Accept or reject an item only when the person asks.")
-end
+# The sentence that the system text of a window says about a study: what a
+# study records, and the one rule of the decisions, which are the person's.
+get_assistant_api_description(::Val{:research}) =
+    "A study records the work on one problem by the scientific approach: " *
+    "questions, sources, hypotheses, experiments, analyses, results, evidence, " *
+    "decisions and answers. Accept or reject an item only when the person asks."
 
 # The file that a workload of the window opens (`run_file_workload`).
 make_workload_file(::Type{ResearchQuestion}) =

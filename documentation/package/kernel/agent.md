@@ -80,8 +80,8 @@ A few values of the layer are process-global, each for a reason:
   the exception that PAR-PER-EDITOR-STATE grants.
 - The stores of meaning vectors, one for each model, are the same kind: a vector
   comes from a text and from the model that its store is named for.
-- The extra guide roots are what an application adds with `register_guide_root!`
-  when it loads, for every window that it opens.
+- The extra guide roots are the methods of `get_guide_root` that an application
+  adds, which every window that it opens reads.
 - The folder of the vector files and the time that a search waits for a build are
   settings that a test changes.
 - A call of the code tool redirects the `stdout` and the `stderr` of the process

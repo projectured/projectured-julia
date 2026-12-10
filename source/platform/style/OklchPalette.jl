@@ -32,4 +32,4 @@ const OKLCH_PALETTE = TablePalette("oklch";
     hues = Dict(name => name for name in keys(_OKLCH_HUES)),
     neutrals = [:slate, :gray, :sand])
 
-register_palette!(OKLCH_PALETTE)
+get_palette(::Val{:oklch}) = OKLCH_PALETTE

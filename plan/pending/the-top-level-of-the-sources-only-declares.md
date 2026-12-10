@@ -198,6 +198,64 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 - **Check:** the suite of each changed package; one test for each table that compares its
   entries with those of today.
 
+**Step 2 on the branch `top-level-tables` (2026-12-10).** What the work found and decided:
+
+- **One function lists the keys** (D3): `collect_method_keys(f)` in
+  `source/kernel/tool/MethodKeys.jl` gives the key of each method of `f` whose first argument is
+  `::Val{key}` or `::Type{T}`, each once, sorted by its text (D4). It is in the kernel and not
+  in the platform, because the guide roots are a table of the kernel. The kernel and the
+  platform hold about 12 other loops over a method table, each of its own; they stay.
+- **The new form of each table** (a method for each part, the key a `Val`):
+  | table | the function that a part adds a method to | the reader |
+  |---|---|---|
+  | natural syntax, graphics, fallback | `make_natural_syntax_rows(::Val{key}; appearance)`, `make_natural_graphics_rows(::Val{key}; measure, appearance)`, `make_natural_fallback_rows(::Val{key}; measure, font, wrap, appearance)` | `get_natural_*_entries` |
+  | assistant API | `get_assistant_api_description(::Val{key})`, `get_assistant_api_declaration(::Val{key})` | `describe_registered_assistant_api`, `get_registered_assistant_api` |
+  | roster sources | `make_roster_source(::Val{name}, link)`, `describe_roster_source(::Val{name})` | `get_roster_source_names`, `StoreRecords` |
+  | marker functions | `get_marker_function(::Val{verb})` | `get_marker_function(name::Symbol)` |
+  | palettes | `get_palette(::Val{name})` | `find_palette`, `get_palette_names` |
+  | icons | `get_icon_renderer(::Val{name})`; a Lucide icon needs none, the lookup reads the constant `LUCIDE_ICON_GLYPHS` | `_push_icon!`, `icon_width` |
+  | guide roots | `get_guide_root(::Val{key}) -> (directory, prefix)`; the guide index holds the roots it read and is built again when they change | `_guide_roots` |
+  | preferred layout engine | `make_preferred_layout_engine(::Val{key}; orthogonal)`; the first key gives the engine | `resolve_layout_engine` |
+- **The order of the natural rows** (D4). The rows of the natural syntax and graphics tables
+  are read in order, and the first row for a type wins. A check on `main` built every row of
+  each key: no two keys of a table claim the same type, and no row type is a subtype of a row
+  type of another key (6 syntax keys with 6 rows, 25 graphics keys with 92 rows, 1 fallback key).
+  So the order of the keys gives the same table as the order of the loads.
+  With the packages of omnet loaded, one type has rows of two keys: `TaskDocument`, from `:task`
+  and from `:omnet_legacy_campaign`. In the order of the loads the row of `:task` wins, so the
+  row of omnet is never used. In the order of the keys the row of omnet wins. The owner
+  answered: the row of omnet leaves (section 8), so the omnet part of this step removes it.
+- **`run_module_initializers!` runs almost nothing now.** The workload of each domain package
+  calls it through `run_natural_rows_workload`, and the workload of `ProjecturedPlatform` calls
+  it, because the rows came from an `__init__`. After this step, the `__init__` that remains in
+  the platform is the `atexit` call of `TerminalToWidget.jl`, and the domains of projectured
+  have none. The workloads of `OmnetLegacyResultPresentation` and `OmnetIde` also call it, and
+  after the omnet part of this step neither package has an `__init__`. This step keeps all the
+  calls and corrects the comments.
+  *Proposed:* remove `run_module_initializers!`, its call in the workload of
+  `ProjecturedPlatform`, its call in `run_natural_rows_workload`, and the two calls of omnet.
+- **A method that a test adds at run time** is in the newest world, and a caller in an older
+  world does not see it. `collect_method_keys` reads the newest world. So a test that adds a
+  method with `@eval` calls the reader and reads its lazy cells inside `Base.invokelatest`. The
+  icon lookup asks `applicable`, which answers in the world of the caller.
+- **Checked on the branch:** the six static guards; the parts `test_method_keys`,
+  `test_declared_api`, `test_kernel_layering`, `test_layering_checkers`,
+  `test_top_level_checker`, `test_assistant_api`, `test_marker_language`, `test_widget_icon`,
+  `test_platform_layering`, `test_graph_projection`, `test_fruchterman_reingold_layout`, the
+  layering of the graph and the workflow, `test_workflow_assistant_api`,
+  `test_natural_registry`, `test_package_graph` and `test_essential_names`: 0 fail, 0 error.
+- **Two faults that this step did not make**, found by the fast parts of omnet with this branch
+  (8 fails in 4 parts of `OmnetLegacy`, the same 8 in a second run alone):
+  - The poll of `FileChangeStore` marks a folder receiver only when the time of the folder
+    changes. A file that grows in the folder does not change it, so a folder receiver misses it
+    when `FolderMonitor` fails. Now it fails with `ENOSPC`: VS Code holds 65,330 of the 65,536
+    inotify watches of the user. 6 fails.
+  - `test_ini` of omnet expects the caret on a blank line item, and commit `ab71fd51f`
+    (2026-12-09) makes it the element. 2 fails.
+- **Omnet calls four of these functions** (natural graphics 5, marker function 1, guide root 1,
+  layout engine 1). So the omnet branch that changes these 8 calls lands with this step; the
+  other tables of omnet stay for step 2 of the omnet plan.
+
 ### Step 3. The seven loops over a fixed list
 
 - Each loop becomes the methods that it makes, written out, or one method over a union of the
@@ -260,6 +318,9 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 
 ## 8. The answers of the owner
 
+- 2026-12-10, on the row of omnet for `TaskDocument` (step 2), to the question whether it
+  leaves, so that a task tab stays as it is today: "Agreed, tasks are handled by projectured
+  already".
 - 2026-12-10, on the modules: "we can simply remove the loops for the export statements. I'm
   not even sure having the modules are useful for an AI, I kinda feel like it's for the human
   to read and write code efficiently, but for an AI it's not that useful. Of course, I still
@@ -285,4 +346,5 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 
 ## 9. Open points for the owner
 
-None. The owner answered the two points of the first form of this plan (section 8).
+None. The owner answered the two points of the first form of this plan and the point of
+step 2 (section 8).

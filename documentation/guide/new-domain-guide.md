@@ -618,8 +618,8 @@ BookmarkList
   docstring of each field under its name; the first paragraph of the
   docstring of the type is the summary at the top of the card.
 
-- **The natural rows:** when the module registers natural rows in its
-  `__init__`, with a `register_natural_…!` function, or defines a method of
+- **The natural rows:** when the module adds a method of
+  `make_natural_syntax_rows` or `make_natural_graphics_rows`, or defines a method of
   `make_graphics_projection` or of `make_syntax_projection` for one of its
   types, every first window of a
   session that loads the package builds them. End the root module with a workload that compiles

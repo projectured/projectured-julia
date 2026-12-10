@@ -94,6 +94,7 @@ import ..TaskModule: get_result_codes, format_task_parameters, get_task_columns,
                      format_task_column, get_task_actions, make_task_kind_document
 import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explorer_entry_type
 import ..ToolModule: get_model_image
+import ..NaturalModule: make_natural_graphics_rows
 
 export AgentBackgroundTask, AgentBackgroundTaskResult
 export Assistant, ASSISTANT_TITLE, DEFAULT_ASSISTANT_SYSTEM, DEFAULT_AGENT_INSTRUCTIONS, ASSISTANT_ANSWER_INSTRUCTIONS,
@@ -106,7 +107,8 @@ export SubmitProseOperation, SubmitJuliaOperation, SubmitDraftTurnOperation,
        ClearInputOperation, ResetConversationOperation,
        build_messages, format_conversation, write_conversation,
        parse_markdown_blocks
-export register_assistant_api!, get_registered_assistant_api, describe_registered_assistant_api
+export get_assistant_api_description, get_assistant_api_declaration, get_registered_assistant_api,
+       describe_registered_assistant_api
 export ExternalAgentSession, is_external_agent_turn_running, CancelAssistantTurnOperation,
        stop_external_agent!, StartExternalAgentOperation, SetAgentOptionOperation, SignOutAgentOperation,
        make_agent_option_bar, format_agent_usage, describe_agent_usage

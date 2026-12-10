@@ -219,17 +219,25 @@ function test_fruchterman_reingold_layout()
         @test _are_boxes_disjoint(positions)
     end
 
-    @testset "a registered engine is resolved for the size of the graph" begin
-        register_layout_engine!((; orthogonal = false) -> _SizeChoosingTestEngine())
+    @testset "a preferred engine is resolved for the size of the graph" begin
+        delete_engine() = begin
+            foreach(Base.delete_method, methods(make_preferred_layout_engine, Tuple{Val{:aaa_test_engine}}))
+            foreach(Base.delete_method,
+                    methods(Core.kwcall, Tuple{Any, typeof(make_preferred_layout_engine), Val{:aaa_test_engine}}))
+        end
+        @eval ProjecturedGraph.GraphModule.make_preferred_layout_engine(::Val{:aaa_test_engine}; orthogonal) =
+            _SizeChoosingTestEngine()
         try
-            @test resolve_layout_engine(DeferredLayout(), 5) isa FruchtermanReingoldLayout
-            @test resolve_layout_engine(DeferredLayout(), 20) isa GridEmbedding
-            # A factory that answers a deferred engine does not recurse.
-            register_layout_engine!((; orthogonal = false) -> DeferredLayout())
-            @test resolve_layout_engine(DeferredLayout(), 20) isa
+            @test Base.invokelatest(resolve_layout_engine, DeferredLayout(), 5) isa FruchtermanReingoldLayout
+            @test Base.invokelatest(resolve_layout_engine, DeferredLayout(), 20) isa GridEmbedding
+            # A method that answers a deferred engine does not recurse.
+            delete_engine()
+            @eval ProjecturedGraph.GraphModule.make_preferred_layout_engine(::Val{:aaa_test_engine}; orthogonal) =
+                DeferredLayout()
+            @test Base.invokelatest(resolve_layout_engine, DeferredLayout(), 20) isa
                   FruchtermanReingoldLayout
         finally
-            register_layout_engine!(nothing)
+            delete_engine()
         end
     end
 

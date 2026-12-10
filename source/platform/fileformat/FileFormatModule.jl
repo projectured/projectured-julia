@@ -63,6 +63,7 @@ import ..ProjectionModule: print_document, read_intent, map_reference_forward,
 import ..GestureBindingModule: read_gesture
 import ..ProjectionAlgebraModule: get_content_path, get_view_path
 import ..GraphicsModule: find_first_baseline
+import ..NaturalModule: make_natural_graphics_rows
 
 export write_document_file!, read_document_file, make_document_for,
        ExportDocumentOperation, ImportDocumentOperation, make_file_tab, make_file_tab_content

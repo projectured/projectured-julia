@@ -22,6 +22,8 @@ const PROJECTURED_PROCESS_INITS = Pair{String,String}[
         "puts a hint for an error into a table of `Base`",
     "source/tool/precompile/PrecompileFailure.jl" =>
         "reports the failures of the packages that loaded, and puts a callback into a table of `Base`",
+    "source/platform/terminal/TerminalToWidget.jl" =>
+        "ends the groups of the programs that still run when the process exits",
 ]
 
 """
@@ -43,8 +45,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedBook/src/ProjecturedBook.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/book/BookToSyntax.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedBookExample/src/ProjecturedBookExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedBookTest/src/ProjecturedBookTest.jl a `for` loop" =>
@@ -55,8 +55,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedChart/src/ProjecturedChart.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/chart/ChartModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedChartExample/src/ProjecturedChartExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedChartTest/src/ProjecturedChartTest.jl a `for` loop" =>
@@ -81,8 +79,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedDataFrames/src/ProjecturedDataFrames.jl a call of `Core.eval`" =>
         "exports each name of another module; step 4 writes the lines",
-    "source/adapter/dataframes/DataFramesModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedDatabase/src/ProjecturedDatabase.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedDatabase/src/ProjecturedDatabase.jl a `for` loop" =>
@@ -105,8 +101,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedFormula/src/ProjecturedFormula.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/formula/FormulaModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedFormulaExample/src/ProjecturedFormulaExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedFormulaTest/src/ProjecturedFormulaTest.jl a `for` loop" =>
@@ -115,8 +109,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedGit/src/ProjecturedGit.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/git/GitModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedGitExample/src/ProjecturedGitExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedGitTest/src/ProjecturedGitTest.jl a `for` loop" =>
@@ -125,8 +117,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedGraph/src/ProjecturedGraph.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/graph/GraphLayoutToGraphics.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedGraphExample/src/ProjecturedGraphExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedGraphTest/src/ProjecturedGraphTest.jl a `for` loop" =>
@@ -137,8 +127,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedJSON/src/ProjecturedJSON.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/json/JsonModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedJSONExample/src/ProjecturedJSONExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedJSONTest/src/ProjecturedJSONTest.jl a `for` loop" =>
@@ -147,8 +135,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedJulia/src/ProjecturedJulia.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/julia/JuliaModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "source/domain/julia/JuliaParser.jl a `for` loop" =>
         "makes methods from a fixed list; step 3 writes the methods",
     "package/ProjecturedJuliaExample/src/ProjecturedJuliaExample.jl a `for` loop" =>
@@ -177,8 +163,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMarkdown/src/ProjecturedMarkdown.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/markdown/MarkdownModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "source/domain/markdown/MarkdownToSyntax.jl a `for` loop" =>
         "makes methods from a fixed list; step 3 writes the methods",
     "package/ProjecturedMarkdownExample/src/ProjecturedMarkdownExample.jl a `for` loop" =>
@@ -189,8 +173,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMath/src/ProjecturedMath.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/math/MathToSyntax.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedMathExample/src/ProjecturedMathExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMathTest/src/ProjecturedMathTest.jl a `for` loop" =>
@@ -199,8 +181,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMermaid/src/ProjecturedMermaid.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/mermaid/MermaidModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedMermaidExample/src/ProjecturedMermaidExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMermaidTest/src/ProjecturedMermaidTest.jl a `for` loop" =>
@@ -223,8 +203,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedPivot/src/ProjecturedPivot.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/pivot/PivotModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedPivotExample/src/ProjecturedPivotExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedPivotTest/src/ProjecturedPivotTest.jl a `for` loop" =>
@@ -233,66 +211,18 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedPlatform/src/ProjecturedPlatform.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "package/ProjecturedPlatform/src/ProjecturedPlatform.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/serialization/FileProject.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/style/RadixPalette.jl a call of `register_palette!`" =>
-        "fills the table of the palettes when the package loads; step 2",
-    "source/platform/style/TailwindPalette.jl a call of `register_palette!`" =>
-        "fills the table of the palettes when the package loads; step 2",
-    "source/platform/style/SolarizedPalette.jl a call of `register_palette!`" =>
-        "fills the table of the palettes when the package loads; step 2",
-    "source/platform/style/OklchPalette.jl a call of `register_palette!`" =>
-        "fills the table of the palettes when the package loads; step 2",
     "source/platform/style/Theme.jl a `for` loop" =>
         "makes methods from a fixed list; step 3 writes the methods",
-    "source/platform/widget/WidgetToGraphics.jl a `for` loop" =>
-        "fills the table of the icons when the package loads; step 2",
     "source/platform/natural/TooltipContentToLayout.jl a docstring that documents nothing" =>
         "a comment separates the docstring from its definition; step 3 joins them",
     "source/platform/natural/TooltipNoteToLayout.jl a docstring that documents nothing" =>
         "a comment separates the docstring from its definition; step 3 joins them",
-    "source/platform/roster/RosterModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/settingsmanaging/SettingsManagingModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/terminal/TerminalToWidget.jl defines `__init__`" =>
-        "fills a table of the program at each start, and calls `atexit`; step 2 leaves only the `atexit` call",
     "source/platform/conversation/ConversationToWidget.jl a `for` loop" =>
         "makes methods from a fixed list; step 3 writes the methods",
     "source/platform/conversation/ConversationToWidget.jl a `for` loop" =>
         "makes methods from a fixed list; step 3 writes the methods",
-    "source/platform/conversation/EvaluatorToWidget.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/inspector/InspectorModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/appearance/AppearanceModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "source/platform/appearance/AppearanceDocument.jl a `for` loop" =>
         "makes methods from a fixed list; step 3 writes the methods",
-    "source/platform/fault/FaultLogToSyntax.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/fileformat/FileToContent.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/undo/UndoModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/filesystem/FileSystemToSyntax.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/help/HelpModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/log/MessageLogToSyntax.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/statistics/FrameStatisticsModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/navigator/NavigatorModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/task/TaskGroupToWidget.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/assistant/AssistantToWidget.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
-    "source/platform/mcplog/McpLogToWidget.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "source/platform/PlatformModule.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedPlatformExample/src/ProjecturedPlatformExample.jl a `for` loop" =>
@@ -327,8 +257,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedRST/src/ProjecturedRST.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/rst/RstModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "source/domain/rst/RstToSyntax.jl a `for` loop" =>
         "makes methods from a fixed list; step 3 writes the methods",
     "package/ProjecturedRSTExample/src/ProjecturedRSTExample.jl a `for` loop" =>
@@ -339,8 +267,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedResearch/src/ProjecturedResearch.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/research/ResearchModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedResearchExample/src/ProjecturedResearchExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedResearchTest/src/ProjecturedResearchTest.jl a `for` loop" =>
@@ -387,8 +313,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedWorkflow/src/ProjecturedWorkflow.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/workflow/WorkflowModule.jl defines `__init__`" =>
-        "fills a table of the program at each start; step 2 makes the table a function with a method for each part",
     "package/ProjecturedWorkflowExample/src/ProjecturedWorkflowExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedWorkflowTest/src/ProjecturedWorkflowTest.jl a `for` loop" =>

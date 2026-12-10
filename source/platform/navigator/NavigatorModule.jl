@@ -53,6 +53,7 @@ import ..EditorModule: make_change
 import ..OperationModule: evaluate_operation
 import ..ProjectionAlgebraModule: get_content_path, get_view_path
 import ..DomainModule: acquire_document!, release_document!, get_document_decoration
+import ..NaturalModule: make_natural_graphics_rows
 
 export NavigatorViewSlot, NavigatorVisit, ReferenceInsertion, NavigatorAddress, Navigator
 export get_navigator_page_address, get_navigator_address_steps, get_navigator_page, get_navigator_page_view,
@@ -77,15 +78,13 @@ include("NavigatorPageOpen.jl")
 include("NavigatorAddressToSyntax.jl")
 include("NavigatorToWidget.jl")
 
-# The row that lets a tab draw a navigator. The factory form, so every renderer
-# builds its own projection instance. The bar and the page come back through the
+# The row that lets a tab draw a navigator. Each call builds its own projection
+# instance. The bar and the page come back through the
 # recursion of the renderer, which draws the page with the row of its own type.
-function __init__()
-    register_natural_graphics!(:navigator, (; measure, appearance) -> Pair{Type,Any}[
-        Navigator => ChainingProjection(
-            make_navigator_projection(; widget_theme = get_scaled_theme!(appearance, WidgetTheme),
-                                      syntax_theme = get_scaled_theme!(appearance, SyntaxTheme)),
-            GridLayoutToGraphicsCanvas())])
-end
+make_natural_graphics_rows(::Val{:navigator}; measure, appearance) = Pair{Type,Any}[
+    Navigator => ChainingProjection(
+        make_navigator_projection(; widget_theme = get_scaled_theme!(appearance, WidgetTheme),
+                                  syntax_theme = get_scaled_theme!(appearance, SyntaxTheme)),
+        GridLayoutToGraphicsCanvas())]
 
 end # module

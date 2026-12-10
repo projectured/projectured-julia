@@ -28,7 +28,7 @@ Eleven fragments share the namespace:
   renderer that draw each kind.
 
 The slice depends on the sequence chart, the graph and the chart, which draw the
-diagrams. `__init__` registers the rows that draw them.
+diagrams. The module gives the rows that draw them.
 """
 module MermaidModule
 
@@ -42,7 +42,7 @@ using ..SequenceChartModule
 import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward
 import ..SerializationModule: make_document_seed, get_file_format_extensions, get_file_format_languages,
                               get_file_format_domain, parse_document_string
-import ..NaturalModule: make_syntax_projection, find_natural_file_format
+import ..NaturalModule: make_syntax_projection, find_natural_file_format, make_natural_graphics_rows
 import ..DisplayModule: make_workload_file
 
 export MermaidDocument
@@ -71,11 +71,9 @@ include("MermaidStateDiagramToGraph.jl")
 include("MermaidPieChartToChart.jl")
 include("MermaidGraphicsEntries.jl")
 
-# What this slice registers when it loads: the rows that draw a diagram, in a tab
-# and on a rendered page.
-function __init__()
-    register_natural_graphics!(:mermaid, make_mermaid_graphics_entries)
-end
+# The rows that draw a diagram, in a tab and on a rendered page.
+make_natural_graphics_rows(::Val{:mermaid}; measure, appearance) =
+    make_mermaid_graphics_entries(; measure, appearance)
 
 # The file that a workload of the window opens (`run_file_workload`).
 make_workload_file(::Type{MermaidFile}) =

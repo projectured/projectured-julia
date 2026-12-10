@@ -48,13 +48,15 @@ import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments, make_pred_document, is_pred_constructible
 
 import ..DomainModule: get_document_decoration
+import ..NaturalModule: make_natural_graphics_rows
 export collect_roster_parts, collect_roster_items, get_roster_item_inside, get_roster_item_type, get_item_facets,
        compute_item_facet, make_item_facet_operation, make_roster_cell, get_item_facet_type, has_item_facet
 export RosterItem, RosterRow, make_roster_row, compute_roster_value, collect_item_facets, format_roster_value,
        format_roster_column_label,
        Roster, link_roster!, RosterIndex, get_roster_item_place, find_roster_row, find_held_item_path,
        retarget_held_row_open
-export CollectionItems, ItemsWithin, register_roster_source!, get_roster_source_names, StoreRecords
+export CollectionItems, ItemsWithin, make_roster_source, describe_roster_source, get_roster_source_names,
+       StoreRecords
 export RosterToGraphics, RosterToGraphicsIoMap, RosterRowsToWidget, RosterRowsToWidgetIoMap, make_roster_value_cell
 export show_roster!, describe_roster, describe_roster_sources, describe_item_facets, edit_shown_items!
 export RecordTable, RecordTableToWidget
@@ -68,8 +70,7 @@ include("RosterProgram.jl")
 include("RecordTable.jl")
 include("RecordTableToWidget.jl")
 
-function __init__()
-    register_natural_graphics!(:roster, _make_roster_graphics_entries)
-end
+make_natural_graphics_rows(::Val{:roster}; measure, appearance) =
+    _make_roster_graphics_entries(; measure, appearance)
 
 end # module

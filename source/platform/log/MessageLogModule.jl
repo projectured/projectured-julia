@@ -41,6 +41,7 @@ import ..ProjectionModule: print_document
 import ..SerializationModule: pred_arguments, make_pred_document
 import ..NaturalModule: make_syntax_projection
 import ..EditorModule: wrap_editor!, get_wrapper_layers
+import ..RosterModule: describe_roster_source, make_roster_source
 
 export MessageLogStore, get_session_message_log_store, take_message_lines!, read_message_lines,
        attach_message_log_wake!, detach_message_log_wake!, MessageLogFeed

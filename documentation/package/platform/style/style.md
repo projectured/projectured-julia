@@ -223,7 +223,7 @@ step has one purpose:
 | 11 | a text of low contrast, and a token |
 | 12 | a text of high contrast |
 
-`register_palette!(palette)` puts a palette into the registry under its name;
+A file that defines a palette adds a method of `get_palette(::Val{name})` for its name;
 `find_palette(name)` finds one, and `get_palette_names()` lists every name.
 `DEFAULT_PALETTE_NAME` is `"radix"`:
 [RadixPalette.jl](../../../../source/platform/style/RadixPalette.jl) holds the data of

@@ -61,6 +61,7 @@ import ..ProjectionModule: print_document, map_operation_backward, map_reference
                            map_reference_backward, get_child_iomaps
 import ..GestureBindingModule: read_gesture
 import ..TreeModule: get_tree_children_steps, format_tree_node_label
+import ..NaturalModule: make_natural_graphics_rows
 
 export EvaluatorDocument, make_evaluator_result_text, get_evaluation_kind_label, find_form_document,
        get_evaluation_title, get_evaluation_section_labels, make_evaluator_arguments_text,

@@ -338,7 +338,7 @@ end
 function _register_guide_resources!(set::ToolSet)
     # **The guides are offered whatever the declaration says.** A declaration
     # narrows the NAMES a model may write, and a guide is prose about how to use
-    # them — an application registers its own with `register_guide_root!`, and
+    # them — an application gives its own with a method of `get_guide_root`, and
     # that is the documentation a declared surface most wants. `search_guides`
     # prints `resource://guide/…` for every hit, so each of those must resolve.
     register_resource!(set, Resource("resource://guides", "Documentation Guides";

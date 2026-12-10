@@ -1,5 +1,5 @@
 # Fragment of `FileFormatModule` — draws a `FileDocument`'s own content, and
-# registers the row that lets the render-anything projection reach it.
+# gives the row that lets the render-anything projection reach it.
 #
 # `FileDocument` carries `filename` and `content`; only `content` is a
 # document worth drawing. The printer hands it to `recursion` — the
@@ -148,18 +148,16 @@ function map_reference_backward(::FileToContent, iomap::ContentIoMap, reference)
     concat_references(ConcreteReference(FieldReferenceStep("content"), EmptyReference()), inner_path)
 end
 
-# ── Natural-graphics registration ───────────────────────────────────────────
+# ── Natural-graphics rows ────────────────────────────────────────────────────
 
-function __init__()
-    register_natural_graphics!(:fileformat, (; measure, appearance) -> Pair{Type,Any}[
-        FileDocument => FileToContent(),
-        FileView => ChainingProjection(FileViewToWidget(_find_widget_theme(appearance)),
-                                       VerticalLayoutToGraphicsCanvas()),
-        OpenFileList => ChainingProjection(
-            OpenFileListToWidget(; gap = get_widget_style(_find_widget_theme(appearance), :section_gap)),
-            GridLayoutToGraphicsCanvas()),
-    ])
-end
+make_natural_graphics_rows(::Val{:fileformat}; measure, appearance) = Pair{Type,Any}[
+    FileDocument => FileToContent(),
+    FileView => ChainingProjection(FileViewToWidget(_find_widget_theme(appearance)),
+                                   VerticalLayoutToGraphicsCanvas()),
+    OpenFileList => ChainingProjection(
+        OpenFileListToWidget(; gap = get_widget_style(_find_widget_theme(appearance), :section_gap)),
+        GridLayoutToGraphicsCanvas()),
+]
 
 # The widget theme of `appearance`, scaled to it, which gives the band its colors.
 function _find_widget_theme(appearance::Appearance)

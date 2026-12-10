@@ -115,7 +115,7 @@ The page is read only.
 
 The help slice uses the collection, domain, layout, natural, projection, serialization, style, syntax, text, tooltip, tree and widget slices, and the kernel. The tool layer of the kernel gives `compute_docstring_summary`, `find_docstring_text` and `collect_field_docstrings`.
 
-A tree and a group draw through `make_graphics_projection` of their type, chained to `GridLayoutToGraphicsCanvas`, and an entry draws chained to `VerticalLayoutToGraphicsCanvas`. The `__init__` of the slice registers `AboutPageToSyntax` for the page about the program with `register_natural_syntax!(:help, …)`.
+A tree and a group draw through `make_graphics_projection` of their type, chained to `GridLayoutToGraphicsCanvas`, and an entry draws chained to `VerticalLayoutToGraphicsCanvas`. The slice gives `AboutPageToSyntax` for the page about the program with a method of `make_natural_syntax_rows(::Val{:help}; appearance)`.
 
 The help slice loads before the navigator slice and does not name it. The shell opens a tree in a navigator. Help › Documents and Help › Projections open a tab with `Navigator(DocumentTypeList())` and `Navigator(ProjectionList())` with a `ReachPaneToolCommand`, and a second use focuses the tab that is open. The tab of a navigator is called by its page. Help › About opens the page of the host's own program. [shell.md](../shell/shell.md) describes the menu.
 

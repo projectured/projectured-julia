@@ -1563,23 +1563,22 @@ GraphToGraphics(engine::GraphLayoutEngine = make_deferred_layout_engine();
                                                constraints = constraints),
                        GraphLayoutToGraphicsCanvas(; theme, edge_shape))
 
-# ── Natural-projection registration ─────────────────────────────────────────
+# ── Natural-projection rows ──────────────────────────────────────────────────
 # A graph is a diagram, not a syntax tree: it goes through its own two stages
 # (size and place, then draw), in a scroll pane of its own, so a large graph
 # scrolls where it is made. The content of a vertex goes on to the natural
 # renderer, so it is whatever it is, rendered the same way it would be anywhere
 # else. That is what lets a diagram node be a widget, or prose, or a table.
 
-function __init__()
-    register_natural_graphics!(:graph, (; measure, appearance) -> Pair{Type,Any}[
-        GraphGraph => make_scrolling_graph_projection(
-            ChainingProjection(GraphGraphToGraphLayout(),
-                               GraphLayoutToGraphicsCanvas(theme = get_scaled_theme!(appearance, GraphTheme)));
-            measure, widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
-    ])
-    # The sentence that the system text of a window says about a graph: the graph
-    # that holds the vertices and the edges between them.
-    register_assistant_api!(Any[];
-        description = "A graph is a `GraphGraph` of vertices and of the edges between them, " *
-                      "and the content of each vertex is a document.")
-end
+make_natural_graphics_rows(::Val{:graph}; measure, appearance) = Pair{Type,Any}[
+    GraphGraph => make_scrolling_graph_projection(
+        ChainingProjection(GraphGraphToGraphLayout(),
+                           GraphLayoutToGraphicsCanvas(theme = get_scaled_theme!(appearance, GraphTheme)));
+        measure, widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
+]
+
+# The sentence that the system text of a window says about a graph: the graph
+# that holds the vertices and the edges between them.
+get_assistant_api_description(::Val{:graph}) =
+    "A graph is a `GraphGraph` of vertices and of the edges between them, " *
+    "and the content of each vertex is a document."

@@ -218,36 +218,33 @@ function FileSystemToSyntax(; theme = nothing)
     )
 end
 
-# ── Natural-projection registration ─────────────────────────────────────────
+# ── Natural-projection rows ──────────────────────────────────────────────────
 # The rows that teach the render-anything projection what this domain is: a
 # file-system tree as syntax, and a workspace — the explorer tool view — all
-# the way to widgets. The factory form, so every renderer builds its own
-# projection instances.
+# the way to widgets. Each call builds its own projection instances.
+make_natural_syntax_rows(::Val{:filesystem}; appearance) = Pair{Type,Any}[
+    FileSystemDocument => FileSystemToSyntax(; theme = get_scaled_theme!(appearance, FileSystemTheme))]
 
-function __init__()
-    register_natural_syntax!(:filesystem, (; appearance) -> Pair{Type,Any}[
-        FileSystemDocument => FileSystemToSyntax(; theme = get_scaled_theme!(appearance, FileSystemTheme))])
-    register_natural_graphics!(:workspace, (; measure, appearance) -> Pair{Type,Any}[
-        # An explorer draws the folders of its workspace itself, with its own open
-        # folders, so it comes before the row of any workspace document.
-        WorkspaceExplorer => ChainingProjection(
-            RecursiveProjection(FaultCatchingProjection(inner = FileSystemToWidget(),
-                                                        substitute = FaultToWidget())),
-            RecursiveProjection(FaultCatchingProjection(
-                inner = WidgetToGraphics(; measure = measure,
-                                         theme = get_scaled_theme!(appearance, WidgetTheme),
-                                         graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
-                                         text_theme = get_scaled_theme!(appearance, TextTheme)),
-                substitute = FaultToGraphics()))),
-        WorkspaceDocument => ChainingProjection(
-            RecursiveProjection(WorkspaceToFileSystem()),
-            RecursiveProjection(FaultCatchingProjection(inner = FileSystemToWidget(),
-                                                        substitute = FaultToWidget())),
-            RecursiveProjection(FaultCatchingProjection(
-                inner = WidgetToGraphics(; measure = measure,
-                                         theme = get_scaled_theme!(appearance, WidgetTheme),
-                                         graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
-                                         text_theme = get_scaled_theme!(appearance, TextTheme)),
-                substitute = FaultToGraphics()))),
-    ])
-end
+make_natural_graphics_rows(::Val{:workspace}; measure, appearance) = Pair{Type,Any}[
+    # An explorer draws the folders of its workspace itself, with its own open
+    # folders, so it comes before the row of any workspace document.
+    WorkspaceExplorer => ChainingProjection(
+        RecursiveProjection(FaultCatchingProjection(inner = FileSystemToWidget(),
+                                                    substitute = FaultToWidget())),
+        RecursiveProjection(FaultCatchingProjection(
+            inner = WidgetToGraphics(; measure = measure,
+                                     theme = get_scaled_theme!(appearance, WidgetTheme),
+                                     graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
+                                     text_theme = get_scaled_theme!(appearance, TextTheme)),
+            substitute = FaultToGraphics()))),
+    WorkspaceDocument => ChainingProjection(
+        RecursiveProjection(WorkspaceToFileSystem()),
+        RecursiveProjection(FaultCatchingProjection(inner = FileSystemToWidget(),
+                                                    substitute = FaultToWidget())),
+        RecursiveProjection(FaultCatchingProjection(
+            inner = WidgetToGraphics(; measure = measure,
+                                     theme = get_scaled_theme!(appearance, WidgetTheme),
+                                     graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
+                                     text_theme = get_scaled_theme!(appearance, TextTheme)),
+            substitute = FaultToGraphics()))),
+]

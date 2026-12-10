@@ -170,11 +170,12 @@ end
     run_natural_rows_workload(domain::Module) -> Nothing
 
 Build the natural table of the first window of the display with the rows that
-`domain` registers. The entry file of a package whose slice registers natural
+`domain` declares. The entry file of a package whose slice declares natural
 rows calls it in its `@compile_workload`, so that its package image holds the
-code of its rows, which every first window builds. A domain registers its rows
-in its `__init__`, which runs when the package loads, after its workload, so
-the workload runs it first ([`run_module_initializers!`](@ref)).
+code of its rows, which every first window builds. The rows are methods, so
+they exist when the workload runs. The workload also runs the `__init__`
+functions of `domain` ([`run_module_initializers!`](@ref)), which Julia runs
+only after the workload.
 """
 function run_natural_rows_workload(domain::Module)
     run_module_initializers!(domain)
@@ -187,9 +188,8 @@ end
 
 Run the `__init__` of each module that `root` defines, at any depth, and then
 the `__init__` of `root`. Julia runs them when a package loads, after its
-`@compile_workload`, so a workload that needs what they register, such as the
-rows of a view, runs them first. A slice registers by a key, so a second run
-replaces what the first registered.
+`@compile_workload`, so a workload that needs what they put in place runs them
+first. A second run of an `__init__` must give the same state as one run.
 """
 function run_module_initializers!(root::Module)
     for name in names(root; all = true)

@@ -18,8 +18,9 @@ import ..ArrangementModule: get_arrangement_value
 import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward
 import ..SerializationModule: make_reference_leaf, find_reference_marker, make_document_seed,
                               get_file_format_extensions, get_file_format_languages,
-                              get_file_format_domain, parse_document_string
-import ..NaturalModule: make_syntax_projection, find_natural_file_format, make_document_expression
+                              get_file_format_domain, parse_document_string, get_marker_function
+import ..NaturalModule: make_syntax_projection, find_natural_file_format, make_document_expression,
+                           make_natural_graphics_rows
 import ..WidgetModule: compute_code_pieces, make_graphics_projection
 import ..DisplayModule: make_workload_file
 
@@ -112,25 +113,22 @@ function make_julia_file_code_projection(; measure, appearance)
         GraphicsCanvas => GraphicsToGraphics()))
 end
 
-# What this slice registers when it loads: the `definition` verb of a marker, and
-# how its code draws as a whole.
-function __init__()
-    register_marker_function!(:definition,
-                              (ctx, document, name) -> find_julia_definition(document, name))
+# The `definition` verb of a marker.
+get_marker_function(::Val{:definition}) =
+    (ctx, document, name) -> find_julia_definition(document, name)
 
-    # Julia code draws as a whole: a document that stands in the code, such as
-    # an object that a person pasted into a form, stays one leaf of the code,
-    # `⟨Table⟩`, and does not draw as itself in the middle of a line.
-    register_natural_graphics!(:julia_code, (; measure, appearance) -> Pair{Type,Any}[
-        JuliaDocument => ChainingProjection(
-            RecursiveProjection(JuliaToSyntax(;
-                theme = get_scaled_theme!(appearance, JuliaTheme),
-                syntax_theme = get_scaled_theme!(appearance, SyntaxTheme))),
-            RecursiveProjection(SyntaxToText(; theme = get_scaled_theme!(appearance, SyntaxTheme))),
-            TextToGraphics(; measure, theme = get_scaled_theme!(appearance, TextTheme),
-                           line_spacing = make_style_field(TextTheme, get_scaled_theme!(appearance, TextTheme),
-                                                           LineSpacing; name = :code_line_spacing)))])
-end
+# Julia code draws as a whole: a document that stands in the code, such as
+# an object that a person pasted into a form, stays one leaf of the code,
+# `⟨Table⟩`, and does not draw as itself in the middle of a line.
+make_natural_graphics_rows(::Val{:julia_code}; measure, appearance) = Pair{Type,Any}[
+    JuliaDocument => ChainingProjection(
+        RecursiveProjection(JuliaToSyntax(;
+            theme = get_scaled_theme!(appearance, JuliaTheme),
+            syntax_theme = get_scaled_theme!(appearance, SyntaxTheme))),
+        RecursiveProjection(SyntaxToText(; theme = get_scaled_theme!(appearance, SyntaxTheme))),
+        TextToGraphics(; measure, theme = get_scaled_theme!(appearance, TextTheme),
+                       line_spacing = make_style_field(TextTheme, get_scaled_theme!(appearance, TextTheme),
+                                                       LineSpacing; name = :code_line_spacing)))]
 
 # The text of the file that a workload of the window opens. It holds each kind of
 # Julia code that the parser makes, so the image of this package holds the print

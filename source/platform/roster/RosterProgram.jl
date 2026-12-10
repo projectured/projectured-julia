@@ -124,7 +124,7 @@ function describe_roster_sources()
     end
     push!(lines, "The stores that StoreRecords(name) reads:")
     for name in get_roster_source_names()
-        push!(lines, string("- :", name, ": ", _ROSTER_SOURCES[name].description))
+        push!(lines, string("- :", name, ": ", describe_roster_source(Val(name))))
     end
     join(lines, "\n")
 end

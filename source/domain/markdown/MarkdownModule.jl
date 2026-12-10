@@ -22,7 +22,8 @@ import ..SerializationModule: get_document_section, make_reference_leaf, find_re
                               get_file_format_extensions, get_file_format_languages,
                               get_file_format_domain, parse_document_string,
                               is_written_inline, make_inline_leaf
-import ..NaturalModule: make_syntax_projection, find_natural_file_format
+import ..NaturalModule: make_syntax_projection, find_natural_file_format,
+                           make_natural_graphics_rows, make_natural_syntax_rows
 import ..DisplayModule: make_workload_file
 import ..DocumentModule: get_view_state_fields
 import ..DomainModule: acquire_document!, release_document!
@@ -57,25 +58,23 @@ include("MarkdownToLayout.jl")
 include("MarkdownView.jl")
 
 
-# What this slice registers when it loads: the rows that draw a page in a tab.
-function __init__()
-    register_natural_syntax!(:markdown, (; appearance) -> Pair{Type,Any}[
-        MarkdownDocument => MarkdownToSyntax(style = :rendered,
-                                             theme = get_scaled_theme!(appearance, MarkdownTheme))])
+# The rows that draw a page in a tab.
+make_natural_syntax_rows(::Val{:markdown}; appearance) = Pair{Type,Any}[
+    MarkdownDocument => MarkdownToSyntax(style = :rendered,
+                                         theme = get_scaled_theme!(appearance, MarkdownTheme))]
 
-    # A page is a stack of blocks, and a block of prose breaks its lines at the
-    # width the page offers. The four prose blocks say so; a code block and a
-    # thematic break do not, and fall to the fabric, which never breaks a line.
-    register_natural_graphics!(:markdown_page, (; measure, appearance) -> Pair{Type,Any}[
-        MarkdownRoot => ChainingProjection(MarkdownRootToVerticalLayout(
-                                               gap = get_markdown_style(get_scaled_theme!(appearance, MarkdownTheme), :block_gap)),
-                                           VerticalLayoutToGraphicsCanvas()),
-        MarkdownHeading   => make_natural_prose_graphics(; measure, appearance),
-        MarkdownParagraph => make_natural_prose_graphics(; measure, appearance),
-        MarkdownQuote     => make_natural_prose_graphics(; measure, appearance),
-        MarkdownList      => make_natural_prose_graphics(; measure, appearance),
-    ])
-end
+# A page is a stack of blocks, and a block of prose breaks its lines at the
+# width the page offers. The four prose blocks say so; a code block and a
+# thematic break do not, and fall to the fabric, which never breaks a line.
+make_natural_graphics_rows(::Val{:markdown_page}; measure, appearance) = Pair{Type,Any}[
+    MarkdownRoot => ChainingProjection(MarkdownRootToVerticalLayout(
+                                           gap = get_markdown_style(get_scaled_theme!(appearance, MarkdownTheme), :block_gap)),
+                                       VerticalLayoutToGraphicsCanvas()),
+    MarkdownHeading   => make_natural_prose_graphics(; measure, appearance),
+    MarkdownParagraph => make_natural_prose_graphics(; measure, appearance),
+    MarkdownQuote     => make_natural_prose_graphics(; measure, appearance),
+    MarkdownList      => make_natural_prose_graphics(; measure, appearance),
+]
 
 # The file that a workload of the window opens (`run_file_workload`).
 make_workload_file(::Type{MarkdownFile}) =

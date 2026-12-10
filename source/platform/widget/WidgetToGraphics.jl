@@ -10990,32 +10990,43 @@ end
 
 # ── Icons ─────────────────────────────────────────────────────────────────────
 #
-# An icon is a *named* value, not a `GraphicsImage`. A registry maps each name to a
-# renderer with the uniform signature `(elems, x, y, size, color) -> nothing`; the
-# widget printers ask the registry to draw an icon in a `size × size` box, tinted
-# like text, and never branch on the backing.
+# An icon is a *named* value, not a `GraphicsImage`. Each name has a renderer
+# with the uniform signature `(elems, x, y, size, color) -> nothing`; the widget
+# printers ask for the renderer of a name to draw an icon in a `size × size` box,
+# tinted like text, and never branch on the backing.
 #
 # Every built-in icon is a glyph of the Lucide icon font (`asset/font/lucide.ttf`,
 # ISC licence in `asset/font/Lucide-ISC.txt`), drawn through the text renderer. So
 # an icon has the smooth edges of text on every backend, and all icons have one
-# style. A raster picture drops in by name through `make_image_icon`.
-
-const ICON_REGISTRY = Dict{Symbol,Function}()
+# style. A raster picture drops in by name through a method of `get_icon_renderer`
+# that `make_image_icon` makes.
 
 """
-    register_icon!(name, renderer)
+    get_icon_renderer(::Val{name}) -> renderer
 
-Register an icon `renderer(elems, x, y, size, color)` under `name`. The renderer
-pushes graphics into `elems`, drawing within a `size × size` box at `(x, y)` and
-tinting with `color`. Returns `name`.
+The renderer of the icon `name` when it is not a glyph of `LUCIDE_ICON_GLYPHS`, as
+`renderer(elems, x, y, size, color)`. The renderer pushes graphics into `elems`,
+drawing within a `size × size` box at `(x, y)` and tinting with `color`. A package
+adds a method for each icon that it draws, with `make_glyph_icon` or
+`make_image_icon`. A method for a name of the Lucide table draws in its place.
 """
-register_icon!(name::Symbol, renderer) = (ICON_REGISTRY[name] = renderer; name)
+function get_icon_renderer end
 
-# Draw the named icon, if registered. `color` is the caller's foreground (already
-# muted when the widget is disabled). Returns whether anything was drawn.
+# The font that a Lucide icon is drawn with; the box of the icon scales it.
+const _LUCIDE_ICON_FONT = StyleFont("Lucide", 20)  # @style: the size that an icon glyph is made at; the box of the icon scales it
+
+# The renderer of the icon `name`, or `nothing` when no icon has that name.
+function _find_icon_renderer(name::Symbol)
+    applicable(get_icon_renderer, Val(name)) && return get_icon_renderer(Val(name))
+    character = find_icon_character(name)
+    character === nothing ? nothing : make_glyph_icon(_LUCIDE_ICON_FONT, character)
+end
+
+# Draw the named icon, if one has the name. `color` is the caller's foreground
+# (already muted when the widget is disabled). Returns whether anything was drawn.
 function _push_icon!(elems::Vector, name, x::Int, y::Int, size::Int, color::StyleColor)
     name === nothing && return false
-    renderer = get(ICON_REGISTRY, name, nothing)
+    renderer = _find_icon_renderer(name)
     renderer === nothing && return false
     renderer(elems, x, y, size, color)
     true
@@ -11023,7 +11034,9 @@ end
 
 # Layout extent of an icon (square). Zero for `nothing` / unknown names so a widget
 # without an icon is unchanged.
-icon_width(name, size::Int) = (name !== nothing && haskey(ICON_REGISTRY, name)) ? size : 0
+icon_width(name, size::Int) =
+    name !== nothing && (applicable(get_icon_renderer, Val(name)) ||
+                         find_icon_character(name) !== nothing) ? size : 0
 
 """
     make_glyph_icon(font, codepoint)
@@ -11160,10 +11173,6 @@ const LUCIDE_ICON_GLYPHS = (
     :maximize       => 0xe112,  # maximize: four corners that point out
     :minimize       => 0xe11a,  # minimize: four corners that point in
 )
-
-for (name, codepoint) in LUCIDE_ICON_GLYPHS
-    register_icon!(name, make_glyph_icon(StyleFont("Lucide", 20), codepoint))  # @style: the size that an icon glyph is registered at; the box of the icon scales it
-end
 
 """
     find_icon_character(name) -> Char or nothing

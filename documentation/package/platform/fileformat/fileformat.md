@@ -213,7 +213,7 @@ The file verbs that a language model can call carry the mark `For the assistant.
 
 The code is in `source/platform/fileformat/`. The file-format slice depends on the serialization slice for the formats, the files and the binary format, and on the natural slice for the natural format of a document. It also depends on the domain, layout, widget, syntax and text slices, on the graphics slice for the baseline of a repeat, on the tree slice for the node of the open files, and on the roster and arrangement slices for their table. It gives the default of `make_document_seed` of the serialization slice, `DocumentNothing()`. The file-system slice calls `make_file_tab` to open a file in a new tab, and the [application slice](../application/application.md) offers its marked names to the assistant.
 
-It registers three natural rows with `register_natural_graphics!(:fileformat, …)`: `FileDocument => FileToContent()`, so every file draws as its content in a tab; `FileView` with `FileViewToWidget`, so a file shows through its view; and `OpenFileList` with `OpenFileListToWidget`. [natural.md](../natural/natural.md) describes the table.
+It gives three natural rows with a method of `make_natural_graphics_rows(::Val{:fileformat}; …)`: `FileDocument => FileToContent()`, so every file draws as its content in a tab; `FileView` with `FileViewToWidget`, so a file shows through its view; and `OpenFileList` with `OpenFileListToWidget`. [natural.md](../natural/natural.md) describes the table.
 
 ## Design decisions
 

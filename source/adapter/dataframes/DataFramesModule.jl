@@ -31,6 +31,7 @@ import ..WidgetModule: make_value_document, make_graphics_projection, refresh_do
 import ..EditorModule: make_change
 import ..CollectionModule: is_table, get_table_row_count, get_table_column_names, get_table_column_type,
                            get_table_value, find_table_column, make_table_part, make_table_document
+import ..AssistantModule: get_assistant_api_declaration, get_assistant_api_description
 
 export DataFrameColumnFilter, DataFrameSortKey, DataFrameQuery
 export DataFrameView, DataFrameCellEdit, DataFrameViewRows, DataFrameViewRow,
@@ -78,14 +79,13 @@ make_graphics_projection(::Type{DataFrameViewRow}; measure, appearance) =
 # a frame that a verb answers has to be grouped, narrowed to its columns and
 # counted. `describe` arrives as `summarize_frame`, because `describe_document` is
 # the sentence that a document says about itself, and one model holds one name.
-# The registry is runtime state, so the names are added here and not at the top
-# level.
-function __init__()
-    register_assistant_api!(DataFrames => (:DataFrame, :select, :transform, :combine,
-                                           :groupby, :subset, :ByRow, :Not, :nrow,
-                                           :describe => :summarize_frame);
-        description = "A data frame is a `DataFrame` of the package DataFrames: a table of " *
-                      "named columns.")
-end
+get_assistant_api_declaration(::Val{:dataframes}) =
+    DataFrames => (:DataFrame, :select, :transform, :combine,
+                   :groupby, :subset, :ByRow, :Not, :nrow,
+                   :describe => :summarize_frame)
+
+get_assistant_api_description(::Val{:dataframes}) =
+    "A data frame is a `DataFrame` of the package DataFrames: a table of " *
+    "named columns."
 
 end # module DataFramesModule

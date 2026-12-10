@@ -30,6 +30,7 @@ import ..EditorModule: make_change
 import ..WidgetModule: make_graphics_projection
 import ..DomainModule: compute_context_menu
 import ..GestureBindingModule: get_document_gesture_bindings_own, read_gesture
+import ..AssistantModule: get_assistant_api_description
 
 export PivotDimension, PivotMeasure, PivotCellView, PivotNumberView, PivotRowsView, PivotBarChartView,
        PivotLineChartView, PivotPieChartView, PivotGroupView, PivotChartCell, PivotPartTable, PivotTable, PivotCells,
@@ -67,10 +68,8 @@ make_graphics_projection(::Type{PivotChartCell}; measure, appearance) =
 
 # The sentence that the system text of a window says about a pivot: what a pivot
 # table is. The verbs of a pivot and their examples are in their docstrings.
-function __init__()
-    register_assistant_api!(Any[];
-        description = "A pivot table groups the rows of a table by the values of its fields, " *
-                      "and computes measures over each group.")
-end
+get_assistant_api_description(::Val{:pivot}) =
+    "A pivot table groups the rows of a table by the values of its fields, " *
+    "and computes measures over each group."
 
 end # module PivotModule

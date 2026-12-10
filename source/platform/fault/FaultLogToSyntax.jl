@@ -94,8 +94,8 @@ make_syntax_projection(::Type{<:FaultLog}; appearance) =
 
 # A fault log is not saved to a file, so it registers no `.pred` schema. It is
 # runtime state that a person reads and then fixes what it points at.
-function __init__()
-    # The lines of the fault log of the session, as a source of a roster.
-    register_roster_source!(:faults, link -> CollectionItems(get_session_fault_log().entries);
-                            description = "the lines of the fault log of the session: site, origin, message, count")
-end
+
+# The lines of the fault log of the session, as a source of a roster.
+make_roster_source(::Val{:faults}, link) = CollectionItems(get_session_fault_log().entries)
+describe_roster_source(::Val{:faults}) =
+    "the lines of the fault log of the session: site, origin, message, count"

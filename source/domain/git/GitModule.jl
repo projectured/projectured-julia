@@ -26,6 +26,7 @@ import ..SelectionModule: has_dormant_selection
 import ..FileChangeModule: receive_folder_change!
 import ..RosterModule: get_item_facets, compute_item_facet
 import ..LinkModule: find_url_document
+import ..AssistantModule: get_assistant_api_description
 
 export GitCommitHeader, GitFileSummary, GitDiffFile, GitDiffHunk, GitDiffLine
 export parse_git_log_text, parse_git_commit_text, parse_git_diff_text
@@ -51,11 +52,9 @@ include("GitToWidget.jl")
 # The sentence that the system text of a window says about the domain while the
 # package is loaded; the mark on `GitDocument` and on `read_git_document!` offers
 # the names.
-function __init__()
-    register_assistant_api!(Any[];
-        description = "A git repository shows as documents: `GitCommitRange` holds the commits of a range, " *
-                      "`GitCommit` a commit with its changed files and its diffs, and `GitFileRevision` a file " *
-                      "at a revision; `read_git_document!` finishes their reads of git before code reads their fields.")
-end
+get_assistant_api_description(::Val{:git}) =
+    "A git repository shows as documents: `GitCommitRange` holds the commits of a range, " *
+    "`GitCommit` a commit with its changed files and its diffs, and `GitFileRevision` a file " *
+    "at a revision; `read_git_document!` finishes their reads of git before code reads their fields."
 
 end # module GitModule

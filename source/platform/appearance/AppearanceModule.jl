@@ -70,6 +70,7 @@ import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments, make_pred_document
 import ..StyleModule: get_theme_place
 import ..TreeModule: get_tree_children_steps
+import ..NaturalModule: make_natural_graphics_rows
 export AppearanceDocument, make_appearance_document, ResetZoomCommand, ShowAppearanceCommand,
        find_editor_appearance
 export APPEARANCE_SCALES, AdjustZoomOperation, AdjustScaleOperation, copy_zoom_to_display!,
@@ -88,17 +89,15 @@ include("AppearancePartToWidget.jl")
 
 # The natural renderer draws an `Appearance` as the appearance tab, and a part, a
 # heading and a theme of it as its page, with the widgets of the editor.
-function __init__()
-    register_natural_graphics!(:appearance, (; measure, appearance) -> begin
-        widgets = WidgetToGraphics(; measure, theme = get_scaled_theme!(appearance, WidgetTheme),
-                                   graphics_theme = get_scaled_theme!(appearance, GraphicsTheme))
-        pane = last(only(row for row in widgets.dispatch if first(row) === WidgetScrollPane))
-        Pair{Type,Any}[Appearance => AppearanceToWidget(; scroll_pane = pane),
-                       AppearanceScale => AppearanceScaleToWidget(; appearance),
-                       AppearanceColors => AppearanceColorsToWidget(; appearance),
-                       ThemeGroup => ThemeGroupToWidget(; appearance),
-                       Theme => ThemeToWidget(; appearance)]
-    end)
+function make_natural_graphics_rows(::Val{:appearance}; measure, appearance)
+    widgets = WidgetToGraphics(; measure, theme = get_scaled_theme!(appearance, WidgetTheme),
+                               graphics_theme = get_scaled_theme!(appearance, GraphicsTheme))
+    pane = last(only(row for row in widgets.dispatch if first(row) === WidgetScrollPane))
+    Pair{Type,Any}[Appearance => AppearanceToWidget(; scroll_pane = pane),
+                   AppearanceScale => AppearanceScaleToWidget(; appearance),
+                   AppearanceColors => AppearanceColorsToWidget(; appearance),
+                   ThemeGroup => ThemeGroupToWidget(; appearance),
+                   Theme => ThemeToWidget(; appearance)]
 end
 
 end # module AppearanceModule

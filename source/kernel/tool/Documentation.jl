@@ -9,39 +9,22 @@
 # Guides
 # ═══════════════════════════════════════════════════════════════════════
 
-# The roots an application added, in the order it added them. A window built on
-# this editor has guides of its own — how to run a simulation, what a result
-# frame holds — and without them the only documentation a model can read is the
-# editor's own. Measured 2026-09-13: asked to plot a result, a model searched the
-# documentation and was answered with `CellVector` and `@document`.
-const _EXTRA_GUIDE_ROOTS = Tuple{String,String}[]
-
 """
-    register_guide_root!(directory; prefix = "") -> Nothing
+    get_guide_root(::Val{key}) -> (directory, prefix)
 
-Add a tree of markdown guides to what `search_guides` reads and
-`resource://guide/…` names.
+A tree of markdown guides that an application adds to what `search_guides` reads
+and `resource://guide/…` names. `prefix` goes in front of every guide name found
+under `directory`, so two applications may both have a guide called
+`getting-started`. An application adds a method for its key.
 
-`prefix` goes in front of every guide name found under it, so two applications
-may both have a guide called `getting-started`.
-
-**An application registers its own at load.** The editor's guides are about the
-editor; a window built on it has guides about the window, and a model that can
-read only the first has been handed a library about the wrong subject.
+**An application gives its own.** The editor's guides are about the editor; a
+window built on it has guides about the window — how to run a simulation, what a
+result frame holds — and a model that can read only the first has been handed a
+library about the wrong subject. Measured 2026-09-13: asked to plot a result, a
+model searched the documentation and was answered with `CellVector` and
+`@document`.
 """
-function register_guide_root!(directory::AbstractString; prefix::AbstractString = "")
-    entry = (String(directory), String(prefix))
-    # The meaning vectors build the guide index on a task of their own, under this
-    # lock. A root added during that build waits for its end, so the reset below
-    # comes after the build and the next read sees the new root.
-    lock(_INDEX_LOCK) do
-        entry in _EXTRA_GUIDE_ROOTS && return
-        push!(_EXTRA_GUIDE_ROOTS, entry)
-        # The index is built once and cached; a root added after that must be seen.
-        _GUIDE_INDEX[] = nothing
-    end
-    nothing
-end
+function get_guide_root end
 
 """
     _get_bundle_directory(bindir = Sys.BINDIR) -> Union{String,Nothing}
@@ -87,7 +70,10 @@ function _guide_roots()
             isdir(d) && push!(roots, (d, "$pkg/"))
         end
     end
-    append!(roots, _EXTRA_GUIDE_ROOTS)
+    for key in collect_method_keys(get_guide_root)
+        directory, prefix = get_guide_root(Val(key))
+        push!(roots, (String(directory), String(prefix)))
+    end
     roots
 end
 
@@ -1071,7 +1057,9 @@ _index_api() = _index_declared(_collect_surface_api())
 # and the API index holds the whole surface of the packages that are loaded when it
 # is first built. This is the "state identical for every editor" carve-out
 # PAR-PER-EDITOR-STATE grants.
-const _GUIDE_INDEX = Ref{Union{Nothing,Vector{_GuideSection}}}(nothing)
+# The guide index holds the roots that it read, so a root that a package adds
+# after the build is seen at the next read.
+const _GUIDE_INDEX = Ref{Union{Nothing,Tuple{Vector{Tuple{String,String}},Vector{_GuideSection}}}}(nothing)
 const _API_INDEX   = Ref{Union{Nothing,Vector{_ApiEntry}}}(nothing)
 # One index per declared list, keyed by the list. Two editors that declare two
 # different lists need two indexes and neither may see the other's; the key is
@@ -1085,8 +1073,10 @@ const _INDEX_LOCK = ReentrantLock()
 
 function _guide_index()
     lock(_INDEX_LOCK) do
-        _GUIDE_INDEX[] === nothing && (_GUIDE_INDEX[] = _index_guide_sections())
-        _GUIDE_INDEX[]
+        roots = _guide_roots()
+        cached = _GUIDE_INDEX[]
+        (cached === nothing || first(cached) != roots) && (_GUIDE_INDEX[] = (roots, _index_guide_sections()))
+        last(_GUIDE_INDEX[])
     end
 end
 

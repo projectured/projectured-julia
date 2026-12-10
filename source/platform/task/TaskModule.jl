@@ -50,7 +50,7 @@ import ..DocumentModule: copy_document, has_document_duplicate, get_document_tit
                          is_field_walked
 import ..RosterModule: collect_roster_parts, collect_roster_items, get_roster_item_type, get_item_facets,
                        compute_item_facet, get_item_facet_type, has_item_facet, make_roster_cell, _has_item_facet,
-                       format_roster_value
+                       format_roster_value, describe_roster_source, make_roster_source
 import ..ArrangementModule: get_arrangement_value
 import ..DomainModule: accepts_pasted_document, get_document_decoration, get_insertion_aliases,
                        make_insertion_document
@@ -64,6 +64,7 @@ import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments, make_pred_document, is_pred_constructible
 import ..NavigatorModule: find_navigator_address
 import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explorer_entry_type
+import ..NaturalModule: make_natural_graphics_rows
 
 export AbstractTask, TaskResult, ResultCodes, RUN_RESULT_CODES, TEST_RESULT_CODES,
        UPDATE_RESULT_CODES, get_result_codes, get_result_role, is_expected,

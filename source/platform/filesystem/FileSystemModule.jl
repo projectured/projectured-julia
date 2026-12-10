@@ -65,6 +65,7 @@ import ..WidgetModule: make_graphics_projection
 import ..SerializationModule: make_pred_document, pred_arguments
 import ..TreeModule: get_tree_children_steps, format_tree_node_label, has_tree_children, is_explorer_entry_type,
                      demand_tree_children
+import ..NaturalModule: make_natural_graphics_rows, make_natural_syntax_rows
 
 export FileSystemDocument, make_filesystem_pathname, read_filesystem_folder!, has_folder_entries,
        ApplyFolderListingOperation, ApplyFolderEmptinessOperation

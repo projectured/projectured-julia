@@ -97,8 +97,6 @@ end
 make_syntax_projection(::Type{<:MessageLog}; appearance) =
     make_message_log_projection(; theme = get_scaled_theme!(appearance, MessageLogTheme))
 
-function __init__()
-    # The lines of the message log of the session, as a source of a roster.
-    register_roster_source!(:log, link -> CollectionItems(get_session_message_log().entries);
-                            description = "the lines of the message log of the session: level, message")
-end
+# The lines of the message log of the session, as a source of a roster.
+make_roster_source(::Val{:log}, link) = CollectionItems(get_session_message_log().entries)
+describe_roster_source(::Val{:log}) = "the lines of the message log of the session: level, message"

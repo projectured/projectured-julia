@@ -1615,7 +1615,7 @@ _describe_closed_row(kind::AbstractString) =
     kind == "task" ? "This task is closed. Its output is gone." :
     string("This ", isempty(kind) ? "row" : kind, " is closed.")
 
-# ── Natural-projection registration ─────────────────────────────────────────
+# ── Natural-projection rows ──────────────────────────────────────────────────
 
 """
     build_task_graphics_entry(; measure = nothing, appearance = Appearance())
@@ -1627,7 +1627,7 @@ and a stream as their pages, and the lines of a stream alone as the page of the
 stream draws them. Each pane draws with the scaled
 `TaskTheme` of `appearance`, and its widgets draw with a widget renderer of
 their own, which also takes a click back to the button under it. `measure` is
-what the registry gives every row; a row made by hand measures with the font
+what the renderer gives every row; a row made by hand measures with the font
 files.
 """
 function build_task_graphics_entry(; measure = nothing, appearance::Appearance = Appearance())
@@ -1692,9 +1692,9 @@ function build_task_graphics_entry(; measure = nothing, appearance::Appearance =
         TaskStreamLines => stream_widgets()]
 end
 
-function __init__()
-    register_natural_graphics!(:task, build_task_graphics_entry)
-    # The tasks of the groups of the session, as a source of a roster.
-    register_roster_source!(:tasks, link -> _SessionTasks();
-                            description = "the tasks of the groups of the session, each with its group as within")
-end
+make_natural_graphics_rows(::Val{:task}; measure, appearance) =
+    build_task_graphics_entry(; measure, appearance)
+
+# The tasks of the groups of the session, as a source of a roster.
+make_roster_source(::Val{:tasks}, link) = _SessionTasks()
+describe_roster_source(::Val{:tasks}) = "the tasks of the groups of the session, each with its group as within"

@@ -22,6 +22,8 @@ import ..ProjectionModule: print_document, read_intent, map_reference_forward, m
     get_child_iomaps, read_child_by_route
 import ..GestureBindingModule: get_document_gesture_bindings_own
 import ..DisplayModule: make_workload_file
+import ..AssistantModule: get_assistant_api_description
+import ..NaturalModule: make_natural_graphics_rows
 
 export GraphDocument
 export GraphLayoutDocument
@@ -33,7 +35,7 @@ export GraphLayoutEngine, GridEmbedding, layout_graph, layout_engine_name,
        get_straight_routes, get_extent_transform, fit_into_extent!
 export FruchtermanReingoldLayout
 export LayeredLayout
-export DeferredLayout, make_deferred_layout_engine, register_layout_engine!,
+export DeferredLayout, make_deferred_layout_engine, make_preferred_layout_engine,
        resolve_layout_engine, make_pure_julia_layout_engine
 export GraphGraphToGraphLayout, GraphToGraphLayout, GraphGraphToGraphLayoutIoMap
 export GraphTheme, ScaledGraphTheme

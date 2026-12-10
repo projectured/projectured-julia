@@ -98,4 +98,4 @@ const RADIX_PALETTE = TablePalette("radix";
                 :teal => :teal, :blue => :indigo, :violet => :violet, :pink => :pink),
     neutrals = [:slate, :gray, :mauve, :sage, :olive, :sand])
 
-register_palette!(RADIX_PALETTE)
+get_palette(::Val{:radix}) = RADIX_PALETTE

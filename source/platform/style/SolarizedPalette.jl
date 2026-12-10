@@ -39,4 +39,4 @@ const SOLARIZED_PALETTE = TablePalette("solarized";
     hues = Dict(hue => name for (name, (hue, _)) in pairs(_SOLARIZED_ACCENTS)),
     neutrals = [:base])
 
-register_palette!(SOLARIZED_PALETTE)
+get_palette(::Val{:solarized}) = SOLARIZED_PALETTE

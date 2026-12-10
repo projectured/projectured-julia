@@ -55,7 +55,7 @@ So a text of another form prints in this form, and its parse gives the same tree
 
 ### The drawings
 
-Each kind draws through a stage that prints a document of another domain. `make_mermaid_graphics_entries(; measure, appearance)` gives the four chains, and `__init__` registers them with `register_natural_graphics!(:mermaid, …)`. So a tab of a `.mmd` file and a fence of a rendered page draw the diagram.
+Each kind draws through a stage that prints a document of another domain. `make_mermaid_graphics_entries(; measure, appearance)` gives the four chains, and a method of `make_natural_graphics_rows(::Val{:mermaid}; measure, appearance)` gives them to the renderer. So a tab of a `.mmd` file and a fence of a rendered page draw the diagram.
 
 | Kind | Stage | Drawing |
 | --- | --- | --- |

@@ -154,12 +154,12 @@ Ctrl and the wheel over a graph zoom its layout, not its pixels. The zoom moves 
 
 `make_deferred_layout_engine(; orthogonal)` returns a `DeferredLayout`. It becomes a real engine in each call of `layout_graph`, through `resolve_layout_engine`:
 
-1. If a package registered a factory with `register_layout_engine!`, the factory makes the engine.
+1. If a package added a method of `make_preferred_layout_engine(::Val{key}; orthogonal)`, the method of the first key makes the engine.
 2. If not, `make_pure_julia_layout_engine(vertex_count)` returns `FruchtermanReingoldLayout`, for every size.
 
 The choice is made when the layout runs, not when the projection is built, because an `Example` builds its projection at module load. At that time an optional engine package is not loaded yet. The first stage writes the name of the engine that ran into `GraphLayout.engine`, so a view can show it and a test can assert it.
 
-`register_layout_engine!` writes the factory into a `Ref`. It does not add a method, because a method added during precompilation is a fatal overwrite.
+Each package adds a method for its own key, so no package replaces the method of another, which would be a fatal overwrite during precompilation.
 
 `orthogonal = true` selects right-angled routes in an engine that can route them. The pure-Julia engines ignore the flag and route every edge as a straight line.
 
@@ -188,7 +188,7 @@ A graph says, for a vertex under the pointer, its edges out and in, and its labe
 
 `ProjecturedGraph` depends on the kernel and the platform. `ProjecturedFSM` and `ProjecturedProcess` depend on it, and `ProjecturedAdaptagrams` adds an engine that a projection names.
 
-The `__init__` in `GraphLayoutToGraphics.jl` calls `register_natural_graphics!(:graph, …)`. It maps `GraphGraph` to the two stages with the default engine, `DeferredLayout`, in a scroll pane of their own, so a tab draws a graph as a diagram that scrolls when it is large. The package registers no natural domain row: a graph has no text form, no parser and no file type.
+`GraphLayoutToGraphics.jl` adds a method of `make_natural_graphics_rows(::Val{:graph}; measure, appearance)`. It maps `GraphGraph` to the two stages with the default engine, `DeferredLayout`, in a scroll pane of their own, so a tab draws a graph as a diagram that scrolls when it is large. The package gives no natural domain row: a graph has no text form, no parser and no file type.
 
 ## Design decisions
 
@@ -237,6 +237,6 @@ run_example(graph, projection; name = "graph")
 - A label that the engine placed stays at its place in a zoom, as a box does, and goes to the middle of its line while a vertex of its edge is dragged.
 - An engine that places no group, such as `FruchtermanReingoldLayout`, gets its group boxes from the first stage, around their vertices. Such a box can cover a vertex of another group, and two such boxes can overlap.
 - The size of a `:start` and an `:end` dot is the padding of the theme.
-- The registered factory is not a cell, so the layout cell does not depend on it. A graph that is drawn before a package registers a factory keeps its layout until its vertices, edges, sizes or constraints change.
+- The method of `make_preferred_layout_engine` is not a cell, so the layout cell does not depend on it. A graph that is drawn before a package adds a method keeps its layout until its vertices, edges, sizes or constraints change.
 - The constraint kinds `:align`, `:same_rank` and `:min_separation` have a name and no engine that implements them.
 - The atom `graph/layout` is in the broken sets of `test/projectured/projection/CatalogTest.jl`. A `GraphLayout` printed alone has no recursion for the content of its vertices.

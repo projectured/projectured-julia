@@ -56,7 +56,7 @@ import ..ProjectionModule: get_projection_gesture_bindings
 import ..ProjectionModule: print_document, read_intent, map_reference_forward, map_reference_backward
 import ..ProjectionModule: map_operation_backward
 import ..GestureBindingModule: read_gesture
-import ..NaturalModule: make_syntax_to_text_projection
+import ..NaturalModule: make_syntax_to_text_projection, make_natural_fallback_rows
 import ..ProjectionAlgebraModule: map_view_state!, read_view_operation
 
 export SyntaxDocument, SyntaxCompound, SyntaxSequence, SyntaxWrapper,
@@ -78,7 +78,7 @@ export PrimitiveBoolToSyntaxLeaf, PrimitiveNumberToSyntaxLeaf, PrimitiveStringTo
 export InsertionToSyntaxLeaf, DocumentInsertionToSyntaxLeaf, DomainInsertionToSyntaxLeaf,
        InsertionNothingToSyntaxLeaf,
        default_factory, default_completion, parse_completion, make_completion_operation
-export make_natural_to_syntax_dispatch, make_natural_prose_graphics, register_syntax_fallback!
+export make_natural_to_syntax_dispatch, make_natural_prose_graphics
 export SyntaxLeaf, SyntaxNode, SyntaxConcatenation, SyntaxSeparation, SyntaxDelimitation, SyntaxIndentation, SyntaxCollapsible, SyntaxNavigation
 export SyntaxLeafView, SyntaxNodeView, SyntaxDelimitationView
 export DocumentInsertionView, DocumentNothingView, make_insertion_widen_operation

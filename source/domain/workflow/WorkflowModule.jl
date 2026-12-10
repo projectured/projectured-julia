@@ -31,9 +31,11 @@ import ..DomainModule: make_pasted_document_operation, get_insertion_aliases, ma
                        make_document_view
 import ..SerializationModule: pred_arguments, make_pred_document
 import ..RosterModule: get_item_facets, compute_item_facet, collect_roster_parts, collect_roster_items,
-                       get_roster_item_type
+                       get_roster_item_type, describe_roster_source, make_roster_source
 import ..TreeModule: get_tree_children_steps, is_explorer_entry_type, is_session_explorer_entry_type
 import ..DisplayModule: make_workload_file
+import ..AssistantModule: get_assistant_api_description
+import ..NaturalModule: make_natural_graphics_rows
 
 export WorkflowDocument, WorkflowStep, WorkflowDecision, WorkflowOption, WorkflowEntry,
        WorkflowJournal, WORKFLOW_STEP_STATES, WORKFLOW_OPTION_STATES,
@@ -61,21 +63,20 @@ include("WorkflowJournalToWidget.jl")
 include("WorkflowList.jl")
 include("WorkflowListToWidget.jl")
 
-function __init__()
-    # The rows that let the renderer draw a workflow, and a node or an entry of one
-    # inside any other document.
-    register_natural_graphics!(:workflow, make_workflow_graphics_entries)
+# The rows that let the renderer draw a workflow, and a node or an entry of one
+# inside any other document.
+make_natural_graphics_rows(::Val{:workflow}; measure, appearance) =
+    make_workflow_graphics_entries(; measure, appearance)
 
-    # The workflows of the open files, as a source of a roster.
-    register_roster_source!(:workflows, link -> _OpenWorkflows(get_session_workflow_list());
-                            description = "the workflows of the open files of the session, each with its file " *
-                                          "as within")
+# The workflows of the open files, as a source of a roster.
+make_roster_source(::Val{:workflows}, link) = _OpenWorkflows(get_session_workflow_list())
+describe_roster_source(::Val{:workflows}) =
+    "the workflows of the open files of the session, each with its file as within"
 
-    # The sentence that the system text of a window says about a workflow: what a
-    # workflow records.
-    register_assistant_api!(Any[];
-        description = "A workflow records the work as steps, decisions and elements.")
-end
+# The sentence that the system text of a window says about a workflow: what a
+# workflow records.
+get_assistant_api_description(::Val{:workflow}) =
+    "A workflow records the work as steps, decisions and elements."
 
 # The file that a workload of the window opens (`run_file_workload`).
 make_workload_file(::Type{WorkflowStep}) =

@@ -90,7 +90,7 @@ export WidgetInsertionToGraphicsCanvas, WidgetLabelToGraphicsCanvas, WidgetTextT
        WidgetSpinBoxToGraphicsCanvas, WidgetSpinBoxToGraphicsCanvasIoMap,
        WidgetListToGraphicsCanvas, WidgetListToGraphicsCanvasIoMap,
        WidgetOptionToGraphicsCanvas,
-       register_icon!, make_glyph_icon, make_image_icon, find_icon_character
+       get_icon_renderer, make_glyph_icon, make_image_icon, find_icon_character
 export make_decoration_icon, make_decoration_badges, make_decoration_note, make_fault_report_note
 export DrawnTextLine, find_drawn_caret, map_drawn_caret_forward, map_drawn_place_backward,
        make_drawn_selection_elements, read_drawn_text_key, read_drawn_text_pointer,

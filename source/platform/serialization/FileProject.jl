@@ -17,7 +17,7 @@
 # # The marker language
 #
 # A marker is `<<expr>>`, where `expr` is a **restricted Julia expression**: a
-# call over a registered vocabulary whose arguments are literals or nested
+# call over a vocabulary of verbs whose arguments are literals or nested
 # calls. It is read with the Julia parser and run by the small interpreter in
 # `FileSplice.jl` — never `eval`, so opening a project can never execute
 # arbitrary code, and a marker is still analyzable data.
@@ -29,9 +29,9 @@
 #     <<section(file("page.md"), "Title")>>             what a heading heads
 #     <<UdpHeader(source_port = 5000)>>                 a document, constructed
 #
-# `file` and `node` are the splice's own. Every other verb is registered by the
-# package that owns its machinery, with `register_marker_function!(:name, f)`,
-# and is called as `f(project, args...)`. A capitalised name constructs the
+# `file` and `node` are the splice's own. Every other verb is a method of
+# `get_marker_function(::Val{:name})` in the package that owns its machinery,
+# and its function is called as `f(project, args...)`. A capitalised name constructs the
 # loaded document type it names. A `.pred` file is one such call, at file scale:
 # see `PredFile.jl`.
 
@@ -257,44 +257,32 @@ get_edited_field(file::FileDocument) = is_own_content(file) ? nothing : :content
 
 # ── The marker language ────────────────────────────────────────────────────
 #
-# `<<expr>>` where `expr` is a call over the registered vocabulary whose
+# `<<expr>>` where `expr` is a call over the vocabulary whose
 # arguments are literals or nested calls. Julia parses it; the
 # interpreter in `FileSplice.jl` runs it. See the head of this file.
 
-const _MARKER_FUNCTIONS = Dict{Symbol, Any}()
-
 """
-    register_marker_function!(name::Symbol, f) -> f
+    get_marker_function(::Val{name}) -> f
 
-Add `name` to the marker vocabulary. `f` is called as
-`f(project::FileProject, args...)` with the marker's evaluated
-arguments, and returns the value the marker stands for. Register from
-a module's `__init__` (the registry is runtime state, not baked into
-the precompiled image).
+The function that the verb `name` of the marker vocabulary calls, as
+`f(project::FileProject, args...)` with the marker's evaluated arguments; it
+returns the value the marker stands for. A module adds a method for each verb
+that it offers. Two methods for one verb are an error when the second package
+compiles, so two formats that both want one verb share it through a generic (see
+`get_document_section`).
 """
-function register_marker_function!(name::Symbol, f)
-    previous = get(_MARKER_FUNCTIONS, name, nothing)
-    # First registration wins, as it does for the natural-syntax table. Two
-    # formats that both want one verb must share it through a generic (see
-    # `get_document_section`), because a silent overwrite makes the winner depend on
-    # which `__init__` ran last, and the loser fails only at load time.
-    if previous !== nothing && previous !== f
-        @warn "register_marker_function!: the verb is already registered — keeping the first" name
-        return previous
-    end
-    _MARKER_FUNCTIONS[name] = f
-    f
-end
+get_marker_function(::Val{:section}) = marker_section
 
 """
     get_marker_function(name::Symbol) -> f or nothing
 
-The vocabulary entry for `name`, or `nothing` when the name is not
-registered.
+The vocabulary entry for `name`, or `nothing` when no loaded module offers the
+verb.
 """
-get_marker_function(name::Symbol) = get(_MARKER_FUNCTIONS, name, nothing)
+get_marker_function(name::Symbol) =
+    name in collect_method_keys(get_marker_function) ? get_marker_function(Val(name)) : nothing
 
-marker_function_names() = sort!(String[String(k) for k in keys(_MARKER_FUNCTIONS)])
+marker_function_names() = sort!(String[String(name) for name in collect_method_keys(get_marker_function)])
 
 const _MARKER_OPEN  = "<<"
 const _MARKER_CLOSE = ">>"
@@ -699,11 +687,6 @@ function marker_section(::Any, document, title)
     title isa AbstractString ||
         error("section(…): expected a title string, got ", typeof(title), " (", repr(title), ")")
     get_document_section(document, String(title))
-end
-
-# One module, one `__init__`: the registrations of every fragment run from here.
-function __init__()
-    register_marker_function!(:section, marker_section)
 end
 
 # The write gate: skip the write when the text matches what's already on

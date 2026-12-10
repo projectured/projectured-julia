@@ -21,7 +21,7 @@ Five fragments share the namespace:
 
 The slice depends on the engine packages and on no other domain. The format
 gives the `.json` extension by a method, and the natural notation is a method
-that starts at the syntax rung. `__init__` registers only the sentence that
+that starts at the syntax rung. The only other method gives the sentence that
 tells a model what a JSON document is.
 """
 module JsonModule
@@ -37,6 +37,7 @@ import ..SerializationModule: make_reference_leaf, find_reference_marker, make_d
 import ..NaturalModule: make_syntax_projection, find_natural_file_format
 import ..DisplayModule: make_workload_file
 import ..FileFormatModule: is_file_shown_through_views, make_file_part_note
+import ..AssistantModule: get_assistant_api_description
 
 export parse_json, parse_json_file
 export JsonTheme, ScaledJsonTheme
@@ -54,13 +55,10 @@ include("JsonFile.jl")
 include("JsonView.jl")
 
 
-# What this slice registers when it loads: the sentence that tells a model what a
-# JSON document is. A JSON document is written as its text, so the domain offers
-# no name to a model.
-function __init__()
-    register_assistant_api!(Any[];
-        description = "A JSON value is a document that is written and read as its JSON text.")
-end
+# The sentence that tells a model what a JSON document is. A JSON document is
+# written as its text, so the domain offers no name to a model.
+get_assistant_api_description(::Val{:json}) =
+    "A JSON value is a document that is written and read as its JSON text."
 
 # The file that a workload of the window opens (`run_file_workload`).
 make_workload_file(::Type{JsonFile}) =

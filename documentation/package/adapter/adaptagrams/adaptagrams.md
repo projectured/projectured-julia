@@ -69,7 +69,7 @@ The package registers nothing, and loading it changes no default. A `DeferredLay
 - **A missing shim gives the pure-Julia engine and a warning.** A fresh checkout has no shim, and an error on each layout would stop every drawing of a graph. The layout records the engine that ran, so the substitution is visible.
 - **The edge length and the margin grow with the box size.** A fixed length puts large card nodes almost on top of each other and hides the edges between them.
 - **A pin is applied after the native run.** Pins in libcola need a wider C interface.
-- **The registration writes a factory from `__init__`.** A second method of the choice function would be a fatal overwrite during precompilation. See [plan/done/graph-layout-engines.md](../../../../plan/done/graph-layout-engines.md).
+- **The choice is a method for each key.** A package with an engine of its own adds a method of `make_preferred_layout_engine` for its key and replaces no method of another package, which would be a fatal overwrite during precompilation. This package adds none. See [plan/done/graph-layout-engines.md](../../../../plan/done/graph-layout-engines.md).
 
 ## Usage
 

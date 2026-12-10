@@ -804,7 +804,7 @@ function test_declared_api()
     #
     # `search_guides` prints `resource://guide/…` for every hit it finds, so
     # `read_resource` must resolve each one for a declared set too. And an
-    # application registers guides of its own with `register_guide_root!`: prose
+    # application gives guides of its own with `get_guide_root`: prose
     # about the window a declared surface belongs to, which is the documentation
     # such a surface most wants.
     #
@@ -829,19 +829,23 @@ function test_declared_api()
         @test any(u -> startswith(u, "resource://guide"), wide_uris)
     end
 
-    # The folder lives until the process ends, as the registered root does.
-    @testset "a guide root that an application registers is read" begin
+    @testset "a guide root that an application gives is read" begin
         directory = mktempdir()
         write(joinpath(directory, "toy-guide.md"),
               "# Toy guide\n\n> **Kind:** procedure · **For:** user · **Status:** current\n\n" *
               "A toy box keeps its zephyrquartz lid shut.\n")
-        register_guide_root!(directory; prefix = "toyroot/")
-        @test occursin("zephyrquartz", read_guide("toyroot/toy-guide"))
-        set = register_default_tools!(ToolSet(; api = Module[ToyApi]))
-        @test occursin("zephyrquartz",
-                       read_resource(set, "resource://guide/toyroot/toy-guide"))
-        @test occursin("resource://guide/toyroot/toy-guide#toy-guide",
-                       search_guides("zephyrquartz"))
+        @eval ProjecturedKernel.ToolModule.get_guide_root(::Val{:toyroot}) = ($directory, "toyroot/")
+        try
+            @test occursin("zephyrquartz", Base.invokelatest(read_guide, "toyroot/toy-guide"))
+            set = Base.invokelatest(register_default_tools!, ToolSet(; api = Module[ToyApi]))
+            @test occursin("zephyrquartz",
+                           Base.invokelatest(read_resource, set, "resource://guide/toyroot/toy-guide"))
+            @test occursin("resource://guide/toyroot/toy-guide#toy-guide",
+                           Base.invokelatest(search_guides, "zephyrquartz"))
+        finally
+            foreach(Base.delete_method, methods(get_guide_root, Tuple{Val{:toyroot}}))
+        end
+        @test :toyroot ∉ collect_method_keys(get_guide_root)
     end
 
     # The description the model reads names the modules it may call, so it is not

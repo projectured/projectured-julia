@@ -36,6 +36,7 @@ import ..DomainModule: release_document!
 import ..OperationModule: evaluate_operation, make_inverse_operation
 import ..ProjectionModule: print_document, map_operation_backward, map_reference_forward, map_reference_backward
 import ..GestureBindingModule: read_gesture
+import ..NaturalModule: make_natural_graphics_rows
 
 export TerminalLine, TerminalControl, TerminalDocument, format_terminal_command, is_terminal_running,
        is_terminal_stopped,

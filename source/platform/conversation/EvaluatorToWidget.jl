@@ -282,7 +282,7 @@ _is_options_path(steps) =
     steps !== nothing && length(steps) >= 2 && _is_field_step(steps[1], "children") &&
     steps[2] == RangeReferenceStep(0, 1)
 
-# ── Natural-projection registration ──────────────────────────────────────────
+# ── Natural-projection rows ──────────────────────────────────────────────────
 #
 # The row that lets a tab draw an evaluator toplevel or a bare form. Without it
 # a person who types `repl` sees field names, because the render-anything
@@ -293,14 +293,12 @@ _is_options_path(steps) =
 # only the children whose output is graphics. The rows and the documents in
 # them re-enter the renderer through the recursion both stages share.
 
-function __init__()
-    register_natural_graphics!(:evaluator, (; measure, appearance) -> Pair{Type,Any}[
-        EvaluatorToplevel => ChainingProjection(
-            make_evaluator_toplevel_projection(theme = get_scaled_theme!(appearance, ConversationTheme),
-                                               widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
-            GridLayoutToGraphicsCanvas()),
-        EvaluatorForm     => ChainingProjection(
-            make_evaluator_form_projection(theme = get_scaled_theme!(appearance, ConversationTheme)),
-            VerticalLayoutToGraphicsCanvas()),
-    ])
-end
+make_natural_graphics_rows(::Val{:evaluator}; measure, appearance) = Pair{Type,Any}[
+    EvaluatorToplevel => ChainingProjection(
+        make_evaluator_toplevel_projection(theme = get_scaled_theme!(appearance, ConversationTheme),
+                                           widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
+        GridLayoutToGraphicsCanvas()),
+    EvaluatorForm     => ChainingProjection(
+        make_evaluator_form_projection(theme = get_scaled_theme!(appearance, ConversationTheme)),
+        VerticalLayoutToGraphicsCanvas()),
+]

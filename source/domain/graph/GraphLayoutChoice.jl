@@ -3,28 +3,25 @@
 # Which engine a caller gets when it names none, and when that is decided.
 #
 # `DeferredLayout` decides **when the layout runs**, not when the projection is
-# built. With nothing registered it is `FruchtermanReingoldLayout`. A package
-# with an engine of its own can register a factory and take over; the factory may
-# answer an engine that decides by the size of the graph, which is why the
-# vertex count travels with the choice. `ProjecturedAdaptagrams` registers
-# nothing: a projection that wants its engine names `AdaptagramsLayout`.
+# built. With no preferred engine it is `FruchtermanReingoldLayout`. A package
+# with an engine of its own can add a method of `make_preferred_layout_engine` and
+# take over; the method may answer an engine that decides by the size of the
+# graph, which is why the vertex count travels with the choice.
+# `ProjecturedAdaptagrams` adds none: a projection that wants its engine names
+# `AdaptagramsLayout`.
 #
 # This module sits above the engines rather than beside the interface, because
 # choosing between them means naming them.
-# The engine `make_deferred_layout_engine` hands out. A package with a better one
-# registers a factory here from its `__init__` — a mutation, not a second
-# method: replacing a method during precompilation is fatal, and this seam
-# exists precisely so an optional package can take over without one.
-const _PREFERRED_ENGINE = Ref{Any}(nothing)
-
 """
-    register_layout_engine!(factory)
+    make_preferred_layout_engine(::Val{key}; orthogonal) -> GraphLayoutEngine
 
-Make `factory(; orthogonal)` the engine [`make_deferred_layout_engine`](@ref) returns.
-`nothing` restores the pure-Julia choice. No package of this repository calls
-it, so loading a package changes no default.
+The engine that the package `key` prefers, which a `DeferredLayout` becomes when
+the layout runs. A package with a better engine adds a method for its own key, so
+it replaces no method of another package. When more than one package gives an
+engine, the first key in the order of the keys gives it. No package of this
+repository adds a method, so loading a package of it changes no default.
 """
-register_layout_engine!(factory) = (_PREFERRED_ENGINE[] = factory; nothing)
+function make_preferred_layout_engine end
 
 """
     DeferredLayout(; orthogonal = false)
@@ -69,7 +66,7 @@ make_pure_julia_layout_engine(::Integer; orthogonal::Bool = false) =
 """
     resolve_layout_engine(engine[, vertex_count]) -> GraphLayoutEngine
 
-What a `DeferredLayout` is right now: the registered engine, itself resolved
+What a `DeferredLayout` is right now: the preferred engine, itself resolved
 for a graph of `vertex_count` vertices, or the pure-Julia choice. Any other
 engine is itself, unless it adds a method that decides by the size of the
 graph, so a layout records the engine that really ran.
@@ -80,14 +77,14 @@ asking "what would I get?" outside a layout means.
 resolve_layout_engine(engine::GraphLayoutEngine, ::Integer = 0) = engine
 
 function resolve_layout_engine(engine::DeferredLayout, vertex_count::Integer = 0)
-    factory = _PREFERRED_ENGINE[]
-    factory === nothing &&
+    keys = collect_method_keys(make_preferred_layout_engine)
+    isempty(keys) &&
         return make_pure_julia_layout_engine(vertex_count; orthogonal = engine.orthogonal)
-    registered = factory(; orthogonal = engine.orthogonal)
-    # A factory that answers a deferred engine would answer it again forever.
-    registered isa DeferredLayout &&
+    preferred = make_preferred_layout_engine(Val(first(keys)); orthogonal = engine.orthogonal)
+    # A method that answers a deferred engine would answer it again forever.
+    preferred isa DeferredLayout &&
         return make_pure_julia_layout_engine(vertex_count; orthogonal = engine.orthogonal)
-    resolve_layout_engine(registered, vertex_count)
+    resolve_layout_engine(preferred, vertex_count)
 end
 
 get_supported_constraint_kinds(engine::DeferredLayout) =
@@ -97,7 +94,7 @@ layout_engine_name(engine::DeferredLayout) =
     layout_engine_name(resolve_layout_engine(engine))
 
 # Resolution happens per layout call, and reads the vertex count, so an engine
-# that a package registered can draw a small graph and a large one differently.
+# that a package prefers can draw a small graph and a large one differently.
 #
 # `GraphGraphToGraphLayout` memoizes on topology, sizes and constraints — not on
 # the engine — so a graph already laid out keeps its old picture until something

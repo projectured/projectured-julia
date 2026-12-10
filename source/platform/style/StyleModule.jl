@@ -16,6 +16,7 @@ using ..OperationModule
 using ..ReferenceModule
 using ..SettingsModule
 using ..EventModule
+using ..ToolModule
 using ..SerializationModule
 
 import TOML
@@ -61,7 +62,7 @@ export StyleColor, make_style_color, format_style_color, convert_text_to_style_c
        color_destructive, color_destructive_fg
 export PaletteColor, ColorRole, ThemeColor, format_theme_color
 export PALETTE_HUES, Palette, TablePalette, get_palette_name, get_palette_neutrals,
-       find_palette_ramp, DEFAULT_PALETTE_NAME, register_palette!, find_palette,
+       find_palette_ramp, get_palette, DEFAULT_PALETTE_NAME, find_palette,
        get_palette_names, compute_palette_color, compute_step_lightness, compute_step_chroma,
        make_resampled_ramp, make_generated_ramp
 export RADIX_PALETTE

@@ -108,16 +108,15 @@ function print_document(p::McpLogToWidget, recursion, log::McpLog, ctx)
     iomap
 end
 
-# ── Natural-projection registration ─────────────────────────────────────────
+# ── Natural-projection rows ──────────────────────────────────────────────────
 # The row that lets a tab draw the MCP log. The widgets it builds come back
 # through the renderer, which draws them with the rows of the widgets.
+make_natural_graphics_rows(::Val{:mcplog}; measure, appearance) = Pair{Type,Any}[
+    McpLog => ChainingProjection(make_mcp_log_projection(; theme = get_scaled_theme!(appearance, McpLogTheme),
+                                                             widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
+                                 VerticalLayoutToGraphicsCanvas())]
 
-function __init__()
-    register_natural_graphics!(:mcplog, (; measure, appearance) -> Pair{Type,Any}[
-        McpLog => ChainingProjection(make_mcp_log_projection(; theme = get_scaled_theme!(appearance, McpLogTheme),
-                                                                 widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
-                                     VerticalLayoutToGraphicsCanvas())])
-    # The calls of the MCP log of the session, as a source of a roster.
-    register_roster_source!(:mcp_log, link -> CollectionItems(get_session_mcp_log().entries);
-                            description = "the calls of the MCP log of the session: time, method, name, duration, fault")
-end
+# The calls of the MCP log of the session, as a source of a roster.
+make_roster_source(::Val{:mcp_log}, link) = CollectionItems(get_session_mcp_log().entries)
+describe_roster_source(::Val{:mcp_log}) =
+    "the calls of the MCP log of the session: time, method, name, duration, fault"

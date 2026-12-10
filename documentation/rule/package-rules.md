@@ -122,16 +122,16 @@ window, and gives it the gestures of a first look.
 
 Every first window builds the natural table of the display, with the rows of
 each domain that the session has loaded, also when it shows no document of that
-domain. A slice has natural rows when it calls a `register_natural_…!`
-function or defines a method of `make_graphics_projection` or of
-`make_syntax_projection` for a type. So the
+domain. A slice has natural rows when it defines a method of
+`make_natural_syntax_rows` or of `make_natural_graphics_rows`, or of
+`make_graphics_projection` or of `make_syntax_projection` for a type. So the
 workload of a package whose slice has natural rows calls
 `run_natural_rows_workload(<Domain>Module)`.
 
-`run_natural_rows_workload` runs the `__init__` of the module, where the domain
-registers its rows, and builds the table as the display does. The workload runs
-while the package precompiles, before that `__init__`, so without the call it
-would build no row of the domain. A package that only depends on such a domain,
+`run_natural_rows_workload` builds the table as the display does, so the image
+of the package holds the code of the rows of the domain. It also runs the
+`__init__` of the module, if it has one, because Julia runs that `__init__`
+only after the workload. A package that only depends on such a domain,
 as `ProjecturedFSM` depends on `ProjecturedGraph`, needs no workload of its own.
 
 That code survives only where no package loaded later can invalidate it. Three

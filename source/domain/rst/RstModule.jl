@@ -40,7 +40,8 @@ import ..SerializationModule: get_document_section, make_reference_leaf, find_re
                               splice_named_file!, make_document_seed,
                               get_file_format_extensions, get_file_format_domain,
                               parse_document_string
-import ..NaturalModule: make_syntax_projection, find_natural_file_format
+import ..NaturalModule: make_syntax_projection, find_natural_file_format,
+                           make_natural_graphics_rows, make_natural_syntax_rows
 import ..DisplayModule: make_workload_file
 import ..DocumentModule: get_view_state_fields
 import ..DomainModule: acquire_document!, release_document!
@@ -83,27 +84,25 @@ include("RstLinkTarget.jl")
 include("RstToLayout.jl")
 
 
-# What this slice registers when it loads: the rows that draw a page in a tab.
-function __init__()
-    register_natural_syntax!(:rst, (; appearance) -> Pair{Type,Any}[
-        RstDocument => RstToSyntax(style = :rendered,
-                                   theme = get_scaled_theme!(appearance, RstTheme))])
+# The rows that draw a page in a tab.
+make_natural_syntax_rows(::Val{:rst}; appearance) = Pair{Type,Any}[
+    RstDocument => RstToSyntax(style = :rendered,
+                               theme = get_scaled_theme!(appearance, RstTheme))]
 
-    register_natural_graphics!(:rst_page, (; measure, appearance) -> begin
-        theme = get_scaled_theme!(appearance, RstTheme)
-        get_style(name) = get_rst_style(theme, name)
-        title_styles = (title_1_font = get_style(:title_1_font), title_2_font = get_style(:title_2_font),
-                        title_3_font = get_style(:title_3_font), title_4_font = get_style(:title_4_font),
-                        title_5_font = get_style(:title_5_font), title_6_font = get_style(:title_6_font),
-                        title_color = get_style(:title_color), minor_title_color = get_style(:minor_title_color))
-        Pair{Type,Any}[
-            RstRoot    => ChainingProjection(RstRootToVerticalLayout(; gap = get_style(:block_gap)),
-                                             VerticalLayoutToGraphicsCanvas()),
-            RstSection => ChainingProjection(RstSectionToVerticalLayout(; gap = get_style(:block_gap),
-                                                                        title_styles...),
-                                             VerticalLayoutToGraphicsCanvas()),
-        ]
-    end)
+function make_natural_graphics_rows(::Val{:rst_page}; measure, appearance)
+    theme = get_scaled_theme!(appearance, RstTheme)
+    get_style(name) = get_rst_style(theme, name)
+    title_styles = (title_1_font = get_style(:title_1_font), title_2_font = get_style(:title_2_font),
+                    title_3_font = get_style(:title_3_font), title_4_font = get_style(:title_4_font),
+                    title_5_font = get_style(:title_5_font), title_6_font = get_style(:title_6_font),
+                    title_color = get_style(:title_color), minor_title_color = get_style(:minor_title_color))
+    Pair{Type,Any}[
+        RstRoot    => ChainingProjection(RstRootToVerticalLayout(; gap = get_style(:block_gap)),
+                                         VerticalLayoutToGraphicsCanvas()),
+        RstSection => ChainingProjection(RstSectionToVerticalLayout(; gap = get_style(:block_gap),
+                                                                    title_styles...),
+                                         VerticalLayoutToGraphicsCanvas()),
+    ]
 end
 
 # The file that a workload of the window opens (`run_file_workload`).

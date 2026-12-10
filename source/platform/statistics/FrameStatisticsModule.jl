@@ -50,8 +50,9 @@ import ..FeedModule: drain_changes!, compute_wake_deadline
 import ..ProjectionModule: print_document, map_operation_backward, map_reference_forward
 import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments, make_pred_document
-import ..RosterModule: collect_roster_parts, collect_roster_items
+import ..RosterModule: collect_roster_parts, collect_roster_items, describe_roster_source, make_roster_source
 import ..EditorModule: wrap_editor!, get_wrapper_layers
+import ..NaturalModule: make_natural_graphics_rows
 
 export FrameStatisticsRow, FrameStatistics, get_session_frame_statistics,
        flush_frame_statistics!
@@ -65,20 +66,20 @@ include("FrameStatisticsFeed.jl")
 include("FrameStatisticsTheme.jl")
 include("FrameStatisticsToWidget.jl")
 
-# The row that lets a tab draw the table; the chart domain registers the row of
-# the frame times. The factory form, so every renderer builds its own
-# projection instance. The widgets that the projection builds come back through
+# The recent frames of the session, as a source of a roster.
+make_roster_source(::Val{:frames}, link) = _SessionFrames()
+describe_roster_source(::Val{:frames}) =
+    "the recent frames of the session: frame, and the time of each stage in seconds"
+
+# The row that lets a tab draw the table; the chart domain gives the row of
+# the frame times. Each call builds its own projection
+# instance. The widgets that the projection builds come back through
 # the renderer, which draws them with the rows of the widgets.
-function __init__()
-    # The recent frames of the session, as a source of a roster.
-    register_roster_source!(:frames, link -> _SessionFrames();
-                            description = "the recent frames of the session: frame, and the time of each stage in seconds")
-    register_natural_graphics!(:statistics, (; measure, appearance) -> Pair{Type,Any}[
-        FrameStatistics => ChainingProjection(
-            make_frame_statistics_projection(;
-                theme = get_scaled_theme!(appearance, FrameStatisticsTheme), measure,
-                widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
-            VerticalLayoutToGraphicsCanvas())])
-end
+make_natural_graphics_rows(::Val{:statistics}; measure, appearance) = Pair{Type,Any}[
+    FrameStatistics => ChainingProjection(
+        make_frame_statistics_projection(;
+            theme = get_scaled_theme!(appearance, FrameStatisticsTheme), measure,
+            widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
+        VerticalLayoutToGraphicsCanvas())]
 
 end # module

@@ -27,6 +27,7 @@ using ..CellModule
 using ..DocumentModule
 using ..OperationModule
 using ..ReferenceModule
+using ..ToolModule
 using Serialization
 
 # Imported to extend: this module adds a method to each of these.
@@ -38,7 +39,7 @@ export FileDocument, is_file_document,
        FileDiskState, FileBand, get_file_disk_state,
        get_filename, format_home_path, get_file_content,
        save_project!, load_project,
-       register_marker_function!, get_marker_function, evaluate_marker,
+       get_marker_function, evaluate_marker,
        get_pred_type, is_pred_constructible,
        parse_marker_text, get_document_section
 export FileProject, FileCutException, save_file!, save_file_text!, cut_file_text, load_file,

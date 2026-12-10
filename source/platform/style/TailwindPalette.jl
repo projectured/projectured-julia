@@ -72,4 +72,4 @@ const TAILWIND_PALETTE = TablePalette("tailwind";
                 :teal => :teal, :blue => :blue, :violet => :violet, :pink => :pink),
     neutrals = [:slate, :gray, :zinc, :neutral, :stone])
 
-register_palette!(TAILWIND_PALETTE)
+get_palette(::Val{:tailwind}) = TAILWIND_PALETTE

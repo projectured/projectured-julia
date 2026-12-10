@@ -88,7 +88,7 @@ load_file(base_dir::AbstractString, filename::AbstractString) =
 
 # Every file a marker in `file` names. `file("a.json")` is the only thing that
 # names one, and it names one wherever it stands: on its own, as the first
-# argument of `node`, or as an argument of a verb a package registered.
+# argument of `node`, or as an argument of a verb that a package offers.
 _referenced_filenames(file) =
     _collect_references!(String[], get_file_content(file), IdDict{Any,Bool}())
 

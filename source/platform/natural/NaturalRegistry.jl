@@ -3,15 +3,15 @@
 # The tables the **natural projection** is built from.
 #
 # A domain declares its notation with a method of `make_syntax_projection`. What
-# is here is the keyed-factory form, which a domain uses when one registration
-# carries several rows, and the fallback — plus the three `*_entries` functions,
-# of which the syntax one also gives a row for each method of that seam.
+# is here is the keyed form, which a domain uses when one key carries several
+# rows, and the fallback — plus the three `*_entries` functions, of which the
+# syntax one also gives a row for each method of that seam.
 #
 # The natural projection renders almost any document to graphics. To do that it
 # needs one dispatch entry per domain — a `JsonDocument` goes to `JsonToSyntax`, a
 # `GraphGraph` goes to the two graph stages — and a table that named every domain
 # would put the renderer above all of them. So the renderer declares the tables
-# and each domain fills in its own row, in a file it already has. This is the same
+# and each domain adds its own rows, in a file it already has. This is the same
 # seam `NaturalModule` uses for natural text, one level up: a
 # type key instead of an instance key.
 #
@@ -20,88 +20,66 @@
 # - **to-syntax** — the domain has a `*ToSyntax` projection and the shared
 #   `Syntax → Text → Graphics` tail draws it. This is most domains.
 # - **to-graphics** — the domain draws itself, because a page of blocks or a
-#   diagram is not a syntax tree. Its factory also gets the backend's text
-#   measure.
+#   diagram is not a syntax tree. Its rows also get the backend's text measure.
 #
-# The third is the **fallback**: what to draw for a document no row claimed. It is
-# registered like the others and nothing registers it by default, so a renderer
-# draws what it was taught and an error message for the rest. `ProjecturedPlatform`
-# is what registers the reflection tail, and a session that never loads it never
-# carries it.
+# The third is the **fallback**: what to draw for a document no row claimed.
+# Nothing in this slice gives one, so a renderer draws what it was taught and an
+# error message for the rest. `ProjecturedPlatform` gives the reflection tail, and
+# a session that never loads it never carries it.
 #
-# A row is registered as a factory, which runs on every table build with the
-# `Appearance` of the editor, so each renderer gets its own projection instances
-# and each instance takes the scaled theme of its domain from that editor.
-
-# Keyed factories, `key => (; appearance) -> Vector{Pair{Type,Any}}`.
-const _SYNTAX_FACTORIES = Pair{Symbol,Any}[]
-# Keyed factories, `key => (; measure, appearance) -> Vector{Pair{Type,Any}}`.
-const _GRAPHICS_FACTORIES = Pair{Symbol,Any}[]
-# Keyed factories, `key => (; measure, font, wrap, appearance) -> Vector{Pair{Type,Any}}`.
-const _FALLBACK_FACTORIES = Pair{Symbol,Any}[]
+# Each table is a function with a method for each domain, for the key of the
+# domain: `make_natural_graphics_rows(::Val{:chart}; measure, appearance)`. A
+# reader calls the method of each key, in the order of the keys
+# (`collect_method_keys`), on every table build with the `Appearance` of the
+# editor, so each renderer gets its own projection instances and each instance
+# takes the scaled theme of its domain from that editor.
 
 """
-    register_natural_syntax!(key::Symbol, factory) -> nothing
+    make_natural_syntax_rows(::Val{key}; appearance) -> Vector{Pair{Type,Any}}
 
-Teach the natural renderer how a domain becomes syntax. `factory(; appearance)`
-returns the domain's rows, and runs on every table build with the `Appearance`
-of the editor, so each renderer gets its own projection instances. `key` names
-the registering domain and makes the registration idempotent. Call it from the
-registering module's `__init__`: the table is runtime state. The rows serve the
-renderer only: the notation that [`make_natural_projection`](@ref) reads is
+The to-syntax rows of the domain `key`: how its documents become syntax for the
+natural renderer. A domain adds a method for its key. The rows serve the renderer
+only: the notation that [`make_natural_projection`](@ref) reads is
 [`make_syntax_projection`](@ref).
 """
-function register_natural_syntax!(key::Symbol, factory)
-    any(e -> first(e) === key, _SYNTAX_FACTORIES) && return nothing
-    push!(_SYNTAX_FACTORIES, key => factory)
-    nothing
-end
+function make_natural_syntax_rows end
 
 """
-    register_natural_graphics!(key::Symbol, factory) -> nothing
+    make_natural_graphics_rows(::Val{key}; measure, appearance) -> Vector{Pair{Type,Any}}
 
-Teach the natural renderer how a domain becomes graphics **directly**, without
-the syntax tail — a page of blocks, a diagram, a typeset formula.
-`factory(; measure, appearance)` returns the domain's rows; `measure::TextMeasure`
-is the backend's text measure, and `appearance` the `Appearance` of the editor.
+The to-graphics rows of the domain `key`: how its documents become graphics
+**directly**, without the syntax tail — a page of blocks, a diagram, a typeset
+formula. `measure::TextMeasure` is the backend's text measure, and `appearance`
+the `Appearance` of the editor. A domain adds a method for its key.
 """
-function register_natural_graphics!(key::Symbol, factory)
-    any(e -> first(e) === key, _GRAPHICS_FACTORIES) && return nothing
-    push!(_GRAPHICS_FACTORIES, key => factory)
-    nothing
-end
+function make_natural_graphics_rows end
 
 """
-    register_natural_fallback!(key::Symbol, factory) -> nothing
+    make_natural_fallback_rows(::Val{key}; measure, font, wrap, appearance) -> Vector{Pair{Type,Any}}
 
-Teach the natural renderer what to do with a document no row above it claimed.
+The rows of the fallback `key`: what to draw for a document that no row of the
+other two tables claims. What a fallback covers is its own decision —
+`ProjecturedPlatform` gives the reflection tail under `Any`, and the placeholder
+types that only its leaves can draw.
 
-`factory(; measure, font, wrap, appearance)` returns rows, so what a fallback covers is the
-fallback's own decision — `ProjecturedPlatform` registers the reflection tail under
-`Any`, and the placeholder types that only its leaves can draw.
-
-**Nothing is registered by default, and that is the point.** With no fallback the
+**This slice has no method, and that is the point.** With no fallback the
 renderer draws what it was taught and an error message for everything else. A
 session that wants a document of any shape drawn as reflected syntax loads the
 package that can do it.
 """
-function register_natural_fallback!(key::Symbol, factory)
-    any(e -> first(e) === key, _FALLBACK_FACTORIES) && return nothing
-    push!(_FALLBACK_FACTORIES, key => factory)
-    nothing
-end
+function make_natural_fallback_rows end
 
 """
     get_natural_syntax_entries(; appearance) -> Vector{Pair{Type,Any}}
 
-Every registered to-syntax row, built now with `appearance`: what the factories
-build, then a row for each type that has a method of `make_syntax_projection`
-([`get_natural_entries`](@ref)).
+Every to-syntax row, built now with `appearance`: the rows of each key of
+[`make_natural_syntax_rows`](@ref) in the order of the keys, then a row for each
+type that has a method of `make_syntax_projection` ([`get_natural_entries`](@ref)).
 """
 function get_natural_syntax_entries(; appearance::Appearance)
     out = Pair{Type,Any}[]
-    for (_, factory) in _SYNTAX_FACTORIES
-        for pr in factory(; appearance = appearance)
+    for key in collect_method_keys(make_natural_syntax_rows)
+        for pr in make_natural_syntax_rows(Val(key); appearance = appearance)
             push!(out, Pair{Type,Any}(first(pr), last(pr)))
         end
     end
@@ -112,12 +90,13 @@ end
 """
     get_natural_graphics_entries(; measure, appearance) -> Vector{Pair{Type,Any}}
 
-Every registered to-graphics row, built now against `measure` and `appearance`.
+Every to-graphics row, built now against `measure` and `appearance`: the rows of
+each key of [`make_natural_graphics_rows`](@ref), in the order of the keys.
 """
 function get_natural_graphics_entries(; measure::TextMeasure, appearance::Appearance)
     out = Pair{Type,Any}[]
-    for (_, factory) in _GRAPHICS_FACTORIES
-        for pr in factory(; measure = measure, appearance = appearance)
+    for key in collect_method_keys(make_natural_graphics_rows)
+        for pr in make_natural_graphics_rows(Val(key); measure = measure, appearance = appearance)
             push!(out, Pair{Type,Any}(first(pr), last(pr)))
         end
     end
@@ -127,12 +106,15 @@ end
 """
     get_natural_fallback_entries(; measure, font, wrap, appearance) -> Vector{Pair{Type,Any}}
 
-Every registered fallback row, built now. Empty when nothing registered one.
+Every fallback row, built now: the rows of each key of
+[`make_natural_fallback_rows`](@ref), in the order of the keys. Empty when no
+loaded package gives a fallback.
 """
 function get_natural_fallback_entries(; measure::TextMeasure, font, wrap, appearance::Appearance)
     out = Pair{Type,Any}[]
-    for (_, factory) in _FALLBACK_FACTORIES
-        for pr in factory(; measure = measure, font = font, wrap = wrap, appearance = appearance)
+    for key in collect_method_keys(make_natural_fallback_rows)
+        for pr in make_natural_fallback_rows(Val(key); measure = measure, font = font, wrap = wrap,
+                                             appearance = appearance)
             push!(out, Pair{Type,Any}(first(pr), last(pr)))
         end
     end

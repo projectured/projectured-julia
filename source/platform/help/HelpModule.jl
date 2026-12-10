@@ -47,6 +47,7 @@ import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments
 import ..TreeModule: get_tree_children_steps, has_tree_children
 import ..WidgetModule: make_graphics_projection
+import ..NaturalModule: make_natural_syntax_rows
 
 export HelpGroup, HelpEntry, update_help_groups!
 export HelpGroupToWidget, make_help_group_projection, HelpEntryToWidget, make_help_entry_projection
@@ -61,11 +62,9 @@ include("AboutPageToSyntax.jl")
 
 # The row that lets a tab draw the page about the program. A tree, a group and an
 # entry draw as widget pages (`make_graphics_projection`).
-function __init__()
-    register_natural_syntax!(:help, (; appearance) -> begin
-        theme = get_scaled_theme!(appearance, HelpTheme)
-        Pair{Type,Any}[AboutPage => make_about_page_projection(; theme)]
-    end)
+function make_natural_syntax_rows(::Val{:help}; appearance)
+    theme = get_scaled_theme!(appearance, HelpTheme)
+    Pair{Type,Any}[AboutPage => make_about_page_projection(; theme)]
 end
 
 end # module

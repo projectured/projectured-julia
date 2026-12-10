@@ -61,6 +61,7 @@ import ..ProjectionModule: print_document, read_intent, map_operation_backward, 
 import ..DomainModule: get_document_decoration, accepts_pasted_document
 import ..SerializationModule: pred_arguments, make_pred_document
 import ..TreeModule: get_tree_children_steps
+import ..NaturalModule: make_natural_graphics_rows
 export SettingsDocument, make_settings_document, find_editor_settings, describe_settings,
        change_setting!,
        make_toggle_setting_operation
@@ -75,18 +76,15 @@ include("SettingsGroupToWidget.jl")
 include("SettingsToWidget.jl")
 
 # The rows that let a tab draw the settings of an editor, and a page or a card draw
-# one group. The factory form, so every renderer builds its own projection
-# instances.
-function __init__()
-    register_natural_graphics!(:settings, (; measure, appearance) -> begin
-        theme = get_scaled_theme!(appearance, WidgetTheme)
-        widgets = WidgetToGraphics(; measure, theme,
-                                   graphics_theme = get_scaled_theme!(appearance, GraphicsTheme))
-        pane = last(only(row for row in widgets.dispatch if first(row) === WidgetScrollPane))
-        Pair{Type,Any}[Settings => ChainingProjection(SettingsToWidget(; theme), pane),
-                       SettingsGroup => ChainingProjection(SettingsGroupToWidget(; theme),
-                                                           VerticalLayoutToGraphicsCanvas())]
-    end)
+# one group. Each call builds its own projection instances.
+function make_natural_graphics_rows(::Val{:settings}; measure, appearance)
+    theme = get_scaled_theme!(appearance, WidgetTheme)
+    widgets = WidgetToGraphics(; measure, theme,
+                               graphics_theme = get_scaled_theme!(appearance, GraphicsTheme))
+    pane = last(only(row for row in widgets.dispatch if first(row) === WidgetScrollPane))
+    Pair{Type,Any}[Settings => ChainingProjection(SettingsToWidget(; theme), pane),
+                   SettingsGroup => ChainingProjection(SettingsGroupToWidget(; theme),
+                                                       VerticalLayoutToGraphicsCanvas())]
 end
 
 end # module SettingsManagingModule

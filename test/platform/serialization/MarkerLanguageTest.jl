@@ -1,6 +1,6 @@
 """
 Tests for the **marker language** — `<<expr>>` bodies as restricted Julia
-expressions, the vocabulary registry, and the interpreter.
+expressions, the vocabulary of verbs, and the interpreter.
 
 Recognition is syntactic — the vocabulary is consulted only when a marker is
 evaluated, so load order between packages cannot turn a marker into text.
@@ -76,11 +76,13 @@ function test_marker_language()
         try
             write(joinpath(d, "a.txt"), "hello")
             ctx = _ml_project(d)
-            # A vocabulary function registered by a "domain": it receives the
+            # A vocabulary function that a "domain" offers: it receives the
             # project and the already-evaluated inner value.
-            register_marker_function!(:_test_upcase, (project, doc) -> uppercase(get_file_content(doc)))
-            @test evaluate_marker("_test_upcase(file(\"a.txt\"))", ctx) == "HELLO"
+            @eval ProjecturedPlatform.SerializationModule.get_marker_function(::Val{:_test_upcase}) =
+                (project, doc) -> uppercase(get_file_content(doc))
+            @test Base.invokelatest(evaluate_marker, "_test_upcase(file(\"a.txt\"))", ctx) == "HELLO"
         finally
+            foreach(Base.delete_method, methods(get_marker_function, Tuple{Val{:_test_upcase}}))
             rm(d; recursive=true, force=true)
         end
     end

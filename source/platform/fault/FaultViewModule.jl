@@ -80,6 +80,7 @@ import ..StyleModule: get_theme_presets
 import ..ProjectionModule: print_document, read_intent, map_operation_backward,
                            map_reference_forward, map_reference_backward
 import ..GestureBindingModule: read_gesture
+import ..RosterModule: describe_roster_source, make_roster_source
 
 export FaultLog, FaultLogEntry, get_session_fault_log, clear_fault_log!,
        FaultTheme, ScaledFaultTheme,

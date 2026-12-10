@@ -38,6 +38,8 @@ import ..DisplayModule: make_workload_file
 import ..EditorModule: make_change
 import ..DocumentModule: get_document_title, has_document_duplicate
 import ..PaneModule: describe_document
+import ..AssistantModule: get_assistant_api_description
+import ..NaturalModule: make_natural_graphics_rows
 
 export ChartSampleReferenceStep
 export ChartTheme, ScaledChartTheme
@@ -65,21 +67,21 @@ include("ChartPlotToGraphics.jl")
 include("FrameTimeSeriesToChart.jl")
 
 # The rows that let a tab draw a chart, and the frame times of the statistics as
-# a chart, and the names a model makes a chart with. The factory form, so every
-# renderer builds its own projection instances.
-function __init__()
-    register_natural_graphics!(:frame_time_series, (; measure, appearance) -> Pair{Type,Any}[
-        FrameTimeSeries => ChainingProjection(FrameTimeSeriesToChart(),
-            make_chart_projection(; measure, theme = get_scaled_theme!(appearance, ChartTheme),
-                                  widget_theme = get_scaled_theme!(appearance, WidgetTheme))),
-    ])
-    register_natural_graphics!(:chart, (; measure, appearance) -> Pair{Type,Any}[
-        Chart => make_chart_projection(; measure, theme = get_scaled_theme!(appearance, ChartTheme),
-                                       widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
-    ])
-    register_assistant_api!(Any[];
-        description = "A chart is a `Chart` that draws series of numbers, such as lines and bars.")
-end
+# a chart, and the names a model makes a chart with. Each call builds its own
+# projection instances.
+make_natural_graphics_rows(::Val{:frame_time_series}; measure, appearance) = Pair{Type,Any}[
+    FrameTimeSeries => ChainingProjection(FrameTimeSeriesToChart(),
+        make_chart_projection(; measure, theme = get_scaled_theme!(appearance, ChartTheme),
+                              widget_theme = get_scaled_theme!(appearance, WidgetTheme))),
+]
+
+make_natural_graphics_rows(::Val{:chart}; measure, appearance) = Pair{Type,Any}[
+    Chart => make_chart_projection(; measure, theme = get_scaled_theme!(appearance, ChartTheme),
+                                   widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
+]
+
+get_assistant_api_description(::Val{:chart}) =
+    "A chart is a `Chart` that draws series of numbers, such as lines and bars."
 
 # The file that a workload of the window opens (`run_file_workload`).
 make_workload_file(::Type{Chart}) =

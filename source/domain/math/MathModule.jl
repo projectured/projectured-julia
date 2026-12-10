@@ -19,7 +19,8 @@ using ..KernelModule
 using ..PlatformModule
 import ..SerializationModule: is_file_domain_node, make_document_seed, get_file_format_extensions,
                               get_file_format_domain, parse_document_string
-import ..NaturalModule: make_syntax_projection, find_natural_file_format
+import ..NaturalModule: make_syntax_projection, find_natural_file_format,
+                           make_natural_graphics_rows, make_natural_syntax_rows
 using ..KernelModule
 using ..PlatformModule
 

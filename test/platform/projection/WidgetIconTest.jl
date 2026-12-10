@@ -1,8 +1,9 @@
-# Icons. An icon is a *named* value resolved by a registry to a renderer with the
-# uniform signature (elems, x, y, size, color); the widget printers draw it tinted
-# to the label's foreground. Every built-in icon is a glyph of the Lucide icon
-# font, drawn as a `GraphicsText` at the size of its box; a raster backing
-# (GraphicsImage) registers the same way.
+# Icons. An icon is a *named* value that a method of `get_icon_renderer`, or the
+# Lucide table, resolves to a renderer with the uniform signature
+# (elems, x, y, size, color); the widget printers draw it tinted to the label's
+# foreground. Every built-in icon is a glyph of the Lucide icon font, drawn as a
+# `GraphicsText` at the size of its box; a raster backing (GraphicsImage) is a
+# method of `get_icon_renderer` too.
 
 
 # Collect every graphics primitive of type T in a canvas tree, descending into both
@@ -70,9 +71,18 @@ end
 end
 
 @testset "a glyph-font icon is drawn at the size of its box" begin
-    register_icon!(:test_glyph_A, make_glyph_icon(StyleFont("Ubuntu", 20), 'A'))
-    b = _btn(icon = :test_glyph_A)
-    @test "A" in [string(_icon_value(t.text)) for t in _prims_of(b, GraphicsText)]
+    @eval ProjecturedPlatform.WidgetModule.get_icon_renderer(::Val{:test_glyph_A}) =
+        make_glyph_icon(StyleFont("Ubuntu", 20), 'A')
+    try
+        # The cells of the button compute when they are read, so the read is in the
+        # world of the new method too.
+        texts = Base.invokelatest() do
+            [string(_icon_value(t.text)) for t in _prims_of(_btn(icon = :test_glyph_A), GraphicsText)]
+        end
+        @test "A" in texts
+    finally
+        foreach(Base.delete_method, methods(get_icon_renderer, Tuple{Val{:test_glyph_A}}))
+    end
     # The font names a size; the box decides it.
     elements = Any[]
     make_glyph_icon(StyleFont("Ubuntu", 20), 'A')(elements, 3, 4, 37, StyleColor(0.0, 0.0, 0.0, 1.0))
@@ -118,7 +128,6 @@ end
 end
 
 @testset "every built-in icon is a glyph the icon font has, drawn in its box" begin
-    registry = ProjecturedPlatform.WidgetModule.ICON_REGISTRY
     font = load_truetype_font(compute_font_path(StyleFont("Lucide", 20)))
     color = StyleColor(0.1, 0.2, 0.3, 1.0)
     for (name, codepoint) in ProjecturedPlatform.WidgetModule.LUCIDE_ICON_GLYPHS
@@ -126,7 +135,7 @@ end
         @test get_glyph_id(font, UInt32(codepoint)) != 0
         @test find_icon_character(name) == Char(codepoint)
         elements = Any[]
-        registry[name](elements, 5, 6, 24, color)
+        ProjecturedPlatform.WidgetModule._find_icon_renderer(name)(elements, 5, 6, 24, color)
         t = only(elements)
         @test t isa GraphicsText
         @test string(_icon_value(t.text)) == string(Char(codepoint))

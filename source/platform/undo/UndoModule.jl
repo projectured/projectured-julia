@@ -68,6 +68,7 @@ import ..FileFormatModule: record_saved_state!, has_unsaved_edits
 import ..EditorModule: wrap_editor!, get_wrapper_layers, wrap_window_content
 import ..ProjectionModule: print_document, read_intent,
                            map_reference_forward, map_reference_backward
+import ..NaturalModule: make_natural_graphics_rows
 
 export make_history_wrap
 export UndoChangeCommand, RedoChangeCommand
@@ -89,10 +90,8 @@ include("HistorySettings.jl")
 # The rows that let every renderer draw a history and the view of a history: what
 # it holds, and nothing of its own. The open of a file gives the file a history in every editor that has
 # settings, so no editor can be left without the row.
-function __init__()
-    register_natural_graphics!(:undo, (; measure, appearance) -> Pair{Type,Any}[
-        UndoBuffer => UndoBufferToAnyProjection(),
-        UndoBufferView => UndoBufferToAnyProjection()])
-end
+make_natural_graphics_rows(::Val{:undo}; measure, appearance) = Pair{Type,Any}[
+    UndoBuffer => UndoBufferToAnyProjection(),
+    UndoBufferView => UndoBufferToAnyProjection()]
 
 end # module

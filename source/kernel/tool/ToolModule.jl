@@ -59,9 +59,7 @@ A few values of the layer are process-global, each for a reason:
   surface, and `_DECLARED_INDEX` holds one index for each declared API. Each is
   built on first use and kept, so it is the same for every editor that reads it.
   `_API_INDEX` does not see a package that loads after it is built, and
-  `register_guide_root!` resets `_GUIDE_INDEX`.
-- `_EXTRA_GUIDE_ROOTS` holds the guide roots that an application adds with
-  `register_guide_root!` when it loads, for every window that it opens.
+  `_GUIDE_INDEX` is built again when the guide roots (`get_guide_root`) change.
 - `_MEANING_STORES` holds the stores of meaning vectors, one for each model. A
   vector comes from a text that does not change and from its model, so it is the
   same for every editor that names that model.
@@ -82,7 +80,7 @@ using ..DocumentModule
 export Tool, Resource, ToolSet, ApiEntry, MeaningModel, set_meaning_model!,
        RelevanceModel, set_relevance_model!,
        get_api_entry_names,
-       get_api_entry_bindings, get_api_source_name, describe_api, API_INDEX_PRESETS, register_guide_root!,
+       get_api_entry_bindings, get_api_source_name, describe_api, API_INDEX_PRESETS, get_guide_root,
        ASSISTANT_MARK, has_assistant_mark, collect_marked_api,
        register_tool!, list_tools, find_tool, call_tool, declare_api!,
        register_resource!, list_resources, find_resource,
@@ -108,7 +106,8 @@ export Tool, Resource, ToolSet, ApiEntry, MeaningModel, set_meaning_model!,
        read_value_documentation,
        search_guides, search_api,
        compute_docstring_summary, find_docstring_text, collect_field_docstrings, strip_code_marks,
-       SearchTerm, KeywordQuery, parse_keyword_query, is_keyword_match
+       SearchTerm, KeywordQuery, parse_keyword_query, is_keyword_match,
+       collect_method_keys
 
 include("Tool.jl")
 include("ToolSet.jl")
@@ -116,6 +115,7 @@ include("CodeUnit.jl")
 include("BackgroundWork.jl")
 include("CodeExecution.jl")
 include("SearchQuery.jl")
+include("MethodKeys.jl")
 include("Documentation.jl")
 include("DocstringSummary.jl")
 include("MeaningSearch.jl")

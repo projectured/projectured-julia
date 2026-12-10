@@ -92,7 +92,7 @@ scales, and the appearance tab shows a section for `FormulaTheme`.
 
 `ProjecturedFormula` depends on two domains: `ProjecturedJulia` for the code and the printer table, and `ProjecturedMath` for the math code and its drawing. It also uses the layout and widget slices of the platform for the graphics rows. No package depends on it.
 
-Its `__init__` registers the graphics rows with `register_natural_graphics!(:formula, …)`.
+It gives the graphics rows with a method of `make_natural_graphics_rows(::Val{:formula}; measure, appearance)`.
 
 ## Design decisions
 

@@ -4,21 +4,21 @@
 # shared to-syntax fabric, and the `Syntax → Text → Graphics` tail that turns it
 # into pixels; and the step of the natural ladder from a syntax tree to its text.
 #
-# # Why it is registered rather than named
+# # Why it is a method rather than a name
 #
 # The natural slice cannot name this module directly: this module already
-# names the natural slice (`register_natural_fallback!`,
+# names the natural slice (`make_natural_fallback_rows`,
 # `get_natural_syntax_entries`), and the arrow cannot turn. So the renderer
-# declares a fallback seam and this module fills it, from
-# `ProjecturedPlatform.__init__`, and the natural slice declares
-# `make_syntax_to_text_projection` and this module adds its one method.
+# declares a fallback seam and this module adds its method for the key
+# `:syntax`, and the natural slice declares `make_syntax_to_text_projection` and
+# this module adds its one method.
 #
 # A session that loads `ProjecturedPlatform` can draw anything, through this
 # fallback, once no domain-specific row claims a document; a session that loads
 # no platform at all draws nothing.
 #
-# The rows a domain registers with `register_natural_syntax!` are consumed here,
-# which is why the fabric knows every loaded domain without naming one.
+# The rows of each domain's method of `make_natural_syntax_rows` are consumed
+# here, which is why the fabric knows every loaded domain without naming one.
 """
     make_natural_to_syntax_dispatch(; appearance::Appearance) -> Vector{Pair{Type,Any}}
 
@@ -27,12 +27,12 @@ The shared *to-syntax* dispatch table: every syntax-producible domain → its
 reflection table as the tail (so plain `Bool`/`Number`/`String`/… render as
 leaves and any unknown value as a reflected node). Exposed so callers can splice
 or extend it the way `WidgetToGraphics(…).dispatch` is spliced. `appearance` is
-the `Appearance` of the editor, passed on to every registered row.
+the `Appearance` of the editor, passed on to the rows of every domain.
 
-No domain is named here. Every source domain registers its own row from a file it
-already has, which is also how a domain living downstream of this package — a NED
-file, an INI config — gets rendered. The registered rows come FIRST, so a domain
-can override another domain's row.
+No domain is named here. Every source domain adds its own rows, with a method of
+`make_natural_syntax_rows` in a file it already has, which is also how a domain
+living downstream of this package — a NED file, an INI config — gets rendered.
+The rows of the domains come FIRST, so a domain can override another domain's row.
 """
 function make_natural_to_syntax_dispatch(; appearance::Appearance)
     theme = get_scaled_theme!(appearance, SyntaxTheme)
@@ -66,7 +66,7 @@ end
     make_natural_prose_graphics(; measure, appearance::Appearance) -> Projection
 
 The same fabric with one more stage: the lines are broken to the width the
-context offers. It is what a domain registers for a block whose text is
+context offers. It is what a domain gives for a block whose text is
 **prose** — a paragraph, a heading, a quotation — where a line is a sentence
 and not a structure.
 
@@ -170,19 +170,10 @@ function _fallback_rows(; measure::TextMeasure, font, wrap, appearance::Appearan
     ]
 end
 
-"""
-    register_syntax_fallback!() -> nothing
-
-Tell the natural machinery what this session can do that it could not before:
-draw a document of any shape.
-
-Called from `ProjecturedPlatform.__init__`, so loading the platform is what
-registers it.
-"""
-function register_syntax_fallback!()
-    register_natural_fallback!(:syntax, _fallback_rows)
-    nothing
-end
+# The fallback of the natural renderer: a document of any shape, drawn as
+# reflected syntax. A session has it when it loads the platform.
+make_natural_fallback_rows(::Val{:syntax}; measure::TextMeasure, font, wrap, appearance::Appearance) =
+    _fallback_rows(; measure, font, wrap, appearance)
 
 # The step of the natural ladder from a syntax tree to its text, the one step
 # that the natural slice can not make itself, because it must not name this one.

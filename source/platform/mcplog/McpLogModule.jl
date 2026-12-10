@@ -45,6 +45,8 @@ import ..FeedModule: drain_changes!, attach_wake_callback!
 import ..ProjectionModule: print_document
 import ..SerializationModule: pred_arguments, make_pred_document
 import ..EditorModule: wrap_editor!, get_wrapper_layers
+import ..NaturalModule: make_natural_graphics_rows
+import ..RosterModule: describe_roster_source, make_roster_source
 
 export McpCallEntry, McpLog, record_mcp_call!, get_session_mcp_log
 export McpLogStore, read_mcp_calls, attach_mcp_log_wake!, detach_mcp_log_wake!, take_mcp_calls!,

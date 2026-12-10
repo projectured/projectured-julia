@@ -367,14 +367,14 @@ function _retarget_panel_op(p, iomap, op)
     end
 end
 
-# ── Natural-projection registration ──────────────────────────────────────────
+# ── Natural-projection rows ──────────────────────────────────────────────────
 #
 # The rows that let a tab draw an assistant and the list of the assistants.
 # Without them a person who opens one sees its field names, because the
 # render-anything projection falls through to the reflection tail for a document
 # no row claims.
 #
-# The factory form, so every renderer builds its own projection instance. An
+# Each call builds its own projection instance. An
 # assistant reached as a pane tab's own content needs its own chained instance
 # rather than this bare row — see the caveat on `PaneToWidget`.
 
@@ -386,7 +386,7 @@ The rows of the natural renderer that draw an assistant, the Assistants pane
 ([`AssistantWorkToWidget`](@ref)), the page of a subagent
 ([`AgentWorkToWidget`](@ref)) and the card of a command
 ([`AgentTerminalCommandToWidget`](@ref)), each with the scaled `ConversationTheme`
-of `appearance`, the `Appearance` of the window. `measure` is what the registry
+of `appearance`, the `Appearance` of the window. `measure` is what the renderer
 gives every row; these rows draw widgets, which the renderer measures.
 """
 function build_assistant_graphics_entry(; measure = nothing, appearance)
@@ -409,9 +409,8 @@ function build_assistant_graphics_entry(; measure = nothing, appearance)
                                                       VerticalLayoutToGraphicsCanvas())]
 end
 
-function __init__()
-    register_natural_graphics!(:assistant, build_assistant_graphics_entry)
-end
+make_natural_graphics_rows(::Val{:assistant}; measure, appearance) =
+    build_assistant_graphics_entry(; measure, appearance)
 
 """
     make_assistant_wakes_box(assistant) -> WidgetSpinBox

@@ -145,35 +145,35 @@ end
 
 _is_any_step(_, _) = true
 
-# The stores that a slice registers as a source, by name. The table is filled when
-# each slice loads (its `__init__`), as the rows of the natural renderer are, so a
-# session that does not load a slice has no store of it.
-const _ROSTER_SOURCES = Dict{Symbol, Any}()
-
 """
-    register_roster_source!(name::Symbol, make_source; description = "") -> nothing
+    make_roster_source(::Val{name}, link) -> source
 
-Offer the records of a store as a source of a roster under `name`:
-`StoreRecords(name)` reads the source that `make_source(link)` makes for the
-document of a window, `link`. `description` says what the records are, for
-[`describe_roster_sources`](@ref). Call it from the `__init__` of the slice that
-owns the store. A second registration under a name replaces the first.
+The source of a roster that the store `name` offers for the document of a window,
+`link`: `StoreRecords(name)` reads its records. The slice that owns the store adds
+a method for its name, and a method of [`describe_roster_source`](@ref) that says
+what the records are. A session that does not load a slice has no store of it.
 
 # Example
 
-    register_roster_source!(:log, link -> CollectionItems(get_session_message_log().entries);
-                            description = "the lines of the log of the window")
+    make_roster_source(::Val{:log}, link) = CollectionItems(get_session_message_log().entries)
+    describe_roster_source(::Val{:log}) = "the lines of the log of the window"
 """
-function register_roster_source!(name::Symbol, make_source; description::AbstractString = "")
-    _ROSTER_SOURCES[name] = (make_source = make_source, description = String(description))
-    nothing
-end
+function make_roster_source end
+
+"""
+    describe_roster_source(::Val{name}) -> String
+
+What the records of the store `name` are, for [`describe_roster_sources`](@ref).
+The slice that adds a method of [`make_roster_source`](@ref) for `name` adds this
+one too.
+"""
+function describe_roster_source end
 
 """
     get_roster_source_names() -> Vector{Symbol}
 
-The names of the stores that the loaded slices registered as sources, in the order
-of their names.
+The names of the stores that the loaded slices offer as sources
+([`make_roster_source`](@ref)), in the order of their names.
 
 Use it to list the stores that a roster can take its rows from.
 
@@ -187,14 +187,14 @@ For the assistant.
 """
 function get_roster_source_names end
 
-get_roster_source_names() = sort!(collect(keys(_ROSTER_SOURCES)))
+get_roster_source_names() = Symbol[name for name in collect_method_keys(make_roster_source)]
 
 """
     StoreRecords(name::Symbol)
 
-The records of the store that a slice registered under `name`
-([`register_roster_source!`](@ref)), such as `:tasks` or `:log`. A name that no
-loaded slice registered is an `ArgumentError` when the roster gathers its items.
+The records of the store that a slice offers under `name`
+([`make_roster_source`](@ref)), such as `:tasks` or `:log`. A name that no
+loaded slice offers is an `ArgumentError` when the roster gathers its items.
 
 Use it to give a roster the records of a store, such as the log.
 
@@ -213,11 +213,11 @@ end
 is_pred_constructible(::Type{StoreRecords}) = true
 
 function _find_store_source(source::StoreRecords, link)
-    entry = get(_ROSTER_SOURCES, source.name, nothing)
-    entry === nothing &&
+    names = get_roster_source_names()
+    source.name in names ||
         throw(ArgumentError(string("No loaded slice offers a store named :", source.name, ". The stores are: ",
-                                   join((string(":", name) for name in get_roster_source_names()), ", "), ".")))
-    entry.make_source(link)
+                                   join((string(":", name) for name in names), ", "), ".")))
+    make_roster_source(Val(source.name), link)
 end
 
 collect_roster_parts(source::StoreRecords, link) =

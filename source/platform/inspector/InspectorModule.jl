@@ -26,6 +26,7 @@ import ..DocumentModule: get_document_title
 import ..DomainModule: get_insertion_aliases, get_document_decoration
 import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward
 import ..SerializationModule: pred_arguments
+import ..NaturalModule: make_natural_graphics_rows
 
 export InspectorTheme, ScaledInspectorTheme
 export ReferenceInspectorToText, make_reference_inspector_projection
@@ -40,28 +41,24 @@ include("InspectorTheme.jl")
 include("ReferenceInspectorToText.jl")
 include("SelectionInspectorToText.jl")
 
-# ── Natural-projection registration ─────────────────────────────────────────
+# ── Natural-projection rows ──────────────────────────────────────────────────
 #
-# The rows that let a tab draw an inspector. A module takes one `__init__`, and
-# this module owns two projections, so both rows are registered here rather than
-# beside each projection.
+# The rows that let a tab draw an inspector. This module owns two projections, so
+# both rows are given here rather than beside each projection.
 #
-# The factory form, so every renderer builds its own projection instances.
-
-function __init__()
-    register_natural_graphics!(:inspector, (; measure, appearance) -> begin
-        theme = get_scaled_theme!(appearance, InspectorTheme)
-        reference_theme = get_scaled_theme!(appearance, ReferenceTheme)
-        text = TextToGraphics(; measure, theme = get_scaled_theme!(appearance, TextTheme))
-        Pair{Type,Any}[
-            ReferenceInspector => ChainingProjection(make_reference_inspector_projection(; theme, reference_theme),
-                                                     WordWrapping(measure = measure),
-                                                     text),
-            SelectionInspector => ChainingProjection(SelectionInspectorToText(; theme, reference_theme),
-                                                     WordWrapping(measure = measure),
-                                                     text),
-        ]
-    end)
+# Each call builds its own projection instances.
+function make_natural_graphics_rows(::Val{:inspector}; measure, appearance)
+    theme = get_scaled_theme!(appearance, InspectorTheme)
+    reference_theme = get_scaled_theme!(appearance, ReferenceTheme)
+    text = TextToGraphics(; measure, theme = get_scaled_theme!(appearance, TextTheme))
+    Pair{Type,Any}[
+        ReferenceInspector => ChainingProjection(make_reference_inspector_projection(; theme, reference_theme),
+                                                 WordWrapping(measure = measure),
+                                                 text),
+        SelectionInspector => ChainingProjection(SelectionInspectorToText(; theme, reference_theme),
+                                                 WordWrapping(measure = measure),
+                                                 text),
+    ]
 end
 
 end # module

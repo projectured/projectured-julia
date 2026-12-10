@@ -44,7 +44,7 @@ function test_workflow_assistant_api()
                 tools_1 = workflow_1.children[4]
                 decision_1 = record_workflow_decision!(tools_1, "Tools or verbs",
                     ["tools in the tool set", "verbs of the API"]; chosen = 2,
-                    reason = "a domain offers its verbs with register_assistant_api!")
+                    reason = "a domain offers its verbs with get_assistant_api_declaration")
                 reject_workflow_option!(decision_1, 1; reason = "no domain can add a tool")
                 nothing
                 """)

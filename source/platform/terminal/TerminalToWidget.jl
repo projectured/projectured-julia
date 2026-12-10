@@ -196,15 +196,14 @@ function evaluate_operation(editor, operation::SendTerminalInputOperation)
     nothing
 end
 
-# ── Natural-projection registration ─────────────────────────────────────────
+# ── Natural-projection rows ─────────────────────────────────────────────────
 # The row that lets a tab, or a card that embeds a terminal, draw it.
+make_natural_graphics_rows(::Val{:terminal}; measure, appearance) = Pair{Type,Any}[
+    TerminalDocument => ChainingProjection(make_terminal_projection(; theme = get_scaled_theme!(appearance, TerminalTheme),
+                                                             widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
+                                           VerticalLayoutToGraphicsCanvas())]
 
 # The exit of the process ends the groups of the programs that still run.
-
 function __init__()
-    register_natural_graphics!(:terminal, (; measure, appearance) -> Pair{Type,Any}[
-        TerminalDocument => ChainingProjection(make_terminal_projection(; theme = get_scaled_theme!(appearance, TerminalTheme),
-                                                                 widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
-                                               VerticalLayoutToGraphicsCanvas())])
     atexit(_end_running_groups!)
 end

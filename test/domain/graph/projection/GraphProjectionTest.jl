@@ -35,20 +35,22 @@ function test_graph_projection()
     @test layout_engine_name(GridEmbedding()) === :grid
     @test layout_engine_name(FruchtermanReingoldLayout()) === :fruchterman_reingold
 
-    # And the choice is made per layout, so a registered engine takes over.
+    # And the choice is made per layout, so a package that prefers an engine takes over.
     small = [GraphVertex(JsonString("v$i")) for i in 1:5]
     small_graph = GraphGraph(small, [GraphEdge(small[i], small[i+1]) for i in 1:4])
     small_sizes = Dict(objectid(v) => (40, 20) for v in small)
     direct, _ = layout_graph(FruchtermanReingoldLayout(), small_graph, small_sizes, [])
     deferred, _ = layout_graph(DeferredLayout(), small_graph, small_sizes, [])
     @test deferred == direct
-    register_layout_engine!((; orthogonal = false) -> GridEmbedding())
+    @eval ProjecturedGraph.GraphModule.make_preferred_layout_engine(::Val{:aaa_test_engine}; orthogonal) = GridEmbedding()
     try
-        @test resolve_layout_engine(DeferredLayout(), 5) isa GridEmbedding
+        @test Base.invokelatest(resolve_layout_engine, DeferredLayout(), 5) isa GridEmbedding
     finally
-        register_layout_engine!(nothing)
+        foreach(Base.delete_method, methods(make_preferred_layout_engine, Tuple{Val{:aaa_test_engine}}))
+        foreach(Base.delete_method,
+                methods(Core.kwcall, Tuple{Any, typeof(make_preferred_layout_engine), Val{:aaa_test_engine}}))
     end
-    @test resolve_layout_engine(DeferredLayout(), 5) isa FruchtermanReingoldLayout
+    @test Base.invokelatest(resolve_layout_engine, DeferredLayout(), 5) isa FruchtermanReingoldLayout
 end
 
 @testset "a layout says which engine drew it" begin

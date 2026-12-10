@@ -19,6 +19,7 @@ import ..DisplayModule: make_workload_file
 import ..SerializationModule: splice_named_file!
 import ..DocumentModule: get_view_state_fields
 import ..DomainModule: acquire_document!, release_document!
+import ..NaturalModule: make_natural_syntax_rows
 
 export BookDocument
 export BookTheme, ScaledBookTheme

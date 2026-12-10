@@ -57,10 +57,10 @@ The count runs the search of the source when the name is drawn first and when a 
 | `TabDocuments(type)` | the documents of `type` that the tabs of the window show: the first layer of the content of a tab that is a `type`, from the outside inward | one part for each tab |
 | `CollectionItems(collection)` | the items of a collection inside a document, given by a `Reference` from the document of the window, each with its place `<reference>[j]`, or as the collection itself, with no place | one part |
 | `ItemsWithin(source, type)` | the documents of `type` inside each item of `source`, at any depth, each with the item that holds it as `within` | one part for each item of `source`, and one for the inside of each document that it finds |
-| `StoreRecords(name)` | the records of a store of the session that a slice registers under `name` | the parts of the source of the store |
+| `StoreRecords(name)` | the records of a store of the session that a slice gives under `name` | the parts of the source of the store |
 | `SystemProcesses(tree)` | every process of a `SystemProcessTree`, a parent before its children, each with its parent as `within` ([systemprocess.md](../systemprocess/systemprocess.md)) | one part, the tree |
 
-The slice of a kind of item adds its own source, as `SystemProcesses` shows. The slices that own the stores register them in their `__init__`, with `register_roster_source!(name, link -> source; description)`:
+The slice of a kind of item adds its own source, as `SystemProcesses` shows. The slices that own the stores add two methods for the name of each: `make_roster_source(::Val{name}, link)`, which makes the source, and `describe_roster_source(::Val{name})`, which says what the records are:
 
 | Name | Records |
 | --- | --- |

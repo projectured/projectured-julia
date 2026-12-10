@@ -20,6 +20,8 @@ import ..ProjectionModule: print_document, read_intent, map_reference_forward,
 import ..OperationModule: evaluate_operation, make_inverse_operation, describe_operation,
                           is_self_contained_operation
 import ..DomainModule: acquire_document!
+import ..AssistantModule: get_assistant_api_description
+import ..NaturalModule: make_natural_graphics_rows
 
 export FormulaDocument, FormulaError, wire_result!, resolve, get_column_letter, get_cell_name,
        get_formula_dependencies, get_formula_names, would_create_cycle, compute_topological_order,
@@ -45,12 +47,11 @@ include("FormulaToGraphics.jl")
 include("FormulaToTable.jl")
 
 # The row that lets the natural renderer draw a formula, and the sentence that the
-# system text of a window says about a formula. The registries are
-# runtime state, so both are added here and not at the top level.
-function __init__()
-    register_natural_graphics!(:formula, make_formula_graphics_entry)
-    register_assistant_api!(Any[];
-        description = "A formula is a cell of a sheet that computes its value from other cells.")
-end
+# system text of a window says about a formula.
+make_natural_graphics_rows(::Val{:formula}; measure, appearance) =
+    make_formula_graphics_entry(; measure, appearance)
+
+get_assistant_api_description(::Val{:formula}) =
+    "A formula is a cell of a sheet that computes its value from other cells."
 
 end # module

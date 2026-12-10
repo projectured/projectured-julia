@@ -69,9 +69,9 @@ const _FIRST_WINDOW_PACKAGES = ("ProjecturedPlatform", "ProjecturedDataFrames", 
 """
     _has_natural_rows(name) -> Bool
 
-Whether the slice of the package `name` calls a `register_natural_…!` function
-or defines a method of `make_graphics_projection` or of `make_syntax_projection`
-for a type, so that every first window builds rows of it. Such a package compiles them in the workload of
+Whether the slice of the package `name` defines a method of `make_natural_syntax_rows` or
+of `make_natural_graphics_rows`, or of `make_graphics_projection` or of
+`make_syntax_projection` for a type, so that every first window builds rows of it. Such a package compiles them in the workload of
 the `@compile_ahead` of its entry file, by the rules of `package-rules.md`.
 """
 function _has_natural_rows(name)
@@ -80,7 +80,7 @@ function _has_natural_rows(name)
     for (root, _dirs, files) in walkdir(dir), file in files
         endswith(file, ".jl") || continue
         text = read(joinpath(root, file), String)
-        (occursin(r"(?m)^[^#\n]*\bregister_natural_\w+!\(", text) ||
+        (occursin(r"(?m)^(function )?make_natural_(syntax|graphics)_rows\(::Val\{", text) ||
          occursin(r"(?m)^make_(graphics|syntax)_projection\(::Type\{", text)) && return true
     end
     false

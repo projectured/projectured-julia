@@ -53,11 +53,11 @@ A marker is `<<expr>>`, where `expr` is a call:
 <<UdpHeader(source_port = 5000)>>                  a document of a loaded type
 ```
 
-**The Julia parser reads a marker, and a small interpreter runs it. Nothing calls `eval`.** The interpreter accepts only a call to a plain name whose arguments are literals, keyword arguments, vectors, tuples, named tuples or such calls. The one other head is a name qualified by one module, for a value of an outside type that a file builds from its text, as the next paragraph says. An operator, an assignment, a bare name other than `nothing`, the name of a type that a file may build or the name of a function that a file may name, and any control flow are not markers. So opening a project can not run code, and a marker stays data that a program can analyse. `file` and `node` belong to the load. `file("…")` gives the file document in every place: as the whole value of a slot, and as the argument of another verb. A save writes `node(file("…"), "")` for the root of the content of another file, and `file("…")` for a file document that a node holds. A name with a capital letter constructs the loaded document type of that name. Any other name must be registered with `register_marker_function!(:name, f)`, and the interpreter calls `f(project, args...)`.
+**The Julia parser reads a marker, and a small interpreter runs it. Nothing calls `eval`.** The interpreter accepts only a call to a plain name whose arguments are literals, keyword arguments, vectors, tuples, named tuples or such calls. The one other head is a name qualified by one module, for a value of an outside type that a file builds from its text, as the next paragraph says. An operator, an assignment, a bare name other than `nothing`, the name of a type that a file may build or the name of a function that a file may name, and any control flow are not markers. So opening a project can not run code, and a marker stays data that a program can analyse. `file` and `node` belong to the load. `file("…")` gives the file document in every place: as the whole value of a slot, and as the argument of another verb. A save writes `node(file("…"), "")` for the root of the content of another file, and `file("…")` for a file document that a node holds. A name with a capital letter constructs the loaded document type of that name. Any other name must have a method of `get_marker_function(::Val{:name})` that answers `f`, and the interpreter calls `f(project, args...)`.
 
 **A date is written with the name of its module.** A value of a type of no package of the editor names its package, so the text says where the type comes from: `Dates.Date("2026-11-24")` and `Dates.DateTime("2026-11-24T10:15:00")`, the text that Julia prints with `repr`. The reader builds such a value from its one text, and only for the types of its list, which are `Dates.Date` and `Dates.DateTime`. It finds the module with `load_standard_library!` of the kernel, which loads a standard library of `LOADABLE_STANDARD_LIBRARIES` when no module of the process holds it yet. So a file never makes the editor load a package that is not on that list, and the platform depends on no package for a date. Each other qualified name, such as `Base.Cmd("ls")`, is an error that names the types of the list. The writer writes a `Date` and a `DateTime` in this form wherever they are: a field of a document, an element of a vector, or a field of a record of a `RecordTable`.
 
-The first registration of a name wins. A second, different function logs a warning and is not used, because otherwise the order of the `__init__` calls would choose the winner. Two formats that need one name share a generic function instead: `section` calls `get_document_section`, and Markdown and RST each add a method for their own root type.
+A verb is a method of `get_marker_function(::Val{name})`. Two methods for one verb are an error when the second package compiles, because otherwise the order of the loads would choose the winner. Two formats that need one name share a generic function instead: `section` calls `get_document_section`, and Markdown and RST each add a method for their own root type.
 
 ### The file of a format
 
@@ -127,7 +127,7 @@ The reader reads the string with the parser of the format that has the extension
 
 The serialization slice depends only on the kernel and the `Serialization` standard library, and on no domain. The file-format slice uses it for the binary half of `write_document_file!` and `read_document_file`, and reads and writes each other file through the format of its extension. Each domain with a file type depends on `ProjecturedPlatform` for it; [domain-anatomy.md](../../../design/domain-anatomy.md) shows where the file type sits in a domain.
 
-Its `__init__` registers the `section` marker. Plain text declares a path with no extension and `.txt`, and `.pred` its own extension; the domains declare `.json`, `.xml`, `.md`, `.markdown`, `.rst`, `.yaml`, `.yml`, `.math`, `.sql` and `.jl` with their formats. `ProjecturedJulia` also registers the marker `definition`.
+It gives the `section` marker with a method of `get_marker_function`. Plain text declares a path with no extension and `.txt`, and `.pred` its own extension; the domains declare `.json`, `.xml`, `.md`, `.markdown`, `.rst`, `.yaml`, `.yml`, `.math`, `.sql` and `.jl` with their formats. `ProjecturedJulia` also gives the marker `definition`.
 
 ## Design decisions
 
@@ -137,7 +137,7 @@ Its `__init__` registers the `section` marker. Plain text declares a path with n
 - **A marker is data, not code.** The restricted interpreter keeps a project from running code when it opens.
 - **Any loaded document type can be built, and a type that its package calls data.** A file names data: a subtype of `Document`, a type for which `is_pred_constructible` is `true`, or a function that its package marks the same way, which a file names as a value and never calls (the owner, 2026-10-29, plan/done/a-roster-and-its-arrangement-cost-what-changed.md). The owner chose this over a list of offered types (plan/pending/packages-compose-by-seams.md, C16), so no package lists its types and a file can hold any document of the session.
 - **A `.pred` file writes a node of a format inline, not in a file beside it.** One workflow stays one file, and every holder of documents in a `.pred` file gets the same answer: a dashboard card, a workflow, a study saved from its tab. The alternatives were a folder save for every `.pred` file, and one for a workflow only (plan/done/a-study-and-a-workflow-read-as-one-quiet-outline.md, D7).
-- **The first registration of a marker name wins.** A silent overwrite would let the load order choose the function, and the loser would fail only when a file loads.
+- **A marker name has one method.** A second method for one name is an error when its package compiles, so the load order does not choose the function.
 
 ## Usage
 
@@ -145,7 +145,7 @@ Its `__init__` registers the `section` marker. Plain text declares a path with n
 save_document(document, "state.pdoc")
 loaded = load_document("state.pdoc")
 
-register_marker_function!(:definition, (project, file, name) -> find_julia_definition(file, name))
+get_marker_function(::Val{:definition}) = (project, file, name) -> find_julia_definition(file, name)
 
 project = FileProject("data", Any[JsonFile("a.json", object), XmlFile("b.xml", element)])
 save_project!(project)                                   # false, with a logged reason, on an orphan
