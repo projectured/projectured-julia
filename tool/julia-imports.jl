@@ -93,9 +93,8 @@ is_import_form(form) = form isa Expr && form.head in (:using, :import)
 function collect_used_names!(names, x)
     x isa Symbol && return push!(names, x)
     x isa Expr || return names
+    # A name in a quoted expression counts: with no `esc`, it resolves in this module.
     x.head in (:using, :import, :export, :public, :inert, :module, :line) && return names
-    # A quoted expression: only the parts that `$` puts in it are names of the scope.
-    x.head === :quote && return collect_interpolated_names!(names, x)
     if x.head === :. && length(x.args) == 2 && x.args[2] isa QuoteNode
         collect_used_names!(names, x.args[1])     # `a.b`: only `a` is a name of the scope
         return names
@@ -111,14 +110,32 @@ function collect_used_names!(names, x)
     names
 end
 
-function collect_interpolated_names!(names, x)
-    x isa Expr || return names
-    if x.head === :$
-        foreach(a -> collect_used_names!(names, a), x.args)
+"""
+The names that `form` uses in `scope`, also after its macros expand: a name that a
+macro emits with `esc` resolves in `scope`, as `Reference` in the field that
+`@document` adds.
+"""
+function collect_form_names!(names, scope::Module, form)
+    collect_used_names!(names, form)
+    unwrapped = unwrap_documented_module(form)
+    unwrapped isa Expr && unwrapped.head === :module && return names
+    expanded = try
+        macroexpand(scope, form; recursive = true)
+    catch
         return names
     end
-    foreach(a -> collect_interpolated_names!(names, a), x.args)
-    names
+    collect_used_names!(names, expanded)
+end
+
+"""The names that the written `const X = …` lines of `forms` bind."""
+function collect_constant_names(forms)
+    bound = Set{Symbol}()
+    for form in forms
+        form isa Expr && form.head === :const && form.args[1] isa Expr &&
+            form.args[1].head === :(=) && form.args[1].args[1] isa Symbol &&
+            push!(bound, form.args[1].args[1])
+    end
+    bound
 end
 
 """
@@ -356,12 +373,13 @@ function run_imports(arguments)
         header = get(headers, part.module_path, nothing)
         written = [form for form in vcat(part.forms, header === nothing ? Any[] : header.forms)
                    if is_import_form(form)]
-        given = Set{Symbol}()
+        # A written `const` line binds its name in the module; a loop binds no written name.
+        given = collect_constant_names(vcat(part.forms, header === nothing ? Any[] : header.forms))
         for form in written
             union!(given, collect_given_names(form, scope, exports_of, leaving))
         end
         used = Set{Symbol}()
-        foreach(form -> is_import_form(form) || collect_used_names!(used, form), part.forms)
+        foreach(form -> is_import_form(form) || collect_form_names!(used, scope, form), part.forms)
         needs = Dict{Module,Set{Symbol}}()
         bare = Set{Module}()
         for name in used
@@ -390,9 +408,49 @@ function run_imports(arguments)
             push!(get!(Set{Symbol}, needs, source), name)
         end
         isempty(bare) || union!(get!(Set{Module}, bare_needs, part.module_path), bare)
+        # A written line that takes a name from a package, which gets it from a loop or
+        # from a module that leaves.
+        for form in part.forms
+            is_import_form(form) || continue
+            for argument in form.args
+                (argument isa Expr && argument.head === :(:)) || continue
+                package = find_path_module(scope, import_path(argument.args[1]))
+                (package isa Module && parentmodule(package) === package &&
+                 is_projectured(package)) || continue
+                package_header = get(headers, [nameof(package)], nothing)
+                package_given = package_header === nothing ? Set{Symbol}() :
+                    collect_constant_names(package_header.forms)
+                if package_header !== nothing
+                    for f in package_header.forms
+                        is_import_form(f) &&
+                            union!(package_given, collect_given_names(f, package, exports_of, leaving))
+                    end
+                end
+                for item in argument.args[2:end]
+                    name = imported_name(item)
+                    name in exports_of(package) && continue
+                    name in package_given && continue
+                    isdefined(package, name) || continue
+                    value = getglobal(package, name)
+                    value isa Module && parentmodule(value) === package && continue
+                    Base.binding_module(package, name) === package && !(value isa Module) && continue
+                    println(stderr, "$(relpath(part.file, REPOSITORY_ROOT)): a written line takes ",
+                            "$name from $(nameof(package)), which gets it from a loop; its owner is ",
+                            value isa Module ? parentmodule(value) : Base.binding_module(package, name))
+                end
+            end
+        end
+        package_root = resolve_module(part.module_path[1:1])
+        # A line can name only a package that the package of the part depends on.
+        for source in union(keys(needs), bare)
+            root = fullname(source)[1]
+            root === nameof(package_root) && continue
+            Base.identify_package(package_root, String(root)) === nothing &&
+                println(stderr, "$(relpath(part.file, REPOSITORY_ROOT)): $(nameof(package_root)) ",
+                        "does not depend on $root, which owns a name that it uses")
+        end
         # A relative line that the tool writes reaches a module of a lower package
         # through the package, which must bind it with a written line.
-        package_root = resolve_module(part.module_path[1:1])
         for source in union(keys(needs), bare)
             is_relative_target(scope, source) || continue
             fullname(source)[1] === nameof(package_root) && continue
@@ -462,7 +520,7 @@ function run_imports(arguments)
         header = headers[module_path]
         above = resolve_module(module_path)
         # A name that a written line of the module already gives needs no line.
-        written = Set{Symbol}()
+        written = collect_constant_names(header.forms)
         for form in header.forms
             is_import_form(form) &&
                 union!(written, collect_given_names(form, above, exports_of, leaving))
