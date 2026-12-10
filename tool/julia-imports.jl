@@ -1,6 +1,8 @@
 # usage: julia --project=environment/all tool/julia-imports.jl [--report]
-#            [--without MODULE,...] [PACKAGE ...]
+#            [--root DIRECTORY --prefix PREFIX] [--owners PREFIX,...]
+#            [--without MODULE,...] [--flat PACKAGE,...] [--through PACKAGE] [PACKAGE ...]
 #        julia --project=environment/all tool/julia-imports.jl [--report] --script FILE ...
+#        julia --project=environment/all tool/julia-imports.jl [--report] --exports PACKAGE ...
 #
 # Write the `using` lines that the files of the packages need, so that each file
 # gets each name that it uses from a line that is written in the sources.
@@ -28,17 +30,45 @@
 # `using ..KernelModule` gives nothing, gets no line in the module above, and the
 # tool removes it.
 #
+# A name that a part adds a method to gets an `import` line, because a method
+# after a `using` line defines a new function of the module.
+#
+# Another repository: `--root` names its folder and `--prefix` the start of the
+# names of its packages. `--owners` names the start of the names of more packages
+# whose names get lines. `--flat ProjecturedAll,...` names packages whose export
+# list leaves: a line `using ProjecturedAll` gives only the name of the package.
+# A line for a module of a package that the package of the part does not depend
+# on names the alias in `--through` (default `ProjecturedAll`).
+#
 # `--script FILE ...` reads scripts that run in `Main`. The tool runs the import
 # lines of each script, and gives each name that the script uses, does not
 # define, and that no line gives, a line from the module of projectured that
 # exports it.
+#
+# `--exports PACKAGE ...` writes the export list of a package that a user loads
+# by name: the names that each slice of the package exports, after the line
+# `using .XxxModule` of the package file. A second run brings the list up to date.
 
-const REPOSITORY_ROOT = normpath(joinpath(@__DIR__, ".."))
+const TOOL_ROOT = normpath(joinpath(@__DIR__, ".."))
+
+"""The value of the option `flag` in `ARGS`, or `default`."""
+function find_option(flag, default)
+    k = findfirst(==(flag), ARGS)
+    k === nothing ? default : ARGS[k + 1]
+end
+
+const REPOSITORY_ROOT = normpath(abspath(find_option("--root", TOOL_ROOT)))
+const PACKAGE_PREFIX = find_option("--prefix", "Projectured")
+const OWNER_PREFIXES = unique!([PACKAGE_PREFIX; "Projectured";
+                                split(find_option("--owners", ""), ","; keepempty = false)])
+const FLAT_PACKAGES = Set(Symbol.(split(find_option("--flat", ""), ","; keepempty = false)))
+const THROUGH_PACKAGE = Symbol(find_option("--through", "ProjecturedAll"))
 
 # The reader of include paths of the top-level guard: `find_static_path`,
 # `get_macro_name`, `find_wrapped_form`. Its file also holds its self-test.
 using Test
-include(joinpath(REPOSITORY_ROOT, "test", "kernel", "layering", "CheckTopLevel.jl"))
+using TOML
+include(joinpath(TOOL_ROOT, "test", "kernel", "layering", "CheckTopLevel.jl"))
 
 """
 One part of a file that one module evaluates: the top-level `forms` of the file,
@@ -161,7 +191,9 @@ function collect_given_names(form::Expr, scope::Module, exports_of, leaving = Se
         else
             local_name = imported_name(argument)
             push!(given, local_name)
-            if form.head === :using
+            # A package of `FLAT_PACKAGES` gives only its name.
+            if form.head === :using && !(import_path(argument) == [local_name] &&
+                                         local_name in FLAT_PACKAGES)
                 target = find_path_module(scope, import_path(argument))
                 target === nothing || union!(given, exports_of(target))
             end
@@ -201,7 +233,11 @@ function find_path_module(scope::Module, path)
     current isa Module ? current : nothing
 end
 
-is_projectured(m::Module) = startswith(String(fullname(m)[1]), "Projectured")
+"""Whether a package of `OWNER_PREFIXES` owns `m`: its names get written lines."""
+is_owned_module(m::Module) = any(p -> startswith(String(fullname(m)[1]), p), OWNER_PREFIXES)
+
+"""Whether a package of the repository that the tool reads owns `m`."""
+is_repository_module(m::Module) = startswith(String(fullname(m)[1]), PACKAGE_PREFIX)
 
 # ── The lines that a part needs ──────────────────────────────────────────────
 
@@ -229,11 +265,18 @@ function find_import_source(scope::Module, name::Symbol)
         return nothing
     end
     if owner === scope
-        (value isa Module && parentmodule(value) !== scope && nameof(value) === name &&
-         is_projectured(value)) || return nothing
-        return parentmodule(value)
+        # A constant that a loop binds to a module, a function or a type of another
+        # module of ours stands for that module's binding.
+        value isa Union{Module,Function,DataType,UnionAll} || return nothing
+        source, value_name = try
+            parentmodule(value), nameof(value)
+        catch
+            return nothing
+        end
+        (source !== scope && value_name === name && is_owned_module(source)) || return nothing
+        return value isa Module ? parentmodule(value) : source
     end
-    is_projectured(owner) ? owner : nothing
+    is_owned_module(owner) ? owner : nothing
 end
 
 """
@@ -252,23 +295,53 @@ function find_exporting_module(scope::Module, name::Symbol, owner::Module, modul
 end
 
 """
-Whether a part in `scope` names `target` with a relative path: the scope is a
-submodule of a package, and the target is a module right below a package root.
+Whether a part in `scope` names `target` with a relative path: the target is a
+module right below a package root, and the scope is a submodule of a package or
+the root of the package of the target.
 """
 is_relative_target(scope::Module, target::Module) =
-    length(fullname(scope)) >= 2 && length(fullname(target)) == 2
+    length(fullname(target)) == 2 &&
+    (length(fullname(scope)) >= 2 || fullname(target)[1] === fullname(scope)[1])
+
+"""
+The path that a line of the package `package_root` writes for `target`: the path
+of `target` when the package depends on the package of `target`, else the path
+through the alias that `THROUGH_PACKAGE` binds, else `nothing`.
+"""
+function find_reachable_path(package_root::Module, target::Module)
+    path = fullname(target)
+    (path[1] === nameof(package_root) ||
+     Base.identify_package(package_root, String(path[1])) !== nothing) && return path
+    length(path) >= 2 || return nothing
+    through = Base.identify_package(package_root, String(THROUGH_PACKAGE))
+    (through !== nothing && Base.root_module_exists(through)) || return nothing
+    alias = Base.root_module(through)
+    top = target
+    while length(fullname(top)) > 2
+        top = parentmodule(top)
+    end
+    (isdefined(alias, path[2]) && getglobal(alias, path[2]) === top) || return nothing
+    (THROUGH_PACKAGE, path[2:end]...)
+end
 
 """The path of `target` as an import line of a part in `scope` writes it."""
 function format_import_path(scope::Module, target::Module)
-    is_relative_target(scope, target) || return join(String.(fullname(target)), ".")
-    # `..X` from a module right below the package, `...X` from one below that.
-    repeat(".", length(fullname(scope))) * String(nameof(target))
+    if fullname(target)[1] === fullname(scope)[1]
+        # A module of the same package: `.X` from the root, `..X` from a module right
+        # below the root, and so on.
+        return repeat(".", length(fullname(scope))) * join(String.(fullname(target)[2:end]), ".")
+    end
+    if is_relative_target(scope, target)
+        return repeat(".", length(fullname(scope))) * String(nameof(target))
+    end
+    path = find_reachable_path(Base.moduleroot(scope), target)
+    join(String.(path === nothing ? fullname(target) : path), ".")
 end
 
-function format_using_lines(path::AbstractString, names, indentation)
+function format_using_lines(path::AbstractString, names, indentation; keyword = "using")
     words = sort!(collect(String.(names)))
     lines = String[]
-    current = "$(indentation)using $path: "
+    current = "$(indentation)$keyword $path: "
     first_on_line = true
     for (i, word) in enumerate(words)
         piece = word * (i < length(words) ? "," : "")
@@ -288,12 +361,27 @@ end
 
 function collect_repository_packages()
     sort!([name for name in readdir(joinpath(REPOSITORY_ROOT, "package"))
-           if startswith(name, "Projectured") &&
+           if startswith(name, PACKAGE_PREFIX) &&
               isfile(joinpath(REPOSITORY_ROOT, "package", name, "src", "$name.jl"))])
 end
 
+"""
+Load the package `name`, also one that the environment holds only as a dependency
+of another package, as a test package holds an example package.
+"""
+function load_package(name::AbstractString)
+    id = Base.identify_package(name)
+    if id === nothing
+        manifest = TOML.parsefile(joinpath(dirname(Base.active_project()), "Manifest.toml"))
+        entries = get(get(manifest, "deps", Dict()), name, nothing)
+        entries === nothing && error("the environment does not hold $name")
+        id = Base.PkgId(Base.UUID(entries[1]["uuid"]), name)
+    end
+    Base.require(id)
+end
+
 function resolve_module(path::Vector{Symbol})
-    current = Base.root_module(Base.identify_package(String(path[1])))
+    current = only(m for (id, m) in Base.loaded_modules if id.name == String(path[1]))
     for step in path[2:end]
         current = getglobal(current, step)
     end
@@ -317,12 +405,18 @@ function run_imports(arguments)
     report = "--report" in arguments
     k = findfirst(==("--script"), arguments)
     k === nothing || return run_script_imports(arguments[(k + 1):end], report)
+    k = findfirst(==("--exports"), arguments)
+    k === nothing || return run_package_exports(arguments[(k + 1):end], report)
     leaving = Set{Symbol}()
     package_names = String[]
     i = 1
     while i <= length(arguments)
         if arguments[i] == "--without"
             union!(leaving, Symbol.(split(arguments[i + 1], ",")))
+            i += 2
+            continue
+        end
+        if arguments[i] in ("--root", "--prefix", "--owners", "--flat", "--through")
             i += 2
             continue
         end
@@ -334,7 +428,7 @@ function run_imports(arguments)
     parts = SourcePart[]
     for name in package_names
         try
-            Base.require(Main, Symbol(name))
+            load_package(name)
         catch exception
             println(stderr, "the package $name does not load: ", sprint(showerror, exception))
             continue
@@ -354,7 +448,8 @@ function run_imports(arguments)
         form.head === :export || continue
         union!(get!(Set{Symbol}, written_exports, part.module_path), form.args)
     end
-    exports_of(m::Module) = is_projectured(m) ?
+    # A module of another repository gives what it exports when it loads.
+    exports_of(m::Module) = is_repository_module(m) ?
         union(get(written_exports, collect(Symbol, fullname(m)), Set{Symbol}()), (nameof(m),)) :
         Set{Symbol}(names(m))
 
@@ -367,7 +462,7 @@ function run_imports(arguments)
     # bare relative line can name.
     modules = Module[]
     for root in Base.loaded_modules_array()
-        (is_projectured(root) && parentmodule(root) === root) || continue
+        (is_owned_module(root) && parentmodule(root) === root) || continue
         for n in names(root; all = true)
             isdefined(root, n) || continue
             m = getglobal(root, n)
@@ -376,29 +471,53 @@ function run_imports(arguments)
     end
     sort!(unique!(modules); by = m -> join(String.(fullname(m)), "."))
 
+    # The forms of each module, from each of its files: a `using` line in one file
+    # gives its names to each file of the module.
+    module_forms = Dict{Vector{Symbol},Vector{Any}}()
+    for part in parts
+        append!(get!(Vector{Any}, module_forms, part.module_path), part.forms)
+    end
+
     for part in parts
         isempty(part.module_path) && continue
         scope = resolve_module(part.module_path)
         header = get(headers, part.module_path, nothing)
-        written = [form for form in vcat(part.forms, header === nothing ? Any[] : header.forms)
-                   if is_import_form(form)]
+        written = [form for form in module_forms[part.module_path] if is_import_form(form)]
         # A written `const` line binds its name in the module; a loop binds no written name.
-        given = collect_constant_names(vcat(part.forms, header === nothing ? Any[] : header.forms))
+        given = collect_constant_names(module_forms[part.module_path])
         for form in written
             union!(given, collect_given_names(form, scope, exports_of, leaving))
         end
         used = Set{Symbol}()
         foreach(form -> is_import_form(form) || collect_form_names!(used, scope, form), part.forms)
+        # A name that the part adds a method to needs an `import` line: after a `using`
+        # line, the method would define a new function of the module.
+        extended = Set{Symbol}()
+        foreach(form -> collect_method_names!(extended, form), part.forms)
+        imported = Set{Symbol}()
+        for form in written
+            form.head === :import &&
+                union!(imported, collect_given_names(form, scope, exports_of, leaving))
+        end
         needs = Dict{Module,Set{Symbol}}()
+        extensions = Dict{Module,Set{Symbol}}()
         bare = Set{Module}()
+        constants = collect_constant_names(module_forms[part.module_path])
         for name in used
+            if name in extended && !(name in imported) && !(name in constants)
+                source = find_import_source(scope, name)
+                if source !== nothing
+                    push!(get!(Set{Symbol}, extensions, source), name)
+                    continue
+                end
+            end
             name in given && continue
             source = find_import_source(scope, name)
             source === nothing && continue
             # A relative line is a bare `using ..X` (PAR-QUALIFIED-EXTENSION): it names a
             # module right below a package root, which binds the name of the module and
             # gives what it exports.
-            if length(fullname(scope)) >= 2
+            if length(fullname(scope)) >= 2 || fullname(source)[1] === fullname(scope)[1]
                 value = getglobal(scope, name)
                 if value isa Module && nameof(value) === name && length(fullname(value)) == 2
                     push!(bare, value)
@@ -425,7 +544,7 @@ function run_imports(arguments)
                 (argument isa Expr && argument.head === :(:)) || continue
                 package = find_path_module(scope, import_path(argument.args[1]))
                 (package isa Module && parentmodule(package) === package &&
-                 is_projectured(package)) || continue
+                 is_owned_module(package)) || continue
                 package_header = get(headers, [nameof(package)], nothing)
                 package_given = package_header === nothing ? Set{Symbol}() :
                     collect_constant_names(package_header.forms)
@@ -437,7 +556,8 @@ function run_imports(arguments)
                 end
                 for item in argument.args[2:end]
                     name = imported_name(item)
-                    name in exports_of(package) && continue
+                    # A package of `FLAT_PACKAGES` loses its export list.
+                    name in exports_of(package) && !(nameof(package) in FLAT_PACKAGES) && continue
                     name in package_given && continue
                     isdefined(package, name) || continue
                     value = getglobal(package, name)
@@ -451,16 +571,14 @@ function run_imports(arguments)
         end
         package_root = resolve_module(part.module_path[1:1])
         # A line can name only a package that the package of the part depends on.
-        for source in union(keys(needs), bare)
-            root = fullname(source)[1]
-            root === nameof(package_root) && continue
-            Base.identify_package(package_root, String(root)) === nothing &&
+        for source in union(keys(needs), keys(extensions), bare)
+            find_reachable_path(package_root, source) === nothing &&
                 println(stderr, "$(relpath(part.file, REPOSITORY_ROOT)): $(nameof(package_root)) ",
-                        "does not depend on $root, which owns a name that it uses")
+                        "does not depend on $(fullname(source)[1]), which owns a name that it uses")
         end
         # A relative line that the tool writes reaches a module of a lower package
         # through the package, which must bind it with a written line.
-        for source in union(keys(needs), bare)
+        for source in union(keys(needs), keys(extensions), bare)
             is_relative_target(scope, source) || continue
             fullname(source)[1] === nameof(package_root) && continue
             push!(get!(Set{Symbol}, get!(Dict{Module,Set{Symbol}}, alias_needs,
@@ -482,11 +600,10 @@ function run_imports(arguments)
             step in leaving && continue
             source = find_import_source(above, step)
             source === nothing && continue
-            Base.binding_module(above, step) === above || continue
             push!(get!(Set{Symbol}, get!(Dict{Module,Set{Symbol}}, alias_needs,
                                          collect(Symbol, fullname(above))), source), step)
         end
-        isempty(needs) && continue
+        isempty(needs) && isempty(extensions) && continue
         line = find_first_code_line(part.forms)
         if line === nothing
             println(stderr, "$(relpath(part.file, REPOSITORY_ROOT)): no line of code to ",
@@ -497,6 +614,10 @@ function run_imports(arguments)
         for (source, names) in sort!(collect(needs); by = p -> join(String.(fullname(p[1])), "."))
             append!(lines, format_using_lines(format_import_path(scope, source), names, ""))
         end
+        for (source, names) in sort!(collect(extensions); by = p -> join(String.(fullname(p[1])), "."))
+            append!(lines, format_using_lines(format_import_path(scope, source), names, "";
+                                              keyword = "import"))
+        end
         push!(get!(Vector{Tuple{Int,Vector{String}}}, edits, part.file), (line, lines))
     end
     # The bare lines of a module go into the file of its `module` line, beside its
@@ -504,6 +625,17 @@ function run_imports(arguments)
     for (module_path, sources) in bare_needs
         header = headers[module_path]
         scope = resolve_module(module_path)
+        # A module of the package itself is defined by an `include` of the package
+        # file, so its line belongs after that `include`, which the tool does not place.
+        if length(module_path) == 1
+            for source in sources
+                fullname(source)[1] === module_path[1] || continue
+                println(stderr, "$(relpath(header.file, REPOSITORY_ROOT)): needs `using ",
+                        format_import_path(scope, source), "` after the include of ",
+                        nameof(source))
+            end
+            sources = Set(m for m in sources if fullname(m)[1] !== module_path[1])
+        end
         present = Set{Module}()
         for form in header.forms
             (form isa Expr && form.head === :using) || continue
@@ -536,11 +668,17 @@ function run_imports(arguments)
         end
         line = find_first_code_line(header.forms)
         line === nothing && continue
+        # A module of a package that the package does not depend on comes through the
+        # alias of `THROUGH_PACKAGE`.
+        by_path = Dict{String,Set{Symbol}}()
+        for (source, names) in needs, name in setdiff(names, written)
+            path = find_reachable_path(Base.moduleroot(above), getglobal(source, name))
+            path = path === nothing ? fullname(source) : path[1:(end - 1)]
+            push!(get!(Set{Symbol}, by_path, join(String.(path), ".")), name)
+        end
         lines = String[]
-        for (source, names) in sort!(collect(needs); by = p -> join(String.(fullname(p[1])), "."))
-            names = setdiff(names, written)
-            isempty(names) && continue
-            append!(lines, format_using_lines(join(String.(fullname(source)), "."), names, ""))
+        for (path, names) in sort!(collect(by_path); by = first)
+            append!(lines, format_using_lines(path, names, ""))
         end
         isempty(lines) && continue
         push!(get!(Vector{Tuple{Int,Vector{String}}}, edits, header.file), (line, lines))
@@ -603,6 +741,71 @@ function write_lines!(file, blocks)
     write(file, join(text, "\n") * "\n")
 end
 
+# ── The export list of a package ─────────────────────────────────────────────
+
+"""An `export` statement of `words`, wrapped at 92 columns under the first name."""
+function format_export_lines(words)
+    lines = String[]
+    current = "export "
+    for (i, word) in enumerate(words)
+        piece = word * (i < length(words) ? "," : "")
+        if length(current) > 7 && length(current) + 1 + length(piece) > 92
+            push!(lines, rstrip(current))
+            current = "       "
+        end
+        current *= (length(current) > 7 ? " " : "") * piece
+    end
+    push!(lines, current)
+    lines
+end
+
+"""
+Write the export list of each package of `package_names`: after each line
+`using .XxxModule` of the package file that loads a slice of the package, an
+`export` statement with the names that the slice exports, sorted. An `export`
+statement that stands directly after the line is replaced, so a second run
+brings the list up to date.
+"""
+function run_package_exports(package_names, report)
+    for name in package_names
+        load_package(name)
+        package = Base.invokelatest(resolve_module, [Symbol(name)])
+        file = joinpath(REPOSITORY_ROOT, "package", name, "src", "$name.jl")
+        text = readlines(file; keep = false)
+        out = String[]
+        i = 1
+        written = 0
+        while i <= length(text)
+            line = text[i]
+            push!(out, line)
+            i += 1
+            m = match(r"^using \.([A-Za-z0-9_]+)\s*$", line)
+            m === nothing && continue
+            slice_name = Symbol(m.captures[1])
+            slice = Base.invokelatest(isdefined, package, slice_name) ?
+                Base.invokelatest(getglobal, package, slice_name) : nothing
+            (slice isa Module && parentmodule(slice) === package) || continue
+            # The export statement that stands directly after the line leaves.
+            if i <= length(text) && startswith(text[i], "export ")
+                i += 1
+                while i <= length(text) && startswith(text[i], "       ")
+                    i += 1
+                end
+            end
+            exported = sort!([String(n) for n in Base.invokelatest(names, slice)
+                              if n !== slice_name])
+            isempty(exported) && continue
+            append!(out, format_export_lines(exported))
+            written += length(exported)
+        end
+        if report
+            println("$name: $written names")
+        else
+            write(file, join(out, "\n") * "\n")
+        end
+    end
+end
+
 # ── Scripts ──────────────────────────────────────────────────────────────────
 
 """The name that a signature defines, or `nothing` for a qualified one."""
@@ -614,6 +817,24 @@ function find_definition_name(signature)
     name = signature.args[1]
     name isa Expr && name.head === :curly && (name = name.args[1])
     name isa Symbol ? name : nothing
+end
+
+"""
+The names that a form adds a method to with no module before the name:
+`f(…) = …`, `function f(…)`, `function f end`, also under a macro or in a block.
+"""
+function collect_method_names!(names, x)
+    x isa Expr || return names
+    if x.head === :function && x.args[1] isa Symbol
+        push!(names, x.args[1])
+    elseif x.head === :function ||
+           (x.head === :(=) && x.args[1] isa Expr && x.args[1].head in (:call, :where, :(::)))
+        name = find_definition_name(x.args[1])
+        name === nothing || push!(names, name)
+    elseif x.head in (:block, :toplevel, :macrocall)
+        foreach(a -> collect_method_names!(names, a), x.args)
+    end
+    names
 end
 
 """Each name that the top-level `forms` of a script define."""
@@ -657,7 +878,7 @@ a script loads a package by its name.
 function find_script_needs(scope::Module, forms, defined)
     modules = Module[]
     for root in Base.loaded_modules_array()
-        (is_projectured(root) && parentmodule(root) === root) || continue
+        (is_owned_module(root) && parentmodule(root) === root) || continue
         push!(modules, root)
         for n in names(root; all = true)
             isdefined(root, n) || continue
