@@ -1,30 +1,37 @@
 # usage: julia --project=environment/all tool/julia-imports.jl [--report]
 #            [--without MODULE,...] [PACKAGE ...]
+#        julia --project=environment/all tool/julia-imports.jl [--report] --script FILE ...
 #
 # Write the `using` lines that the files of the packages need, so that each file
 # gets each name that it uses from a line that is written in the sources.
 #
 # The tool loads the packages. For each part of a file that a module evaluates,
-# it reads the names that the part uses and the `using` and `import` lines that
-# the part and the file of its module hold. A name that resolves in the module
-# but that no written line gives, and that a module of projectured owns, gets a
-# line from the module that owns it:
+# it reads the names that the part uses, also after its macros expand, and the
+# `using` and `import` lines that the part and the file of its module hold. A
+# name that resolves in the module but that no written line gives, and that a
+# module of projectured owns, gets a line:
 #
 #     using ProjecturedKernel.CellModule: get_cell_value   # a file of a package module
-#     using ..CellModule: get_cell_value                   # a file of a submodule
+#     using ..CellModule                                    # the `module` file of a submodule
 #
-# A relative line `using ..X` reaches the module `X` through the module above.
-# When that module binds `X` with no written line, its file gets one, such as
+# A relative line is bare (PAR-QUALIFIED-EXTENSION), and names a module that
+# exports the name. It reaches the module `X` through the module above. When that
+# module binds `X` with no written line, its file gets one, such as
 # `using ProjecturedKernel: CellModule`.
 #
-# A name that a macro of a written line exports is not seen, so the tool can
-# write a line that the file does not need; a second line for the same name is
-# harmless. `--report` prints the lines and writes nothing. With no package
-# named, the tool reads each package of the repository.
+# The reader takes a few local names for global ones, so the tool can write a
+# line that the file does not need; such a line is harmless where the package
+# depends on the owner. `--report` prints the lines and writes nothing. With no
+# package named, the tool reads each package of the repository.
 #
 # `--without KernelModule,PlatformModule` names modules that leave: a line
 # `using ..KernelModule` gives nothing, gets no line in the module above, and the
 # tool removes it.
+#
+# `--script FILE ...` reads scripts that run in `Main`. The tool runs the import
+# lines of each script, and gives each name that the script uses, does not
+# define, and that no line gives, a line from the module of projectured that
+# exports it.
 
 const REPOSITORY_ROOT = normpath(joinpath(@__DIR__, ".."))
 
@@ -308,6 +315,8 @@ end
 
 function run_imports(arguments)
     report = "--report" in arguments
+    k = findfirst(==("--script"), arguments)
+    k === nothing || return run_script_imports(arguments[(k + 1):end], report)
     leaving = Set{Symbol}()
     package_names = String[]
     i = 1
@@ -592,6 +601,157 @@ function write_lines!(file, blocks)
         splice!(text, at:at - 1, [[indentation * l for l in lines]; ""])
     end
     write(file, join(text, "\n") * "\n")
+end
+
+# ── Scripts ──────────────────────────────────────────────────────────────────
+
+"""The name that a signature defines, or `nothing` for a qualified one."""
+function find_definition_name(signature)
+    while signature isa Expr && signature.head in (:where, :(::))
+        signature = signature.args[1]
+    end
+    signature isa Expr && signature.head === :call || return nothing
+    name = signature.args[1]
+    name isa Expr && name.head === :curly && (name = name.args[1])
+    name isa Symbol ? name : nothing
+end
+
+"""Each name that the top-level `forms` of a script define."""
+function collect_defined_names!(names, x)
+    x isa Expr || return names
+    if x.head in (:function, :macro)
+        name = find_definition_name(x.args[1])
+        name === nothing || push!(names, x.head === :macro ? Symbol("@", name) : name)
+    elseif x.head === :(=)
+        target = x.args[1]
+        if target isa Symbol
+            push!(names, target)
+        elseif target isa Expr && target.head === :tuple
+            foreach(a -> a isa Symbol && push!(names, a), target.args)
+        else
+            name = find_definition_name(target)
+            name === nothing || push!(names, name)
+        end
+    elseif x.head === :struct
+        name = x.args[2]
+        name isa Expr && name.head === :<: && (name = name.args[1])
+        name isa Expr && name.head === :curly && (name = name.args[1])
+        name isa Symbol && push!(names, name)
+    elseif x.head in (:abstract, :primitive)
+        name = x.args[1]
+        name isa Expr && name.head === :<: && (name = name.args[1])
+        name isa Expr && name.head === :curly && (name = name.args[1])
+        name isa Symbol && push!(names, name)
+    elseif x.head in (:const, :global, :block, :toplevel, :macrocall)
+        foreach(a -> collect_defined_names!(names, a), x.args)
+    end
+    names
+end
+
+"""
+The names that a script uses in `scope`, does not define, and that no line gives,
+each under the module of projectured that exports it: the module that owns the
+name when it exports it, else the first one. The name of a package gets no line:
+a script loads a package by its name.
+"""
+function find_script_needs(scope::Module, forms, defined)
+    modules = Module[]
+    for root in Base.loaded_modules_array()
+        (is_projectured(root) && parentmodule(root) === root) || continue
+        push!(modules, root)
+        for n in names(root; all = true)
+            isdefined(root, n) || continue
+            m = getglobal(root, n)
+            m isa Module && parentmodule(m) === root && m !== root && push!(modules, m)
+        end
+    end
+    used = Set{Symbol}()
+    foreach(form -> is_import_form(form) || collect_form_names!(used, scope, form), forms)
+    found = Dict{Module,Set{Symbol}}()
+    for name in used
+        (name in defined || isdefined(scope, name)) && continue
+        exporters = [m for m in modules if Base.isexported(m, name) && isdefined(m, name) &&
+                                           !(parentmodule(m) === m && nameof(m) === name)]
+        isempty(exporters) && continue
+        owners = [m for m in exporters if Base.binding_module(m, name) === m]
+        source = isempty(owners) ? first(exporters) : first(owners)
+        push!(get!(Set{Symbol}, found, source), name)
+    end
+    found
+end
+
+"""
+The lines that give the names of a script. The script runs its import lines in a
+module of its own, so a name of one script does not count for another. The lines
+that a first pass finds run too, so a second pass reads what their macros emit.
+"""
+function run_script_imports(files, report)
+    roots = Module[]
+    edits = Dict{String,Tuple{Int,Vector{String}}}()
+    for file in files
+        file = abspath(file)
+        forms = Meta.parseall(read(file, String); filename = file).args
+        # A script that wraps its code in a `module` gets its lines in the module.
+        wrapped = [unwrap_documented_module(form) for form in forms
+                   if unwrap_documented_module(form) isa Expr &&
+                      unwrap_documented_module(form).head === :module]
+        length(wrapped) == 1 && (forms = wrapped[1].args[3].args)
+        scope = Module(:ScriptScope)
+        for form in forms
+            is_import_form(form) || continue
+            try
+                Core.eval(scope, form)
+            catch exception
+                println(stderr, "$(relpath(file, REPOSITORY_ROOT)): $form fails: ",
+                        sprint(showerror, exception))
+            end
+        end
+        defined = Set{Symbol}()
+        foreach(form -> collect_defined_names!(defined, form), forms)
+        needs = Dict{Module,Set{Symbol}}()
+        for _ in 1:3
+            # The import lines ran after this function started, so the reads of the
+            # new bindings run in the latest world.
+            found = Base.invokelatest(find_script_needs, scope, forms, defined)
+            isempty(found) && break
+            for (source, names) in found
+                union!(get!(Set{Symbol}, needs, source), names)
+                Core.eval(scope, Expr(:using, Expr(:(:), Expr(:., fullname(source)...),
+                                                   (Expr(:., n) for n in names)...)))
+            end
+        end
+        isempty(needs) && continue
+        # The lines go after the last import line of the head of the script.
+        line = nothing
+        last_import = 0
+        for (i, form) in enumerate(forms)
+            is_import_form(form) && (last_import = i)
+        end
+        for form in forms[(last_import + 1):end]
+            form isa LineNumberNode && (line = form.line; break)
+        end
+        if line === nothing
+            println(stderr, "$(relpath(file, REPOSITORY_ROOT)): no line of code after the imports")
+            continue
+        end
+        lines = String[]
+        for (source, names) in sort!(collect(needs); by = p -> join(String.(fullname(p[1])), "."))
+            append!(lines, format_using_lines(join(String.(fullname(source)), "."), names, ""))
+        end
+        edits[file] = (line, lines)
+    end
+    total = 0
+    for file in sort!(collect(keys(edits)))
+        line, lines = edits[file]
+        total += length(lines)
+        if report
+            println(relpath(file, REPOSITORY_ROOT))
+            foreach(text -> println("  $line: ", text), lines)
+        else
+            write_lines!(file, [(line, lines)])
+        end
+    end
+    println(stderr, "$(length(edits)) files, $total lines", report ? " (report, nothing written)" : "")
 end
 
 run_imports(ARGS)
