@@ -392,11 +392,14 @@ Of 2026-12-09:
 - If step 5 starts: "yes, continue with step 5".
 - If step 5 lands, `main` is pushed and the daily timer starts, and if step 6 starts: "yes, land
   it, push, and continue with step 6".
+- If step 6 lands and `main` is pushed: "yes, land it and push".
+- If the limit of 1 h for the time from a push to the CI run that confirms it is right: "Yes".
 
 ## 9. Open points for the owner
 
-- The limit of the time from a push to the CI run that confirms it, 1 h. The owner named no value.
-- The first real issue (step 5).
+- The first real issue (step 5). When the plan closed, the store held no finding. The first daily
+  run of the guard writes one if a number is over its limit. The owner types yes at a terminal to
+  publish it.
 
 ## 10. The problems of CI (2026-12-09, found, not fixed)
 
