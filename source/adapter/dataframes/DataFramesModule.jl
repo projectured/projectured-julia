@@ -15,9 +15,6 @@ module DataFramesModule
 
 using DataFrames
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..DocumentModule: get_document_title, copy_document, has_document_duplicate
 import ..GestureBindingModule: get_document_gesture_bindings_own, read_gesture
@@ -32,6 +29,32 @@ import ..EditorModule: make_change
 import ..CollectionModule: is_table, get_table_row_count, get_table_column_names, get_table_column_type,
                            get_table_value, find_table_column, make_table_part, make_table_document
 import ..AssistantModule: get_assistant_api_declaration, get_assistant_api_description
+
+using ..AgentModule
+using ..AppearanceModule
+using ..ArrangementModule
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..EditorModule
+using ..EventModule
+using ..FocusModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..OperationModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..ScreenModule
+using ..StyleModule
+using ..ToolModule
+using ..TooltipModule
+using ..WidgetModule
 
 export DataFrameColumnFilter, DataFrameSortKey, DataFrameQuery
 export DataFrameView, DataFrameCellEdit, DataFrameViewRows, DataFrameViewRow,

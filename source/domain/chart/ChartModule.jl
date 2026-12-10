@@ -25,8 +25,6 @@ rather than this file guessing.
 """
 module ChartModule
 
-using ..KernelModule
-using ..PlatformModule
 using Dates: Dates
 
 # Imported to extend: this module adds a method to each of these.
@@ -40,6 +38,33 @@ import ..DocumentModule: get_document_title, has_document_duplicate
 import ..PaneModule: describe_document
 import ..AssistantModule: get_assistant_api_description
 import ..NaturalModule: make_natural_graphics_rows
+
+using ..AgentModule
+using ..CellModule
+using ..CellStructModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EditorModule
+using ..EventModule
+using ..FocusModule
+using ..FrameStatisticsModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..OperationModule
+using ..PlotModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..ScreenModule
+using ..SerializationModule
+using ..StyleModule
+using ..ToolModule
+using ..WidgetModule
 
 export ChartSampleReferenceStep
 export ChartTheme, ScaledChartTheme

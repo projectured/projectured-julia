@@ -16,6 +16,8 @@ module ProjecturedDatabase
 
 using ProjecturedKernel
 
+using ProjecturedKernel: DocumentModule, OperationModule, ReferenceModule
+
 for _src in (ProjecturedKernel,)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

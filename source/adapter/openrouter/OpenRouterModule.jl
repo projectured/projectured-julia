@@ -16,9 +16,10 @@ Nothing binds the model by itself: a window that wants it calls
 """
 module OpenRouterModule
 
-using ..KernelModule
 using HTTP
 using JSON3
+
+using ..ToolModule
 
 export make_openrouter_relevance_model
 

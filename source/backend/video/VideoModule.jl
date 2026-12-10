@@ -10,8 +10,6 @@ with FFMPEG. The method of `record_video` extends the generic function of
 """
 module VideoModule
 
-using ..KernelModule
-using ..PlatformModule
 using ProjecturedSDL
 import FFMPEG
 
@@ -21,6 +19,21 @@ import ..BackendModule: record_video, initialize_backend!, quit_backend!,
        get_display_size, configure_devices!, shows_held_frames
 import ..EditorModule: get_frame_clock_time
 import ..SettingsModule: apply_settings!, read_settings!
+
+using ..BackendModule
+using ..CellModule
+using ..ClockModule
+using ..DeviceModule
+using ..EventModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..OperationModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..ScreenModule
+using ..SelectionModule
+using ..StyleModule
 
 export record_video, encode_frames_to_video!
 

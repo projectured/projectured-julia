@@ -14,6 +14,11 @@ module ProjecturedVideo
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: BackendModule, CellModule, ClockModule, DeviceModule, EditorModule,
+    EventModule, GestureModule, IntentModule, OperationModule, ProjectionModule,
+    ReferenceModule, SelectionModule
+using ProjecturedPlatform: GraphicsModule, ScreenModule, SettingsModule, StyleModule
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

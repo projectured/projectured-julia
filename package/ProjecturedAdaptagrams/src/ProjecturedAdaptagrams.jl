@@ -12,6 +12,8 @@ module ProjecturedAdaptagrams
 
 using ProjecturedGraph
 
+using ProjecturedGraph: GraphModule
+
 for _src in (ProjecturedGraph,)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

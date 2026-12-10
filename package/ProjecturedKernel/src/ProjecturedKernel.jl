@@ -52,7 +52,6 @@ include("../../../source/kernel/KernelModule.jl")                    # every mod
 
 # A user who loads the package by name gets every module of it and every name that
 # one of them exports.
-using .KernelModule
 for _n in names(KernelModule)
     _n === :KernelModule || Core.eval(@__MODULE__, Expr(:export, _n))
 end

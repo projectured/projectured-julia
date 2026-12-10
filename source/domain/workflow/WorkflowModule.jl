@@ -18,9 +18,6 @@ module WorkflowModule
 
 import Dates
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, map_operation_backward, map_reference_forward, map_reference_backward
 import ..EditorModule: make_change
@@ -36,6 +33,34 @@ import ..TreeModule: get_tree_children_steps, is_explorer_entry_type, is_session
 import ..DisplayModule: make_workload_file
 import ..AssistantModule: get_assistant_api_description
 import ..NaturalModule: make_natural_graphics_rows
+
+using ..AgentModule
+using ..ArrangementModule
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EditorModule
+using ..FileFormatModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..IoMapModule
+using ..LayoutModule
+using ..NaturalModule
+using ..OperationModule
+using ..OutlineModule
+using ..PaneModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..RosterModule
+using ..SelectionModule
+using ..SerializationModule
+using ..StyleModule
+using ..ToolModule
+using ..TooltipModule
+using ..WidgetModule
 
 export WorkflowDocument, WorkflowStep, WorkflowDecision, WorkflowOption, WorkflowEntry,
        WorkflowJournal, WORKFLOW_STEP_STATES, WORKFLOW_OPTION_STATES,

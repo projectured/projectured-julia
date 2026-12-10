@@ -15,6 +15,14 @@ module ProjecturedLanguageServer
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: CellModule, DocumentModule, EditorModule, OperationModule,
+    ReferenceModule
+using ProjecturedPlatform: DomainModule, FileFormatModule, GraphicsModule,
+    ProjectionAlgebraModule, SerializationModule, StyleModule, TextModule, UndoModule,
+    WidgetModule
+
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

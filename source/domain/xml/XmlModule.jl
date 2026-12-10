@@ -12,15 +12,29 @@ The domain includes:
 """
 module XmlModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..SerializationModule: make_reference_leaf, find_reference_marker, make_document_seed,
                               get_file_format_extensions, get_file_format_domain,
                               parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format
 import ..DisplayModule: make_workload_file
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EventModule
+using ..GestureBindingModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SelectionModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..TooltipModule
 
 export parse_xml, parse_xml_file
 export XmlTheme, ScaledXmlTheme

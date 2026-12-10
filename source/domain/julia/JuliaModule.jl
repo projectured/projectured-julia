@@ -7,8 +7,6 @@ statements (assign/for/if/function/block).
 """
 module JuliaModule
 
-using ..KernelModule
-using ..PlatformModule
 using ..ReferenceModule   # `@document` injects the implicit `selection::Union{Nothing, Reference}` field
 
 # Imported to extend: this module adds a method to each of these.
@@ -23,6 +21,27 @@ import ..NaturalModule: make_syntax_projection, find_natural_file_format, make_d
                            make_natural_graphics_rows
 import ..WidgetModule: compute_code_pieces, make_graphics_projection
 import ..DisplayModule: make_workload_file
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EventModule
+using ..FileFormatModule
+using ..GestureBindingModule
+using ..GraphicsModule
+using ..IoMapModule
+using ..NaturalModule
+using ..OperationModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..SelectionModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..TooltipModule
+using ..UndoModule
 
 export _julia_operator_string
 export parse_julia, parse_julia_file

@@ -20,8 +20,6 @@ module PivotModule
 
 using Dates
 
-using ..KernelModule
-using ..PlatformModule
 using ..ChartModule
 
 # Imported to extend: this module adds a method to each of these.
@@ -31,6 +29,29 @@ import ..WidgetModule: make_graphics_projection
 import ..DomainModule: compute_context_menu
 import ..GestureBindingModule: get_document_gesture_bindings_own, read_gesture
 import ..AssistantModule: get_assistant_api_description
+
+using ..AgentModule
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..DraggingModule
+using ..EditorModule
+using ..EventModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..OperationModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..StyleModule
+using ..ToolModule
+using ..TooltipModule
+using ..WidgetModule
 
 export PivotDimension, PivotMeasure, PivotCellView, PivotNumberView, PivotRowsView, PivotBarChartView,
        PivotLineChartView, PivotPieChartView, PivotGroupView, PivotChartCell, PivotPartTable, PivotTable, PivotCells,

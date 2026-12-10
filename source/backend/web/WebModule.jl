@@ -8,8 +8,6 @@ no SDL: the text metrics come from the font files.
 """
 module WebModule
 
-using ..KernelModule
-using ..PlatformModule
 using HTTP
 using JSON3
 using Base64: base64encode
@@ -17,6 +15,16 @@ using Base64: base64encode
 # Imported to extend: this module adds a method to each of these. The backend
 # contract is extended by qualification instead, `BackendModule.write_to_devices!`.
 import ..EditorModule: get_backend_name, get_backend_output
+
+using ..BackendModule
+using ..CellModule
+using ..CollectionModule
+using ..DeviceModule
+using ..DocumentModule
+using ..EventModule
+using ..GraphicsModule
+using ..ScreenModule
+using ..StyleModule
 
 export WebBackend, get_web_asset_directory, convert_web_key_to_symbol
 

@@ -18,6 +18,12 @@ using ProjecturedKernel
 using ProjecturedPlatform
 using ProjecturedSQL
 
+using ProjecturedKernel: CellModule, DocumentModule, GestureBindingModule, IoMapModule,
+    ProjectionModule, ReferenceModule
+using ProjecturedPlatform: CollectionModule, ProjectionAlgebraModule, StyleModule,
+    SyntaxModule, TextModule
+using ProjecturedSQL: SqlModule
+
 for _src in (ProjecturedKernel, ProjecturedPlatform, ProjecturedSQL)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

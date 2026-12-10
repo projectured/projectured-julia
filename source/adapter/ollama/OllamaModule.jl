@@ -20,7 +20,6 @@ than as streamed fragments; and a turn that made tool calls still reports
 """
 module OllamaModule
 
-using ..KernelModule
 using Base64
 using HTTP
 using JSON3
@@ -28,6 +27,9 @@ using JSON3
 # Imported to extend: this module adds a method to each of these.
 import ..LlmModule: stream_turn, render_tool_schema, make_llm, get_default_llm_model,
                     has_meaning_model, get_meaning_model_name, compute_meaning_vectors
+
+using ..LlmModule
+using ..ToolModule
 
 export OllamaLlm
 

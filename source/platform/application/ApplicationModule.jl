@@ -22,7 +22,6 @@ device and gives it a list of clicks, keys and typed texts, so that the
 module ApplicationModule
 
 using ..GraphicsModule
-using ..KernelModule
 using ..AppearanceModule
 using ..ArrangementModule
 using ..AssistantModule
@@ -68,6 +67,21 @@ import ..DisplayModule: make_workload_file
 import ..LlmModule: stream_turn
 import ..OperationModule: evaluate_operation
 import ..SettingsModule: is_settings_group_read_at_start
+
+using ..AgentModule
+using ..BackendModule
+using ..CellModule
+using ..DocumentModule
+using ..EditorModule
+using ..EventModule
+using ..FaultModule
+using ..IoMapModule
+using ..LlmModule
+using ..OperationModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SelectionModule
+using ..ToolModule
 
 export default_backend
 export APPLICATION_ASSISTANTS, get_application_greeting_text, make_application_assistant,

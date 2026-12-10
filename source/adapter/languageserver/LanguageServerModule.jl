@@ -19,8 +19,6 @@ the work that asks the server runs after the print, off the loop.
 """
 module LanguageServerModule
 
-using ..KernelModule
-using ..PlatformModule
 using JSON3
 
 # Imported to extend: this module adds a method to each of these.
@@ -31,6 +29,19 @@ import ..SerializationModule: get_file_format_extensions, get_file_format_domain
                               parse_document_string, make_document_string,
                               get_file_type, get_file_format
 import ..WidgetModule: make_graphics_projection
+
+using ..CellModule
+using ..DocumentModule
+using ..EditorModule
+using ..FileFormatModule
+using ..GraphicsModule
+using ..OperationModule
+using ..ProjectionAlgebraModule
+using ..ReferenceModule
+using ..SerializationModule
+using ..StyleModule
+using ..TextModule
+using ..UndoModule
 
 export LanguageServerException, LanguageServerConnection, is_language_server_running,
        start_language_server!, send_language_server_request!,

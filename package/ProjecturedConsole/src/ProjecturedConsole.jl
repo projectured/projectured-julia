@@ -15,6 +15,9 @@ module ProjecturedConsole
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: BackendModule, EditorModule, EventModule
+using ProjecturedPlatform: StyleModule, TextModule
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

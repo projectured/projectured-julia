@@ -9,9 +9,6 @@ that read that output.
 """
 module GitModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..SerializationModule: pred_arguments
 import ..ProjectionModule: print_document, map_operation_backward, map_reference_forward, map_reference_backward,
@@ -27,6 +24,35 @@ import ..FileChangeModule: receive_folder_change!
 import ..RosterModule: get_item_facets, compute_item_facet
 import ..LinkModule: find_url_document
 import ..AssistantModule: get_assistant_api_description
+
+using ..ArrangementModule
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EditorModule
+using ..EventModule
+using ..FileChangeModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..LinkModule
+using ..OperationModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..RosterModule
+using ..SelectionModule
+using ..StyleModule
+using ..TextModule
+using ..ToolModule
+using ..TooltipModule
+using ..TreeModule
+using ..WidgetModule
 
 export GitCommitHeader, GitFileSummary, GitDiffFile, GitDiffHunk, GitDiffLine
 export parse_git_log_text, parse_git_commit_text, parse_git_diff_text

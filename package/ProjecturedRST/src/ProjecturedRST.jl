@@ -18,6 +18,16 @@ module ProjecturedRST
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: CellModule, DocumentModule, GestureBindingModule, GestureModule,
+    IntentModule, IoMapModule, OperationModule, ProjectionModule, ReferenceModule
+using ProjecturedPlatform: CollectionModule, DisplayModule, DomainModule, FileFormatModule,
+    LayoutModule, LinkModule, NaturalModule, NavigatorModule, PrimitiveModule,
+    ProjectionAlgebraModule, SerializationModule, StyleModule, SyntaxModule, TextModule,
+    TooltipModule, WidgetModule
+
+using ProjecturedPlatform.ApplicationModule: run_file_workload
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

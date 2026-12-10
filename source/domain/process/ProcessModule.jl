@@ -42,11 +42,25 @@ module ProcessModule
 
 using ..GraphModule
 using ..JuliaModule
-using ..KernelModule
-using ..PlatformModule
 
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EventModule
+using ..GestureBindingModule
+using ..IoMapModule
+using ..NaturalModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SelectionModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
 
 export process_children, process_nodes, get_node_index, find_node_at_index, get_body_steps,
        get_unrefined_nodes, is_executable

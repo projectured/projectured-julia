@@ -10,8 +10,6 @@ with each input in the event queue of SDL.
 """
 module SdlModule
 
-using ..KernelModule
-using ..PlatformModule
 using SimpleDirectMediaLayer
 using SimpleDirectMediaLayer.LibSDL2
 # The locale data of Xlib, which SDL needs to give a window its title.
@@ -24,6 +22,22 @@ import ..ProjectionModule: print_document, map_reference_forward, map_reference_
 import ..SettingsModule: apply_settings!, read_settings!
 import ..LinkModule: open_url!
 import ..DisplayModule: send_workload_inputs!, has_workload_inputs
+
+using ..ApplicationModule
+using ..BackendModule
+using ..CellModule
+using ..CollectionModule
+using ..DeviceModule
+using ..DocumentModule
+using ..EditorModule
+using ..EventModule
+using ..FaultModule
+using ..GraphicsModule
+using ..IoMapModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..ScreenModule
+using ..StyleModule
 
 # A backend's public surface is the generic it extends, not the helper behind
 # it: `BackendModule.render_canvas`, `decode_image` and `get_display_size` are

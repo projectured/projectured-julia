@@ -30,11 +30,25 @@ module FsmModule
 
 using ..GraphModule
 using ..JuliaModule
-using ..KernelModule
-using ..PlatformModule
 
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EventModule
+using ..GestureBindingModule
+using ..IoMapModule
+using ..NaturalModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SelectionModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
 
 export get_fsm_states, get_fsm_transitions, find_fsm,
        find_state, find_event, find_timer, get_fsm_transition_index

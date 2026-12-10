@@ -37,7 +37,6 @@ unread, and the transport logs no message content.
 """
 module AcpModule
 
-using ..KernelModule
 using Base64
 import AgentClientProtocol as ACP
 import ClaudeCodeACP
@@ -49,6 +48,10 @@ import ..AgentModule: make_agent_connection, start_agent_connection!, open_agent
                       close_agent_session!, stop_agent_connection!, sign_in_agent!,
                       has_agent_sign_out, sign_out_agent!, has_agent_steering,
                       steer_agent_prompt!
+
+using ..AgentModule
+using ..FaultModule
+using ..LlmModule
 
 export AcpConnection
 

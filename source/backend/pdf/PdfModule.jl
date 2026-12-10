@@ -28,11 +28,15 @@ written.
 """
 module PdfModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document
+
+using ..CellModule
+using ..GraphicsModule
+using ..IoMapModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..StyleModule
 
 export write_pdf, GraphicsCanvasToPdfFile
 

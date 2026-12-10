@@ -21,8 +21,6 @@ module ResearchModule
 
 import Dates
 
-using ..KernelModule
-using ..PlatformModule
 using ..FormulaModule
 using ..GraphModule
 using ..MarkdownModule
@@ -41,6 +39,34 @@ import ..DomainModule: acquire_document!, release_document!, get_document_decora
 import ..DisplayModule: make_workload_file
 import ..AssistantModule: get_assistant_api_description
 import ..NaturalModule: make_natural_graphics_rows
+
+using ..AgentModule
+using ..AssistantModule
+using ..CellModule
+using ..ClipboardModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EditorModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..IoMapModule
+using ..LayoutModule
+using ..NaturalModule
+using ..OperationModule
+using ..OutlineModule
+using ..PaneModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..RosterModule
+using ..SelectionModule
+using ..SerializationModule
+using ..StyleModule
+using ..ToolModule
+using ..TooltipModule
+using ..WidgetModule
 
 export ResearchDocument, ResearchItem, ResearchStudy, ResearchQuestion, ResearchSource,
        ResearchHypothesis, ResearchEvidence, ResearchDecision, ResearchAnswer, ResearchExperiment,

@@ -37,9 +37,6 @@ knows whether the chart is drawn horizontally or vertically.
 """
 module SequenceChartModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, map_reference_forward, map_reference_backward, read_intent,
     get_child_iomaps, map_operation_backward
@@ -47,6 +44,31 @@ import ..GestureBindingModule: read_gesture
 import ..DomainModule: compute_context_menu
 import ..EditorModule: make_change
 import ..PlotModule: to_data, to_pixel
+
+using ..AgentModule
+using ..CellModule
+using ..CellStructModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EditorModule
+using ..EventModule
+using ..FocusModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..OperationModule
+using ..PlotModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..ScreenModule
+using ..StyleModule
+using ..ToolModule
+using ..WidgetModule
 
 export FlowFrame, flow_point, flow_rect, frame_flow_span, frame_cross_span,
        get_timeline_coordinates, default_nonlinear_focus,

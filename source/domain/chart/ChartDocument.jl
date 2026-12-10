@@ -16,8 +16,6 @@
 # - **XY** (`ChartAxis` on x) carries `ChartLineSeries`, `ChartScatterSeries`,
 #   `ChartHistogramSeries` and `ChartStripSeries`, which may be mixed on one chart.
 # - **Category** (`ChartCategoryAxis` on x) carries `ChartBarSeries`.
-using ..KernelModule
-using ..PlatformModule
 
 
 

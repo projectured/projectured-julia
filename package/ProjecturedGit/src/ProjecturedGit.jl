@@ -15,6 +15,16 @@ module ProjecturedGit
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: CellModule, DocumentModule, EditorModule, EventModule,
+    GestureBindingModule, GestureModule, IntentModule, IoMapModule, OperationModule,
+    ProjectionModule, ReferenceModule, SelectionModule, ToolModule
+using ProjecturedPlatform: ArrangementModule, AssistantModule, CollectionModule,
+    DomainModule, FileChangeModule, GraphicsModule, LayoutModule, LinkModule,
+    PrimitiveModule, ProjectionAlgebraModule, RosterModule, SerializationModule,
+    StyleModule, TextModule, TooltipModule, TreeModule, WidgetModule
+
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

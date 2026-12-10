@@ -27,12 +27,13 @@ easily overrides them.
 """
 module TulipModule
 
-using ..PlatformModule
 import Tulip
 import MathOptInterface as MOI
 
 # Imported to extend: this module adds a method to each of these.
 import ..LayoutModule: solve_constraint_layout
+
+using ..LayoutModule
 
 export TulipConstraintSolver
 

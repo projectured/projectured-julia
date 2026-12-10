@@ -15,6 +15,9 @@ module ProjecturedPDF
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: CellModule, IoMapModule, ProjectionModule, ReferenceModule
+using ProjecturedPlatform: GraphicsModule, StyleModule
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

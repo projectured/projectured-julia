@@ -9,9 +9,7 @@ refers to another by its name.
 module FormulaModule
 
 using ..JuliaModule
-using ..KernelModule
 using ..MathModule
-using ..PlatformModule
 import ..SerializationModule: pred_arguments, make_pred_document
 
 # Imported to extend: this module adds a method to each of these.
@@ -22,6 +20,30 @@ import ..OperationModule: evaluate_operation, make_inverse_operation, describe_o
 import ..DomainModule: acquire_document!
 import ..AssistantModule: get_assistant_api_description
 import ..NaturalModule: make_natural_graphics_rows
+
+using ..AgentModule
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..EditorModule
+using ..EventModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..NaturalModule
+using ..OperationModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..ToolModule
+using ..TooltipModule
+using ..WidgetModule
 
 export FormulaDocument, FormulaError, wire_result!, resolve, get_column_letter, get_cell_name,
        get_formula_dependencies, get_formula_names, would_create_cycle, compute_topological_order,

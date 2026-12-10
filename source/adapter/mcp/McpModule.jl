@@ -20,7 +20,6 @@ The editor loop never names `McpServer`: it goes through the generic
 """
 module McpModule
 
-using ..KernelModule
 # The protocol has a `Tool` and a `Resource` of its own, so this module names
 # what it takes from the protocol, and `Tool` and `Resource` are the kernel's.
 import ModelContextProtocol
@@ -40,6 +39,12 @@ import ..AgentModule: make_agent_server, start_agent_server!, stop_agent_server!
 import HTTP
 using Random: RandomDevice
 using Sockets: getaddrinfo, listenany
+
+using ..AgentModule
+using ..DocumentModule
+using ..FaultModule
+using ..LlmModule
+using ..ToolModule
 
 export McpServer, start_mcp!, stop_mcp!, render_mcp_tools, render_mcp_resources
 

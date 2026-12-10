@@ -26,9 +26,6 @@ tells a model what a JSON document is.
 """
 module JsonModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..PrimitiveModule: make_incomplete_number_document
 import ..SerializationModule: make_reference_leaf, find_reference_marker, make_document_seed,
@@ -38,6 +35,25 @@ import ..NaturalModule: make_syntax_projection, find_natural_file_format
 import ..DisplayModule: make_workload_file
 import ..FileFormatModule: is_file_shown_through_views, make_file_part_note
 import ..AssistantModule: get_assistant_api_description
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EventModule
+using ..FocusModule
+using ..GestureBindingModule
+using ..OperationModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SelectionModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..TooltipModule
 
 export parse_json, parse_json_file
 export JsonTheme, ScaledJsonTheme

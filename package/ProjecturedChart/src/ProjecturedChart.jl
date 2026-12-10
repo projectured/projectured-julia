@@ -19,6 +19,17 @@ module ProjecturedChart
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: AgentModule, CellModule, CellStructModule, DocumentModule,
+    EditorModule, EventModule, GestureBindingModule, GestureModule, IntentModule,
+    IoMapModule, OperationModule, ProjectionModule, ReferenceModule, ToolModule
+using ProjecturedPlatform: AssistantModule, CollectionModule, DisplayModule, DomainModule,
+    FocusModule, FrameStatisticsModule, GraphicsModule, LayoutModule, NaturalModule,
+    PaneModule, PlotModule, ProjectionAlgebraModule, ScreenModule, SerializationModule,
+    StyleModule, WidgetModule
+
+using ProjecturedPlatform.ApplicationModule: run_file_workload
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

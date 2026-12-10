@@ -16,6 +16,15 @@ module ProjecturedBook
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: CellModule, DocumentModule, IoMapModule, ProjectionModule,
+    ReferenceModule
+using ProjecturedPlatform: CollectionModule, DisplayModule, DomainModule, FileFormatModule,
+    GraphicsModule, LinkModule, NaturalModule, PrimitiveModule, ProjectionAlgebraModule,
+    SerializationModule, StyleModule, SyntaxModule, TextModule
+
+using ProjecturedPlatform.ApplicationModule: run_file_workload
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

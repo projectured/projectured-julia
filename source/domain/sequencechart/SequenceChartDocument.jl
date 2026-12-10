@@ -28,12 +28,6 @@
 # data, not navigable structure, and per-row cells would cost far more than they
 # buy. Reassigning a column is what repaints, which is also how a live producer
 # feeds a growing chart.
-using ..KernelModule
-using ..PlatformModule
-
-using ..KernelModule
-
-
 
 @domain SequenceChart
 

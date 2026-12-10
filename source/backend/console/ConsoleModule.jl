@@ -36,11 +36,13 @@ itself does not resolve the selection or emit a reverse-video attribute).
 """
 module ConsoleModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..EditorModule: get_backend_name, get_backend_output
+
+using ..BackendModule
+using ..EventModule
+using ..StyleModule
+using ..TextModule
 
 export ConsoleBackend, render_console
 

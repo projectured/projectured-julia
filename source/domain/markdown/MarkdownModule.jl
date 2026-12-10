@@ -8,9 +8,6 @@ link, image).
 """
 module MarkdownModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..CellModule: set_cell_computation!, set_cell_value!
 import ..ProjectionModule: print_document, map_operation_backward, map_reference_forward, map_reference_backward,
@@ -27,6 +24,30 @@ import ..NaturalModule: make_syntax_projection, find_natural_file_format,
 import ..DisplayModule: make_workload_file
 import ..DocumentModule: get_view_state_fields
 import ..DomainModule: acquire_document!, release_document!
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..FaultModule
+using ..FileFormatModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..IoMapModule
+using ..LayoutModule
+using ..LinkModule
+using ..NaturalModule
+using ..OperationModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..TooltipModule
+using ..WidgetModule
 
 export MarkdownDocument, set_cell_computation!
 export parse_markdown, parse_markdown_file, compute_markdown_heading_slug

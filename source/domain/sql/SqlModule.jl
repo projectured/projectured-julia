@@ -7,8 +7,6 @@ and `SqlToCellTable` executes it against a `DatabaseInstance`.
 """
 module SqlModule
 
-using ..KernelModule
-using ..PlatformModule
 using ..ReferenceModule   # `@document` injects the implicit `selection::Union{Nothing, Reference}` field
 
 # Imported to extend: this module adds a method to each of these.
@@ -20,6 +18,19 @@ import ..ProjectionModule: print_document, map_reference_forward, map_reference_
 import ..ProjectionModule: map_operation_backward
 import ..GestureBindingModule: read_gesture
 import ..DisplayModule: make_workload_file
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..IoMapModule
+using ..OperationModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
 
 export SqlStatement, SqlSelectExpression, SqlFromBaseItem, SqlJoinType,
        SqlJoinCondition, SqlJoinConditionExpression, SqlWhereCondition, SqlBooleanExpression

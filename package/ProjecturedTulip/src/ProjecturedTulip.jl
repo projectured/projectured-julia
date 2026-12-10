@@ -12,6 +12,8 @@ module ProjecturedTulip
 
 using ProjecturedPlatform
 
+using ProjecturedPlatform: LayoutModule
+
 for _src in (ProjecturedPlatform,)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

@@ -23,6 +23,18 @@ using ProjecturedKernel
 using ProjecturedPlatform
 using ProjecturedSequenceChart
 
+using ProjecturedChart: ChartModule
+using ProjecturedGraph: GraphModule
+using ProjecturedKernel: CellModule, DocumentModule, IoMapModule, ProjectionModule,
+    ReferenceModule
+using ProjecturedPlatform: CollectionModule, DisplayModule, NaturalModule,
+    ProjectionAlgebraModule, SerializationModule, StyleModule, SyntaxModule, TextModule,
+    WidgetModule
+using ProjecturedSequenceChart: SequenceChartModule
+
+using ProjecturedPlatform.ApplicationModule: run_file_workload
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedChart, ProjecturedGraph, ProjecturedKernel, ProjecturedPlatform, ProjecturedSequenceChart)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

@@ -18,6 +18,12 @@ module ProjecturedPlatform
 
 using ProjecturedKernel
 
+using ProjecturedKernel: AgentModule, BackendModule, CellModule, CellStructModule,
+    ClockModule, DeviceModule, DocumentModule, EditorModule, EventModule, FaultModule,
+    FeedModule, GestureBindingModule, GestureModule, IntentModule, IoMapModule, LlmModule,
+    OperationModule, PerformanceModule, ProjectionModule, ReferenceModule, SelectionModule,
+    ToolModule
+
 for _n in names(ProjecturedKernel; all = true)
     isdefined(ProjecturedKernel, _n) || continue
     _m = getfield(ProjecturedKernel, _n)
@@ -87,7 +93,6 @@ include("../../../source/platform/PlatformModule.jl")
 
 # A user who loads the package by name gets every module of it and every name that
 # one of them exports.
-using .PlatformModule
 for _n in names(PlatformModule)
     _n === :PlatformModule || Core.eval(@__MODULE__, Expr(:export, _n))
 end

@@ -15,14 +15,10 @@ A slot that can be absent holds `nothing` when it is absent and a
 """
 module MathModule
 
-using ..KernelModule
-using ..PlatformModule
 import ..SerializationModule: is_file_domain_node, make_document_seed, get_file_format_extensions,
                               get_file_format_domain, parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format,
                            make_natural_graphics_rows, make_natural_syntax_rows
-using ..KernelModule
-using ..PlatformModule
 
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, read_intent, map_operation_backward, map_reference_forward,
@@ -30,6 +26,28 @@ import ..ProjectionModule: print_document, read_intent, map_operation_backward, 
 import ..GestureBindingModule: read_gesture
 import ..GraphicsModule: find_first_baseline
 import ..DisplayModule: make_workload_file
+
+using ..CellModule
+using ..CellStructModule
+using ..CollectionModule
+using ..DocumentModule
+using ..EventModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..IoMapModule
+using ..OperationModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..TooltipModule
+using ..WidgetModule
 
 export MathDocument, _operator_string, get_math_operator_glyph, get_math_operator_class,
        get_math_symbol_glyph, find_math_symbol_name, get_math_big_operator_glyph, get_math_big_operator_name,

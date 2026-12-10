@@ -7,9 +7,6 @@ block/flow sequences, ordered mappings.
 """
 module YamlModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, read_intent, map_operation_backward, map_reference_forward, map_reference_backward
 import ..SerializationModule: make_reference_leaf, find_reference_marker, make_document_seed,
@@ -17,6 +14,25 @@ import ..SerializationModule: make_reference_leaf, find_reference_marker, make_d
                               parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format
 import ..DisplayModule: make_workload_file
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..EventModule
+using ..GestureBindingModule
+using ..IntentModule
+using ..IoMapModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SelectionModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..TooltipModule
 
 export parse_yaml, parse_yaml_file
 export YamlTheme, ScaledYamlTheme

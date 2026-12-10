@@ -20,6 +20,16 @@ module ProjecturedJulia
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: CellModule, DocumentModule, EventModule, GestureBindingModule,
+    IoMapModule, OperationModule, ProjectionModule, ReferenceModule, SelectionModule
+using ProjecturedPlatform: ArrangementModule, CollectionModule, DisplayModule, DomainModule,
+    FileFormatModule, GraphicsModule, NaturalModule, ProjectionAlgebraModule,
+    SerializationModule, StyleModule, SyntaxModule, TextModule, TooltipModule, UndoModule,
+    WidgetModule
+
+using ProjecturedPlatform.ApplicationModule: run_file_workload
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

@@ -16,6 +16,13 @@ module ProjecturedSequenceChart
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: AgentModule, CellModule, CellStructModule, DocumentModule,
+    EditorModule, EventModule, GestureBindingModule, GestureModule, IntentModule,
+    IoMapModule, OperationModule, ProjectionModule, ReferenceModule, ToolModule
+using ProjecturedPlatform: CollectionModule, DomainModule, FocusModule, GraphicsModule,
+    LayoutModule, PlotModule, ProjectionAlgebraModule, ScreenModule, StyleModule,
+    WidgetModule
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

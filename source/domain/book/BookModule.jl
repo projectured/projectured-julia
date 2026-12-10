@@ -10,9 +10,6 @@ The domain includes:
 """
 module BookModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, map_operation_backward, map_reference_forward, map_reference_backward
 import ..DisplayModule: make_workload_file
@@ -20,6 +17,23 @@ import ..SerializationModule: splice_named_file!
 import ..DocumentModule: get_view_state_fields
 import ..DomainModule: acquire_document!, release_document!
 import ..NaturalModule: make_natural_syntax_rows
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..FileFormatModule
+using ..GraphicsModule
+using ..IoMapModule
+using ..LinkModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
 
 export BookDocument
 export BookTheme, ScaledBookTheme

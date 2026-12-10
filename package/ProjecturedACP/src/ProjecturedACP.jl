@@ -14,6 +14,8 @@ module ProjecturedACP
 
 using ProjecturedKernel
 
+using ProjecturedKernel: AgentModule, FaultModule, LlmModule
+
 for _src in (ProjecturedKernel,)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

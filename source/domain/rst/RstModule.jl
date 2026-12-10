@@ -27,9 +27,6 @@ string too: the set of roles is open (a document defines its own with
 """
 module RstModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..CellModule: set_cell_computation!, set_cell_value!
 import ..ProjectionModule: print_document, map_operation_backward, map_reference_forward, map_reference_backward,
@@ -45,6 +42,29 @@ import ..NaturalModule: make_syntax_projection, find_natural_file_format,
 import ..DisplayModule: make_workload_file
 import ..DocumentModule: get_view_state_fields
 import ..DomainModule: acquire_document!, release_document!
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..DomainModule
+using ..FileFormatModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..LinkModule
+using ..OperationModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..TooltipModule
+using ..WidgetModule
 
 export RstDocument, set_cell_computation!
 export parse_rst, parse_rst_file

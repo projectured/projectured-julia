@@ -14,6 +14,11 @@ module ProjecturedSDL
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedKernel: BackendModule, CellModule, DeviceModule, DocumentModule,
+    EditorModule, EventModule, FaultModule, IoMapModule, ProjectionModule, ReferenceModule
+using ProjecturedPlatform: ApplicationModule, CollectionModule, DisplayModule,
+    GraphicsModule, LinkModule, ScreenModule, SettingsModule, StyleModule
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

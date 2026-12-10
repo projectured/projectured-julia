@@ -19,7 +19,9 @@ implement the methods (e.g. the `RawDatabaseResult` target).
 """
 module DatabaseModule
 
-using ..KernelModule
+using ..DocumentModule
+using ..OperationModule
+using ..ReferenceModule
 
 export DatabaseDocument, UpdateDatabaseCellOperation, InsertDatabaseRowOperation
 export DatabaseInstanceDocument

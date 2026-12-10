@@ -14,9 +14,6 @@ draw.
 """
 module GraphModule
 
-using ..KernelModule
-using ..PlatformModule
-
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, read_intent, map_reference_forward, map_reference_backward,
     get_child_iomaps, read_child_by_route
@@ -24,6 +21,28 @@ import ..GestureBindingModule: get_document_gesture_bindings_own
 import ..DisplayModule: make_workload_file
 import ..AssistantModule: get_assistant_api_description
 import ..NaturalModule: make_natural_graphics_rows
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..EventModule
+using ..GestureBindingModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..OperationModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..ScreenModule
+using ..SerializationModule
+using ..StyleModule
+using ..ToolModule
+using ..TooltipModule
+using ..WidgetModule
 
 export GraphDocument
 export GraphLayoutDocument

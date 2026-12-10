@@ -18,6 +18,17 @@ using ProjecturedKernel
 using ProjecturedMath
 using ProjecturedPlatform
 
+using ProjecturedJulia: JuliaModule
+using ProjecturedKernel: AgentModule, CellModule, DocumentModule, EditorModule, EventModule,
+    GestureBindingModule, GestureModule, IntentModule, IoMapModule, OperationModule,
+    ProjectionModule, ReferenceModule, ToolModule
+using ProjecturedMath: MathModule
+using ProjecturedPlatform: AssistantModule, CollectionModule, DomainModule, LayoutModule,
+    NaturalModule, PrimitiveModule, ProjectionAlgebraModule, SerializationModule,
+    StyleModule, SyntaxModule, TextModule, TooltipModule, WidgetModule
+
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedJulia, ProjecturedKernel, ProjecturedMath, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

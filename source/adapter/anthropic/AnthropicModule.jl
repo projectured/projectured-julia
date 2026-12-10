@@ -14,13 +14,15 @@ not a transcoding into Anthropic's names.
 """
 module AnthropicModule
 
-using ..KernelModule
 using Base64
 using HTTP
 using JSON3
 
 # Imported to extend: this module adds a method to each of these.
 import ..LlmModule: stream_turn, render_tool_schema, make_llm, get_default_llm_model
+
+using ..LlmModule
+using ..ToolModule
 
 export get_newest_anthropic_model, find_adaptive_model, AnthropicLlm
 

@@ -20,6 +20,14 @@ using ProjecturedPlatform
 
 using DataFrames
 
+using ProjecturedKernel: AgentModule, CellModule, DocumentModule, EditorModule, EventModule,
+    GestureBindingModule, GestureModule, IntentModule, IoMapModule, OperationModule,
+    ProjectionModule, ReferenceModule, ToolModule
+using ProjecturedPlatform: AppearanceModule, ArrangementModule, AssistantModule,
+    CollectionModule, DomainModule, FocusModule, GraphicsModule, LayoutModule,
+    NavigatorModule, PrimitiveModule, ProjectionAlgebraModule, ScreenModule, StyleModule,
+    TooltipModule, WidgetModule
+
 for _src in (ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

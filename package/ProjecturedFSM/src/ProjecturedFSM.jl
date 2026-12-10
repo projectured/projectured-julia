@@ -21,6 +21,13 @@ using ProjecturedJulia
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedGraph: GraphModule
+using ProjecturedJulia: JuliaModule
+using ProjecturedKernel: CellModule, DocumentModule, EventModule, GestureBindingModule,
+    IoMapModule, ProjectionModule, ReferenceModule, SelectionModule
+using ProjecturedPlatform: CollectionModule, DomainModule, NaturalModule,
+    ProjectionAlgebraModule, StyleModule, SyntaxModule, TextModule
+
 for _src in (ProjecturedGraph, ProjecturedJulia, ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

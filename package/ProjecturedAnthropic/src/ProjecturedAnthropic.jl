@@ -12,6 +12,8 @@ module ProjecturedAnthropic
 
 using ProjecturedKernel
 
+using ProjecturedKernel: LlmModule, ToolModule
+
 for _src in (ProjecturedKernel,)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

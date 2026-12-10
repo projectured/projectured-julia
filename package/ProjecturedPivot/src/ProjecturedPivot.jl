@@ -18,6 +18,16 @@ using ProjecturedChart
 using ProjecturedKernel
 using ProjecturedPlatform
 
+using ProjecturedChart: ChartModule
+using ProjecturedKernel: AgentModule, CellModule, DocumentModule, EditorModule, EventModule,
+    GestureBindingModule, GestureModule, IntentModule, IoMapModule, OperationModule,
+    ProjectionModule, ReferenceModule, ToolModule
+using ProjecturedPlatform: AssistantModule, CollectionModule, DomainModule, DraggingModule,
+    GraphicsModule, LayoutModule, ProjectionAlgebraModule, StyleModule, TooltipModule,
+    WidgetModule
+
+using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
+
 for _src in (ProjecturedChart, ProjecturedKernel, ProjecturedPlatform)
     for _n in names(_src; all = true)
         isdefined(_src, _n) || continue

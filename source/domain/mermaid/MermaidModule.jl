@@ -34,8 +34,6 @@ module MermaidModule
 
 using ..ChartModule
 using ..GraphModule
-using ..KernelModule
-using ..PlatformModule
 using ..SequenceChartModule
 
 # Imported to extend: this module adds a method to each of these.
@@ -44,6 +42,20 @@ import ..SerializationModule: make_document_seed, get_file_format_extensions, ge
                               get_file_format_domain, parse_document_string
 import ..NaturalModule: make_syntax_projection, find_natural_file_format, make_natural_graphics_rows
 import ..DisplayModule: make_workload_file
+
+using ..CellModule
+using ..CollectionModule
+using ..DocumentModule
+using ..IoMapModule
+using ..NaturalModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SerializationModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..WidgetModule
 
 export MermaidDocument
 export parse_mermaid
