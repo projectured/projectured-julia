@@ -1,6 +1,7 @@
 # The top level of the sources only declares
 
-> **Status (2026-12-10): approved; step 1 is done, on `main` at f732e9f8a.** The owner
+> **Status (2026-12-10): approved; step 1 is done, on `main` at f732e9f8a; step 2 is done on the
+> branch `top-level-tables`, and its land runs pass.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
@@ -186,7 +187,7 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   (`@unit`, `@dimension`, `@refunit`, `@derived_dimension`) break the rule, as the plan of
   omnet expects.
 
-### Step 2. A table that parts fill is a function with a method for each part
+### Step 2. A table that parts fill is a function with a method for each part — done on the branch
 
 - The tables of section 3: the natural graphics, the natural syntax and its fallback, the
   functions of the assistant, the sources of a roster, the marker functions, the palettes, the
@@ -252,6 +253,16 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
     inotify watches of the user. 6 fails.
   - `test_ini` of omnet expects the caret on a blank line item, and commit `ab71fd51f`
     (2026-12-09) makes it the element. 2 fails.
+  The owner raised the limit of the watches of the user to 524,288 (2026-12-10), and the omnet
+  branch changes `test_ini` to expect the entry of the blank line item. The gap of the poll
+  stays a fault of `main`, for a change of its own.
+- **The land runs** (2026-12-10, the commit `3b09037a5` and the correction `5674c2245`): the
+  suites of the kernel, the platform, 14 domains and DataFrames give 556 parts, 252,770 pass,
+  0 fail, 1 error. The error was in `test_markdown_parser`: its helper read no image, and
+  `documentation/design/source-to-process.md` of `13559a947` on `main` holds one. Commit
+  `5674c2245` gives the helper a method for an image; then `test_markdown_parser`,
+  `test_natural_registry` and `test_package_graph` give 4 parts, 687 pass, 0 fail, 0 error.
+  Each part ended with `done`.
 - **Omnet calls four of these functions** (natural graphics 5, marker function 1, guide root 1,
   layout engine 1). So the omnet branch that changes these 8 calls lands with this step; the
   other tables of omnet stay for step 2 of the omnet plan.
