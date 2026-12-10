@@ -404,7 +404,19 @@ function run_imports(arguments)
         pattern = Regex("^\\s*using \\.+(" * join(String.(collect(leaving)), "|") * ")\\s*\$")
         for file in unique(part.file for part in parts)
             text = readlines(file; keep = false)
-            kept = [line for line in text if !occursin(pattern, line)]
+            kept = String[]
+            removed = false
+            for line in text
+                if occursin(pattern, line)
+                    removed = true
+                    continue
+                end
+                # A removed line leaves no second empty line in a row.
+                removed && isempty(strip(line)) && !isempty(kept) && isempty(strip(kept[end])) &&
+                    continue
+                removed = false
+                push!(kept, line)
+            end
             length(kept) == length(text) && continue
             write(file, join(kept, "\n") * "\n")
         end
