@@ -8,6 +8,26 @@
 
 using ProjecturedAll, ProjecturedExample, ProjecturedOllama, ProjecturedSDL, ProjecturedSDLExample, ProjecturedVideo
 
+using ProjecturedConsole.ConsoleModule: ConsoleBackend
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference, search_documents
+using ProjecturedKernel.ToolModule: declare_api!
+using ProjecturedPlatform.ApplicationModule: make_application_assistant,
+    make_application_window, make_editor_api
+using ProjecturedPlatform.AssistantModule: SubmitProseOperation
+using ProjecturedPlatform.ConversationModule: EvaluatorForm
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.PaneModule: PaneTab
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ScreenModule: make_window_scene, make_window_scene_projection
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.UndoModule: register_undo_tools!
+
 const WIDTH, HEIGHT = 1280, 720
 const PROMPT = length(ARGS) >= 1 ? ARGS[1] :
     "Open a second tab beside the first one with a table of the people in people.json, sorted by name."

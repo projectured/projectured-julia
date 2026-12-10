@@ -11,8 +11,7 @@
 #     folds back on a second press. Keyboard navigation (Ctrl+Home) landing on
 #     the marker must NOT toggle.
 #
-# Reuses `_find_text_iomap` from ClickRoundtripTest.jl (same module). Names
-# resolve through the ProjecturedVisualTest flat namespace + ProjecturedVisualExample.
+# Reuses `_find_text_iomap` from ClickRoundtripTest.jl (same module).
 # ═══════════════════════════════════════════════════════════════════════════
 
 using ProjecturedKernel.GestureModule: MouseClick

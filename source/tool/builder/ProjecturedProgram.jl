@@ -453,8 +453,8 @@ end
 The packages that stay out of the registry although they are neither an example
 package nor a test package: each one depends on a package that the registry
 does not hold, reads a folder outside its own, compiles native code on the
-machine of the user, or serves only the development of this repository, as the
-flat namespace of `ProjecturedAll` does and as the stand-ins of the developer
+machine of the user, or serves only the development of this repository, as
+`ProjecturedAll` does and as the stand-ins of the developer
 environments, [`ENVIRONMENT_STAND_INS`](@ref), do.
 """
 const PROJECTURED_RELEASE_EXCLUSIONS = ["ProjecturedAdaptagrams", "ProjecturedBench",
@@ -593,7 +593,7 @@ const PROJECTURED_PACKAGE_READMES = Dict(
         (summary = "Installs every integration of ProjecturEd and the packages that they join, and loads each integration when the package that it joins is loaded.",
          document = "documentation/guide/own-project-guide.md"),
     "ProjecturedAll" =>
-        (summary = "Every package of ProjecturEd that needs no package of another author, with all their names in one namespace. It loads much more than most programs need.",
+        (summary = "Every package of ProjecturEd that needs no package of another author, with each of their modules bound by its name. It loads much more than most programs need.",
          document = "documentation/design/system-anatomy.md"),
     "ProjecturedKernel" =>
         (summary = "The core of ProjecturEd: reactive cells, documents, references, operations, projections and the editor loop, with no concrete kind of data.",

@@ -431,8 +431,6 @@ using ..ToolModule
 using ..TreeModule
 using ..WidgetModule
 
-const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
-
 include("../../../test/platform/filesystem/projection/FileSystemToSyntaxTest.jl")
 include("../../../test/platform/filesystem/projection/FileSystemToWidgetTest.jl")
 include("../../../test/platform/filesystem/document/FileSystemDocumentTest.jl")
@@ -497,8 +495,6 @@ using ..TreeModule
 using ..UndoModule
 using ..WidgetModule
 using ..WorkPlanModule
-
-const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
 include("../../../test/platform/conversation/AssistantApiTest.jl")
 include("../../../test/platform/conversation/AssistantOverviewTest.jl")
@@ -609,8 +605,6 @@ using ..StyleModule
 using ..TooltipModule
 using ..UndoModule
 using ..WidgetModule
-
-const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
 include("../../../test/platform/shell/WindowWrapTest.jl")
 include("../../../test/platform/shell/WidgetTooltipTest.jl")

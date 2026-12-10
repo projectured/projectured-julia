@@ -27,6 +27,17 @@
 using ProjecturedAll, ProjecturedKernelExample, ProjecturedSDLExample
 using Random
 
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseDown,
+    MouseMove, MouseScroll, MouseUp
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ReferenceModule: annotate_reference_types, evaluate_reference,
+    search_documents, search_references
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedPlatform.AppearanceModule: find_editor_appearance
+using ProjecturedPlatform.PaneModule: PaneTree, apply_pane_operation!, get_pane_groups,
+    get_pane_tab_title_string, make_pane_close_tab_operation
+using ProjecturedPlatform.StyleModule: format_style_color, get_theme_type
+
 const OUTPUT = isempty(ARGS) ? joinpath(pwd(), "appearance.mp4") : ARGS[1]
 const FAST = get(ENV, "PROJECTURED_TAKE_FAST", "") == "1"
 

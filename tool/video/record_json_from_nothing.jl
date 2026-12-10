@@ -14,6 +14,23 @@
 
 using ProjecturedAll, ProjecturedExample, ProjecturedSDL, ProjecturedSDLExample, ProjecturedVideo
 
+using ProjecturedConsole.ConsoleModule: ConsoleBackend
+using ProjecturedJSON.JsonModule: JsonNothing
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: DoNothingOperation, Operation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.GestureLogModule: GestureLog, GestureLogOverlayProjection,
+    GestureLogRecordingProjection, make_gesture_log_content_projection
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 const GESTURES = "--gestures" in ARGS
 const PATHS = filter(argument -> !startswith(argument, "--"), ARGS)
 const OUTPUT = isempty(PATHS) ? joinpath(pwd(), "json_from_nothing.mp4") : PATHS[1]

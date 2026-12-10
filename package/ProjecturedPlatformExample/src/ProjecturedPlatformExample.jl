@@ -31,13 +31,6 @@ import ProjecturedKernelExample: Example
 using ProjecturedPlatform: FileSystemModule, ProjectionAlgebraModule, StyleModule,
     SyntaxModule, TextModule, WidgetModule
 
-# The example factories were written against the flat `Projectured` namespace.
-# Build the same flat namespace over this package's three main-package sources —
-# one mechanical pass, exactly like the `Projectured` umbrella's re-export
-# loop (but without re-exporting): alias every submodule and `using` its
-# exported names into scope.
-const _SOURCES = (ProjecturedKernel, ProjecturedPlatform, ProjecturedConsole, ProjecturedPDF)
-
 include("../../../example/platform/GestureMapDocumentExample.jl")
 include("../../../example/platform/SyntaxDocumentExample.jl")
 include("../../../example/platform/TextDocumentExample.jl")
@@ -310,8 +303,6 @@ using ..StyleModule
 using ..SyntaxModule
 using ..TextModule
 using ..WidgetModule
-
-const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
 include("../../../example/platform/filesystem/FileSystemDocumentExample.jl")
 include("../../../example/platform/filesystem/FileSystemProjectionExample.jl")

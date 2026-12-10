@@ -16,6 +16,15 @@
 using ProjecturedAll, ProjecturedKernelExample, ProjecturedSDLExample
 using Random
 
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseMove,
+    MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ReferenceModule: annotate_reference_types, evaluate_reference,
+    search_documents, search_references
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedPlatform.PaneModule: PaneTree, apply_pane_operation!, get_pane_groups,
+    get_pane_tab_title_string, make_pane_close_tab_operation
+
 const OUTPUT = isempty(ARGS) ? joinpath(pwd(), "lazy_primes.mp4") : ARGS[1]
 const FAST = get(ENV, "PROJECTURED_TAKE_FAST", "") == "1"
 

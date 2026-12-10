@@ -14,6 +14,9 @@
 using Revise
 using ProjecturedAll, ProjecturedExample, ProjecturedKernelExample, ProjecturedOllama,
       ProjecturedSDL, ProjecturedSDLExample
+# A command of the session names any name that a module exports, as at the REPL.
+using ProjecturedREPL
+use_every_module!()
 
 const SESSION_DIRECTORY = abspath(ARGS[1])
 const COMMAND_DIRECTORY = joinpath(SESSION_DIRECTORY, "cmd")

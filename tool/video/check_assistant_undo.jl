@@ -13,6 +13,19 @@
 using ProjecturedAll, ProjecturedExample, ProjecturedKernelExample, ProjecturedSDL,
       ProjecturedSDLExample, ProjecturedVideo
 
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ReferenceModule: annotate_reference_types, evaluate_reference,
+    get_edited_document, search_documents, search_references
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.GestureLogModule: get_session_gesture_log
+using ProjecturedPlatform.PaneModule: PaneTab, PaneTree, apply_pane_operation!, find_pane,
+    get_pane_groups, get_pane_parent, get_pane_tab_title_string,
+    make_pane_close_tab_operation, make_pane_focus_operation, make_pane_split_operation
+using ProjecturedPlatform.UndoModule: UndoBuffer
+
 const OUTPUT = isempty(ARGS) ? joinpath(pwd(), "assistant_undo.mp4") : ARGS[1]
 # The window is drawn 15% smaller than its logical size, so a video of 1280×720
 # holds a logical window of 1506×847: more room for the code in the conversation.

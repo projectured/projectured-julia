@@ -13,6 +13,10 @@
 using ProjecturedAll, ProjecturedKernelExample, ProjecturedSDLExample
 using Random
 
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseMove,
+    MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+
 const OUTPUT = isempty(ARGS) ? joinpath(pwd(), "settings.mp4") : ARGS[1]
 
 const SETTINGS_BUTTON = (334, 52)       # the toolbar of the window

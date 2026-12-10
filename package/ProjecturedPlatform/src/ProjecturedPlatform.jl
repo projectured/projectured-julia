@@ -11,8 +11,8 @@ them in one window. Each slice is a module of its own, in
 `source/platform/<slice>/`, and the order of the includes below is an order of
 `PLATFORM_SLICE_EDGES`, the table of the edges between the slices.
 
-The loop below binds every submodule of the kernel as a `const`, so a source
-file here names a module of the kernel exactly as the module names itself.
+The written `using` lines below bind each module of a lower package that a file of
+this package names, so `..XxxModule` in a submodule resolves to it.
 """
 module ProjecturedPlatform
 

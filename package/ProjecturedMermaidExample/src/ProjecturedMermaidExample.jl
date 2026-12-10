@@ -7,9 +7,6 @@ factories this domain's examples are built from.
 The registry that names them (`examples`, `atomic_documents`) and the gallery
 that runs them live in the `ProjecturedExample` umbrella, which is where a
 cross-domain composition belongs.
-
-The loop below rebuilds the flat `Projectured` namespace over this package's
-sources.
 """
 module ProjecturedMermaidExample
 

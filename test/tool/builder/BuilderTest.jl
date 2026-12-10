@@ -179,7 +179,7 @@ function test_build_executable()
             @test_throws ErrorException make_application_usage("x"; groups = [:colour])
         end
 
-        @testset "the binary loads every package of the flat namespace" begin
+        @testset "the binary loads every package that ProjecturedAll holds" begin
             context = BuildContext(normpath(joinpath(@__DIR__, "..", "..", "..")))
             project = ProjecturedBuilder.BuilderModule.TOML.parsefile(
                 joinpath(get_package_directory(context, "ProjecturedAll"), "Project.toml"))

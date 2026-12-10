@@ -9,10 +9,8 @@ view state, and the two stages that turn a chart into a plot and draw it.
 The arithmetic and the colour and marker vocabulary are not here: a sequence
 chart needs them too, so they live in visual's plot slice.
 
-The loop below binds every submodule of the packages below this one as a
-`const`, so a source file here names a module exactly as the module names
-itself. The `parentmodule` guard skips a package's re-exported aliases of a
-lower package, so each module is bound once, under its own name.
+The written `using` lines below bind each module of a lower package that a file of
+this package names, so `..XxxModule` in a submodule resolves to it.
 """
 module ProjecturedChart
 

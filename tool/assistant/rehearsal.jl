@@ -31,6 +31,44 @@ using ProjecturedAll, ProjecturedExample, ProjecturedKernelExample, ProjecturedO
 using DataFrames: DataFrame
 using Dates
 
+using ProjecturedChart.ChartModule: Chart, ChartLineSeries, ChartScatterSeries
+using ProjecturedConsole.ConsoleModule: ConsoleBackend
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: Editor, make_editor
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference, annotate_reference_types,
+    get_edited_document, search_documents, search_references
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPivot.PivotModule: PivotBarChartView, PivotMeasure, PivotTable, PivotTotal,
+    describe_pivot_measure, get_pivot_cell_view, get_pivot_measures, make_pivot_table
+using ProjecturedPlatform.ApplicationModule: make_application_assistant,
+    make_application_window, start_application!
+using ProjecturedPlatform.AssistantModule: Assistant, SubmitProseOperation
+using ProjecturedPlatform.CollectionModule: get_table_row_count
+using ProjecturedPlatform.ConversationModule: ConversationThinking, EvaluatorForm
+using ProjecturedPlatform.ExplorerModule: Dashboard, ExplorerSection,
+    get_session_explorer_content
+using ProjecturedPlatform.FileFormatModule: write_document_file!
+using ProjecturedPlatform.GestureLogModule: get_session_gesture_log
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.NavigatorModule: get_navigator_page
+using ProjecturedPlatform.PaneModule: PaneTab, PaneTree, apply_pane_operation!, find_pane,
+    get_pane_groups, get_pane_parent, get_pane_tab_title_string,
+    make_pane_close_tab_operation, make_pane_focus_operation, make_pane_open_tab_operation,
+    make_pane_split_operation
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.RosterModule: RecordTable
+using ProjecturedPlatform.ScreenModule: make_window_scene, make_window_scene_projection
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.TextModule: TextString
+using ProjecturedPlatform.TreeModule: format_tree_node_label
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoOperation
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetTable, make_value_document
+
 const LlmModule = ProjecturedAll.LlmModule
 
 const WIDTH, HEIGHT = 1506, 847
@@ -863,12 +901,28 @@ run_date_task_rehearsals(seeds; directory, tasks = DATE_TASKS, max_rounds = 16, 
 
 # ── Documentation by name ────────────────────────────────────────────────────
 
-# The docstring of each name of the flat namespace, as Markdown, under a heading
-# with its name: what an oracle gives the model at the start.
+# The value of a name that a loaded module of projectured exports. The guard of
+# the export collisions keeps each exported name to one binding.
+function find_exported_value(name::Symbol)
+    for root in Base.loaded_modules_array()
+        startswith(String(nameof(root)), "Projectured") || continue
+        Base.isexported(root, name) && return getglobal(root, name)
+        for n in names(root; all = true)
+            isdefined(root, n) || continue
+            m = getglobal(root, n)
+            m isa Module && parentmodule(m) === root && Base.isexported(m, name) &&
+                return getglobal(m, name)
+        end
+    end
+    error("no loaded module of projectured exports $name")
+end
+
+# The docstring of each name that a module of projectured exports, as Markdown,
+# under a heading with its name: what an oracle gives the model at the start.
 function format_named_documentation(names)
     io = IOBuffer()
     for name in names
-        value = getfield(ProjecturedAll, name)
+        value = find_exported_value(Symbol(name))
         println(io, "### `", name, "`\n")
         println(io, strip(string(Base.Docs.doc(value))), "\n")
     end

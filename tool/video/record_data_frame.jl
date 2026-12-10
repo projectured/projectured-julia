@@ -23,6 +23,17 @@ using ProjecturedAll, ProjecturedKernelExample, ProjecturedSDLExample
 using DataFrames, ProjecturedDataFrames, ProjecturedDataFramesExample, ProjecturedPlatformExample
 using Random
 
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseDown,
+    MouseMove, MouseScroll, MouseUp
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ReferenceModule: annotate_reference_types, evaluate_reference,
+    search_documents, search_references
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedKernel.ToolModule: ToolSet
+using ProjecturedPlatform.ConversationModule: EvaluatorToplevel
+using ProjecturedPlatform.PaneModule: PaneTree, apply_pane_operation!, get_pane_groups,
+    get_pane_tab_title_string, make_pane_close_tab_operation
+
 const OUTPUT = isempty(ARGS) ? joinpath(pwd(), "data_frame.mp4") : ARGS[1]
 const FAST = get(ENV, "PROJECTURED_TAKE_FAST", "") == "1"
 

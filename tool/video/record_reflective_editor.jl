@@ -16,6 +16,10 @@
 using ProjecturedAll, ProjecturedKernelExample, ProjecturedSDLExample
 using Random
 
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseDown,
+    MouseMove, MouseUp
+using ProjecturedKernel.GestureModule: MouseClick
+
 const OUTPUT = isempty(ARGS) ? joinpath(pwd(), "reflective_editor.mp4") : ARGS[1]
 const FAST = get(ENV, "PROJECTURED_TAKE_FAST", "") == "1"
 

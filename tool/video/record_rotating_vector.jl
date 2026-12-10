@@ -21,6 +21,10 @@
 
 using ProjecturedAll, ProjecturedExample, ProjecturedSDL, ProjecturedSDLExample, ProjecturedVideo
 
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+
 const OUTPUT = isempty(ARGS) ? joinpath(pwd(), "rotating_vector.mp4") : ARGS[1]
 
 # Read off the window at 1280×720 with no assistant pane.

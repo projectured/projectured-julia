@@ -6,9 +6,8 @@ third-party package, so the umbrella still aggregates it. It is a peer of
 `ProjecturedSDL`, `ProjecturedWeb` and `ProjecturedConsole`, which is what a
 concrete backend is.
 
-The loop below binds every submodule of the kernel and the platform as a
-`const`, so a source file here names a module exactly as the module names
-itself.
+The written `using` lines below bind each module of a lower package that a file of
+this package names, so `..XxxModule` in a submodule resolves to it.
 """
 module ProjecturedPDF
 

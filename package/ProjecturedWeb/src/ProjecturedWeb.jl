@@ -5,9 +5,8 @@ The web backend, a package of its own because it needs HTTP and JSON3.
 `using ProjecturedWeb` gives `WebBackend`; the slice is `WebModule`, in
 `source/backend/web/`.
 
-The loop below binds every submodule of the kernel and the platform as a
-`const`, so a source file here names a module exactly as the module names
-itself.
+The written `using` lines below bind each module of a lower package that a file of
+this package names, so `..XxxModule` in a submodule resolves to it.
 """
 module ProjecturedWeb
 
