@@ -326,9 +326,16 @@ The form is D8. The parts:
    today. For each file of a package, an example or a test, it finds each global name that the
    file uses, and the module that owns the name (`Base.binding_module`). It writes
    `using Owner: a, b` lines at the top of the file, or at the top of the module of the file.
-   `--report` shows the lines and writes nothing. A name that a file uses from another
-   package of projectured gets the path of that package, for example
-   `using ProjecturedKernel.CellModule: …`, in place of `using ..CellModule` through an alias.
+   `--report` shows the lines and writes nothing. To find what a file loses, the tool runs
+   each loop once more in its module, with each `Core.eval` replaced by a `push!`, as the
+   measure of section 3 did: a name that only a loop gives is a name that the file loses.
+   *Proposed:* the `using ..X` lines of the sources stay. About 1,500 of them reach a module
+   of a lower package through an alias of the package module (130 lines name
+   `..ProjectionModule`). So the package file gets written `using ProjecturedKernel:
+   ProjectionModule, …` lines, one for each lower package, with only the modules that its
+   files name. The layering guard reads the edges from `..X` lines today, and reads such a
+   line as it reads an alias. A path of a package in each `using` line would change about
+   1,500 lines and the layering guard.
 2. **The imports.** The tool runs over the files of projectured, one commit for each group of
    packages: the kernel, the platform, the domains, the adapters, the examples, the tests.
 3. **The loops leave.** The 140 forms of the list go, and with them `KernelModule`,
@@ -344,9 +351,10 @@ The form is D8. The parts:
      a new module of projectured is rare. Its flat export list leaves.
    - *Proposed:* the export-collision guard stays, because `use_every_module!` needs each
      exported name once.
-4. **The guards.** The list of the top-level guard loses the 140 forms. The layering guard reads
-   the `using` lines as the edges between the layers; it must also read a line with the path
-   of a package (to check in part 1).
+4. **The guards.** The list of the top-level guard loses the 140 forms. The layering guard
+   takes the aliases of a package from its `const` lines and from a set that its caller
+   measures from the loaded package (`extra_aliases` of `CheckLayering.jl`); it must also read
+   the written `using Package: X, Y` lines.
 5. **Omnet** follows in the same land: its files that use the flat namespace of
    `ProjecturedAll` get their imports from the same tool (step 4 of the plan of omnet).
 
