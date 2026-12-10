@@ -1,3 +1,8 @@
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 """
     test_data_frame_row_edits()
 

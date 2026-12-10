@@ -1,3 +1,8 @@
+using ProjecturedPlatform.LayoutModule: LayoutConstraint, allocate_axis,
+    compute_axis_offsets, find_axis_band, layout_max, layout_min, layout_preferred,
+    layout_weight
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 function test_layout_allocator()
 @testset "compute_axis_offsets — the edge of every band, cumulative" begin
     @test compute_axis_offsets(Int[], 5) == [0]

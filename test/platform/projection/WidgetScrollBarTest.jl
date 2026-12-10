@@ -3,6 +3,16 @@
 # a click on its track moves one page, Shift and a press jump, and a press on its
 # thumb starts a drag that keeps the point where the pointer took the thumb.
 
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.EventModule: MouseButtons, MouseDown, MouseMove
+using ProjecturedKernel.GestureModule: DragCancel, DragEnd, DragMove, MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    StartDragOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsPointerShape
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, color_transparent
+using ProjecturedPlatform.WidgetModule: WidgetScrollBar, WidgetToGraphics
+
 """
     test_widget_scroll_bar()
 

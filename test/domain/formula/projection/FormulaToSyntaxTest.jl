@@ -1,3 +1,30 @@
+using ProjecturedFormula.FormulaModule: BeginFormulaEditOperation, FormulaEnvironment,
+    FormulaError, FormulaFormula, FormulaIdentifierToSyntaxLeaf, FormulaToSyntax,
+    compute_topological_order, get_cell_name, get_column_letter, get_formula_dependencies,
+    get_formula_key, get_formula_result, get_formula_value, wire_result!, would_create_cycle
+using ProjecturedJulia.JuliaModule: JuliaInteger, parse_julia
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.DocumentModule: Document, is_view_state_field
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceMouseTargetOperation,
+    ReplaceReferencedValueOperation, ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: map_reference_backward, map_reference_forward,
+    print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, is_reference_equal,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedMath.MathModule: parse_math
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, is_color_equal
+using ProjecturedPlatform.SyntaxModule: SyntaxToText, render
+using ProjecturedPlatform.TextModule: TextString
+
 # Every text run of a printed syntax tree, in the order of the tree.
 function _collect_text_runs!(runs, node)
     node isa TextString && (push!(runs, node); return runs)

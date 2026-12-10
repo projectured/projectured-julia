@@ -8,6 +8,15 @@
 using ProjecturedKernel.EventModule: WindowInput
 using ProjecturedKernel.IntentModule: Intent
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, get_wrapped_operation
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument, is_window_placed
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetButton,
+    WidgetComposite, WidgetContextMenu, WidgetLabel, WidgetMenu, WidgetMenuItem,
+    WidgetMessageBox, WidgetSelect
+
 function test_widget_popup_example()
 @testset "widget_popup example (window route)" begin
 

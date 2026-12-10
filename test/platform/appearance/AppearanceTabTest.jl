@@ -4,6 +4,35 @@
 
 import ProjecturedKernel.EventModule: SystemColors
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseDown, MouseScroll, MouseUp, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    ToggleCollapseOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedKernel.ToolModule: compute_docstring_summary
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.AppearanceModule: AdjustScaleOperation, AdjustZoomOperation,
+    AppearancePartToWidgetIoMap, AppearanceToWidgetIoMap, ReplaceThemeValueOperation,
+    find_editor_appearance, is_appearance_change
+using ProjecturedPlatform.FaultViewModule: FaultTheme
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: @theme, Appearance, AppearanceColors,
+    AppearanceScale, ColorRole, FixedMeasure, FontRole, FontStep, PaletteColor, Point2D,
+    Spacing, StyleColor, StyleFont, TextRole, ThemeFont, ThemeText,
+    convert_text_to_style_color, find_theme_field_text, format_style_color,
+    format_theme_color, get_color_theme, get_font_families, get_font_theme,
+    get_scaled_theme!, get_theme, get_theme_defaults, get_theme_field_names, is_color_equal,
+    make_color_theme, resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: SyntaxTheme
+using ProjecturedPlatform.TooltipModule: TooltipTheme
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCheckbox, WidgetLabel,
+    WidgetRadioGroup, WidgetSpinBox, WidgetTheme
+
 # Each text that a canvas tree draws, with its place in the frame of the root.
 function _at_collect_texts(canvas)
     found = Tuple{String,Int,Int}[]

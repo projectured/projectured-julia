@@ -1,3 +1,13 @@
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.LayoutModule: with_visible_size
+using ProjecturedPlatform.StyleModule: FixedMeasure, ImageMemory, StyleFont, TextMeasure,
+    color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextDocument, TextGraphics, TextLine,
+    TextRangeReferenceStep, TextSpanReferenceStep, TextString, WordWrapping,
+    get_flat_string, make_flat_caret_reference
+
 # A measure that fails when it is asked for an extent: a free width reads none.
 struct _WordWrappingForbiddenMeasure <: TextMeasure end
 ProjecturedPlatform.StyleModule.compute_text_extent(::_WordWrappingForbiddenMeasure, args...) =

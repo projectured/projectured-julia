@@ -7,6 +7,18 @@ using Test
 # The full pipeline (DbCatalog → Sql → Syntax → Text → String) renders the
 # executable `CREATE …` script.
 
+using ProjecturedDBCatalog.DbCatalogModule: DbCatalogColumn, DbCatalogColumnToSql,
+    DbCatalogDatabase, DbCatalogRdbms, DbCatalogSchema, DbCatalogTable, DbCatalogToSql,
+    is_dbcatalog_marker_eligible
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxDocument, SyntaxLeaf, SyntaxNode, SyntaxToText
+using ProjecturedPlatform.TextModule: TextToString
+using ProjecturedSQL.SqlModule: SqlColumnDefinition, SqlCreateSchemaStatement,
+    SqlCreateTableStatement, SqlStatementList, SqlToSyntax
+
 # Render a catalog node to its DDL text through the whole pipeline.
 _ddl_pipe() = ChainingProjection(
     RecursiveProjection(DbCatalogToSql()),

@@ -4,6 +4,18 @@
 # it the two arrays are equal, and the two carets name the same place. The helpers
 # are those of `JsonViewPartTest.jl`.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonInsertion,
+    JsonInsertionView, JsonString
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ReferenceModule: @reference
+using ProjecturedKernel.SelectionModule: get_stored_selection
+using ProjecturedPlatform.DomainModule: DocumentInsertion, DocumentNothing
+using ProjecturedPlatform.ProjectionAlgebraModule: make_content_view
+using ProjecturedPlatform.SyntaxModule: DocumentInsertionView, DocumentNothingView,
+    default_factory
+
 function test_json_document_insertion_view()
 @testset "the place of every domain through a view" begin
 

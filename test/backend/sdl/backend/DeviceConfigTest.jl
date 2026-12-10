@@ -1,3 +1,10 @@
+using ProjecturedKernel.BackendModule: configure_devices!, get_display_size
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse,
+    get_device_pixel_ratio
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
+using ProjecturedPlatform.StyleModule: step_factor
+
 # The SDL backend fills the `Display` of an editor and draws at its device pixel
 # ratio. Each backend has its own `Display`, so two editors in one process each
 # keep their own density and zoom.

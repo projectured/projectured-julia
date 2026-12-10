@@ -1,3 +1,12 @@
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToString
+using ProjecturedProcess.ProcessModule: ProcessBreak, ProcessContinue, ProcessDecision,
+    ProcessForeach, ProcessModel, ProcessSequence, ProcessStep, ProcessToSyntax,
+    ProcessWhile
+
 function test_process_to_syntax()
 @testset "ProcessToSyntax" begin
 

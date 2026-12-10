@@ -1,3 +1,7 @@
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.IoMapModule: get_iomap_output
+
 """
     test_data_frame_columns()
 

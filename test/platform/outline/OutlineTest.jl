@@ -1,5 +1,20 @@
 # The kit of an outline: its theme and the rows that show their date.
 
+using ProjecturedKernel.GestureBindingModule: read_bound_gesture
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, find_last_introduced_path
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.FocusModule: is_focusable_document
+using ProjecturedPlatform.GraphicsModule: GraphicsRect
+using ProjecturedPlatform.OutlineModule: OutlineSlot, OutlineTheme, compute_shown_dates,
+    get_outline_style, make_outline_control, make_outline_facts, make_outline_label,
+    make_outline_row, make_outline_spacer, make_outline_values_field, map_outline_backward,
+    map_outline_view_forward
+using ProjecturedPlatform.StyleModule: Appearance, FixedMeasure, Inset, StyleText,
+    color_transparent, get_scaled_theme!
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetMenu,
+    WidgetMenuItem, WidgetTheme, WidgetToGraphics
+
 function test_outline()
 @testset "outline" begin
     @testset "the theme holds the sizes and the type of a row" begin

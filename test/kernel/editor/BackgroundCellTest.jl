@@ -25,6 +25,8 @@ import ProjecturedKernel.ToolModule: run_with_evaluation_editor
 import ProjecturedKernel.OperationModule: ReplaceReferencedValueOperation
 using ProjecturedKernelExample
 
+using ProjecturedKernel.DeviceModule: Device
+
 @document struct BackgroundCellProbe
     value::Int = 0
 end

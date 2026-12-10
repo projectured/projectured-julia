@@ -5,6 +5,23 @@
 
 using Test
 
+using ProjecturedKernel.CellModule: AbstractCell
+using ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseDown,
+    MouseMove, MouseScroll, MouseUp, WindowInput
+using ProjecturedKernel.IoMapModule: IoMap, get_iomap_output
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedPlatform.PlotModule: to_pixel
+using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
+    make_window_scene_projection
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.WidgetModule: wrap_context_menu_window
+using ProjecturedSequenceChart: SequenceChartModule
+using ProjecturedSequenceChart.SequenceChartModule: SequenceChartPlotToGraphicsCanvasIoMap,
+    get_event_axis, make_sequence_chart_projection
+
 _scg_force(value) = value isa AbstractCell ? _scg_force(value[]) : value
 
 # The first IO map of type `T` in the IO map tree under `root`.

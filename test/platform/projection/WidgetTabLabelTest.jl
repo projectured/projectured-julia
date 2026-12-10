@@ -4,6 +4,15 @@
 # follows its cells with no write; a caret in its text is a caret in the name; and
 # a rest of the pointer on the tab says its tooltip.
 
+using ProjecturedKernel.GestureModule: MouseDwell
+using ProjecturedKernel.OperationModule: get_wrapped_operation
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TooltipModule: OpenTooltipOperation, TooltipNote
+using ProjecturedPlatform.WidgetModule: WidgetBadge, WidgetLabel, WidgetTabLabel,
+    WidgetTabPage, WidgetTabbedPane
+
 # Every text that `node` draws: `(text, x, y, color, font family)`, with `x` and
 # `y` in the frame of `node`, in the order of drawing.
 function _collect_label_texts(node, ox = 0, oy = 0, found = Any[])

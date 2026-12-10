@@ -4,6 +4,18 @@
 # clipboard is an in-memory stand-in. The window helpers are the ones of
 # `TextRangeSelectionTest.jl`.
 
+using ProjecturedJSONExample: make_json_document_example, make_json_projection_example
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedPlatform.ClipboardModule: make_clipboard_document,
+    make_clipboard_projection, read_os_clipboard, reset_os_clipboard_backend!,
+    set_os_clipboard_backend!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, compute_text_extent
+using ProjecturedPlatform.TextModule: PrimitiveStringToTextBlock, TextToGraphics,
+    WordWrapping
+
 function test_text_clipboard()
 @testset "the clipboard pastes and copies text where the selection is" begin
     measure = FontFileMeasure()

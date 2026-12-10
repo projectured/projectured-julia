@@ -1,3 +1,7 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonNull, JsonNumber, JsonObject,
+    JsonString
+using ProjecturedKernel.CellModule: @computation, Cell
+
 function test_json_document()
 @testset "ReactiveJSON" begin
 

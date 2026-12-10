@@ -3,6 +3,31 @@
 # string, a Markdown text and a finished message of the assistant each take a range
 # in one part, and a range across two parts declines.
 
+using ProjecturedConversationExample: make_assistant_projection_example
+using ProjecturedJSONExample: make_json_document_example, make_json_projection_example
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseDown, MouseMove, MouseUp, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, RangeReferenceStep,
+    get_reference_steps, strip_reference_types
+using ProjecturedKernelExample: FakeLlm, HeadlessBackend, push_event!, rendered_output
+using ProjecturedMarkdownExample: make_markdown_document_example,
+    make_markdown_projection_example
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
+    make_window_scene_projection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, StyleText, color_black,
+    compute_text_extent
+using ProjecturedPlatform.TextModule: PrimitiveStringToTextBlock, TextRangeReferenceStep,
+    TextToGraphics, WordWrapping, make_text_block
+
 const _TR_SHIFT = ModifierKeys(shift = true)
 const _TR_NONE = ModifierKeys()
 

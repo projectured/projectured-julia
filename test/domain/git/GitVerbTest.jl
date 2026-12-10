@@ -1,3 +1,9 @@
+using ProjecturedGit.GitModule: GitCommit, GitCommitRange, GitException, GitFileRevision,
+    read_git_document!
+using ProjecturedKernel: ToolModule
+using ProjecturedKernel.CellModule: is_cell_provisional
+using ProjecturedPlatform: AssistantModule
+
 """
     test_git_verbs()
 

@@ -1,3 +1,18 @@
+using ProjecturedKernel: ProjectionModule
+using ProjecturedKernel.EventModule: KeyPress, MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedPlatform: SyntaxModule
+using ProjecturedPlatform.StyleModule: StyleFont, StyleText, color_red
+using ProjecturedPlatform.SyntaxModule: SyntaxCollapsible, SyntaxCompound,
+    SyntaxConcatenation, SyntaxDelimitation, SyntaxDocument, SyntaxIndentation, SyntaxLeaf,
+    SyntaxNavigation, SyntaxNode, SyntaxSeparation, SyntaxSequence, SyntaxToText,
+    SyntaxWrapper, get_closing_delimiter, get_indentation, get_opening_delimiter,
+    get_separator, get_syntax_children, is_syntax_collapsed, is_syntax_collapsible, render
+using ProjecturedPlatform.TextModule: TextBlock, TextFold, TextFolding, TextLine,
+    TextString, get_flat_length, get_flat_string, make_flat_range_reference
+
 # The text of each span of each line of `block`, in order.
 _s2t_span_texts(block) = [span.content for line in block.elements for span in line.elements]
 

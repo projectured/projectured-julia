@@ -18,6 +18,21 @@
 # _wt_row / _wt_col / _wt_cell / _table_measure are defined in TableSelectionTest.jl
 # (included into the same module just above this one).
 
+using ProjecturedExample: make_math_table_document_example, make_table_document_example
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, get_reference_steps, is_element_reference_step,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedKernelExample: Example
+using ProjecturedKernelTest: _walk!
+using ProjecturedPlatformExample: make_math_table_projection_example,
+    make_table_projection_example
+
 function explore_table_selections(document, projection; onstate=nothing)
     nav_keys = [
         KeyDown(:up,    ModifierKeys(); time = 0.0),

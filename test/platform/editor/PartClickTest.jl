@@ -33,6 +33,23 @@ import ProjecturedKernelExample: HeadlessBackend, push_event!
 import ProjecturedKernel.EditorModule: build_editor, run_frame!
 import ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse, Display
 
+using ProjecturedKernel.EventModule: MouseDown, MouseMove, MouseUp, WindowInput
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    ShowSelectionOperation, WrappingOperation, find_document_path, get_mouse_target,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep
+using ProjecturedKernel.SelectionModule: get_selection, replace_selection!
+using ProjecturedPlatform.GraphicsModule: BoxPlace, GraphicsCanvas, GraphicsDocument,
+    GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsTheme, GraphicsViewport,
+    RegionReferenceStep, compute_child_box_place, compute_node_box, find_reference_box
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FontFileMeasure, get_theme_defaults
+using ProjecturedPlatform.SyntaxModule: SyntaxConcatenation, SyntaxDocument, SyntaxLeaf,
+    SyntaxNode, SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetMenu, WidgetMenuItem, WidgetTheme
+
 _pc_read_value(value) = value isa AbstractCell ? _pc_read_value(value[]) : value
 
 _pc_strip_types(reference) = reference isa Reference ? strip_reference_types(reference) : reference

@@ -5,6 +5,8 @@
 using Test
 using ProjecturedPlatform
 
+using ProjecturedPlatform.StyleModule: read_image_size
+
 _ih_big16(n) = UInt8[(n >> 8) & 0xff, n & 0xff]
 _ih_big32(n) = UInt8[(n >> 24) & 0xff, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff]
 _ih_little16(n) = UInt8[n & 0xff, (n >> 8) & 0xff]

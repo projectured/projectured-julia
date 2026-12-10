@@ -4,6 +4,18 @@
 
 using Test
 
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedKernel.ToolModule: call_tool
+using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
+    make_application_window, start_application!
+using ProjecturedPlatform.PaneModule: find_pane, open_pane!
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedSequenceChart.SequenceChartModule: SequenceChart, SequenceChartArrows,
+    SequenceChartAxis, SequenceChartEvents, delete_axis!, delete_events!, get_arrow_count,
+    get_axis_display_order, get_event_count, insert_events!, move_axis!
+
 # An application window with `document` in the tab `title`.
 function _make_sequence_chart_verbs_application(document, title)
     window, projection = make_application_window(String[]; root = mktempdir(), assistant = nothing)

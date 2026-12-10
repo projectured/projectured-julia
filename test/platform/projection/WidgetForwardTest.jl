@@ -1,3 +1,10 @@
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedPlatform.GraphicsModule: PointReferenceStep, find_reference_box
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetButton, WidgetComposite,
+    WidgetLabel, WidgetList, WidgetMenu, WidgetMenuItem, WidgetScrollPane, WidgetSplitPane,
+    WidgetTabbedPane, WidgetTable, WidgetTree, WidgetTreeNode
+
 # A part of a widget maps forward to the node that draws it, and back again: the
 # output reference reaches a printed node, and a point inside the box of that
 # node maps back to the part, or to a part inside it. The references are read

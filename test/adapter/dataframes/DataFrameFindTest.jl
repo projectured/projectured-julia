@@ -1,3 +1,5 @@
+using ProjecturedKernel.SelectionModule: get_selection
+
 """
     test_data_frame_find()
 

@@ -3,6 +3,16 @@
 
 using Test
 
+using ProjecturedJulia.JuliaModule: JuliaDocument, JuliaInsertion, JuliaObject,
+    make_julia_expression, parse_julia
+using ProjecturedKernel.DocumentModule: DeclaredTypeMismatchException, Document,
+    convert_to_declared_type, is_admitted_by_declared_type
+using ProjecturedKernel.OperationModule: ReplaceReferencedValueOperation, evaluate_operation
+using ProjecturedKernel.ReferenceModule: @reference
+using ProjecturedPlatform.DomainModule: insertable, make_insertion_document
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+
 # An expression without its line numbers, which name where the text was parsed.
 _strip_julia_lines(value) = value
 _strip_julia_lines(expression::Expr) =

@@ -17,6 +17,14 @@
 # Clicks on JsonNull / JsonInsertion are deliberately *not* asserted because
 # their rendered text ("null", placeholder) is projection-introduced.
 
+using ProjecturedJSON: JsonModule
+using ProjecturedKernel.EventModule: ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.SelectionModule: clear_selection!
+
 """
     test_json_content_clicks_clean(label, document, projection)
 

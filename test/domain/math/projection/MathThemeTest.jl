@@ -4,6 +4,15 @@
 # builder gives no style has the default styles, and the typeset form draws at
 # the scaled font size.
 
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedMath.MathModule: MathTheme, MathToGraphics, MathToSyntax, MathVariable,
+    MathVariableToSyntaxLeaf, get_math_style, parse_math
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_scaled_theme!, get_theme_value, is_color_equal
+
 function test_math_theme()
 @testset "the Math syntax follows the scales of the appearance" begin
     document = parse_math("x = a + 1")

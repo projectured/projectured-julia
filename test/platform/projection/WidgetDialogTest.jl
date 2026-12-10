@@ -6,6 +6,16 @@
 # WidgetButton with a `dialog` opens it as a modal window on click.
 
 
+using ProjecturedKernel.EventModule: WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.ScreenModule: CloseWindowOperation, ScreenDocument, WindowDocument
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetButton, WidgetDialog,
+    WidgetLabel, WidgetMessageBox, WidgetSelect
+
 mutable struct _DialogMockEditor
     document::Any
 end

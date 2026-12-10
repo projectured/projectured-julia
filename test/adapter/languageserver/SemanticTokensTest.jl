@@ -3,6 +3,11 @@
 # open and then as changes, and `clangd` colours the names of a C file when it
 # is installed.
 
+using ProjecturedLanguageServer.LanguageServerModule: LanguageServerConnection,
+    close_language_server_document!, compute_semantic_text_marks, convert_semantic_tokens,
+    is_language_server_running, make_file_uri, stop_language_server!
+using ProjecturedPlatform.StyleModule: ColorRole
+
 const _ST_SOURCE = "int main() {\n    int count = 0;\n    return count;\n}"
 
 _st_spans(marks) = [(mark.start, mark.stop, mark.text) for mark in marks]

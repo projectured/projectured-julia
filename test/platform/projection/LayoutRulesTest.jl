@@ -21,6 +21,26 @@
 # placed alone has a reason instead of a sample, and a guard fails for a type that
 # has neither.
 
+using ProjecturedKernel.ProjectionModule: with_exact_size, with_size_range
+using ProjecturedPlatform.DomainModule: compute_concrete_subtypes
+using ProjecturedPlatform.GraphicsModule: ContentBounds, GraphicsCanvas,
+    extend_element_bounds!, get_content_box
+using ProjecturedPlatform.LayoutModule: Fill, Fixed, FlowLayout, GridLayout,
+    HorizontalLayout, LayoutConstraint, LayoutDocument, ScrollLayout, StackLayout,
+    VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, Inset, Point2D,
+    StyleColor
+using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetAlert, WidgetAvatar,
+    WidgetBadge, WidgetButton, WidgetCard, WidgetCheckbox, WidgetComposite,
+    WidgetContextMenu, WidgetDocument, WidgetFactGroup, WidgetHighlight, WidgetIcon,
+    WidgetLabel, WidgetLink, WidgetList, WidgetMenu, WidgetMenuItem, WidgetProgressBar,
+    WidgetProgressRing, WidgetRadioGroup, WidgetScrollBar, WidgetScrollPane, WidgetSelect,
+    WidgetSeparator, WidgetShell, WidgetSkeleton, WidgetSlider, WidgetSpinBox,
+    WidgetSplitPane, WidgetStatusBar, WidgetSwatch, WidgetSwitch, WidgetTabbedPane,
+    WidgetTable, WidgetTableColumn, WidgetText, WidgetTextarea, WidgetTitlePane,
+    WidgetToGraphics, WidgetToggle, WidgetToggleGroup, WidgetToolbar, WidgetToolbarItem,
+    WidgetTooltip, WidgetTransformPane, WidgetTree, WidgetTreeNode, make_widget_table_row
+
 _rules_projection() = RecursiveProjection(TypeDispatchingProjection(
     WidgetToGraphics(; measure = FixedMeasure(10, 18, 6, 0)).dispatch))
 

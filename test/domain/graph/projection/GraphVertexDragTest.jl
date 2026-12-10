@@ -4,6 +4,34 @@
 # other vertex. The editor tests run the real editor with the drag tracking
 # screen, so the parts of the drag reach the graph by its path, as in the app.
 
+using ProjecturedGraph.GraphModule: GraphConstraint, GraphEdge, GraphGraph,
+    GraphLayoutToGraphicsCanvasIoMap, GraphToGraphics, GraphVertex, GridEmbedding,
+    get_constraint_pins, get_constraint_starts
+using ProjecturedJSON.JsonModule: JsonString
+using ProjecturedKernel.CellModule: AbstractCell, unwrap_cell
+using ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseDown,
+    MouseMove, MouseUp, WindowInput
+using ProjecturedKernel.GestureModule: DragCancel, DragEnd
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: IoMap, get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, StartDragOperation,
+    evaluate_invertible_operation!, evaluate_operation
+using ProjecturedKernel.ProjectionModule: map_reference_backward, print_document,
+    read_intent
+using ProjecturedKernel.ReferenceModule: @reference, EmptyReference, get_reference_steps,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.GraphicsModule: PointReferenceStep
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: NestingProjection
+using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
+    make_window_scene_projection
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetSlider
+
 _gvd_measure() = FixedMeasure(10, 18, 6, 0)
 
 _gvd_force(value) = value isa AbstractCell ? _gvd_force(value[]) : value

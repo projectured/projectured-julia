@@ -2,6 +2,12 @@
 # package: what it promises about the boxes it places, and what it does with each
 # constraint.
 
+using ProjecturedGraph.GraphModule: DeferredLayout, FruchtermanReingoldLayout,
+    GraphConstraint, GraphEdge, GraphGraph, GraphLayoutEngine, GraphVertex, GridEmbedding,
+    get_supported_constraint_kinds, layout_engine_name, layout_graph,
+    make_preferred_layout_engine, resolve_layout_engine
+using ProjecturedJSON.JsonModule: JsonString
+
 # Every two boxes of a placement are disjoint.
 function _are_boxes_disjoint(positions)
     boxes = collect(values(positions))

@@ -3,6 +3,19 @@
 # a text that a trailing part follows on its line, and an icon, a mark that can be
 # pressed, a chip and an avatar.
 
+using ProjecturedKernel.GestureBindingModule: GestureBinding
+using ProjecturedKernel.GestureModule: MouseClick, MouseClickPattern
+using ProjecturedKernel.ProjectionModule: with_bounded_size
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsRect,
+    GraphicsText
+using ProjecturedPlatform.LayoutModule: FlowLayout, HorizontalLayout
+using ProjecturedPlatform.StyleModule: ExactSpacing, FixedMeasure, Inset, StyleFont,
+    color_red, color_transparent, inset_default
+using ProjecturedPlatform.TextModule: TextRangeReferenceStep
+using ProjecturedPlatform.WidgetModule: Action, WidgetAvatar, WidgetIcon, WidgetIconMark,
+    WidgetLabel, WidgetStyle, WidgetText, WidgetToGraphics, WidgetToolbarItem
+
 # Each drawn text and the top of its box, in the frame of `canvas`.
 function _fit_drawn_texts(canvas, ox = 0, oy = 0, found = Tuple{String,Int,Int}[])
     x = ox + Int(canvas.x); y = oy + Int(canvas.y)

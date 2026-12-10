@@ -1,3 +1,14 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsArc, GraphicsCanvas, GraphicsCircle,
+    GraphicsRect, GraphicsViewport, layout_none
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FontFileMeasure,
+    ImageFile, StyleColor, affine_identity, color_transparent
+using ProjecturedPlatform.WidgetModule: WidgetButton
+
 function test_write_image()
 
 @testset "write_image(document, projection, filename)" begin

@@ -1,3 +1,10 @@
+using ProjecturedKernel.ProjectionModule: with_bounded_size
+using ProjecturedPlatform.LayoutModule: Fill, LayoutConstraint, VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetComposite, WidgetContextMenu,
+    WidgetDialog, WidgetLabel, WidgetMenu, WidgetMenuItem, WidgetText, WidgetTextarea,
+    WidgetTitlePane, WidgetToGraphics, WidgetTooltip
+
 # A column printed in an exact width, and the width that each of its children
 # draws, in order.
 function _range_column_child_widths(children, width)

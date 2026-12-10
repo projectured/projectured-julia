@@ -7,6 +7,24 @@
 # in its tab or in another pane. The test reads only the counts of the file, so no
 # read of the page by the test asks for the text.
 
+using ProjecturedKernel: EditorModule
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!,
+    run_measured_frame!
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation
+using ProjecturedPlatform.ExplorerModule: Dashboard, DashboardCard
+using ProjecturedPlatform.FileChangeModule: get_session_file_change_store,
+    is_document_file_watched
+using ProjecturedPlatform.FileFormatModule: make_file_tab, make_file_view
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: find_pane_reference, focus_pane!, get_pane_groups,
+    get_pane_tab_title_string, get_window_tree, open_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: get_file_disk_state, print_pred_text
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.WidgetModule: WidgetTextarea
+
 # Frames as the loop of the editor runs them: after a wake, or at the timeout that the
 # editor asks for, until `done()` or the time `until`. Answers the count of frames.
 function _frr_run_loop_frames!(editor, started, until, done)

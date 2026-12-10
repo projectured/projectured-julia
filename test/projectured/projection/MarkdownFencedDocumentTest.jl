@@ -6,6 +6,26 @@
 # A page with a Mermaid fence draws the diagram, and a click on a part of the
 # drawing selects its statement.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonObject
+using ProjecturedJulia.JuliaModule: JuliaDocument
+using ProjecturedKernel.CellModule: AbstractCell, Cell, unwrap_cell
+using ProjecturedKernel.DocumentModule: Document, is_view_state_field
+using ProjecturedKernel.EventModule: ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, EmptyReference, strip_reference_types
+using ProjecturedMarkdown.MarkdownModule: MarkdownCodeBlock, MarkdownFencedDocument,
+    MarkdownFile, MarkdownFileFormat, MarkdownHeading, MarkdownRoot, parse_markdown
+using ProjecturedMermaid.MermaidModule: MermaidSequenceDiagram
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics, print_natural_text
+using ProjecturedPlatform.SerializationModule: cut_file_text, make_document_string
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedSQL.SqlModule: SqlDocument
+using ProjecturedSequenceChart.SequenceChartModule: SequenceChartPlotToGraphicsCanvasIoMap
+
 const _MARKDOWN_FENCED_PAGE = """
 # Fences
 

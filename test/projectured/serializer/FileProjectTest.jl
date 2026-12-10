@@ -11,6 +11,13 @@ using ProjecturedKernel.CellModule: ImmutableCell
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
 
+using ProjecturedExample: paths
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber, JsonObject, JsonString
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.ReferenceModule: Reference
+using ProjecturedPlatform.CollectionModule: CellVector
+
 "The value of the entry `key` holds, in a JSON object."
 function _json_value(obj::JsonObject, key::AbstractString)
     for entry in getfield(obj, :entries)[]

@@ -1,3 +1,5 @@
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 """
 `CollectionModule` — the reactive collection documents. Covers the `CellVector`
 container protocol and the lazy `ListNode` chain (thunks, `take_first`,

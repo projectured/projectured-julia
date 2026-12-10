@@ -1,3 +1,10 @@
+using ProjecturedPlatform.DomainModule: DocumentInsertion
+using ProjecturedPlatform.LayoutModule: HorizontalLayout
+using ProjecturedPlatform.PaneModule: default_new_pane_tab
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCard, WidgetLabel, WidgetText,
+    make_numeric_validator
+
 # The duplicate each platform kind declares: an empty tab, a primitive, a widget,
 # a layout and a collection. Each kind answers `has_document_duplicate` from its
 # type, and `make_document_duplicate` gives a copy that the original does not

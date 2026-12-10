@@ -5,6 +5,19 @@
 # printed with one IO map and read with real keys and a real click, as the editor
 # reads them.
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsRect, GraphicsText
+using ProjecturedPlatform.LayoutModule: LayoutDocument, VerticalLayout,
+    VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, StyleText, color_white
+using ProjecturedPlatform.TextModule: ReplaceTextRangeOperation, TextBlock,
+    TextBlockToGraphicsCanvas, TextBlockToGraphicsCanvasIoMap, TextDocument, TextView,
+    TextViewToGraphicsCanvas, TextViewToGraphicsCanvasIoMap, get_flat_string,
+    make_flat_caret_reference, make_text_block
+
 # Every value of type `T` that the cells, the vectors and the fields of `x` reach.
 function _text_view_collect(x, T, found = Any[], seen = Set{UInt64}())
     x isa Union{Number, AbstractString, Symbol, Nothing, Function, Module, Type, Char, Task} &&

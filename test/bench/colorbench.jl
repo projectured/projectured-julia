@@ -7,6 +7,9 @@
 # The declarations are module-level on purpose: @document defines a struct, so it
 # cannot live inside the benchmark function.
 
+using ProjecturedKernel.DocumentModule: @document, Document
+using ProjecturedKernel.ReferenceModule: Reference
+
 struct PlainColor
     red::Float64; green::Float64; blue::Float64; alpha::Float64
 end

@@ -3,6 +3,27 @@
 # content is the shelf of `NavigatorVisitsTest.jl`, and the editor is the one of
 # `NavigatorToWidgetTest.jl`.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!,
+    read_rooted_operation, run_frame!
+using ProjecturedKernel.GestureBindingModule: GestureBinding, make_command_operation
+using ProjecturedKernel.GestureModule: MouseClick, MouseClickPattern
+using ProjecturedKernel.OperationModule: is_self_contained_operation, retarget_operation
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.LinkModule: OpenUrlOperation, Url, decode_url_text,
+    find_url_document
+using ProjecturedPlatform.NavigatorModule: Navigator, OpenPartAsPageCommand,
+    find_navigator_address, find_navigator_parent_address, find_navigator_selected_address,
+    find_navigator_target, get_navigator_page, make_navigator_back_operation,
+    make_navigator_open_operation
+using ProjecturedPlatform.PaneModule: get_pane_tab_title_string
+using ProjecturedPlatform.SerializationModule: FileDiskState, FileDocument, TextFile
+using ProjecturedPlatform.SettingsModule: make_settings
+using ProjecturedPlatform.UndoModule: UndoBuffer
+using ProjecturedPlatform.WidgetModule: OpenFileOperation, OpenPageOperation, WidgetButton
+
 # A page with a link above the shelf: a press on "Open B" opens the second book,
 # and Ctrl+press opens it in a new tab. The link names the book from the root of
 # the page, which carries it.

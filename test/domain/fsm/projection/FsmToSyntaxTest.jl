@@ -1,3 +1,15 @@
+using ProjecturedFSM.FsmModule: FsmComponent, FsmComponentToSyntaxNode, FsmEvent,
+    FsmMachine, FsmState, FsmToSyntax, FsmTransition, FsmVariable
+using ProjecturedJulia.JuliaModule: JuliaToplevel, parse_julia
+using ProjecturedKernel.ProjectionModule: map_reference_backward, map_reference_forward,
+    print_document
+using ProjecturedKernel.ReferenceModule: @reference, Position, is_reference_equal,
+    strip_reference_types
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToString, get_flat_string
+
 function test_fsm_to_syntax()
 @testset "FsmToSyntax" begin
 

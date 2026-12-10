@@ -1,3 +1,6 @@
+using ProjecturedJulia.JuliaModule: JuliaComment, JuliaEndOfLineComment,
+    get_julia_definition_name
+
 """
 What a top-level definition is called, which is how `definition(file(f), name)`
 finds one.

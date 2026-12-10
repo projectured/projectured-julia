@@ -5,6 +5,17 @@
 # waiting input before the next input, as `run_read_stage!` does. The times of the inputs
 # make every case exact.
 
+using ProjecturedKernel: GestureModule, ProjectionModule
+using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseDown, MouseMove,
+    MouseScroll, MouseUp, TimerExpire, WindowInput, get_event_time
+using ProjecturedKernel.GestureModule: ChordRecognition, ClickRecognition, DwellRecognition,
+    Gesture, GestureRecognition, KeyChord, MouseClick, MouseDwell, RecognitionStep
+using ProjecturedKernel.IoMapModule: SimpleIoMap, get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, SetTimerOperation
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedPlatform.GestureTrackingModule: GestureTrackingProjection,
+    GestureTrackingState, make_gesture_tracking_document, make_gesture_tracking_projection
+
 # The content: it logs what it reads, with the state it sees then, and it answers
 # a `MouseUp` with a write, so a test can see whether the click came after it.
 @document struct GtProbeDocument

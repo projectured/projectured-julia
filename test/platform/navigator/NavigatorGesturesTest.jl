@@ -4,6 +4,18 @@
 # context menu window is not in these editors, so a test takes the menu from the
 # answer of the click and lifts an item from its part, as the window does.
 
+using ProjecturedKernel.EditorModule: drain_operations!, read_rooted_command,
+    read_rooted_operation, run_frame!
+using ProjecturedKernel.EventModule: MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: CollectIntents, CollectedIntentsOperation
+using ProjecturedKernel.OperationModule: WrappingOperation, get_wrapped_operation
+using ProjecturedPlatform.ExplorerModule: get_session_explorer_content
+using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page
+using ProjecturedPlatform.RosterModule: CollectionItems, Roster, link_roster!
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetContextMenu,
+    WidgetLabel, WidgetMenu, WidgetMenuItem
+
 # The page of `_nav_make_linked_page`, with a part below the shelf that has a menu
 # of its own.
 function _nav_make_menu_page(shelf)

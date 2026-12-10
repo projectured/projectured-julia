@@ -3,6 +3,18 @@
 # the normal Syntax → Text pipeline). Proves the reification — what is *shown* is
 # exactly what could *fire*, because it came back the same way a keystroke would.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber, JsonObject, JsonToSyntax
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: CollectIntents, Intent
+using ProjecturedKernel.OperationModule: DoNothingOperation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.GestureHelpModule: GestureMap, GestureMapToSyntax, GestureRow,
+    is_help_gesture, make_gesture_map
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: render
+
 # Ask a pipeline what it offers, the way the help window does.
 _collect(projection, document) = begin
     iomap = print_document(projection, document)

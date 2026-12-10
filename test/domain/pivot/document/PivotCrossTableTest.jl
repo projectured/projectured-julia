@@ -1,3 +1,9 @@
+using ProjecturedPivot: PivotModule
+using ProjecturedPivot.PivotModule: PivotDimension, PivotMeasure, PivotTable, PivotTotal,
+    compute_pivot_cross_table, compute_pivot_measure, find_pivot_part_rows,
+    find_pivot_value, get_pivot_column_count, get_pivot_row_count, make_pivot_table
+using ProjecturedPlatform.CollectionModule: make_table_part
+
 """
 The cross table of a pivot: the keys that occur, in the order of each
 dimension, the rows of each part, the values that a dimension hides, and the

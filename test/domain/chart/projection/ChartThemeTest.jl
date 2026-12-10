@@ -5,6 +5,17 @@
 # theme — a length scaling with the spacing scale among them. A chart's own
 # `ChartStyle` keeps its priority over the theme.
 
+using ProjecturedChart.ChartModule: Chart, ChartLineSeries, ChartPlotToGraphicsCanvas,
+    ChartStyle, ChartTheme, ChartToChartPlot
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: search_documents
+using ProjecturedPlatform.GraphicsModule: GraphicsPolyline
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceColors, AppearanceScale,
+    ColorRole, FixedMeasure, StyleFont, get_scaled_theme!, resolve_theme_color,
+    with_font_size
+
 function test_chart_theme()
 @testset "the chart renderer follows the scales of the appearance" begin
     chart = _line_chart()

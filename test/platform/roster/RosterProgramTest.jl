@@ -4,6 +4,20 @@
 # of the sources and of the keys, and the examples of the plan that the platform
 # runs.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, make_editor,
+    run_frame!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.ArrangementModule: group_collection!, limit_collection!
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: TabDocuments
+using ProjecturedPlatform.RosterModule: CollectionItems, Roster, StoreRecords,
+    describe_item_facets, describe_roster, describe_roster_sources, edit_shown_items!,
+    show_roster!
+using ProjecturedPlatform.SerializationModule: FileDocument, TextFile
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 function test_roster_program()
 @testset "the verbs of the assistant" begin
     make_runs() = CellVector(Cell[Cell(_RosterRun(1, "done", 0.31)), Cell(_RosterRun(2, "failed", 0.12)),

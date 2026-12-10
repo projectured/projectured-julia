@@ -5,6 +5,35 @@ using ProjecturedMCP
 using ProjecturedKernel.ToolModule
 using ProjecturedPlatform.AssistantModule: SubmitJuliaOperation, SubmitProseOperation, _eval_result
 
+using ProjecturedJSON.JsonModule: JsonFile, JsonNull, JsonNumber, JsonObject, JsonString,
+    parse_json
+using ProjecturedKernel.AgentModule: get_agent_server_access, make_agent_server,
+    start_agent_server!, stop_agent_server!
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.DocumentModule: DocumentWalk, get_document_title
+using ProjecturedKernel.EditorModule: Editor, drain_operations!, post_operation!,
+    run_editor!
+using ProjecturedKernel.FaultModule: get_fault_records
+using ProjecturedKernel.FeedModule: Feed, drain_changes!
+using ProjecturedKernel.LlmModule: LlmImage
+using ProjecturedKernel.OperationModule: QuitEditorOperation, ReplaceSelectionOperation,
+    evaluate_operation
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, evaluate_reference, search_documents,
+    search_references, strip_reference_types
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.FileSystemModule: Workspace
+using ProjecturedPlatform.McpLogModule: McpLog, McpLogFeed, get_session_mcp_log_store,
+    take_mcp_calls!
+using ProjecturedPlatform.MessageLogModule: MessageLogLogger, MessageLogStore,
+    take_message_lines!
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    apply_pane_operation!, make_pane_close_tab_operation, make_pane_open_tab_operation
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection
+using ProjecturedPlatform.SerializationModule: is_file_document
+using ProjecturedPlatform.SyntaxModule: print_object
+using ProjecturedPlatform.TaskModule: WorkStarter, describe_work_starter
+
 function test_list_guides()
     @testset "list_guides" begin
         result = list_guides()

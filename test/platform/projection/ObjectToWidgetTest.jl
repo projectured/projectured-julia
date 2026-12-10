@@ -1,3 +1,18 @@
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: ToggleCollapseOperation, get_mouse_target
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: GridLayout, LayoutToGraphics, VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, Point2D, StyleColor,
+    color_red
+using ProjecturedPlatform.WidgetModule: ObjectToWidget, ObjectToWidgetIoMap, WidgetButton,
+    WidgetCard, WidgetCheckbox, WidgetComposite, WidgetSwitch, WidgetText, WidgetToGraphics,
+    make_object_field_widget, make_object_field_widget_dispatch
+
 # An object whose parameters are cells, as an object that a person configures
 # has them: a pattern, a flag, and a colour that the form does not show.
 struct _OtwPatternParameters

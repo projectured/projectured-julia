@@ -1,3 +1,5 @@
+using ProjecturedPlatform.SyntaxModule: SyntaxDocument, SyntaxLeaf, SyntaxNode, render
+
 function test_syntax()
 @testset "ReactiveSyntax" begin
 

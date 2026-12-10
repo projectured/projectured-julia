@@ -5,6 +5,23 @@
 using ProjecturedKernel.ToolModule: ToolSet
 
 
+using ProjecturedJulia.JuliaModule: JuliaDocument, JuliaInsertion
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: get_projection_gesture_bindings,
+    map_reference_backward, map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, Reference, get_reference_steps,
+    strip_reference_types
+using ProjecturedPlatform.ConversationModule: ComposerCommitChooserOperation,
+    ComposerCommitSourceOperation, ComposerEvaluateOperation, ComposerInputOperation,
+    ComposerInsertPartOperation, ComposerRevertOperation, ComposerSubmitOperation,
+    ConversationComposerToWidget, ConversationDraft, ConversationPart, EvaluatorForm
+using ProjecturedPlatform.DomainModule: DocumentInsertion
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString, ReplaceStringRangeOperation
+using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
+
 # Flatten a TextBlock to its rendered string.
 _ce_flatten(t::TextBlock) = get_flat_string(t)
 

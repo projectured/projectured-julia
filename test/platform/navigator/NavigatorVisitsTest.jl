@@ -3,6 +3,18 @@
 # undo that records none of them. Each operation is evaluated against a holder of
 # the navigator, as the editor evaluates it.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.ProjectionModule: make_introduced_reference
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, is_document_held
+using ProjecturedPlatform.NavigatorModule: Navigator, find_navigator_parent_address,
+    find_navigator_selected_address, find_navigator_sibling, get_navigator_page,
+    get_navigator_page_address, get_navigator_page_view, make_navigator_back_operation,
+    make_navigator_forward_operation, make_navigator_open_operation,
+    make_navigator_parent_operation, make_navigator_sibling_operation
+
 @document struct NavigatorTestChapter
     title::String
 end

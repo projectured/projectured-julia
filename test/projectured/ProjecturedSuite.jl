@@ -1,3 +1,5 @@
+using ProjecturedKernel.BackendModule: initialize_backend!
+
 for _n in names(ProjecturedAll; all = true)
     isdefined(ProjecturedAll, _n) || continue
     _m = getfield(ProjecturedAll, _n)

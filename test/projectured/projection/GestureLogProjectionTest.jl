@@ -6,6 +6,29 @@
 # chain one time, so the panel only follows the buffer while every stage reads
 # the entries inside a cell.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayToSyntaxNode, JsonNumber, JsonToSyntax
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, KeyUp, ModifierKeys, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, DoNothingOperation,
+    ReplaceReferencedValueOperation, ReplaceSelectionOperation, ReplaceViewStateOperation,
+    ToggleCollapseOperation, describe_operation, describe_reference
+using ProjecturedKernel.ProjectionModule: PrinterContext, make_introduced_reference,
+    print_document, read_intent, with_exact_size
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference,
+    ElementReferenceStep, EmptyReference, FieldReferenceStep, RangeReferenceStep,
+    extend_reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.GestureLogModule: GestureLog, GestureLogOverlayProjection,
+    GestureLogRecordingProjection, GestureLogToSyntax, default_gesture_log_filter,
+    record_gesture!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxNode, SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics, TextToString
+
 function test_gesture_log()
 @testset "GestureLog" begin
     none = ModifierKeys()

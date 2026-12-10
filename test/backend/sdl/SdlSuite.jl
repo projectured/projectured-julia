@@ -1,3 +1,5 @@
+using ProjecturedKernel.BackendModule: initialize_backend!
+
 function __init__()
     initialize_backend!(SdlBackend())
 end

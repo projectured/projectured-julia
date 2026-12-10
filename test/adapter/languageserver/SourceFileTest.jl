@@ -5,6 +5,33 @@
 # installed leaves the text plain, and the release and the stop end the work of
 # the server. One test opens a file with `clangd` when it is installed.
 
+using ProjecturedKernel.CellModule: AbstractCell, is_cell_provisional
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, get_session_document!, run_frame!
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, RangeReferenceStep, Reference,
+    annotate_reference_types, search_documents
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedLanguageServer.LanguageServerModule: LanguageServerConnection,
+    LanguageServers, SourceFile, StoreLanguageServerAnswerOperation,
+    compute_language_server_marks, find_source_file_language, get_language_server!,
+    is_language_server_running, make_language_server_text, stop_language_server!,
+    stop_language_servers!
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, acquire_document!,
+    release_document!
+using ProjecturedPlatform.FileFormatModule: ReloadFileOperation, make_file_tab,
+    make_file_tab_content
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: SCROLL_LAYOUT_PARTS, ScrollLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.SerializationModule: find_file_format, get_file_content,
+    get_file_format, get_file_type, make_document_string
+using ProjecturedPlatform.StyleModule: Appearance, ColorRole, FontFileMeasure,
+    resolve_theme_color
+using ProjecturedPlatform.TextModule: MarkedText
+using ProjecturedPlatform.UndoModule: UndoBuffer
+
 const _SF_SOURCE = "int main() {\n    int count = 0;\n    return count;\n}"
 
 _sf_spans(marks) = [(mark.start, mark.stop, mark.text) for mark in marks]

@@ -2,6 +2,15 @@
 # rows there, inside their border: each prints itself again, as its rows alone,
 # in a scroll pane of its own. A path of that pane is a path of the widget.
 
+using ProjecturedKernel.EventModule: MouseDown, MouseScroll
+using ProjecturedKernel.GestureModule: DragEnd, DragMove, MouseClick
+using ProjecturedKernel.IntentModule: CollectIntents, CollectedIntentsOperation
+using ProjecturedKernel.OperationModule: StartDragOperation, get_mouse_target
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.StyleModule: get_theme_defaults
+using ProjecturedPlatform.WidgetModule: WidgetList, WidgetTheme, WidgetTree
+
 _make_rows_test_list() = WidgetList(["row $i" for i in 1:40]; selected = 0, width = 200)
 
 _make_rows_test_offer() =

@@ -1,3 +1,6 @@
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, compute_font_path,
+    compute_text_extent, find_glyph_font_file, get_fallback_font_files, measure_string
+
 # A character that a font lacks is drawn in a fallback font and measured in the
 # same font, so a line is drawn as wide as the layout measured it. Ubuntu Mono
 # has no arrow; DejaVu Sans Mono has one.

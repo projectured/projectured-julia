@@ -1,3 +1,16 @@
+using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseMove, MouseUp,
+    find_typed_character
+using ProjecturedKernel.GestureModule: DragDrop, DragEnd, DragOver, MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    get_wrapped_operation
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsViewport
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    find_pane_maximized_group, get_pane_focus, get_pane_focus_title, get_pane_groups,
+    get_pane_rectangle, get_pane_tab_reference, get_pane_tab_title_string
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: DragTabOperation, OpenContextMenuOperation,
+    WidgetMenuItem
+
 # The acceptance test of the pane layout: start from one empty tab group and
 # build a whole user interface with nothing but real gestures.
 #

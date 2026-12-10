@@ -6,6 +6,42 @@
 # selection names, so a selection that could only say "somewhere in this
 # conversation" could only ever copy the whole conversation.
 
+using ProjecturedConversationExample: ProjecturedConversationExample
+using ProjecturedExample: paths
+using ProjecturedJulia.JuliaModule: JuliaIdentifier
+using ProjecturedKernel.CellModule: Cell, ReactiveCell
+using ProjecturedKernel.DocumentModule: copy_document
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceReferencedValueOperation,
+    ReplaceSelectionOperation, ToggleCollapseOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, map_reference_backward,
+    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, Reference, evaluate_reference,
+    get_reference_steps, strip_reference_types
+using ProjecturedKernel.SelectionModule: clear_selection!, replace_selection!
+using ProjecturedPlatform.ClipboardModule: ClipboardSlice, ClipboardSliceToAnyProjection
+using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationNote,
+    ConversationPart, ConversationSettings, ConversationTheme, ConversationToWidget,
+    ConversationTurn, EvaluatorForm, ReplaceConversationFoldOperation,
+    ToggleEvaluatorSectionOperation, compute_transcript_walk, get_evaluation_section_labels,
+    get_evaluation_title, make_conversation_row, make_conversation_thinking_part,
+    make_evaluator_arguments_text, make_evaluator_result_text
+using ProjecturedPlatform.DomainModule: accepts_pasted_document, accepts_pasted_text
+using ProjecturedPlatform.FocusModule: compute_selection_walk
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsTheme, GraphicsViewport
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString, ReplaceNumberRangeOperation,
+    ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.SettingsModule: get_settings_group!, make_settings
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_scaled_theme!, get_theme_defaults
+using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel
+
 _transcript_measure = FixedMeasure(10, 15, 5, 0)
 
 function _transcript_render()

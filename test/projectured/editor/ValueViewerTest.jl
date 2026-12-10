@@ -4,6 +4,17 @@
 
 using Test
 
+using ProjecturedExample: make_value_viewer, make_value_viewer_feeds
+using ProjecturedKernel: EditorModule
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, drain_feeds!, run_evaluate_stage!, run_frame!,
+    run_print_stage!
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.ReflectionModule: AUnsyncedDocument, ReflectionFeed,
+    SetReflectedDisclosureOperation
+
 struct _ViewerPoint
     x::Int
     y::Int

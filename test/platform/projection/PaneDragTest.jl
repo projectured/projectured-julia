@@ -1,3 +1,16 @@
+using ProjecturedKernel.EventModule: MouseButtons, MouseMove, MouseUp
+using ProjecturedKernel.GestureModule: DragCancel, DragDrop, DragEnd, DragMove, DragOver
+using ProjecturedKernel.IoMapModule: get_iomap_input
+using ProjecturedKernel.OperationModule: CompoundOperation, StartDragOperation
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    find_pane_maximized_group, get_pane_focus, get_pane_groups, get_pane_rectangle,
+    get_pane_tab_title_string, make_pane_drop_split_operation, make_pane_focus_operation,
+    make_pane_maximize_operation
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: DragTabOperation, WidgetLabel, WidgetTabbedPane
+
 # Drag and drop: the grab, the pointer, and what a release does.
 #
 # The pointer is resolved against the layout tree, so these tests state the

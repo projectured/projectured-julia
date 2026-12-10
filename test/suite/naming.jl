@@ -19,6 +19,8 @@
 # session.
 # ============================================================================
 
+using ProjecturedExample: paths
+
 "Every `.jl` file under `dir`, as a repository-relative path."
 function _naming_files(root::AbstractString, dir::AbstractString)
     out = String[]

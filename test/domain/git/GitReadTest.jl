@@ -1,3 +1,8 @@
+using ProjecturedGit.GitModule: GitCommit, GitException, GitFileRevision
+using ProjecturedKernel.CellModule: is_cell_provisional
+using ProjecturedKernel.EditorModule: wait_for_cell!
+using ProjecturedPlatform.SerializationModule: print_pred_text
+
 """
     test_git_reading()
 

@@ -3,6 +3,11 @@
 # the constructor and the methods that make the type the view of its content type.
 # A person writes only the state.
 
+using ProjecturedKernel.SelectionModule: get_stored_selection, replace_selection!
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxLeafView, SyntaxNode,
+    SyntaxNodeView
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextView
+
 # A content type with a plain field, a list and a field that takes a document.
 @document struct ContentViewTestShelf <: Document
     label::String

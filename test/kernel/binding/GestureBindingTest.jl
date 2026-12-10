@@ -4,6 +4,8 @@
 # The JSON tables of read_gesture are tested through the real projection pipeline
 # in JsonToSyntaxTest (test_json_to_syntax_reader).
 
+using ProjecturedKernel.IntentModule: CollectIntents, CollectedIntentsOperation
+
 # A throwaway document hierarchy to register gestures on, independent of any
 # real domain. `GestureProbe` is the abstract base; the concrete leaves inherit
 # its bindings.

@@ -6,6 +6,11 @@
 using ProjecturedKernel.CellModule: Cell, mark_computation_provisional!
 using ProjecturedPlatform.CollectionModule: CellVector
 
+using ProjecturedPlatform.ArrangementModule: ArrangementCondition, ArrangementDocument,
+    ArrangementEntry, ArrangementFilter, ArrangementSort, ArrangementSortKey,
+    ArrangingProjection, compute_sort_rows, make_arranged_dispatch,
+    make_arrangement_projection
+
 # A run of a study, a record whose events are a collection of their own.
 @document struct _ArrangementRun
     id::Int

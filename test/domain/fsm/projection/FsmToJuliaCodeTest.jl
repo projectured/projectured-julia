@@ -1,3 +1,7 @@
+using ProjecturedFSM.FsmModule: FsmComponent, FsmEvent, FsmMachine, FsmState, FsmTransition,
+    FsmVariable, generate_component_text, get_fsm_states
+using ProjecturedJulia.JuliaModule: JuliaUsing, parse_julia
+
 function test_fsm_to_julia_code()
 @testset "FsmToJuliaCode" begin
 

@@ -4,6 +4,35 @@
 # through a run, a run again and a stop. The probe task is the one of
 # `TaskGroupTest.jl`.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, build_editor, drain_feeds!, drain_operations!,
+    run_frame!
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.DomainModule: find_decoration_tint, get_document_decoration
+using ProjecturedPlatform.ExplorerModule: ExplorerSection
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.NavigatorModule: Navigator
+using ProjecturedPlatform.RosterModule: CollectionItems, ItemsWithin, Roster,
+    compute_item_facet, link_roster!
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TaskModule: ClosedTaskGroup, ProgramTask, TaskDocument,
+    TaskExecution, TaskFeed, TaskFeedStore, TaskGroup, TaskGroupDocument, TaskGroupList,
+    add_task_group!, build_task_group_document_counts, build_task_group_summary,
+    collect_task_document_lines, describe_task_execution, describe_task_group_preparation,
+    drain_task_feed!, find_task_group_document, finish_task_execution!,
+    get_current_task_execution, get_earlier_task_executions, get_session_task_group_list,
+    get_task_document_result, get_task_document_status, get_task_group,
+    get_task_group_document_counts, get_task_group_document_status,
+    get_task_group_document_summary, get_task_group_preparation, has_task_feed_entries,
+    is_task_search_field, measure_task_group_document_progress, register_task_execution!,
+    rerun_task_group_document!, start_task!, start_task_group_document!,
+    stop_task_group_document!, update_task_execution!, wait_task_document,
+    wait_task_execution, wait_task_group_document, wrap_task_group_document
+using ProjecturedPlatform.TreeModule: format_tree_node_label, get_tree_children_steps
+
 const _TaskDocumentFeed = ProjecturedKernel.FeedModule
 
 # An owner of an execution that keeps what each sync told it.

@@ -3,6 +3,18 @@
 # area for 0.3 s, and at once while it is dragged. It fades in and out over 0.1 s,
 # and a split that shows no band reads no clock.
 
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.EventModule: MouseDown, MouseMove
+using ProjecturedKernel.GestureModule: DragEnd, DragMove
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation, WrappingOperation,
+    get_mouse_target, get_wrapped_operation
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsRect
+using ProjecturedPlatform.StyleModule: FixedMeasure, color_transparent
+using ProjecturedPlatform.UndoModule: is_undo_step
+using ProjecturedPlatform.WidgetModule: SetSplitterUnderPointerOperation, WidgetLabel,
+    WidgetList, WidgetSplitPane, WidgetToGraphics
+
 # Every operation of type `T` that `operation` holds, inside compounds and wrappers.
 function _find_band_members(operation, T)
     operation isa T && return Any[operation]

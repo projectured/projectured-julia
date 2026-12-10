@@ -1,3 +1,6 @@
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+
 # An editor that holds only the document, as `evaluate_operation` reads it.
 mutable struct _DataFrameFilterEditor
     document::Any

@@ -3,6 +3,14 @@
 # stop, the time limit, the marks of its lines, and the refusals of its
 # constructor. Each program runs in a group of one task, as a group starts it.
 
+using ProjecturedPlatform: SerializationModule
+using ProjecturedPlatform.SerializationModule: FileCutException
+using ProjecturedPlatform.TaskModule: ProgramResult, ProgramTask, TaskGroup,
+    TaskStartFailure, collect_output_lines, find_task_output_mark, format_task_column,
+    format_task_parameters, get_task_columns, is_expected, is_task_running,
+    make_task_kind_document, run_task_group, start_task_group!, stop_task_execution!,
+    wait_task_group
+
 # Run `task` in a group of one, and answer its execution.
 _run_program(task) = only(run_task_group(TaskGroup([task])).runs)
 

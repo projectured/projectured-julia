@@ -1,3 +1,6 @@
+using ProjecturedJulia.JuliaModule: JuliaAssignment, JuliaCall, JuliaFunction,
+    JuliaIdentifier, JuliaInteger, JuliaLet, JuliaModuleDefinition, JuliaString
+
 """
 Round-trip tests for the Julia domain's parser and printer: ordinary Julia
 goes in, the same Julia comes back.

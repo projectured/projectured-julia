@@ -3,6 +3,16 @@
 # of 1.5 every text of a SQL document is 1.5 times as large, and a SQL projection
 # that a builder gives no style has the default styles.
 
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ColorRole,
+    get_scaled_theme!, get_theme_value, is_color_equal, resolve_theme_color
+using ProjecturedSQL.SqlModule: SqlColumnDefinitionToSyntaxNode, SqlColumnNameToSyntaxLeaf,
+    SqlColumnReference, SqlColumnReferenceToSyntaxLeaf,
+    SqlCreateSchemaStatementToSyntaxNode, SqlScalarValue, SqlScalarValueToSyntaxLeaf,
+    SqlSelectItemToSyntaxNode, SqlTableNameToSyntaxLeaf, SqlTheme, SqlToSyntax,
+    get_sql_style, parse_sql_text
+
 function test_sql_theme()
 @testset "the SQL syntax follows the scales of the appearance" begin
     document = parse_sql_text("SELECT a FROM t WHERE a = 1")

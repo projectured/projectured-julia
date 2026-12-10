@@ -4,6 +4,23 @@
 # a click and a reference still reach a vertex. The helpers of the drag and zoom
 # tests run the editor and read the drawing.
 
+using ProjecturedGraph.GraphModule: GraphEdge, GraphGraph, GraphToGraphics, GraphVertex,
+    GridEmbedding, make_scrolling_graph_projection
+using ProjecturedJSON.JsonModule: JsonString
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseDown, MouseMove, MouseScroll, MouseUp
+using ProjecturedKernel.FaultModule: get_fault_records, get_fault_store
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.ProjectionModule: map_reference_forward, print_document
+using ProjecturedKernel.ReferenceModule: @reference, EmptyReference, evaluate_reference,
+    get_reference_steps, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.GraphicsModule: GraphicsRect
+using ProjecturedPlatform.ProjectionAlgebraModule: NestingProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: is_color_transparent
+using ProjecturedPlatform.WidgetModule: WidgetScrollPaneToGraphicsCanvasIoMap, WidgetTable
+
 # Three cards in one column, joined by two edges: small enough for the window of
 # the drag tests, 900 × 700 px, and taller than it at a zoom of 4.
 function _gsp_make_graph()

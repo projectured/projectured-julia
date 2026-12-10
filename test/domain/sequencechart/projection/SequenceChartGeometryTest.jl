@@ -16,6 +16,8 @@
 
 using Test
 
+using ProjecturedSequenceChart: SequenceChartModule
+
 const SCG = SequenceChartModule
 
 # A trace with the two shapes that make sequence charts hard: a burst of events

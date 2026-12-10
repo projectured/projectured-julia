@@ -15,6 +15,15 @@
 # longer than their titles and mixes indent widths. `test_rst_corpus`
 # reports the byte-exact count as a quality figure without asserting it.
 
+using ProjecturedKernel.DocumentModule: is_view_state_field
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedRST.RstModule: RstAdmonition, RstBulletList, RstComment, RstDirective,
+    RstDocument, RstEmphasis, RstEnumeratedList, RstFigure, RstFootnoteReference,
+    RstGridTable, RstLiteral, RstLiteralInclude, RstParagraph, RstReference, RstRole,
+    RstSection, RstStrong, RstSubstitutionReference, RstTarget, RstText, RstToctree,
+    get_rst_title_text, parse_rst
+
 const RST_FIXTURE_DIR = joinpath(@__DIR__, "..", "fixture", "rst")
 
 rst_fixture_files() = sort(filter(f -> endswith(f, ".rst"), readdir(RST_FIXTURE_DIR; join = true)))

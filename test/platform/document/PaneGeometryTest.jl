@@ -1,3 +1,7 @@
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    get_pane_drop_zone, get_pane_group_at_point, get_pane_neighbour_group,
+    get_pane_next_group, get_pane_rectangle, get_pane_rectangles
+
 # Pane geometry: the unit-square rectangles a tree gives its groups, the
 # direction search over them, and the traversal order. No font and no backend
 # take part, so every case here is plain arithmetic on a tree.

@@ -1,6 +1,15 @@
 # The computed tooltips of Julia: a definition says what to pass, and a documented
 # one says what it is for as well.
 
+using ProjecturedJulia.JuliaModule: JuliaDocstring, JuliaFile, JuliaFunction,
+    compute_julia_signature, parse_julia
+using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings,
+    read_gesture
+using ProjecturedKernel.GestureModule: MouseDwell
+using ProjecturedKernel.OperationModule: get_wrapped_operation
+using ProjecturedKernel.ReferenceModule: search_documents
+using ProjecturedPlatform.TooltipModule: TooltipNote
+
 # The content of the one layer that the dwell binding of `document` answers, or
 # `nothing` when the binding does not answer.
 function _read_julia_tooltip(document)

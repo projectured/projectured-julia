@@ -3,6 +3,16 @@
 # committed step, and a key that reaches the page. The content is the shelf of
 # `NavigatorVisitsTest.jl`, and the editor is the one of `NavigatorToWidgetTest.jl`.
 
+using ProjecturedKernel.EditorModule: run_frame!
+using ProjecturedKernel.EventModule: KeyPress, find_typed_character
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.NavigatorModule: Navigator, ReferenceInsertion,
+    get_navigator_page, is_navigator_address_selected,
+    make_navigator_address_commit_operation, make_navigator_address_edit_operation,
+    make_navigator_address_reset_operation
+using ProjecturedPlatform.TextModule: TextRangeReferenceStep
+using ProjecturedPlatform.WidgetModule: WidgetText, find_icon_character
+
 _nav_type!(editor, backend, text) =
     foreach(c -> _nav_press!(editor, backend, KeyPress(c; time = 0.0)), text)
 _nav_plain_key(key) = _nav_address_key_event(key, ModifierKeys())

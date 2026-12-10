@@ -4,6 +4,28 @@
 # which tasks the roster lists, and the header filters and sorts as every roster table
 # does.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, make_editor,
+    run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseMove, MouseScroll, WindowInput
+using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: WrappingOperation, get_wrapped_operation
+using ProjecturedKernelExample: HeadlessBackend, push_event!
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.ArrangementModule: ArrangementDocument, ArrangementSort,
+    ArrangementSortKey
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: open_pane!, show_pane!
+using ProjecturedPlatform.RosterModule: RosterRowsToWidgetIoMap
+using ProjecturedPlatform.ScreenModule: show_document!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TaskModule: AbstractTask, RUN_RESULT_CODES, TaskGroup,
+    TaskGroupDocument, drain_task_feed!, format_task_parameters, get_task_document_status,
+    start_task_group_document!, stop_task_group_document!, wrap_task_group_document
+using ProjecturedPlatform.WidgetModule: OpenPageOperation, get_widget_table_selected_row
+
 # A kind of task with two columns of its own, which are values of the task.
 struct _TaskTableProbeTask <: AbstractTask
     name::String

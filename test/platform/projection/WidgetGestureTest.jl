@@ -6,6 +6,13 @@
 # plan/pending/widget-per-instance-gestures.md.
 
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureBindingModule: GestureBinding
+using ProjecturedKernel.GestureModule: KeyPressPattern, MouseClick, MouseClickPattern
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetButton, WidgetCheckbox,
+    WidgetSwitch, WidgetToGraphics, WidgetTree, WidgetTreeNode
+
 mutable struct _WidgetGestureMockEditor
     document::Any
 end

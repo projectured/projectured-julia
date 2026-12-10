@@ -10,6 +10,19 @@ using ProjecturedKernel.CellModule: Cell, Computation, is_cell_valid
 using ProjecturedKernel.SelectionModule: replace_selection!, get_selection
 using ProjecturedKernel.ReferenceModule: evaluate_reference
 
+using ProjecturedKernel.EventModule: MouseButtons, MouseMove, MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick, MouseDwell
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    get_mouse_target, get_wrapped_operation
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    find_reference_box, layout_vertical
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.TooltipModule: OpenTooltipOperation
+using ProjecturedPlatform.WidgetModule: WidgetShell, WidgetTabbedPane, WidgetTheme,
+    WidgetToGraphics, WidgetTree, WidgetTreeNode
+
 function test_widget_tree()
 @testset "WidgetTree hover + collapse" begin
 

@@ -8,6 +8,22 @@ using Test
 using ProjecturedKernel.CellModule
 import ProjecturedKernel.EditorModule: BackgroundSource
 
+using ProjecturedKernel: EditorModule
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.DomainModule: make_document_view
+using ProjecturedPlatform.FileFormatModule: make_file_view
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsRect,
+    GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: Fill, HorizontalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.SerializationModule: pred_arguments
+using ProjecturedPlatform.StyleModule: FixedMeasure, ImageFile
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel, WidgetScrollPane
+
 const _ITW_MEASURE = FixedMeasure(10, 18, 6, 0)
 const _ITW_PROJECTION = NaturalToGraphics(; measure = _ITW_MEASURE)
 

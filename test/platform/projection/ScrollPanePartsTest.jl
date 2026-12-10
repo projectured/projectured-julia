@@ -1,3 +1,5 @@
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 """
 Tests for a `WidgetScrollPane` whose content prints to a `ScrollLayout`: the pane
 takes the parts apart, puts each in a viewport of its own, moves the center on

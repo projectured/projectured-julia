@@ -3,6 +3,10 @@
 # the next drain, a read that throws gives its exception to the apply, and an
 # editor that is not an `Editor` reads at once.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, drain_operations!
+using ProjecturedKernelExample: HeadlessBackend
+
 # An operation that notes the answer of a read that it applies.
 struct _DocumentReadProbe <: ProjecturedKernel.OperationModule.Operation
     answers::Vector{Any}

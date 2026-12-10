@@ -1,3 +1,6 @@
+using ProjecturedKernel.SelectionModule: get_stored_selection, set_selection!
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, get_syntax_children, render
+
 # Regression for the `@projection_template` import-hygiene fix.
 #
 # `@projection_template` must register its `print_document` method on the

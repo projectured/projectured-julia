@@ -1,3 +1,31 @@
+using ProjecturedFormula.FormulaModule: ComputeFormulasOperation, FormulaEnvironment,
+    FormulaFormula, get_formula_value, resolve
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel: ReferenceModule
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: make_editor, run_frame!
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ReferenceModule: EmptyReference, ReferencedDocument,
+    evaluate_reference, get_reference
+using ProjecturedKernel.ToolModule: ToolSet, declare_api!, execute_julia_code!, search_api
+using ProjecturedMarkdown.MarkdownModule: MarkdownRoot, parse_markdown
+using ProjecturedMath.MathModule: MathDocument, parse_math
+using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationPart,
+    ConversationTurn
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics, print_natural_text
+using ProjecturedPlatform.OutlineModule: add_element!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection, UndoOperation
+using ProjecturedResearch: ResearchModule
+using ProjecturedResearch.ResearchModule: RESEARCH_CONVERSATION_FILE_NAME,
+    ResearchExpectation, ResearchHypothesis, ResearchQuestion, ResearchResult,
+    ResearchStudy, add_study_formula!, add_study_prose!, add_study_section!,
+    check_predictions!, collect_study_items, describe_study, embed_in_study!,
+    get_expectation_bounds, load_study_folder, make_add_research_item_operation,
+    make_research_item, save_study_folder!
+
 # The names of the research domain that the assistant is offered, each by the mark
 # `For the assistant.` in its docstring. `add_element!` is the outline module's.
 const OFFERED_RESEARCH_NAMES = (

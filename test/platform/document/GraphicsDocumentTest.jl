@@ -1,3 +1,14 @@
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedPlatform.GraphicsModule: BoxPlace, GraphicsArc, GraphicsCanvas,
+    GraphicsCanvasToGraphicsImage, GraphicsCircle, GraphicsImage, GraphicsLine,
+    GraphicsPolygon, GraphicsPolyline, GraphicsRect, GraphicsText, GraphicsViewport,
+    PointReferenceStep, build_polyline_arrowhead, compute_child_box_place,
+    compute_first_visible_index, compute_node_box, compute_polyline_before_arrowheads,
+    find_reference_box, get_graphics_size, has_declared_extent, hit_element_at,
+    is_point_in_polygon, layout_none, layout_vertical, tessellate_spline
+using ProjecturedPlatform.StyleModule: StyleFont, color_black, color_red, make_affine_scale,
+    make_affine_translate
+
 function test_graphics()
 @testset "ReactiveSDL" begin
 

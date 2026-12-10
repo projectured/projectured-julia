@@ -6,6 +6,23 @@
 using Test
 using ProjecturedExample: json_example, xml_example, sql_syntax_example, julia_example
 
+using ProjecturedJSON.JsonModule: JsonObject, JsonString, parse_json
+using ProjecturedJulia.JuliaModule: JuliaFunction, parse_julia
+using ProjecturedKernel.CellModule: @computation, Cell
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: @reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.FileFormatModule: ExportDocumentOperation,
+    ImportDocumentOperation, read_document_file, write_document_file!
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.SerializationModule: LoadDocumentOperation, SaveDocumentOperation,
+    load_document, save_document
+using ProjecturedSQL.SqlModule: SqlSelectStatement, parse_sql_text
+using ProjecturedXML.XmlModule: XmlElement, parse_xml
+using ProjecturedYAML.YamlModule: YamlMapping, parse_yaml
+
 # evaluate_operation is duck-typed on editor.{document,iomap}; a mutable stand-in
 # is enough to exercise the operations without a backend.
 mutable struct _SerEditor

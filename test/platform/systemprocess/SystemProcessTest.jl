@@ -6,6 +6,25 @@
 # one of `NavigatorToWidgetTest.jl`, and the task and its pane are those of
 # `TaskGroupTest.jl` and `TaskGroupToWidgetTest.jl`.
 
+using ProjecturedKernel.FeedModule: compute_wake_deadline, drain_changes!
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page
+using ProjecturedPlatform.RosterModule: Roster, collect_item_facets, compute_item_facet,
+    link_roster!
+using ProjecturedPlatform.SystemProcessModule: SystemProcess, SystemProcessFeed,
+    SystemProcessToWidget, SystemProcessTree, SystemProcesses,
+    compute_system_process_tree_deadline, describe_system_process_tree,
+    drain_system_process_tree!, format_memory_size, get_clock_ticks_per_second,
+    interrupt_system_process!, read_system_process_usage, read_system_processes,
+    stop_system_process!, sync_system_process_tree!
+using ProjecturedPlatform.TaskModule: TaskGroup, drain_task_feed!,
+    get_current_task_execution, get_task_document_status, select_task_document!,
+    start_task_group_document!, stop_task_group_document!, wait_task_group_document,
+    wrap_task_group_document
+using ProjecturedPlatform.TreeModule: DocumentTree, DocumentTreeToWidgetTree,
+    format_tree_node_label, get_tree_children_steps
+using ProjecturedPlatform.WidgetModule: WidgetButton
+
 # One process of a fixture folder: its stat line, its statm, its command line, its
 # working folder, and the children that each of its threads lists.
 struct _SysprocFixture

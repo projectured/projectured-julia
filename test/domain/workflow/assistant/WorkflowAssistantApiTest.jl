@@ -1,3 +1,13 @@
+using ProjecturedKernel: ReferenceModule
+using ProjecturedKernel.EditorModule: make_editor, run_frame!
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ToolModule: ToolSet, declare_api!, execute_julia_code!, search_api
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection, UndoOperation
+using ProjecturedWorkflow: WorkflowModule
+using ProjecturedWorkflow.WorkflowModule: WorkflowDecision
+
 # The names of the workflow domain that the assistant is offered, each by the mark
 # `For the assistant.` in its docstring. `add_element!` is the outline module's.
 const OFFERED_WORKFLOW_NAMES = (

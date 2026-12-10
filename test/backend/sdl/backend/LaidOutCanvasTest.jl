@@ -1,3 +1,11 @@
+using ProjecturedKernel.CellModule: Cell, Computation, set_cell_computation!
+using ProjecturedPlatform.CollectionModule: CellVector, ListNode
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsRect,
+    GraphicsViewport, get_graphics_size, has_declared_extent, hit_element_at, layout_none,
+    layout_vertical
+using ProjecturedPlatform.StyleModule: StyleColor, make_affine_scale
+using ProjecturedPlatform.SyntaxModule: render
+
 # A laid-out canvas draws the elements between the edges of the clip, and the
 # renderer and the dirty walk read the content of no other element. A thousand
 # rows under a window of sixty rows compute the content of those sixty.

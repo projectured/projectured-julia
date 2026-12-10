@@ -6,6 +6,19 @@
 using ProjecturedKernel.EventModule: MouseScroll
 using ProjecturedPlatform.LayoutModule: RevealPartOperation
 
+using ProjecturedKernel.GestureBindingModule: GestureBinding
+using ProjecturedKernel.GestureModule: MouseClick, MouseClickPattern
+using ProjecturedKernel.IoMapModule: get_iomap_projection
+using ProjecturedKernel.OperationModule: CompoundOperation, SelectDocumentOperation,
+    ShowSelectionOperation, WrappingOperation, evaluate_invertible_operation!,
+    find_document_path, get_wrapped_operation
+using ProjecturedKernel.SelectionModule: get_selection, replace_selection!
+using ProjecturedPlatform.GraphicsModule: find_reference_box
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.UndoModule: is_undo_step
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetScrollPane, WidgetToGraphics
+
 _scroll_show_projection() = RecursiveProjection(TypeDispatchingProjection(
     WidgetToGraphics(; measure = FixedMeasure(10, 18, 6, 0)).dispatch))
 

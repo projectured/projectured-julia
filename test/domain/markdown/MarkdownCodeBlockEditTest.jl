@@ -1,6 +1,20 @@
 # An edit of a break in a code block goes to its code: Enter inserts a `'\n'`, and
 # Backspace at the start of a line or Delete at the end of one deletes a `'\n'`.
 
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, find_typed_character
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedMarkdown.MarkdownModule: MarkdownCodeBlock, MarkdownRoot, MarkdownToSyntax
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsViewport
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+
 function test_markdown_code_block_edit()
 @testset "Enter, Backspace and Delete edit the breaks of a code block" begin
 

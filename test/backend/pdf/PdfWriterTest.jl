@@ -1,3 +1,15 @@
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPDF: PdfModule
+using ProjecturedPDF.PdfModule: GraphicsCanvasToPdfFile, write_pdf
+using ProjecturedPlatform: StyleModule
+using ProjecturedPlatform.GraphicsModule: GraphicsArc, GraphicsCanvas, GraphicsCircle,
+    GraphicsLine, GraphicsRect, GraphicsText
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FontFileMeasure,
+    ImageFile, StyleColor, color_black, compute_font_path, compute_text_extent,
+    find_glyph_font_file, font_logical_size, get_glyph_id, has_font_glyph,
+    load_truetype_font, scale_theme_value
+
 function test_write_pdf()
 
 # Helper: a well-formed PDF starts with "%PDF-" and ends near "%%EOF".

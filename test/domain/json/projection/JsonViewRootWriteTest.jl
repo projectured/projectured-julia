@@ -7,6 +7,15 @@
 # have the same path. The helpers are those of `JsonViewKeysTest.jl` and of
 # `JsonUndoBufferViewTest.jl`.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonBool, JsonInsertion,
+    JsonInsertionView, JsonNothing, JsonNothingView, JsonNull, JsonNullView, JsonNumber,
+    JsonNumberView
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.ReferenceModule: @reference, EmptyReference, concat_references,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_stored_selection, replace_selection!
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferView
+
 # The two sides of a comparison: `make()` gives the document of a buffer. The side
 # `plain` shows the buffer, and the side `viewed` shows an equal buffer through its
 # view. Each side is the one child of a layout, printed by the general renderer.

@@ -1,3 +1,8 @@
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetProgressBar, WidgetTable,
+    WidgetToGraphics
+
 # The texts that a printed widget draws, from the top of its canvas down, and
 # through the viewports of its panes.
 function _collect_drawn_texts(element, texts = String[])

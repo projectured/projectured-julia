@@ -1,3 +1,16 @@
+using ProjecturedFormula.FormulaModule: FormulaEnvironment
+using ProjecturedKernel.DocumentModule: get_document_title
+using ProjecturedMarkdown.MarkdownModule: MarkdownFile, parse_markdown
+using ProjecturedPlatform.DomainModule: add_document_holder!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: FileProject, PredFile, get_file_content,
+    load_file, load_project, save_file!, save_project!
+using ProjecturedResearch.ResearchModule: RESEARCH_KINDS, ResearchAnalysis,
+    ResearchDecision, ResearchExpectation, ResearchHypothesis, ResearchStudy,
+    add_study_formula!, collect_research_links, collect_study_items, find_research_time,
+    format_research_time, get_research_item_text, get_research_kind, get_research_time,
+    has_research_status
+
 # The faults of `study` against what the editor makes, as texts: an id out of the
 # order of its kind, a link to an item outside the study, a status that the last
 # decision about the item does not give, a time that is no time, an item of a kind

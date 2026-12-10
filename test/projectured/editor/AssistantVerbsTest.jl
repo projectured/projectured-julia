@@ -5,6 +5,63 @@
 using Test
 import ProjecturedKernel, ProjecturedPlatform
 
+using ProjecturedChart.ChartModule: Chart, ChartLineSeries
+using ProjecturedExample: paths
+using ProjecturedGitExample: make_git_example_repository
+using ProjecturedGraph.GraphModule: GraphEdge, GraphGraph, GraphVertex
+using ProjecturedKernel: ToolModule
+using ProjecturedKernel.CellModule: ReactiveCell, is_cell_valid
+using ProjecturedKernel.ClockModule: get_reactive_clock_time, set_clock_time!
+using ProjecturedKernel.DocumentModule: Document, get_document
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.OperationModule: ReplaceMouseTargetOperation,
+    ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ReferenceModule: ConcreteReference, FieldReferenceStep,
+    ReferencedDocument, annotate_reference_types, evaluate_reference, extend_reference,
+    get_edited_document, get_reference, get_reference_steps, search_documents,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, get_stored_selection
+using ProjecturedKernel.ToolModule: ToolSet, call_tool, declare_api!, execute_julia_code!,
+    get_api_entry_bindings, get_api_entry_names, list_tools, register_default_tools!
+using ProjecturedKernelExample: HeadlessBackend, rendered_output
+using ProjecturedPlatform.ApplicationModule: APPLICATION_SYSTEM,
+    make_application_content_projections, make_application_window, make_domain_system,
+    make_editor_api, register_editor_tools!, start_application!
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.DomainModule: is_document_held
+using ProjecturedPlatform.ExplorerModule: MoveExplorerEntryLaterCommand,
+    RemoveExplorerEntryCommand, find_explorer_content, get_session_explorer_content,
+    open_explorer_page!
+using ProjecturedPlatform.FaultViewModule: get_session_fault_log
+using ProjecturedPlatform.FileFormatModule: find_open_file_document, has_unsaved_edits
+using ProjecturedPlatform.FileSystemModule: open_file!
+using ProjecturedPlatform.FocusModule: find_part_under_pointer, find_selected_part,
+    find_view_path, select_part!
+using ProjecturedPlatform.GestureHelpModule: describe_commands, run_command!
+using ProjecturedPlatform.GestureLogModule: get_session_gesture_log
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsRect,
+    GraphicsText, GraphicsViewport
+using ProjecturedPlatform.MemoryModule: compute_held_memory
+using ProjecturedPlatform.MessageLogModule: get_session_message_log
+using ProjecturedPlatform.NaturalModule: describe_natural_formats, parse_natural_text,
+    print_natural_text
+using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page, open_page!
+using ProjecturedPlatform.PaneModule: ClosePaneTabCommand, PaneTab, close_pane!,
+    find_focused_pane, find_pane, focus_pane!, get_pane_groups, get_pane_shown_tab_index,
+    get_pane_tab_title_string, get_window_tree, open_pane!, replace_referenced_value!,
+    show_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: ContentView
+using ProjecturedPlatform.RosterModule: RecordTable
+using ProjecturedPlatform.SerializationModule: get_file_disk_state, print_pred_text
+using ProjecturedPlatform.SettingsManagingModule: change_setting!, describe_settings
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: Image, ImageFile, StyleFont, color_blue, color_red
+using ProjecturedPlatform.TreeModule: collect_open_tree_documents, format_tree_node_label
+using ProjecturedPlatform.UndoModule: describe_undo_history
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetCheckbox, WidgetLabel,
+    WidgetTransformPane
+
 # The names that only the person calls, each in the module that defines it. The
 # assistant acts at the person's request, so it never selects, clears the undo
 # history, opens a file dialog or answers a request that an agent made.

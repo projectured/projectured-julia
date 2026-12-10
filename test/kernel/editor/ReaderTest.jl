@@ -1,3 +1,5 @@
+using ProjecturedKernel.IntentModule: Intent
+
 const _ALL_KEY_SYMBOLS = [
     :left, :right, :up, :down, :home, :end, :page_up, :page_down,
     :backspace, :delete, :return, :tab, :insert,

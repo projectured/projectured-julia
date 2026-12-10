@@ -3,6 +3,8 @@
 # events and timer expiries. The test reads the state and the variables after
 # each step, so an example that only prints well fails here.
 
+using ProjecturedJulia.JuliaModule: JuliaUsing
+
 function test_fsm_example_run()
 @testset "the examples run" begin
 

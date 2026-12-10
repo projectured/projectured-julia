@@ -4,6 +4,17 @@
 # in the source form and in the rendered form, and a markdown projection that a
 # builder gives no style has the default styles.
 
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedMarkdown.MarkdownModule: MarkdownHeadingToStyledNode, MarkdownText,
+    MarkdownTextToSyntaxLeaf, MarkdownTheme, MarkdownToSyntax, get_markdown_style,
+    parse_markdown
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_scaled_theme!, get_theme_value, is_color_equal
+using ProjecturedPlatform.SyntaxModule: SyntaxTheme, SyntaxToText
+using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics
+
 # The size of the font of each text the rendered markdown form draws for
 # `document` with `appearance`, in a fixed measure: the source form goes through
 # the natural renderer (`draw_font_sizes`), and the rendered form — which the

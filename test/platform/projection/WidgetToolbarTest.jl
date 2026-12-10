@@ -6,6 +6,19 @@
 
 using ProjecturedKernel.CellModule: Cell, Computation, is_cell_valid
 
+using ProjecturedKernel.EventModule: MouseDown, MouseUp
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseClick, MouseDwell
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, get_mouse_target,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_bounded_size
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    get_graphics_size
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, make_scaled_theme
+using ProjecturedPlatform.WidgetModule: Action, InvokeActionOperation, WidgetButton,
+    WidgetMenuItem, WidgetTheme, WidgetToolbar, WidgetToolbarItem, find_icon_character
+
 function test_widget_toolbar()
 @testset "WidgetToolbar pointer routing" begin
 

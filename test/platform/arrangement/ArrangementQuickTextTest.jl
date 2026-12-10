@@ -3,6 +3,20 @@
 # caret in it, typed keys that filter the items, the × of the field, the item of
 # the menu of an arranged content, and a press that puts the caret in the field.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!,
+    read_rooted_operation, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, has_introduced_step
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.ArrangementModule: ArrangementCondition, ArrangementDocument,
+    is_condition_holding, is_quick_text_condition
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetMenuItem, find_menu_item_part
+
 function test_arrangement_quick_text()
 @testset "the quick text field of a bar keeps the items that contain its text" begin
     vector(values) = CellVector(Cell[Cell(v) for v in values])

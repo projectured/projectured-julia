@@ -6,6 +6,30 @@ import ProjecturedKernelExample: HeadlessBackend
 import ProjecturedKernel.EditorModule: Editor, run_frame!
 import ProjecturedKernel.DeviceModule: Device
 
+using ProjecturedKernel.FaultModule: FaultPolicy
+using ProjecturedKernel.GestureModule: ChordRecognition, ClickRecognition, DwellRecognition,
+    make_standard_recognitions
+using ProjecturedPlatform: SettingsModule
+using ProjecturedPlatform.FaultViewModule: FaultSettings
+using ProjecturedPlatform.GestureTrackingModule: PointerSettings
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ScreenModule: RenderSettings
+using ProjecturedPlatform.SettingsManagingModule: SettingsGroupToWidget, SettingsToWidget
+using ProjecturedPlatform.SettingsModule: @settings, ApplySettingOperation,
+    LoadSettingsOperation, SaveSettingsOperation, Settings, SettingsGroup, apply_settings!,
+    compute_loaded_settings_types, convert_setting_value, find_setting_description,
+    find_settings_group, get_configuration_folder, get_setting_cell,
+    get_setting_descriptions, get_setting_environment_names, get_settings_file,
+    get_settings_group!, get_settings_group_type, get_settings_groups, get_settings_name,
+    is_settings_group, is_settings_target, make_settings, read_settings!,
+    read_settings_environment!, read_settings_file!, read_settings_from_editor!,
+    set_settings_group!, write_settings_file!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedPlatform.UndoModule: HistorySettings, UndoBuffer, UndoEntry,
+    push_undo_entry!
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 @settings struct SettingsTestProbeSettings
     "Flag: a switch of the probe."
     flag::Bool = false

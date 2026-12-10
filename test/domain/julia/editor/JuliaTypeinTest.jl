@@ -19,6 +19,20 @@
 using ProjecturedKernel.CellModule: Cell, Computation
 using ProjecturedJuliaExample: make_julia_document_example, make_julia_projection_example
 
+using ProjecturedJulia: JuliaModule
+using ProjecturedJulia.JuliaModule: JuliaComment, JuliaEndOfLineComment, JuliaFunction,
+    JuliaInsertion
+using ProjecturedKernel: OperationModule
+using ProjecturedKernel.DocumentModule: Document, is_view_state_field
+using ProjecturedKernel.EventModule: KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: SelectNextInsertionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, evaluate_reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 const _JT_M      = JuliaModule
 const _jt_reroot = OperationModule.reroot_operation
 

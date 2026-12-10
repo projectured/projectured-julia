@@ -12,6 +12,8 @@
 
 using Test
 
+using ProjecturedExample: examples
+
 const _PACKAGE_ROOT = normpath(joinpath(@__DIR__, "..", ".."))
 
 # domain package -> the other domain packages it may depend on.

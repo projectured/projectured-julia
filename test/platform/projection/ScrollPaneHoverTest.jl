@@ -11,6 +11,17 @@
 # the end draws its end whatever `scroll_position` holds, so a press there must
 # go to the row drawn at the end.
 
+using ProjecturedKernel.EventModule: MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, ToggleCollapseOperation,
+    get_mouse_target, get_wrapped_operation
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsViewport
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: FontFileMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel, WidgetList,
+    WidgetScrollPane, WidgetTheme, WidgetToGraphics
+
 _scroll_pane_projection() = RecursiveProjection(TypeDispatchingProjection(
     WidgetToGraphics(;
                      measure = FontFileMeasure()).dispatch))

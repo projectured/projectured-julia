@@ -5,6 +5,13 @@
 using ProjecturedKernel.CellModule: Cell
 using ProjecturedPlatform.CollectionModule: CellVector
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedPlatform.ArrangementModule: ArrangementCondition, ArrangementDocument,
+    ArrangementEntry, ArrangementFilter, ArrangementSort, ArrangementSortKey
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 function test_arrangement_natural()
 @testset "an arranged document in the natural renderer" begin
     natural = NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0))

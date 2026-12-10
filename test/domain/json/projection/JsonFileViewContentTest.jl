@@ -6,6 +6,35 @@
 # two carets and share the undo steps. The helpers are those of
 # `JsonViewNaturalRowTest.jl`.
 
+using ProjecturedJSON.JsonModule: JsonFile, JsonObject, JsonObjectEntry, JsonObjectView,
+    JsonView
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: CollectIntents, CollectedIntentsOperation, Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, DoNothingOperation,
+    ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, EmptyReference, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, ReleaseDocumentOperation,
+    make_document_view
+using ProjecturedPlatform.FileFormatModule: FileView, ReloadFileOperation,
+    SaveFileOperation, has_unsaved_edits, make_file_tab, make_file_view, make_unread_file
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: FileBand, find_file_format,
+    get_file_disk_state, get_file_type, make_file
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.TextModule: TextViewToGraphicsCanvasIoMap
+using ProjecturedPlatform.UndoModule: RecordUndoOperation, UndoBuffer, UndoBufferView,
+    UndoOperation
+
 const _FVC_TEXT = "{\"greeting\": \"hello\", \"list\": [1, 2]}"
 
 # The print of `document` through the general renderer, in a place of 600 by 400.

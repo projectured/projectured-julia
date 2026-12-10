@@ -5,6 +5,21 @@
 # A text moves its caret after each key. A child that does not take a value sends
 # no edit, and a `TextBlock` in a text still draws as text.
 
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: get_wrapped_operation
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, StyleText, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextToGraphics
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection
+using ProjecturedPlatform.WidgetModule: WidgetCheckbox, WidgetRadioGroup, WidgetSelect,
+    WidgetSlider, WidgetSpinBox, WidgetSwitch, WidgetText, WidgetToGraphics, WidgetToggle,
+    WidgetValueIoMap, make_object_field_widget_dispatch, make_slot_store_operation
+
 @document struct SlotSettings
     name::String
     count::Int

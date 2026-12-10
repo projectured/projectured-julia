@@ -3,6 +3,12 @@
 
 using Test
 
+using ProjecturedChart.ChartModule: Chart, ChartAxis, ChartFunctionSeries, ChartLineSeries
+using ProjecturedKernel.DocumentModule: get_document, get_document_title,
+    make_document_duplicate
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedPlatform.PaneModule: describe_document, find_pane
+
 """
     test_chart_tab()
 

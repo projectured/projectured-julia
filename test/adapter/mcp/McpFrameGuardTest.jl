@@ -6,6 +6,9 @@
 # the door and not the work of a tool. The harness is `FrameGuard.jl` of the kernel
 # tests.
 
+using ProjecturedKernel.ToolModule: Tool
+using ProjecturedMCP.McpModule: render_mcp_tools
+
 # A scene of `size` calls of an empty tool, each from a task of its own, and done
 # when every call has its answer.
 function _make_mcp_frame_guard_scene()

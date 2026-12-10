@@ -1,3 +1,14 @@
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection, UndoOperation
+using ProjecturedResearch.ResearchModule: ResearchDecision, ResearchEvidence,
+    ResearchHypothesis, ResearchSource, ResearchStudy, collect_research_item_holders,
+    collect_research_links, embed_in_study!, find_study_item,
+    make_add_research_item_operation, make_delete_research_item_operation,
+    make_record_decision_operation, make_research_id, make_research_item
+
 # The object that an operation is evaluated against in these tests: a study that
 # no view shows, inside a history.
 mutable struct _ResearchTestEditor

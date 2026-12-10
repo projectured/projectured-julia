@@ -1,3 +1,11 @@
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: run_frame!
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedKernel.ToolModule: execute_julia_code!, get_api_entry_names
+using ProjecturedPlatform.AssistantModule: describe_registered_assistant_api
+using ProjecturedPlatform.PaneModule: find_pane, open_pane!
+using ProjecturedPlatform.UndoModule: describe_undo_history
+
 """
 What the assistant of a window reaches of a pivot through `execute_julia_code`,
 with the tool set that the application declares: the pivot names, which a search

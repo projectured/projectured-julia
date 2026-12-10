@@ -16,6 +16,9 @@ using ProjecturedPlatform.GraphicsModule: GraphicsDocument
 using ProjecturedPlatform.StyleModule: StyleColor, StyleFont, StyleText
 using ProjecturedPlatform.TextModule: TextDocument, TextSpanReferenceStep
 
+using ProjecturedKernel.IoMapModule: get_iomap_input, get_iomap_output, get_iomap_projection
+using ProjecturedKernel.ProjectionModule: Projection, ProjectionReferenceStep
+
 """
     ReferenceRoundTripFault(iomap, law, message)
 

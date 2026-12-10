@@ -1,3 +1,19 @@
+using ProjecturedFSM.FsmModule: FsmDiagram, FsmDiagramToGraph, FsmInsertion,
+    FsmToFsmDiagram, get_fsm_transitions
+using ProjecturedGraph.GraphModule: GraphEdge, GraphGraph, GraphGraphToGraphLayout,
+    GraphTheme, GraphVertex, GridEmbedding
+using ProjecturedJSON.JsonModule: JsonString
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, map_reference_backward,
+    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, evaluate_reference, is_reference_equal,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, replace_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsPolyline, GraphicsRect
+using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_value, is_color_equal
+
 # The editor that an operation of the diagram runs on: the machine alone.
 mutable struct _FsmDiagramTestEditor
     document::Any

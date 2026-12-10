@@ -4,6 +4,22 @@
 # file's name, and a person can fold it. The card is the projection's, so the
 # page's own references do not see it — both maps add and drop its one step.
 
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ToggleCollapseOperation
+using ProjecturedKernel.ProjectionModule: PrinterContext, map_reference_backward,
+    map_reference_forward, print_document, read_intent, with_exact_size
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep
+using ProjecturedMarkdown.MarkdownModule: MarkdownRootToVerticalLayout, parse_markdown
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.SerializationModule: TextFile
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetCard
+
 function test_markdown_embed_card()
 @testset "an embedded file wears a card titled with its name" begin
 

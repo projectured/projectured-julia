@@ -9,6 +9,8 @@
 
 using Test
 
+using ProjecturedPlatform: PlotModule
+
 """
     test_plot_geometry()
 

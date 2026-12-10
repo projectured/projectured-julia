@@ -1,6 +1,18 @@
 # The kinds that a person picks from while typing: a whole name first, then a word
 # of a name, and the traits that say what a kind shows and where it stands.
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.DomainModule: DOCUMENT_INSERTION_PLACEHOLDER, DocumentInsertion,
+    complete_insertion, find_insertion_choices, get_insertion_icon, get_insertion_names,
+    is_element_type
+using ProjecturedPlatform.SyntaxModule: DocumentInsertionToSyntaxLeaf,
+    DomainInsertionToSyntaxLeaf
+using ProjecturedPlatform.TextModule: TextBlock, TextDocument, TextInsertion
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetChoiceList,
+    WidgetChoiceListToWidget
+
 function test_insertion_choices()
 @testset "insertion choices" begin
     @testset "a word of a name finds a kind, after the kinds of which a whole name starts so" begin

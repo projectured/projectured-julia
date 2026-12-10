@@ -5,6 +5,14 @@
 # screen opens the window (`ContextMenuWindowTest`). Every other event routes to
 # the wrapped child.
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, get_wrapped_operation
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, OpenContextMenuOperation,
+    WidgetButton, WidgetContextMenu, WidgetLabel, WidgetMenu, WidgetMenuItem
+
 mutable struct _CtxMenuMockEditor
     document::Any
 end

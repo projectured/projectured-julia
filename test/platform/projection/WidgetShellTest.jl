@@ -6,6 +6,19 @@
 # asserted, not the presence: a shell that draws every band in the wrong place
 # still holds all of them.
 
+using ProjecturedKernel.EventModule: MouseDown
+using ProjecturedKernel.GestureModule: DragEnd, DragMove
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    StartDragOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, StyleFont, compute_text_extent
+using ProjecturedPlatform.WidgetModule: DragTabOperation, EndSplitterDragOperation,
+    ResizeSplitPaneOperation, StartSplitterDragOperation, WidgetLabel, WidgetMenu,
+    WidgetMenuItem, WidgetScrollPane, WidgetShell, WidgetSplitPane, WidgetStatusBar,
+    WidgetTabbedPane, WidgetToGraphics, WidgetToolbar
+
 _shell_layout_value(v) = v isa CellModule.Cell ? v[] : v
 
 # Every drawn text and every viewport, at its position in the window.

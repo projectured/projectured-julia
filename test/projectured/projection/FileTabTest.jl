@@ -9,6 +9,31 @@
 
 using Test
 
+using ProjecturedJSON.JsonModule: JsonFile, JsonNull, parse_json
+using ProjecturedKernel: OperationModule
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DocumentModule: get_document_title
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation,
+    ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference, strip_reference_types
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.FileFormatModule: ReloadFileOperation, SaveFileOperation,
+    make_file_tab, make_file_tab_content, make_file_view
+using ProjecturedPlatform.FocusModule: get_content_path
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.SerializationModule: FileBand, find_file_format,
+    get_file_disk_state, make_file
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedPlatform.UndoModule: UndoBuffer
+
 # The operation of a choice of a band, which names no place.
 struct _FileBandChoiceProbe <: Operation end
 OperationModule.is_self_contained_operation(::_FileBandChoiceProbe) = true

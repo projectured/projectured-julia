@@ -5,6 +5,15 @@
 # the log in a tree runs while a work runs. A folder that an
 # explorer opens leaves a row. A log that no view shows is not filled.
 
+using ProjecturedKernel.EditorModule: BackgroundSource, drain_feeds!,
+    get_background_work_store, make_background_cell, run_frame!
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedPlatform.BackgroundWorkModule: get_session_background_work_log
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.ExplorerModule: Explorer, ExplorerSection
+using ProjecturedPlatform.FileSystemModule: Workspace, WorkspaceFolder
+using ProjecturedPlatform.NavigatorModule: get_navigator_page
+
 # A source that doubles each input, held at `gate` until a value is put into it.
 _make_doubling_source(gate) =
     BackgroundSource(inputs -> (take!(gate); Any[2 * input for input in inputs]); description = "times two")

@@ -1,6 +1,8 @@
 # The following copy of a document: one object whose fields follow the document
 # that its source answers now.
 
+using ProjecturedPlatform.DomainModule: is_followable_document, make_following_document
+
 @document struct _FollowedPage
     title::Any
     count::Int

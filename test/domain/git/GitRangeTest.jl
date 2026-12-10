@@ -1,3 +1,16 @@
+using ProjecturedGit.GitModule: GitCommitRange, GitException
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, drain_operations!, run_frame!, wait_for_cell!
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, ReleaseDocumentOperation
+using ProjecturedPlatform.FileChangeModule: FileChangeFeed, close_file_change_store!,
+    drain_file_changes!, get_session_file_change_store, is_folder_watched
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection
+using ProjecturedPlatform.SerializationModule: print_pred_text
+
 """
     test_git_range()
 

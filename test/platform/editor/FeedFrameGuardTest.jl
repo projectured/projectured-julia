@@ -15,6 +15,30 @@
 
 using ProjecturedKernelExample: ScriptedAgentConnection
 
+using ProjecturedKernel: EditorModule, ProjectionModule
+using ProjecturedKernel.AgentModule: AgentEventQueue, put_agent_event!, run_on_editor_task!
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, run_print_stage!
+using ProjecturedKernel.FaultModule: FaultPolicy
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedKernel.IoMapModule: SimpleIoMap
+using ProjecturedKernel.LlmModule: LlmTextDelta, LlmTextStart, LlmTextStop
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: BackgroundWorkModule, FileFormatModule
+using ProjecturedPlatform.AssistantModule: AgentEventFeed, Assistant, ExternalAgentSession
+using ProjecturedPlatform.BackgroundWorkModule: BackgroundWorkFeed
+using ProjecturedPlatform.FileChangeModule: FileChangeFeed, close_file_change_store!,
+    find_file_change_store, watch_document_file!
+using ProjecturedPlatform.FrameStatisticsModule: FrameStatistics, FrameStatisticsFeed,
+    FrameTimeSeries
+using ProjecturedPlatform.MessageLogModule: MessageLog, MessageLogFeed, MessageLogStore,
+    record_message!
+using ProjecturedPlatform.SerializationModule: TextFile
+using ProjecturedPlatform.TaskModule: TaskExecution, TaskFeed, TaskFeedStore,
+    register_task_execution!, update_task_execution!
+using ProjecturedPlatform.TerminalModule: TerminalDocument, add_terminal_text!
+
 # A view of one value: `show()` computed, so a frame reads one value of the
 # document whatever its size.
 struct FeedFrameGuardProjection <: Projection

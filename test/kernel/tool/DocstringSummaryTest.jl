@@ -2,6 +2,9 @@
 # paragraph of its docstring. Each fixture below is a type with a docstring of one
 # shape.
 
+using ProjecturedKernel.ToolModule: collect_field_docstrings, compute_docstring_summary,
+    find_docstring_text, strip_code_marks
+
 """
     _SummaryTwoParagraphs(x)
 

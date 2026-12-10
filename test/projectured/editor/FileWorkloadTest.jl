@@ -1,6 +1,10 @@
 # The file that the workload of each domain opens: each gesture of a file finds its
 # target in the application window, with every domain of the session loaded.
 
+using ProjecturedPlatform.ApplicationModule: run_file_workload
+using ProjecturedPlatform.DisplayModule: collect_workload_file_types, make_workload_file
+using ProjecturedPlatform.SerializationModule: TextFile
+
 """
     test_file_workloads()
 

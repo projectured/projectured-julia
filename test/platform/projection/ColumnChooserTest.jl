@@ -2,6 +2,11 @@
 # column, ticked when the column is shown. A press on a box does not flip it: it
 # asks the owner of the columns, and the strip shows the answer.
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetCheckbox,
+    make_column_chooser_widget
+
 function test_column_chooser()
 @testset "the column chooser shows a labelled box for each column, and a press asks the owner" begin
     shown = Cell(Set([:a]))

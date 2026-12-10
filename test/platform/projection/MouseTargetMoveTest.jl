@@ -5,6 +5,26 @@
 # off it holds nothing. A widget lights from its own mouse target, and a view that
 # makes widgets maps the part under the pointer forward into them.
 
+using ProjecturedKernel: ProjectionModule
+using ProjecturedKernel.EventModule: MouseMove, WindowInput, WindowLeave
+using ProjecturedKernel.IoMapModule: SimpleIoMap, get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, get_mouse_target,
+    has_mouse_target
+using ProjecturedKernel.ProjectionModule: Projection, find_introduced_path,
+    is_introduced_reference, map_mouse_target_forward, read_move_answer
+using ProjecturedPlatform: FocusModule, WidgetModule
+using ProjecturedPlatform.FocusModule: find_output_node_path, follow_output_mouse_target!,
+    follow_output_selection!, map_held_node_backward, map_held_node_forward
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, read_child_move
+using ProjecturedPlatform.LayoutModule: Fill, LayoutDocument, LayoutToGraphics, StackLayout,
+    VerticalLayout
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCard, WidgetComposite,
+    WidgetDocument, WidgetList, WidgetScrollPane, WidgetShell, WidgetSplitPane,
+    WidgetTabbedPane, WidgetTable, WidgetTheme, WidgetToGraphics, WidgetToolbar,
+    WidgetToolbarItem
+
 _mtm_measure() = FixedMeasure(10, 18, 6, 0)
 
 _mtm_path(steps...) = extend_reference(EmptyReference(), steps...)

@@ -1,6 +1,11 @@
 # The rendered form of Markdown: the reference maps of its texts, and the gestures on
 # them.
 
+using ProjecturedMarkdown.MarkdownModule: MarkdownText, MarkdownToSyntax, parse_markdown
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 """
     test_markdown_to_syntax()
 

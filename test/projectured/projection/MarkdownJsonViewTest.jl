@@ -7,6 +7,29 @@
 # gives a node to the table of its domain. The helpers are those of the platform
 # tests.
 
+using ProjecturedExample: make_markdown_json_to_syntax
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonInsertion, JsonNull,
+    JsonNullView, JsonNumber, JsonNumberView, JsonString, JsonStringView
+using ProjecturedKernel.EventModule: KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, concat_references,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedMarkdown.MarkdownModule: MarkdownHeading, MarkdownHeadingView,
+    MarkdownParagraph, MarkdownParagraphView, MarkdownRoot, MarkdownRootView, MarkdownText
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    ToggleFoldOperation, TypeDispatchingProjection, ViewingIoMap, ViewingProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxNodeView, SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextBlockToGraphicsCanvas, TextFolding,
+    TextView, TextViewToGraphicsCanvas, TextViewToGraphicsCanvasIoMap, get_flat_string
+using ProjecturedPlatformTest: ProjecturedPlatformTest
+
 const _markdown_json_collect = ProjecturedPlatformTest._text_view_collect
 const _markdown_json_caret_x = ProjecturedPlatformTest._text_view_caret_x
 const _markdown_json_is_caret_live = ProjecturedPlatformTest._text_view_is_caret_live

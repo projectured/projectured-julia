@@ -2,6 +2,23 @@ using Test
 
 # SqlToSyntax projection tests. Pure projection — no live DB needed.
 
+using ProjecturedKernel.ProjectionModule: map_reference_backward, map_reference_forward,
+    print_document
+using ProjecturedKernel.ReferenceModule: ElementReferenceStep, EmptyReference,
+    FieldReferenceStep, Reference, strip_reference_types
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxNode, SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics, TextToString
+using ProjecturedSQL.SqlModule: SqlAllColumns, SqlAllColumnsToSyntaxLeaf, SqlColumnAlias,
+    SqlColumnDefinition, SqlColumnName, SqlColumnReference, SqlColumnReferenceToSyntaxLeaf,
+    SqlComparison, SqlCreateSchemaStatement, SqlCreateTableStatement, SqlFromClause,
+    SqlFromItem, SqlInsertStatement, SqlJoinUsingCondition, SqlRawCondition,
+    SqlRawExpression, SqlScalarValue, SqlSelectClause, SqlSelectItem, SqlSelectStatement,
+    SqlStatementList, SqlSubqueryFromItem, SqlTableAlias, SqlTableExpression,
+    SqlTableExpressionToSyntaxLeaf, SqlTableName, SqlToSyntax, SqlUpdateAssignment,
+    SqlUpdateStatement, SqlWhereClause, SqlWhereFilterCondition, parse_sql_text
+
 function test_sql_to_syntax()
     @testset "SqlToSyntax" begin
         stmt = SqlSelectStatement("persons")

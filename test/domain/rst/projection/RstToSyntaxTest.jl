@@ -3,6 +3,22 @@
 # an RST file in a tab hold the editor's one picture file of their path. The reference
 # maps of the rendered form agree.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedPlatform.DomainModule: is_document_held
+using ProjecturedPlatform.FileChangeModule: get_session_file_change_store
+using ProjecturedPlatform.FileFormatModule: find_open_file_document
+using ProjecturedPlatform.FileSystemModule: open_file!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: close_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, ImageFile
+using ProjecturedPlatform.TextModule: TextGraphics
+using ProjecturedRST.RstModule: RstFigure, RstImage, RstText, RstToSyntax, parse_rst
+
 """
     test_rst_to_syntax()
 

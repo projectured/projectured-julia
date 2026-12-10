@@ -14,6 +14,49 @@
 
 using Test
 
+using ProjecturedKernel.CellModule: @computation, AbstractCell, Cell
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseDown, MouseMove, MouseScroll, MouseUp
+using ProjecturedKernel.GestureBindingModule: collect_command_keys, make_command_operation,
+    read_gesture
+using ProjecturedKernel.GestureModule: DragCancel, DragEnd, DragMove, KeyDownPattern,
+    MouseClick, describe_gesture_pattern
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceMouseTargetOperation,
+    ReplaceSelectionOperation, ReplaceViewStateOperation, evaluate_operation,
+    get_mouse_target, get_wrapped_operation, replace_mouse_target!
+using ProjecturedKernel.ProjectionModule: PrinterContext, map_reference_backward,
+    map_reference_forward, print_document, read_intent, with_size_range
+using ProjecturedKernel.ReferenceModule: ConcreteReference, ElementReferenceStep,
+    EmptyReference, FieldReferenceStep, RangeReferenceStep, ReferenceNotReachedException,
+    annotate_reference_types, concat_references, evaluate_reference, extend_reference,
+    strip_reference_types
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.DomainModule: compute_context_menu
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsLine,
+    GraphicsPolyline, GraphicsRect, GraphicsSpline, GraphicsText, GraphicsViewport,
+    PointReferenceStep, find_reference_box
+using ProjecturedPlatform.PlotModule: to_data, to_pixel
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.ScreenModule: ChangeScreenPointerShapeOperation
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, get_theme_defaults
+using ProjecturedPlatform.WidgetModule: WidgetScrollBar, WidgetScrollBarToGraphicsCanvas,
+    WidgetTheme, WidgetToolbar, WidgetToolbarItem, WidgetToolbarItemToGraphicsCanvas,
+    WidgetToolbarToGraphicsCanvas
+using ProjecturedSequenceChart: SequenceChartModule
+using ProjecturedSequenceChart.SequenceChartModule: SequenceChart, SequenceChartArrowKind,
+    SequenceChartArrows, SequenceChartAxis, SequenceChartEventKind, SequenceChartEvents,
+    SequenceChartFrames, SequenceChartGutter, SequenceChartPlot,
+    SequenceChartPlotToGraphicsCanvas, SequenceChartPlotToGraphicsCanvasIoMap,
+    SequenceChartTheme, SequenceChartTimeline, SequenceChartToSequenceChartPlot,
+    SequenceChartView, delete_axis, delete_events, flow_point, get_arrow_reference,
+    get_axis_display_order, get_axis_reference, get_event_axis, get_event_count,
+    get_event_reference, get_frame_reference, get_selected_event,
+    get_sequence_chart_part_index, get_sequence_chart_parts, get_visible_event_range,
+    insert_events, lift_sequence_chart_reference, make_sequence_chart_projection
+
 const SCT = SequenceChartModule
 
 _sequencechart_projection(; width::Integer=900, height::Integer=520) =

@@ -2,6 +2,17 @@
 # section, as it does on a markdown page. A section puts its title first, so
 # the card's block sits one further along than it does in the section.
 
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ToggleCollapseOperation
+using ProjecturedKernel.ProjectionModule: PrinterContext, map_reference_backward,
+    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep
+using ProjecturedPlatform.SerializationModule: TextFile
+using ProjecturedPlatform.WidgetModule: WidgetCard
+using ProjecturedRST.RstModule: RstRootToVerticalLayout, RstSectionToVerticalLayout,
+    parse_rst
+
 function test_rst_embed_card()
 @testset "an embedded file wears a card on an RST page" begin
 

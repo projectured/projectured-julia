@@ -4,6 +4,28 @@
 # that puts a picture into the draft, and the code of a model whose value is a
 # picture, which the code tool answers as the picture.
 
+using ProjecturedKernel.EditorModule: Editor, drain_operations!
+using ProjecturedKernel.EventModule: ModifierKeys, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.LlmModule: LlmImage
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: get_reference
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernel.ToolModule: call_tool, declare_api!, find_tool,
+    register_default_tools!
+using ProjecturedPlatform.ApplicationModule: make_application_assistant,
+    make_application_window, make_editor_api
+using ProjecturedPlatform.AssistantModule: AddDraftPictureOperation
+using ProjecturedPlatform.FocusModule: is_whole_selection
+using ProjecturedPlatform.PaneModule: find_pane
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ScreenModule: make_window_scene, make_window_scene_projection,
+    write_part_picture, write_selection_picture, write_window_picture
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: ImageFile
+
 function test_part_picture()
     @testset "a picture of a part, of the selection and of the window" begin
         directory = mktempdir()

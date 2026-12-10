@@ -3,6 +3,12 @@
 # of 1.5 every text of an XML document is 1.5 times as large, and an XML
 # projection that a builder gives no style has the default styles.
 
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, get_scaled_theme!,
+    get_theme_value, is_color_equal
+using ProjecturedXML.XmlModule: XmlText, XmlTextToSyntaxLeaf, XmlTheme, XmlToSyntax,
+    get_xml_style, parse_xml
+
 function test_xml_theme()
 @testset "the XML syntax follows the scales of the appearance" begin
     document = parse_xml("""<note id="1"><to>Ann</to></note>""")

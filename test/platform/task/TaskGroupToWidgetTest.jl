@@ -6,6 +6,34 @@
 # result. The probe task of a kind that adds nothing is the one of
 # `TaskGroupTest.jl`.
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: ChildrenIoMap
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    ToggleCollapseOperation
+using ProjecturedKernel.ProjectionModule: Projection, with_exact_size
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform: TaskModule, WidgetModule
+using ProjecturedPlatform.DomainModule: DocumentCondition, DocumentDecoration,
+    get_document_decoration
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsText,
+    GraphicsTheme, GraphicsViewport
+using ProjecturedPlatform.NavigatorModule: find_navigator_address
+using ProjecturedPlatform.StyleModule: Appearance, FixedMeasure, StyleFont, StyleText,
+    color_black, get_scaled_theme!
+using ProjecturedPlatform.TaskModule: AbstractTask, BuildCommandTask, ClosedTaskGroup,
+    RUN_RESULT_CODES, TaskDocument, TaskExecution, TaskGroup, TaskGroupList,
+    add_task_execution!, add_task_group!, append_output_line!, build_task_graphics_entry,
+    collect_task_group_documents, collect_work_items, drain_task_feed!,
+    get_task_group_document_counts, get_task_group_document_status,
+    make_task_execution_shadow, make_task_group_tab_title, remove_task_group!,
+    rerun_task_group_document!, select_task_document!, start_task_group_document!,
+    stop_work_item!, update_task_execution!, wait_task_group_document,
+    wrap_task_group_document
+using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, OpenPageOperation,
+    WidgetBadge, WidgetCard, WidgetIcon, WidgetLabel, WidgetProgressRing, WidgetTable,
+    WidgetTheme, WidgetToGraphics
+
 # A kind of task that adds a column, its facts and a button.
 struct _TaskViewProbeTask <: AbstractTask
     name::String

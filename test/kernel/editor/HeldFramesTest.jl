@@ -25,6 +25,8 @@ import ProjecturedKernel.BackendModule: Backend, HeldFrameState
 using ProjecturedKernel.DeviceModule: Device
 using ProjecturedKernel.PerformanceModule: compute_frame_measurement_summary
 
+using ProjecturedKernel.EditorModule: find_code_unit_thread_notice
+
 @document struct HeldFrameProbe
     value::Int = 0
 end

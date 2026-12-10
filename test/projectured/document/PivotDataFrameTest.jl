@@ -2,6 +2,19 @@
 # that `ProjecturedDataFrames` adds, so a part is a `SubDataFrame`, and each sum of
 # the pivot is the sum that `groupby` and `combine` of DataFrames give.
 
+using ProjecturedDataFrames: ProjecturedDataFrames
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.OperationModule: evaluate_operation, make_inverse_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, with_exact_size
+using ProjecturedKernel.ReferenceModule: EmptyReference, ReferencedDocument
+using ProjecturedPivot.PivotModule: PivotMeasure, PivotRowsView, compute_pivot_measure,
+    find_pivot_part_rows, get_pivot_column_count, get_pivot_row_count, make_pivot_table
+using ProjecturedPivotExample: make_pivot_sales_rows
+using ProjecturedPivotTest: ProjecturedPivotTest
+using ProjecturedPlatform.CollectionModule: make_table_part
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 """
     test_pivot_data_frame()
 

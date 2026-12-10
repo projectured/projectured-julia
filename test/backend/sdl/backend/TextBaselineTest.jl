@@ -2,6 +2,13 @@
 # its `y`, and each glyph at the pen position of the layout, whatever the font,
 # the size and the ratio.
 
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    layout_none
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleColor, StyleFont,
+    compute_caret_offsets, compute_font_path, compute_text_extent, with_font_size
+
 # The darkness of each pixel of a BMP written by `write_image`, as a matrix
 # [row, column] from the top left: 0 is white and 765 is black.
 function _read_bmp_darkness(pixels)

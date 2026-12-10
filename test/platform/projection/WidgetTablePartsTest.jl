@@ -9,6 +9,27 @@ using ProjecturedKernel.CellModule: Cell, Computation, set_cell_computation!,
                                     set_cell_value!
 using ProjecturedPlatform.CollectionModule: ListNode
 
+using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseDown, MouseMove,
+    MouseScroll, find_typed_character
+using ProjecturedKernel.GestureModule: DragCancel, DragMove, MouseClick, MouseDwell
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    StartDragOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport, PointReferenceStep, compute_part_at_point, find_reference_box,
+    is_infinite_canvas
+using ProjecturedPlatform.LayoutModule: Content, Fill, Fixed, LayoutToGraphics, SizePolicy,
+    find_grid_list_row, get_grid_list_head
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.TooltipModule: OpenTooltipOperation, TooltipNote
+using ProjecturedPlatform.WidgetModule: CommitTableCellOperation, DropTableCellOperation,
+    EditTableCellOperation, SetTableColumnWidthOperation, WidgetButton, WidgetCheckbox,
+    WidgetLabel, WidgetScrollPane, WidgetTable, WidgetTableColumn, WidgetTableColumns,
+    WidgetTableListIoMap, WidgetTableRow, WidgetTableRows, WidgetText, WidgetTheme,
+    WidgetToGraphics, get_widget_style, make_widget_table_row,
+    make_widget_table_row_selection
+
 # A weighted column with no minimum is at least as wide as its header. Wide, each
 # column is its header and an equal share of what is left; narrow, each keeps
 # its header, and the cells are wider than their viewport, which the table

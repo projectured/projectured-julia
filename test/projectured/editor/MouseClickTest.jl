@@ -16,6 +16,14 @@ using ProjecturedExample
 
 # ── Distance measurement ─────────────────────────────────────────────────────
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedKernelTest: select_by_name
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText
+
 """
     distance_to_element(click_x::Int, click_y::Int, elem) -> Int
 

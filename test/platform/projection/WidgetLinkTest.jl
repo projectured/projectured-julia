@@ -1,3 +1,16 @@
+using ProjecturedKernel.EventModule: KeyPress, MouseDown
+using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: get_mouse_target
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.FocusModule: FocusCyclingProjection, get_first_focusable_path
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsPointerShape,
+    GraphicsRect, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.StyleModule: FixedMeasure, is_color_equal
+using ProjecturedPlatform.WidgetModule: OpenPageOperation, WidgetButton, WidgetLabel,
+    WidgetLink, WidgetLinkToGraphicsCanvas, WidgetTheme, WidgetToGraphics,
+    make_open_page_gestures
+
 """
 `WidgetLink`: a text that opens the page of its target. A click and Return open
 the page here, and Ctrl and a click and a middle click open it in a new tab. A

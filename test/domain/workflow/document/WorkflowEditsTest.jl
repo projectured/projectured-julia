@@ -1,3 +1,39 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: Editor, build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: MouseScroll, WindowInput
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference, ReferencedDocument
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.DomainModule: accepts_opened_file, make_document_view
+using ProjecturedPlatform.ExplorerModule: get_session_explorer_content
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.OutlineModule: add_element!, make_add_element_operation,
+    make_remove_element_operation
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree, find_pane,
+    get_pane_groups, get_pane_normalized_weights, get_pane_weights, get_window_tree,
+    make_tabs_projection
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedPlatform.UndoModule: RecordUndoOperation, RedoOperation, UndoBuffer,
+    UndoBufferToAnyProjection, UndoOperation
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane
+using ProjecturedWorkflow: WorkflowModule
+using ProjecturedWorkflow.WorkflowModule: WorkflowDecision, WorkflowEntry, WorkflowOption,
+    WorkflowStep, add_workflow_entry!, add_workflow_step!, change_workflow_state!,
+    collect_workflow_entries, get_next_workflow_state,
+    make_choose_workflow_option_operation, make_delete_workflow_node_operation,
+    make_insert_workflow_node_operation, make_workflow_decision, make_workflow_entry,
+    make_workflow_state_operation, record_workflow_decision!, reject_workflow_option!,
+    start_workflow!
+
 # The object that the verbs evaluate an operation against: a workflow that no
 # view shows, so each verb evaluates its operation directly.
 mutable struct _WorkflowTestEditor

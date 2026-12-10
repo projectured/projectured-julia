@@ -3,6 +3,27 @@
 # edge and offers 0 to what it holds, a layout passes it to the children at its
 # sides, the frame takes none, and a card gives none to its body.
 
+using ProjecturedKernel.IoMapModule: get_iomap_input
+using ProjecturedKernel.ProjectionModule: get_child_iomaps, with_bounded_size
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsText, PointReferenceStep
+using ProjecturedPlatform.LayoutModule: FlowLayout, GridLayout, HorizontalLayout,
+    LayoutConstraint, LayoutToGraphics, StackLayout, VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, StyleFont, color_default,
+    color_solarized_blue, get_theme_defaults
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextToGraphics,
+    TextView
+using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetAlert, WidgetAvatar,
+    WidgetBadge, WidgetButton, WidgetCard, WidgetCheckbox, WidgetComposite,
+    WidgetContextMenu, WidgetDialog, WidgetFactGroup, WidgetHighlight, WidgetIcon,
+    WidgetInsertion, WidgetLabel, WidgetLink, WidgetList, WidgetMenu, WidgetMenuItem,
+    WidgetOption, WidgetProgressBar, WidgetProgressRing, WidgetRadioGroup, WidgetScrollBar,
+    WidgetScrollPane, WidgetSelect, WidgetSeparator, WidgetShell, WidgetSkeleton,
+    WidgetSlider, WidgetSpinBox, WidgetSplitPane, WidgetStatusBar, WidgetSwatch,
+    WidgetSwitch, WidgetTabbedPane, WidgetTable, WidgetText, WidgetTextarea, WidgetTheme,
+    WidgetTitlePane, WidgetToGraphics, WidgetToggle, WidgetToggleGroup, WidgetToolbar,
+    WidgetToolbarItem, WidgetTooltip, WidgetTransformPane, WidgetTree, WidgetTreeNode
+
 const _SS_MEASURE = FixedMeasure(10, 18, 6, 0)
 const _SS_SPACE = (8, 6, 4, 2)
 

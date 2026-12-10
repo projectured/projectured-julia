@@ -22,6 +22,15 @@ using ProjecturedPlatform.TextModule: TextToGraphicsIoMap, SegmentCoordinate
 
 # ── IoMap traversal helpers ────────────────────────────────────────────────
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ToggleCollapseOperation,
+    WrappingOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsRect
+using ProjecturedPlatform.StyleModule: TextMeasure, compute_caret_offsets
+using ProjecturedPlatform.WidgetModule: OpenPageOperation
+
 _unwrap(x) = x isa Cell ? x[] : x
 
 function _find_text_iomap(io)

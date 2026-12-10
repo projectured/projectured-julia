@@ -1,3 +1,7 @@
+using ProjecturedPlatform.StyleModule: AtLeastSpacing, ExactSpacing, FixedMeasure,
+    FontFileMeasure, FontMetrics, LineBox, MultipleSpacing, SingleSpacing, StyleFont,
+    compute_baseline_offset, compute_line_box, compute_line_distance, compute_text_extent
+
 # The distance between lines and the box of a line that holds one text. A line
 # of FontMetrics(12, 4, 2) has the natural distance 18: its ascent, descent and
 # line gap, added.

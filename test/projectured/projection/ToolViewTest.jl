@@ -14,6 +14,49 @@
 
 using Test
 
+using ProjecturedExample: make_pane_json_projection_example
+using ProjecturedJSON.JsonModule: JsonFile, JsonNull
+using ProjecturedKernel: ProjectionModule
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.DocumentModule: Document, get_document_title
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.FeedModule: drain_changes!
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: SimpleIoMap, get_iomap_output
+using ProjecturedKernel.OperationModule: Operation, evaluate_operation,
+    is_self_contained_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent,
+    with_clock, with_property
+using ProjecturedKernel.ReferenceModule: EmptyReference, PositionReferenceStep, Reference,
+    extend_reference
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.DomainModule: make_insertion_document, resolve_insertion
+using ProjecturedPlatform.FileSystemModule: WorkspaceExplorer
+using ProjecturedPlatform.FrameStatisticsModule: FrameStatistics, FrameTimeSeries
+using ProjecturedPlatform.GestureLogModule: GestureLog, GestureLogRecordingProjection,
+    get_session_gesture_log
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.InspectorModule: ReferenceInspector, ReferenceInspectorToText,
+    SelectionInspector, SelectionInspectorToText
+using ProjecturedPlatform.MessageLogModule: MessageLog, MessageLogFeed, clear_message_log!,
+    get_session_message_log, get_session_message_log_store, install_message_log_capture!,
+    remove_message_log_capture!, take_message_lines!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree,
+    get_pane_tab_title_string
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedPlatform.TextModule: ReferenceToHumanReadableText, ReferenceToText,
+    TextBlock, TextDocument
+using ProjecturedPlatform.WidgetModule: OpenFileOperation
+
 # `evaluate_operation` reads the `document` field of an editor.
 mutable struct _ToolViewMockEditor; document::Any; end
 

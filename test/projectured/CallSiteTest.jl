@@ -1,3 +1,7 @@
+using ProjecturedKernel: ToolModule
+using ProjecturedKernelExample: CallSite, collect_call_sites, collect_definition_code,
+    format_call_sites, rank_call_sites
+
 """
 The call sites of a search corpus: which nodes of a file are calls of a name, the
 function each is in, and the order in which a search shows them.

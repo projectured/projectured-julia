@@ -3,6 +3,21 @@
 # lists the values of the column over every row. A roster with no arrangement has
 # a plain header.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, make_editor,
+    run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseMove, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform.ArrangementModule: ArrangementDocument, ArrangementEntry,
+    ArrangementFilter, ArrangementSort, find_arranged_collection
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.RosterModule: CollectionItems, Roster, RosterRowsToWidgetIoMap,
+    describe_roster, link_roster!, show_roster!
+using ProjecturedPlatform.ScreenModule: show_document!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetDialog, WidgetLabel
+
 function test_roster_header()
 @testset "the header of a roster table in an arrangement" begin
     make_runs() = CellVector(Cell[Cell(_RosterRun(1, "done", 0.31)), Cell(_RosterRun(2, "failed", 0.12)),

@@ -17,6 +17,21 @@
 #                     pipeline draws the caret).
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedExample: make_math_table_document_example, make_table_document_example
+using ProjecturedKernel.EventModule: ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, ElementReferenceStep,
+    EmptyReference, FieldReferenceStep, evaluate_reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: clear_selection!, get_selection, set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetTableColumn
+using ProjecturedPlatformExample: make_math_table_projection_example,
+    make_table_projection_example
+
 # Synthetic monospace metric → deterministic geometry, no SDL fonts needed.
 _table_measure() = FixedMeasure(10, 15, 5, 0)
 

@@ -18,6 +18,20 @@
 # duration, which `ffmpeg`'s constant frame rate makes an exact relation.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedJSON.JsonModule: JsonString
+using ProjecturedKernel.BackendModule: write_image
+using ProjecturedKernel.CellModule: set_cell_computation!
+using ProjecturedKernel.ClockModule: get_clock_time
+using ProjecturedKernel.EditorModule: insert_elements!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, find_pointer_shape
+using ProjecturedPlatform.PaneModule: find_pane
+using ProjecturedPlatform.ScreenModule: WindowDocument
+using ProjecturedPlatform.StyleModule: AppearanceScale
+
 # The `ffmpeg` and the `ffprobe` of FFMPEG_jll, which `ProjecturedVideo` encodes
 # with, so the checks of a video run also where no `ffmpeg` is installed.
 const _FFMPEG = ProjecturedVideo.VideoModule.FFMPEG

@@ -4,6 +4,47 @@
 
 using Test
 
+using ProjecturedExample: paths
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber, JsonObject, JsonString
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DocumentModule: @document, Document, get_document,
+    get_wrapped_document
+using ProjecturedKernel.EditorModule: apply_change!, build_editor, combine_changes,
+    delete_elements!, drain_operations!, insert_elements!, make_change,
+    read_rooted_operation, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseScroll, WindowInput
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: Operation, ReplaceReferencedValueOperation,
+    evaluate_operation
+using ProjecturedKernel.ProjectionModule: read_intent
+using ProjecturedKernel.ReferenceModule: DocumentLocator, ElementReferenceStep,
+    EmptyReference, FieldReferenceStep, Reference, ReferencedDocument,
+    annotate_reference_types, concat_references, evaluate_reference, extend_reference,
+    find_referenced_document, get_edited_document, get_parent, get_reference,
+    is_fully_typed_reference, search_documents, search_references, strip_reference_types
+using ProjecturedKernel.ToolModule: ToolSet, execute_julia_code!, register_default_tools!,
+    search_api
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: PaneModule
+using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
+    make_application_window, make_editor_api, start_application!
+using ProjecturedPlatform.FileFormatModule: FileView, make_file_tab, read_document_file,
+    reload_file_from_disk!, save_file_to_disk!, write_document_file!
+using ProjecturedPlatform.FileSystemModule: open_file!
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTabTitle, PaneTree,
+    close_pane!, describe_document, duplicate_pane!, find_pane, find_pane_tree_reference,
+    focus_pane!, get_pane_focus, get_pane_groups, get_pane_shown_tab_index,
+    get_pane_tab_title_string, get_referenced_value, make_open_pane_operation, move_pane!,
+    open_pane!, replace_referenced_value!, show_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: ContentView
+using ProjecturedPlatform.SerializationModule: get_file_content, is_file_document
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.UndoModule: RecordUndoOperation, UndoBuffer, UndoOperation
+using ProjecturedPlatform.WidgetModule: OpenFileOperation, WidgetBadge, WidgetLabel,
+    WidgetScrollPane, WidgetTable
+
 # A document whose slice gives its tab an icon and a tooltip.
 @document struct ReferencedTitledNote
     text::Any

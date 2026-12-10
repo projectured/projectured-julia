@@ -4,6 +4,14 @@
 
 using ProjecturedJulia.JuliaModule: parse_julia, JuliaFile, JuliaCall
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: TabDocuments, open_pane!
+using ProjecturedPlatform.RosterModule: ItemsWithin, describe_roster, show_roster!
+using ProjecturedPlatform.SerializationModule: FileDocument
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 function test_julia_roster()
 @testset "a roster of the calls of one function in the Julia files of a window" begin
     natural = NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0))

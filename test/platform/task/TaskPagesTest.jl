@@ -7,6 +7,27 @@
 # `TaskGroupToWidgetTest.jl`, and the holder of an operation that of
 # `NavigatorVisitsTest.jl`.
 
+using ProjecturedKernel.EditorModule: drain_operations!, run_frame!, wait_for_cell!
+using ProjecturedKernel.EventModule: KeyPress, MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation,
+    ToggleCollapseOperation
+using ProjecturedKernel.ProjectionModule: Projection, map_operation_backward,
+    with_exact_size
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TaskModule: AbstractTask, RUN_RESULT_CODES, TaskDocument,
+    TaskExecution, TaskGroup, TaskResult, TaskStream, TaskStreamLinesToWidget,
+    find_task_document_group, finish_task_execution!, get_earlier_task_executions,
+    get_task_stream_output, make_task_stream_find_operation,
+    make_task_stream_first_error_operation, start_process_task!, start_task!,
+    start_task_group_document!, wait_task_document, wait_task_group_document,
+    wrap_task_group_document
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, OpenPageOperation,
+    WidgetButton, WidgetCard
+
 # A kind of task that shows its name in a column and marks its lines: an error
 # line and a progress line.
 struct _TaskPageProbeTask <: AbstractTask

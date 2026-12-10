@@ -1,4 +1,15 @@
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveInsertion,
+    PrimitiveNumber
+using ProjecturedPlatform.StyleModule: Appearance, ColorRole, FontFileMeasure, StyleFont,
+    resolve_theme_color
+using ProjecturedPlatform.TextModule: PrimitiveBoolToText, PrimitiveInsertionToText,
+    PrimitiveNumberToText, PrimitiveStringToTextBlock, PrimitiveToText,
+    ReplaceTextRangeOperation, TextBlock, TextRangeReferenceStep, TextToGraphics
+
 _value_range(start::Int, stop::Int) =
     ConcreteReference(FieldReferenceStep("value"),
         ConcreteReference(RangeReferenceStep(start, stop), EmptyReference()))

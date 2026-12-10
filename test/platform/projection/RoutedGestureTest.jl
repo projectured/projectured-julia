@@ -1,3 +1,14 @@
+using ProjecturedKernel.EventModule: MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    get_wrapped_operation
+using ProjecturedPlatform.LayoutModule: HorizontalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, make_affine_scale,
+    make_affine_translate
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCard, WidgetComposite,
+    WidgetLabel, WidgetMenu, WidgetMenuItem, WidgetScrollPane, WidgetShell, WidgetSlider,
+    WidgetSplitPane, WidgetTabbedPane, WidgetTransformPane
+
 # A gesture that follows a route through widget containers. The route names the
 # part that the gesture is for, so the containers pass it on by reference and
 # never by the position it holds: a move reaches the widget that the route names,

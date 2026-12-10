@@ -1,6 +1,8 @@
 # The match of a typed query by its letters in order, and the order of the texts
 # that match.
 
+using ProjecturedPlatform.WidgetModule: find_letter_match, find_letter_matches
+
 function test_letter_match()
 @testset "a query matches by its letters in order" begin
 

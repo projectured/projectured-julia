@@ -4,6 +4,20 @@
 # so at a font scale of 1.5 every text of a component is 1.5 times as large, and
 # a Fsm projection that a builder gives no style has the default styles.
 
+using ProjecturedFSM.FsmModule: FsmComponentToSyntaxNode, FsmEventToSyntaxLeaf,
+    FsmMachineToSyntaxNode, FsmState, FsmStateToSyntaxLabel, FsmStateToSyntaxNode, FsmTheme,
+    FsmTimerToSyntaxLeaf, FsmToSyntax, FsmToSyntaxLabel, FsmTransitionToSyntaxNode,
+    FsmVariableToSyntaxNode, get_fsm_style
+using ProjecturedJulia.JuliaModule: JuliaTheme
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ColorRole, FixedMeasure,
+    get_scaled_theme!, get_theme_value, is_color_equal, resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: SyntaxTheme, SyntaxToText
+using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics
+
 function test_fsm_theme()
 @testset "the Fsm syntax follows the scales of the appearance" begin
     document = make_fsm_toggle_document_example()

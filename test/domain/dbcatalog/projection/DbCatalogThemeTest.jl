@@ -3,6 +3,17 @@
 # so at a font scale of 1.5 every text of a catalog is 1.5 times as large, and a
 # DbCatalog projection that a builder gives no style has the default styles.
 
+using ProjecturedDBCatalog.DbCatalogModule: DbCatalogColumn, DbCatalogColumnToSyntaxLeaf,
+    DbCatalogTheme, DbCatalogToSyntax, get_db_catalog_style
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_scaled_theme!, get_theme_value, is_color_equal
+using ProjecturedPlatform.SyntaxModule: SyntaxTheme, SyntaxToText
+using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics
+
 function test_dbcatalog_theme()
 @testset "the DbCatalog syntax follows the scales of the appearance" begin
     document = make_db_catalog_rdbms_document_example()

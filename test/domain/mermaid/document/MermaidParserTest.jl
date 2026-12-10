@@ -1,6 +1,12 @@
 # The reader of the text of a Mermaid diagram: each statement that it reads, and
 # a statement that it does not read.
 
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedMermaid.MermaidModule: MermaidFlowchart, MermaidFrame, MermaidLinkChain,
+    MermaidNode, MermaidParticipant, MermaidPieChart, MermaidSequenceDiagram,
+    MermaidStateDiagram, MermaidSubgraph, parse_mermaid
+using ProjecturedPlatform.CollectionModule: CellVector
+
 # A document as plain values: its type and the value of each field but the paths,
 # with each element of a list in its place, so that two trees compare by value.
 function _get_mermaid_tree(value)

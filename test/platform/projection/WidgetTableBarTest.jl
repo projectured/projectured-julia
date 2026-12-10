@@ -3,6 +3,14 @@
 # gives a press on a bar and the drag of a thumb to that pane, a point on a bar
 # maps to the field of the bar in the table, and the field maps to the bar.
 
+using ProjecturedKernel.EventModule: MouseDown
+using ProjecturedKernel.GestureModule: DragEnd, DragMove, MouseClick
+using ProjecturedKernel.OperationModule: StartDragOperation, get_mouse_target
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: compute_part_at_point, find_reference_box
+using ProjecturedPlatform.WidgetModule: WidgetScrollBar, WidgetTable
+
 # A table of sixty rows in a slot of 300 by 200 pixels.
 function _print_bar_test_table(projection; vertical_scroll_bar = :auto)
     table = WidgetTable(; column_headers = Any["name", "value"],

@@ -7,6 +7,18 @@
 using ProjecturedKernel.CellModule: Cell, set_cell_computation!, set_cell_value!
 using ProjecturedPlatform.CollectionModule: ListNode
 
+using ProjecturedKernel.EventModule: MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport, find_reference_box
+using ProjecturedPlatform.LayoutModule: Fixed, LayoutToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetTable, WidgetTableListIoMap,
+    WidgetToGraphics, get_widget_table_column_count, get_widget_table_row_count,
+    make_widget_table_row
+
 function test_widget_table_cell_order()
 @testset "the order of the cells of a table" begin
 

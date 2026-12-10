@@ -3,6 +3,18 @@
 # no disk. A file is known by its path, a folder by its entries, a task by its
 # execution.
 
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.ExplorerModule: Dashboard, DashboardCard, ExplorerSearch,
+    ExplorerSection
+using ProjecturedPlatform.FileSystemModule: FileSystemDirectory, FileSystemDocument,
+    FileSystemFile
+using ProjecturedPlatform.GestureLogModule: GestureLog
+using ProjecturedPlatform.MessageLogModule: MessageLog
+using ProjecturedPlatform.SystemProcessModule: SystemProcess
+using ProjecturedPlatform.TaskModule: TaskDocument, format_task_parameters
+using ProjecturedPlatform.TooltipModule: TooltipNote
+using ProjecturedPlatform.WidgetModule: make_decoration_note
+
 _row_note_fact_names(made) = String[first(fact) for fact in made.facts if fact isa Pair]
 
 # The note that a row of `document` shows at the dwell.

@@ -2,6 +2,21 @@ using Test
 
 # ── Helpers that do not need a live DB ────────────────────────────────────────
 
+using ProjecturedDBCatalog.DbCatalogModule: DbCatalogColumn, DbCatalogSchema,
+    DbCatalogTable, DbCatalogToSql
+using ProjecturedDatabase.DatabaseModule: DatabaseCredentials, DatabaseInstance,
+    RawDatabaseResult, close_db!, connect_db!, delete_from_db!, execute_db_raw,
+    insert_into_db!, is_db_alive, query_db, update_db!
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedODBC.OdbcModule: OdbcConnectionPool, OdbcDatabaseAdapter
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToString
+using ProjecturedSQL.SqlModule: SqlCreateSchemaStatement, SqlCreateTableStatement,
+    SqlToSyntax, parse_sql_text
+
 function test_raw_database_result_show()
     @testset "RawDatabaseResult show" begin
         r = RawDatabaseResult(["name", "age"], [["Alice", 30], ["Bob", 25]])

@@ -4,6 +4,18 @@
 # counts children built; the rest read where a child landed on the screen, where
 # a pane stops, and what a press answered.
 
+using ProjecturedKernel.EventModule: KeyPress, MouseMove, MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: Content, Fill, Fixed, GridLayout,
+    GridLayoutListIoMap, HorizontalLayout, LayoutListIoMap, LayoutToGraphics,
+    VerticalLayout, find_grid_list_cell, find_grid_list_row, get_grid_list_column_head
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetScrollPane,
+    WidgetToGraphics
+
 """
     test_layout_list()
 

@@ -4,6 +4,13 @@
 # table of groups below from the Python of `opp_repl`; it is kept here, so the
 # test needs no Python.
 
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.TaskModule: AbstractTask, RUN_RESULT_CODES, ResultCodes,
+    TEST_RESULT_CODES, TaskGroup, TaskGroupResult, TaskResult, UPDATE_RESULT_CODES,
+    format_elapsed_time, format_past_tense, format_task_group_close_description,
+    format_task_group_description, format_task_group_reason, format_task_group_summary,
+    format_task_result, get_result_role, is_expected
+
 struct _TaskResultProbeTask <: AbstractTask
     codes::ResultCodes
 end

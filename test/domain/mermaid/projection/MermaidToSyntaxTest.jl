@@ -1,6 +1,29 @@
 # The text form of a Mermaid diagram: the text that a save writes, and its parse,
 # which gives the same tree.
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: map_reference_backward, map_reference_forward,
+    print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, is_reference_equal,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedMermaid.MermaidModule: MermaidDocument, MermaidFileFormat,
+    MermaidFlowchart, MermaidLink, MermaidLinkChain, MermaidMessage,
+    MermaidMessageToSyntaxNode, MermaidNode, MermaidSequenceDiagram, MermaidToSyntax,
+    parse_mermaid
+using ProjecturedPlatform.FileFormatModule: read_document_file, write_document_file!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas
+using ProjecturedPlatform.NaturalModule: find_natural_file_format, parse_natural_text,
+    print_natural_text
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.SerializationModule: find_file_format, get_file_format_domain,
+    make_document_seed, make_document_string, parse_document_string
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: get_flat_string
+
 # The editor that an operation of the text form runs on: the diagram alone.
 mutable struct _MermaidTestEditor
     document::Any

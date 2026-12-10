@@ -1,3 +1,11 @@
+using ProjecturedKernel.EventModule: MouseScroll
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    get_wrapped_operation
+using ProjecturedPlatform.StyleModule: AffineTransform, FixedMeasure, Point2D,
+    affine_identity, apply_affine_transform, make_affine_scale
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetComposite, WidgetLabel,
+    WidgetScrollPane, WidgetTransformPane
+
 # Reader-level tests for WidgetTransformPane: Ctrl+wheel zooms about the cursor,
 # a plain wheel pans, both as a write of `transform` marked as view state, so a
 # history never records a zoom or a pan.

@@ -2,6 +2,21 @@
 # the edit mode of its formula, and Enter commits it and computes each formula
 # that reads it, in a sheet of its own and in a sheet that a Markdown page holds.
 
+using ProjecturedExample: make_formula_report_document_example,
+    make_formula_report_projection_example
+using ProjecturedFormula.FormulaModule: get_formula_result
+using ProjecturedFormulaExample: make_formula_invoice_document_example,
+    make_formula_projection_example
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, ModifierKeys
+using ProjecturedKernel.ReferenceModule: @reference, PositionReferenceStep, extend_reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatformTest: ProjecturedPlatformTest
+
 """
     test_formula_examples()
 

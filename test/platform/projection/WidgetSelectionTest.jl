@@ -4,6 +4,23 @@
 # Every press lands on a coordinate found in the drawn tree, by the text a
 # widget draws, and every assertion names the node the selection resolves to.
 
+using ProjecturedKernel.EventModule: KeyPress, MouseDown, MouseUp
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedPlatform.FocusModule: convert_to_whole_selection, find_whole_part,
+    find_whole_selected_index, is_caret_press, is_whole_selected_field, is_whole_selection,
+    is_whole_selection_press
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsDocument,
+    GraphicsRect, GraphicsText, GraphicsTheme, GraphicsToGraphics, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: HorizontalLayout, LayoutToGraphics, VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults,
+    make_affine_scale, make_affine_translate
+using ProjecturedPlatform.WidgetModule: Action, InvokeActionOperation, WidgetButton,
+    WidgetCard, WidgetCheckbox, WidgetComposite, WidgetLabel, WidgetList, WidgetMenu,
+    WidgetMenuItem, WidgetShell, WidgetText, WidgetToGraphics, WidgetToolbar,
+    WidgetToolbarItem, WidgetTransformPane
+
 _selection_measure = FixedMeasure(10, 18, 6, 0)
 _selection_projection() = RecursiveProjection(TypeDispatchingProjection(vcat(
     LayoutToGraphics().dispatch,

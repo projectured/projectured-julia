@@ -2,6 +2,8 @@
 # document is the conversation example, which names several domains, so the test
 # lives in the umbrella suite.
 
+using ProjecturedExample: record_assistant_conversation_video
+
 function test_assistant_conversation_video()
     @testset "assistant conversation demo records and waits for the reply" begin
         # Drives the full assistant composer: prose → julia eval → prose → submit,

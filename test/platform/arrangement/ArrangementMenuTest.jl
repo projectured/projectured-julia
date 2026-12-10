@@ -10,6 +10,22 @@ import ProjecturedKernelExample: HeadlessBackend, rendered_output, push_event!
 import ProjecturedKernel.EditorModule: build_editor, run_frame!
 import ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse, Display
 
+using ProjecturedKernel.EditorModule: drain_operations!, read_rooted_operation
+using ProjecturedKernel.EventModule: MouseMove
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, WrappingOperation,
+    get_wrapped_operation
+using ProjecturedPlatform: ArrangementModule
+using ProjecturedPlatform.ArrangementModule: ArrangementDocument, ArrangementEntry,
+    ArrangementSort, find_arranged_item, keep_held_arrangement, make_arrangement_edits
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: PaneTab
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetMenuItem,
+    find_menu_item_part
+
 # Each text of a canvas, at its place, also inside the viewport of a pane. The
 # elements of a canvas of a list are its nodes, from the first to the last.
 function _arrangement_drawn(canvas, ox = 0, oy = 0, found = Tuple{String,Int,Int}[])

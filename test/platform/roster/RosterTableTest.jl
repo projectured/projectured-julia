@@ -6,6 +6,34 @@
 # table of a list: a row that a filter keeps keeps its print, and a wheel far down
 # moves the head of the list while the selection stays on its row.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, make_editor,
+    run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseMove, MouseScroll, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: WrappingOperation, get_mouse_target,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform: RosterModule
+using ProjecturedPlatform.ArrangementModule: ArrangementCondition, ArrangementDocument,
+    ArrangementEntry, ArrangementFilter
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsText,
+    GraphicsViewport
+using ProjecturedPlatform.LayoutModule: GridLayoutToGraphicsCanvas
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: open_pane!, show_pane!
+using ProjecturedPlatform.RosterModule: CollectionItems, ItemsWithin, Roster, RosterRow,
+    RosterRowsToWidget, RosterRowsToWidgetIoMap, StoreRecords, format_roster_value,
+    link_roster!, make_roster_value_cell
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.StyleModule: Appearance, FixedMeasure, ImageFile,
+    get_scaled_theme!
+using ProjecturedPlatform.TaskModule: TaskDocument, is_task_search_field
+using ProjecturedPlatform.UndoModule: UndoBuffer
+using ProjecturedPlatform.WidgetModule: OpenPageOperation, WidgetLabel, WidgetTheme
+
 # A note, whose text is a document that a row of a roster shows.
 @document struct _RosterNote
     id::Int

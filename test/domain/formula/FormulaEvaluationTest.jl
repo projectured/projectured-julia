@@ -1,6 +1,24 @@
 # The evaluation of a formula by name: the value is any value, the scope binds
 # its names last, and an error or a cycle is a value that a dependent gives on.
 
+using ProjecturedFormula.FormulaModule: ComputeFormulasOperation, FormulaEnvironment,
+    FormulaError, FormulaFormula, FormulaToSyntax, ReplaceFormulaResultOperation,
+    compute_formula_key, get_formula_result, get_formula_value, wire_result!
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel.AgentModule: EDITOR_CALL_TIMEOUT_SECONDS, run_on_editor_task!
+using ProjecturedKernel.CellModule: @computation, Cell, is_cell_provisional
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, post_operation!, run_editor!
+using ProjecturedKernel.OperationModule: QuitEditorOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: @reference, ReferencedDocument
+using ProjecturedMath.MathModule: parse_math
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree, apply_pane_operation!,
+    get_pane_groups, make_pane_open_tab_operation
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: render
+
 _formula_sheet(pairs...) =
     FormulaEnvironment([FormulaFormula(name, parse_julia(code)) for (name, code) in pairs])
 

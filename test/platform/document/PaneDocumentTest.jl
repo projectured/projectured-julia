@@ -1,3 +1,17 @@
+using ProjecturedKernel.OperationModule: evaluate_invertible_operation!
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.DomainModule: ReleaseDocumentOperation
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    get_pane_collection_path, get_pane_file_group, get_pane_focus, get_pane_focused_group,
+    get_pane_focused_tab_index, get_pane_groups, get_pane_path, get_pane_shown_tab_index,
+    get_pane_tab_reference, get_pane_tab_title_string, get_pane_weights,
+    make_pane_close_tab_operation, make_pane_drop_split_operation,
+    make_pane_duplicate_tab_operation, make_pane_focus_operation,
+    make_pane_move_tab_operation, make_pane_open_tab_operation, make_pane_resize_operation,
+    make_pane_show_operation, make_pane_split_operation, pane_group_to_avoid
+using ProjecturedPlatform.SerializationModule: FileDocument
+using ProjecturedPlatform.WidgetModule: WidgetText, make_numeric_validator
+
 # Pane-tree surgery. Each builder returns a generic operation, so every test here
 # evaluates that operation against a mock editor and asserts the tree it leaves —
 # and, where it matters, that the surviving nodes are the *same objects*.

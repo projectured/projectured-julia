@@ -6,6 +6,10 @@
 # Uses the fixture helpers of `AssistantMvpTest.jl`: `make_assistant_mvp_setup`,
 # `_mvp_type!`, `_mvp_enter!`, `_mvp_wait_idle!` and `_mvp_draft_text`.
 
+using ProjecturedKernel.DocumentModule: has_document_duplicate, make_document_duplicate
+using ProjecturedPlatform.AssistantModule: Assistant, _text_to_string
+using ProjecturedPlatform.ConversationModule: ConversationPart, ConversationTurn
+
 """
     test_assistant_duplicate()
 

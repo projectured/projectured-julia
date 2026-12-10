@@ -3,6 +3,16 @@
 # rims, and a drop at a zoom stays where the person put it. The helpers of the
 # drag tests find the drawing and apply the answers.
 
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.EventModule: ModifierKeys, MouseButtons, MouseDown, MouseMove,
+    MouseScroll
+using ProjecturedKernel.GestureModule: DragEnd
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedPlatform.GraphicsModule: GraphicsPolyline
+using ProjecturedPlatform.LayoutModule: KeepPointOperation
+
 _glz_notch(x, y, notches = 1) = MouseScroll(0, notches, x, y, ModifierKeys(ctrl = true); time = 0.0)
 
 # The drawing of the graph of the example, printed without an editor, and a way to

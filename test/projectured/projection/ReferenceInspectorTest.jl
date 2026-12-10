@@ -8,6 +8,15 @@
 
 using ProjecturedPlatform.TextModule: TextBlock, TextString
 
+using ProjecturedExample: json_example
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: ElementReferenceStep, FieldReferenceStep, Reference
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas
+using ProjecturedPlatform.InspectorModule: ReferenceInspector, ReferenceInspectorToText
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.TextModule: TextToGraphics, WordWrapping, get_flat_string
+
 _inspector_text(ref, target) =
     print_document(ReferenceInspectorToText(),
                      ReferenceInspector(reference = ref, target = target)).output

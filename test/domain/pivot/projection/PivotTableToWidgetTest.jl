@@ -1,3 +1,22 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EventModule: ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation, replace_mouse_target!
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    print_document, read_intent, with_exact_size
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, concat_references, strip_reference_types
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPivot: PivotModule
+using ProjecturedPivot.PivotModule: PivotMeasure, PivotTableToWidget, format_pivot_value,
+    make_pivot_table
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetBadge, WidgetLabel
+
 """
 A pivot drawn through the natural renderer: the bar of its zones, a table whose
 headers have one level for each dimension, and a cell that shows the measures

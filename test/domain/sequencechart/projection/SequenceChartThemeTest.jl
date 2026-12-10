@@ -4,6 +4,14 @@
 # as large, and a renderer with no theme holds the plain values of the default
 # theme — a length scaling with the spacing scale among them.
 
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_scaled_theme!
+using ProjecturedSequenceChart.SequenceChartModule: SequenceChartPlotToGraphicsCanvas,
+    SequenceChartTheme, SequenceChartToSequenceChartPlot
+
 function test_sequencechart_theme()
 @testset "the sequence chart renderer follows the scales of the appearance" begin
     chart = _sc_chart()

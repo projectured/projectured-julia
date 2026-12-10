@@ -1,3 +1,13 @@
+using ProjecturedKernel.BackendModule: initialize_backend!, quit_backend!
+using ProjecturedKernel.CellModule: @computation, Cell, set_cell_computation!
+using ProjecturedPlatform.CollectionModule: CellVector, ListNode, make_mapped_list
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsRect,
+    GraphicsText, GraphicsViewport, layout_vertical
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ScreenModule: WindowDocument
+using ProjecturedPlatform.StyleModule: StyleColor, StyleFont, color_transparent,
+    make_affine_scale
+
 # A partial paint repaints the rectangles of the dirty walk. Its pixels are the
 # pixels of a full paint of the same frame: also where the ink of a glyph reaches
 # past the box of its text, where elements with alpha overlap, where two

@@ -3,6 +3,27 @@
 # kind. The key of an entry is a text of the entry, so a caret in a key is on the
 # view of the entry.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonNumber, JsonNumberView,
+    JsonObject, JsonObjectEntry, JsonObjectEntryView, JsonObjectView, JsonString,
+    JsonStringView, JsonToSyntax
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: get_child_iomaps, get_content_iomap,
+    print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, concat_references,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: CellVectorView, ChainingProjection,
+    RecursiveProjection, ToggleFoldOperation, TypeDispatchingProjection, ViewingIoMap,
+    make_content_view
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxNodeView, SyntaxToText
+using ProjecturedPlatform.TextModule: TextViewToGraphicsCanvasIoMap, get_flat_string
+
 # Each document of a JSON content, with the lists that hold them.
 function _json_view_content_documents(document, found = Any[])
     push!(found, document)

@@ -4,6 +4,32 @@
 # double click on a node of a tree and on a row of a roster that opens a page in a
 # navigator, which Back leaves. The editor is the one of `NavigatorToWidgetTest.jl`.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseScroll
+using ProjecturedKernel.GestureBindingModule: read_bound_gesture
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, has_introduced_step,
+    with_exact_size
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: TreeModule, WidgetModule
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation,
+    ChangeHeldDocumentsOperation, ReleaseDocumentOperation, is_document_held
+using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page,
+    make_navigator_back_operation, make_navigator_open_operation
+using ProjecturedPlatform.PaneModule: PaneTab
+using ProjecturedPlatform.RosterModule: CollectionItems, Roster, link_roster!
+using ProjecturedPlatform.SerializationModule: parse_pred_text, pred_arguments,
+    print_pred_text
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TooltipModule: TooltipNote
+using ProjecturedPlatform.TreeModule: DocumentTree, DocumentTreeToWidgetTree,
+    collect_open_tree_documents, format_tree_node_label, get_tree_children_steps,
+    has_tree_children, show_document_tree!
+using ProjecturedPlatform.WidgetModule: OpenPageOperation, WidgetToGraphics, WidgetTree
+
 # A node with a name and one collection of children.
 @document struct _DocTreeNode
     name::String

@@ -5,6 +5,46 @@
 # @domain-generated Insert/Escape kit.
 
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonDocument, JsonInsertion,
+    JsonInsertionToSyntaxLeaf, JsonNothing, JsonNull, JsonNumber, JsonObject,
+    JsonObjectEntry, JsonString
+using ProjecturedJulia.JuliaModule: JuliaCall, JuliaDocument, JuliaFunction, JuliaInsertion,
+    JuliaInsertionToSyntaxLeaf, JuliaNothing, parse_julia
+using ProjecturedKernel: GestureBindingModule, ReferenceModule
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.DocumentModule: @document, Document
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, Projection,
+    map_reference_backward, map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, Reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedKernelExample: HeadlessBackend, push_event!
+using ProjecturedMarkdown.MarkdownModule: MarkdownInsertion
+using ProjecturedPlatform: DomainModule
+using ProjecturedPlatform.DomainModule: DOCUMENT_INSERTION_PLACEHOLDER, DocumentInsertion,
+    DocumentNothing, complete_insertion, find_declared_place_type, resolve_insertion
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: Appearance, ColorRole, FixedMeasure,
+    resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: DocumentInsertionToSyntaxLeaf, SyntaxDelimitation,
+    SyntaxLeaf, SyntaxToText, default_completion, default_factory,
+    make_natural_to_syntax_dispatch
+using ProjecturedPlatform.TextModule: TextBlock, TextDocument, TextInsertion, TextLine,
+    TextNothing, TextToGraphics, get_flat_caret, make_text_insert_operation
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation
+using ProjecturedSQL.SqlModule: SqlDocument, SqlInsertion, SqlInsertionToSyntaxLeaf,
+    SqlNothing, SqlStatement
+using ProjecturedXML.XmlModule: XmlDocument, XmlElement, XmlInsertion,
+    XmlInsertionToSyntaxLeaf, XmlNothing
+using ProjecturedYAML.YamlModule: YamlDocument, YamlNothing
+
 # A `make_replace_document_operation(path, doc)` fold expands to a CompoundOperation whose
 # first member is the ReplaceReferencedValueOperation that writes `doc`.
 _written_doc(op) = op.operations[1].value

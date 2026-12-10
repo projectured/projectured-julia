@@ -1,3 +1,10 @@
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.StyleModule: StyleFont, color_black, color_blue, color_default,
+    color_green, color_red, color_white, get_theme_value
+using ProjecturedPlatform.TextModule: SelectionInverting, TextBlock, TextLine,
+    TextSpanReferenceStep, TextString, TextTheme, get_flat_base, get_flat_string,
+    make_flat_caret_reference
+
 function test_selection_inverting()
 
 _font = StyleFont("Ubuntu Mono", 20)

@@ -7,6 +7,10 @@ using ProjecturedKernel.CellModule: AbstractCell, is_computed_cell, unwrap_cell
 using ProjecturedKernel.IoMapModule: IoMap
 using ProjecturedKernel.OperationModule: child_reference_steps
 
+using ProjecturedKernel.ProjectionModule: set_child_path_computations!
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCard, WidgetLabel
+
 """
     find_iomap_of_type(node, type; depth = 12) -> IoMap or nothing
 

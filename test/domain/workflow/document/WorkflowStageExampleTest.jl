@@ -1,3 +1,8 @@
+using ProjecturedPlatform.TextModule: TextBlock
+using ProjecturedPlatform.WidgetModule: WidgetTable
+using ProjecturedWorkflow.WorkflowModule: WorkflowDecision, collect_workflow_entries,
+    get_workflow_node_children
+
 # The count of the parts of a workflow: each node, each entry and each element.
 function _count_workflow_parts(node)
     count = 1 + length(node.journal) + length(node.elements)

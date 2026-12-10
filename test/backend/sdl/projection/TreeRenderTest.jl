@@ -1,3 +1,12 @@
+using ProjecturedKernel.CellModule: is_cell_valid
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.FileSystemModule: FileSystemToWidget, make_filesystem_pathname,
+    read_filesystem_folder!
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedPlatform.WidgetModule: WidgetToGraphics
+
 # The Explorer over a folder of a thousand entries, in a pane of about ten rows.
 # The folder is read once, before the view, and the view reads no disk; the
 # renderer draws the rows in the pane, and only those rows build their nodes. A

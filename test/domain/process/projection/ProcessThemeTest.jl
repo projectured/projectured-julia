@@ -4,6 +4,18 @@
 # at a font scale of 1.5 every text of a process is 1.5 times as large, and a
 # Process projection that a builder gives no style has the default styles.
 
+using ProjecturedJulia.JuliaModule: JuliaTheme
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_scaled_theme!, get_theme_value, is_color_equal
+using ProjecturedPlatform.SyntaxModule: SyntaxTheme, SyntaxToText
+using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics
+using ProjecturedProcess.ProcessModule: ProcessModel, ProcessModelToSyntaxNode,
+    ProcessStepToSyntaxLabel, ProcessTheme, ProcessToSyntax, get_process_style
+
 function test_process_theme()
 @testset "the Process syntax follows the scales of the appearance" begin
     document = make_process_transmit_document_example()

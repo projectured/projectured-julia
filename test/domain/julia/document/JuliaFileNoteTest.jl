@@ -2,6 +2,14 @@
 # in the file, and its docstring when it has one. The part under the pointer is the
 # end of the mouse target of the file; with no pointer, the end of its selection.
 
+using ProjecturedJulia.JuliaModule: JuliaCall, JuliaFile, JuliaIdentifier, parse_julia
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseDwell
+using ProjecturedKernel.OperationModule: get_wrapped_operation, replace_mouse_target!
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, extend_reference,
+    search_references
+using ProjecturedKernel.SelectionModule: replace_selection!
+
 # The note that the file answers to a dwell, or `nothing`.
 function _jfln_read_note(file)
     operation = read_gesture(file, MouseDwell(0, 0; time = 0.0))

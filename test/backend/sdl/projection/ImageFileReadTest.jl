@@ -6,6 +6,22 @@
 # of 60 pictures in a scroll pane has its true height after one task has read the heads of
 # their files, and a paint reads the pixel cells of the pictures that meet the window.
 
+using ProjecturedKernel: EditorModule
+using ProjecturedKernel.BackendModule: decode_image
+using ProjecturedKernel.CellModule: @computation, Cell, is_cell_provisional
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, wait_for_cell!
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, Image, Point2D,
+    read_image_size
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetScrollPane,
+    WidgetToGraphics
+
 function test_image_file_read()
     @testset "the pixels of a picture are read from a file on a task" begin
         directory = mktempdir()

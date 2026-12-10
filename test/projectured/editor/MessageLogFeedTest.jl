@@ -2,6 +2,16 @@
 # editor moves the lines into the `MessageLog` document once per frame. No
 # task other than the editor's writes a cell of the document.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, drain_feeds!
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.DomainModule: make_insertion_document
+using ProjecturedPlatform.MessageLogModule: MessageLog, MessageLogFeed, MessageLogLogger,
+    MessageLogStore, MessageLogToSyntax, detach_message_log_wake!, get_session_message_log,
+    record_message!
+
 function test_message_log_feed()
 @testset "the message log feed" begin
     @testset "a captured line reaches the document through the drain" begin

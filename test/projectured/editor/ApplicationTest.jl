@@ -7,6 +7,98 @@
 using Test
 import ProjecturedPlatform.ApplicationModule: RestoreExplorerContentOperation
 
+using ProjecturedConsole.ConsoleModule: ConsoleBackend
+using ProjecturedExample: paths
+using ProjecturedJSON.JsonModule: JsonFile, JsonString
+using ProjecturedJulia.JuliaModule: JuliaBinaryOperation, JuliaCall, JuliaInsertion
+using ProjecturedKernel.AgentModule: AgentUsageUpdate
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.DocumentModule: Document, DocumentWalk, copy_document,
+    get_wrapped_document
+using ProjecturedKernel.EditorModule: Editor, build_editor, drain_operations!,
+    post_operation!, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseDown, MouseMove, MouseScroll, MouseUp, WindowInput, find_typed_character
+using ProjecturedKernel.FaultModule: make_strict_fault_policy
+using ProjecturedKernel.GestureModule: DragDrop, DragEnd, DragMove, DragOver, MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: IoMap, get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation,
+    ReplaceSelectionOperation, StartDragOperation, WrappingOperation, evaluate_operation,
+    get_mouse_target, get_operation_path, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, print_document,
+    read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference,
+    ElementReferenceStep, EmptyReference, FieldReferenceStep, RangeReferenceStep, Reference,
+    concat_references, evaluate_reference, extend_reference, get_reference,
+    get_reference_steps, search_documents, search_references, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, get_stored_selection,
+    has_dormant_selection, set_selection!
+using ProjecturedKernel.ToolModule: ToolSet, declare_api!, describe_api,
+    get_api_entry_names, search_api
+using ProjecturedKernelExample: FakeLlm, HeadlessBackend, ScriptedAgentConnection,
+    make_scripted_agent_options, push_event!
+using ProjecturedKernelTest: walk_printer_output
+using ProjecturedMarkdown.MarkdownModule: MarkdownDocument
+using ProjecturedPlatform: AssistantModule
+using ProjecturedPlatform.ApplicationModule: APPLICATION_SYSTEM, AssistantIndexSettings,
+    EDITOR_SYSTEM, StartSettings, describe_api_index, get_application_greeting_text,
+    make_application_assistant, make_application_content_projections,
+    make_application_document, make_application_projection, make_application_settings,
+    make_application_system, make_application_window, make_application_wrappers,
+    make_editor_api, parse_application_arguments, restart_with_window_threads!,
+    run_application_command, start_application!
+using ProjecturedPlatform.AssistantModule: Assistant, AssistantList, DEFAULT_AGENT_MODE,
+    ExternalAgentSession, SubmitDraftTurnOperation, get_session_assistant_list,
+    link_assistant_list!, unlink_assistant_list!
+using ProjecturedPlatform.ClipboardModule: ClipboardSlice, CopyReferenceOperation,
+    read_os_clipboard, reset_os_clipboard_backend!, set_os_clipboard_backend!
+using ProjecturedPlatform.CollectionModule: CellVector, ListNode
+using ProjecturedPlatform.ConversationModule: ComposerInsertPartOperation,
+    ComposerRevertOperation, EvaluateSelectedFormOperation, EvaluatorToplevel,
+    RecallEvaluatorFormOperation, ToggleEvaluatorOptionOperation, make_draft_caret_reference
+using ProjecturedPlatform.ExplorerModule: Dashboard, DashboardCard, Explorer,
+    ExplorerSection, get_session_explorer_content, save_explorer_content!
+using ProjecturedPlatform.FaultViewModule: FaultSettings, make_fault_policy
+using ProjecturedPlatform.FileFormatModule: FileView, ReloadFileOperation,
+    SaveFileOperation, collect_open_file_paths, find_open_file_document, make_file_tab,
+    open_file_document!, write_document_file!
+using ProjecturedPlatform.FileSystemModule: FileSystemDocument, Workspace,
+    WorkspaceExplorer, WorkspaceFolder, read_filesystem_folder!
+using ProjecturedPlatform.FocusModule: find_content_path, find_view_path
+using ProjecturedPlatform.GestureLogModule: GestureLog, get_session_gesture_log
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsRect,
+    GraphicsText, GraphicsViewport, find_pointer_shape
+using ProjecturedPlatform.HelpModule: AboutPage, DocumentTypeList
+using ProjecturedPlatform.MessageLogModule: MessageLog, get_session_message_log
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics, make_natural_tooltip_row,
+    parse_natural_text, print_natural_text
+using ProjecturedPlatform.NavigatorModule: Navigator
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree, close_pane!,
+    duplicate_pane!, find_pane_reference, find_pane_tree_reference, focus_pane!,
+    get_pane_focus, get_pane_groups, get_pane_tab_title_string, is_pane_search_step,
+    make_focus_pane_operation, move_pane!, open_pane!, show_layout
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection
+using ProjecturedPlatform.ScreenModule: RenderSettings, make_window_scene,
+    make_window_scene_projection
+using ProjecturedPlatform.SerializationModule: FileDocument, find_file_format,
+    get_file_content, get_filename, is_file_document
+using ProjecturedPlatform.SettingsManagingModule: find_editor_settings
+using ProjecturedPlatform.SettingsModule: Settings, get_settings_group!, make_settings
+using ProjecturedPlatform.ShellModule: make_opened_window_projections,
+    make_window_file_menu, make_window_menu_bar, make_window_shell_projection
+using ProjecturedPlatform.StyleModule: Appearance, ColorRole, FixedMeasure, FontFileMeasure,
+    color_transparent, resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedPlatform.TooltipModule: wrap_tooltip_window
+using ProjecturedPlatform.UndoModule: HistorySettings, UndoBuffer, is_undo_step
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, OpenFileOperation,
+    RunCommandOperation, StartSplitterDragOperation, WidgetMenu, WidgetMenuItem,
+    WidgetScrollPane, WidgetToolbar, WidgetTree, wrap_context_menu_window
+using ProjecturedPlatformTest: ProjecturedPlatformTest
+
 # `evaluate_operation` reads `document` and `iomap` of an editor.
 mutable struct _AppFakeEditor; document::Any; iomap::Any; end
 

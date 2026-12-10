@@ -2,6 +2,17 @@
 # base Primitive documents (no domain Json dependency). Row 1 of the CellTable
 # becomes the column headers; rows 2..n become the table body.
 
+using ProjecturedKernel.ProjectionModule: find_introduced_path, is_introduced_reference
+using ProjecturedPlatform.GraphicsModule: PointReferenceStep
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: PrimitiveNumberToSyntaxLeaf,
+    PrimitiveStringToSyntaxLeaf, SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedPlatform.WidgetModule: CellTableToWidgetTable, WidgetTable,
+    WidgetToGraphics, get_widget_table_column_count
+
 function test_cell_table_to_widget_table()
 @testset "CellTableToWidgetTable" begin
 

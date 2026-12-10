@@ -3,6 +3,13 @@
 # font scale of 1.5 every text of a YAML document is 1.5 times as large, and a
 # YAML projection that a builder gives no style has the default styles.
 
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ColorRole,
+    get_scaled_theme!, get_theme_value, is_color_equal, resolve_theme_color
+using ProjecturedYAML.YamlModule: YamlBoolToSyntaxLeaf, YamlNullToSyntaxLeaf, YamlNumber,
+    YamlNumberToSyntaxLeaf, YamlStringToSyntaxLeaf, YamlTheme, YamlToSyntax, get_yaml_style,
+    parse_yaml
+
 function test_yaml_theme()
 @testset "the YAML syntax follows the scales of the appearance" begin
     document = parse_yaml("name: x\ncount: 1\n")

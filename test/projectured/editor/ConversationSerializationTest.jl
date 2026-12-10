@@ -9,6 +9,17 @@ import ProjecturedKernel.LlmModule: LlmMessage, LlmText, LlmThinking,
 # agent loop does.
 import ProjecturedPlatform.AssistantModule: _eval_form_doc
 
+using ProjecturedJSON.JsonModule: parse_json
+using ProjecturedJulia.JuliaModule: JuliaIdentifier, parse_julia
+using ProjecturedMarkdown.MarkdownModule: parse_markdown
+using ProjecturedPlatform.AssistantModule: build_messages, format_conversation
+using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationPart,
+    ConversationTurn, EvaluatorForm, make_conversation_thinking_part,
+    make_evaluator_result_text
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedXML.XmlModule: parse_xml
+
 function test_conversation_serialization()
     @testset "Conversation serialization (Stage 4)" begin
 

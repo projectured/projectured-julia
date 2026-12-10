@@ -1,6 +1,12 @@
 # The type `View` and the families below it: a view of one content, a widget, a
 # layout, a graphics document and a pane are views, and a content is none.
 
+using ProjecturedPlatform.GraphicsModule: GraphicsDocument
+using ProjecturedPlatform.LayoutModule: LayoutDocument, VerticalLayout
+using ProjecturedPlatform.PaneModule: PaneDocument
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextView
+using ProjecturedPlatform.WidgetModule: WidgetDocument, WidgetLabel
+
 function test_view_families()
 @testset "View families" begin
 

@@ -1,3 +1,9 @@
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.StyleModule: StyleFont, color_default, color_green, color_red
+using ProjecturedPlatform.TextModule: HighlightedText, HighlightedTextToText, TextBlock,
+    TextDocument, TextLine, TextString, get_flat_base, get_flat_string,
+    make_flat_caret_reference
+
 # The editor that an operation is applied against: whatever holds the document.
 mutable struct _HighlightEditor
     document::Any

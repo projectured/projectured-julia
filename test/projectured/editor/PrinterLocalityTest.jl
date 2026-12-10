@@ -27,6 +27,20 @@
 # drive it over every enumerated text caret.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedExample: examples
+using ProjecturedJSON.JsonModule: JsonToSyntax
+using ProjecturedJSONExample: make_json_document_example, make_json_projection_example
+using ProjecturedKernel.CellModule: Cell, is_cell_valid
+using ProjecturedKernel.PerformanceModule: get_performance_counters,
+    run_with_performance_counters
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedKernelExample: Example
+using ProjecturedKernelTest: _WALK_MAX_DEPTH, _WALK_MAX_NODES, select_by_name
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatformTest: collect_position_selections
+
 # A printed output cell, tagged with where the walk reached it so a report can
 # say which *kind* of cell moved. `field` is the struct field that holds the
 # cell (`:selection`, `:value`, …) or `:_` for a vector/anonymous cell; `owner`

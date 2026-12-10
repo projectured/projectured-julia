@@ -1,3 +1,16 @@
+using ProjecturedKernel.EventModule: MouseButtons, MouseDown, MouseMove
+using ProjecturedKernel.GestureModule: DragEnd, DragMove
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation,
+    ReplaceViewStateOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform: GraphicsModule
+using ProjecturedPlatform.LayoutModule: Content, LayoutConstraint
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.UndoModule: is_undo_step
+using ProjecturedPlatform.WidgetModule: EndSplitterDragOperation, ResizeSplitPaneOperation,
+    StartSplitterDragOperation, WidgetLabel, WidgetSplitPane, WidgetTabbedPane,
+    WidgetTitlePane
+
 # Reader-level tests for drag-to-resize of WidgetSplitPane splitters. A
 # synthetic MouseDown → MouseMove → MouseUp sequence is fed through the standard
 # widget renderer; we assert the emitted operations and the resulting `sizes`.

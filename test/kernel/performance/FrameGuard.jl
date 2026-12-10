@@ -15,6 +15,8 @@ using ProjecturedKernel.EditorModule: Editor, run_measured_frame!, compute_wait_
 using ProjecturedKernel.CellModule: add_cell_writer!, remove_cell_writer!
 using ProjecturedKernel.PerformanceModule: get_frame_count, collect_recent_frame_measurements
 
+using ProjecturedKernel.EditorModule: make_editor
+
 """
     FrameScene(name; sizes, make_editor, give_input!, is_burst = false,
                is_input_done = editor -> true, waits_for_deadline = false,

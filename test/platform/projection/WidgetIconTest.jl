@@ -6,6 +6,13 @@
 # method of `get_icon_renderer` too.
 
 
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.StyleModule: StyleColor, StyleFont, compute_font_path,
+    get_glyph_id, load_truetype_font
+using ProjecturedPlatform.WidgetModule: Action, WidgetButton, WidgetLabel, WidgetMenuItem,
+    WidgetTabbedPane, WidgetToolButton, WidgetTree, WidgetTreeNode, find_icon_character,
+    get_icon_renderer, make_glyph_icon
+
 # Collect every graphics primitive of type T in a canvas tree, descending into both
 # nested canvases and viewports (the tab strip lives inside a GraphicsViewport).
 function _prims_of(canvas, ::Type{T}) where {T}

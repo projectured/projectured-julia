@@ -3,6 +3,28 @@
 # equal content through its view. After the key the two contents are equal, the two
 # carets have the same path, and the content under the view holds no caret.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonBool, JsonInsertion,
+    JsonInsertionView, JsonNothing, JsonNothingView, JsonNull, JsonNullView, JsonNumber,
+    JsonObject, JsonObjectEntry, JsonObjectView, JsonString, JsonToSyntax
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: CollectIntents, Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, print_document,
+    read_intent
+using ProjecturedKernel.ReferenceModule: @reference, concat_references, get_reference_steps,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, get_stored_selection,
+    replace_selection!
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection, make_content_view
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxDelimitation, SyntaxDelimitationView,
+    SyntaxLeaf, SyntaxToText, is_on_closing_delimiter
+using ProjecturedPlatform.TextModule: TextString, TextToGraphics,
+    TextViewToGraphicsCanvasIoMap, get_flat_string
+
 # The kind of each node of a JSON document, with its plain values.
 _json_keys_shape(document::JsonObject) = (:object, Any[_json_keys_shape(entry) for entry in document.entries])
 _json_keys_shape(document::JsonObjectEntry) = (:entry, document.key, _json_keys_shape(document.value))

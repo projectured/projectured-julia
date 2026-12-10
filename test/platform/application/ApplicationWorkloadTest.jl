@@ -2,6 +2,16 @@
 # window draws, through the loop of the window, and a step whose target the window
 # never draws is an error that names the step.
 
+using ProjecturedKernel.LlmModule: LlmEvent, LlmRequest, LlmTextDelta, LlmThinkingDelta,
+    LlmToolUseStop, LlmTurnEnd, stream_turn
+using ProjecturedPlatform.ApplicationModule: DrawnPart, DrawnText, WorkloadClick,
+    WorkloadKey, WorkloadStep, WorkloadTyping, WorkloadWait, make_workload_llm,
+    run_application_workload, run_file_workload, run_window_workload
+using ProjecturedPlatform.ConversationModule: ConversationDraft
+using ProjecturedPlatform.DisplayModule: make_workload_file
+using ProjecturedPlatform.SerializationModule: TextFile
+using ProjecturedPlatform.WidgetModule: WidgetToolbarItem
+
 # The tool of the toolbar whose label is `label`.
 _toolbar_tool(label::AbstractString) =
     DrawnPart(input -> input isa WidgetToolbarItem && string(input.action.label) == label)

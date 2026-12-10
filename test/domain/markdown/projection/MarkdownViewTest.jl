@@ -6,6 +6,28 @@
 # in a field with the name `content`, which is a field of their views too. The
 # helpers are those of the platform tests.
 
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, concat_references,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedMarkdown.MarkdownModule: MarkdownHeading, MarkdownHeadingView,
+    MarkdownParagraph, MarkdownParagraphView, MarkdownRoot, MarkdownRootView,
+    MarkdownStrong, MarkdownText, MarkdownTextView, MarkdownToSyntax
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: CellVectorView, ChainingProjection,
+    RecursiveProjection, TypeDispatchingProjection, ViewingIoMap, ViewingProjection,
+    make_content_view
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxLeafView, SyntaxNode, SyntaxNodeView,
+    SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextBlockToGraphicsCanvas, TextFolding,
+    TextView, TextViewToGraphicsCanvas, TextViewToGraphicsCanvasIoMap, get_flat_string
+
 const _markdown_view_collect = ProjecturedPlatformTest._text_view_collect
 const _markdown_view_caret_x = ProjecturedPlatformTest._text_view_caret_x
 const _markdown_view_is_caret_live = ProjecturedPlatformTest._text_view_is_caret_live

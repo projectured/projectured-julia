@@ -3,6 +3,11 @@
 
 using Test
 
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
+    make_application_window, start_application!
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+
 # An application window with `document` in the tab `title`.
 function _make_data_frame_verbs_application(document, title)
     window, projection = make_application_window(String[]; root = mktempdir(), assistant = nothing)

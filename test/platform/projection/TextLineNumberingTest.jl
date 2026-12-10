@@ -1,3 +1,11 @@
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, StyleText, color_default
+using ProjecturedPlatform.TextModule: ReplaceTextRangeOperation, TextBlock, TextLine,
+    TextLineNumbering, TextString, TextToGraphics, get_flat_string,
+    make_flat_caret_reference, make_flat_range_reference, make_text_block
+
 function test_text_line_numbering()
 
 _font = StyleFont("Ubuntu Mono", 20)

@@ -8,6 +8,10 @@
 
 using Test
 
+using ProjecturedDatabase.DatabaseModule: DatabaseAdapter, DatabaseCredentials,
+    DatabaseInstance, DatabaseTable, close_db!, connect_db!, get_db_rowid_column,
+    is_db_alive, make_database_adapter
+
 # A concrete adapter that implements none of the seam. Declared at file scope
 # because a `struct` cannot be declared inside a `@testset` body.
 struct UnimplementedAdapter <: DatabaseAdapter end

@@ -1,3 +1,20 @@
+using ProjecturedKernel.CellModule: @computation, Cell, is_cell_valid
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceReferencedValueOperation,
+    ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference, EmptyReference,
+    is_reference_equal
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText, render
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedXML.XmlModule: XmlAttribute, XmlDocument, XmlElement, XmlInsertion,
+    XmlText, XmlToSyntax
+
 function test_xml_to_syntax()
 @testset "XmlToSyntax" begin
 

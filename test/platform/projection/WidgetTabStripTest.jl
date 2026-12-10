@@ -1,3 +1,19 @@
+using ProjecturedKernel.EventModule: MouseDown, MouseMove, MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: CompoundOperation, StartDragOperation,
+    WrappingOperation, get_mouse_target, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernel.SelectionModule: get_stored_selection, set_selection!
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport, find_reference_box
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, StyleFont,
+    get_theme_defaults, measure_string
+using ProjecturedPlatform.WidgetModule: CloseTabOperation, DragTabOperation,
+    OpenContextMenuOperation, OpenTabOperation, WidgetLabel, WidgetMenuItem,
+    WidgetTabbedPane, WidgetTheme, WidgetToGraphics, WidgetToolbarItem, find_menu_item_part
+
 # The three things a tab strip reports beside a tab click: a close button, a
 # new-tab button, and the grab that may become a drag. Each is opt-in on the pane.
 # The close button is a toolbar button of the page of the tab.

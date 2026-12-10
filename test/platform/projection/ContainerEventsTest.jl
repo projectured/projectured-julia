@@ -4,6 +4,17 @@
 # rule of that container. These checks hold the events that reach a child through a
 # container that kept them before, and one event that a container keeps by its rule.
 
+using ProjecturedKernel.EventModule: KeyPress, MouseDown
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText
+using ProjecturedPlatform.ScreenModule: CloseWindowOperation
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetButton,
+    WidgetComposite, WidgetDialog, WidgetLabel, WidgetMenu, WidgetMenuItem, WidgetTitlePane,
+    WidgetToGraphics, WidgetToolbar
+
 # The renderer of the widgets, and a read of one change.
 _container_events_projection() = RecursiveProjection(TypeDispatchingProjection(
     WidgetToGraphics(; measure = FixedMeasure(10, 18, 6, 0)).dispatch))

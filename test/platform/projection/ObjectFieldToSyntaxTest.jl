@@ -1,3 +1,8 @@
+using ProjecturedPlatform.StyleModule: Appearance, ColorRole, resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: ObjectFieldToSyntax, ObjectToSyntax, SyntaxLeaf,
+    SyntaxNode, SyntaxToText, print_object
+using ProjecturedPlatform.TextModule: TextToString
+
 function test_object_field_to_syntax()
 
 _ofs_server() = FormServer("gateway", 4, true, Any["alpha", "beta"], nothing)

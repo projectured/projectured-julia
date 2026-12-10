@@ -1,3 +1,6 @@
+using ProjecturedPlatform.GraphicsModule: PointReferenceStep
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 """
 Tests for `AnchoredLayout` — children positioned relative to something already
 placed, and composited over it.

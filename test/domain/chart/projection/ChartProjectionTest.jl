@@ -10,6 +10,57 @@
 
 using Test
 
+using ProjecturedChart: ChartModule
+using ProjecturedChart.ChartModule: Chart, ChartAxis, ChartBarSeries, ChartCategoryAxis,
+    ChartFunctionSeries, ChartHistogramSeries, ChartLegend, ChartLineSeries,
+    ChartMatrixSeries, ChartNothing, ChartPieSeries, ChartPlot, ChartPlotToGraphicsCanvas,
+    ChartPlotToGraphicsCanvasIoMap, ChartSampleReferenceStep, ChartScatterSeries,
+    ChartStripSeries, ChartStyle, ChartTheme, ChartToChartPlot, ChartView,
+    collect_chart_parts, find_chart_sample_link, get_chart_part_index, get_chart_sample,
+    get_chart_series_family, get_chart_series_reference, get_legend_item_rects,
+    get_selected_sample, get_selected_series_index, make_chart_projection,
+    make_chart_sample_reference, resolve_view
+using ProjecturedKernel.CellModule: AbstractCell, Cell
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseDown, MouseMove, MouseScroll, MouseUp
+using ProjecturedKernel.GestureBindingModule: collect_command_keys, make_command_operation,
+    read_gesture
+using ProjecturedKernel.GestureModule: DragCancel, DragEnd, DragMove, MouseClick,
+    describe_gesture_pattern
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceMouseTargetOperation,
+    ReplaceReferencedValueOperation, ReplaceSelectionOperation, ReplaceViewStateOperation,
+    evaluate_operation, get_mouse_target, get_wrapped_operation, replace_mouse_target!
+using ProjecturedKernel.ProjectionModule: PrinterContext, map_reference_backward,
+    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference,
+    ElementReferenceStep, EmptyReference, FieldReferenceStep, RangeReferenceStep, Reference,
+    annotate_reference_types, concat_references, evaluate_reference, extend_reference,
+    get_reference_node_type, is_fully_typed_reference, is_reference_equal,
+    strip_reference_types
+using ProjecturedPlatform: PlotModule
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.DomainModule: compute_context_menu
+using ProjecturedPlatform.FileFormatModule: read_document_file, write_document_file!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsLine,
+    GraphicsPolygon, GraphicsPolyline, GraphicsRect, GraphicsText, GraphicsViewport,
+    PointReferenceStep, find_reference_box
+using ProjecturedPlatform.PlotModule: build_marker_polygon, get_series_color
+using ProjecturedPlatform.PrimitiveModule: ObjectField, get_object_field_root
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.ScreenModule: ChangeScreenPointerShapeOperation
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleColor, color_solarized_blue,
+    color_solarized_cyan, color_solarized_green, color_solarized_magenta,
+    color_solarized_red, color_solarized_violet, compute_caret_offsets, compute_line_box,
+    get_theme_defaults, get_theme_value
+using ProjecturedPlatform.WidgetModule: ObjectFieldToValue, ObjectToWidget,
+    OpenPageOperation, WidgetScrollBar, WidgetScrollBarToGraphicsCanvas, WidgetTheme,
+    WidgetToolbar, WidgetToolbarItem, WidgetToolbarItemToGraphicsCanvas,
+    WidgetToolbarToGraphicsCanvas
+
 # A chart pipeline measuring text without a backend, so these run headless.
 function _chart_projection(; width::Integer=760, height::Integer=460)
     ChainingProjection(

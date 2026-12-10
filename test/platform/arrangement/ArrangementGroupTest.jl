@@ -3,6 +3,18 @@
 # groups in the natural renderer, the verbs that group and limit a collection and
 # the words that answer, and a group of the rows of a roster.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.ArrangementModule: ArrangementAggregate, ArrangementDocument,
+    ArrangementEntry, ArrangementFirst, ArrangementGroup, ArrangementSort,
+    ArrangementSortKey, compute_arrangement_aggregate, compute_group_rows,
+    find_arrangement_key_value, group_collection!, limit_collection!, sort_collection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.RosterModule: CollectionItems, Roster, link_roster!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 function test_arrangement_group()
 @testset "a group and the first items placed at a collection" begin
     vector(values) = CellVector(Cell[Cell(v) for v in values])

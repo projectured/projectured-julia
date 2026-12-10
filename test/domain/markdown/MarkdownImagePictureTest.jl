@@ -4,6 +4,27 @@
 # the page. So the editor watches each picture once, and the page draws each rewrite
 # of it.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedMarkdown.MarkdownModule: MarkdownImageToStyledNode
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, ReleaseDocumentOperation,
+    is_document_held
+using ProjecturedPlatform.FileChangeModule: drain_file_changes!,
+    get_session_file_change_store
+using ProjecturedPlatform.FileFormatModule: demand_file_text, find_open_file_document,
+    make_file_view, open_file_document!
+using ProjecturedPlatform.FileSystemModule: open_file!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: close_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: get_file_disk_state
+using ProjecturedPlatform.StyleModule: FixedMeasure, ImageFile
+using ProjecturedPlatform.TextModule: TextGraphics, TextString
+
 # The image of the paragraph `k` of the page of `file`.
 _get_page_image(file, k) = get_edited_document(file).elements[k].content[1]
 

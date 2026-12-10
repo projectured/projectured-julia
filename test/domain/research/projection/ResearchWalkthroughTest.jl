@@ -2,6 +2,25 @@
 # gestures of a person: the keys, the menus of the rows, the panel of a decision
 # and the switch of the views.
 
+using ProjecturedKernel.EditorModule: run_print_stage!
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: DoNothingOperation,
+    ReplaceReferencedValueOperation, evaluate_invertible_operation!, evaluate_operation
+using ProjecturedKernel.ProjectionModule: read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep,
+    RangeReferenceStep, extend_reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, replace_selection!
+using ProjecturedPlatform: UndoModule
+using ProjecturedPlatform.DomainModule: make_insertion_document
+using ProjecturedPlatform.OutlineModule: make_add_element_operation
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.UndoModule: is_undo_step
+using ProjecturedResearch: ResearchModule
+using ProjecturedResearch.ResearchModule: ResearchDecisionDraft, ResearchEvidence,
+    ResearchStudy, make_add_research_item_operation, make_research_item
+
 """
     test_research_walkthrough()
 

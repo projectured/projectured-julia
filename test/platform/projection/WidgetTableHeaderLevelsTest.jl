@@ -6,6 +6,15 @@
 using ProjecturedKernel.CellModule: Cell
 using ProjecturedPlatform.CollectionModule: ListNode, make_index_list
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport, find_reference_box
+using ProjecturedPlatform.LayoutModule: Fixed, LayoutToGraphics, SizePolicy
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetCheckbox, WidgetTable, WidgetTableColumn,
+    WidgetToGraphics, make_widget_table_row
+
 function test_widget_table_header_levels()
 @testset "headers with levels" begin
 

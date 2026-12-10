@@ -32,6 +32,8 @@
 #   lives in ProjecturedPlatformTest, projection-aware enumerators higher still).
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedKernel.IntentModule: Intent
+
 function explore_selections(document, projection;
                             nav_keys, seed_gesture=nothing,
                             initial_selection=nothing, onstate=nothing)

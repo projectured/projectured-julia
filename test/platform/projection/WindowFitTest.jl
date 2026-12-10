@@ -2,6 +2,10 @@
 # content says. The size itself is given by a backend, which has the printed
 # canvas; this suite holds the document half.
 
+using ProjecturedPlatform.ScreenModule: OpenWindowOperation, ScreenDocument, ScreenToScreen,
+    WindowDocument, WindowManagingProjection
+using ProjecturedPlatform.SerializationModule: parse_pred_text
+
 function test_window_fit()
 @testset "a window says its bounds" begin
 

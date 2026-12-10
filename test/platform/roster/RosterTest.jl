@@ -6,6 +6,21 @@
 using ProjecturedKernel.CellModule: Cell
 using ProjecturedPlatform.CollectionModule: CellVector
 
+using ProjecturedKernel.OperationModule: CompoundOperation
+using ProjecturedPlatform: RosterModule
+using ProjecturedPlatform.ArrangementModule: ArrangementCondition, ArrangementDocument,
+    ArrangementEntry, ArrangementFilter, ArrangementSort, ArrangementSortKey,
+    find_arrangement_key_value
+using ProjecturedPlatform.DomainModule: DocumentCondition, DocumentDecoration,
+    get_document_decoration
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.RosterModule: CollectionItems, ItemsWithin, Roster, RosterItem,
+    collect_item_facets, compute_roster_value, find_held_item_path, find_roster_row,
+    get_roster_item_place, get_roster_item_type, link_roster!, retarget_held_row_open
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: OpenPageOperation
+
 # A run of a study: a record with a field that a facet reads.
 @document struct _RosterRun
     id::Int

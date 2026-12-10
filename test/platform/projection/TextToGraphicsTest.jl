@@ -1,3 +1,19 @@
+using ProjecturedKernel.EventModule: KeyPress, MouseMove, find_typed_character
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsRect,
+    GraphicsText, PointReferenceStep, RegionReferenceStep, find_reference_box,
+    get_graphics_size, layout_vertical
+using ProjecturedPlatform.LayoutModule: KeepPointOperation, with_visible_size
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontMetrics, ImageMemory, StyleColor,
+    StyleFont, StyleText, color_black, color_blue, color_default, color_red, color_white
+using ProjecturedPlatform.TextModule: TextBlock, TextColumnReferenceStep, TextDocument,
+    TextGraphics, TextLine, TextRangeReferenceStep, TextString, TextToGraphics,
+    WordWrapping, get_flat_range, make_flat_caret_reference, make_flat_range_reference,
+    make_text_block
+
 # The event that a key gives its meaning by: the KeyPress of the character it
 # types, or its KeyDown.
 function _ttg_key_event(key, modifiers)

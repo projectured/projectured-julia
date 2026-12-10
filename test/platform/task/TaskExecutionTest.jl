@@ -4,6 +4,15 @@
 # kind reads from the lines, the use of the processor and of the memory — a stop,
 # and a task that ends with no process.
 
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.TaskModule: ACTaskExecution, AbstractTask, RUN_RESULT_CODES,
+    TaskDocument, TaskExecution, TaskFinishFailure, TaskOutput, TaskResult,
+    add_task_execution!, append_output_line!, collect_output_lines, find_last_output_line,
+    finish_task_execution!, format_output_text, get_left_out_line_count,
+    get_session_output_folder!, get_task_status, is_expected, is_task_running,
+    make_task_execution_shadow, remove_task_output_files!, start_process_task!,
+    stop_task_execution!, update_task_execution!, wait_task_execution
+
 struct _TaskExecutionProbeTask <: AbstractTask end
 TaskModule.get_result_codes(::_TaskExecutionProbeTask) = RUN_RESULT_CODES
 # The kind marks its progress lines and the lines that warn.

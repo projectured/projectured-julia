@@ -8,6 +8,24 @@
 
 using Test
 
+using ProjecturedExample: examples
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown, MouseMove,
+    MouseScroll, MouseUp
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: Operation, describe_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: search_documents
+using ProjecturedKernelExample: FakeLlm
+using ProjecturedKernelTest: select_by_name
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.FileFormatModule: write_document_file!
+using ProjecturedPlatform.GraphicsModule: GraphicsDocument, get_graphics_size
+using ProjecturedPlatform.NaturalModule: parse_natural_text
+using ProjecturedPlatform.PaneModule: PaneTree
+using ProjecturedPlatform.UndoModule: UndoBuffer, is_undo_step
+
 # What a history records of the answers to pointer moves over the whole of
 # `example` and a wheel turned in two places: one line for each recorded answer.
 # The answers are read and not applied, so each one answers the printed state.

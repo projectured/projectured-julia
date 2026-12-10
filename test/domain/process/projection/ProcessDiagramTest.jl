@@ -1,3 +1,15 @@
+using ProjecturedGraph.GraphModule: GraphTheme
+using ProjecturedKernel.ProjectionModule: map_reference_backward, map_reference_forward,
+    print_document
+using ProjecturedKernel.ReferenceModule: @reference, is_reference_equal,
+    strip_reference_types
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsPolyline, GraphicsRect
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: get_theme_value, is_color_equal
+using ProjecturedProcess.ProcessModule: ProcessDebugSession, ProcessDiagram,
+    ProcessDiagramToGraph, ProcessModel, ProcessSequence, ProcessTerminal,
+    ProcessToProcessDiagram, get_node_index, process_nodes, set_process_position!
+
 function test_process_diagram()
 @testset "ProcessDiagram" begin
 

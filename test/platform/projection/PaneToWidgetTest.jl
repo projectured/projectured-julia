@@ -1,3 +1,13 @@
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport,
+    find_pointer_shape, get_graphics_size
+using ProjecturedPlatform.LayoutModule: LayoutConstraint
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneToWidget, PaneTree,
+    get_pane_tab_reference, make_pane_focus_operation
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetComposite, WidgetDocument, WidgetLabel,
+    WidgetTabbedPane
+
 # PaneTree → widgets: the shape the printer builds, the orientation translation,
 # the weights, and the reference mapping in both directions.
 mutable struct _PaneWidgetMockEditor

@@ -5,6 +5,26 @@
 # with the kind of its group, through the records of the tasks of the session of
 # an editor, and the result, the expected and the reason of a task that ended.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.FileFormatModule: SaveFileOperation
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: TabDocuments
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.RosterModule: CollectionItems, Roster, StoreRecords,
+    collect_item_facets, compute_item_facet, link_roster!
+using ProjecturedPlatform.SerializationModule: FileBand, FileDocument, TextFile,
+    get_file_disk_state
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection, UndoEntry,
+    clear_undo_history!, push_undo_entry!
+
 # A record whose own field has the name of a facet that every document has.
 @document struct _RosterTyped
     type::String

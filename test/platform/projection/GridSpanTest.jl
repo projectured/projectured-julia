@@ -4,6 +4,10 @@
 # width of a column, and it breaks its text to the width of the columns that it
 # spans.
 
+using ProjecturedKernel.ProjectionModule: with_bounded_size, with_exact_size
+using ProjecturedPlatform.LayoutModule: GridLayout, GridLayoutIoMap, LayoutConstraint
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 const _GS_Cell = CellModule.Cell
 
 # The IO map of the grid in what the layout projection printed, found by

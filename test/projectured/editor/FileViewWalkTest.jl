@@ -2,6 +2,13 @@
 # through its views: the walk stays in the views, where the caret is, and it does not
 # go into the file, the scroll pane of the view or the content of a view.
 
+using ProjecturedJSON.JsonModule: JsonDocument, JsonFile, JsonString
+using ProjecturedKernel.ReferenceModule: evaluate_reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.FileFormatModule: FileView
+using ProjecturedPlatform.FocusModule: find_content_path
+using ProjecturedPlatform.ProjectionAlgebraModule: ContentView
+
 function test_file_view_walk()
 @testset "Alt with the arrows walks the views of a file" begin
     dir = mktempdir()

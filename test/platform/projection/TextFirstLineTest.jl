@@ -1,3 +1,9 @@
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.StyleModule: StyleFont, StyleText, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextDocument, TextFirstLine, TextLine,
+    TextString, get_flat_string, make_flat_caret_reference, make_flat_range_reference,
+    make_text_block
+
 function test_text_first_line()
 
 _font = StyleFont("Ubuntu Mono", 20)

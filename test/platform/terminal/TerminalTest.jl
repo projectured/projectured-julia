@@ -3,6 +3,19 @@
 # exit status arrives, a stop ends the program, and in an editor a click on the
 # input line, keys and Return send a line.
 
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform: TerminalModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TerminalModule: SendTerminalInputOperation, TerminalDocument,
+    TerminalToWidget, add_terminal_line!, add_terminal_text!, is_terminal_running,
+    is_terminal_stopped, send_terminal_input!, start_terminal!, stop_terminal!
+
 # Wait at most ten seconds for `condition`, and answer whether it holds.
 _wait_for_terminal(condition) = timedwait(condition, 10.0; pollint = 0.02) === :ok
 

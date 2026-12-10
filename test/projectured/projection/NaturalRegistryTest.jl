@@ -1,3 +1,11 @@
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedKernel.ToolModule: collect_method_keys
+using ProjecturedPlatform: NaturalModule
+using ProjecturedPlatform.NaturalModule: get_natural_syntax_entries,
+    make_natural_syntax_rows
+using ProjecturedPlatform.StyleModule: Appearance
+
 struct NaturalRegistryTestDocument <: Document end
 struct NaturalRegistryTestOtherDocument <: Document end
 struct NaturalRegistryTestProjection <: Projection

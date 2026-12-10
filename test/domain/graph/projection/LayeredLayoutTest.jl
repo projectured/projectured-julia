@@ -1,6 +1,16 @@
 # The layered engine: the ranks of the vertices, the order of each rank, the places
 # of the boxes and of the groups, and the four directions.
 
+using ProjecturedGraph.GraphModule: GraphConstraint, GraphEdge, GraphGraph,
+    GraphGraphToGraphLayout, GraphGroup, GraphLayoutToGraphicsCanvas, GraphVertex,
+    LayeredLayout, get_supported_constraint_kinds, layout_engine_name, layout_graph,
+    layout_vertices
+using ProjecturedJSON.JsonModule: JsonString
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, NestingProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 # A graph of `count` vertices and the edges `pairs` between them by their numbers,
 # with a box of 60 × 30 for each vertex, as `(graph, vertices, edges, sizes)`.
 function _glt_make_graph(count, pairs; direction = nothing)

@@ -3,6 +3,17 @@
 # readers that carry it out of a part in an editor, to the tab that holds a
 # document that nobody arranged and then to the arrangement that holds it.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!,
+    read_rooted_operation, run_frame!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.ArrangementModule: ArrangeCollectionOperation,
+    ArrangementCondition, ArrangementDocument, ArrangementEntry, ArrangementFilter,
+    ArrangementSort, ArrangementSortKey, make_arrangement_change_edit,
+    make_first_arrangement
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 function test_arrange_collection_operation()
 @testset "an operation arranges a collection from a part inside it" begin
     names = ["pear", "apple", "fig", "grape"]

@@ -3,6 +3,21 @@
 # in a headless editor, where a key, Enter, a join and an edit across two runs
 # change the string.
 
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedKernelExample: HeadlessBackend, push_event!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: Appearance, ColorRole, FontFileMeasure,
+    resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: MarkedTextToSyntaxLeaf, SyntaxToText,
+    make_natural_to_syntax_dispatch
+using ProjecturedPlatform.TextModule: MarkedText, MarkedTextToText,
+    ReplaceTextRangeOperation, TextMark, TextString, TextToGraphics,
+    compute_moved_text_marks, get_flat_range, get_flat_string, make_flat_range_reference
+using ProjecturedPlatform.UndoModule: UndoBuffer
+
 const _MT_SOURCE = "int main() {\n    int count = 0;\n    return count;\n}"
 
 # The marks that a language server gives for `_MT_SOURCE`: `main`, and `count` twice.

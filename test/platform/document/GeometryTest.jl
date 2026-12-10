@@ -1,3 +1,6 @@
+using ProjecturedPlatform.StyleModule: affine_identity, apply_affine_transform,
+    compute_affine_inverse, is_affine_axis_aligned, make_affine_scale, make_affine_translate
+
 # Unit tests for the AffineTransform value type (compose, apply, inverse).
 function test_affine_transform()
 @testset "AffineTransform" begin

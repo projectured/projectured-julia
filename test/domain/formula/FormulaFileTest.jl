@@ -2,6 +2,17 @@
 # back with the same results, and a name in a formula's code binds to the
 # formula of that name in the sheet.
 
+using ProjecturedFormula.FormulaModule: FormulaEnvironment, FormulaError, FormulaFormula,
+    get_formula_dependencies, get_formula_names, get_formula_value, wire_result!,
+    would_create_cycle
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DocumentModule: @document, Document
+using ProjecturedKernel.ReferenceModule: Reference
+using ProjecturedMath.MathModule: parse_math
+using ProjecturedPlatform.SerializationModule: FileProject, PredFile, get_file_content,
+    load_project, parse_pred_text, print_pred_text, save_project!
+
 function test_formula_file()
 @testset "a formula and its file" begin
 

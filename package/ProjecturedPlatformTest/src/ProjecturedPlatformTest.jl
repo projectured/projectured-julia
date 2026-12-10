@@ -73,6 +73,19 @@ using ProjecturedPlatform.ReflectionModule
 using ProjecturedPlatform.ReflectionModule
 using ProjecturedKernel.OperationModule: ReplaceReferencedValueOperation
 
+using ProjecturedJSON: JsonModule
+using ProjecturedKernel: AgentModule, BackendModule, DeviceModule, EditorModule,
+    EventModule, FeedModule, GestureBindingModule, GestureModule, IntentModule, IoMapModule,
+    LlmModule, OperationModule, ProjectionModule, SelectionModule, ToolModule
+using ProjecturedPlatform: AssistantModule, ClipboardModule, ConversationModule,
+    DomainModule, DragTrackingModule, ExplorerModule, FaultViewModule, FileChangeModule,
+    FileFormatModule, FileSystemModule, FocusModule, FrameStatisticsModule,
+    GestureHelpModule, GestureLogModule, GestureTrackingModule, GraphicsModule, HelpModule,
+    InspectorModule, LayoutModule, MessageLogModule, NaturalModule, NavigatorModule,
+    PaneModule, RosterModule, ScreenModule, SerializationModule, ShellModule, StyleModule,
+    SyntaxModule, SystemProcessModule, TaskModule, TerminalModule, TextModule,
+    TooltipModule, TreeModule, UndoModule, WidgetModule, WorkPlanModule
+
 const _SOURCES = (ProjecturedKernel, ProjecturedPlatform, ProjecturedConsole, ProjecturedPDF)
 # The tests were written against the flat `Projectured` namespace. Build the
 # same namespace over the packages above — one mechanical pass, exactly like the
@@ -411,6 +424,32 @@ using ProjecturedKernelTest
 using ProjecturedPlatformExample
 using ..ProjecturedPlatformTest
 
+using ..CellModule
+using ..DeviceModule
+using ..DocumentModule
+using ..DomainModule
+using ..EditorModule
+using ..EventModule
+using ..FeedModule
+using ..FileChangeModule
+using ..FileSystemModule
+using ..GestureModule
+using ..IntentModule
+using ..NaturalModule
+using ..OperationModule
+using ..PaneModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..SelectionModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..ToolModule
+using ..TreeModule
+using ..WidgetModule
+
 const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
 for _src in _SOURCES
@@ -454,6 +493,47 @@ using ProjecturedKernelExample
 using ProjecturedKernelTest
 using ProjecturedPlatformExample
 using ..ProjecturedPlatformTest
+
+using ..AgentModule
+using ..AssistantModule
+using ..BackendModule
+using ..CellModule
+using ..CollectionModule
+using ..ConversationModule
+using ..DeviceModule
+using ..DocumentModule
+using ..DomainModule
+using ..EditorModule
+using ..EventModule
+using ..ExplorerModule
+using ..FeedModule
+using ..GestureModule
+using ..GraphicsModule
+using ..IntentModule
+using ..IoMapModule
+using ..LlmModule
+using ..NaturalModule
+using ..NavigatorModule
+using ..OperationModule
+using ..PaneModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..RosterModule
+using ..ScreenModule
+using ..SerializationModule
+using ..StyleModule
+using ..SystemProcessModule
+using ..TaskModule
+using ..TerminalModule
+using ..TextModule
+using ..ToolModule
+using ..TooltipModule
+using ..TreeModule
+using ..UndoModule
+using ..WidgetModule
+using ..WorkPlanModule
 
 const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
@@ -539,6 +619,51 @@ using ProjecturedKernelExample
 using ProjecturedKernelTest
 using ProjecturedPlatformExample
 using ..ProjecturedPlatformTest
+
+using ..AssistantModule
+using ..CellModule
+using ..ClipboardModule
+using ..ConversationModule
+using ..DeviceModule
+using ..DocumentModule
+using ..DomainModule
+using ..DragTrackingModule
+using ..EditorModule
+using ..EventModule
+using ..ExplorerModule
+using ..FaultViewModule
+using ..FileFormatModule
+using ..FileSystemModule
+using ..FocusModule
+using ..FrameStatisticsModule
+using ..GestureBindingModule
+using ..GestureHelpModule
+using ..GestureLogModule
+using ..GestureModule
+using ..GestureTrackingModule
+using ..GraphicsModule
+using ..HelpModule
+using ..InspectorModule
+using ..IntentModule
+using ..IoMapModule
+using ..LayoutModule
+using ..MessageLogModule
+using ..NaturalModule
+using ..NavigatorModule
+using ..OperationModule
+using ..PaneModule
+using ..PrimitiveModule
+using ..ProjectionAlgebraModule
+using ..ProjectionModule
+using ..ReferenceModule
+using ..ScreenModule
+using ..SelectionModule
+using ..SerializationModule
+using ..ShellModule
+using ..StyleModule
+using ..TooltipModule
+using ..UndoModule
+using ..WidgetModule
 
 const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
@@ -664,6 +789,9 @@ using ProjecturedPlatform.ScreenModule
 using ProjecturedPlatform.WidgetModule
 
 import ProjecturedKernelTest: check_layering, get_package_source_root
+
+using ..DocumentModule
+using ..ReferenceModule
 
 include("../../../test/platform/display/EditorDisplayTest.jl")
 include("../../../test/platform/display/DisplaySuite.jl")

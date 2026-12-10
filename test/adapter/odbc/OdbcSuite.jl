@@ -1,3 +1,5 @@
+using ProjecturedDatabase.DatabaseModule: RawDatabaseResult, execute_db_raw, insert_into_db!
+
 function setup_persons_table(adapter)
     execute_db_raw(adapter, "DROP TABLE IF EXISTS persons", RawDatabaseResult)
     execute_db_raw(adapter, "CREATE TABLE persons (name TEXT, age INT)", RawDatabaseResult)

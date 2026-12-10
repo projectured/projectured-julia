@@ -1,3 +1,7 @@
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxDocument, SyntaxLeaf, SyntaxNode, SyntaxToText
+using ProjecturedPlatform.TextModule: get_flat_string, make_flat_range_reference
+
 """
 Tests for `TextFolding`: a closed fold hides the lines after its first one, the
 numbers that a stage before it put count the hidden lines, the first line shows a

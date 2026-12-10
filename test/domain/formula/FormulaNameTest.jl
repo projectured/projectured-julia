@@ -1,6 +1,12 @@
 # The free names of a formula: a name that the code binds itself is local and
 # refers to no formula, and a callee is a name like any other.
 
+using ProjecturedFormula.FormulaModule: FormulaEnvironment, FormulaFormula,
+    get_formula_dependencies, get_formula_key, get_formula_names, resolve,
+    would_create_cycle
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedMath.MathModule: parse_math
+
 _formula_names(text) = get_formula_names(parse_julia(text))
 
 function test_formula_names()

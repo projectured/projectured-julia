@@ -1,6 +1,10 @@
 # The identity projection: its output is its input, and its reader passes an
 # operation through but never answers with a raw gesture.
 
+using ProjecturedKernel.EventModule: MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 function test_identity()
 @testset "IdentityProjection" begin
 

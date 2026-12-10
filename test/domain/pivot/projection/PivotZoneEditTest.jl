@@ -1,3 +1,26 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: Editor, build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseDown,
+    MouseMove, MouseUp, WindowInput
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: evaluate_operation, make_inverse_operation
+using ProjecturedKernel.ReferenceModule: get_edited_document, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernel.ToolModule: call_tool
+using ProjecturedPivot: PivotModule
+using ProjecturedPivot.PivotModule: PivotBarChartView, get_pivot_column_count,
+    move_pivot_field!
+using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
+    make_application_window, start_application!
+using ProjecturedPlatform.PaneModule: find_pane, open_pane!, replace_referenced_value!
+using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
+    make_window_scene_projection
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: wrap_context_menu_window
+
 """
 The edits of the zones of a pivot: the operations of the keys and of a drop and
 their inverses, the press, the keys and the drags of the badges of the bar

@@ -5,6 +5,19 @@
 # ignores the override. Each box part is drawn at the size of its inset, and a
 # transparent part adds no element.
 
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsArc, GraphicsCanvas, GraphicsCircle,
+    GraphicsLine, GraphicsPolygon, GraphicsPolyline, GraphicsRect, GraphicsText,
+    GraphicsTheme, GraphicsViewport
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, StyleColor, StyleText,
+    ThemeColor, color_interpolate, color_transparent, get_theme_defaults,
+    get_theme_field_names, get_theme_value, is_color_equal, is_color_transparent,
+    make_scaled_theme
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetStyle,
+    WidgetTabbedPane, WidgetTabbedPaneStyle, WidgetText, WidgetTheme, WidgetToGraphics,
+    WidgetToggle, WidgetToggleStyle
+
 _color_test_measure = FixedMeasure(8, 12, 4, 0)
 
 # Every color that a canvas tree draws: the fills, the outlines, the lines and

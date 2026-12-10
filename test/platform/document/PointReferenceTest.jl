@@ -1,3 +1,5 @@
+using ProjecturedPlatform.GraphicsModule: PointReferenceStep
+
 """
 Tests for `GraphicsModule` — struct equality, the `@reference_step c.point(x, y)`
 DSL build registration, and the `@reference_case c.point(x, y)` pattern-match

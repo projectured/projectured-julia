@@ -8,6 +8,9 @@
 
 using Test
 
+using ProjecturedYAML.YamlModule: YamlMapping, YamlNull, YamlNumber, YamlSequence,
+    YamlString, parse_yaml
+
 """
     test_yaml_parser()
 

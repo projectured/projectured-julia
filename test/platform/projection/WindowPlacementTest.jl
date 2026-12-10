@@ -1,6 +1,14 @@
 # A window that a placement function places: the screen computes its place from
 # the printed screen, and the place follows what the function reads.
 
+using ProjecturedKernel.EventModule: WindowInput, WindowResize
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas
+using ProjecturedPlatform.ScreenModule: OpenPopupOperation, OpenWindowOperation,
+    ScreenDocument, ScreenToScreen, WindowDocument, WindowManagingProjection, WindowPlace,
+    WindowPlacementContext, compute_anchored_place, find_window_part_box, has_window_frame,
+    is_window_placed, make_fixed_placement, make_part_top_placement
+using ProjecturedPlatform.SerializationModule: pred_arguments
+
 function test_window_placement()
 @testset "a placement places a window" begin
 

@@ -19,6 +19,10 @@ import ProjecturedPlatform.StyleModule: FontFileMeasure
 import ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsViewport
 import ProjecturedKernel.IoMapModule: get_iomap_output
 
+using ProjecturedPlatform.PaneModule: get_pane_shown_tab_index
+using ProjecturedPlatform.StyleModule: StyleFont, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+
 # A backend that declares no output, so the window wrapper puts the root in a
 # window.
 struct TabsProbeBackend <: Backend end

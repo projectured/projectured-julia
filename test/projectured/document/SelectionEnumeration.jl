@@ -17,6 +17,13 @@
 # Scalars (string / number / bool / null) expose no children. Walk exactly that
 # decomposition so the path strings match navigation output.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonDocument, JsonObject
+using ProjecturedKernel.ReferenceModule: ElementReferenceStep, EmptyReference,
+    FieldReferenceStep, Reference, extend_reference
+using ProjecturedKernelExample: Example
+using ProjecturedPlatform.SyntaxModule: SyntaxDocument
+using ProjecturedPlatformTest: test_tree_navigation
+
 function _json_collect!(node, path, results)
     push!(results, path)                          # the whole element at this node
     if node isa JsonObject

@@ -2,6 +2,14 @@
 # line of an edge and the border of a highlight take the values of the scaled
 # `GraphTheme`, and a drawing with no theme has the default values.
 
+using ProjecturedGraph.GraphModule: EdgeLayout, GraphEdge, GraphLayout,
+    GraphLayoutToGraphicsCanvas, GraphTheme, GraphVertex, VertexLayout
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsPolyline, GraphicsRect
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ColorRole, color_black,
+    get_scaled_theme!, get_theme_value, is_color_equal, resolve_theme_color
+
 function test_graph_theme()
 @testset "the graph drawing follows the scales of the appearance" begin
     # The vertices hold no content, so the drawing prints no child.

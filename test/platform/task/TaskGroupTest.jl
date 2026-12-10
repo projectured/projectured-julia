@@ -2,6 +2,19 @@
 # count, a result keeps the place of its task, a run again touches only what it
 # names, and a stop ends every task.
 
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.TaskModule: ACTaskGroup, AbstractTask, ImitatedProcess,
+    RUN_RESULT_CODES, TaskExecution, TaskFinishFailure, TaskGroup, TaskGroupResult,
+    TaskNotStarted, TaskResult, TaskStartFailure, build_task_group_summary,
+    collect_output_lines, collect_task_group_results, compute_task_group_indices,
+    compute_task_group_result, compute_task_group_summary, finish_task_execution!,
+    format_task_group_close_description, format_task_group_description,
+    format_task_group_reason, format_task_group_summary, get_inner_task_results,
+    get_result_codes, get_task_group_counts, is_concurrent, is_expected, is_task_running,
+    make_task_group_shadow, measure_task_group_progress, rerun_task_group!, run_task_group,
+    run_with_process_imitation, start_process_task!, start_task_group!,
+    stop_task_execution!, stop_task_group!, wait_task_group
+
 struct _TaskGroupProbeTask <: AbstractTask
     name::String
     script::String

@@ -1,3 +1,17 @@
+using ProjecturedKernel.EventModule: KeyPress, find_typed_character
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform: PaneModule
+using ProjecturedPlatform.DomainModule: DocumentInsertion
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    default_new_pane_tab, find_pane_maximized_group, get_pane_content_path, get_pane_focus,
+    get_pane_focus_title, get_pane_focused_group, get_pane_tab_reference,
+    get_pane_tab_title_string, make_pane_focus_operation, make_pane_open_tab_operation,
+    make_pane_split_operation
+using ProjecturedPlatform.SerializationModule: pred_arguments
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 # The keyboard: every chord of the pane table, driven through the whole chain so
 # the test sees what a real keystroke sees — the widget layers get their say
 # first, and the pane table answers what they declined.

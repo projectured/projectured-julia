@@ -5,6 +5,28 @@
 # of steps with the facet `blocked`. The editor is the one of
 # `NavigatorToWidgetTest.jl`, and the double click the one of `TreeTest.jl`.
 
+using ProjecturedKernel.EditorModule: run_frame!
+using ProjecturedKernel.EventModule: MouseMove
+using ProjecturedKernel.GestureBindingModule: read_bound_gesture
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, has_introduced_step
+using ProjecturedKernelExample: rendered_output
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.NaturalModule: make_prose_document
+using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page
+using ProjecturedPlatform.RosterModule: CollectionItems, Roster, collect_item_facets,
+    compute_item_facet, link_roster!
+using ProjecturedPlatform.SerializationModule: parse_pred_text, pred_arguments,
+    print_pred_text
+using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
+using ProjecturedPlatform.TreeModule: DocumentTree, format_tree_node_label,
+    get_tree_children_steps
+using ProjecturedPlatform.WidgetModule: OpenFileOperation, WidgetButton
+using ProjecturedPlatform.WorkPlanModule: WORK_PLAN_STEP_STATUSES, WorkPlan,
+    WorkPlanProgress, WorkPlanStep, WorkPlanToWidget, compute_work_plan_progress,
+    describe_work_plan_progress, is_work_plan_step_blocked, set_work_plan_steps!,
+    set_work_plan_text!
+
 # A plan of seven steps at two depths: two completed, one in progress, two
 # pending of which one is blocked by step 2, one skipped and one deferred.
 function _workplan_make()

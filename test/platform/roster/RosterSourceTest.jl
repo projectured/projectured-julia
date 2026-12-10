@@ -3,6 +3,27 @@
 # loaded slice offers, and the frames of the session, which flush only while a
 # roster shows them.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.FeedModule: compute_wake_deadline, drain_changes!
+using ProjecturedKernel.PerformanceModule: record_frame_measurements!
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.FaultViewModule: FaultLogEntry, get_session_fault_log
+using ProjecturedPlatform.FrameStatisticsModule: FrameStatisticsFeed,
+    get_session_frame_time_series
+using ProjecturedPlatform.McpLogModule: get_session_mcp_log
+using ProjecturedPlatform.MessageLogModule: MessageLogEntry, get_session_message_log
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: TabDocuments, open_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.RosterModule: Roster, StoreRecords, get_roster_item_type,
+    get_roster_source_names, link_roster!
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TaskModule: collect_task_group_documents,
+    get_session_task_group_list
+
 function test_roster_sources()
 @testset "the sources of the window and of the stores" begin
     @testset "the documents of the tabs of a window" begin

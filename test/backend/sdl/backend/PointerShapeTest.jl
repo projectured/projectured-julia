@@ -2,6 +2,15 @@
 # the pointer. A test can not read the cursor of the system, so it reads the shape
 # that the backend chose for a motion pushed onto the real SDL queue.
 
+using ProjecturedKernel.BackendModule: initialize_backend!, quit_backend!,
+    take_from_devices!, write_to_devices!
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, get_device_pixel_ratio
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsPointerShape,
+    GraphicsRect, POINTER_SHAPES
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
+using ProjecturedPlatform.StyleModule: color_white
+
 # Push a motion to the point `(x, y)` of the window `resource`, in logical pixels.
 function _push_window_motion!(resource, x, y, ratio)
     _push_sdl_event!(_SDL.SDL_MouseMotionEvent(_SDL_MOUSEMOTION, UInt32(0), resource.sdl_id,

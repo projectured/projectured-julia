@@ -1,3 +1,16 @@
+using ProjecturedKernel.DocumentModule: DocumentWalk
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: search_documents
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.ExplorerModule: Dashboard, DashboardCard
+using ProjecturedPlatform.GraphicsModule: GraphicsDocument
+using ProjecturedPlatform.LayoutModule: GridLayoutListIoMap
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane
+
 # A dashboard of 64 cards on a page of 1100 by 500 pixels: 3 columns of cards make
 # 22 rows. The rows of its grid are a list, so the renderer and the dirty walk
 # build the rows that the page shows, and no other.

@@ -1,3 +1,9 @@
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.RosterModule: CollectionItems, ItemsWithin, Roster, link_roster!
+using ProjecturedResearch.ResearchModule: ResearchItem, ResearchSource, StudyItems,
+    make_add_research_item_operation, make_research_item
+
 """
     test_research_roster()
 

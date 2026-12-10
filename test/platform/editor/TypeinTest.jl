@@ -86,6 +86,11 @@ using ProjecturedPlatform.SyntaxModule: SyntaxNode, SyntaxLeaf
 # presentation metadata attached to text spans, not editable document content,
 # so typing into it has no cursor to render.
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.TextModule: get_flat_range
+
 function _collect_string_refs(document)
     refs = NamedTuple{(:cursor, :kind, :first_position)}[]
     _walk_strings!(document, EmptyReference(), Set{UInt64}(), refs)

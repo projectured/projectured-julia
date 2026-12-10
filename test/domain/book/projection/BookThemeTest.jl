@@ -3,6 +3,17 @@
 # font scale of 1.5 every text of a book document is 1.5 times as large, and a
 # book projection that a builder gives no style has the default styles.
 
+using ProjecturedBook.BookModule: BookBook, BookChapter, BookParagraph,
+    BookParagraphToSyntaxLeaf, BookTheme, BookToSyntax, get_book_style
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_scaled_theme!, get_theme_value, is_color_equal
+using ProjecturedPlatform.SyntaxModule: SyntaxTheme, SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextTheme,
+    TextToGraphics
+
 # The size of the font of each text `BookToSyntax` draws for `document` with
 # `appearance`, in a fixed measure. A book has no document-type natural
 # registration of its own (only the `:book` named notation an embed selects),

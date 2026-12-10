@@ -3,6 +3,35 @@
 # to graphics. Each view keeps a caret of its own, the places of one view share its
 # caret, and no content holds a caret. The helpers are those of the platform tests.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonBool, JsonBoolView,
+    JsonInsertion, JsonNull, JsonNullView, JsonNumber, JsonNumberView, JsonString,
+    JsonStringView, JsonToSyntax
+using ProjecturedKernel.DocumentModule: copy_document, make_document_duplicate
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceSelectionOperation,
+    evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference, EmptyReference,
+    concat_references, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, get_stored_selection,
+    is_live_selection, replace_selection!
+using ProjecturedPlatform.ClipboardModule: make_clipboard_document,
+    make_clipboard_projection
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: CellVectorView, ChainingProjection,
+    RecursiveProjection, ToggleFoldOperation, TypeDispatchingProjection, ViewingIoMap,
+    ViewingProjection, make_content_view
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, StyleText, color_white
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxLeafView, SyntaxNodeView,
+    SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextBlockToGraphicsCanvas, TextFolding,
+    TextView, TextViewToGraphicsCanvas, TextViewToGraphicsCanvasIoMap, get_flat_string,
+    make_text_block
+
 const _json_view_collect = ProjecturedPlatformTest._text_view_collect
 const _json_view_caret_x = ProjecturedPlatformTest._text_view_caret_x
 const _json_view_is_caret_live = ProjecturedPlatformTest._text_view_is_caret_live

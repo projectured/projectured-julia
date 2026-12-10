@@ -1,3 +1,11 @@
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.SelectionModule: replace_selection!, set_selection!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveInsertion, PrimitiveNumber
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: PrimitiveStringToSyntaxLeaf, SyntaxToText
+using ProjecturedPlatform.TextModule: PrimitiveToText, TextToGraphics
+
 # A document that holds a string, as a container on the path of a caret does.
 @document struct _PrimitiveEditHolder <: Document
     text::Any

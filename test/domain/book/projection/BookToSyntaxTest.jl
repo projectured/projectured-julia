@@ -12,6 +12,25 @@
 
 using Test
 
+using ProjecturedBook.BookModule: BookBook, BookChapter, BookList, BookParagraph,
+    BookPicture, BookToSyntax
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedPlatform.DomainModule: is_document_held
+using ProjecturedPlatform.FileChangeModule: get_session_file_change_store
+using ProjecturedPlatform.FileFormatModule: find_open_file_document
+using ProjecturedPlatform.FileSystemModule: open_file!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: close_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.SerializationModule: print_pred_text
+using ProjecturedPlatform.StyleModule: FixedMeasure, ImageFile
+using ProjecturedPlatform.SyntaxModule: SyntaxToText, render
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, get_flat_string
+
 """
     test_book_to_syntax()
 

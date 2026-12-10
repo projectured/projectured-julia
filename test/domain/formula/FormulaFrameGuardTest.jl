@@ -13,6 +13,10 @@ import ProjecturedKernel.IoMapModule: SimpleIoMap
 import ProjecturedKernel.EditorModule: Editor, run_print_stage!, post_operation!
 import ProjecturedKernel.FaultModule: FaultPolicy
 
+using ProjecturedFormula.FormulaModule: ComputeFormulasOperation, get_formula_result
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel.DeviceModule: Device
+
 # A backend that shows no held frames and paints nothing.
 struct FormulaFrameGuardBackend <: BackendModule.Backend end
 BackendModule.initialize_backend!(::FormulaFrameGuardBackend) = nothing

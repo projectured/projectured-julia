@@ -1,3 +1,15 @@
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.SelectionModule: get_stored_selection
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTabTitle, PaneTree,
+    get_pane_focus, get_pane_focus_title, get_pane_tab_name_path, get_pane_tab_title_string,
+    make_pane_focus_operation
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetBadge, WidgetTabLabel
+
 # Renaming a tab in place. There is no rename mode and no rename operation: the
 # title is a text document, the caret being in it is the editing state, and the
 # keystrokes are answered by the title's own gesture table.

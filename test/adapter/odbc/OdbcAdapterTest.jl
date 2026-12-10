@@ -2,6 +2,9 @@
 # connection string of the pool. No database runs here, so the test reads the
 # text that each function builds.
 
+using ProjecturedDatabase.DatabaseModule: DatabaseCredentials, DatabaseInstance
+using ProjecturedODBC.OdbcModule: OdbcConnectionPool, get_dsn
+
 """
     test_odbc_adapter()
 

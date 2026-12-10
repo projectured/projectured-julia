@@ -2,6 +2,15 @@
 # arrive at it, and its label. The part under the pointer is the end of the mouse
 # target of the graph; with no pointer, the end of its selection.
 
+using ProjecturedGraph.GraphModule: GraphEdge, GraphGraph, GraphVertex
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseDwell
+using ProjecturedKernel.OperationModule: get_wrapped_operation, replace_mouse_target!
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, extend_reference,
+    get_reference_steps, search_references
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+
 # The note that the graph answers to a dwell, or `nothing`.
 function _gn_read_note(graph)
     operation = read_gesture(graph, MouseDwell(0, 0; time = 0.0))

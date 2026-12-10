@@ -8,6 +8,84 @@
 # page of the open files is a table of the files, whose names are links. The
 # editor is the one of `NavigatorToWidgetTest.jl`.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, delete_elements!, drain_operations!,
+    get_background_work_store, get_session_document!, insert_elements!, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseDown, MouseMove, MouseUp,
+    WindowInput, WindowResize
+using ProjecturedKernel.GestureBindingModule: collect_command_keys, describe_command,
+    get_document_gesture_bindings_own, make_command_operation, read_gesture
+using ProjecturedKernel.GestureModule: KeyDownPattern, MouseClick, describe_gesture_pattern
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, WrappingOperation,
+    find_document_path, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: Projection, ProjectionReferenceStep,
+    map_operation_backward, with_bounded_size, with_exact_size
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernel.ToolModule: find_evaluation_editor, run_with_evaluation_editor
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform: ApplicationModule, ConversationModule, ExplorerModule,
+    PaneModule, TreeModule, WidgetModule
+using ProjecturedPlatform.AppearanceModule: find_editor_appearance
+using ProjecturedPlatform.ApplicationModule: make_editor_explorer_content
+using ProjecturedPlatform.ArrangementModule: ArrangeCollectionOperation,
+    ArrangementDocument, make_arrangement_change_edit
+using ProjecturedPlatform.AssistantModule: get_session_assistant_list
+using ProjecturedPlatform.ConversationModule: EvaluatorToplevel
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, DocumentInsertion,
+    ReleaseDocumentOperation, accepts_opened_file, accepts_pasted_document,
+    compute_context_menu, get_document_decoration, get_insertion_aliases, is_document_held,
+    make_insertion_document, resolve_insertion
+using ProjecturedPlatform.ExplorerModule: Dashboard, DashboardCard, DashboardToWidget,
+    Explorer, ExplorerFilter, ExplorerSearch, ExplorerSection, ExplorerSectionToWidget,
+    ExplorerToWidget, MoveExplorerEntryEarlierCommand, MoveExplorerEntryLaterCommand,
+    NewExplorerSectionCommand, OpenExplorerRowInTabCommand, RemoveExplorerEntryCommand,
+    get_explorer_content_file, get_session_explorer_content, load_explorer_content,
+    save_explorer_content!
+using ProjecturedPlatform.FaultViewModule: FaultSettings, get_session_fault_log
+using ProjecturedPlatform.FileChangeModule: get_session_file_change_store,
+    is_document_file_watched
+using ProjecturedPlatform.FileFormatModule: FileView, FileViewToWidget, OpenFileList,
+    OpenFileListToWidget, ReloadFileOperation, SaveFileOperation, add_open_file!,
+    find_open_file_document, get_session_open_file_list, make_file_tab,
+    make_file_tab_content, make_file_view, open_file_document!, remove_open_file!
+using ProjecturedPlatform.FileSystemModule: FileSystemDirectoryToWidget, FileSystemFile,
+    Workspace, WorkspaceExplorer, WorkspaceFolder
+using ProjecturedPlatform.FrameStatisticsModule: get_session_frame_statistics
+using ProjecturedPlatform.GestureTrackingModule: PointerSettings
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsPointerShape,
+    GraphicsText, GraphicsViewport, find_first_baseline, find_pointer_shape
+using ProjecturedPlatform.HelpModule: DocumentTypeList
+using ProjecturedPlatform.LayoutModule: Relative, VerticalLayout, with_visible_size
+using ProjecturedPlatform.MessageLogModule: get_session_message_log
+using ProjecturedPlatform.NavigatorModule: find_navigator_address, get_navigator_page,
+    make_navigator_open_operation
+using ProjecturedPlatform.PaneModule: AddPaneTabToExplorerCommand, get_pane_groups,
+    get_window_tree
+using ProjecturedPlatform.RosterModule: Roster
+using ProjecturedPlatform.SerializationModule: FileDocument, PredFile, TextFile,
+    cut_file_text, get_file_content, get_file_disk_state, get_filename, is_file_document,
+    make_pred_document, parse_pred_text, pred_arguments, print_pred_text, save_file!
+using ProjecturedPlatform.SettingsManagingModule: find_editor_settings
+using ProjecturedPlatform.SettingsModule: Settings, find_settings_group,
+    get_settings_group_type, get_settings_groups, get_settings_name, make_settings
+using ProjecturedPlatform.StyleModule: Appearance, Point2D, StyleFont, StyleText, color_red,
+    format_theme_color, get_color_theme, get_scaled_theme!, get_theme, get_theme_defaults,
+    is_color_transparent
+using ProjecturedPlatform.SystemProcessModule: SystemProcessTree
+using ProjecturedPlatform.TaskModule: TaskGroup, TaskGroupList, add_task_group!,
+    collect_work_items, describe_task_group, find_task_group, get_session_task_group_list,
+    stop_work_item!, wrap_task_group_document
+using ProjecturedPlatform.TextModule: TextTheme
+using ProjecturedPlatform.TreeModule: DocumentTree, collect_tree_children,
+    format_tree_node_label, has_tree_children, is_explorer_entry_type,
+    is_session_explorer_entry_type
+using ProjecturedPlatform.UndoModule: RedoOperation, UndoBuffer, UndoEntry, UndoOperation,
+    UndoTheme, push_undo_entry!
+using ProjecturedPlatform.WidgetModule: AddExplorerEntryOperation, OpenContextMenuOperation,
+    OpenFileOperation, WidgetCard, WidgetLabel, WidgetMenuItem, WidgetScrollPane,
+    WidgetSeparator, WidgetTable, WidgetTableColumn, WidgetText, WidgetTheme,
+    WidgetToolbarItem, get_widget_style, make_widget_table_row
+
 @document struct _ExplorerNode
     name::String
     children::CellVector

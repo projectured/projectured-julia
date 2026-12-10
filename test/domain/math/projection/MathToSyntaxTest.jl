@@ -1,5 +1,21 @@
 # The linear form of a formula: its text, and the caret at the end of each name.
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.ProjectionModule: map_reference_backward, map_reference_forward,
+    print_document, read_intent
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, annotate_reference_types,
+    get_reference_steps, is_reference_equal, strip_reference_types
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedMath.MathModule: MathAccent, MathAssignment, MathBigOperator,
+    MathBinaryOperation, MathCase, MathDerivative, MathFraction, MathFunction,
+    MathParenthesized, MathRadical, MathScript, MathToSyntax, MathUnaryOperation,
+    MathVariable
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: get_flat_string
+
 function test_math_to_syntax()
 @testset "MathToSyntax" begin
 let

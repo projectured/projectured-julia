@@ -5,6 +5,8 @@
 # generic document walk lives in ProjecturedBaseTest).
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedPlatform.TextModule: TextString
+
 # A `TextString` is a text leaf: it has no `length`/`getindex`, so
 # `set_selection!` stops at it and stores `{k}` relative to it — the cursor
 # path is `.value{k}`, NOT `.value.content{k}`.

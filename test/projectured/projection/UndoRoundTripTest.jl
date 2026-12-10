@@ -11,6 +11,25 @@
 # nothing about whether the value came back, and a text rendering says exactly
 # that and reads well in a failure message.
 
+using ProjecturedExample: make_undo_document_example, make_undo_projection_example
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayToSyntaxNode, JsonBool,
+    JsonBoolToSyntaxLeaf, JsonInsertion, JsonInsertionToSyntaxLeaf, JsonNull,
+    JsonNullToSyntaxLeaf, JsonNumber, JsonNumberToSyntaxLeaf, JsonObject, JsonObjectEntry,
+    JsonObjectEntryToSyntaxNode, JsonObjectToSyntaxNode, JsonString, JsonStringToSyntaxLeaf
+using ProjecturedKernel.CellModule: AbstractCell, Cell
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedKernelTest: _ALL_READER_EVENTS
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, CopyingProjection,
+    RecursiveProjection, TypeDispatchingProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToString
+using ProjecturedPlatform.UndoModule: RecordUndoOperation, UndoBuffer,
+    UndoBufferToAnyProjection, UndoOperation, is_undo_barrier
+using ProjecturedPlatformTest: collect_position_selections
+
 # The snapshot chain: the same first two stages the example uses, ending in a
 # string instead of graphics.
 function _make_undo_snapshot_projection()

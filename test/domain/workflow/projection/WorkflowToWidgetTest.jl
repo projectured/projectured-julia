@@ -1,3 +1,29 @@
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.EditorModule: make_editor, run_evaluate_stage!, run_frame!,
+    run_print_stage!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, DoNothingOperation,
+    ReplaceReferencedValueOperation, ReplaceSelectionOperation, ReplaceViewStateOperation,
+    SelectDocumentOperation, ToggleCollapseOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, map_reference_backward,
+    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep,
+    RangeReferenceStep, Reference, extend_reference, get_reference_steps,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, replace_selection!
+using ProjecturedPlatform.DomainModule: DocumentInsertion
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: print_pred_text
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetCard, WidgetMenuItem
+using ProjecturedWorkflow.WorkflowModule: WorkflowEntryToWidget, WorkflowNodeToWidget,
+    WorkflowOption, WorkflowStep, make_insert_workflow_node_operation, make_workflow_entry
+
 # An editor that shows `document` through the renderer of any document, with a font
 # of fixed size, so the places of the parts are the same on every machine.
 function _make_workflow_view_editor(document)

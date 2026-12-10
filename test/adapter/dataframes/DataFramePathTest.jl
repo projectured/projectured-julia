@@ -1,3 +1,5 @@
+using ProjecturedKernel.DocumentModule: DuplicatePolicy, copy_document
+
 """
     test_data_frame_paths()
 

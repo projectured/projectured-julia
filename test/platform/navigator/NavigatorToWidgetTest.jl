@@ -7,6 +7,25 @@ import ProjecturedKernelExample: HeadlessBackend, rendered_output, push_event!
 import ProjecturedKernel.EditorModule: build_editor, run_frame!
 import ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse, Display
 
+using ProjecturedKernel.EditorModule: drain_operations!
+using ProjecturedKernel.EventModule: KeyPress, find_typed_character
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, make_introduced_reference
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, follow_content_selection!,
+    is_following_content_selection
+using ProjecturedPlatform.FileFormatModule: make_file_tab
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: GridLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.NavigatorModule: Navigator, NavigatorViewSlot, ReferenceInsertion,
+    find_navigator_selected_address, get_navigator_address_steps, get_navigator_page,
+    make_navigator_open_operation, make_navigator_projection
+using ProjecturedPlatform.SerializationModule: FileDocument
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.UndoModule: UndoBuffer
+using ProjecturedPlatform.WidgetModule: WidgetIcon, WidgetLabel
+
 _nav_natural() = NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0))
 
 # An editor whose document is `document`, after its first frame.

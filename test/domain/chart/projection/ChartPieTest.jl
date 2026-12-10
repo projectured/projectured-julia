@@ -5,6 +5,16 @@
 # its renderer names; and the extent of a chart on each axis reads only the limits
 # of that axis.
 
+using ProjecturedChart.ChartModule: Chart, ChartBarSeries, ChartCategoryAxis,
+    ChartPieSeries, ChartPlotToGraphicsCanvas, ChartToChartPlot, get_chart_series_family
+using ProjecturedKernel.CellModule: @computation, Cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, with_bounded_size,
+    with_exact_size, with_size_range
+using ProjecturedPlatform.GraphicsModule: GraphicsArc, GraphicsCanvas, GraphicsLine,
+    GraphicsPolygon
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 function test_chart_pie()
 @testset "a pie chart, and the size of a chart" begin
 

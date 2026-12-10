@@ -5,6 +5,22 @@
 # draws with it. A card takes a plain left click on its own area. A WidgetAccordion
 # opens and closes an item from its header.
 
+using ProjecturedKernel.EventModule: MouseDown
+using ProjecturedKernel.GestureBindingModule: GestureBinding
+using ProjecturedKernel.GestureModule: DragMove, MouseClick, MouseClickPattern
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    ToggleCollapseOperation, get_wrapped_operation
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.DomainModule: accepts_pasted_text
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    PointReferenceStep, find_reference_box
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics, VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D, get_theme_defaults
+using ProjecturedPlatform.TextModule: PrimitiveToText, TextToGraphics
+using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetCard,
+    WidgetCardToGraphicsCanvas, WidgetCheckbox, WidgetComposite, WidgetLabel, WidgetTheme,
+    WidgetToGraphics, find_icon_character
+
 _fold_stub = FixedMeasure(10, 18, 6, 0)
 # The padding of a card in the default theme: a click at `_fold_pad + 16` is on the title row.
 _fold_pad = get_theme_defaults(WidgetTheme).container_padding

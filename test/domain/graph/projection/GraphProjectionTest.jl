@@ -1,4 +1,33 @@
 
+using ProjecturedGraph.GraphModule: DeferredLayout, EdgeLayout, FruchtermanReingoldLayout,
+    GraphConstraint, GraphEdge, GraphGraph, GraphGraphToGraphLayout, GraphGroup,
+    GraphLayout, GraphLayoutEngine, GraphLayoutToGraphicsCanvas, GraphToGraphics,
+    GraphVertex, GridEmbedding, VertexLayout, check_constraints, get_constraint_pins,
+    get_constraint_starts, get_straight_routes, get_supported_constraint_kinds,
+    layout_engine_name, layout_graph, layout_vertices, make_preferred_layout_engine,
+    resolve_layout_engine
+using ProjecturedJSON.JsonModule: JsonString
+using ProjecturedKernel.CellModule: AbstractCell, unwrap_cell
+using ProjecturedKernel.OperationModule: ReplaceReferencedValueOperation,
+    evaluate_operation, replace_mouse_target!
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    map_reference_backward, map_reference_forward, print_document
+using ProjecturedKernel.ReferenceModule: @reference, ElementReferenceStep, EmptyReference,
+    FieldReferenceStep, evaluate_reference, extend_reference, get_reference_head,
+    get_reference_steps, is_reference_equal, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsPolyline, GraphicsRect,
+    GraphicsSpline, GraphicsText, GraphicsViewport, PointReferenceStep,
+    build_polyline_arrowhead, is_point_near_polyline, tessellate_spline
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, NestingProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, color_black, color_default,
+    is_color_equal
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 const _gctx = PrinterContext
 
 # An engine that takes no constraint: it puts the boxes in one row, 20 px apart,

@@ -1,5 +1,22 @@
 # A menu that a button opens under itself, and that the keys of a list drive.
 
+using ProjecturedKernel.EventModule: KeyPress, MouseScroll
+using ProjecturedKernel.GestureBindingModule: GestureBinding
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    find_reference_box
+using ProjecturedPlatform.LayoutModule: GridLayoutToGraphicsCanvas, LayoutToGraphics,
+    VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TextModule: TextBlock, TextToGraphics
+using ProjecturedPlatform.WidgetModule: EditMenuPartOperation, OpenContextMenuOperation,
+    WidgetChoice, WidgetChoiceList, WidgetChoiceListToWidget, WidgetMenu, WidgetMenuItem,
+    WidgetSeparator, WidgetToGraphics, WidgetToolbarItem, make_menu_button_binding
+
 # The choices of a long list, each made when it is read, with the count of the
 # reads, so a test sees how many rows a list builds.
 struct _MenuKeysCountedChoices <: AbstractVector{WidgetChoice}

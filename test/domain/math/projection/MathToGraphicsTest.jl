@@ -1,3 +1,26 @@
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown
+using ProjecturedKernel.GestureModule: DragMove, MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceSelectionOperation,
+    StartDragOperation
+using ProjecturedKernel.ProjectionModule: get_content_iomap, map_reference_backward,
+    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedMath.MathModule: MathAssignment, MathBigOperator, MathBinaryOperation,
+    MathConfig, MathFraction, MathFunction, MathInsertion, MathMatrix, MathParenthesized,
+    MathRow, MathScript, MathSubscript, MathSuperscript, MathToGraphics, MathVariable,
+    compute_math_metrics
+using ProjecturedPlatform.GraphicsModule: FaultToGraphics, GraphicsCanvas, GraphicsText,
+    PointReferenceStep, find_first_baseline
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.ProjectionAlgebraModule: FaultCatchingProjection,
+    RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, compute_caret_offsets,
+    compute_text_extent, font_ascent, font_descent
+
 # Geometry of the two-dimensional form of a formula. Every assertion names a
 # coordinate — where a part landed — not whether a part exists: a box that is
 # present but a line too low still reads as a broken formula.

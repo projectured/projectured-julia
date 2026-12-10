@@ -14,6 +14,14 @@ using ProjecturedPlatform.SerializationModule: save_file!, load_file, get_file_c
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 import ProjecturedMathExample
 
+using ProjecturedKernel.CellModule: AbstractCell
+using ProjecturedKernel.DocumentModule: Document, is_view_state_field
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseDwell
+using ProjecturedKernel.OperationModule: get_wrapped_operation
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.TooltipModule: TooltipNote
+
 _linear(tree) = print_natural_text(tree)
 
 # Two trees, field by field, with every cell read through.

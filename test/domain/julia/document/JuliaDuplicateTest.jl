@@ -5,6 +5,12 @@
 
 using Test
 
+using ProjecturedJulia.JuliaModule: JuliaDocument, JuliaIdentifier, JuliaInsertion,
+    parse_julia
+using ProjecturedKernel.DocumentModule: has_document_duplicate, make_document_duplicate
+using ProjecturedKernel.ReferenceModule: search_documents
+using ProjecturedPlatform.NaturalModule: print_natural_text
+
 # Every Julia node of `document`, each once.
 _collect_julia_nodes(document) = search_documents(document, node -> node isa JuliaDocument)
 

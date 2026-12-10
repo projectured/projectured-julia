@@ -1,3 +1,20 @@
+using ProjecturedGraph.GraphModule: GraphGraph, GraphTheme
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.DocumentModule: get_document_title
+using ProjecturedKernel.EditorModule: make_editor, run_frame!
+using ProjecturedKernel.OperationModule: evaluate_operation, replace_mouse_target!
+using ProjecturedKernel.ProjectionModule: PrinterContext, map_reference_backward,
+    map_reference_forward, print_document
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, RangeReferenceStep, Reference,
+    strip_reference_types
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_defaults
+using ProjecturedPlatform.WidgetModule: WidgetCard
+using ProjecturedResearch.ResearchModule: ResearchEvidence, ResearchMap, ResearchMapToGraph,
+    collect_research_links, collect_study_items, make_add_research_item_operation,
+    make_research_item, make_research_map_projection
+
 # The item of each vertex of the map of `study`: the vertices stand in the order of
 # the items of the study.
 _get_map_items(study, graph) =

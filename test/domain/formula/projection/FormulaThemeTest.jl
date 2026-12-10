@@ -4,6 +4,18 @@
 # text of a formula is 1.5 times as large, and a Formula projection that a
 # builder gives no style has the default styles.
 
+using ProjecturedFormula.FormulaModule: FormulaFormula, FormulaInsertion,
+    FormulaInsertionToSyntaxLeaf, FormulaTheme, FormulaToSyntax, get_formula_style
+using ProjecturedJulia.JuliaModule: JuliaTheme, parse_julia
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_scaled_theme!, get_theme_value, is_color_equal
+using ProjecturedPlatform.SyntaxModule: SyntaxTheme, SyntaxToText
+using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics
+
 function test_formula_theme()
 @testset "the Formula syntax follows the scales of the appearance" begin
     formula = FormulaFormula("A1", parse_julia("2 + 3"); display_mode = :both)

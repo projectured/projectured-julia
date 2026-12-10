@@ -3,6 +3,38 @@
 # pushes it into the conversation, resets the draft in place, and streams a reply.
 
 
+using ProjecturedConversationExample: make_assistant_projection_example
+using ProjecturedKernel.AgentModule: AgentOptionValue, AgentQuestionField, AgentSignInMethod
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EditorModule: run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.LlmModule: LlmTextDelta, LlmTextStart, LlmTextStop
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, FieldReferenceStep,
+    get_reference_steps, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedKernelExample: FakeLlm, ScriptedAgentConnection,
+    make_scripted_question_step
+using ProjecturedPlatform.AssistantModule: Assistant, AssistantToWidgetCard,
+    ExternalAgentSession, StartExternalAgentOperation, SubmitDraftTurnOperation,
+    SubmitProseOperation
+using ProjecturedPlatform.ConversationModule: ComposerInputOperation,
+    ConversationComposerToWidget, ConversationDocument, ConversationDraft,
+    ConversationQuestionRequest, ConversationSignInRequest, ConversationToWidget,
+    make_draft_caret_reference
+using ProjecturedPlatform.DomainModule: DocumentInsertion
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveDocument, PrimitiveString,
+    ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, compute_text_extent
+using ProjecturedPlatform.TerminalModule: TerminalDocument
+using ProjecturedPlatform.TextModule: PrimitiveToText, TextToGraphics
+
 function _panel_wait_idle!(a; timeout_seconds = 3.0)
     deadline = time() + timeout_seconds
     while a.status === :streaming && time() < deadline

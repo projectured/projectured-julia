@@ -1,3 +1,15 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    print_document, with_exact_size
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPivot: PivotModule
+using ProjecturedPivot.PivotModule: PivotGroupView, PivotTableToWidget, make_pivot_table
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 """
 The group layout of a pivot: the rows of the source in the order of their
 groups under the columns of the source, the headers that name each group once,

@@ -2,6 +2,36 @@
 # slug, a file beside the file of the page, and a place outside the editor for an
 # address of the web or of mail. A markdown link is a link.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: ModifierKeys, WindowInput
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseClick, MouseDwell
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, WrappingOperation,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference, evaluate_reference
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedMarkdown.MarkdownModule: MarkdownFile, MarkdownHeading, MarkdownLink,
+    compute_markdown_heading_slug, parse_markdown
+using ProjecturedPlatform: UndoModule
+using ProjecturedPlatform.FileFormatModule: find_open_file_document, find_shown_file_path,
+    has_unsaved_edits
+using ProjecturedPlatform.FileSystemModule: open_file!
+using ProjecturedPlatform.GraphicsModule: find_pointer_shape
+using ProjecturedPlatform.LinkModule: OpenUrlOperation, Url, format_url, get_link_content,
+    get_link_target, is_link
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.NavigatorModule: Navigator, find_navigator_target,
+    get_navigator_page
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree, get_pane_groups,
+    get_window_tree, make_tabs_projection, show_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TooltipModule: TooltipNote
+using ProjecturedPlatform.WidgetModule: OpenFileOperation, OpenPageOperation
+
 function test_markdown_link_target()
 @testset "markdown link targets" begin
     source = "# Projectured\n\nIntro.\n\n## Install the editor\n\nSteps.\n\n## Use it_now!\n"

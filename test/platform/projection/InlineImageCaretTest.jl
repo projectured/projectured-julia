@@ -2,6 +2,21 @@
 # caret before it and the caret after it are different offsets, and every reader
 # of the space agrees on it.
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, operation_reference,
+    retarget_operation
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontMetrics, ImageMemory, StyleFont,
+    color_black, color_default, color_red
+using ProjecturedPlatform.TextModule: FilteredText, FilteredTextToText, HighlightedText,
+    HighlightedTextToText, SelectionInverting, TextBlock, TextFirstLine, TextGraphics,
+    TextLine, TextLineNumbering, TextRangeReferenceStep, TextSpacing, TextString,
+    TextToGraphics, TextToString, UNSTYLED_TEXT_FONT, WordWrapping, get_flat_base,
+    get_flat_length, get_flat_offsets, get_flat_selection, get_flat_string
+
 _image() = TextGraphics(ImageMemory(nothing), 24, 24)
 _run(text) = TextString(text, StyleFont("Ubuntu Mono", 20), color_default)
 const _splice_value! = ProjecturedKernel.OperationModule.splice_value!

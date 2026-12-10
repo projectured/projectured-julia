@@ -1,6 +1,17 @@
 # Layout closeout (Qt-gap Parts A+B): GridLayout per-column align and policy +
 # FormLayout sugar, and StackLayout's `active` page container.
 
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport
+using ProjecturedPlatform.LayoutModule: Content, Fill, Fixed, FlowLayout, FormLayout,
+    GridLayout, GridLayoutIoMap, HorizontalLayout, LayoutToGraphics, SizePolicy,
+    StackLayout, VerticalLayout
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    make_scaled_theme
+using ProjecturedPlatform.WidgetModule: WidgetBadge, WidgetLabel, WidgetText, WidgetTheme,
+    WidgetToGraphics
+
 const _LC_Cell = CellModule.Cell
 
 # The output of a grid of a vector holds the canvas of the rows and the ring. A row is a

@@ -1,6 +1,8 @@
 # The parts of the measurement that run in a moment: the size of a folder and
 # the median of the values that new processes print.
 
+using ProjecturedPrecompile.PrecompileModule: measure_folder_bytes, measure_process_median
+
 """
     test_precompile_measurement()
 

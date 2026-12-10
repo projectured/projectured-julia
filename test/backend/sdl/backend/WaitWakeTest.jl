@@ -5,6 +5,11 @@
 # Every name this file calls — the seam functions, the event types — arrives
 # through the `using` lines of the test package.
 
+using ProjecturedKernel.BackendModule: initialize_backend!, take_from_devices!,
+    wait_for_input, wake_backend!
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseMove, WindowInput
+
 # Every timing assertion here is one-sided and generous: the machine may be
 # loaded, so a bound says "far less than the full timeout", never "exactly
 # this fast".

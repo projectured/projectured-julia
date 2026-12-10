@@ -1,3 +1,11 @@
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedPlatform.DomainModule: insertable, make_insertion_document
+using ProjecturedProcess.ProcessModule: ProcessBreak, ProcessContinue, ProcessDecision,
+    ProcessDocument, ProcessForeach, ProcessInsertion, ProcessModel, ProcessNothing,
+    ProcessReturn, ProcessSequence, ProcessStep, ProcessWhile, find_node_at_index,
+    get_body_steps, get_node_index, get_unrefined_nodes, is_executable, process_children,
+    process_nodes
+
 function test_process_document()
 @testset "ProcessDocuments" begin
 

@@ -5,6 +5,18 @@
 # `InvokeActionOperation(action)`; toggling `action.enabled` disables all three.
 
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    get_wrapped_operation
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas
+using ProjecturedPlatform.ScreenModule: OpenPopupOperation, OpenWindowOperation,
+    RecordPopupOpenerOperation
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.UndoModule: is_undo_step
+using ProjecturedPlatform.WidgetModule: Action, InvokeActionOperation, Shortcut,
+    WidgetButton, WidgetLabel, WidgetMenu, WidgetMenuItem, WidgetMessageBox, WidgetShell,
+    WidgetStatusBar
+
 mutable struct _ActionMockEditor
     document::Any
 end

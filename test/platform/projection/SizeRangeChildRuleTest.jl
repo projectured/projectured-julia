@@ -1,3 +1,11 @@
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.ProjectionModule: with_bounded_size
+using ProjecturedPlatform.LayoutModule: FlowLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, WordWrapping
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetSlider, WidgetToGraphics,
+    WidgetTooltip
+
 # The ranges of the child rule, on the width: exact `(s, s)`, bounded `(0, l)`,
 # free `(0, ∅)`, and a bounded range with a minimum `(m, l)`.
 _range_exact(s) = PrinterContext(EmptyReference(), Cell(s), nothing, Dict{Symbol,Any}())

@@ -6,6 +6,36 @@
 # The Tasks pane is an arrangement of a roster of the rows, which filters and sorts
 # by who started them, and one line of buttons acts on the selected row.
 
+using ProjecturedKernel.AgentModule: is_editor_loop_running, run_on_editor_task!
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, build_editor, post_operation!, run_editor!,
+    run_frame!
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation, QuitEditorOperation,
+    ReplaceViewStateOperation, get_wrapped_operation
+using ProjecturedKernel.ToolModule: find_evaluation_starter, run_with_evaluation_editor,
+    run_with_evaluation_starter
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform.ArrangementModule: ArrangementCondition, ArrangementFilter,
+    ArrangementSort, ArrangementSortKey, collect_shown_items, compute_filter_rows,
+    compute_sort_rows, find_arranged_collection, get_arrangement_value,
+    make_arrangement_entry
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.NavigatorModule: find_navigator_address
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree
+using ProjecturedPlatform.RosterModule: Roster, RosterRow, StoreRecords,
+    format_roster_value, link_roster!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TaskModule: ClosedTaskGroup, ProgramTask, TaskGroup,
+    TaskGroupDocument, TaskGroupList, WorkStarter, close_task_group!, collect_work_items,
+    describe_work_item, describe_work_item_kind, describe_work_starter,
+    find_task_document_group, find_task_group, get_session_task_group_list, get_task_group,
+    get_task_output, get_work_item_identifier, get_work_item_starter, get_work_starter,
+    list_task_groups, rerun_tasks!, run_tasks!, start_task_group_document!, stop_tasks!,
+    stop_work_item!, wait_for_task_group!, wait_for_tasks!, wait_task_group,
+    wrap_task_group_document
+using ProjecturedPlatform.WidgetModule: OpenPageOperation
+
 # A program that prints its name, or runs `script`.
 _work_item_program(name, script = "echo $name") =
     ProgramTask(["sh", "-c", script]; working_directory = tempdir(), name)

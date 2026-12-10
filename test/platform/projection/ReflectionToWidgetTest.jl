@@ -1,3 +1,8 @@
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, get_mouse_target,
+    get_wrapped_operation
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 """
 `ReflectionToWidget` — a bounded reflected shadow rendered as a `WidgetTree`,
 where a chevron drives the sync instead of merely hiding a row.

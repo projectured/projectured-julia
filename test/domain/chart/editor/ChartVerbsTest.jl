@@ -3,6 +3,16 @@
 
 using Test
 
+using ProjecturedChart.ChartModule: Chart, ChartLineSeries, move_series!, remove_series!
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: build_editor, make_change, run_frame!
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedKernel.ToolModule: call_tool
+using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
+    make_application_window, start_application!
+using ProjecturedPlatform.PaneModule: find_pane, open_pane!
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+
 # An application window with `document` in the tab `title`.
 function _make_chart_verbs_application(document, title)
     window, projection = make_application_window(String[]; root = mktempdir(), assistant = nothing)

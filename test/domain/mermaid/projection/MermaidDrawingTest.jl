@@ -2,6 +2,32 @@
 # flowchart and a state diagram as a graph, and a pie chart as a chart. A click on
 # a drawn arrow, note, box or label selects its statement.
 
+using ProjecturedChart.ChartModule: Chart, ChartPieSeries
+using ProjecturedGraph.GraphModule: GraphGraph, GraphLayoutToGraphicsCanvasIoMap
+using ProjecturedKernel.CellModule: AbstractCell
+using ProjecturedKernel.EventModule: ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: map_reference_backward, map_reference_forward,
+    print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, is_reference_prefix,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedMermaid.MermaidModule: MermaidFlowchartToGraph, MermaidPieChartToChart,
+    MermaidSequenceDiagramToSequenceChart, MermaidStateDiagramToGraph, MermaidTheme,
+    make_mermaid_graphics_entries, parse_mermaid
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PlotModule: to_pixel
+using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure, get_theme_value,
+    is_color_equal
+using ProjecturedSequenceChart.SequenceChartModule: SequenceChart,
+    SequenceChartPlotToGraphicsCanvasIoMap, get_arrow_count, get_arrow_kind,
+    get_arrow_label, get_arrow_reference, get_axis_reference, get_event_axis,
+    get_event_count, get_event_kind, get_event_label, get_frame_reference
+
 # The IO map of type `T` in the IO map tree under `root`, or `nothing`.
 function _find_mermaid_test_iomap(root, T::Type)
     force(value) = value isa AbstractCell ? force(value[]) : value

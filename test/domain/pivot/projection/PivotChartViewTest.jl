@@ -1,3 +1,21 @@
+using ProjecturedChart: ChartModule
+using ProjecturedChart.ChartModule: ChartBarSeries, ChartLineSeries, ChartPieSeries
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EventModule: MouseButtons, MouseDown, MouseMove, MouseUp
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, with_exact_size
+using ProjecturedPivot: PivotModule
+using ProjecturedPivot.PivotModule: PivotBarChartView, PivotChartCell, PivotLineChartView,
+    PivotMeasure, PivotPieChartView, PivotRowsView, get_pivot_cell_view,
+    get_pivot_cell_view_lines, make_pivot_table
+using ProjecturedPlatform.CollectionModule: CellVector, ListNode
+using ProjecturedPlatform.DomainModule: compute_context_menu
+using ProjecturedPlatform.GraphicsModule: GraphicsArc, GraphicsCanvas, GraphicsPolyline,
+    GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetMenuItem
+
 """
 The chart views of a cell: the automatic choice of a chart, a bar chart in each
 of 3 × 4 cells with the same categories and the same range of values, a line

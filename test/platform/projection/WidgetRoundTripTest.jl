@@ -5,6 +5,15 @@
 # gives the root a point in the frame of the root's canvas, and a screen a point
 # in the frame of the window of the part.
 
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.SelectionModule: get_stored_selection
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsDocument,
+    GraphicsViewport, PointReferenceStep, find_reference_box
+using ProjecturedPlatform.LayoutModule: LayoutDocument
+using ProjecturedPlatform.ScreenModule: ScreenDocument
+using ProjecturedPlatform.WidgetModule: WidgetDocument, WidgetStyle, WidgetTabbedPane
+
 _rt_value(v) = v isa AbstractCell ? _rt_value(v[]) : v
 
 _rt_place(node) = (hasproperty(node, :x) && hasproperty(node, :y)) ?

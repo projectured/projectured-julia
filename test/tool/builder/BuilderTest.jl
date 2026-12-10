@@ -9,6 +9,25 @@
 
 using Test
 
+using ProjecturedBuilder.BuilderModule: APPLICATION_OPTIONS, ARCHIVE_FORMATS, BUILD_OPTIONS,
+    BuildContext, COMPILER_SERVER_BUILD_OPTIONS, DEFAULT_ARCHIVE, EDITOR_STANDARD_LIBRARIES,
+    ENVIRONMENT_STAND_INS, GLIBC_LIBRARIES, INCREMENTAL_MARK, LAUNCHER, PORTABLE_CPU_TARGET,
+    PROJECTURED_APPLICATION_IMPORTS, PROJECTURED_CREDITS, PROJECTURED_LICENCES,
+    PROJECTURED_SOURCE_OFFERS, PROJECTURED_STAND_INS, Preference, SourceOffer, StandIn,
+    UNUSED_RUNTIME_LIBRARIES, Usage, apply_compiler_server_build_option!,
+    build_distribution, build_executable, build_info, build_projectured_distribution,
+    build_projectured_executable, build_source_archive, bundle_fonts!,
+    bundle_licence_texts!, check_archive_format, check_stand_ins, collect_missing_libraries,
+    collect_missing_sources, collect_option_flags, describe_compiler_server_build,
+    format_build_usage, format_usage, get_app_module_name, get_compiler_server_state,
+    get_hidden_directories, get_package_directory, get_package_uuid, get_smoke_flag,
+    get_staging_root, has_compiler_server_julia, has_package_directory, is_build_refusal,
+    is_launcher_stale, is_performance_counters_requested, make_application_usage,
+    make_baked_preference, make_hidden_command, make_projectured_usage,
+    parse_build_arguments, prepare_program_start!, remove_unread_files!,
+    resolve_app_project, run_build_command, write_app_package, write_distribution_archive,
+    write_environment_stand_ins!, write_if_changed, write_preferences, write_readme
+
 # A package that is certainly in this repository and costs nothing to name. The
 # generated module is never loaded here, so what it holds does not matter — only
 # that `get_package_directory` resolves it.

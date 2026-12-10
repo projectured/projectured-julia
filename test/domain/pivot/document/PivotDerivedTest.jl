@@ -1,3 +1,15 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, with_exact_size
+using ProjecturedPivot: PivotModule
+using ProjecturedPivot.PivotModule: PivotBin, PivotDimension, PivotMonth,
+    compute_pivot_cross_table, find_pivot_part_rows, format_pivot_value,
+    get_pivot_column_count, make_pivot_table
+using ProjecturedPlatform.DomainModule: compute_context_menu
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetMenuItem
+
 """
 The derived dimensions of a pivot: the bins of a number, the year, the month and
 the day of a date, the limit of a column dimension of many values, the badge

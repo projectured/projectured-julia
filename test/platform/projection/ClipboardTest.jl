@@ -1,3 +1,23 @@
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, drain_operations!
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, Operation,
+    ReplaceViewStateOperation
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: DomainModule
+using ProjecturedPlatform.ClipboardModule: CLIPBOARD_GESTURES, CLIPBOARD_TOOL_SECONDS,
+    ClipboardCollection, ClipboardCollectionToAnyProjection, ClipboardSlice,
+    ClipboardSliceToAnyProjection, CopyReferenceOperation, PasteOsClipboardOperation,
+    ToggleClipboardCollectionOperation, ToggleClipboardSliceOperation,
+    WriteOsClipboardOperation, make_clipboard_document, make_clipboard_projection,
+    make_pasted_document, read_os_clipboard, reset_os_clipboard_backend!,
+    set_os_clipboard_backend!
+using ProjecturedPlatform.DomainModule: accepts_pasted_replacement, accepts_pasted_text
+using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveNumber
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 # Documents for the paste rules: a record that refuses a pasted document, a pair
 # that holds one, and a document whose field cell takes only a primitive string.
 @document struct _ClipboardRecord <: Document

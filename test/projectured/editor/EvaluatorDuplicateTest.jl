@@ -9,6 +9,18 @@
 using Test
 using ProjecturedKernel.ToolModule: ToolSet
 
+using ProjecturedKernel.DocumentModule: has_document_duplicate, make_document_duplicate
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationPart,
+    ConversationTurn, EvaluateSelectedFormOperation, EvaluatorForm, EvaluatorToplevel,
+    ToggleEvaluatorOptionOperation, make_evaluator_result_text
+using ProjecturedPlatform.DomainModule: make_insertion_document
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree, get_pane_focus,
+    get_pane_tab_title_string, make_pane_duplicate_tab_operation
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+
 """
     test_evaluator_duplicate()
 

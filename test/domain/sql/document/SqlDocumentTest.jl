@@ -2,6 +2,16 @@ using Test
 
 # SQL document-model tests. Pure construction + projection pipeline — no live DB needed.
 
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToString
+using ProjecturedSQL.SqlModule: SqlAllColumns, SqlAnd, SqlColumnAlias, SqlColumnName,
+    SqlColumnReference, SqlComparison, SqlFromClause, SqlFromItem, SqlNot, SqlOr,
+    SqlScalarValue, SqlSelectClause, SqlSelectItem, SqlSelectStatement, SqlSubqueryFromItem,
+    SqlTableAlias, SqlTableExpression, SqlTableName, SqlToSyntax, SqlWhereClause,
+    SqlWhereFilterCondition
+
 # Helper: run the Sql→Syntax→Text→String pipeline to produce a plain String.
 function _sql_text(doc)
     pipe = ChainingProjection(

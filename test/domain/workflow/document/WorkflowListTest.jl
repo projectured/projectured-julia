@@ -3,6 +3,23 @@
 # row away; the explorer of each window holds the list from the start; a file of
 # the list has the tree of its workflow below it; the facets give the columns.
 
+using ProjecturedKernel.DocumentModule: get_document_title
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedPlatform.ApplicationModule: make_editor_explorer_content
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.FileFormatModule: add_open_file!, get_session_open_file_list,
+    make_file_tab_content, remove_open_file!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.RosterModule: compute_item_facet, get_item_facets,
+    get_roster_source_names
+using ProjecturedPlatform.SerializationModule: make_pred_document, print_pred_text
+using ProjecturedPlatform.TreeModule: collect_tree_children, is_explorer_entry_type,
+    is_session_explorer_entry_type
+using ProjecturedWorkflow.WorkflowModule: WorkflowEntry, WorkflowList, WorkflowListToWidget,
+    WorkflowStep, get_session_workflow_list, make_workflow_decision
+
 # A folder with a workflow file and a `.pred` file of another document.
 function _make_workflow_list_folder()
     folder = mktempdir()

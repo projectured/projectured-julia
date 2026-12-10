@@ -1,3 +1,8 @@
+using ProjecturedExample: examples
+using ProjecturedKernelExample: Example
+using ProjecturedKernelTest: select_by_name, test_printer, test_reader, test_repl
+using ProjecturedPlatformTest: test_position_navigation, test_typein
+
 function test_example(example::Example)
 @testset "Examples" begin
     test_printer(example)

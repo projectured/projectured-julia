@@ -2,6 +2,28 @@
 # `.. _name:` target, a section by its title, a file beside the file of the
 # document, and nothing for a URL.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: ModifierKeys
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseClick, MouseDwell
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, WrappingOperation,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: read_intent
+using ProjecturedKernel.ReferenceModule: evaluate_reference
+using ProjecturedPlatform: UndoModule
+using ProjecturedPlatform.GraphicsModule: find_pointer_shape
+using ProjecturedPlatform.LinkModule: Url, format_url, get_link_content, get_link_target,
+    is_absolute_url, is_link
+using ProjecturedPlatform.NavigatorModule: Navigator, find_navigator_target,
+    get_navigator_page
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TooltipModule: TooltipNote
+using ProjecturedPlatform.WidgetModule: OpenPageOperation
+using ProjecturedRST.RstModule: RstFile, RstReference, RstSection, get_rst_title_text,
+    parse_rst
+
 function test_rst_link_target()
 @testset "rst link targets" begin
     source = """

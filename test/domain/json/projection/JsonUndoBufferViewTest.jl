@@ -4,6 +4,22 @@
 # the buffer, and Ctrl+Z takes it back. Two views of one buffer share the steps and
 # keep two carets. The helpers are those of `JsonViewNaturalRowTest.jl`.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonNumber, JsonNumberView,
+    JsonString
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ViewingIoMap, make_content_view
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.UndoModule: RecordUndoOperation, RedoOperation, UndoBuffer,
+    UndoBufferView, UndoOperation
+
 _ubv_make_buffer() = UndoBuffer(JsonArray([JsonString("ab"), JsonNumber(7)]))
 
 # A layout that holds `documents`, its print through the general renderer, and a

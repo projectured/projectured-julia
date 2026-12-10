@@ -8,6 +8,17 @@
 using ProjecturedKernel.CellModule: Cell, set_cell_computation!, set_cell_value!
 using ProjecturedPlatform.CollectionModule: ListNode
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport, find_reference_box
+using ProjecturedPlatform.LayoutModule: Fixed, LayoutToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetCheckbox, WidgetLabel, WidgetTable,
+    WidgetTableListIoMap, WidgetText, WidgetToGraphics, make_widget_table_row
+
 function test_widget_table_part_selection()
 @testset "a table selects each part the same way" begin
 

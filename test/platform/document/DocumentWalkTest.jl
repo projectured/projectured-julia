@@ -1,3 +1,5 @@
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 """
 `DocumentModule`'s `walk_document` — the one reflection walk, and the two searches
 over it: `search_documents` (locations are the matched objects) and

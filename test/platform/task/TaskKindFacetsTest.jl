@@ -3,6 +3,20 @@
 # a task ends, a column whose value the result gives, and the label of a header
 # with a space for each underscore.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, make_editor,
+    run_frame!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.RosterModule: CollectionItems, compute_item_facet,
+    describe_roster, format_roster_column_label, get_item_facet_type, has_item_facet,
+    show_roster!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TaskModule: AbstractTask, TEST_RESULT_CODES, TaskDocument,
+    TaskExecution, TaskGroup, TaskResult, finish_task_execution!, format_task_column,
+    start_process_task!, start_task!, stop_task!, wait_task_document
+
 # A kind of task with columns: the suite and the test it runs, and the code that
 # its result is expected to take.
 struct _KindFacetTask <: AbstractTask

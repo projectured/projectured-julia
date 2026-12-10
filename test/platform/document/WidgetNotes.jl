@@ -2,6 +2,11 @@
 # the note that a rest of the pointer on a widget opens, and the widgets of one
 # type below a document.
 
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: MouseDwell
+using ProjecturedKernel.OperationModule: get_wrapped_operation
+using ProjecturedPlatform.LayoutModule: LayoutConstraint
+
 # The content of the one layer that the dwell binding of `document` answers, or
 # `nothing` when the binding does not answer.
 function _read_widget_note(document)

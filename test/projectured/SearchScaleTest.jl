@@ -1,3 +1,8 @@
+using ProjecturedExample: SCALE_SEARCH_MODULE_NAMES, SCALE_SEARCH_QUESTIONS,
+    get_scale_search_modules, measure_projectured_search_scale!
+using ProjecturedKernel: ToolModule
+using ProjecturedKernelExample: FakeLlm
+
 """
 The scale corpus of this repository: the modules it declares, the questions
 asked of it, and the measurement that answers them.

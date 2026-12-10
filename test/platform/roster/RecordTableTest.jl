@@ -4,6 +4,23 @@
 
 using Test
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: WrappingOperation, get_wrapped_operation
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.ArrangementModule: filter_collection!,
+    get_arranged_collection_steps, sort_collection!
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: replace_referenced_value!
+using ProjecturedPlatform.RosterModule: RecordTable
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.UndoModule: UndoOperation, find_undo_buffer
+using ProjecturedPlatform.WidgetModule: OpenPageOperation
+
 _record_table_rows(record_table) = collect(record_table.table.document.rows)
 
 function test_record_table()

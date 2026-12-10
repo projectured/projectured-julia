@@ -1,5 +1,23 @@
 # A math tree read as a Julia expression, and a formula whose code is one.
 
+using ProjecturedFormula.FormulaModule: FormulaEnvironment, FormulaFormula,
+    MathReadingException, convert_math_to_julia, get_formula_names, get_formula_value,
+    is_math_code, wire_result!
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, get_content_iomap, print_document,
+    with_exact_size
+using ProjecturedMath.MathModule: MathAccent, MathAssignment, MathBigOperator,
+    MathBinaryOperation, MathCase, MathCases, MathDerivative, MathDocument, MathFraction,
+    MathFunction, MathParenthesized, MathRadical, MathRow, MathScript, MathSymbol, MathText,
+    MathUnaryOperation, MathVariable
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport,
+    find_first_baseline
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics, print_natural_text
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 _math_reading(tree) = strip(print_natural_text(convert_math_to_julia(tree)))
 
 using ProjecturedMath.MathModule: parse_math

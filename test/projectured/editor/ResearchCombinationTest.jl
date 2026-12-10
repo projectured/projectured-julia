@@ -3,6 +3,29 @@
 # a pivot, and the assistant of an application window starts a study that the
 # explorer and a tab show.
 
+using ProjecturedFormula.FormulaModule: FormulaEnvironment
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: make_editor, run_frame!
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: read_intent
+using ProjecturedKernel.ReferenceModule: strip_reference_types
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPivotExample: make_pivot_pane_document_example
+using ProjecturedPlatform.ExplorerModule: find_explorer_content
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: find_pane
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: FileProject, PredFile, get_file_content,
+    load_project, save_project!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedResearch.ResearchModule: ResearchResult, ResearchStudy, add_study_section!,
+    collect_study_items, embed_in_study!, load_study_folder,
+    make_add_research_item_operation, make_research_item, save_study_folder!
+using ProjecturedResearchExample: make_research_study_document_example
+using ProjecturedWorkflow.WorkflowModule: WorkflowStep
+
 # An editor that shows `document` through the renderer of any document, with a font
 # of fixed size, so the places of the parts are the same on every machine.
 function _make_combination_editor(document)

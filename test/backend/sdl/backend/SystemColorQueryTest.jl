@@ -3,6 +3,10 @@
 # command that does not end within its limit gives nothing, and a different answer
 # waits as one `SystemColorsChange` for `take_from_devices!`.
 
+using ProjecturedKernel.BackendModule: take_from_devices!
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EventModule: SystemColors, SystemColorsChange, WindowInput
+
 const _SDL_MODULE = ProjecturedSDL.SdlModule
 
 function test_sdl_system_colors()

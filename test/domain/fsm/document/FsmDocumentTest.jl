@@ -1,3 +1,10 @@
+using ProjecturedFSM.FsmModule: FsmComponent, FsmDocument, FsmEvent, FsmInsertion,
+    FsmMachine, FsmNothing, FsmState, FsmTimer, FsmTransition, FsmVariable, find_event,
+    find_fsm, find_state, find_timer, get_fsm_states, get_fsm_transition_index,
+    get_fsm_transitions
+using ProjecturedKernel.CellModule: @computation, Cell
+using ProjecturedPlatform.DomainModule: insertable, make_insertion_document
+
 function test_fsm_document()
 @testset "FsmDocuments" begin
 

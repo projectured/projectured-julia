@@ -3,6 +3,24 @@
 # the queue, waits and wakes. One test starts the server on a free port of
 # 127.0.0.1, connects a WebSocket client and stops the server at the end.
 
+using ProjecturedKernel.BackendModule: HeldFrameState, end_held_frames!,
+    initialize_backend!, prepare_held_frames!, quit_backend!, run_held_frame!,
+    take_from_devices!, wait_for_input, wake_backend!, write_to_devices!
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseDown, MouseMove, MouseScroll, MouseUp, WindowInput, WindowLeave
+using ProjecturedPlatform: StyleModule
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsArc, GraphicsCanvas, GraphicsPointerShape,
+    GraphicsPolyline, GraphicsRect, GraphicsSpline, GraphicsText, POINTER_SHAPES,
+    build_polyline_arrowhead, compute_polyline_before_arrowheads, layout_none,
+    tessellate_spline
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
+using ProjecturedPlatform.StyleModule: FontFileMeasure, color_black, compute_caret_offsets,
+    compute_text_extent, get_fallback_font_files, measure_string
+using ProjecturedWeb.WebModule: WebBackend
+
 const _WEB = ProjecturedWeb.WebModule
 
 # The page sends the time of each event as `t`, in milliseconds: 1.5 s here.

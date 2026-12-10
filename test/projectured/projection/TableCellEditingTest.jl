@@ -6,6 +6,18 @@
 # the JSON string or the XML tag name there, as they do outside a table.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedExample: make_table_document_example
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString, ReplaceStringRangeOperation
+using ProjecturedPlatform.WidgetModule: WidgetTable
+using ProjecturedPlatformExample: make_table_projection_example
+using ProjecturedXML.XmlModule: XmlElement, XmlText
+
 mutable struct _TableCellMockEditor; document::Any; end
 
 # `_table_measure` is defined in TableSelectionTest.jl, in the same module.

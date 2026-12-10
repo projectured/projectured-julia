@@ -3,6 +3,8 @@
 # `Content-Length` frame of the protocol. It keeps the text of each file that
 # the client opens, and answers the tokens that `tokens(text)` gives.
 
+using ProjecturedLanguageServer.LanguageServerModule: LanguageServerConnection
+
 """
     FakeLanguageServer
 

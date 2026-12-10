@@ -3,6 +3,19 @@
 # F3 and Shift+F3 in the order of a sort, the × of the field, and Ctrl+F in an
 # entry that has no find.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!,
+    read_rooted_operation, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseMove, find_typed_character
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.ArrangementModule: ArrangeCollectionOperation,
+    ArrangementCondition, ArrangementDocument, ArrangementEntry, ArrangementFilter,
+    ArrangementFind, ArrangementSort, ArrangementSortKey, compute_shown_rows,
+    is_in_find_field
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 # The event that a key gives its meaning by: the KeyPress of the character it
 # types, or its KeyDown.
 function _arrangement_key_event(key, modifiers)

@@ -5,6 +5,24 @@
 # the DraggingProjection runs alone; the last test goes through the real pipeline,
 # where a move names the part under the pointer.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber
+using ProjecturedJSONExample: make_json_projection_example
+using ProjecturedKernel: ProjectionModule
+using ProjecturedKernel.EventModule: ModifierKeys, MouseButtons, MouseDown, MouseMove,
+    MouseUp
+using ProjecturedKernel.GestureModule: DragCancel, DragEnd
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceMouseTargetOperation,
+    ReplaceViewStateOperation, StartDragOperation, evaluate_operation,
+    get_wrapped_operation, replace_mouse_target!
+using ProjecturedKernel.ProjectionModule: Projection, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, ElementReferenceStep,
+    EmptyReference, FieldReferenceStep, strip_reference_types
+using ProjecturedPlatform.CollectionModule: get_cell_at
+using ProjecturedPlatform.DraggingModule: DraggingIoMap, DraggingProjection, DraggingState,
+    MoveRangeOperation
+using ProjecturedPlatform.GraphicsModule: read_child_move
+
 struct _DraggingStub <: Projection end
 ProjectionModule.read_intent(::_DraggingStub, recursion, change::Intent, iomap) =
     Intent(change.gesture, nothing)

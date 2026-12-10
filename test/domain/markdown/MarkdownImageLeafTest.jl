@@ -3,6 +3,16 @@
 # walk over it runs without an error, and an edit of the image through its syntax
 # declines, so the image stays in the document.
 
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceReferencedValueOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedMarkdown.MarkdownModule: MarkdownImage, MarkdownImageToStyledNode,
+    MarkdownParagraph, MarkdownRoot, MarkdownText
+using ProjecturedPlatform.StyleModule: FixedMeasure, ImageFile
+using ProjecturedPlatform.TextModule: is_text_element_write
+
 """
     test_markdown_image_leaf()
 

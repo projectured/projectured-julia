@@ -2,6 +2,12 @@
 # of text meets the lowest one of the row, and a child with no text stands on its
 # bottom edge.
 
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText
+using ProjecturedPlatform.LayoutModule: FlowLayout, HorizontalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontMetrics, StyleFont
+using ProjecturedPlatform.WidgetModule: WidgetCheckbox, WidgetLabel
+
 function test_baseline_alignment()
 @testset "a row on the baseline puts the text of its children on one line" begin
     big = StyleFont("Ubuntu", 40)

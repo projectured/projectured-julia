@@ -7,6 +7,16 @@
 # This test is the guard: it fails when a binding names a key the backend cannot
 # deliver. The mapping helpers are internal to the backend, so they are qualified.
 
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys
+using ProjecturedKernel.GestureBindingModule: get_binding_command
+using ProjecturedKernel.GestureModule: matches_gesture_pattern
+using ProjecturedKernel.ProjectionModule: PrinterContext, get_projection_gesture_bindings,
+    print_document
+using ProjecturedPlatform.GestureHelpModule: is_command_palette_gesture
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection,
+    UndoChangeCommand
+
 function test_sdl_keysym()
 @testset "SDL keysym mapping" begin
 

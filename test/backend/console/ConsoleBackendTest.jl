@@ -1,3 +1,19 @@
+using ProjecturedConsole: ConsoleModule
+using ProjecturedConsole.ConsoleModule: ConsoleBackend, render_console
+using ProjecturedKernel: EditorModule
+using ProjecturedKernel.BackendModule: HeldFrameState, end_held_frames!,
+    prepare_held_frames!, run_held_frame!, take_from_devices!, wait_for_input,
+    wake_backend!, write_to_devices!
+using ProjecturedKernel.DeviceModule: Device, Keyboard
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, WindowInput,
+    WindowQuit
+using ProjecturedKernel.OperationModule: QuitEditorOperation
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: @reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.ScreenModule: EscapeQuittingProjection
+
 const _CB = ConsoleModule
 const _ED = EditorModule
 

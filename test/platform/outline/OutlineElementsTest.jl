@@ -3,6 +3,15 @@
 
 using ProjecturedKernel.DocumentModule: @document
 
+using ProjecturedKernel.OperationModule: CompoundOperation, SelectDocumentOperation,
+    evaluate_invertible_operation!
+using ProjecturedPlatform.DomainModule: DocumentInsertion, is_element_type
+using ProjecturedPlatform.OutlineModule: get_outline_element_steps,
+    make_add_element_operation, make_element_cancel_operation, make_element_choice_list,
+    make_element_menu, make_move_element_operation, make_new_element_operation,
+    make_outline_element, make_outline_values_field, make_remove_element_operation
+using ProjecturedPlatform.WidgetModule: OpenPageOperation, WidgetChoiceList, WidgetMenuItem
+
 """
 A record of the tests that holds elements.
 """

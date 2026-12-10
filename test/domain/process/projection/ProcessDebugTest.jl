@@ -1,3 +1,14 @@
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: search_documents
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, ColorRole, resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextString, TextToString
+using ProjecturedProcess.ProcessModule: ProcessDebugSession, ProcessStep, ProcessToSyntax,
+    detach_process_debug!, get_node_index, has_breakpoint, is_stale, process_nodes,
+    realize_process_text, set_process_position!, start_process, sync_process_debug!,
+    toggle_breakpoint!
+
 function test_process_debug()
 @testset "ProcessDebug" begin
 

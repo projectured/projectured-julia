@@ -1,3 +1,15 @@
+using ProjecturedKernel.EventModule: KeyPress, MouseScroll
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport,
+    find_reference_box
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D, StyleFont,
+    color_default, color_red, make_scaled_theme
+using ProjecturedPlatform.TextModule: ReplaceTextRangeOperation, TextBlock, TextLine,
+    TextRangeReferenceStep, TextString, TextToGraphics, get_flat_string
+using ProjecturedPlatform.WidgetModule: WidgetText, WidgetTextarea, WidgetTheme,
+    WidgetToGraphics, make_numeric_validator
+
 mutable struct _WidgetTextMockEditor
     document::Any
 end

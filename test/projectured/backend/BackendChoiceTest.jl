@@ -5,6 +5,11 @@
 import ProjecturedKernel.EditorModule: get_backend_name, get_backend_output,
                                        collect_backend_types, make_default_backend
 
+using ProjecturedConsole.ConsoleModule: ConsoleBackend
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedSDL.SdlModule: SdlBackend
+using ProjecturedWeb.WebModule: WebBackend
+
 function test_backend_choice()
 @testset "the choice of a backend" begin
     @testset "each backend declares its name and its output" begin

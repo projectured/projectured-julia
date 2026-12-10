@@ -1,3 +1,5 @@
+using ProjecturedPlatform.TextModule: TextLine
+
 """
 Tests for the `.pred` notation: a document written as the call that builds it,
 and read back from that text.

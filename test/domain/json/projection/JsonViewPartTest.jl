@@ -7,6 +7,25 @@
 # through its views. The helpers are those of `JsonViewKeysTest.jl` and of
 # `JsonUndoBufferViewTest.jl`.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonNumber, JsonNumberView,
+    JsonObject, JsonObjectEntry, JsonString, JsonStringView
+using ProjecturedKernel.DocumentModule: @document, Document
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureBindingModule: @gestures
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: ReplaceReferencedValueOperation,
+    ReplaceSelectionOperation, evaluate_operation, make_insert_elements_operation,
+    make_replace_document_operation, reroot_operation
+using ProjecturedKernel.ReferenceModule: @reference, ElementReferenceStep,
+    FieldReferenceStep, Reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedPlatform.DomainModule: DocumentInsertion, DocumentNothing
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: make_content_edit, make_content_view
+using ProjecturedPlatform.UndoModule: RecordUndoOperation, UndoBuffer, UndoBufferView,
+    UndoOperation
+
 # A document of a type that has no view type, with one key of its own.
 @document struct JsonPartProbe
     value::String

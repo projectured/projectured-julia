@@ -1,3 +1,5 @@
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 function test_copying_projection()
 @testset "CopyingProjection CellVector" begin
 

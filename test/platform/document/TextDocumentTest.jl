@@ -1,4 +1,17 @@
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureBindingModule: read_bound_gesture
+using ProjecturedKernel.OperationModule: operation_reference, reroot_reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.StyleModule: ImageMemory, StyleFont, StyleText, color_blue,
+    color_default, color_red, color_solarized_gray, color_white
+using ProjecturedPlatform.TextModule: ReplaceTextRangeOperation, TextBlock,
+    TextColumnReferenceStep, TextGraphics, TextLine, TextRangeReferenceStep,
+    TextSpanReferenceStep, TextString, append_text!, changes_lines, get_flat_caret,
+    get_flat_length, get_flat_offsets, get_flat_range, get_flat_selection, get_flat_string,
+    make_text_block
+
 function test_text()
 @testset "ReactiveText" begin
 

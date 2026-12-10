@@ -1,3 +1,5 @@
+using ProjecturedKernel.DocumentModule: has_document_duplicate
+
 mutable struct _DataFrameDuplicateEditor
     document::Any
 end

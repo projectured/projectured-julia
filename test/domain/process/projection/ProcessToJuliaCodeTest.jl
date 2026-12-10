@@ -1,3 +1,8 @@
+using ProjecturedJulia.JuliaModule: JuliaFunction, parse_julia
+using ProjecturedProcess.ProcessModule: ProcessBreak, ProcessDecision, ProcessForeach,
+    ProcessModel, ProcessReturn, ProcessSequence, ProcessStep, ProcessWhile, is_executable,
+    realize_process, realize_process_text
+
 function test_process_to_julia_code()
 @testset "ProcessToJuliaCode" begin
 

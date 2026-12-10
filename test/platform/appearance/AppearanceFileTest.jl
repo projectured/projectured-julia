@@ -4,6 +4,13 @@
 # scaled theme follows. A key that a file does not name takes its default, and a
 # key that it does not know is ignored.
 
+using ProjecturedPlatform.AppearanceModule: LoadAppearanceOperation,
+    SaveAppearanceOperation, is_appearance_change
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ControlSize, Inset,
+    Point2D, Radius, Spacing, StyleColor, StyleFont, get_scaled_theme!, get_theme,
+    get_theme_defaults, is_color_equal, load_appearance!, save_appearance!
+using ProjecturedPlatform.WidgetModule: WidgetTheme
+
 function test_appearance_file()
 @testset "save and load of an appearance" begin
 mktempdir() do folder

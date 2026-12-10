@@ -1,3 +1,17 @@
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport,
+    PointReferenceStep, compute_part_at_point
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetButton, WidgetComposite,
+    WidgetLabel, WidgetList, WidgetMenu, WidgetMenuItem, WidgetScrollPane, WidgetSeparator,
+    WidgetSplitPane, WidgetTabbedPane, WidgetTable, WidgetText, WidgetTheme, WidgetTree,
+    WidgetTreeNode
+
 # A point of a widget maps back to the part drawn at it: a container to its
 # child, with the hit test of a pointer event, and a widget with parts to the part
 # that a click there selects. The points are read through the whole widget

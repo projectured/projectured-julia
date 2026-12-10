@@ -1,3 +1,18 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    print_document, with_exact_size
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPivot: PivotModule
+using ProjecturedPivot.PivotModule: PivotMeasure, PivotTableToWidget, PivotTotal,
+    find_pivot_part_rows, format_pivot_value, make_pivot_table
+using ProjecturedPlatform.DomainModule: compute_context_menu
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetMenuItem
+
 """
 The totals and the order of a pivot: the subtotal rows, the total row and the
 total column and their parts, a closed run, the order by a measure, the first N

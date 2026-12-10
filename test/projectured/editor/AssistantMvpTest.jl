@@ -43,6 +43,56 @@ import ProjecturedKernel.CellModule: Cell, Computation
 
 # ── Test fixture ────────────────────────────────────────────────────────
 
+using ProjecturedConversationExample: make_assistant_projection_example,
+    make_conversation_document_example, make_conversation_widget_projection_example
+using ProjecturedJulia.JuliaModule: JuliaDocument
+using ProjecturedKernel: IoMapModule, ProjectionModule
+using ProjecturedKernel.AgentModule: AgentToolCallUpdate
+using ProjecturedKernel.CellModule: ReactiveCell
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, drain_operations!
+using ProjecturedKernel.EventModule: KeyPress, ModifierKeys, MouseDown
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedKernel.GestureModule: DragEnd, DragMove, MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.LlmModule: LlmText, LlmToolResult
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceReferencedValueOperation,
+    ReplaceViewStateOperation, StartDragOperation, ToggleCollapseOperation,
+    evaluate_operation, get_wrapped_operation, make_inverse_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, get_content_iomap, print_document,
+    read_intent, with_exact_size
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedKernel.ToolModule: Tool, register_tool!
+using ProjecturedKernelExample: FakeLlm, HeadlessBackend, ScriptedAgentConnection,
+    ScriptedLlm, make_scripted_run, make_scripted_say, make_scripted_think,
+    make_scripted_turn
+using ProjecturedMarkdown.MarkdownModule: MarkdownDocument, MarkdownRoot, MarkdownTable,
+    parse_markdown
+using ProjecturedPlatform: ConversationModule, GraphicsModule, LayoutModule,
+    ProjectionAlgebraModule, WidgetModule
+using ProjecturedPlatform.ApplicationModule: make_application_content_projections
+using ProjecturedPlatform.AssistantModule: AgentEventFeed, Assistant,
+    AssistantToWidgetSplitPane, CancelAssistantTurnOperation, EvaluateDraftTurnOperation,
+    ExternalAgentSession, SubmitDraftTurnOperation, SubmitProseOperation, build_messages,
+    format_conversation, is_assistant_turn_running, make_assistant_stop_button,
+    stop_external_agent!
+using ProjecturedPlatform.ConversationModule: ComposerInputOperation,
+    ComposerRevertOperation, ConversationConversation, ConversationPart,
+    ConversationQuestionRequest, ConversationThinking, ConversationToWidget,
+    ConversationTurn, EvaluatorForm, ReplaceConversationFoldOperation,
+    answer_question_request!, find_question_values, get_evaluation_title,
+    make_draft_caret_reference
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport,
+    compute_part_at_point
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: PrimitiveToSyntax, SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextToGraphics
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetCard
+
 _mvp_measure = FixedMeasure(10, 15, 5, 0)
 
 # Chain that exercises the PrimitiveString input. KeyPress events bubble

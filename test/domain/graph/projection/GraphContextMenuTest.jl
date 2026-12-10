@@ -3,6 +3,22 @@
 # the context menu window, as a person does; the helpers of the drag tests find
 # the drawing and its place.
 
+using ProjecturedKernel.CellModule: AbstractCell
+using ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, run_frame!
+using ProjecturedKernel.EventModule: ModifierKeys, MouseDown, MouseUp, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: WrappingOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedPlatform.GraphicsModule: GraphicsPolyline, GraphicsSpline
+using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
+    make_window_scene_projection
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetMenuItem,
+    wrap_context_menu_window
+
 _gcm_force(value) = value isa AbstractCell ? _gcm_force(value[]) : value
 
 # The graph of the example in the window `W` of an editor that has the context

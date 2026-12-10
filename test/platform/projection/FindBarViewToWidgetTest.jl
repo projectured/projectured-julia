@@ -3,6 +3,22 @@
 # the pattern highlights again, and undo takes a key back and keeps no step for
 # the states of the bar.
 
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: FormLayout, LayoutToGraphics,
+    VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, color_default
+using ProjecturedPlatform.TextModule: HighlightedText, HighlightedTextToText, TextBlock,
+    TextLine, TextRangeReferenceStep, TextString, TextToGraphics
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection
+using ProjecturedPlatform.WidgetModule: FindBarView, FindBarViewToWidget, WidgetCard,
+    WidgetLabel, WidgetToGraphics, make_object_field_widget_dispatch
+
 function test_find_bar_view_to_widget()
 
 _fb_font = StyleFont("Ubuntu Mono", 20)

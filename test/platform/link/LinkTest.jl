@@ -1,3 +1,28 @@
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, WrappingOperation,
+    evaluate_invertible_operation!, get_wrapped_operation
+using ProjecturedKernelExample: HeadlessBackend, rendered_output
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.ExplorerModule: ExplorerSection
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.LinkModule: Link, OpenUrlOperation, Url, UrlToSyntax, UrlView,
+    UrlViewToWidget, decode_url_text, describe_link, find_url_document, find_url_file_path,
+    find_web_url, format_link_label, format_url, get_link_content, get_link_target,
+    is_absolute_url, is_link, is_link_broken, make_url_piece_operation,
+    make_url_text_operation, open_url!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.NavigatorModule: Navigator, find_navigator_target,
+    get_navigator_page_view, make_navigator_open_operation
+using ProjecturedPlatform.SerializationModule: FileProject, PredFile, cut_file_text,
+    get_file_content, load_file, load_project, save_file!, save_project!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TreeModule: format_tree_node_label
+using ProjecturedPlatform.WidgetModule: OpenPageOperation, WidgetLink,
+    make_target_open_operation
+
 """
 `Link`, the general link, and the functions of a link: its face comes from its
 target and follows a rename, a place names the node that it reaches, a search

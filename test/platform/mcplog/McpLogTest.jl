@@ -3,6 +3,18 @@
 # counts them all, and the pane draws a header, a choice and a block for each
 # call, with the code of a call and an answer that folds.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.FeedModule: drain_changes!
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.DomainModule: make_insertion_document
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.McpLogModule: McpCallEntry, McpLog, McpLogFeed, McpLogStore,
+    McpLogToWidget, get_session_mcp_log, record_mcp_call!
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 # Every text that `node` draws, in the order of drawing.
 function _collect_mcp_log_texts(node, found = String[])
     if node isa GraphicsCanvas

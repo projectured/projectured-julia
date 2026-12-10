@@ -1,6 +1,11 @@
 # Tests of `find_pointer_shape`: the shape of the pointer at a point of what a
 # window draws.
 
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsPointerShape,
+    GraphicsRect, GraphicsViewport, find_pointer_shape, get_graphics_size, hit_element_at,
+    layout_none, layout_vertical
+using ProjecturedPlatform.StyleModule: make_affine_scale, make_affine_translate
+
 # A row of a laid-out list at `index`, 20 pixels high, that holds an I-beam over
 # its whole box. `reads[]` counts the rows whose elements the walk read.
 function _make_pointer_shape_row(index::Int, reads::Ref{Int})

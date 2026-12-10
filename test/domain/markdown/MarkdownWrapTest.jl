@@ -5,6 +5,13 @@
 # what it was offered. A code block must not break, because the layout of code
 # says which block a line is in.
 
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, with_exact_size
+using ProjecturedMarkdown.MarkdownModule: parse_markdown
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 function test_markdown_page_wrap()
 @testset "a markdown page breaks its prose at the page edge" begin
 

@@ -1,3 +1,40 @@
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, read_rooted_command,
+    run_frame!
+using ProjecturedKernel.EventModule: MouseDown, MouseMove
+using ProjecturedKernel.GestureBindingModule: collect_command_keys, make_command_operation
+using ProjecturedKernel.GestureModule: DragEnd, DragMove, MouseClick
+using ProjecturedKernel.IoMapModule: IoMap, SimpleIoMap, get_iomap_input
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    StartDragOperation, WrappingOperation, evaluate_invertible_operation!, get_mouse_target,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: Projection, has_introduced_step
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: PaneModule, WidgetModule
+using ProjecturedPlatform.ClipboardModule: ClipboardSlice, ClipboardSliceToAnyProjection
+using ProjecturedPlatform.DomainModule: DocumentInsertion
+using ProjecturedPlatform.FileFormatModule: OpenFileList
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsTheme, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: HorizontalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: ClosePaneTabCommand, DuplicatePaneTabCommand,
+    PaneGroup, PaneSplit, PaneTab, PaneToWidget, PaneTree, default_new_pane_tab,
+    find_pane_maximized_group, find_pane_tree_reference, get_pane_content_path,
+    get_pane_focus, get_pane_groups, get_pane_path, get_pane_shown_tab_index,
+    get_pane_tab_reference, get_pane_tab_title_string, get_pane_weights, get_window_tree,
+    make_pane_close_tab_operation, make_pane_focus_operation, make_pane_move_tab_operation,
+    open_pane!, show_pane!
+using ProjecturedPlatform.ScreenModule: ChangeScreenPointerShapeOperation, ScreenDocument,
+    WindowDocument
+using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_defaults
+using ProjecturedPlatform.WidgetModule: CloseTabOperation, DragTabOperation,
+    EndSplitterDragOperation, OpenContextMenuOperation, OpenTabOperation,
+    ResizeSplitPaneOperation, StartSplitterDragOperation, WidgetCard, WidgetLabel,
+    WidgetMenu, WidgetMenuItem, WidgetSplitPane, WidgetTabbedPane, WidgetText,
+    make_numeric_validator, with_menu_item_command_answer
+
 # What the pane tree does with what the widgets report: a tab click focuses, a
 # close button closes, the new-tab button opens, and a splitter drag becomes a
 # weight change.

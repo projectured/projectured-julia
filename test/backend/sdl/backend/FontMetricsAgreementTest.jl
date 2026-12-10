@@ -1,3 +1,6 @@
+using ProjecturedPlatform.StyleModule: StyleFont, compute_font_path, get_glyph_id,
+    get_kerning, get_vertical_metrics, load_truetype_font
+
 # The layout reads the metrics of a font from its tables, and SDL draws with
 # FreeType. The two must read the same numbers, or a baseline the layout puts at
 # one row is drawn at another, and a kerned pair moves away from its caret. At a

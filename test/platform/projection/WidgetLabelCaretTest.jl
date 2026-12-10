@@ -1,3 +1,19 @@
+using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseDown, MouseMove
+using ProjecturedKernel.GestureBindingModule: GestureBinding
+using ProjecturedKernel.GestureModule: DragEnd, DragMove, MouseClick, MouseClickPattern
+using ProjecturedKernel.OperationModule: CompoundOperation, StartDragOperation
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.DomainModule: accepts_pasted_text
+using ProjecturedPlatform.GraphicsModule: GraphicsRect, PointReferenceStep,
+    find_reference_box
+using ProjecturedPlatform.StyleModule: FixedMeasure, is_color_equal
+using ProjecturedPlatform.WidgetModule: Action, InvokeActionOperation, WidgetAlert,
+    WidgetAlertToGraphicsCanvas, WidgetAvatar, WidgetAvatarToGraphicsCanvas, WidgetBadge,
+    WidgetBadgeToGraphicsCanvas, WidgetButton, WidgetButtonToGraphicsCanvas, WidgetLabel,
+    WidgetLabelToGraphicsCanvas, WidgetLink, WidgetLinkToGraphicsCanvas, WidgetTheme,
+    WidgetToggleGroup, WidgetToggleGroupToGraphicsCanvas, WidgetToolbarItem,
+    WidgetToolbarItemToGraphicsCanvas
+
 """
 `WidgetLabelToGraphicsCanvas` — the caret in the text of a label, from the lines
 that the label records (`DrawnTextLine`).

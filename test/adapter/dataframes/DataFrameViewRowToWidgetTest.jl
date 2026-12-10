@@ -5,6 +5,11 @@
 
 import ProjecturedKernel.EditorModule: read_rooted_operation, drain_operations!
 
+using ProjecturedKernel.DocumentModule: Document, get_document_title
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedPlatform.NavigatorModule: Navigator, find_navigator_choices,
+    get_navigator_page, make_navigator_choice_operation
+
 # The event that a key gives its meaning by: the KeyPress of the character it
 # types, or its KeyDown.
 function _dfrw_key_event(key, modifiers)

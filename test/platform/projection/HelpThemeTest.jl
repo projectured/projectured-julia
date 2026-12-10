@@ -3,6 +3,17 @@
 # each a scaled theme, so at a font scale of 1.5 every text they draw is 1.5
 # times as large, and a projection with no theme has the default styles.
 
+using ProjecturedPlatform.GestureHelpModule: GestureHelpTheme,
+    make_gesture_map_syntax_projection
+using ProjecturedPlatform.HelpModule: AboutPage, DocumentTypeList, HelpTheme,
+    make_about_page_projection, make_help_entry_projection, make_help_group_projection,
+    update_help_groups!
+using ProjecturedPlatform.InspectorModule: InspectorTheme, ReferenceInspector,
+    ReferenceInspectorToText, make_reference_inspector_projection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, get_scaled_theme!,
+    is_color_equal, make_scaled_theme, make_theme_values_field
+using ProjecturedPlatform.TextModule: ReferenceTheme, ReferenceToText
+
 # Every (projection field, theme field) pair of `roles`: the plain projection
 # `plain` (no theme) holds the font size and the color of the field `theme_field`
 # of the default theme at no scale, `defaults`, and `scaled` (built with a theme at a font

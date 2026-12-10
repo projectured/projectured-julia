@@ -3,6 +3,23 @@
 # pane: the pointer on it lights it and does not reach the content, a click on it
 # scrolls the pane, and the drag of its thumb comes back to the pane.
 
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.EventModule: MouseDown, MouseScroll
+using ProjecturedKernel.GestureModule: DragCancel, DragMove, MouseClick
+using ProjecturedKernel.IoMapModule: SimpleIoMap
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    StartDragOperation, get_mouse_target, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport,
+    compute_part_at_point
+using ProjecturedPlatform.LayoutModule: KeepPointOperation
+using ProjecturedPlatform.StyleModule: FontFileMeasure, Point2D, StyleFont,
+    color_transparent
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetScrollBar, WidgetScrollPane,
+    WidgetTextarea, WidgetToGraphics
+
 # A content taller than a view of 200 pixels: forty lines, and `width` pixels
 # at least.
 _make_bar_test_content(; width = 0) =

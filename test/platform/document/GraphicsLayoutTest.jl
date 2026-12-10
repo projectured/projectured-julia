@@ -1,3 +1,7 @@
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsFence, GraphicsText,
+    check_list_canvas, hit_element_at, layout_horizontal, layout_none, layout_vertical
+using ProjecturedPlatform.StyleModule: StyleFont
+
 function test_graphics_layout()
 @testset "GraphicsCanvas layout field" begin
 

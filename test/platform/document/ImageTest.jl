@@ -19,6 +19,33 @@ import ProjecturedKernel.EditorModule: Editor, BackgroundSource, wait_for_cell!,
                                        drain_operations!
 import ProjecturedKernel.ToolModule: run_with_evaluation_editor
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: FileChangeModule
+using ProjecturedPlatform.ClipboardModule: ClipboardCopyPolicy
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.FileChangeModule: FileChangeStore, close_file_change_store!,
+    drain_file_changes!, get_session_file_change_store, unwatch_document_file!,
+    watch_document_file!
+using ProjecturedPlatform.FileFormatModule: FileView, FileViewToWidget, ReloadFileOperation,
+    SaveFileOperation, compute_file_stamp, compute_file_text_hash, ensure_file_text_cell!,
+    find_open_file_document, make_file_tab, make_file_view, open_file_document!,
+    read_document_file
+using ProjecturedPlatform.FileSystemModule: open_file!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsRect,
+    GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: close_pane!, open_pane!
+using ProjecturedPlatform.SerializationModule: find_file_format, get_file_content,
+    get_file_disk_state, get_file_type, is_editable_file_format, is_file_document,
+    make_pred_document, pred_arguments, read_file_content
+using ProjecturedPlatform.SettingsModule: Settings
+using ProjecturedPlatform.StyleModule: FixedMeasure, Image, ImageFile, ImageFileFormat,
+    get_shown_picture
+using ProjecturedPlatform.TextModule: TextBlock, TextGraphics, TextLine, TextToGraphics
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetToGraphics, WidgetTransformPane
+
 # A source whose work records the inputs of each run and answers pixels of the
 # size that `size` holds at that time.
 function _make_image_test_source(calls, size)

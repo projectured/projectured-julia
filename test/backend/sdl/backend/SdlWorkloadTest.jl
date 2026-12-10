@@ -2,6 +2,12 @@
 # `take_from_devices!` as the event that went in, the focus events stay out of the
 # queue while a workload runs, and the gestures of the window run on SDL.
 
+using ProjecturedKernel.BackendModule: take_from_devices!
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, KeyUp, ModifierKeys, MouseDown,
+    MouseMove, MouseUp, WindowInput
+using ProjecturedPlatform.DisplayModule: has_workload_inputs, send_workload_inputs!
+
 # An event with its time left out, to compare an event that went in with the one
 # that came out.
 _get_workload_event_fields(event) =

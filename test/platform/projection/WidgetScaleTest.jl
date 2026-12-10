@@ -4,6 +4,15 @@
 
 using ProjecturedKernel.CellModule: Cell
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsRect,
+    GraphicsText, GraphicsTheme, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
+    get_theme_defaults, make_scaled_theme
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCheckbox, WidgetLabel,
+    WidgetRadioGroup, WidgetTabbedPane, WidgetTheme, WidgetToGraphics
+
 _scale_test_measure = FixedMeasure(8, 12, 4, 0)
 
 # The widget projection that draws with the default widget theme, scaled by

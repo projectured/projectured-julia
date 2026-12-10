@@ -2,6 +2,8 @@
 # literal text, a regular expression, the flag for case, an empty pattern, and a
 # pattern that does not compile.
 
+using ProjecturedPlatform.TextModule: make_text_pattern
+
 function test_text_pattern()
 @testset "TextPattern" begin
 

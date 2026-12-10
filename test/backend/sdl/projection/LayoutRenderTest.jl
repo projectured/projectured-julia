@@ -1,3 +1,16 @@
+using ProjecturedKernel.CellModule: Cell, Computation
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsRect
+using ProjecturedPlatform.LayoutModule: Content, FlowLayout, GridLayout, HorizontalLayout,
+    Relative, VerticalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane
+
 # A row, a column and a grid of 60 cards in a scroll pane of a window of 1100 by 500
 # pixels. Each card holds a picture whose pixels are a cell that records its read,
 # as the pixel cell of a picture file is a cell that only a paint reads. The render

@@ -1,3 +1,10 @@
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: Content, Fill, Fixed, LayoutConstraint,
+    LayoutToGraphics, VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetSplitPane,
+    WidgetToGraphics
+
 # A split pane must follow its slot list. Every per-slot cell, child IoMap and
 # canvas child is built for a count, so a slot added or removed only reaches the
 # screen if the printer re-derives — and a test that asserts on the widget alone

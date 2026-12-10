@@ -1,3 +1,12 @@
+using ProjecturedKernel.EventModule: MouseDown, MouseMove, WindowClose, WindowDefocus,
+    WindowInput
+using ProjecturedKernel.OperationModule: Operation
+using ProjecturedPlatform.GestureTrackingModule: make_gesture_tracking_document
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.ScreenModule: CloseWindowOperation, OpenWindowOperation,
+    ScreenDocument, ScreenToScreen, WindowDocument, WindowManagingProjection
+using ProjecturedPlatform.TooltipModule: TooltipDecoratorProjection, TooltipSource
+
 function test_tooltip()
 @testset "TooltipDecoratorProjection + WindowManagingProjection" begin
 

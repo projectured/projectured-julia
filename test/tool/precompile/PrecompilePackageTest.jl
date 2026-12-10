@@ -1,6 +1,8 @@
 # A probe package in a temporary repository, built in new processes at each value
 # of its two preferences, and recorded once.
 
+using ProjecturedPrecompile.PrecompileModule: read_recorded_calls, write_recorded_calls!
+
 const _PROBE = "CompileAheadProbe"
 
 const _PROBE_SOURCE = """

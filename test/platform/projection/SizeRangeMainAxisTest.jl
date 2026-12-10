@@ -1,3 +1,10 @@
+using ProjecturedKernel.ProjectionModule: with_size_range
+using ProjecturedPlatform.LayoutModule: Fill, Fixed, GridLayout, HorizontalLayout,
+    LayoutConstraint, VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetScrollPane,
+    WidgetText, WidgetToGraphics
+
 # A layout printed in an exact width, and the width that each of its children
 # draws, in order.
 function _range_layout_child_widths(layout, width)

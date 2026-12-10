@@ -5,6 +5,15 @@
 # where each line ends rather than count the lines: a line that ends past the
 # box is the fault, whatever its number.
 
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernel.SelectionModule: get_stored_selection, set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset
+using ProjecturedPlatform.TextModule: TextView, make_flat_caret_reference
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel, WidgetText,
+    WidgetToGraphics
+
 function test_widget_text_wrap()
 @testset "a widget breaks its own text to the box" begin
 

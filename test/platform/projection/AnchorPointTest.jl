@@ -1,3 +1,9 @@
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, find_reference_box
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: Inset, Point2D
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetComposite, WidgetMenu,
+    WidgetMenuItem, WidgetShell
+
 # The position of a widget through `map_reference_forward`: a document reference
 # maps to the output reference of the node that draws the widget, and the box of
 # that node (`find_reference_box`) is the widget's absolute graphics position.

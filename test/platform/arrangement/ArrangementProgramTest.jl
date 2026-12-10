@@ -3,6 +3,15 @@
 # same reference before and after the first call, the empty calls that take the
 # filter and the sort away, and the arrangement as a transparent wrapper.
 
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.ArrangementModule: ArrangementDocument, ArrangementEntry,
+    filter_collection!, sort_collection!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: describe_document
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 function test_arrangement_program()
 @testset "code filters and sorts a collection" begin
     vector(values) = CellVector(Cell[Cell(v) for v in values])

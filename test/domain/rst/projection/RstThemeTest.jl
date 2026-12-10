@@ -4,6 +4,17 @@
 # source form and in the rendered form, and an RST projection that a builder
 # gives no style has the default styles.
 
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ColorRole, FixedMeasure,
+    get_scaled_theme!, get_theme_value, is_color_equal, resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: SyntaxTheme, SyntaxToText
+using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics
+using ProjecturedRST.RstModule: RstDirectiveOptionToSyntaxNode, RstFieldToSyntaxNode,
+    RstSectionToStyledNode, RstSectionToVerticalLayout, RstText, RstTextToSyntaxLeaf,
+    RstTheme, RstToSyntax, get_rst_style, parse_rst
+
 # The size of the font of each text the rendered RST form draws for `document`
 # with `appearance`, in a fixed measure: the source form goes through the
 # natural renderer (`draw_font_sizes`), and the rendered form — which the

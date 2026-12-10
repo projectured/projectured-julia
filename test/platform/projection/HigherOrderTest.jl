@@ -1,3 +1,7 @@
+using ProjecturedKernel.IoMapModule: SimpleIoMap
+using ProjecturedKernel.ProjectionModule: Projection, make_child_context
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 function test_switching()
 @testset "SwitchingProjection reactive index" begin
 

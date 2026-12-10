@@ -4,6 +4,17 @@
 # text that keeps its size is drawn by a projection that a builder left at its
 # default theme.
 
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree, make_tabs_projection
+using ProjecturedPlatform.ShellModule: make_opened_window_projections,
+    make_window_shell_document, make_window_shell_projection
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceColors, AppearanceScale,
+    ColorRole, FixedMeasure, StyleColor, is_color_equal, resolve_theme_color, scale_length
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCheckbox, WidgetLabel,
+    WidgetStatusBar
+
 _builder_test_measure = FixedMeasure(8, 12, 4, 0)
 
 # The size and the color of the font of each text that a canvas tree draws.

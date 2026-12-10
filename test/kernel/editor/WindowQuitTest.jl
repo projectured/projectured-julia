@@ -17,6 +17,8 @@ import ProjecturedKernel.EditorModule
 import ProjecturedKernel.EditorModule: Editor
 using ProjecturedKernelExample
 
+using ProjecturedKernel.DeviceModule: Device
+
 # A document to hang the pipeline on.
 @document struct EscapeProbe
     value::Int = 0

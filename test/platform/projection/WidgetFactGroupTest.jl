@@ -2,6 +2,19 @@
 # pairs. The labels stand in one column as wide as the widest label, the values in
 # a column beside it, and every gap, font and colour comes from the theme.
 
+using ProjecturedKernel.EventModule: MouseDown, MouseMove
+using ProjecturedKernel.GestureModule: DragMove, MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation
+using ProjecturedKernel.ProjectionModule: with_bounded_size
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.DomainModule: accepts_pasted_text
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    PointReferenceStep
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleColor, compute_line_box,
+    get_theme_defaults, is_color_equal
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetBadge, WidgetButton,
+    WidgetFact, WidgetFactGroup, WidgetTheme, WidgetToGraphics
+
 _fact_stub = FixedMeasure(10, 18, 6, 0)      # every character is 10 wide, every line 18 tall
 _fact_theme = get_theme_defaults(WidgetTheme)
 _fact_proj() = RecursiveProjection(TypeDispatchingProjection(WidgetToGraphics(; measure = _fact_stub).dispatch))

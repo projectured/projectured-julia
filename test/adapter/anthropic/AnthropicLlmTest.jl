@@ -3,6 +3,8 @@
 # Nothing here reaches the network, except the one test that asks the real API
 # and skips itself when no key is exported.
 
+using ProjecturedKernel.LlmModule: LlmContent, LlmThinking
+
 # One answer of the Models API, as the documentation shows it: newest first, and
 # each model with the capability block that says which thinking it takes. The
 # second entry is the newest model that takes adaptive thinking, and the first

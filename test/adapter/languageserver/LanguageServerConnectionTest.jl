@@ -3,6 +3,10 @@
 # a request with no answer, the end of the server, and the stop. A server in this
 # process answers; one test starts a command that is not installed.
 
+using ProjecturedLanguageServer.LanguageServerModule: LanguageServerConnection,
+    LanguageServerException, is_language_server_running, make_file_uri,
+    send_language_server_request!, start_language_server!, stop_language_server!
+
 function test_language_server_connection()
 @testset "LanguageServerConnection" begin
 

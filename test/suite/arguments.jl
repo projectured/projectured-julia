@@ -26,6 +26,8 @@
 # a line of text.
 # ============================================================================
 
+using ProjecturedExample: paths
+
 "The folders the rule covers: the code a person writes, and not the tests."
 const ARGUMENT_ROOTS = ["source", "example"]
 

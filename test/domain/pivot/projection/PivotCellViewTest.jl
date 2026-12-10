@@ -1,3 +1,21 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceReferencedValueOperation,
+    ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent,
+    with_exact_size
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedPivot: PivotModule
+using ProjecturedPivot.PivotModule: PivotDimension, PivotMeasure, PivotNumberView,
+    PivotPartTable, PivotRowsView, collect_pivot_cell_views, get_pivot_cell_view,
+    get_pivot_cell_view_lines, make_pivot_table
+using ProjecturedPlatform.CollectionModule: CellVector, get_table_row_count, get_table_value
+using ProjecturedPlatform.DomainModule: compute_context_menu
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetMenuItem
+
 """
 The views of a cell: the automatic choice, the rows of a part as a table, the
 menus that choose a view and an aggregate, and the version of the source that an

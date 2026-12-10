@@ -3,6 +3,22 @@
 # part, and at each point the pointer shows the shape of the part exactly where a
 # press reaches it.
 
+using ProjecturedKernel.EventModule: MouseDown
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    StartDragOperation, WrappingOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport,
+    find_pointer_shape
+using ProjecturedPlatform.LayoutModule: Fixed, LayoutToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, StyleFont, StyleText,
+    color_black
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextToGraphics
+using ProjecturedPlatform.WidgetModule: CloseTabOperation, DragTabOperation,
+    InvokeActionOperation, OpenTabOperation, WidgetButton, WidgetLabel, WidgetTabbedPane,
+    WidgetTable, WidgetTableColumn, WidgetText, WidgetTextarea, WidgetToGraphics,
+    make_widget_table_row
+
 const _POINTER_PART_MODIFIERS = ModifierKeys()
 const _POINTER_PART_MEASURE = FixedMeasure(10, 18, 6, 0)
 

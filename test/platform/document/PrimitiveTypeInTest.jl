@@ -4,6 +4,20 @@
 # through a real editor, on the natural renderer, which draws a primitive through
 # the text domain, and on a renderer that draws it through the syntax domain.
 
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, find_typed_character
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedKernelExample: HeadlessBackend, push_event!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveInsertion,
+    PrimitiveNumber
+using ProjecturedPlatform.StyleModule: Appearance, FixedMeasure, FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: PrimitiveInsertionToSyntaxLeaf,
+    PrimitiveNumberToSyntaxLeaf
+using ProjecturedPlatform.TextModule: PrimitiveNumberToText, TextToGraphics
+
 # The natural renderer with a row that draws each primitive on its own through
 # the syntax domain. Inside a syntax tree, which a collection of the syntax
 # domain prints, the tree maps a key back itself, so the reader of the leaf, and

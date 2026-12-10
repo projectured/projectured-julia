@@ -31,6 +31,13 @@
 # pipeline so the child still projects normally (the node's output is built
 # from genuine child IoMaps and forces without error).
 
+using ProjecturedExample: examples
+using ProjecturedKernel.ProjectionModule: Projection, print_document
+using ProjecturedKernelExample: Example
+using ProjecturedKernelTest: _walk!, select_by_name
+using ProjecturedPlatformTest: _collect_iomaps, _format_round_trip_fault,
+    find_reference_round_trip_faults
+
 mutable struct _SpyRecursion <: Projection
     real::Any        # the real pipeline a child re-enters (normally a RecursiveProjection)
     count::Base.RefValue{Int}

@@ -14,6 +14,16 @@
 # the JsonNothing case (which is not present in `json_example`).
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedJSON.JsonModule: JsonInsertion, JsonNothing, JsonNull, JsonNumber,
+    JsonObject, JsonString
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, strip_reference_types
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+
 _jpn_str(p) = string(strip_reference_types(p))
 const _JPN_CS       = KeyDown(:space, ModifierKeys(ctrl=true); time = 0.0)
 const _JPN_CTRL_END = KeyDown(:end, ModifierKeys(ctrl=true); time = 0.0)

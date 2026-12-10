@@ -5,6 +5,28 @@
 # evaluation of that editor, so it joins the list of its session. The probe tasks
 # are those of `TaskGroupTest.jl` and `TaskGroupToWidgetTest.jl`.
 
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: is_self_contained_operation
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernel.ToolModule: run_with_evaluation_editor
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform: TaskModule
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree, get_pane_groups
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TaskModule: CloseTaskGroupOperation, ClosedTaskGroup, ProgramTask,
+    RerunTaskGroupOperation, StartTaskGroupOperation, StopTaskGroupOperation,
+    StopTaskOperation, TaskGroup, TaskGroupDocument, add_task_group!,
+    build_task_group_document_counts, close_task_group!, collect_work_items,
+    compute_task_group_summary, describe_task, describe_task_group, drain_task_feed!,
+    find_task_group, get_session_task_group_list, get_task_document_result, get_task_group,
+    get_task_output, is_task_group_running, list_task_groups, rerun_tasks!, run_tasks!,
+    select_task_document!, start_task_group_document!, stop_task!, stop_task_group!,
+    stop_tasks!, wait_for_task_group!, wait_for_tasks!, wait_task_group,
+    wrap_task_group_document
+
 # An editor that records the operations of a group that it evaluates, and
 # evaluates them as the editor it holds.
 struct _TaskOperationSpy

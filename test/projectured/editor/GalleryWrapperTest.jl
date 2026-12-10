@@ -14,6 +14,24 @@ using ProjecturedExample: make_dragging_document, make_dragging_projection,
 using ProjecturedKernel.ReferenceModule: evaluate_reference
 using ProjecturedPlatform.CollectionModule: ListNode
 
+using ProjecturedExample: examples
+using ProjecturedJSONExample: make_json_document_example, make_json_projection_example
+using ProjecturedKernel: EditorModule
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EditorModule: run_frame!
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseDown,
+    MouseMove, MouseUp, WindowInput
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: QuitEditorOperation
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ReferenceModule: @reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedKernelExample: HeadlessBackend, push_event!
+using ProjecturedPlatform.DraggingModule: DraggingState
+using ProjecturedPlatform.GestureHelpModule: CommandPaletteDecoratorProjection
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.WidgetModule: WidgetShell
+
 # The number of text leaves a canvas draws. An empty frame counts 0, so this
 # separates "renders the content" from "renders a frame around nothing".
 function _gw_count_texts(x)

@@ -1,3 +1,7 @@
+using ProjecturedPlatform.StyleModule: StyleFont, compute_font_path, compute_text_extent,
+    font_ascent, font_cap_height, font_descent, font_line_height, font_x_height,
+    get_glyph_id, get_kerning, get_vertical_metrics, load_truetype_font, with_font_size
+
 # The vertical metrics a baseline-aligned layout needs, read from the font's own
 # tables. The numbers below are DejaVu's, so a font asset that changes silently
 # fails here rather than in a formula.

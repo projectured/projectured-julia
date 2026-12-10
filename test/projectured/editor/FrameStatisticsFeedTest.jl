@@ -3,6 +3,41 @@
 # only with frames, so it never wakes: a wake would make frames feed
 # themselves. The table summarizes the recent frames, and the plot draws them.
 
+using ProjecturedChart.ChartModule: FrameTimeSeriesToChart
+using ProjecturedKernel: EditorModule
+using ProjecturedKernel.CellModule: @computation, AbstractCell, Cell
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, FRAME_PARTS, build_editor, drain_feeds!,
+    get_frame_part_measurement_name, run_frame!
+using ProjecturedKernel.EventModule: ModifierKeys, MouseDown, MouseScroll, MouseUp,
+    WindowInput
+using ProjecturedKernel.FeedModule: Feed, compute_wake_deadline
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.GestureModule: DragEnd, DragMove, MouseClick, MouseDwell
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation, DoNothingOperation,
+    ReplaceReferencedValueOperation, ReplaceViewStateOperation, StartDragOperation,
+    evaluate_operation, get_wrapped_operation
+using ProjecturedKernel.PerformanceModule: FrameMeasurementStore,
+    compute_frame_measurement_summary, get_frame_measurement_names,
+    record_frame_measurements!
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent,
+    with_exact_size
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.FrameStatisticsModule: FrameStatistics, FrameStatisticsFeed,
+    FrameStatisticsRow, FrameStatisticsToWidget, FrameTimeSeries, flush_frame_statistics!,
+    flush_frame_time_series!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: Fixed
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, is_color_equal
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetToggle,
+    make_owned_scroll_bar_drag
+
 # The parts that the widget projection draws: the head line, the title and the
 # table of the parts of a frame, the title and the table of the other
 # measurements, and the title and the table of the frames, which is the last.

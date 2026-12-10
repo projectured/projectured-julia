@@ -1,3 +1,23 @@
+using ProjecturedKernel.BackendModule: get_display_size, initialize_backend!,
+    open_native_windows!, quit_backend!, take_from_devices!, wait_for_input,
+    write_to_devices!
+using ProjecturedKernel.CellModule: @computation, Cell
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse,
+    get_device_pixel_ratio
+using ProjecturedKernel.EventModule: DisplayUpdate, MouseDown, MouseMove, WindowInput,
+    WindowResize
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, layout_none
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: CopyingProjection, IdentityProjection,
+    RecursiveProjection, TypeDispatchingProjection
+using ProjecturedPlatform.ScreenModule: FixedPlacement, RenderSettings, ScreenDocument,
+    ScreenToScreen, WindowDocument, WindowManagingProjection, WindowPlace,
+    is_automatic_window_place, is_window_placed
+using ProjecturedPlatform.SettingsModule: apply_settings!, is_settings_target,
+    read_settings!
+
 function test_native_window()
 @testset "native windows opened before the first projection" begin
 

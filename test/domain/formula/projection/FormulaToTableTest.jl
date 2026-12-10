@@ -1,3 +1,11 @@
+using ProjecturedFormula.FormulaModule: ComputeFormulasOperation, FormulaEnvironment,
+    FormulaEnvironmentToTable, FormulaFormula
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, with_exact_size
+using ProjecturedPlatform.TooltipModule: TooltipNote
+
 """
     test_formula_grid()
 

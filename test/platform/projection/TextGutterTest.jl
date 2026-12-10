@@ -1,3 +1,7 @@
+using ProjecturedKernel.IoMapModule: get_iomap_projection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TextModule: get_flat_string
+
 """
 Tests for the gutter of a text: `TextGutterToGraphics` lays out the lanes of one
 line, and `TextBlockToScrollLayout` puts the gutter of each line beside it, on

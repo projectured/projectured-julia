@@ -22,6 +22,18 @@
 
 # ── Phase 1: the IoMap tree ──────────────────────────────────────────────────
 
+using ProjecturedExample: examples
+using ProjecturedKernel.CellModule: Cell, ReactiveCell, is_cell_valid, set_cell_computation!
+using ProjecturedKernel.IoMapModule: IoMap, SimpleIoMap, get_iomap_input, get_iomap_output,
+    get_iomap_projection
+using ProjecturedKernel.ProjectionModule: map_reference_forward, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep,
+    annotate_reference_types, evaluate_reference, extend_reference, get_reference_steps,
+    search_references, strip_reference_types
+using ProjecturedKernelTest: _WALK_MAX_DEPTH, select_by_name
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+
 """
     IoMapNode
 

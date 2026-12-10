@@ -2,6 +2,19 @@
 # content, the outline that the drawing paints, where an edge stops at it, and
 # where a curved edge leaves it.
 
+using ProjecturedGraph.GraphModule: EdgeLayout, GraphEdge, GraphGraph,
+    GraphGraphToGraphLayout, GraphLayout, GraphLayoutToGraphicsCanvas, GraphVertex,
+    GridEmbedding, VertexLayout
+using ProjecturedJSON.JsonModule: JsonString
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.ProjectionModule: map_reference_backward, print_document
+using ProjecturedKernel.ReferenceModule: ElementReferenceStep, FieldReferenceStep,
+    get_reference_steps, strip_reference_types
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsPolygon,
+    GraphicsPolyline, GraphicsRect, GraphicsSpline, PointReferenceStep
+using ProjecturedPlatform.StyleModule: FixedMeasure, is_color_equal
+
 # The drawing of one box of each of `shapes` side by side, 200 px apart, each the
 # box `(x, 40, w, h)` of the layout, and an edge from the first box to each other
 # one, as its IO map.

@@ -1,3 +1,12 @@
+using ProjecturedKernel.CellModule: @computation, Cell, invalidate_cell!, is_cell_valid,
+    set_cell_computation!
+using ProjecturedPlatform.CollectionModule: CellVector, ListNode
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsImage,
+    GraphicsRect, GraphicsText, GraphicsViewport, get_graphics_size, layout_none,
+    layout_vertical
+using ProjecturedPlatform.StyleModule: StyleFont, color_black, color_red, color_transparent,
+    make_affine_scale
+
 function test_dirty_rect()
 @testset "dirty-rectangle analysis" begin
 

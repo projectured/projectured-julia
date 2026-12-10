@@ -2,6 +2,10 @@
 # binds. That surface is the one of the application, with every package of the
 # umbrella loaded, so these tests live in the umbrella suite.
 
+using ProjecturedKernel: ToolModule
+using ProjecturedKernel.ToolModule: ToolSet, call_tool, execute_julia_code!,
+    get_last_evaluated_value, list_resources, list_tools, register_default_tools!
+
 # After register_default_tools! the search tools are registered, and no resource
 # for each function is.
 function test_search_tools_registered()

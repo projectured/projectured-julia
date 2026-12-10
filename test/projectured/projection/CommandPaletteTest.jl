@@ -3,6 +3,31 @@
 # read one collected set of bindings as GestureRows — and it opens in the context
 # menu window, as a list that a person types into.
 
+using ProjecturedExample: ProjecturedExample, make_command_palette_decorator_projection
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber, JsonObject
+using ProjecturedJSONExample: make_json_document_example, make_json_projection_example
+using ProjecturedKernel.DocumentModule: get_wrapped_document
+using ProjecturedKernel.EditorModule: run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, WindowInput
+using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings,
+    fire_named_gesture_binding, read_gesture
+using ProjecturedKernel.IntentModule: CollectIntents, Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: DoNothingOperation, Operation,
+    ReplaceSelectionOperation, ReplaceViewStateOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ElementReferenceStep, EmptyReference,
+    FieldReferenceStep, extend_reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedKernelExample: HeadlessBackend, push_event!
+using ProjecturedPlatform.ClipboardModule: make_clipboard_document,
+    make_clipboard_projection
+using ProjecturedPlatform.GestureHelpModule: CommandPaletteDecoratorProjection, GestureRow,
+    ToggleCommandPaletteOperation, make_command_palette_list
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetChoiceList,
+    make_shell_top_placement
+using ProjecturedXML.XmlModule: XmlElement
+
 # Four rows covering every case the palette distinguishes: a row that can run and
 # has a gesture, one that can run with no gesture, one from a deeper stage, and one
 # that cannot run right now. A row carries the operation it would apply; `nothing`

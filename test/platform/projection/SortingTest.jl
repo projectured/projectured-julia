@@ -1,3 +1,5 @@
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 function test_sorting()
 @testset "SortingProjection" begin
 

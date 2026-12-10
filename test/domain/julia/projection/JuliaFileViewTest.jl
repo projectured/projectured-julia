@@ -1,6 +1,17 @@
 # The code of a Julia file in its tab has a gutter of numbers and fold triangles;
 # the same code inside another document draws with no gutter.
 
+using ProjecturedJulia.JuliaModule: JuliaFile, parse_julia
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, with_exact_size
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedPlatform.UndoModule: UndoBuffer
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane
+
 # The text of every `GraphicsText` that `node` draws, in order.
 function _julia_file_view_texts(node, out = String[])
     if node isa GraphicsText

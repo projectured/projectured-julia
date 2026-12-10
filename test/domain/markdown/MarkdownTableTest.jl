@@ -4,6 +4,24 @@
 # are the paragraphs of the table, so the page draws each one as prose, and both
 # maps only rename the steps between the page and an entry.
 
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EventModule: ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: PrinterContext, map_reference_backward,
+    map_reference_forward, print_document, read_intent, with_exact_size
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, get_reference_steps, strip_reference_types
+using ProjecturedMarkdown.MarkdownModule: MarkdownRootToVerticalLayout, MarkdownTable,
+    parse_markdown
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetTable, get_widget_table_column_count
+
 function test_markdown_page_table()
 @testset "a table on a page is a widget table" begin
 

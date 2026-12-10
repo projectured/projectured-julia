@@ -1,3 +1,24 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonInsertion, JsonNull, JsonNumber,
+    JsonObject, JsonObjectEntry, JsonString, JsonToSyntax
+using ProjecturedKernel.CellModule: @computation, Cell, is_cell_valid
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: describe_gesture_pattern
+using ProjecturedKernel.IntentModule: CollectIntents, Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceReferencedValueOperation,
+    ReplaceSelectionOperation, evaluate_operation, replace_mouse_target!
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference,
+    ElementReferenceStep, EmptyReference, FieldReferenceStep, get_reference_head,
+    is_reference_equal, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.PrimitiveModule: ReplaceNumberRangeOperation,
+    ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText, is_on_closing_delimiter, render
+using ProjecturedPlatform.TextModule: TextToGraphics, get_flat_string
+
 function test_json_to_syntax()
 @testset "JsonToSyntax" begin
 

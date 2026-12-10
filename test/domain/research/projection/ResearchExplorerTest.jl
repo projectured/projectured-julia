@@ -1,3 +1,11 @@
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.ReferenceModule: strip_reference_types
+using ProjecturedPlatform.DomainModule: get_document_decoration, get_insertion_aliases,
+    get_insertion_candidates, make_insertion_document
+using ProjecturedPlatform.TreeModule: collect_tree_children, format_tree_node_label,
+    has_tree_children, is_explorer_entry_type
+using ProjecturedResearch.ResearchModule: ResearchStudy
+
 """
     test_research_explorer()
 

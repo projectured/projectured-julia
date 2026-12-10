@@ -6,6 +6,18 @@
 # blocks fall back to fenced text.
 
 
+using ProjecturedJSON.JsonModule: JsonDocument
+using ProjecturedJulia.JuliaModule: JuliaDocument
+using ProjecturedMarkdown.MarkdownModule: MarkdownCode, MarkdownDocument, MarkdownHeading,
+    MarkdownParagraph, MarkdownStrong
+using ProjecturedPlatform: AssistantModule
+using ProjecturedPlatform.AssistantModule: parse_markdown_blocks
+using ProjecturedPlatform.ConversationModule: ConversationDraft, ConversationPart,
+    finalize_draft!
+using ProjecturedPlatform.NaturalModule: print_natural_text
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedXML.XmlModule: XmlDocument
+
 # The inline/block children of a container Markdown node (root, paragraph, …),
 # which forward the vector protocol over their children (@forward_vector_protocol).
 _md_kids(d) = [d[i] for i in 1:length(d)]

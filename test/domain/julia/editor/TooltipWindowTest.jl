@@ -6,6 +6,38 @@
 # backend — PAR-MANY-WINDOWS — so the proof is the window that appears, not the
 # operation that comes back.
 
+using ProjecturedJulia.JuliaModule: JuliaFunction, JuliaToSyntax, parse_julia
+using ProjecturedKernel.CellModule: Cell, unwrap_cell
+using ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor, read_rooted_operation, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseDown, MouseMove,
+    WindowInput
+using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: QuitEditorOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, Projection,
+    make_introduced_reference, print_document
+using ProjecturedKernel.ReferenceModule: ConcreteReference, ElementReferenceStep,
+    EmptyReference, FieldReferenceStep, RangeReferenceStep, annotate_reference_types,
+    concat_references, evaluate_reference, extend_reference, is_reference_prefix,
+    search_references, strip_reference_types
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsRect, find_reference_box
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics, make_natural_tooltip_row
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.ScreenModule: WindowDocument, make_tracking_screen,
+    make_window_scene, make_window_scene_projection
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: Appearance, FixedMeasure, FontFileMeasure, Point2D,
+    get_scaled_theme!, is_color_equal
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedPlatform.TooltipModule: TooltipContent, TooltipTheme, TooltipWindowState,
+    get_tooltip_style, wrap_tooltip_window
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetComposite, WidgetLabel,
+    WidgetScrollPane
+
 # A group that can say something, with a label that says something and one that
 # says nothing inside it.
 _tw_labels(; group = nothing) = WidgetComposite(Any[

@@ -7,6 +7,29 @@
 # with `SDL_VIDEODRIVER=offscreen`, so no window opens on a display. The harness is
 # `FrameGuard.jl` of the kernel tests.
 
+using ProjecturedKernel.BackendModule: quit_backend!
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, post_operation!,
+    run_frame!
+using ProjecturedKernel.FaultModule: FaultPolicy
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep,
+    RangeReferenceStep, extend_reference, get_reference_steps, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedKernelTest: FLAT_ALLOCATION_RATIO, FLAT_TIME_RATIO, FrameScene,
+    compute_frame_growth, measure_frame_work, print_frame_work
+using ProjecturedPlatform.ApplicationModule: make_application_document,
+    make_application_projection, make_application_wrappers, start_application!
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.FocusModule: find_view_path
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.SettingsModule: make_settings
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.WidgetModule: OpenFileOperation
+using ProjecturedSDL: ProjecturedSDL
+using ProjecturedSDL.SdlModule: SdlBackend
+
 const _WINDOW_GUARD_SDL = ProjecturedSDL.SdlModule
 
 const _WINDOW_GUARD_WIDTH, _WINDOW_GUARD_HEIGHT = 1600, 1000

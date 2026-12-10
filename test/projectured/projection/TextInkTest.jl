@@ -1,3 +1,19 @@
+using ProjecturedConversationExample: make_conversation_widget_projection_example
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, with_exact_size
+using ProjecturedMarkdown.MarkdownModule: parse_markdown
+using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationPart,
+    ConversationTurn, EvaluatorForm
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, Point2D, StyleFont, color_black,
+    compute_text_extent
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel, WidgetScrollPane,
+    WidgetTable, WidgetToGraphics
+
 # No viewport cuts the ink of a text: the box of every drawn text, as a backend
 # draws it (`compute_text_extent`), is inside every viewport around it. The cases
 # are the places where a line box sized by the em size of a font cut the

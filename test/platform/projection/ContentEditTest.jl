@@ -3,6 +3,13 @@
 # deepest view above the written place. The content type and its view type are
 # those of the test of the declaration.
 
+using ProjecturedKernel.IntentModule: CollectedIntentsOperation
+using ProjecturedKernel.OperationModule: CompoundOperation, ShowSelectionOperation,
+    get_wrapped_operation, make_replace_document_operation
+using ProjecturedKernel.SelectionModule: get_stored_selection, set_selection!
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxNode
+using ProjecturedPlatform.TextModule: TextString
+
 function test_content_edit()
 @testset "An edit through a view writes the content" begin
 

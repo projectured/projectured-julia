@@ -3,6 +3,15 @@
 # it records. The content is the shelf of `NavigatorVisitsTest.jl`, and a library
 # of two shelves for the choices of a field.
 
+using ProjecturedKernel.EventModule: KeyPress, MouseDown, MouseUp, WindowInput,
+    find_typed_character
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedPlatform.NavigatorModule: Navigator, find_navigator_choices,
+    get_navigator_page, get_navigator_page_address, make_navigator_back_operation,
+    make_navigator_choice_operation
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 @document struct NavigatorTestLibrary
     title::String
     fiction::Any

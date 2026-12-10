@@ -1,3 +1,19 @@
+using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseDown, MouseMove, MouseUp
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, get_mouse_target,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.FocusModule: FocusCyclingProjection, get_first_focusable_path,
+    get_last_focusable_path
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsImage, GraphicsRect
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics, VerticalLayout
+using ProjecturedPlatform.StyleModule: FixedMeasure, ImageMemory, Point2D, StyleFont,
+    compute_text_extent
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetButton, WidgetCard,
+    WidgetCheckbox, WidgetComposite, WidgetLabel, WidgetMenuItem, WidgetRadioGroup,
+    WidgetSelect, WidgetSlider, WidgetSwitch, WidgetText, WidgetTextarea, WidgetToGraphics,
+    WidgetToggle, WidgetToggleGroup
+
 mutable struct _WidgetButtonMockEditor
     document::Any
 end

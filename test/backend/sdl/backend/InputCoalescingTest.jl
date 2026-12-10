@@ -3,6 +3,11 @@
 # The events are pushed onto the real SDL queue, so what is tested is the path
 # the editor actually runs, not a stand-in for it.
 
+using ProjecturedKernel.BackendModule: take_from_devices!
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, KeyUp, MouseButtons, MouseDown,
+    MouseMove, MouseScroll, MouseUp, WindowDefocus, WindowInput, WindowLeave, get_event_time
+
 # The SDL bindings, reached through the backend package: this test package
 # depends on `ProjecturedSDL`, not on SDL itself.
 const _SDL = ProjecturedSDL.SdlModule.SimpleDirectMediaLayer.LibSDL2

@@ -1,6 +1,23 @@
 # The walk-through of a workflow, from its empty document to its file, with the
 # gestures of a person: the keys, the presses on the marks and the menus of the rows.
 
+using ProjecturedKernel.EditorModule: run_print_stage!
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, DoNothingOperation,
+    ReplaceReferencedValueOperation, evaluate_invertible_operation!, evaluate_operation
+using ProjecturedKernel.ProjectionModule: read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep,
+    RangeReferenceStep, extend_reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, replace_selection!
+using ProjecturedPlatform: UndoModule
+using ProjecturedPlatform.DomainModule: make_insertion_document
+using ProjecturedPlatform.OutlineModule: make_add_element_operation
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+using ProjecturedPlatform.UndoModule: is_undo_step
+using ProjecturedWorkflow.WorkflowModule: WorkflowDecision, WorkflowStep
+
 # Whether `operation` writes `value` into `node`, at any depth of its compounds.
 _holds_workflow_write(operation, node, value) =
     operation isa ReplaceReferencedValueOperation ? operation.document === node && operation.value === value :

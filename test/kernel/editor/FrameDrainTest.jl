@@ -20,6 +20,8 @@ import ProjecturedKernel.OperationModule: Operation, evaluate_operation, invalid
                                           InvalidateProjectionOperation
 using ProjecturedKernelExample
 
+using ProjecturedKernel.DeviceModule: Device
+
 @document struct FrameDrainProbe
     value::Int = 0
 end

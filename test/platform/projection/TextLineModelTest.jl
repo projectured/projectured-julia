@@ -1,3 +1,12 @@
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText
+using ProjecturedPlatform.StyleModule: AtLeastSpacing, ExactSpacing, FixedMeasure,
+    FontFileMeasure, FontMetrics, MultipleSpacing, SingleSpacing, StyleFont, color_black,
+    compute_text_extent
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextToGraphics
+
 # The line model of `TextToGraphics`: every box of a line sits on one baseline,
 # a line is as high as its fonts ask, and the line spacing sets the distance to
 # the next line. Two fonts with fixed metrics make every number exact: `small`

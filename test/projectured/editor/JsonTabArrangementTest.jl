@@ -4,6 +4,30 @@
 # printer of a JSON array reads no arrangement, so the find shows no count and a
 # filter hides no element, with views and with no view.
 
+using ProjecturedJSON.JsonModule: JsonFile, parse_json
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!,
+    read_rooted_operation, run_frame!
+using ProjecturedKernel.EventModule: ModifierKeys, MouseMove
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: Operation, WrappingOperation, evaluate_operation,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: read_intent
+using ProjecturedKernel.ReferenceModule: annotate_reference_types, evaluate_reference,
+    strip_reference_types
+using ProjecturedKernelExample: HeadlessBackend
+using ProjecturedPlatform.ArrangementModule: ArrangementDocument, ArrangementFind,
+    is_in_find_field
+using ProjecturedPlatform.FileFormatModule: make_file_view
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: CellVectorView
+using ProjecturedPlatform.SerializationModule: get_file_content
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: OpenContextMenuOperation, WidgetMenuItem,
+    find_menu_item_part
+using ProjecturedPlatformTest: ProjecturedPlatformTest
+
 function test_json_tab_arrangement()
 @testset "the find and the filter of a tab wrap the view of a JSON file" begin
     names = ["pear", "apple", "fig", "grape", "papaya"]

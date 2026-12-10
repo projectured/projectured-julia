@@ -11,6 +11,24 @@
 
 using Test
 
+using ProjecturedExample: make_pane_json_projection_example
+using ProjecturedJSON.JsonModule: JsonInsertion
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedPlatform.DomainModule: DOCUMENT_INSERTION_PLACEHOLDER, DocumentInsertion,
+    DocumentNothing
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree, get_pane_focus,
+    get_pane_groups
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 # `evaluate_operation` reads the `document` field of an editor.
 mutable struct _InsertTabMockEditor; document::Any; end
 

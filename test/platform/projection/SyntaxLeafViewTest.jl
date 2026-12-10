@@ -4,6 +4,17 @@
 # keeps a caret of its own, the places of one view share its caret, and the leaf
 # and its text hold no caret. The helpers are those of `TextViewTest.jl`.
 
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, color_white
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxLeafView, SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextBlockToGraphicsCanvas, TextString,
+    TextView, TextViewToGraphicsCanvas, TextViewToGraphicsCanvasIoMap, get_flat_string,
+    make_flat_caret_reference
+
 function test_syntax_leaf_view()
 @testset "SyntaxLeafView" begin
 

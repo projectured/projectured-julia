@@ -7,6 +7,16 @@
 
 using Test
 
+using ProjecturedJSON.JsonModule: JsonFile, parse_json
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys
+using ProjecturedKernel.OperationModule: DoNothingOperation
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.DomainModule: DocumentNothing
+using ProjecturedPlatform.GestureLogModule: GestureLog, record_gesture!
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    get_pane_groups, get_pane_tab_title_string, load_user_interface, save_user_interface
+using ProjecturedPlatform.SerializationModule: get_file_content
+
 # `save_user_interface` reads the `document` field of an editor.
 mutable struct _UiFileMockEditor; document::Any; end
 

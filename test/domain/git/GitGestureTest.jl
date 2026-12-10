@@ -1,3 +1,19 @@
+using ProjecturedGit.GitModule: GitCommit, GitFileRevision
+using ProjecturedKernel.EditorModule: drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseMove, WindowInput
+using ProjecturedKernel.GestureBindingModule: GestureBinding
+using ProjecturedKernel.GestureModule: MouseClick, MouseClickPattern, MouseDwell
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceReferencedValueOperation,
+    WrappingOperation, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: read_intent
+using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.LinkModule: Url, find_url_document
+using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page
+using ProjecturedPlatform.TooltipModule: TooltipNote
+using ProjecturedPlatform.WidgetModule: OpenPageOperation, WidgetLabel
+
 """
     test_git_gestures()
 

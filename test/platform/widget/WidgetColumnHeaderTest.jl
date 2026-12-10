@@ -1,5 +1,11 @@
 using ProjecturedPlatform.ArrangementModule: make_value_list_text, is_value_listed
 
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, StyleColor,
+    get_scaled_theme!
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetTheme, compute_clicked_sort_keys,
+    compute_value_counts, find_sort_state, get_widget_style, make_field_child_reference,
+    make_filter_field, make_labeled_field, make_sort_glyph, make_value_list_dialog
+
 """
     test_widget_column_header()
 

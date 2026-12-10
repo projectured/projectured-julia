@@ -1,3 +1,5 @@
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 function test_filtering()
 @testset "FilteringProjection" begin
 

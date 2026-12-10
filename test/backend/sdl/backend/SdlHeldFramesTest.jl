@@ -3,6 +3,15 @@
 # queue with the id of a real window, so what is tested is the path that the
 # editor runs. SDL gives a pushed event the time of its push.
 
+using ProjecturedKernel.BackendModule: HeldFrameState, end_held_frames!,
+    initialize_backend!, prepare_held_frames!, quit_backend!, run_held_frame!,
+    take_from_devices!, write_to_devices!
+using ProjecturedKernel.DeviceModule: Device, Display
+using ProjecturedKernel.EventModule: KeyDown, KeyUp, MouseDown, MouseUp, WindowInput
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, layout_none
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
+
 const _SDL_WINDOW_CLOSE_EVENT = 0x0e
 const _SDLK_ESCAPE = Int32(27)
 

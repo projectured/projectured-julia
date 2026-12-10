@@ -3,6 +3,13 @@
 # of 1.5 every text of a JSON document is 1.5 times as large, and a JSON
 # projection that a builder gives no style has the default styles.
 
+using ProjecturedJSON.JsonModule: JsonBoolToSyntaxLeaf, JsonNullToSyntaxLeaf, JsonNumber,
+    JsonNumberToSyntaxLeaf, JsonStringToSyntaxLeaf, JsonTheme, JsonToSyntax, get_json_style,
+    parse_json
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ColorRole,
+    get_scaled_theme!, get_theme_value, is_color_equal, resolve_theme_color
+
 function test_json_theme()
 @testset "the JSON syntax follows the scales of the appearance" begin
     document = parse_json("""{"name": "x", "list": [1, true, null], "empty": {}}""")

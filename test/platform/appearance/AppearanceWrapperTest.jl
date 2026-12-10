@@ -8,6 +8,19 @@ import ProjecturedKernel.EditorModule: build_editor, run_frame!
 import ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse, Display
 import ProjecturedKernel.EventModule: SystemColors, SystemColorsChange, WindowInput
 
+using ProjecturedKernel.IntentModule: CollectIntents, CollectedIntentsOperation
+using ProjecturedKernel.OperationModule: CompoundOperation
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedPlatform.AppearanceModule: AdjustZoomOperation, AppearanceDocument,
+    is_appearance_change
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: PaneTree
+using ProjecturedPlatform.ScreenModule: OpenWindowOperation
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceColors, AppearanceScale,
+    ColorRole, FixedMeasure, get_base_theme, get_scaled_theme!, resolve_theme_color
+using ProjecturedPlatform.UndoModule: UndoBuffer
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetTheme
+
 _aw_measure = FixedMeasure(8, 12, 4, 0)
 
 # A projection that answers one key under Ctrl with its own operation, as a view

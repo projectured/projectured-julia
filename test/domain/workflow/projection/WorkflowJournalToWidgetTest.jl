@@ -1,3 +1,11 @@
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel
+using ProjecturedWorkflow.WorkflowModule: WorkflowJournalToWidget,
+    make_add_workflow_entry_operation, make_workflow_entry
+
 # The rows of the entries of a journal view as the view prints it now, each as the
 # text of the entry and the line under it, and the labels of its days. The output
 # is a computed cell, so a read after an edit sees the edit.

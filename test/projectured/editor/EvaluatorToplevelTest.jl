@@ -7,6 +7,42 @@
 using Test
 using ProjecturedKernel.ToolModule: ToolSet
 
+using ProjecturedJulia.JuliaModule: JuliaAssignment, JuliaBinaryOperation, JuliaCall,
+    JuliaDocument, JuliaEndOfLineComment, JuliaFor, JuliaInsertion, JuliaInteger,
+    JuliaObject, JuliaToplevel
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DocumentModule: Document, get_document_title
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown,
+    MouseScroll, MouseUp, find_typed_character
+using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings,
+    fire_named_gesture_binding, read_gesture
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: Operation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep, Reference, evaluate_reference,
+    get_reference_steps, strip_reference_types
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedKernel.ToolModule: execute_julia_code!, observe_evaluations!
+using ProjecturedPlatform.ApplicationModule: make_application_content_projections
+using ProjecturedPlatform.ConversationModule: EvaluateSelectedFormOperation,
+    EvaluatorToplevel, RecallEvaluatorFormOperation, StopEvaluatorFormOperation,
+    ToggleEvaluatorOptionOperation
+using ProjecturedPlatform.DomainModule: make_insertion_document, resolve_insertion
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsRect,
+    GraphicsText, GraphicsToGraphics, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics, parse_natural_text,
+    print_natural_text
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneToWidget, PaneTree
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString, ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_defaults
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
+using ProjecturedPlatform.WidgetModule: WidgetTheme
+
 # `execute_julia_code!` reads the `tools` field of an editor.
 mutable struct _EvaluatorToplevelMockEditor; document::Any; tools::ToolSet; end
 

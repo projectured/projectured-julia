@@ -13,6 +13,11 @@
 # a precompile workload, because a workload can only run what it can construct.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedExample: ProjecturedExample, precompile_atom_parsers, precompile_atoms
+using ProjecturedPlatform.NaturalModule: find_natural_file_format, print_natural_text
+using ProjecturedPlatform.SerializationModule: parse_document_string
+using ProjecturedPlatformTest: find_catalog_coverage_gap, test_atom_coverage
+
 # The roots of the modules whose printers the atoms of this repository cover.
 const _COVERAGE_ROOTS = ("Projectured", "Omnet")
 

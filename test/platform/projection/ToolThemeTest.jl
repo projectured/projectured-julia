@@ -4,6 +4,19 @@
 # scale of 1.5 every text of a tool is 1.5 times as large, and a tool projection
 # with no theme has the default styles.
 
+using ProjecturedPlatform.FaultViewModule: FaultLog, FaultLogEntry, FaultTheme,
+    make_fault_log_projection
+using ProjecturedPlatform.FileSystemModule: FileSystemDirectoryToSyntaxNode,
+    FileSystemFileToSyntaxLeaf, FileSystemTheme, get_file_system_style
+using ProjecturedPlatform.FrameStatisticsModule: FrameStatistics, FrameStatisticsRow,
+    FrameStatisticsTheme, make_frame_statistics_projection
+using ProjecturedPlatform.GestureLogModule: GestureLogTheme, make_gesture_log_projection
+using ProjecturedPlatform.MessageLogModule: MessageLog, MessageLogTheme,
+    make_message_log_projection, record_message!
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, get_scaled_theme!,
+    get_theme_value, is_color_equal
+using ProjecturedPlatform.UndoModule: UndoTheme, make_undo_projection
+
 # Every style field named in `roles` of `build()` holds the font size and the color
 # that `theme_type()` gives it, and of `build(theme = …)` at a font scale of
 # 1.5 a font 1.5 times as large, with the same color. `build` is the builder

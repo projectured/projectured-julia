@@ -7,6 +7,10 @@
 
 using ProjecturedACP.AcpModule: FINISHED_SUBAGENT_LIMIT
 
+using ProjecturedKernel.AgentModule: AgentQuestionRequest, AgentSignInException,
+    AgentTerminalRequest, has_agent_sign_out, has_agent_steering, sign_in_agent!,
+    sign_out_agent!, steer_agent_prompt!
+
 # Wait at most five seconds for `condition`, and answer whether it holds.
 _wait_until(condition) = timedwait(condition, 5.0; pollint = 0.01) === :ok
 

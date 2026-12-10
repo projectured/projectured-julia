@@ -7,6 +7,16 @@
 # of a scale reaches the next print. A projection built with no theme draws the
 # values of the default theme.
 
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceColors, AppearanceScale,
+    ColorRole, FixedMeasure, StyleColor, StyleText, color_black, get_scaled_theme!,
+    get_theme_defaults, get_theme_value, is_color_equal, resolve_theme_color
+using ProjecturedPlatform.SyntaxModule: PrimitiveNumberToSyntaxLeaf, SyntaxTheme
+using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics, UNSTYLED_TEXT_FONT,
+    make_text_block
+
 """
     collect_font_sizes(canvas) -> Vector{Int}
 

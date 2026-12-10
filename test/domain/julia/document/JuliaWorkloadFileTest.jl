@@ -6,6 +6,8 @@ using ProjecturedJulia.JuliaModule: JuliaModule, JuliaFile, JuliaDocument, Julia
                                     JuliaInsertion, JuliaObject, JuliaToplevel, parse_julia
 using ProjecturedPlatform.NaturalModule: print_natural_text
 
+using ProjecturedPlatform.DisplayModule: make_workload_file
+
 # The kinds that the parser never makes, each with what makes it.
 const _JULIA_KINDS_OF_AN_EDIT = Dict{Type,String}(
     supertype(JuliaInsertion) =>"the placeholder of a place that an edit leaves empty",

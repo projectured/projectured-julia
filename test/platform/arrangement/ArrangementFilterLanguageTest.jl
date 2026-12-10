@@ -5,6 +5,10 @@
 using ProjecturedPlatform.ArrangementModule: parse_filter_text, parse_name_pattern, make_value_list_text,
                                              is_value_listed
 
+using ProjecturedPlatform.ArrangementModule: ArrangementCondition, ArrangementFilter,
+    compute_filter_rows, describe_arrangement_part, is_condition_holding,
+    make_arrangement_entry
+
 # A run whose delay can be unknown.
 @document struct _FilterLanguageRun
     status::Any

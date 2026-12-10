@@ -49,6 +49,13 @@ using ProjecturedYAML.YamlModule: YamlNull, YamlBool, YamlNumber, YamlString, Ya
                                     YamlMapping, YamlMappingEntry, YamlInsertion
 using ProjecturedXML.XmlModule: XmlElement, XmlAttribute, XmlText, XmlInsertion
 
+using ProjecturedJSONExample: make_json_document_example,
+    make_json_insertion_document_example, make_json_projection_example
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernelTest: compare_content
+using ProjecturedXMLExample: make_xml_document_example, make_xml_projection_example
+using ProjecturedYAMLExample: make_yaml_document_example, make_yaml_projection_example
+
 # A mutable stand-in for the editor: construction repeatedly swaps the whole root
 # (JsonNothing → JsonInsertion/JsonNumber/…), so — like ReplTest's `_ReplEditor` —
 # the holder must let `evaluate_operation` rebind `.document`, and we re-read it.

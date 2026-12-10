@@ -1,3 +1,8 @@
+using ProjecturedPlatform: StyleModule
+using ProjecturedPlatform.StyleModule: StyleFont, _FONT_DIR, compute_font_path,
+    find_font_face, get_font_face_path, get_font_families, get_font_weights,
+    load_truetype_font, with_font_size
+
 # The registry of the bundled font faces: each face is what its file declares,
 # and the lookup follows the font matching of CSS.
 function test_font_face()

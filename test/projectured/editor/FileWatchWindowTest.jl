@@ -6,6 +6,27 @@
 
 using Test
 
+using ProjecturedExample: paths
+using ProjecturedJSON.JsonModule: JsonFile
+using ProjecturedKernel.EditorModule: build_editor, drain_feeds!, drain_operations!,
+    run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown, MouseUp,
+    WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.ReferenceModule: is_valid_reference, search_documents
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernelExample: HeadlessBackend, push_event!
+using ProjecturedPlatform.ApplicationModule: make_application_document,
+    make_application_projection, make_application_wrappers, start_application!
+using ProjecturedPlatform.FileChangeModule: get_session_file_change_store,
+    is_document_file_watched
+using ProjecturedPlatform.FileFormatModule: compute_file_text, compute_file_text_hash,
+    has_unsaved_edits
+using ProjecturedPlatform.SerializationModule: get_file_content, get_file_disk_state
+using ProjecturedPlatform.SettingsModule: make_settings
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+
 # The window of `run_application` over `paths`, on a headless backend, with the
 # first file in front, as a press on its tab puts it.
 function _fw_make_window(paths, root)

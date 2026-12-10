@@ -12,6 +12,11 @@
 # tester are in `test_catalog_examples` of `ProjecturedPlatformTest`; this file holds the
 # known failures of the catalog of this repository and its entry point.
 
+using ProjecturedExample: catalog, examples
+using ProjecturedKernelTest: TestPart, select_by_name
+using ProjecturedPlatformTest: CATALOG_TESTERS, find_part_click_mark, test_catalog_examples,
+    test_part_click, test_typein
+
 # ── Known-broken registry ──────────────────────────────────────────────────
 # Every document type is a catalog atom — including ones whose projection still has a
 # bug (a bare compound/leaf exercises paths the big curated examples don't). Such an entry

@@ -1,3 +1,17 @@
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: FormLayout, LayoutToGraphics
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.TextModule: TextBlock, TextToGraphics
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection
+using ProjecturedPlatform.WidgetModule: ObjectFieldToWidget, WidgetCheckbox, WidgetLabel,
+    WidgetSelect, WidgetText, WidgetToGraphics, make_object_field_widget,
+    make_object_field_widget_dispatch
+
 # A plain value, which is no document, with a plain value inside it, and a plain
 # value that can change in place.
 struct OfPlainWindow

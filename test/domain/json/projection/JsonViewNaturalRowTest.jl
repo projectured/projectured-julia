@@ -4,6 +4,29 @@
 # the text, and the stage that draws the view of the text. So a view keeps its caret
 # and its fold in a place that gives it no chain of its own.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonBool, JsonInsertion,
+    JsonInsertionView, JsonNull, JsonNumber, JsonObject, JsonObjectEntry, JsonObjectView,
+    JsonString
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EditorModule: drain_operations!, post_operation!, run_frame!
+using ProjecturedKernel.EventModule: KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: DoNothingOperation, Operation,
+    ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_stored_selection, replace_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
+using ProjecturedPlatform.ProjectionAlgebraModule: FaultCatchingIoMap, ViewingIoMap
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, color_white
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxNode, SyntaxNodeView
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextView,
+    TextViewToGraphicsCanvasIoMap
+
 # Each text that a graphics output draws, with the place where it draws it.
 function _vnr_drawn(node, found = Tuple{String,Int,Int}[], x = 0, y = 0)
     node isa Cell && return _vnr_drawn(node[], found, x, y)

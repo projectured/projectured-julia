@@ -5,6 +5,11 @@
 # unit, and a readout in the form of the labels. A chart that mixes dates and numbers
 # draws the series of the first kind and says why in the legend for the others.
 
+using ProjecturedChart: ChartModule
+using ProjecturedChart.ChartModule: Chart, ChartAxis, ChartLegend, ChartLineSeries,
+    ChartPlot, ChartScatterSeries, resolve_view
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
+
 function test_chart_time_axis()
 @testset "a chart with dates on its x axis" begin
 

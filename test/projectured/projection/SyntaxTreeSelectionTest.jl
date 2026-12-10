@@ -17,6 +17,18 @@
 #     a nested child as a sub-range, so it degrades to no highlight, not a crash.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber, JsonObject, JsonToSyntax
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference,
+    ElementReferenceStep, EmptyReference, FieldReferenceStep, evaluate_reference,
+    is_reference_equal, strip_reference_types
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxToText
+using ProjecturedPlatform.TextModule: TextSpanReferenceStep, get_flat_string
+
 function test_syntax_tree_selection()
 @testset "SyntaxTreeSelection" begin
 

@@ -4,6 +4,16 @@
 # frame. Clicking an option writes the value back to the select and
 # closes the popup in one `CompoundOperation`.
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    get_wrapped_operation
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.ScreenModule: CloseWindowOperation, OpenPopupOperation
+using ProjecturedPlatform.StyleModule: Point2D, make_affine_scale
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetMenu, WidgetOption,
+    WidgetScrollPane, WidgetSelect, WidgetTransformPane
+
 mutable struct _SelectMockEditor
     document::Any
 end

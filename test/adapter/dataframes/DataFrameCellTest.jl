@@ -1,3 +1,9 @@
+using ProjecturedKernel.DocumentModule: DuplicatePolicy, copy_document
+using ProjecturedKernel.SelectionModule: get_selection, set_selection!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveInsertion,
+    PrimitiveNumber, PrimitiveString, find_value_range
+using ProjecturedPlatform.UndoModule: is_undo_step
+
 # A vector that takes no write, as a read-only vector of a package is, which a
 # frame made with `copycols = false` holds as it is.
 struct _ReadOnlyColumn <: AbstractVector{Int}

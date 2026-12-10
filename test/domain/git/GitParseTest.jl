@@ -1,3 +1,6 @@
+using ProjecturedGit.GitModule: parse_git_commit_text, parse_git_diff_text,
+    parse_git_log_text
+
 """
     test_git_parse()
 

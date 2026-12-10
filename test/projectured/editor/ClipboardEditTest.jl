@@ -4,6 +4,35 @@
 # case reads what the window draws and what the file holds. The system clipboard
 # is an in-memory stand-in.
 
+using ProjecturedExample: paths
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse
+using ProjecturedKernel.DocumentModule: DocumentWalk, get_document
+using ProjecturedKernel.EditorModule: Editor, drain_operations!, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseButtons,
+    MouseDown, MouseMove, MouseUp, WindowInput
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation, evaluate_operation
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, concat_references, evaluate_reference, extend_reference,
+    get_reference_steps, search_references, strip_reference_types
+using ProjecturedKernel.SelectionModule: get_selection, get_stored_selection
+using ProjecturedKernelExample: FakeLlm, HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform.ApplicationModule: make_application_window
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.ClipboardModule: read_os_clipboard, reset_os_clipboard_backend!,
+    set_os_clipboard_backend!
+using ProjecturedPlatform.CollectionModule: CellVector, ListNode
+using ProjecturedPlatform.ConversationModule: make_draft_caret_reference
+using ProjecturedPlatform.FileFormatModule: make_file_view, write_document_file!
+using ProjecturedPlatform.FocusModule: find_content_path
+using ProjecturedPlatform.GraphicsModule: GraphicsViewport
+using ProjecturedPlatform.NaturalModule: parse_natural_text, print_natural_text
+using ProjecturedPlatform.PaneModule: find_pane, get_pane_file_group, open_pane!, show_pane!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
+    make_window_scene_projection
+using ProjecturedPlatform.UndoModule: UndoBuffer
+
 const _CE_NONE = ModifierKeys()
 const _CE_CTRL = ModifierKeys(ctrl = true)
 const _CE_SHIFT = ModifierKeys(shift = true)

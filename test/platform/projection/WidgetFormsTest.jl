@@ -4,6 +4,16 @@
 # as a ReplaceSelectionOperation like every other widget; the validator is an
 # acceptor the editable text reader consults.
 
+using ProjecturedKernel.EventModule: KeyPress, find_typed_character
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsText
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetButton, WidgetCheckbox,
+    WidgetLabel, WidgetList, WidgetRadioGroup, WidgetSpinBox, WidgetSwitch, WidgetText,
+    WidgetToggle, WidgetToggleGroup, get_widget_list_selected, make_numeric_validator,
+    make_widget_list_selection
+
 function test_widget_forms()
 @testset "WidgetSpinBox / WidgetList / toggles / validator" begin
 

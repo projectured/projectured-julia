@@ -4,6 +4,20 @@
 # each child, found by the step of the child. The carets live on the child views,
 # and no content holds one. The helpers are those of `TextViewTest.jl`.
 
+using ProjecturedKernel: ProjectionModule
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
+    replace_selection!
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, color_white
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxLeafView, SyntaxNode,
+    SyntaxNodeView, SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextBlockToGraphicsCanvas, TextFolding,
+    TextString, TextView, TextViewToGraphicsCanvas, TextViewToGraphicsCanvasIoMap,
+    get_flat_string, make_flat_caret_reference
+
 # A projection that records each document that it prints, and is `inner` in all
 # else: it shows which documents a stage prints.
 struct _ViewPrintRecorder <: Projection

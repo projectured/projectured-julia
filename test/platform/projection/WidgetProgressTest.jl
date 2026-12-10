@@ -1,3 +1,10 @@
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedPlatform.GraphicsModule: GraphicsArc, GraphicsCanvas, GraphicsCircle,
+    GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.StyleModule: FixedMeasure, StyleFont, compute_line_box
+using ProjecturedPlatform.WidgetModule: WidgetProgressBar, WidgetProgressRing, WidgetTable,
+    WidgetToGraphics
+
 # The elements of type `T` that a printed widget draws, from the top of its
 # canvas down, and through the viewports of its panes.
 function _collect_progress_elements(T, element, found = Any[])

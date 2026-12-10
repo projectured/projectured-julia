@@ -15,6 +15,10 @@
 # resolve through the ProjecturedVisualTest flat namespace + ProjecturedVisualExample.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: ToggleCollapseOperation
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+
 # Centre of a rendered segment whose text equals `glyph`, as an (x, y) click.
 function _glyph_click(coords, glyph::AbstractString)
     i = findfirst(sc -> sc.text == glyph, coords)

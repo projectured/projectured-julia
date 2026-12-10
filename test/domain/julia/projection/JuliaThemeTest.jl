@@ -3,6 +3,14 @@
 # of 1.5 every text of a Julia document is 1.5 times as large, and a Julia
 # projection that a builder gives no style has the default styles.
 
+using ProjecturedJulia.JuliaModule: JuliaBoolToSyntaxLeaf, JuliaCharToSyntaxLeaf,
+    JuliaFloatToSyntaxLeaf, JuliaInteger, JuliaIntegerToSyntaxLeaf,
+    JuliaNothingToSyntaxLeaf, JuliaStringToSyntaxLeaf, JuliaSubtypeToSyntaxNode,
+    JuliaSymbolToSyntaxLeaf, JuliaTheme, JuliaToSyntax, get_julia_style, parse_julia
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ColorRole,
+    get_scaled_theme!, get_theme_value, is_color_equal, resolve_theme_color
+
 function test_julia_theme()
 @testset "the Julia syntax follows the scales of the appearance" begin
     document = parse_julia("function f(x)\n    y = g(x, 2.5, \"s\", true, nothing, :sym)\n    y.z\nend")

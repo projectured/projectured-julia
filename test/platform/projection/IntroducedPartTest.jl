@@ -2,6 +2,13 @@
 # the projection that printed it: its introduced step holds the path of the part
 # in that projection's output, and the path maps forward to the same place again.
 
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep
+using ProjecturedPlatform.FocusModule: find_whole_part
+using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveNumber
+using ProjecturedPlatform.SyntaxModule: CollectionCellVectorToSyntax,
+    PrimitiveBoolToSyntaxLeaf, PrimitiveNumberToSyntaxLeaf, PrimitiveStringToSyntaxLeaf,
+    SyntaxToText
+
 # The steps of `path`, the steps inside an introduced step included.
 _ip_steps(path::ConcreteReference) = vcat(Any[path.head], _ip_steps(path.head), _ip_steps(path.tail))
 _ip_steps(step::ProjectionReferenceStep) = _ip_steps(step.output_path)

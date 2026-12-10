@@ -10,6 +10,14 @@ using Test
 
 # ── Catalog API tests (low-level, on a bare adapter) ────────────────────────────
 
+using ProjecturedDBCatalog.DbCatalogModule: DbCatalogColumn, DbCatalogDatabase,
+    DbCatalogRdbms, DbCatalogSchema, DbCatalogTable
+using ProjecturedDatabase.DatabaseModule: close_db!, connect_db!, get_db_catalog_columns,
+    get_db_catalog_databases, get_db_catalog_schemas, get_db_catalog_tables
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedODBC.OdbcModule: DatabaseInstanceToDbCatalog, close_pool!
+using ProjecturedPlatform.CollectionModule: CellVector
+
 function test_db_catalog_databases(adapter)
     @testset "T1 — get_db_catalog_databases" begin
         dbs = get_db_catalog_databases(adapter)

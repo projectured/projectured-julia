@@ -1,3 +1,6 @@
+using ProjecturedPlatform.LayoutModule: FallbackConstraintSolver, SolverAnchor,
+    SolverRelation, solve_constraint_layout
+
 function test_constraint_solver()
 
 # Drives the solvers directly — no cells, no projection — exactly like

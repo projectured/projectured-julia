@@ -4,6 +4,26 @@
 # deltas runs no held frame for a delta, and only the calls of the turn, such as
 # the call that makes the messages of a round, run as code units.
 
+using ProjecturedConversationExample: make_assistant_projection_example
+using ProjecturedKernel: BackendModule, EditorModule, LlmModule
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor, post_operation!, run_editor!
+using ProjecturedKernel.FaultModule: FaultPolicy, make_strict_fault_policy
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedKernel.LlmModule: LlmText, LlmTextDelta, LlmTextStart, LlmTextStop
+using ProjecturedKernel.OperationModule: QuitEditorOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ToolModule: ToolSet, register_default_tools!
+using ProjecturedKernelExample: HeadlessBackend, ScriptedLlm, make_scripted_say,
+    make_scripted_turn
+using ProjecturedPlatform: AssistantModule
+using ProjecturedPlatform.AssistantModule: ASSISTANT_ANSWER_INSTRUCTIONS, AgentEventFeed,
+    Assistant, SubmitProseOperation, _text_to_string
+using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationPart,
+    ConversationTurn, EvaluatorForm
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.TextModule: PrimitiveStringToTextBlock
+
 # A backend that shows held frames and counts the code units that prepare them, and
 # paints nothing: the window of a test in which the loop runs.
 mutable struct _StreamHeldFrameBackend <: BackendModule.Backend

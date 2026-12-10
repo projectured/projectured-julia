@@ -1,3 +1,8 @@
+using ProjecturedKernel.IoMapModule: ChildrenIoMap, IoMap, get_iomap_input
+using ProjecturedPlatform.GraphicsModule: PointReferenceStep
+using ProjecturedPlatform.LayoutModule: StackLayout, VerticalLayout
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 # A point of a layout maps back to the child drawn at it. The hit test is the one
 # a pointer event takes (`_find_child_point`), so a point maps to the child that a
 # click there reaches, and a chain carries the point back through its stages.

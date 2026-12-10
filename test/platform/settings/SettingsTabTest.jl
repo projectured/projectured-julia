@@ -8,6 +8,26 @@ import ProjecturedKernel.EditorModule: build_editor, run_frame!
 import ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse, Display
 import ProjecturedPlatform.ScreenModule: show_document!
 
+using ProjecturedKernel.EventModule: KeyPress, MouseDown, MouseScroll, MouseUp, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, WrappingOperation,
+    get_wrapped_operation
+using ProjecturedKernel.SelectionModule: get_selection
+using ProjecturedKernel.ToolModule: compute_docstring_summary
+using ProjecturedPlatform.ApplicationModule: StartSettings
+using ProjecturedPlatform.FaultViewModule: FaultSettings
+using ProjecturedPlatform.GestureTrackingModule: PointerSettings
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ScreenModule: RenderSettings
+using ProjecturedPlatform.SettingsManagingModule: SettingsToWidget, find_editor_settings
+using ProjecturedPlatform.SettingsModule: ApplySettingOperation,
+    compute_loaded_settings_types, find_settings_group, get_setting_descriptions,
+    get_settings_group!, get_settings_name, is_settings_group_applied, make_settings
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.UndoModule: HistorySettings, UndoBuffer, UndoBufferToAnyProjection
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 # The width of a character of the measure of the tab.
 const _STAB_CHARACTER_WIDTH = 8
 _stab_natural(; extra = Pair{Type,Any}[]) =

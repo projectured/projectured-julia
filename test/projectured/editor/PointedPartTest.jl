@@ -2,6 +2,12 @@
 # part says nothing of its own, and the file says what the pointer is on, from the
 # mouse target that the move before the dwell wrote into it.
 
+using ProjecturedKernel.EventModule: MouseMove
+using ProjecturedKernel.GestureModule: MouseDwell
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: Operation
+using ProjecturedPlatform.TooltipModule: OpenTooltipOperation
+
 function test_pointed_part()
 @testset "a file says what the pointer is on" begin
     dir = mktempdir()

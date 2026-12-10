@@ -8,6 +8,27 @@ import ProjecturedKernel.EditorModule: build_editor, run_frame!, EditorParts
 import ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse, Display
 import ProjecturedPlatform.PaneModule: get_pane_groups, get_pane_tab_title_string
 
+using ProjecturedKernel.FaultModule: make_strict_fault_policy
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedKernel.GestureModule: ClickRecognition
+using ProjecturedKernel.IntentModule: CollectIntents
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedPlatform: ScreenModule
+using ProjecturedPlatform.FaultViewModule: FaultSettings
+using ProjecturedPlatform.GestureTrackingModule: PointerSettings
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ScreenModule: RenderSettings
+using ProjecturedPlatform.SettingsManagingModule: SettingsDocument,
+    make_toggle_setting_operation, wrap_setting_writes
+using ProjecturedPlatform.SettingsModule: ApplySettingOperation, Settings,
+    find_settings_group, get_setting_cell, get_settings_group!, make_settings
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedPlatform.UndoModule: HistorySettings, UndoBuffer
+using ProjecturedPlatform.WidgetModule: WidgetLabel
+
 # A projection that answers Ctrl+`key` with `write`, as a view of a settings
 # group does, and passes every other input to `inner`.
 struct SettingsWrapperKeyProjection <: Projection

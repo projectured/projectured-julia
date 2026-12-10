@@ -2,6 +2,12 @@
 # view makes the view of an element at the first read of that element, and the
 # view follows its element.
 
+using ProjecturedKernel.OperationModule: child_reference_steps
+using ProjecturedKernel.SelectionModule: clear_selection!, get_stored_selection,
+    replace_selection!, set_selection!
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxLeafView
+using ProjecturedPlatform.TextModule: TextString
+
 function test_cell_vector_view()
 @testset "CellVectorView" begin
 

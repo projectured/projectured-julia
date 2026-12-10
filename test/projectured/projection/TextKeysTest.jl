@@ -3,6 +3,38 @@
 # chat and the name of a tab. The checks read the document and the caret that the
 # frame draws.
 
+using ProjecturedConversationExample: make_assistant_projection_example
+using ProjecturedJSON.JsonModule: JsonObject, JsonString
+using ProjecturedJSONExample: make_json_projection_example
+using ProjecturedKernel: ProjecturedKernel
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, Reference,
+    strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedKernelExample: FakeLlm, HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform.AssistantModule: Assistant
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree,
+    get_pane_tab_title_string, make_pane_focus_operation
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.TextModule: TextBlock, TextRangeReferenceStep, TextToGraphics,
+    get_flat_selection, get_flat_string, make_text_block
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane, WidgetToGraphics
+using ProjecturedPlatformExample: make_pane_projection_example
+using ProjecturedPlatformTest: collect_position_selections
+
 # A character of `_tk_measure` is 10 pixels wide, and a line is 18 pixels high.
 _tk_measure() = FixedMeasure(10, 18, 6, 0)
 

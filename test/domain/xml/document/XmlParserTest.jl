@@ -3,6 +3,11 @@
 
 using Test
 
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: render
+using ProjecturedXML.XmlModule: XmlElement, XmlText, XmlToSyntax, parse_xml
+
 function test_xml_parser()
     @testset "parse_xml" begin
         e = parse_xml("<a/>")

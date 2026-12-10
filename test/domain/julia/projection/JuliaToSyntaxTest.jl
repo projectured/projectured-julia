@@ -1,3 +1,18 @@
+using ProjecturedJulia.JuliaModule: JuliaAssignment, JuliaBlock, JuliaCall, JuliaComment,
+    JuliaDocstring, JuliaDocument, JuliaEndOfLineComment, JuliaFunction, JuliaIdentifier,
+    JuliaInteger, JuliaMultilineComment, JuliaString, JuliaToSyntax, JuliaTuple, parse_julia
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep
+using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics, TextToString
+
 """
 Tests of the Julia notation, `JuliaToSyntax`, printed through the chain to a string.
 

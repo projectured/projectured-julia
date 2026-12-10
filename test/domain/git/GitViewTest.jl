@@ -1,3 +1,22 @@
+using ProjecturedGit: GitModule
+using ProjecturedGit.GitModule: GitCommit, GitCommitRange, GitFileRevision, GitFileSummary
+using ProjecturedKernel.CellModule: Cell, ReactiveCell, is_cell_valid
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: build_editor, drain_operations!, run_frame!,
+    wait_for_cell!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, WindowInput
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ReferenceModule: @reference, strip_reference_types
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.DomainModule: get_document_decoration
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.NavigatorModule: Navigator, find_navigator_sibling,
+    get_navigator_page, make_navigator_back_operation, make_navigator_sibling_operation
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.TreeModule: format_tree_node_label
+
 """
     test_git_views()
 

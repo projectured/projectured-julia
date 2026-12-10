@@ -2,6 +2,19 @@
 # document: up to the enclosing object, down to the first object inside, and
 # sideways to the siblings. A reader inside answers first.
 
+using ProjecturedKernel: ProjectionModule
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: SimpleIoMap
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform: FocusModule
+using ProjecturedPlatform.FocusModule: SelectionWalkingProjection, compute_selection_walk,
+    get_selection_walk_direction, is_selection_walk_stop
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCard, WidgetComposite,
+    WidgetLabel, WidgetText
+
 # An item that holds a holder, which the walk passes through to its two parts.
 @document struct _WalkHolder <: Document
     first::Any

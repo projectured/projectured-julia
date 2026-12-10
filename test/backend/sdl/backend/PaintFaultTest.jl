@@ -3,6 +3,16 @@
 # paints records the fault. Outside the paint of an editor the fault goes on, so
 # a test sees it.
 
+using ProjecturedKernel.CellModule: Cell, Computation
+using ProjecturedKernel.DeviceModule: Device
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.FaultModule: FaultPolicy, get_fault_records,
+    make_strict_fault_policy
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection
+using ProjecturedPlatform.SyntaxModule: render
+
 # A backend that the editor of this test only holds: the test renders itself.
 struct PaintFaultTestBackend <: ProjecturedKernel.BackendModule.Backend end
 

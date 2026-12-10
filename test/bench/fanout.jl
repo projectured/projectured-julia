@@ -8,6 +8,9 @@
 #     so we can see whether the shared high-fanout cells are TextString spans or
 #     projection style config (ObjectToSyntax.style, …).
 
+using ProjecturedKernel.CellModule: is_cell_valid
+using ProjecturedKernel.ProjectionModule: print_document
+
 """
     walk_cells(root) -> (cells, owner)
 

@@ -1,6 +1,11 @@
 # A swatch: a square of its color inside a border of the widget theme, as large as
 # the swatch size of the theme, or as the size that the swatch asks for.
 
+using ProjecturedPlatform.GraphicsModule: GraphicsRect
+using ProjecturedPlatform.StyleModule: FixedMeasure, color_solarized_blue,
+    get_theme_defaults, is_color_equal
+using ProjecturedPlatform.WidgetModule: WidgetSwatch, WidgetTheme
+
 function test_widget_swatch()
 @testset "a swatch draws a square of its color, as large as the theme says or as it asks" begin
     projection = make_widget_projection_example(measure = FixedMeasure(10, 18, 6, 0))

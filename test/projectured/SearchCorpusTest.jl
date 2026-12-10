@@ -1,3 +1,6 @@
+using ProjecturedKernel: ToolModule
+using ProjecturedKernelExample: make_corpus_declaration, make_corpus_tool_set
+
 """
 The corpus of a whole application: each name is declared once, by the module
 that owns it.

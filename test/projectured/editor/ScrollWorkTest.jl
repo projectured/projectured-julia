@@ -11,6 +11,23 @@
 
 using Test
 
+using ProjecturedDataFrames: ProjecturedDataFrames
+using ProjecturedDataFramesTest: ProjecturedDataFramesTest
+using ProjecturedKernel.BackendModule: quit_backend!
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: ModifierKeys, MouseScroll, WindowInput
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
+using ProjecturedPlatform: ProjecturedPlatform
+using ProjecturedPlatform.ApplicationModule: make_application_window
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.FileSystemModule: Workspace, WorkspaceExplorer, WorkspaceFolder,
+    read_filesystem_folder!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsFence, GraphicsViewport
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedSDL: ProjecturedSDL
+using ProjecturedSDL.SdlModule: SdlBackend
+
 const _SW_SDL = ProjecturedSDL.SdlModule
 const _SW_WIDTH, _SW_HEIGHT = 1600, 1000
 const _SW_BACKGROUND = (0xff, 0xff, 0xff, 0xff)

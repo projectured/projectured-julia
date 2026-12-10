@@ -1,3 +1,5 @@
+using ProjecturedJulia.JuliaModule: JuliaTheme
+
 """
     test_julia_code_pieces()
 

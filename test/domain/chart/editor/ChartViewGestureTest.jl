@@ -5,6 +5,23 @@
 
 using Test
 
+using ProjecturedChart: ChartModule
+using ProjecturedChart.ChartModule: Chart, ChartLineSeries, ChartPlotToGraphicsCanvasIoMap,
+    ChartTheme, ChartView, collect_chart_parts, get_chart_part_index, get_legend_item_rects,
+    get_selected_sample
+using ProjecturedKernel.CellModule: AbstractCell
+using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, MouseButtons, MouseDown,
+    MouseMove, MouseScroll, MouseUp, WindowInput
+using ProjecturedKernel.IoMapModule: IoMap, get_iomap_output
+using ProjecturedPlatform: PlotModule
+using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
+    make_application_window, start_application!
+using ProjecturedPlatform.GraphicsModule: GraphicsPolyline, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.PaneModule: open_pane!, show_pane!
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: get_theme_defaults
+
 _cvg_force(value) = value isa AbstractCell ? _cvg_force(value[]) : value
 
 # The first IO map of type `T` in the IO map tree under `root`.

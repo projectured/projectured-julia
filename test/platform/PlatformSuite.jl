@@ -1,3 +1,12 @@
+using ProjecturedPlatformTest.ConversationTests: test_conversation
+using ProjecturedPlatformTest.DisplayTests: test_display
+using ProjecturedPlatformTest.FaultTests: test_fault
+using ProjecturedPlatformTest.FileChangeTests: test_filechange
+using ProjecturedPlatformTest.FileSystemTests: test_filesystem
+using ProjecturedPlatformTest.HelpTests: test_help
+using ProjecturedPlatformTest.ShellTests: test_shell
+using ProjecturedPlatformTest.UndoTests: test_undo
+
 """
     test_platform_layering()
 

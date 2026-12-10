@@ -1,3 +1,10 @@
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform: TextModule
+using ProjecturedPlatform.StyleModule: StyleFont, color_default, color_red
+using ProjecturedPlatform.TextModule: FilteredText, FilteredTextToText, HighlightedText,
+    HighlightedTextToText, TextBlock, TextDocument, TextLine, TextSpanReferenceStep,
+    TextString, get_flat_base, make_flat_caret_reference
+
 # The editor that an operation is applied against: whatever holds the document.
 mutable struct _FilterEditor
     document::Any

@@ -8,6 +8,17 @@
 # imported from the lower test packages (see plan/done/test-package-split.md).
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedExample: examples
+using ProjecturedJSONTest: test_json_content_clicks_clean
+using ProjecturedKernel.CellModule: Cell, UntrackedCell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernelTest: TestPart, select_by_name, test_printer, test_reader, test_repl
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.TextModule: TextBlock, TextDocument, TextLine, TextString
+using ProjecturedPlatformTest: explore_tree_selections, find_part_click_mark,
+    test_click_roundtrip, test_part_click, test_position_navigation,
+    test_text_navigation_invariants, test_tree_navigation, test_typein
+
 # ── @broken bookkeeping ───────────────────────────────────────────────────────
 #
 # Several sweeps carry pre-existing failures that are not yet fixed. Rather than

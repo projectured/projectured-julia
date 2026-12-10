@@ -11,6 +11,25 @@
 using ProjecturedKernel.CellModule: Cell, Computation
 using ProjecturedPlatform.CollectionModule: ListNode
 
+using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseDown, MouseMove
+using ProjecturedKernel.GestureModule: DragEnd, MouseClick
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    StartDragOperation, WrappingOperation, get_mouse_target, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform: WidgetModule
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport
+using ProjecturedPlatform.LayoutModule: Fill, Fixed, LayoutToGraphics, SizePolicy,
+    VerticalLayout, find_grid_list_row
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, StyleFont, color_default,
+    get_theme_defaults, is_color_equal, make_scaled_theme
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, get_flat_string
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetScrollPane, WidgetShell,
+    WidgetTabbedPane, WidgetTable, WidgetTableColumn, WidgetText, WidgetTheme,
+    WidgetToGraphics, make_widget_table_row, make_widget_table_row_selection
+
 function test_widget_table()
 @testset "WidgetTable hover" begin
 

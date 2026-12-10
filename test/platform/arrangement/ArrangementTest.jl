@@ -5,6 +5,12 @@
 using ProjecturedKernel.CellModule: Cell
 using ProjecturedPlatform.CollectionModule: CellVector
 
+using ProjecturedKernel: ProjectionModule
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedPlatform: ArrangementModule
+using ProjecturedPlatform.ArrangementModule: ArrangementDocument, ArrangementEntry,
+    ArrangingProjection, make_arranged_dispatch
+
 # A copy that counts its prints, by the object that it prints.
 struct _ArrangementCountingCopy <: Projection
     prints::Dict{UInt,Int}

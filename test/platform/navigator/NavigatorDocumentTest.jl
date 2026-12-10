@@ -2,6 +2,13 @@
 # the address, a duplicate that browses on its own, and a tab whose tooltip says
 # the address of the page. The content is the shelf of `NavigatorVisitsTest.jl`.
 
+using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page,
+    make_navigator_back_operation, make_navigator_open_operation
+using ProjecturedPlatform.PaneModule: PaneTabTitle, make_pane_tab_title
+using ProjecturedPlatform.SerializationModule: parse_path_text, parse_pred_text,
+    print_path_text, print_pred_text
+using ProjecturedPlatform.WidgetModule: WidgetBadge
+
 # A chapter in a tab of its own says its title as a badge, with the icon of a file,
 # as a document whose tab follows its work does.
 ProjecturedPlatform.PaneModule.make_pane_tab_title(chapter::NavigatorTestChapter, name::AbstractString) =

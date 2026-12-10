@@ -23,6 +23,8 @@ import ProjecturedKernel.BackendModule
 import ProjecturedKernel.BackendModule: Backend
 using ProjecturedKernelExample
 
+using ProjecturedKernel.DeviceModule: Device
+
 @document struct InboxProbe
     value::Int = 0
 end

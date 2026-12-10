@@ -5,6 +5,13 @@
 # the driver does what the window does. A content that is a screen reads the
 # input of its window itself.
 
+using ProjecturedKernel.EventModule: MouseMove, WindowInput, WindowLeave
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.OperationModule: CompoundOperation
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsDocument,
+    read_child_leave, read_child_move
+
 struct MttDriver
     projection::Projection
     document::Any

@@ -4,6 +4,30 @@
 # own inner iomap and emits an OpenWindowOperation carrying that GestureMap; a second F1 closes
 # it (toggle); every other gesture passes straight through to the wrapped editor.
 
+using ProjecturedExample: ProjecturedExample
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber, JsonToSyntax
+using ProjecturedJSONExample: make_json_projection_example
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EventModule: KeyDown, ModifierKeys, WindowInput
+using ProjecturedKernel.IntentModule: CollectIntents, Intent
+using ProjecturedKernel.OperationModule: Operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ElementReferenceStep, EmptyReference,
+    FieldReferenceStep, extend_reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.ClipboardModule: ClipboardSlice, ClipboardSliceToAnyProjection
+using ProjecturedPlatform.GestureHelpModule: GestureHelpDecoratorProjection,
+    GestureHelpState, GestureMap, GestureMapToSyntax, ToggleGestureHelpOperation,
+    make_gesture_map, make_gesture_map_projection
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
+using ProjecturedPlatform.PrimitiveModule: PrimitiveBool
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.ScreenModule: CloseWindowOperation, OpenWindowOperation,
+    ScreenDocument, ScreenToScreen, WindowDocument, WindowManagingProjection,
+    make_window_scene, make_window_scene_projection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 # Every string a rendered output draws, in order.
 function _gh_collect_texts(x, texts = String[])
     x isa Cell && return _gh_collect_texts(x[], texts)

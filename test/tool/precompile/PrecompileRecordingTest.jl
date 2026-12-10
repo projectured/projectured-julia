@@ -1,6 +1,11 @@
 # The parts of the recording that need no process: the trace, the list, the
 # graph of the dependencies, and the package that keeps a call.
 
+using ProjecturedPrecompile.PrecompileModule: DEFAULT_JULIA_LOAD_PATH,
+    collect_compiling_packages, collect_package_closures, collect_traced_calls,
+    compute_call_owners, find_call_owner, find_repository_root, has_package_workload,
+    read_recorded_calls, sort_packages_for_recording, write_recorded_calls!
+
 function _write_text_file!(path::AbstractString, text::AbstractString)
     mkpath(dirname(path))
     write(path, text)

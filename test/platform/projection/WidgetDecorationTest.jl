@@ -5,6 +5,28 @@
 # draws them; and the default title of a tab, which reads the decoration of its
 # content. The editor is the one of `NavigatorToWidgetTest.jl`.
 
+using ProjecturedKernel.GestureBindingModule: read_gesture
+using ProjecturedKernel.IntentModule: CollectIntents
+using ProjecturedPlatform: DomainModule, TreeModule, WidgetModule
+using ProjecturedPlatform.DomainModule: ConditionLook, DocumentCondition, DocumentCount,
+    DocumentDecoration, collect_decoration_marks, find_decoration_tint,
+    format_decoration_words, get_document_decoration
+using ProjecturedPlatform.FaultViewModule: FaultLog, FaultLogEntry
+using ProjecturedPlatform.FileFormatModule: get_file_icon, make_file_tab
+using ProjecturedPlatform.FileSystemModule: make_filesystem_pathname
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText
+using ProjecturedPlatform.McpLogModule: McpLog
+using ProjecturedPlatform.MessageLogModule: MessageLog, MessageLogEntry
+using ProjecturedPlatform.NavigatorModule: Navigator
+using ProjecturedPlatform.PaneModule: make_pane_tab_title
+using ProjecturedPlatform.SerializationModule: FileBand, get_file_disk_state
+using ProjecturedPlatform.StyleModule: FixedMeasure, color_black, color_white
+using ProjecturedPlatform.TooltipModule: TooltipNote
+using ProjecturedPlatform.TreeModule: DocumentTree
+using ProjecturedPlatform.WidgetModule: WidgetAlert, WidgetBadge,
+    WidgetBadgeToGraphicsCanvas, WidgetIcon, WidgetTheme, WidgetToGraphics,
+    find_icon_character, make_decoration_badges, make_decoration_icon, make_decoration_note
+
 @document struct _DecoratedNode
     name::String
     state::Symbol

@@ -2,6 +2,8 @@
 # coverage to trust turning typed source into a real document.
 
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonNull, JsonObject, parse_json
+
 function test_json_parser()
     @testset "parse_json" begin
         @test parse_json("null")  isa JsonNull

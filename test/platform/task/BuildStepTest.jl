@@ -3,6 +3,13 @@
 # the inputs, a failed step says its error, and a copy accepts a hard link. Each
 # case works in a folder of its own, and sets the times of its files.
 
+using ProjecturedPlatform: SerializationModule
+using ProjecturedPlatform.TaskModule: BuildCommandTask, BuildCopyTask, BuildRemoveTask,
+    TaskGroup, collect_task_group_results, find_build_step_input_files, format_task_column,
+    format_task_parameters, is_build_step_up_to_date, is_expected, make_task_kind_document,
+    read_dependency_file, run_task_group
+using ProjecturedPlatform.WidgetModule: WidgetFactGroup
+
 # Set the time of a file, in seconds from now, so a test does not wait.
 function _set_build_file_time(path, seconds)
     when = time() + seconds

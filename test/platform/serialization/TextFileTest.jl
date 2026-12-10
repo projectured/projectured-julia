@@ -1,3 +1,5 @@
+using ProjecturedPlatform.FileFormatModule: get_file_icon
+
 """
 Tests for `TextFile`, the simplest file document, saved and loaded one at a
 time: the interface (`get_filename`, `get_file_content`, the string of its

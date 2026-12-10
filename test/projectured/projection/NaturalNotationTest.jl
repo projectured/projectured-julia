@@ -1,3 +1,15 @@
+using ProjecturedJulia.JuliaModule: make_julia_expression
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.ProjectionModule: Projection
+using ProjecturedPlatform: NaturalModule, SerializationModule
+using ProjecturedPlatform.NaturalModule: find_fence_file_format, find_natural_file_format,
+    get_natural_entries, has_natural_parser, make_document_expression,
+    make_natural_projection, make_syntax_projection, parse_natural_text, print_natural_text
+using ProjecturedPlatform.SerializationModule: FileFormat, find_file_format,
+    get_file_format_domain, get_file_format_extensions, get_file_format_languages,
+    make_document_string, parse_document_string
+using ProjecturedPlatform.StyleModule: Appearance
+
 # A family of three documents: a notation on the root answers for every document
 # under it, and a notation on a subtype answers for that subtype.
 abstract type NaturalNotationTestRoot <: Document end

@@ -10,6 +10,14 @@
 
 using Test
 
+using ProjecturedBuilder.BuilderModule: AUTOINTEGRATION_URL, BuildContext,
+    GENERAL_REGISTRY_URL, PROJECTURED_CI_JULIA_VERSIONS, PROJECTURED_JOINED_PACKAGE_URLS,
+    PROJECTURED_PACKAGE_ASSETS, PROJECTURED_PACKAGE_READMES, PROJECTURED_REGISTRY_URL,
+    PROJECTURED_RELEASE_EXCLUSIONS, PROJECTURED_RELEASE_URL, PROJECTURED_SOURCE,
+    build_package_release!, build_projectured_package_release!, collect_outside_paths,
+    collect_projectured_release_packages, get_package_directory, get_staging_root,
+    has_package_directory
+
 # One package of a repository made for a test: `Project.toml`, an entry file that
 # includes its slice the way the packages of this repository do, and the slice.
 function _write_release_fixture_package(root, name, uuid;

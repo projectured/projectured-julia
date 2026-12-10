@@ -4,6 +4,16 @@
 # holds `.elements[2].elements[1]` and more, the inner array `.elements[1]` and
 # more, and the number the place in its own value.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber
+using ProjecturedKernel.EventModule: MouseMove
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceMouseTargetOperation,
+    evaluate_operation, get_mouse_target, replace_mouse_target!
+using ProjecturedKernel.ProjectionModule: has_introduced_step, print_document
+using ProjecturedKernel.ReferenceModule: ElementReferenceStep, FieldReferenceStep,
+    get_reference_steps
+using ProjecturedPlatform.GraphicsModule: read_child_move
+using ProjecturedPlatform.StyleModule: FixedMeasure
+
 # Write an answer at `root`: the mouse target by the chain write, and every other
 # operation on its own document.
 function _jmt_apply!(root, operation)

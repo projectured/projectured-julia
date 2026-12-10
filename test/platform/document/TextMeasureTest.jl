@@ -1,3 +1,6 @@
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, FontMetrics,
+    StyleFont, compute_caret_offsets, get_font_metrics, measure_string
+
 # The measure a layout asks: the box of a string, the metrics of a font, and the
 # x of each character boundary. The numbers of Ubuntu are its table values:
 # unitsPerEm 1000, hhea 932 / -189 / 28, the advances of A 663 and V 656, and

@@ -1,6 +1,24 @@
 # A tooltip note, drawn by the natural projection: each piece stands where a
 # person looks for it, in the texts and the colors of the tooltip theme.
 
+using ProjecturedKernel.GestureBindingModule: collect_command_keys
+using ProjecturedKernel.GestureModule: KeyDownPattern, describe_gesture_pattern
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.ProjectionModule: with_bounded_size
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.DomainModule: DocumentCondition
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
+    GraphicsViewport
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.NavigatorModule: EditNavigatorAddressCommand,
+    GoToPreviousPageCommand, Navigator
+using ProjecturedPlatform.StyleModule: Appearance, FixedMeasure, get_scaled_theme!,
+    is_color_equal
+using ProjecturedPlatform.TooltipModule: TooltipContent, TooltipNote, TooltipTheme,
+    find_pointed_part, get_tooltip_style
+using ProjecturedPlatform.WidgetModule: WidgetComposite, WidgetLabel, ZoomInCommand,
+    find_icon_character
+
 const _TN_APPEARANCE = Appearance()
 
 # The note as the tooltip window draws it: the natural projection, at most as large

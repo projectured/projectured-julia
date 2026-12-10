@@ -2,6 +2,17 @@ using Test
 
 # SqlParser tests — parser-only, no DB needed.
 
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToString
+using ProjecturedSQL.SqlModule: SqlAllColumns, SqlAnd, SqlColumnReference, SqlComparison,
+    SqlCreateSchemaStatement, SqlCreateTableStatement, SqlCrossJoin, SqlDistinct,
+    SqlFullOuterJoin, SqlInnerJoin, SqlJoinOnCondition, SqlJoinUsingCondition,
+    SqlLeftOuterJoin, SqlNot, SqlOr, SqlRawCondition, SqlRawExpression, SqlRightOuterJoin,
+    SqlScalarValue, SqlSelectStatement, SqlStatementList, SqlSubqueryFromItem, SqlToSyntax,
+    SqlWhereFilterCondition, parse_sql_text
+
 function test_sql_parser()
     @testset "SqlParser" begin
         # ── helper: parse and return the output document ──────────────

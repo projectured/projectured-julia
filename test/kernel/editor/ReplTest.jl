@@ -11,6 +11,8 @@
 # the most recent print_document, mirroring the real editor loop.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedKernel.IntentModule: Intent
+
 # A minimal stand-in for the mutable `Editor`: operations such as
 # `ReplaceDocumentOperation` may rebind `.document` (a whole-document swap) and
 # null `.iomap`, exactly as the real editor loop allows. The harness re-reads

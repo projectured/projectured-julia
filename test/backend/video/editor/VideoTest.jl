@@ -12,6 +12,28 @@
 # asserted to change.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedConsole.ConsoleModule: ConsoleBackend
+using ProjecturedJSON.JsonModule: JsonBool, JsonNumber, JsonObject, JsonString
+using ProjecturedKernel.BackendModule: record_video, write_image
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ClockModule: Clock
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown, MouseScroll
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: Operation, ReplaceSelectionOperation,
+    evaluate_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    evaluate_reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsPointerShape,
+    GraphicsPolygon, POINTER_SHAPES
+using ProjecturedPlatform.ScreenModule: RenderSettings
+using ProjecturedPlatform.SettingsModule: apply_settings!, is_settings_target,
+    read_settings!
+using ProjecturedVideo.VideoModule: VideoBackend
+
 # The reference of the *string* a `{k}` position caret points into: the caret path
 # with its terminal position step dropped. `collect_position_selections` yields
 # `…{k}` carets, but `evaluate_reference` of a `{k}` returns the position step, not

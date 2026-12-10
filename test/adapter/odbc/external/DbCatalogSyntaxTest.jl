@@ -6,6 +6,25 @@ using Test
 
 # ── Helper function for DB-dependent tests ───────────────────────────────────
 
+using ProjecturedDBCatalog.DbCatalogModule: DbCatalogColumnToSyntaxLeaf,
+    DbCatalogDatabaseToSyntaxNode, DbCatalogRdbmsToSyntaxNode, DbCatalogSchemaToSyntaxNode,
+    DbCatalogTableToSyntaxNode, DbCatalogToSyntax, is_dbcatalog_marker_eligible
+using ProjecturedDatabase.DatabaseModule: close_db!, connect_db!
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.EventModule: ModifierKeys
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: ToggleCollapseOperation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, map_reference_backward,
+    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ReferenceModule: @reference, ConcreteReference, EmptyReference
+using ProjecturedKernel.SelectionModule: clear_selection!, replace_selection!
+using ProjecturedODBC.OdbcModule: DatabaseInstanceToDbCatalog, close_pool!
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: StyleFont, color_default
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxNode, SyntaxToText
+using ProjecturedPlatform.TextModule: TextString, TextToGraphics, TextToGraphicsIoMap
+
 """
     _with_real_db_catalog(f::Function; show_detail=false)
 

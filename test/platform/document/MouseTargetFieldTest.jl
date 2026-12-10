@@ -2,6 +2,11 @@
 # view state as the selection is. A collection keeps its element sugar, a walk over
 # the content does not enter it, and a load gives none.
 
+using ProjecturedKernel.OperationModule: get_mouse_target
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.SerializationModule: load_document, save_document
+
 _mt_path(k) = ConcreteReference(ElementReferenceStep(k), EmptyReference())
 
 function test_mouse_target_field()

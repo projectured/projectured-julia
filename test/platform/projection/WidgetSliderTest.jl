@@ -1,3 +1,9 @@
+using ProjecturedKernel.EventModule: MouseButtons, MouseDown, MouseMove, MouseUp
+using ProjecturedKernel.GestureModule: DragEnd, DragMove, MouseClick
+using ProjecturedKernel.OperationModule: ReplaceViewStateOperation
+using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.WidgetModule: WidgetSlider, WidgetToGraphics
+
 mutable struct _WidgetSliderMockEditor
     document::Any
 end

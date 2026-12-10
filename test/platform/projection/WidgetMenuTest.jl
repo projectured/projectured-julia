@@ -6,6 +6,19 @@
 # the menu is rendered inline (no such window).
 
 
+using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.IoMapModule: IoMap
+using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
+    WrappingOperation, get_mouse_target, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: with_exact_size
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText
+using ProjecturedPlatform.ScreenModule: CloseWindowOperation, OpenPopupOperation,
+    RecordPopupOpenerOperation
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, get_theme_value, is_color_equal
+using ProjecturedPlatform.UndoModule: is_undo_step
+using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetMenu, WidgetMenuItem,
+    WidgetTheme, WidgetToGraphics
+
 mutable struct _MenuMockEditor
     document::Any
 end

@@ -8,6 +8,24 @@
 
 using Test
 
+using ProjecturedKernel.DocumentModule: get_document
+using ProjecturedKernel.EditorModule: build_editor, delete_elements!, drain_operations!,
+    insert_elements!, run_frame!
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown, MouseUp
+using ProjecturedKernel.ReferenceModule: get_edited_document
+using ProjecturedKernelExample: HeadlessBackend, rendered_output
+using ProjecturedPlatform.ApplicationModule: make_application_document,
+    make_application_projection, make_application_wrappers, start_application!
+using ProjecturedPlatform.ExplorerModule: find_explorer_content, open_explorer_page!
+using ProjecturedPlatform.FileSystemModule: open_file!
+using ProjecturedPlatform.MemoryModule: compute_held_memory
+using ProjecturedPlatform.MessageLogModule: get_session_message_log_store
+using ProjecturedPlatform.NaturalModule: parse_natural_text
+using ProjecturedPlatform.PaneModule: close_pane!, find_pane, show_pane!
+using ProjecturedPlatform.SettingsModule: get_settings_group!, make_settings
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.UndoModule: HistorySettings
+
 # The stores that keep something in each cycle on main, each as a part of the path
 # of its holder, or a pattern of the paths of one store, with its reason. The root
 # is "(the root)", and the memory of the process that the editor does not reach is
