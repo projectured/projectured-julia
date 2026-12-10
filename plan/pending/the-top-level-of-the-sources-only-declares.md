@@ -1,10 +1,8 @@
 # The top level of the sources only declares
 
 > **Status (2026-12-10): a plan in discussion. No step is started.** The owner asked for the
-> design on 2026-12-10 and gave four answers on the same day (section 8): the last one keeps
-> the modules until the linked document exists. The assistant wrote
-> the plan from that discussion. The decisions of section 4 are proposals of the assistant.
-> Section 9 holds the open points for the owner. The same plan for the sources of omnet is
+> design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
+> the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
 > `plan/pending/the-top-level-of-the-sources-only-declares.md` in omnet-julia. The part of the
 > compiler is section 3.13 of `plan/pending/the-compiler-server-meets-its-requirements.md` in
 > CompilerServer.jl.
@@ -126,6 +124,7 @@ name and 6 % remove one (§11.6 of `documentation/design/architecture.md` of Com
 | D6 | **`@compile_ahead` stays as it is.** `documentation/design/compile-ahead.md` decides it. The guard lists it as a macro that declares. | |
 | D7 | **Git holds the plain `.jl` files, and they are the truth** (the owner: "The code would still be in a git repository and changes would still be tracked there"). | A linked form of the program in git: the plan of bound Julia code decides its stages. |
 | D8 | **A tool writes the lines that pass names between modules, and a guard checks them.** The modules stay (the owner, section 8). So each loop of step 4 becomes the plain `using`, `export` and `const Name = Module` lines that it makes today, in the file of the loop. The tool makes the lines from the `export` lines of the modules, and the guard fails when the lines are not current. | The lines by hand: the modules hold 27,528 export marks. A macro that makes the lines at a load: it is the loop again. |
+| D9 | **The types of data that can not change** (the owner chose such a type, section 8; the form is the proposal). One table type, one list type and one set type. Each has the read functions of its abstract type of Julia (`AbstractDict`, `AbstractVector`, `AbstractSet`) and no function that writes. They are in the kernel, because each layer holds such data. A short list can be a tuple, a form that the constants of the sources use today. | `Base.ImmutableDict`: it is a linked list, so a read looks at each entry. |
 
 ## 5. The steps
 
@@ -169,11 +168,16 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 ### Step 5. No global state of the program
 
 - Each global value that can change in place (section 3) gets one of four ends: it is data
-  that no code changes, and it stays; it is a table that parts fill, and it goes with step 2;
-  it is state of a session, and it moves to the editor; it is a fact of a process, and it
-  stays with its `__init__` function (D5).
-- The guard gets a second check, at a load: a global value that can change in place is on a
-  list, with its end.
+  that no code changes, and it gets a type that can not change (D9; 176 values by the search
+  of section 3); it is a table that parts fill, and it goes with step 2; it is state of a
+  session, and it moves to the editor; it is a fact of a process, and it stays with its
+  `__init__` function (D5).
+- The search of section 3 can miss a write. With the type of D9 such a write fails at once,
+  so the suites show it.
+- The guard gets a second check, at a load, and it is exact: a global value of a type that
+  can change in place is on the list of the guard, with its end. The check also reads the
+  fields of a value, because a value of a type that can not change can hold a table, as a
+  `Set` of Julia does.
 - The pending plan `sdl-per-editor-state.md` covers the state of the SDL backend.
 - **Check:** two editors in one process share no entry of a table; the suite of each changed
   package.
@@ -225,11 +229,10 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   lines and the loops of step 4; 496 definitions with a leading `_` get a new name; the
   layering guards need the edges between the layers from another source than the `using`
   lines; 5 sealed module files of the kernel change.
+- 2026-12-10, to the question "Which form do you want for a global value that holds only
+  data?", with the two forms "the type of today" (a `Dict`, a `Vector` or a `Set`, and a list
+  in the guard) and "a type that can not change": "a type that can not change".
 
 ## 9. Open points for the owner
 
-1. **The form of a global value that holds data and that no code changes** (step 5; 176
-   values by the search of section 3): a `Dict`, a `Vector` or a `Set` as today, with the list
-   of the guard as the only mark, or a type that can not change. With such a type the guard
-   of step 5 is exact: a global value of a type that can change in place is state, and it is
-   on the list. The assistant recommends the type that can not change.
+None. The owner answered the two points of the first form of this plan (section 8).

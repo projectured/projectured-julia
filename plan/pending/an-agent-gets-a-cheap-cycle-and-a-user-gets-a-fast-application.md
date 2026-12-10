@@ -11,7 +11,7 @@
 > must handle and seven parts that are not proven (section 12.23). The five proofs are done.
 > A plan comes after them, on the word of the owner. On 2026-12-03 the owner added a statement
 > on the peak memory of a compile (section 1, statement 3). On 2026-12-10 the owner asked for sources
-> whose top level only declares, and gave four answers (section 13). Each number names what was measured, when, and by which session. A proposal
+> whose top level only declares, and gave five answers (section 13). Each number names what was measured, when, and by which session. A proposal
 > is marked as a proposal. Add a fact with its date; do not remove a fact that a later one
 > corrects, but mark it.
 
@@ -1287,6 +1287,8 @@ The answers of the owner, 2026-12-10:
   like it's for the human to read and write code efficiently". Then, to the question whether
   the modules inside a package go in the plan of the sources: "they stay until the linked
   document exists".
+- **A global value that holds only data:** "a type that can not change". So a global value of
+  a type that can change in place is state, and a guard can find it with no guess.
 - **Git:** "The code would still be in a git repository and changes would still be tracked
   there."
 
