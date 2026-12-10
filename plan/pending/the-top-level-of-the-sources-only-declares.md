@@ -267,13 +267,40 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   layout engine 1). So the omnet branch that changes these 8 calls lands with this step; the
   other tables of omnet stay for step 2 of the omnet plan.
 
-### Step 3. The seven loops over a fixed list
+### Step 3. The seven loops over a fixed list — done on the branch
 
 - Each loop becomes the methods that it makes, written out, or one method over a union of the
   items.
 - The four docstrings that a comment separates from their definition move to their definition
   (`Editor.jl`, `McpServer.jl`, `TooltipContentToLayout.jl`, `TooltipNoteToLayout.jl`).
 - **Check:** the suite of each changed package.
+
+**Step 3 on the branch `top-level-loops` (2026-12-10).** What the work decided:
+
+- `Theme.jl` (5 kinds of length) and `AppearanceDocument.jl` (6 themes) write out the
+  methods. Each kind of length is a parametric type, so one `convert` method over a union
+  would match `Type{Spacing}` in another way than the methods of today.
+- `JuliaParser.jl`: one `_convert_head` method over the union of the 12 `Val` types of a
+  compound assignment. The head of the expression is the operator, so the method reads
+  `x.head`.
+- `ConversationToWidget.jl`: `const _TranscriptProjection = Union{…}` of the three
+  projections, as `_ResearchProjection` does. The three are plain `@projection` types, so a
+  union in the first argument dispatches as the three methods did. The three operations that
+  a transcript declines keep a method each, because a union of them in the third argument
+  could make a call ambiguous with a method on `Projection`.
+- `MarkdownToSyntax.jl` and `RstToSyntax.jl`: one `map_reference_backward` on the abstract
+  types `MarkdownStyledInline` and `RstStyledInline`, whose subtypes are exactly the types of
+  the loops. `_get_styled_node_type(p)` gives the type of the node, because `@reference`
+  evaluates a type step when it runs.
+- The docstrings of `Editor` and `McpServer` stand at their structs, and the constants and the
+  helper type before them move above the docstring. The comment of the two tooltip projections
+  moves into the struct, above the fields.
+- The static guards give their output of `main`; the top-level guard gives 6 pass and 140
+  known forms, 11 fewer.
+- **The land run** (2026-12-10, `002d02174`): the suites of `ProjecturedKernelTest`,
+  `ProjecturedPlatformTest`, `ProjecturedMarkdownTest`, `ProjecturedJuliaTest`,
+  `ProjecturedRSTTest` and `ProjecturedMCPTest` give 437 parts, each `done`, 247,234 pass,
+  0 fail, 0 error, 79 broken.
 
 ### Step 4. No loop passes names between modules
 
