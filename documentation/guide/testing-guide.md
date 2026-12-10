@@ -94,11 +94,14 @@ julia --project=environment/all
 ```
 
 ```julia
-julia> using ProjecturedAll, ProjecturedExample, ProjecturedTest
+julia> using Revise, ProjecturedREPL; use_every_module!()
 ```
 
-`ProjecturedAll` gives the names of every package in one namespace, as the
-test packages and the example packages use them.
+`use_every_module!()` runs a `using` line for each loaded `Projectured` package
+and each of its direct submodules, so the session has every exported name of
+every module. A test file and an example file take each name from the module
+that owns it, for example `using ProjecturedKernel.CellModule: Cell`;
+`tool/julia-imports.jl` writes such lines.
 
 ## The top-level entry point
 

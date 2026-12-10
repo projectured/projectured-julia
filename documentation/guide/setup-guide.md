@@ -64,7 +64,7 @@ run_value_viewer(my_value)              # a window on any value of your own
 
 Press **Escape** to close the window.
 
-`environment/all` holds every package of the repository. `using Projectured` gives the essential names (`display_in_editor`, `run_editor!` and the few others most programs call) and loads AutoIntegration, which loads an installed domain or integration when its triggers are loaded; `using ProjecturedAll` gives the names of every package in one namespace, as the tests and the examples use them. A program of your own uses the packages by path instead; [own-project-guide.md](own-project-guide.md) says how.
+`environment/all` holds every package of the repository. `using Projectured` gives the essential names (`display_in_editor`, `run_editor!` and the few others most programs call) and loads AutoIntegration, which loads an installed domain or integration when its triggers are loaded; `using ProjecturedAll` binds the submodules of those packages, so `ProjecturedAll.CellModule` works; the tests and the examples take each name from the module that owns it, and a REPL session gets every exported name from `use_every_module!()` of `ProjecturedREPL`. A program of your own uses the packages by path instead; [own-project-guide.md](own-project-guide.md) says how.
 
 ## Look at a view without a window
 

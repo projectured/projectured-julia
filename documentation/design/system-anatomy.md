@@ -79,7 +79,7 @@ Each main package is one third of a **triad**: `package/Projected<Name>`,
 sibling packages, each with its own `Project.toml`. The platform shares one
 example package and one test package
 (`ProjecturedPlatformExample`, `ProjecturedPlatformTest`), because the files
-of both were written against the flat namespace. See
+of both are not divided per slice. See
 [architecture-rules.md](../rule/architecture-rules.md#the-triad-every-main-package-has-its-code-its-tests-and-its-examples)
 for the rules.
 
@@ -133,9 +133,9 @@ ProjecturedIntegrations        depends on Projectured and the six packages that
                                own a third-party dependency, and loads each one
                                with a package extension when the package it
                                joins is loaded.
-ProjecturedAll (all/)          re-exports the kernel, the platform, Console,
-                               Pdf and the 18 domains as one flat namespace for
-                               the tests, the examples and the REPL.
+ProjecturedAll (all/)          binds the submodules of the kernel, the
+                               platform, Console, Pdf and the 18 domains, and
+                               exports no name.
 
 The five backends (depend on the kernel and the platform):
   Console (console/) → required, no third-party dependency   the ANSI terminal backend

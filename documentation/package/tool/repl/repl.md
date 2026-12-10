@@ -6,13 +6,20 @@
 
 ## How it works
 
-`ProjecturedREPL` depends on `ProjecturedAll`, `ProjecturedExample`, `ProjecturedSDL` and `ProjecturedTest`. A loop over `names(module)` exports again every name that the four export, so no list of names needs care. `test_export_collisions()` checks that two of the four do not export one name with two bindings, which would make the name ambiguous. `Revise` is not a dependency: it must load before the packages that it tracks, so the session alias loads it first.
+`ProjecturedREPL` depends on `ProjecturedAll`, `ProjecturedExample`, `ProjecturedSDL` and `ProjecturedTest`. It exports one function, `use_every_module!(target::Module = Main)`. It runs a `using` line in `target` for each loaded package whose name starts with `Projectured` and for each of its direct submodules, so the session has every exported name of every module, for example `run_example`, `test_all`, `test_json()` and `json_example`. `test_export_collisions()` checks that no two modules export one name with two different bindings, which would make the name ambiguous after `use_every_module!()`. `Revise` is not a dependency: it must load before the packages that it tracks, so the session line loads it first.
 
 The leaf has no workload of its own. The session gets its compiled code from the images of the packages below it: each package compiles ahead of time with its `@compile_ahead`, as its preference `precompile_calls` says. [compile-ahead.md](../../../design/compile-ahead.md) holds the design, and [precompile.md](../precompile/precompile.md) says how a package compiles and how a recording is made.
 
 ## How it fits
 
-The package is a name, four `using` lines and the loop that exports their names. Nothing depends on `ProjecturedREPL`. The session alias runs `julia --project=environment/all -i -e 'using Revise, ProjecturedREPL'`; the alias is outside this repository.
+The package is a name, its dependencies and the function `use_every_module!`. Nothing depends on `ProjecturedREPL`. A session starts with:
+
+```julia
+julia --project=environment/all
+julia> using Revise, ProjecturedREPL; use_every_module!()
+```
+
+In a session that does not load `ProjecturedREPL`, a person takes a name from its module: `using ProjecturedKernel.CellModule: Cell`, or `using ProjecturedAll; using ProjecturedAll.CellModule`.
 
 ## Design decisions
 

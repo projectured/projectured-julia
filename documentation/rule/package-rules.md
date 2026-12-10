@@ -57,9 +57,10 @@ it, along with these:
 
 ### A package with a third-party dependency is a stem, not a sub-stem
 
-`ProjecturedAll` aggregates the kernel, the platform, the console and PDF
+`ProjecturedAll` depends on the kernel, the platform, the console and PDF
 backends and the eighteen domain packages, none of which has a third-party
-dependency. It deliberately does not aggregate `ProjecturedSDL`, `ProjecturedODBC`, `ProjecturedTulip`,
+dependency, and binds their submodules. It exports no name. It deliberately
+does not depend on `ProjecturedSDL`, `ProjecturedODBC`, `ProjecturedTulip`,
 `ProjecturedVideo`, `ProjecturedAnthropic`, `ProjecturedOllama`, `ProjecturedACP`, `ProjecturedMCP`,
 `ProjecturedWeb`, `ProjecturedDataFrames`, `ProjecturedLanguageServer` or
 `ProjecturedAdaptagrams`, each of which owns one. The umbrella `Projectured`
@@ -200,13 +201,15 @@ precompile_calls = "none"
 
 ## The session
 
-```bash
-jp   # julia --project=environment/all -i -e 'using Revise, ProjecturedREPL'
+```julia
+julia --project=environment/all
+julia> using Revise, ProjecturedREPL; use_every_module!()
 ```
 
-`ProjecturedREPL` re-exports what it names, so one `using` gives the session you
-expect: `run_example`, `test_all`, `SdlBackend`, every document and projection
-constructor. Revise stays in the alias and out of the package's dependencies: it
+`ProjecturedREPL` exports `use_every_module!`, which runs a `using` line for each
+loaded `Projectured` package and each of its direct submodules, so one call gives
+the session you expect: `run_example`, `test_all`, `SdlBackend`, every document
+and projection constructor. Revise stays out of the package's dependencies: it
 must be loaded before the packages it tracks, and as a dependency its position
 in the load order is the resolver's business.
 

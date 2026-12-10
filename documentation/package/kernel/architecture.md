@@ -187,15 +187,18 @@ Each layer lives in its own folder under [source/kernel/](../../../source/kernel
 
 ## How the kernel is consumed
 
-A domain package binds the kernel's submodules as `const XxxModule =
-ProjecturedKernel.XxxModule` aliases, so its files can use relative `..XxxModule`
-imports. `ProjecturedAll` mechanically re-exports every public name of every
-kernel and platform submodule, the console, the PDF backend and every domain
-into one flat namespace. The `Projectured` umbrella re-exports only the twelve
-names of the platform's essentials slice (`ProjecturedPlatform.EssentialsModule`);
-see [essentials.md](../platform/essentials/essentials.md). Consequently,
-**module names are de-facto public API**: renaming one ripples into the domain
-alias block and `ProjecturedAll`'s flat namespace. The module of a new layer,
-such as `PerformanceModule` or `IntentModule`, is picked up by `ProjecturedAll`
-automatically and needs only an added domain alias if a domain file imports
-from it directly.
+`ProjecturedKernel` binds each module of the kernel and exports no name. A
+domain package binds the kernel's submodules that its files name with written
+lines such as `using ProjecturedKernel: CellModule, DocumentModule`, so its
+files can use relative `..XxxModule` imports. Each module names the modules it
+uses with a bare `using ..XxxModule` line. `ProjecturedAll` exports no name. It
+binds the submodules of the packages that it holds with written lines such as
+`const ToolModule = ProjecturedKernel.ToolModule`, so `ProjecturedAll.ToolModule`
+works. The `Projectured` umbrella re-exports only the twelve names of the
+platform's essentials slice (`ProjecturedPlatform.EssentialsModule`); see
+[essentials.md](../platform/essentials/essentials.md). Consequently,
+**module names are de-facto public API**: renaming one changes the lines of the
+packages that bind it and the lines of `source/all/ProjecturedAll.jl`. A module
+of a new layer, such as `PerformanceModule` or `IntentModule`, needs a written
+binding line in each package whose files name it, and one in
+`source/all/ProjecturedAll.jl`.

@@ -40,7 +40,7 @@ and no synonyms.
 
 - **Module** — a Julia `module`, the namespace/import boundary. One layer
   (or slice) contains one or more modules; module names are de-facto public
-  API because `ProjecturedAll` re-exports every one of them, and `Projectured`
+  API because the packages bind each of them by name, and `Projectured`
   re-exports the twelve names of the platform's essentials slice.
 
 - **Leaf** — a package **nothing depends on**: `ProjecturedREPL`, which the

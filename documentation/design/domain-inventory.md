@@ -87,7 +87,7 @@ Three kinds of thing look like a domain and are not. Each lives in a slice of `P
 
 ## The root module
 
-A domain package's root module binds the submodules of the packages below it with one loop rather than a written alias table, so a source file names a module exactly as the module names itself. This is the root of `ProjecturedFSM`, shortened:
+A domain package's root module binds each module of the packages below it that its files name, with written lines, so a source file names a module exactly as the module names itself. This is the root of `ProjecturedFSM`, shortened:
 
 ```julia
 module ProjecturedFSM
@@ -97,30 +97,21 @@ using ProjecturedJulia
 using ProjecturedKernel
 using ProjecturedPlatform
 
-for _src in (ProjecturedGraph, ProjecturedJulia, ProjecturedKernel, ProjecturedPlatform)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-    end
-end
+using ProjecturedGraph: GraphModule
+using ProjecturedJulia: JuliaModule
+using ProjecturedKernel: CellModule, DocumentModule, EventModule, GestureBindingModule,
+    IoMapModule, ProjectionModule, ReferenceModule, SelectionModule
+using ProjecturedPlatform: CollectionModule, DomainModule, NaturalModule,
+    ProjectionAlgebraModule, StyleModule, SyntaxModule, TextModule
 
 include("../../../source/domain/fsm/FsmModule.jl")
 
-# The names of the domain at the level of the package, so that `using ProjecturedFSM`
-# gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .FsmModule
-for _n in names(FsmModule)
-    _n === :FsmModule || Core.eval(@__MODULE__, Expr(:export, _n))
-end
 
 end # module ProjecturedFSM
 ```
 
-The loop binds every submodule that a package defines, and every submodule that it re-aliases from a package below it. Because the aliases are written by a loop rather than as `const` lines, the static layering guard can not read them off the file: the test package measures the set from the loaded package and passes it as `extra_aliases`.
-
-The second loop exports the names of the domain module from the package. The umbrella exports only the names of the kernel and the platform, so a user who writes `FsmDiagram` loads `ProjecturedFSM`.
+The lines are written, so the static layering guard reads them off the file. A module of the domain names each module that it uses with a bare `using ..XxxModule` line, which resolves to one of these bindings. The umbrella exports only the names of the essentials slice, so a user who writes `FsmDiagram` loads `ProjecturedFSM`.
 
 ## Adding a domain
 

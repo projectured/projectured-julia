@@ -111,10 +111,9 @@ end # module BookmarkModule
 
 ## Step 2: The package root
 
-A domain package's root module does two things: it binds every submodule of
-the packages this slice's `using ..XxxModule` lines reach into as a local
-`const` (so `..CollectionModule` inside `BookmarkModule` resolves to something),
-and it includes the slice's module file. Create
+A domain package's root module does two things: it binds each module of the
+lower packages that the slice's `using ..XxxModule` lines name, with written
+lines, and it includes the slice's module file. Create
 `package/ProjecturedBookmark/Project.toml` (a fresh UUID; `[deps]` on the
 engine and platform packages named below) and
 `package/ProjecturedBookmark/src/ProjecturedBookmark.jl`:
@@ -125,42 +124,24 @@ module ProjecturedBookmark
 using ProjecturedKernel
 using ProjecturedPlatform
 
-for _src in (ProjecturedKernel, ProjecturedPlatform)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-    end
-end
+using ProjecturedKernel: CellModule, DocumentModule, ReferenceModule
+using ProjecturedPlatform: CollectionModule
 
 include("../../../source/bookmark/Bookmark.jl")
 
-# The names of the domain at the level of the package.
 using .BookmarkModule
-for _n in names(BookmarkModule)
-    _n === :BookmarkModule || Core.eval(@__MODULE__, Expr(:export, _n))
-end
 
 end # module ProjecturedBookmark
 ```
 
-The loop is what lets `BookmarkModule` write `using ..CollectionModule` and
-have it resolve: it walks each dependency package (`ProjecturedPlatform`,
-…), finds every submodule that package defines or re-exports, and binds it as
-a `const` of the same name here — so `..CollectionModule` inside a submodule
-of `ProjecturedBookmark` finds the `const CollectionModule = ProjecturedPlatform.CollectionModule`
-the loop wrote. `parentmodule(_m) !== Main` is what keeps a package's own
-re-exported aliases of a *lower* package from being bound twice. The second loop
-exports the names of `BookmarkModule` from the package, so that
-`using ProjecturedBookmark` gives `BookmarkList`. Every real
-domain package's root module is these same two loops with a different dependency
-tuple, a different `include` and a different module — compare
+The written lines let `BookmarkModule` write `using ..CollectionModule` and have
+it resolve: `..CollectionModule` inside a submodule of `ProjecturedBookmark`
+finds the binding that `using ProjecturedPlatform: CollectionModule` made. List
+each module that a file of the slice names, and no other. Compare
 [package/ProjecturedJSON/src/ProjecturedJSON.jl](../../package/ProjecturedJSON/src/ProjecturedJSON.jl).
 
-Because the aliases are written by a loop rather than `const` lines a reader
-can grep, the static layering guard cannot read them off the file; it measures
-the set from the loaded package instead (see [domain-inventory.md](../design/domain-inventory.md#the-root-module)).
+Because the lines are written, the static layering guard reads them off the
+file.
 
 ---
 
@@ -398,25 +379,16 @@ end
 Both files belong to the example package,
 `package/ProjecturedBookmarkExample/` — its own `Project.toml`, depending on
 `ProjecturedBookmark` plus whatever the two functions above name directly
-(`ProjecturedPlatform` for `FontFileMeasure`). Its root module needs the
-same alias loop as Step 2, over its own dependency tuple, before the two
-`include`s:
+(`ProjecturedPlatform` for `FontFileMeasure`). Its root module names the
+packages below it, then includes the two files:
 
 ```julia
 module ProjecturedBookmarkExample
 
-using ProjecturedBookmark
+import ProjecturedBookmark
+import ProjecturedKernel
+import ProjecturedPlatform
 using ProjecturedKernelExample
-using ProjecturedPlatform
-
-for _src in (ProjecturedBookmark, ProjecturedKernelExample)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-    end
-end
 
 include("../../../example/bookmark/BookmarkDocumentExample.jl")
 include("../../../example/bookmark/BookmarkProjectionExample.jl")
@@ -424,6 +396,8 @@ export make_bookmark_document_example, make_bookmark_projection_example
 
 end # module ProjecturedBookmarkExample
 ```
+
+An example file takes each name from the module that owns it, with a written line such as `using ProjecturedKernel.CellModule: Cell`. `tool/julia-imports.jl` writes such lines.
 
 In `example/projectured/DomainExamples.jl`, add:
 
@@ -476,10 +450,10 @@ end # test_bookmark_to_syntax
 ```
 
 In `package/ProjecturedBookmarkTest/src/ProjecturedBookmarkTest.jl`, the same
-alias-loop shape again — over `ProjecturedBookmark`,
-`ProjecturedBookmarkExample`, `ProjecturedKernelTest` and
-`ProjecturedPlatformTest` (for `@testset`, `ChildrenIoMap`, and the shared
-drivers) — then:
+shape again — `using` lines for `ProjecturedBookmarkExample`,
+`ProjecturedKernelTest` and `ProjecturedPlatformTest` (for the shared drivers),
+and a written line for each name that a test file takes from the module that
+owns it — then:
 
 ```julia
 include("../../../test/bookmark/projection/BookmarkToSyntaxTest.jl")
