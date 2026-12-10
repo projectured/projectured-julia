@@ -1,6 +1,6 @@
 # The top level of the sources only declares
 
-> **Status (2026-12-10): approved; step 1 is in work on the branch `top-level-guard`.** The owner
+> **Status (2026-12-10): approved; step 1 is done, on `main` at f732e9f8a.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
@@ -139,7 +139,7 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   today (the counts of section 3).
 - **Check:** the guard passes on `main`, and a new loop at the top level of a file fails it.
 
-**Step 1 on the branch `top-level-guard` (2026-12-10).** What the work found and decided:
+**Step 1 — done (2026-12-10, `main` f732e9f8a).** What the work found and decided:
 
 - **The files of the rule.** The guard reads each file that the load of a package evaluates:
   the include tree of `package/<Name>/src/<Name>.jl` inside `source/` and `package/`, and the
@@ -175,7 +175,9 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   suite, on `main` too, so their test packages run no layering guard. The umbrella part
   `test_top_level` reads their packages. A part for each of them is a change of its own.
 - **The check (2026-12-10).** The layering part of each test package that has one (38), the
-  self-test and `test_top_level` ran on the branch: 0 Fail, 0 Error. `test_top_level` gives
+  self-test and `test_top_level` ran on the branch: 0 Fail, 0 Error. The land ran these parts
+  and not the whole suites of the 41 test packages, because the change of each suite is in its
+  layering part. `test_top_level` gives
   5 pass and 190 broken, one broken for each listed form. The self-test writes a new loop, a
   new `push!` and a new `__init__` at the top level of a file, and each fails the guard.
 - **Omnet** calls the same `check_top_level` with its own lists, so its step 1 starts when this
