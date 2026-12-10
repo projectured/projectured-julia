@@ -20,10 +20,10 @@ key caps, `line_gap` between two facts, `item_gap` between two key caps and
 `compact_padding` inside a key cap. Each theme is scaled or not, or the default
 theme.
 """
-# Each field is a value of a `TooltipTheme` or a `WidgetTheme`: a value, or a cell that reads the
-# theme. The drawing reads them when it prints, so a change of the appearance
-# shows at the next tooltip.
 struct TooltipNoteToVerticalLayout <: Projection
+    # Each field is a value of a `TooltipTheme` or a `WidgetTheme`: a value, or a
+    # cell that reads the theme. The drawing reads them when it prints, so a change
+    # of the appearance shows at the next tooltip.
     title_gap::Any
     title_text::Any
     body_text::Any

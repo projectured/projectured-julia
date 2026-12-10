@@ -969,21 +969,25 @@ function map_reference_forward(p::RstStyledInline, iomap::ChildrenIoMap, referen
     end
 end
 
-for (T, D) in ((:RstStrongToStyledNode, :RstStrong), (:RstEmphasisToStyledNode, :RstEmphasis))
-    @eval function map_reference_backward(p::$T, iomap::ChildrenIoMap, reference)
-        @reference_case reference begin
-            ∅ => EmptyReference($D)
-            ::SyntaxNode.children{s:e}.rest... => begin
-                child_i = s + 1
-                iomaps = iomap.child_iomaps
-                1 <= child_i <= length(iomaps) || return make_introduced_reference(p, iomap, reference)
-                child = iomaps[child_i]
-                inner = map_reference_backward(child.projection, child, rest)
-                inner === nothing && return nothing
-                @reference ::$D.content::CellVector[child_i].^(inner)
-            end
-            __ => make_introduced_reference(p, iomap, reference)
+# The type of the node that a styled projection prints. Backward needs it for the
+# folded whole-element (`∅`) form and for the owner of `content[i]`.
+_get_styled_node_type(::RstStrongToStyledNode) = RstStrong
+_get_styled_node_type(::RstEmphasisToStyledNode) = RstEmphasis
+
+function map_reference_backward(p::RstStyledInline, iomap::ChildrenIoMap, reference)
+    node_type = _get_styled_node_type(p)
+    @reference_case reference begin
+        ∅ => EmptyReference(node_type)
+        ::SyntaxNode.children{s:e}.rest... => begin
+            child_i = s + 1
+            iomaps = iomap.child_iomaps
+            1 <= child_i <= length(iomaps) || return make_introduced_reference(p, iomap, reference)
+            child = iomaps[child_i]
+            inner = map_reference_backward(child.projection, child, rest)
+            inner === nothing && return nothing
+            @reference ::node_type.content::CellVector[child_i].^(inner)
         end
+        __ => make_introduced_reference(p, iomap, reference)
     end
 end
 

@@ -1103,41 +1103,51 @@ function _map_sign_in_backward(reference)
                      steps[(length(prefix) + 1):end]))
 end
 
-for P in (ConversationConversationToWidgetComposite,
-          ConversationTurnToWidgetComposite,
-          ConversationPartToWidget)
-    # A left click that named nothing still landed here, and this node is what it
-    # can honestly claim. Another button moves no selection.
-    @eval read_gesture(::$P, iomap, click::MouseClick; answer = nothing) =
-        answer === nothing && click.button === :left ? ReplaceSelectionOperation(EmptyReference()) : nothing
-    # A click that DID name something: say which part it named. The widget path
-    # comes up from below and goes down the walk above.
-    @eval function map_operation_backward(p::$P, iomap, op::ReplacePathOperation)
-        inner = map_reference_backward(p, iomap, op.path)
-        make_path_operation(op, inner === nothing ? EmptyReference() : inner)
-    end
-    # A transcript is READ. An edit that reaches it is declined by its exact
-    # type, so an operation this file does not know about still travels. An edit
-    # in the live field of a part, such as the terminal of a sign-in, is the work
-    # of a person there, and goes on.
-    for O in (:ReplaceReferencedValueOperation, :ReplaceStringRangeOperation,
-              :ReplaceNumberRangeOperation)
-        @eval map_operation_backward(p::$P, iomap, op::$O) =
-            _is_live_operation(p, iomap, op) ? invoke(map_operation_backward, Tuple{Projection,Any,Any}, p, iomap, op) :
-                                              nothing
-    end
-    # A compound says each of its parts onward, and a path in it says which part
-    # it named, as a path alone does; so the start of a drag in a compound names
-    # its part, and the drag comes back to it.
-    @eval map_operation_backward(p::$P, iomap, op::CompoundOperation) =
-        CompoundOperation(Any[o isa Union{ReplacePathOperation,CompoundOperation} ? map_operation_backward(p, iomap, o) : o
-                              for o in op.operations])
-    # Anything else an operation says, it says onward.
-    @eval map_operation_backward(::$P, iomap, op::Operation) = op
-    # A raw gesture is not an intent. Answering one would claim it, and the level
-    # above could not tell the two apart.
-    @eval read_gesture(::$P, iomap, gesture; answer = nothing) = nothing
+# The projections of a transcript: of a conversation, of a turn and of a part.
+const _TranscriptProjection = Union{ConversationConversationToWidgetComposite,
+                                   ConversationTurnToWidgetComposite,
+                                   ConversationPartToWidget}
+
+# A left click that named nothing still landed here, and this node is what it
+# can honestly claim. Another button moves no selection.
+read_gesture(::_TranscriptProjection, iomap, click::MouseClick; answer = nothing) =
+    answer === nothing && click.button === :left ? ReplaceSelectionOperation(EmptyReference()) : nothing
+
+# A click that DID name something: say which part it named. The widget path
+# comes up from below and goes down the walk above.
+function map_operation_backward(p::_TranscriptProjection, iomap, op::ReplacePathOperation)
+    inner = map_reference_backward(p, iomap, op.path)
+    make_path_operation(op, inner === nothing ? EmptyReference() : inner)
 end
+
+# A transcript is READ. An edit that reaches it is declined by its exact
+# type, so an operation this file does not know about still travels. An edit
+# in the live field of a part, such as the terminal of a sign-in, is the work
+# of a person there, and goes on.
+map_operation_backward(p::_TranscriptProjection, iomap, op::ReplaceReferencedValueOperation) =
+    _map_live_operation_backward(p, iomap, op)
+map_operation_backward(p::_TranscriptProjection, iomap, op::ReplaceStringRangeOperation) =
+    _map_live_operation_backward(p, iomap, op)
+map_operation_backward(p::_TranscriptProjection, iomap, op::ReplaceNumberRangeOperation) =
+    _map_live_operation_backward(p, iomap, op)
+
+_map_live_operation_backward(p, iomap, op) =
+    _is_live_operation(p, iomap, op) ? invoke(map_operation_backward, Tuple{Projection,Any,Any}, p, iomap, op) :
+                                      nothing
+
+# A compound says each of its parts onward, and a path in it says which part
+# it named, as a path alone does; so the start of a drag in a compound names
+# its part, and the drag comes back to it.
+map_operation_backward(p::_TranscriptProjection, iomap, op::CompoundOperation) =
+    CompoundOperation(Any[o isa Union{ReplacePathOperation,CompoundOperation} ? map_operation_backward(p, iomap, o) : o
+                          for o in op.operations])
+
+# Anything else an operation says, it says onward.
+map_operation_backward(::_TranscriptProjection, iomap, op::Operation) = op
+
+# A raw gesture is not an intent. Answering one would claim it, and the level
+# above could not tell the two apart.
+read_gesture(::_TranscriptProjection, iomap, gesture; answer = nothing) = nothing
 
 # The WidgetCard chevron-click reader emits `ToggleCollapseOperation(card)` where
 # `card` is the produced widget. Say what that fold means in the conversation
@@ -1170,14 +1180,10 @@ _make_fold_choice(node, field::Symbol, card::WidgetCard) =
 
 # A turn or a part folds from its chevron wherever it is the root of what is
 # drawn: in a transcript, or alone in a tab.
-for P in (ConversationConversationToWidgetComposite,
-          ConversationTurnToWidgetComposite,
-          ConversationPartToWidget)
-    @eval function map_operation_backward(::$P, iomap, op::ToggleCollapseOperation)
-        op.target === nothing && return op
-        operation = _find_fold_operation(iomap, op.target)
-        operation === nothing ? op : operation
-    end
+function map_operation_backward(::_TranscriptProjection, iomap, op::ToggleCollapseOperation)
+    op.target === nothing && return op
+    operation = _find_fold_operation(iomap, op.target)
+    operation === nothing ? op : operation
 end
 
 # ── The two gestures a transcript reads itself ──────────────────────────────

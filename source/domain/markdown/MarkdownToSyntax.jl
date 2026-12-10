@@ -507,26 +507,27 @@ function map_reference_forward(p::MarkdownStyledInline, iomap::ChildrenIoMap, re
     end
 end
 
-# Backward needs the input node type for the folded whole-element (`∅`) form and
-# the `content[i]` owner, so there is one tiny method per concrete type.
-for (T, D) in ((:MarkdownStrongToStyledNode,   :MarkdownStrong),
-               (:MarkdownEmphasisToStyledNode, :MarkdownEmphasis),
-               (:MarkdownHeadingToStyledNode,  :MarkdownHeading),
-               (:MarkdownLinkToStyledNode,     :MarkdownLink))
-    @eval function map_reference_backward(p::$T, iomap::ChildrenIoMap, reference)
-        @reference_case reference begin
-            ∅ => EmptyReference($D)
-            ::SyntaxNode.children{s:e}.rest... => begin
-                child_i = s + 1
-                iomaps = iomap.child_iomaps
-                1 <= child_i <= length(iomaps) || return make_introduced_reference(p, iomap, reference)
-                child = iomaps[child_i]
-                inner = map_reference_backward(child.projection, child, rest)
-                inner === nothing && return nothing
-                @reference ::$D.content::CellVector[child_i].^(inner)
-            end
-            __ => make_introduced_reference(p, iomap, reference)
+# The type of the node that a styled projection prints. Backward needs it for the
+# folded whole-element (`∅`) form and for the owner of `content[i]`.
+_get_styled_node_type(::MarkdownStrongToStyledNode) = MarkdownStrong
+_get_styled_node_type(::MarkdownEmphasisToStyledNode) = MarkdownEmphasis
+_get_styled_node_type(::MarkdownHeadingToStyledNode) = MarkdownHeading
+_get_styled_node_type(::MarkdownLinkToStyledNode) = MarkdownLink
+
+function map_reference_backward(p::MarkdownStyledInline, iomap::ChildrenIoMap, reference)
+    node_type = _get_styled_node_type(p)
+    @reference_case reference begin
+        ∅ => EmptyReference(node_type)
+        ::SyntaxNode.children{s:e}.rest... => begin
+            child_i = s + 1
+            iomaps = iomap.child_iomaps
+            1 <= child_i <= length(iomaps) || return make_introduced_reference(p, iomap, reference)
+            child = iomaps[child_i]
+            inner = map_reference_backward(child.projection, child, rest)
+            inner === nothing && return nothing
+            @reference ::node_type.content::CellVector[child_i].^(inner)
         end
+        __ => make_introduced_reference(p, iomap, reference)
     end
 end
 

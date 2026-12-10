@@ -135,16 +135,12 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedJulia/src/ProjecturedJulia.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/julia/JuliaParser.jl a `for` loop" =>
-        "makes methods from a fixed list; step 3 writes the methods",
     "package/ProjecturedJuliaExample/src/ProjecturedJuliaExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedJuliaTest/src/ProjecturedJuliaTest.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedKernel/src/ProjecturedKernel.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/kernel/editor/Editor.jl a docstring that documents nothing" =>
-        "a comment separates the docstring from its definition; step 3 joins them",
     "source/kernel/KernelModule.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedLanguageServer/src/ProjecturedLanguageServer.jl a `for` loop" =>
@@ -155,16 +151,12 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMCP/src/ProjecturedMCP.jl a call of `Core.eval`" =>
         "exports each name of another module; step 4 writes the lines",
-    "source/adapter/mcp/McpServer.jl a docstring that documents nothing" =>
-        "a comment separates the docstring from its definition; step 3 joins them",
     "package/ProjecturedMCPTest/src/ProjecturedMCPTest.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMarkdown/src/ProjecturedMarkdown.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMarkdown/src/ProjecturedMarkdown.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/markdown/MarkdownToSyntax.jl a `for` loop" =>
-        "makes methods from a fixed list; step 3 writes the methods",
     "package/ProjecturedMarkdownExample/src/ProjecturedMarkdownExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedMarkdownTest/src/ProjecturedMarkdownTest.jl a `for` loop" =>
@@ -211,18 +203,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedPlatform/src/ProjecturedPlatform.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/platform/style/Theme.jl a `for` loop" =>
-        "makes methods from a fixed list; step 3 writes the methods",
-    "source/platform/natural/TooltipContentToLayout.jl a docstring that documents nothing" =>
-        "a comment separates the docstring from its definition; step 3 joins them",
-    "source/platform/natural/TooltipNoteToLayout.jl a docstring that documents nothing" =>
-        "a comment separates the docstring from its definition; step 3 joins them",
-    "source/platform/conversation/ConversationToWidget.jl a `for` loop" =>
-        "makes methods from a fixed list; step 3 writes the methods",
-    "source/platform/conversation/ConversationToWidget.jl a `for` loop" =>
-        "makes methods from a fixed list; step 3 writes the methods",
-    "source/platform/appearance/AppearanceDocument.jl a `for` loop" =>
-        "makes methods from a fixed list; step 3 writes the methods",
     "source/platform/PlatformModule.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedPlatformExample/src/ProjecturedPlatformExample.jl a `for` loop" =>
@@ -257,8 +237,6 @@ const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedRST/src/ProjecturedRST.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
-    "source/domain/rst/RstToSyntax.jl a `for` loop" =>
-        "makes methods from a fixed list; step 3 writes the methods",
     "package/ProjecturedRSTExample/src/ProjecturedRSTExample.jl a `for` loop" =>
         "passes the names of a module to another module; step 4 writes the lines",
     "package/ProjecturedRSTTest/src/ProjecturedRSTTest.jl a `for` loop" =>

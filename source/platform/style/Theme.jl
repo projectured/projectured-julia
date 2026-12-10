@@ -82,9 +82,11 @@ end
 # A bare number, an `Inset` or a `Point2D` converts to a kind of length, so a field
 # declared with the kind takes it at the write, by rule 2 of the check of a declared
 # type, and keeps the kind that it declares.
-for kind in (:Spacing, :Radius, :LineWidth, :ControlSize, :IconSize)
-    @eval Base.convert(::Type{$kind}, value::Union{Real, Inset, Point2D}) = $kind(value)
-end
+Base.convert(::Type{Spacing}, value::Union{Real, Inset, Point2D}) = Spacing(value)
+Base.convert(::Type{Radius}, value::Union{Real, Inset, Point2D}) = Radius(value)
+Base.convert(::Type{LineWidth}, value::Union{Real, Inset, Point2D}) = LineWidth(value)
+Base.convert(::Type{ControlSize}, value::Union{Real, Inset, Point2D}) = ControlSize(value)
+Base.convert(::Type{IconSize}, value::Union{Real, Inset, Point2D}) = IconSize(value)
 
 """
     scale_length(length, factor)

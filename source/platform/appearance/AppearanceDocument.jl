@@ -93,9 +93,12 @@ get_document_decoration(document::Union{AppearanceScale, AppearanceColors, Theme
 
 # The themes that every view of the editor draws with stand under the heading
 # "Editor", after the colour theme and the font theme, in this order.
-for (rank, T) in enumerate((WidgetTheme, TextTheme, SyntaxTheme, ReferenceTheme, GraphicsTheme, TooltipTheme))
-    @eval get_theme_place(::Type{$T}) = (:editor, $rank)
-end
+get_theme_place(::Type{WidgetTheme}) = (:editor, 1)
+get_theme_place(::Type{TextTheme}) = (:editor, 2)
+get_theme_place(::Type{SyntaxTheme}) = (:editor, 3)
+get_theme_place(::Type{ReferenceTheme}) = (:editor, 4)
+get_theme_place(::Type{GraphicsTheme}) = (:editor, 5)
+get_theme_place(::Type{TooltipTheme}) = (:editor, 6)
 
 # In a tree, an appearance has a node for its scale, for its colour settings and for
 # each heading of its themes, and a heading has a node for each theme: in "Editor",

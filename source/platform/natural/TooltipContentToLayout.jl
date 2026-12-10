@@ -18,10 +18,10 @@ fits what it holds, and it is at least as wide as the least width of the window,
 `minimum_size` of the theme. So the window, which takes the extent of what it
 printed and at least that width, is as wide as the frame.
 """
-# Each field is a value of a `TooltipTheme` or a `WidgetTheme`: a value, or a cell that reads the
-# theme. The drawing reads them when it prints, so a change of the appearance
-# shows at the next tooltip.
 struct TooltipContentToVerticalLayout <: Projection
+    # Each field is a value of a `TooltipTheme` or a `WidgetTheme`: a value, or a
+    # cell that reads the theme. The drawing reads them when it prints, so a change
+    # of the appearance shows at the next tooltip.
     title_gap::Any
     surface::Any
     line::Any

@@ -1,5 +1,43 @@
 # Fragment of `EditorModule` — the `Editor`, its constructor, and the hooks it answers.
 
+# The parts of a frame that the loop measures: the five stages, and the read of
+# the input and the paint, which are parts of the read stage and of the print
+# stage. The record of a frame gives the reader and the print as their stage less
+# that part.
+const _MEASURED_FRAME_PARTS = (:feed, :report, :read, :input, :evaluate, :print, :paint)
+
+# The cell counts of the counters, in the order of the cell measures of a part.
+const _CELL_COUNT_KEYS = (:reads, :checks, :computes, :stops, :invalidations, :writes)
+
+# The stages of the frame that runs: its slowest stage with its work, the time and
+# the cell counts of each measured part without its held frames, the time that the
+# frame spent in the held frames of code units, and the counters of the process
+# when the frame started.
+mutable struct _FrameStages
+    seconds::Float64
+    stage::Symbol
+    work::Any
+    held_seconds::Float64
+    # One entry for each part of `_MEASURED_FRAME_PARTS`. The counts are those of
+    # `_CELL_COUNT_KEYS` that the part added, and zero while the counters are
+    # compiled out.
+    part_seconds::NTuple{length(_MEASURED_FRAME_PARTS),Float64}
+    part_counts::NTuple{length(_MEASURED_FRAME_PARTS),NTuple{length(_CELL_COUNT_KEYS),Int}}
+    started_bytes::Int64
+    started_collection_ns::UInt64
+    started_compile_ns::UInt64
+    # `nothing` when the process keeps no running time of the task.
+    started_running_ns::Union{UInt64,Nothing}
+end
+
+_FrameStages() = _FrameStages(0.0, :none, nothing, 0.0,
+                              map(_ -> 0.0, _MEASURED_FRAME_PARTS),
+                              map(_ -> map(_ -> 0, _CELL_COUNT_KEYS),
+                                  _MEASURED_FRAME_PARTS),
+                              Base.gc_bytes(), Base.gc_time_ns(),
+                              first(Base.cumulative_compile_time_ns()),
+                              Base.Experimental.task_running_time_ns(current_task()))
+
 """
     Editor(document, projection; backend, devices = Device[Display(), Keyboard(), Mouse()],
            clock = Clock(), tools = ToolSet(), faults = FaultStore(),
@@ -103,44 +141,6 @@ Holds the state for a read-eval-print loop:
                    [`get_session_document!`](@ref) makes each one the first time.
                    No other editor shows them, so no document has two owners.
 """
-# The parts of a frame that the loop measures: the five stages, and the read of
-# the input and the paint, which are parts of the read stage and of the print
-# stage. The record of a frame gives the reader and the print as their stage less
-# that part.
-const _MEASURED_FRAME_PARTS = (:feed, :report, :read, :input, :evaluate, :print, :paint)
-
-# The cell counts of the counters, in the order of the cell measures of a part.
-const _CELL_COUNT_KEYS = (:reads, :checks, :computes, :stops, :invalidations, :writes)
-
-# The stages of the frame that runs: its slowest stage with its work, the time and
-# the cell counts of each measured part without its held frames, the time that the
-# frame spent in the held frames of code units, and the counters of the process
-# when the frame started.
-mutable struct _FrameStages
-    seconds::Float64
-    stage::Symbol
-    work::Any
-    held_seconds::Float64
-    # One entry for each part of `_MEASURED_FRAME_PARTS`. The counts are those of
-    # `_CELL_COUNT_KEYS` that the part added, and zero while the counters are
-    # compiled out.
-    part_seconds::NTuple{length(_MEASURED_FRAME_PARTS),Float64}
-    part_counts::NTuple{length(_MEASURED_FRAME_PARTS),NTuple{length(_CELL_COUNT_KEYS),Int}}
-    started_bytes::Int64
-    started_collection_ns::UInt64
-    started_compile_ns::UInt64
-    # `nothing` when the process keeps no running time of the task.
-    started_running_ns::Union{UInt64,Nothing}
-end
-
-_FrameStages() = _FrameStages(0.0, :none, nothing, 0.0,
-                              map(_ -> 0.0, _MEASURED_FRAME_PARTS),
-                              map(_ -> map(_ -> 0, _CELL_COUNT_KEYS),
-                                  _MEASURED_FRAME_PARTS),
-                              Base.gc_bytes(), Base.gc_time_ns(),
-                              first(Base.cumulative_compile_time_ns()),
-                              Base.Experimental.task_running_time_ns(current_task()))
-
 mutable struct Editor
     backend::Backend
     document::Document

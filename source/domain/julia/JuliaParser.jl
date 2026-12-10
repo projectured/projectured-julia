@@ -525,11 +525,11 @@ function _convert_head(::Val{:(=)}, x::Expr)
     JuliaAssignment(:(=), convert_expr(target), convert_expr(value))
 end
 
-for op in (:(+=), :(-=), :(*=), :(/=), :(%=), :(^=), :(÷=),
-           :(|=), :(&=), :(⊻=), :(<<=), :(>>=))
-    @eval _convert_head(::Val{$(QuoteNode(op))}, x::Expr) =
-        JuliaAssignment($(QuoteNode(op)), convert_expr(x.args[1]), convert_expr(x.args[2]))
-end
+# A compound assignment, such as `x += 1`, keeps its operator, the head of the expression.
+_convert_head(::Union{Val{:(+=)}, Val{:(-=)}, Val{:(*=)}, Val{:(/=)}, Val{:(%=)}, Val{:(^=)},
+                      Val{:(÷=)}, Val{:(|=)}, Val{:(&=)}, Val{:(⊻=)}, Val{:(<<=)}, Val{:(>>=)}},
+              x::Expr) =
+    JuliaAssignment(x.head, convert_expr(x.args[1]), convert_expr(x.args[2]))
 
 # A keyword argument `k = v` (inside a call) is structurally a plain assignment.
 _convert_head(::Val{:kw}, x::Expr) =

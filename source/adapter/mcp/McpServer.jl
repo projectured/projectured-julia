@@ -17,6 +17,15 @@ const DEFAULT_MCP_INSTRUCTIONS =
 const DEFAULT_MCP_HOST = "127.0.0.1"
 const DEFAULT_MCP_PORT = 9876
 
+# The background work of each call of a server that runs, so the cancel of the
+# turn of its agent reaches it.
+struct _RunningCallWork
+    works::Base.IdSet{BackgroundWork}
+    lock::ReentrantLock
+end
+
+_RunningCallWork() = _RunningCallWork(Base.IdSet{BackgroundWork}(), ReentrantLock())
+
 """
     McpServer(editor; instructions = DEFAULT_MCP_INSTRUCTIONS,
               host = DEFAULT_MCP_HOST, port = DEFAULT_MCP_PORT, secret = false,
@@ -40,15 +49,6 @@ that starter: the assistant whose agent the server serves passes its own. With
 `nothing`, the starter is a client over MCP, `WorkStarter(:client; name = "MCP
 client")`.
 """
-# The background work of each call of a server that runs, so the cancel of the
-# turn of its agent reaches it.
-struct _RunningCallWork
-    works::Base.IdSet{BackgroundWork}
-    lock::ReentrantLock
-end
-
-_RunningCallWork() = _RunningCallWork(Base.IdSet{BackgroundWork}(), ReentrantLock())
-
 mutable struct McpServer
     editor::Any
     server::Server
