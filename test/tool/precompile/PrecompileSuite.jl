@@ -13,13 +13,7 @@ package and its test package (`check_projectured_top_level`).
 function test_precompile_layering()
     main = get_package_source_root(ProjecturedPrecompile)
     check_layering(main, pathof(ProjecturedPrecompile);
-                   name = "precompile",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedPrecompile; all = true)
-                         if isdefined(ProjecturedPrecompile, n) &&
-                            getfield(ProjecturedPrecompile, n) isa Module &&
-                            getfield(ProjecturedPrecompile, n) !== ProjecturedPrecompile &&
-                            parentmodule(getfield(ProjecturedPrecompile, n)) !== ProjecturedPrecompile))
+                   name = "precompile")
     check_projectured_top_level("ProjecturedPrecompile")
 end
 

@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_dbcatalog_layering()
     main = get_package_source_root(ProjecturedDBCatalog)
     check_layering(main, pathof(ProjecturedDBCatalog);
-                   name = "dbcatalog",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedDBCatalog; all = true)
-                         if isdefined(ProjecturedDBCatalog, n) &&
-                            getfield(ProjecturedDBCatalog, n) isa Module &&
-                            getfield(ProjecturedDBCatalog, n) !== ProjecturedDBCatalog &&
-                            parentmodule(getfield(ProjecturedDBCatalog, n)) !== ProjecturedDBCatalog))
+                   name = "dbcatalog")
     check_projectured_top_level("ProjecturedDBCatalog")
 end
 

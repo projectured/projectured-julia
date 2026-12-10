@@ -29,8 +29,8 @@ end
 # package it reaches but `packages` does not name. A submodule whose parent IS in
 # `packages` is skipped, so a kernel module that three packages alias is there
 # once. A package module itself (parent `Main`) is not a submodule. An aggregate,
-# such as `KernelModule`, is left out: it defines none of the names it exports,
-# so each of them counts under the module that defines it.
+# a module that defines none of the names it exports, is left out, so each of
+# them counts under the module that defines it.
 function _collect_package_submodules(package::Module, packages)
     found = Pair{Symbol,Module}[]
     for name in sort!(names(package; all = true))

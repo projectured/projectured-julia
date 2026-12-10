@@ -20,7 +20,7 @@ using ProjecturedTest
 using ProjecturedKernel
 using Printf
 
-const ProjectionModule = parentmodule(ProjecturedKernel.map_reference_forward)
+const ProjectionModule = ProjecturedKernel.ProjectionModule
 const Projection = ProjectionModule.Projection
 const TemplateIoMap = ProjectionModule.TemplateIoMap
 const Reference = getglobal(ProjectionModule, :Reference)

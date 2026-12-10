@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_markdown_layering()
     main = get_package_source_root(ProjecturedMarkdown)
     check_layering(main, pathof(ProjecturedMarkdown);
-                   name = "markdown",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedMarkdown; all = true)
-                         if isdefined(ProjecturedMarkdown, n) &&
-                            getfield(ProjecturedMarkdown, n) isa Module &&
-                            getfield(ProjecturedMarkdown, n) !== ProjecturedMarkdown &&
-                            parentmodule(getfield(ProjecturedMarkdown, n)) !== ProjecturedMarkdown))
+                   name = "markdown")
     check_projectured_top_level("ProjecturedMarkdown")
 end
 

@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_video_layering()
     main = get_package_source_root(ProjecturedVideo)
     check_layering(main, pathof(ProjecturedVideo);
-                   name = "video",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedVideo; all = true)
-                         if isdefined(ProjecturedVideo, n) &&
-                            getfield(ProjecturedVideo, n) isa Module &&
-                            getfield(ProjecturedVideo, n) !== ProjecturedVideo &&
-                            parentmodule(getfield(ProjecturedVideo, n)) !== ProjecturedVideo))
+                   name = "video")
     check_projectured_top_level("ProjecturedVideo")
 end
 

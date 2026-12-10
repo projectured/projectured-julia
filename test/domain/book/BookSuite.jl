@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_book_layering()
     main = get_package_source_root(ProjecturedBook)
     check_layering(main, pathof(ProjecturedBook);
-                   name = "book",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedBook; all = true)
-                         if isdefined(ProjecturedBook, n) &&
-                            getfield(ProjecturedBook, n) isa Module &&
-                            getfield(ProjecturedBook, n) !== ProjecturedBook &&
-                            parentmodule(getfield(ProjecturedBook, n)) !== ProjecturedBook))
+                   name = "book")
     check_projectured_top_level("ProjecturedBook")
 end
 

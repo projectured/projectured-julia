@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_openrouter_layering()
     main = get_package_source_root(ProjecturedOpenRouter)
     check_layering(main, pathof(ProjecturedOpenRouter);
-                   name = "openrouter",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedOpenRouter; all = true)
-                         if isdefined(ProjecturedOpenRouter, n) &&
-                            getfield(ProjecturedOpenRouter, n) isa Module &&
-                            getfield(ProjecturedOpenRouter, n) !== ProjecturedOpenRouter &&
-                            parentmodule(getfield(ProjecturedOpenRouter, n)) !== ProjecturedOpenRouter))
+                   name = "openrouter")
     check_projectured_top_level("ProjecturedOpenRouter")
 end
 

@@ -19,17 +19,6 @@ using ProjecturedKernel: BackendModule, CellModule, ClockModule, DeviceModule, E
     ReferenceModule, SelectionModule
 using ProjecturedPlatform: GraphicsModule, ScreenModule, SettingsModule, StyleModule
 
-for _src in (ProjecturedKernel, ProjecturedPlatform)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        # Every submodule of a Projectured package this source binds: the ones it
-        # defines, and the ones it re-aliases from a package below it.
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-    end
-end
-
 include("../../../source/backend/video/VideoModule.jl")
 
 # A person loads this package by name, so its names are exported here.
@@ -38,6 +27,5 @@ export record_video, encode_frames_to_video!, VideoBackend
 
 # A person who names this package gets the names that most users call.
 using ProjecturedPlatform.EssentialsModule
-Core.eval(@__MODULE__, Expr(:export, filter(!=(:EssentialsModule), names(EssentialsModule))...))
 
 end # module ProjecturedVideo

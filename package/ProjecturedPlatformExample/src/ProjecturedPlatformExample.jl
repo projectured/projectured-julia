@@ -38,24 +38,6 @@ using ProjecturedPlatform: FileSystemModule, ProjectionAlgebraModule, StyleModul
 # exported names into scope.
 const _SOURCES = (ProjecturedKernel, ProjecturedPlatform, ProjecturedConsole, ProjecturedPDF)
 
-for _src in _SOURCES
-    _srcname = nameof(_src)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        # Every submodule of a Projectured package this source binds: the ones it
-        # defines, and the ones it re-aliases from a package below it.
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        # An aggregate repeats the modules and the names that this loop binds.
-        nameof(_m) in (:KernelModule, :PlatformModule) && continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-        _syms = [s for s in names(_m) if s !== nameof(_m) && isdefined(_m, s)]
-        isempty(_syms) && continue
-        Core.eval(@__MODULE__, Expr(:using, Expr(:(:),
-            Expr(:., _srcname, _n), (Expr(:., s) for s in _syms)...)))
-    end
-end
-
 include("../../../example/platform/GestureMapDocumentExample.jl")
 include("../../../example/platform/SyntaxDocumentExample.jl")
 include("../../../example/platform/TextDocumentExample.jl")
@@ -308,7 +290,6 @@ export make_natural_projection_example
 export Example, AtomicDocument, platform_examples, platform_atomic_documents
 export print_example, write_example_pdf
 
-
 # The examples of the slices that had a package of their own, each in its own
 # namespace, so that the helpers of two of them do not collide. This package
 # exports what each exports.
@@ -332,24 +313,6 @@ using ..WidgetModule
 
 const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
-for _src in _SOURCES
-    _srcname = nameof(_src)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        # Every submodule of a Projectured package this source binds: the ones it
-        # defines, and the ones it re-aliases from a package below it.
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        # An aggregate repeats the modules and the names that this loop binds.
-        nameof(_m) in (:KernelModule, :PlatformModule) && continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-        _syms = [s for s in names(_m) if s !== nameof(_m) && isdefined(_m, s)]
-        isempty(_syms) && continue
-        Core.eval(@__MODULE__, Expr(:using, Expr(:(:),
-            Expr(:., _srcname, _n), (Expr(:., s) for s in _syms)...)))
-    end
-end
-
 include("../../../example/platform/filesystem/FileSystemDocumentExample.jl")
 include("../../../example/platform/filesystem/FileSystemProjectionExample.jl")
 include("../../../example/platform/filesystem/FilesDocumentExample.jl")
@@ -363,12 +326,5 @@ export make_files_document_example, make_files_projection_example
 export make_workspace_folder_document_example, make_workspace_document_example,
        make_workspace_explorer_document_example
 end # module FileSystemExamples
-
-for _part in (FileSystemExamples,)
-    Core.eval(@__MODULE__, Expr(:using, Expr(:., :., nameof(_part))))
-    for _n in names(_part)
-        _n === nameof(_part) || Core.eval(@__MODULE__, Expr(:export, _n))
-    end
-end
 
 end # module ProjecturedPlatformExample

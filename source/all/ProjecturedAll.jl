@@ -1,37 +1,108 @@
-const _SOURCES = (ProjecturedKernel, ProjecturedPlatform, ProjecturedConsole,
-                  ProjecturedPDF, ProjecturedJSON, ProjecturedYAML, ProjecturedXML,
-                  ProjecturedMarkdown, ProjecturedRST, ProjecturedBook, ProjecturedMath,
-                  ProjecturedJulia, ProjecturedSQL, ProjecturedDatabase, ProjecturedGraph,
-                  ProjecturedChart, ProjecturedSequenceChart, ProjecturedDBCatalog,
-                  ProjecturedFormula, ProjecturedFSM, ProjecturedProcess, ProjecturedGit, ProjecturedPivot,
-                  ProjecturedWorkflow, ProjecturedResearch, ProjecturedMermaid)
-
-# A binding is re-exported when it is a submodule this source defines, or a
-# submodule of a package this source reaches but the list does not name. A module
-# whose parent IS in the list is skipped, so a module of the kernel that the
-# platform binds is bound once. A package module itself (parent `Main`) is not a
-# submodule at all.
-_reexport(_src, _m) =
-    parentmodule(_m) === _src ||
-    (parentmodule(_m) !== Main && !(parentmodule(_m) in _SOURCES))
-
-for _src in _SOURCES
-    _srcname = nameof(_src)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        (_m isa Module && _m !== _src && _reexport(_src, _m)) || continue
-        # An aggregate repeats the modules and the names that this loop binds.
-        nameof(_m) in (:KernelModule, :PlatformModule) && continue
-
-        # 1) alias the submodule so `ProjecturedAll.XxxModule.foo` keeps resolving
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-
-        # 2) re-export its exported names into the flat `ProjecturedAll` namespace
-        _syms = [s for s in names(_m) if s !== nameof(_m) && isdefined(_m, s)]
-        isempty(_syms) && continue
-        Core.eval(@__MODULE__, Expr(:using, Expr(:(:),
-            Expr(:., _srcname, _n), (Expr(:., s) for s in _syms)...)))
-        Core.eval(@__MODULE__, Expr(:export, _syms...))
-    end
-end
+# Each submodule of the packages that this package loads, under the name that its
+# package binds it by, so that a repository that depends on this package reaches
+# it as `ProjecturedAll.XxxModule`. The package exports no name.
+const AgentModule = ProjecturedKernel.AgentModule
+const AppearanceModule = ProjecturedPlatform.AppearanceModule
+const ApplicationModule = ProjecturedPlatform.ApplicationModule
+const ArrangementModule = ProjecturedPlatform.ArrangementModule
+const AssistantModule = ProjecturedPlatform.AssistantModule
+const BackendModule = ProjecturedKernel.BackendModule
+const BackgroundWorkModule = ProjecturedPlatform.BackgroundWorkModule
+const BookModule = ProjecturedBook.BookModule
+const CellModule = ProjecturedKernel.CellModule
+const CellStructModule = ProjecturedKernel.CellStructModule
+const ChartModule = ProjecturedChart.ChartModule
+const ClipboardModule = ProjecturedPlatform.ClipboardModule
+const ClockModule = ProjecturedKernel.ClockModule
+const CollectionModule = ProjecturedPlatform.CollectionModule
+const ComponentModule = ProjecturedPlatform.ComponentModule
+const ConsoleModule = ProjecturedConsole.ConsoleModule
+const ConversationModule = ProjecturedPlatform.ConversationModule
+const DatabaseModule = ProjecturedDatabase.DatabaseModule
+const DbCatalogModule = ProjecturedDBCatalog.DbCatalogModule
+const DeviceModule = ProjecturedKernel.DeviceModule
+const DisplayModule = ProjecturedPlatform.DisplayModule
+const DocumentModule = ProjecturedKernel.DocumentModule
+const DomainModule = ProjecturedPlatform.DomainModule
+const DragTrackingModule = ProjecturedPlatform.DragTrackingModule
+const DraggingModule = ProjecturedPlatform.DraggingModule
+const EditorModule = ProjecturedKernel.EditorModule
+const EssentialsModule = ProjecturedPlatform.EssentialsModule
+const EventModule = ProjecturedKernel.EventModule
+const ExplorerModule = ProjecturedPlatform.ExplorerModule
+const FaultModule = ProjecturedKernel.FaultModule
+const FaultViewModule = ProjecturedPlatform.FaultViewModule
+const FeedModule = ProjecturedKernel.FeedModule
+const FileChangeModule = ProjecturedPlatform.FileChangeModule
+const FileFormatModule = ProjecturedPlatform.FileFormatModule
+const FileSystemModule = ProjecturedPlatform.FileSystemModule
+const FocusModule = ProjecturedPlatform.FocusModule
+const FormulaModule = ProjecturedFormula.FormulaModule
+const FrameStatisticsModule = ProjecturedPlatform.FrameStatisticsModule
+const FsmModule = ProjecturedFSM.FsmModule
+const GestureBindingModule = ProjecturedKernel.GestureBindingModule
+const GestureHelpModule = ProjecturedPlatform.GestureHelpModule
+const GestureLogModule = ProjecturedPlatform.GestureLogModule
+const GestureModule = ProjecturedKernel.GestureModule
+const GestureTrackingModule = ProjecturedPlatform.GestureTrackingModule
+const GitModule = ProjecturedGit.GitModule
+const GraphModule = ProjecturedGraph.GraphModule
+const GraphicsModule = ProjecturedPlatform.GraphicsModule
+const HelpModule = ProjecturedPlatform.HelpModule
+const InspectorModule = ProjecturedPlatform.InspectorModule
+const IntentModule = ProjecturedKernel.IntentModule
+const IoMapModule = ProjecturedKernel.IoMapModule
+const JsonModule = ProjecturedJSON.JsonModule
+const JuliaModule = ProjecturedJulia.JuliaModule
+const LayoutModule = ProjecturedPlatform.LayoutModule
+const LinkModule = ProjecturedPlatform.LinkModule
+const LlmModule = ProjecturedKernel.LlmModule
+const MarkdownModule = ProjecturedMarkdown.MarkdownModule
+const MathModule = ProjecturedMath.MathModule
+const McpLogModule = ProjecturedPlatform.McpLogModule
+const MemoryModule = ProjecturedPlatform.MemoryModule
+const MermaidModule = ProjecturedMermaid.MermaidModule
+const MessageLogModule = ProjecturedPlatform.MessageLogModule
+const NaturalModule = ProjecturedPlatform.NaturalModule
+const NavigatorModule = ProjecturedPlatform.NavigatorModule
+const OperationModule = ProjecturedKernel.OperationModule
+const OutlineModule = ProjecturedPlatform.OutlineModule
+const PaneModule = ProjecturedPlatform.PaneModule
+const PdfModule = ProjecturedPDF.PdfModule
+const PerformanceModule = ProjecturedKernel.PerformanceModule
+const PivotModule = ProjecturedPivot.PivotModule
+const PlaybackModule = ProjecturedKernel.PlaybackModule
+const PlotModule = ProjecturedPlatform.PlotModule
+const PrimitiveModule = ProjecturedPlatform.PrimitiveModule
+const ProcessModule = ProjecturedProcess.ProcessModule
+const ProjectionAlgebraModule = ProjecturedPlatform.ProjectionAlgebraModule
+const ProjectionModule = ProjecturedKernel.ProjectionModule
+const ReferenceModule = ProjecturedKernel.ReferenceModule
+const ReflectionModule = ProjecturedPlatform.ReflectionModule
+const ResearchModule = ProjecturedResearch.ResearchModule
+const RosterModule = ProjecturedPlatform.RosterModule
+const RstModule = ProjecturedRST.RstModule
+const ScreenModule = ProjecturedPlatform.ScreenModule
+const SelectionModule = ProjecturedKernel.SelectionModule
+const SequenceChartModule = ProjecturedSequenceChart.SequenceChartModule
+const SerializationModule = ProjecturedPlatform.SerializationModule
+const SettingsManagingModule = ProjecturedPlatform.SettingsManagingModule
+const SettingsModule = ProjecturedPlatform.SettingsModule
+const ShellModule = ProjecturedPlatform.ShellModule
+const SqlModule = ProjecturedSQL.SqlModule
+const StyleModule = ProjecturedPlatform.StyleModule
+const SyntaxModule = ProjecturedPlatform.SyntaxModule
+const SystemProcessModule = ProjecturedPlatform.SystemProcessModule
+const TaskModule = ProjecturedPlatform.TaskModule
+const TerminalModule = ProjecturedPlatform.TerminalModule
+const TextModule = ProjecturedPlatform.TextModule
+const ToolModule = ProjecturedKernel.ToolModule
+const TooltipModule = ProjecturedPlatform.TooltipModule
+const TreeModule = ProjecturedPlatform.TreeModule
+const UndoModule = ProjecturedPlatform.UndoModule
+const VersioningModule = ProjecturedPlatform.VersioningModule
+const WidgetModule = ProjecturedPlatform.WidgetModule
+const WorkPlanModule = ProjecturedPlatform.WorkPlanModule
+const WorkflowModule = ProjecturedWorkflow.WorkflowModule
+const XmlModule = ProjecturedXML.XmlModule
+const YamlModule = ProjecturedYAML.YamlModule

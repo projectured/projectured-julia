@@ -10,11 +10,15 @@ authors = []
 [deps]
 ProjecturedAll = "3e41c706-0d64-40b0-8e9d-89616f7fa6cc"
 ProjecturedExample = "e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b"
+ProjecturedJSON = "975d7430-285c-49f1-8705-4e3c002513ca"
+ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
 ProjecturedKernelExample = "b2967ee9-386e-4698-a92b-2bf5f698f2fd"
 ProjecturedPlatform = "b21cb890-5227-4e91-ae0e-8ab4d844f9f7"
 
 [sources]
 ProjecturedAll = {path = "../ProjecturedAll"}
 ProjecturedExample = {path = "../ProjecturedExample"}
+ProjecturedJSON = {path = "../ProjecturedJSON"}
+ProjecturedKernel = {path = "../ProjecturedKernel"}
 ProjecturedKernelExample = {path = "../ProjecturedKernelExample"}
 ProjecturedPlatform = {path = "../ProjecturedPlatform"}

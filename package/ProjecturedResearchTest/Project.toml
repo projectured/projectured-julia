@@ -8,9 +8,14 @@ authors = []
 
 [deps]
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+ProjecturedFormula = "5b0a9501-da97-468b-b7ab-96b2aab72c39"
+ProjecturedGraph = "cfb0314b-b1fd-4c94-91d2-2de69579dcb1"
+ProjecturedJulia = "8625b742-6071-4be0-bd92-d89876019251"
 ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
 ProjecturedKernelExample = "b2967ee9-386e-4698-a92b-2bf5f698f2fd"
 ProjecturedKernelTest = "8053727f-93c2-44b0-a108-4c98e4ff6a44"
+ProjecturedMarkdown = "0d968d4c-e8d6-48b2-bf35-e636991e1b44"
+ProjecturedMath = "80f7b254-0441-42e3-ab4d-62a480615fad"
 ProjecturedPlatform = "b21cb890-5227-4e91-ae0e-8ab4d844f9f7"
 ProjecturedPlatformExample = "5049da3f-9201-47d6-95d8-24bb99c7096c"
 ProjecturedPlatformTest = "38f1c7f4-274b-4c10-ad20-becff0e69ef8"
@@ -20,9 +25,14 @@ ProjecturedResearchExample = "bab7c980-c37e-4728-8721-418e90de58f8"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
+ProjecturedFormula = {path = "../ProjecturedFormula"}
+ProjecturedGraph = {path = "../ProjecturedGraph"}
+ProjecturedJulia = {path = "../ProjecturedJulia"}
 ProjecturedKernel = {path = "../ProjecturedKernel"}
 ProjecturedKernelExample = {path = "../ProjecturedKernelExample"}
 ProjecturedKernelTest = {path = "../ProjecturedKernelTest"}
+ProjecturedMarkdown = {path = "../ProjecturedMarkdown"}
+ProjecturedMath = {path = "../ProjecturedMath"}
 ProjecturedPlatform = {path = "../ProjecturedPlatform"}
 ProjecturedPlatformExample = {path = "../ProjecturedPlatformExample"}
 ProjecturedPlatformTest = {path = "../ProjecturedPlatformTest"}

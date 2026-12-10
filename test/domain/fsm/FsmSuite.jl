@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_fsm_layering()
     main = get_package_source_root(ProjecturedFSM)
     check_layering(main, pathof(ProjecturedFSM);
-                   name = "fsm",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedFSM; all = true)
-                         if isdefined(ProjecturedFSM, n) &&
-                            getfield(ProjecturedFSM, n) isa Module &&
-                            getfield(ProjecturedFSM, n) !== ProjecturedFSM &&
-                            parentmodule(getfield(ProjecturedFSM, n)) !== ProjecturedFSM))
+                   name = "fsm")
     check_projectured_top_level("ProjecturedFSM")
 end
 

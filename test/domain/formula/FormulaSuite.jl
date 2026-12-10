@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_formula_layering()
     main = get_package_source_root(ProjecturedFormula)
     check_layering(main, pathof(ProjecturedFormula);
-                   name = "formula",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedFormula; all = true)
-                         if isdefined(ProjecturedFormula, n) &&
-                            getfield(ProjecturedFormula, n) isa Module &&
-                            getfield(ProjecturedFormula, n) !== ProjecturedFormula &&
-                            parentmodule(getfield(ProjecturedFormula, n)) !== ProjecturedFormula))
+                   name = "formula")
     check_projectured_top_level("ProjecturedFormula")
 end
 

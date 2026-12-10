@@ -6,11 +6,13 @@ version = "0.1.0"
 [deps]
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 HTTP = "cd3eb016-35fb-5094-929b-558a96fad6f3"
-ProjecturedAll = "3e41c706-0d64-40b0-8e9d-89616f7fa6cc"
 ProjecturedACPTest = "dfd9a8b0-7188-4a87-beb1-6fdb9ddf5993"
+ProjecturedAll = "3e41c706-0d64-40b0-8e9d-89616f7fa6cc"
 ProjecturedAnthropicTest = "6d6e7243-47fe-4ef5-bfc4-3f9d59ae8572"
 ProjecturedBookTest = "ed85f55b-e74c-4f3b-8176-8899111cfda7"
+ProjecturedChart = "015a7010-be44-4818-8ca4-bb4593b6d5fe"
 ProjecturedChartTest = "c5b98bcf-e28d-4a35-99f8-6857f35710ad"
+ProjecturedConsole = "d7d6c9a1-04d6-4ada-9cc1-b2de81f79968"
 ProjecturedConsoleTest = "0f41fec8-bd22-4fa0-a125-3c10d745f6e8"
 ProjecturedConversationExample = "347e843b-c443-43c2-b8df-78595927ced1"
 ProjecturedDBCatalogTest = "3273370f-c929-4bc9-ba87-1db3095df6c3"
@@ -19,35 +21,50 @@ ProjecturedDataFramesTest = "b1aceadc-a635-48bd-837b-c4a6ec3ad7cd"
 ProjecturedDatabaseTest = "8fa9f7e0-53e6-4165-9444-bc8617d011dc"
 ProjecturedExample = "e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b"
 ProjecturedFSMTest = "01095f28-dae7-4131-b352-cd496415c16e"
+ProjecturedFormula = "5b0a9501-da97-468b-b7ab-96b2aab72c39"
+ProjecturedFormulaExample = "e12fc55c-24d9-46de-99d8-255849114e23"
 ProjecturedFormulaTest = "0bc32d86-cd04-4a16-a675-273d503f220c"
-ProjecturedGraphTest = "13deb21d-971d-427d-98f1-3c3c5c103438"
+ProjecturedGitExample = "854ecef7-4965-450c-adfe-b250a3163d4e"
 ProjecturedGitTest = "dcef5d19-7c0f-4b29-b074-9ab4a028bfd1"
+ProjecturedGraph = "cfb0314b-b1fd-4c94-91d2-2de69579dcb1"
+ProjecturedGraphTest = "13deb21d-971d-427d-98f1-3c3c5c103438"
 ProjecturedJSON = "975d7430-285c-49f1-8705-4e3c002513ca"
+ProjecturedJSONExample = "6cb86c1c-56e1-4bb3-a3ba-612b1e625b3f"
 ProjecturedJSONTest = "f3be0e4d-6b3e-4a55-8d43-69a2e3a1b80b"
 ProjecturedJulia = "8625b742-6071-4be0-bd92-d89876019251"
 ProjecturedJuliaTest = "caf9ed19-1e68-4f5e-8085-d28b12c9e002"
 ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
+ProjecturedKernelExample = "b2967ee9-386e-4698-a92b-2bf5f698f2fd"
 ProjecturedKernelTest = "8053727f-93c2-44b0-a108-4c98e4ff6a44"
+ProjecturedLanguageServerTest = "89a8c5db-d214-43b7-bd23-0f81c1cfe4b0"
 ProjecturedMCP = "2b4e36b2-6b10-43fd-9b63-0a09efcd22da"
 ProjecturedMCPTest = "6701148d-79c0-4063-93b4-06ac75587b22"
 ProjecturedMarkdown = "0d968d4c-e8d6-48b2-bf35-e636991e1b44"
+ProjecturedMarkdownExample = "722875ac-d894-402c-8041-e4d11ad1bcfb"
 ProjecturedMarkdownTest = "9b6ed84a-435e-4201-b17d-e2031f977df8"
 ProjecturedMathTest = "35efe23a-a24b-424c-93f0-086222c9adeb"
+ProjecturedMermaid = "f05d6518-b1f0-4c18-a096-270da8c7e728"
 ProjecturedMermaidTest = "6361ca9f-78c8-435a-9617-2d34a0573d26"
 ProjecturedODBC = "aed26263-2fd3-42de-9b03-7ee91ffa11a3"
 ProjecturedODBCTest = "b5c88522-b0a8-403b-b9a3-0ff1b237a7b9"
 ProjecturedOllamaTest = "5226cae2-817a-4f8b-bb8c-b345e62d49a4"
-ProjecturedLanguageServerTest = "89a8c5db-d214-43b7-bd23-0f81c1cfe4b0"
 ProjecturedPDFTest = "e6416f43-abf0-46b1-b638-fa5f9d9ece1d"
-ProjecturedPlatform = "b21cb890-5227-4e91-ae0e-8ab4d844f9f7"
-ProjecturedPlatformTest = "38f1c7f4-274b-4c10-ad20-becff0e69ef8"
+ProjecturedPivot = "eca914b8-c72d-4ebf-9e58-97ec1716e38c"
+ProjecturedPivotExample = "c240cc06-6e4d-439e-be67-95ca4b8cf959"
 ProjecturedPivotTest = "bf2a516e-32f2-44e2-9f63-c3afa81fdb4b"
+ProjecturedPlatform = "b21cb890-5227-4e91-ae0e-8ab4d844f9f7"
+ProjecturedPlatformExample = "5049da3f-9201-47d6-95d8-24bb99c7096c"
+ProjecturedPlatformTest = "38f1c7f4-274b-4c10-ad20-becff0e69ef8"
 ProjecturedProcessTest = "4e12067a-a745-4784-a5a3-977285a45110"
 ProjecturedRSTTest = "40366416-8a51-4b61-9ebb-c3640b2257e4"
+ProjecturedResearch = "226d5d21-7a82-49ae-88d7-994b1059b66b"
+ProjecturedResearchExample = "bab7c980-c37e-4728-8721-418e90de58f8"
+ProjecturedResearchTest = "81444a90-1d2d-4ee5-b890-01bda5725ad1"
 ProjecturedSDL = "f0002b97-94ba-416c-b93c-86cdc095626f"
 ProjecturedSDLTest = "906fdffd-1f7c-40f9-9b74-85400d88fea6"
-ProjecturedResearchTest = "81444a90-1d2d-4ee5-b890-01bda5725ad1"
+ProjecturedSQL = "d8115f9e-353f-406e-8661-6168b14bd6fd"
 ProjecturedSQLTest = "74717b3c-e326-42b6-b898-33b3a53c04ca"
+ProjecturedSequenceChart = "52f7693d-4ffe-48c4-8e5b-a1c83c826c09"
 ProjecturedSequenceChartTest = "b8f37bf2-d7d5-44f6-aa47-dae3ecf6ffb1"
 ProjecturedTulip = "bf3b10cf-befa-4ac9-98d3-9c1678f27146"
 ProjecturedTulipTest = "6e7ca9da-6789-4ac4-a4d2-74571a5e8aba"
@@ -55,10 +72,14 @@ ProjecturedVideo = "8d225f56-7fda-4c1e-a58b-db6d64f8335c"
 ProjecturedVideoTest = "fbb35dcc-61b4-4d33-836d-9545da8fa976"
 ProjecturedWeb = "893c803c-8c7c-42c1-85f1-cc97ca81befb"
 ProjecturedWebTest = "63227355-0b2b-40e1-bdff-9ca7f4e6ad34"
+ProjecturedWorkflow = "d5e7b94b-cbe5-4b5c-9879-deb21bd10ab4"
+ProjecturedWorkflowExample = "71334292-a0e7-448b-926e-a104a2d28203"
 ProjecturedWorkflowTest = "d76d7962-22cb-410b-9735-0fe94aef2231"
 ProjecturedXML = "6f8deb26-6771-4202-9df0-376c19aef1c5"
+ProjecturedXMLExample = "903c9982-1817-4ad4-896f-97194f4d58e8"
 ProjecturedXMLTest = "e1c62fea-11da-4947-a567-721c2ab4f06a"
 ProjecturedYAML = "a9f201ce-8e0a-436b-92f0-224b8478d5cb"
+ProjecturedYAMLExample = "fed55f08-0afa-4f03-a954-955ab0bee64d"
 ProjecturedYAMLTest = "c50c731e-0b3d-49a3-9d62-8794fc19745c"
 Sockets = "6462fe0b-24de-5631-8697-dd941f90decc"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
@@ -68,7 +89,9 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 ProjecturedACPTest = {path = "../ProjecturedACPTest"}
 ProjecturedAnthropicTest = {path = "../ProjecturedAnthropicTest"}
 ProjecturedBookTest = {path = "../ProjecturedBookTest"}
+ProjecturedChart = {path = "../ProjecturedChart"}
 ProjecturedChartTest = {path = "../ProjecturedChartTest"}
+ProjecturedConsole = {path = "../ProjecturedConsole"}
 ProjecturedConsoleTest = {path = "../ProjecturedConsoleTest"}
 ProjecturedConversationExample = {path = "../ProjecturedConversationExample"}
 ProjecturedDBCatalogTest = {path = "../ProjecturedDBCatalogTest"}
@@ -76,39 +99,58 @@ ProjecturedDataFrames = {path = "../ProjecturedDataFrames"}
 ProjecturedDataFramesTest = {path = "../ProjecturedDataFramesTest"}
 ProjecturedDatabaseTest = {path = "../ProjecturedDatabaseTest"}
 ProjecturedFSMTest = {path = "../ProjecturedFSMTest"}
+ProjecturedFormula = {path = "../ProjecturedFormula"}
+ProjecturedFormulaExample = {path = "../ProjecturedFormulaExample"}
 ProjecturedFormulaTest = {path = "../ProjecturedFormulaTest"}
-ProjecturedGraphTest = {path = "../ProjecturedGraphTest"}
+ProjecturedGitExample = {path = "../ProjecturedGitExample"}
 ProjecturedGitTest = {path = "../ProjecturedGitTest"}
+ProjecturedGraph = {path = "../ProjecturedGraph"}
+ProjecturedGraphTest = {path = "../ProjecturedGraphTest"}
 ProjecturedJSON = {path = "../ProjecturedJSON"}
+ProjecturedJSONExample = {path = "../ProjecturedJSONExample"}
 ProjecturedJSONTest = {path = "../ProjecturedJSONTest"}
 ProjecturedJulia = {path = "../ProjecturedJulia"}
 ProjecturedJuliaTest = {path = "../ProjecturedJuliaTest"}
 ProjecturedKernel = {path = "../ProjecturedKernel"}
+ProjecturedKernelExample = {path = "../ProjecturedKernelExample"}
 ProjecturedKernelTest = {path = "../ProjecturedKernelTest"}
+ProjecturedLanguageServerTest = {path = "../ProjecturedLanguageServerTest"}
 ProjecturedMCP = {path = "../ProjecturedMCP"}
 ProjecturedMCPTest = {path = "../ProjecturedMCPTest"}
 ProjecturedMarkdown = {path = "../ProjecturedMarkdown"}
+ProjecturedMarkdownExample = {path = "../ProjecturedMarkdownExample"}
 ProjecturedMarkdownTest = {path = "../ProjecturedMarkdownTest"}
 ProjecturedMathTest = {path = "../ProjecturedMathTest"}
+ProjecturedMermaid = {path = "../ProjecturedMermaid"}
 ProjecturedMermaidTest = {path = "../ProjecturedMermaidTest"}
 ProjecturedODBCTest = {path = "../ProjecturedODBCTest"}
 ProjecturedOllamaTest = {path = "../ProjecturedOllamaTest"}
-ProjecturedLanguageServerTest = {path = "../ProjecturedLanguageServerTest"}
 ProjecturedPDFTest = {path = "../ProjecturedPDFTest"}
-ProjecturedPlatform = {path = "../ProjecturedPlatform"}
-ProjecturedPlatformTest = {path = "../ProjecturedPlatformTest"}
+ProjecturedPivot = {path = "../ProjecturedPivot"}
+ProjecturedPivotExample = {path = "../ProjecturedPivotExample"}
 ProjecturedPivotTest = {path = "../ProjecturedPivotTest"}
+ProjecturedPlatform = {path = "../ProjecturedPlatform"}
+ProjecturedPlatformExample = {path = "../ProjecturedPlatformExample"}
+ProjecturedPlatformTest = {path = "../ProjecturedPlatformTest"}
 ProjecturedProcessTest = {path = "../ProjecturedProcessTest"}
 ProjecturedRSTTest = {path = "../ProjecturedRSTTest"}
-ProjecturedSDLTest = {path = "../ProjecturedSDLTest"}
+ProjecturedResearch = {path = "../ProjecturedResearch"}
+ProjecturedResearchExample = {path = "../ProjecturedResearchExample"}
 ProjecturedResearchTest = {path = "../ProjecturedResearchTest"}
+ProjecturedSDLTest = {path = "../ProjecturedSDLTest"}
+ProjecturedSQL = {path = "../ProjecturedSQL"}
 ProjecturedSQLTest = {path = "../ProjecturedSQLTest"}
+ProjecturedSequenceChart = {path = "../ProjecturedSequenceChart"}
 ProjecturedSequenceChartTest = {path = "../ProjecturedSequenceChartTest"}
 ProjecturedTulipTest = {path = "../ProjecturedTulipTest"}
 ProjecturedVideoTest = {path = "../ProjecturedVideoTest"}
 ProjecturedWebTest = {path = "../ProjecturedWebTest"}
+ProjecturedWorkflow = {path = "../ProjecturedWorkflow"}
+ProjecturedWorkflowExample = {path = "../ProjecturedWorkflowExample"}
 ProjecturedWorkflowTest = {path = "../ProjecturedWorkflowTest"}
 ProjecturedXML = {path = "../ProjecturedXML"}
+ProjecturedXMLExample = {path = "../ProjecturedXMLExample"}
 ProjecturedXMLTest = {path = "../ProjecturedXMLTest"}
 ProjecturedYAML = {path = "../ProjecturedYAML"}
+ProjecturedYAMLExample = {path = "../ProjecturedYAMLExample"}
 ProjecturedYAMLTest = {path = "../ProjecturedYAMLTest"}

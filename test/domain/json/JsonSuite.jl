@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_json_layering()
     main = get_package_source_root(ProjecturedJSON)
     check_layering(main, pathof(ProjecturedJSON);
-                   name = "json",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedJSON; all = true)
-                         if isdefined(ProjecturedJSON, n) &&
-                            getfield(ProjecturedJSON, n) isa Module &&
-                            getfield(ProjecturedJSON, n) !== ProjecturedJSON &&
-                            parentmodule(getfield(ProjecturedJSON, n)) !== ProjecturedJSON))
+                   name = "json")
     check_projectured_top_level("ProjecturedJSON")
 end
 

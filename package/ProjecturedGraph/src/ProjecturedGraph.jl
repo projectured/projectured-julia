@@ -31,25 +31,11 @@ using ProjecturedPlatform: AssistantModule, CollectionModule, DisplayModule, Gra
 using ProjecturedPlatform.ApplicationModule: run_file_workload
 using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
 
-for _src in (ProjecturedKernel, ProjecturedPlatform)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        # Every submodule of a Projectured package this source binds: the ones it
-        # defines, and the ones it re-aliases from a package below it.
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-    end
-end
-
 include("../../../source/domain/graph/GraphModule.jl")
 
 # The names of the domain at the level of the package, so that `using ProjecturedGraph`
 # gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .GraphModule
-for _n in names(GraphModule)
-    _n === :GraphModule || Core.eval(@__MODULE__, Expr(:export, _n))
-end
 # The two layouters the C++ original draws a network with, ported file for file
 # from its layout folder. Each keeps the C++ file's name and the order of its
 # definitions, so a later fix over there can be read across.

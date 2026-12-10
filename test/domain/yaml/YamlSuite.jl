@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_yaml_layering()
     main = get_package_source_root(ProjecturedYAML)
     check_layering(main, pathof(ProjecturedYAML);
-                   name = "yaml",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedYAML; all = true)
-                         if isdefined(ProjecturedYAML, n) &&
-                            getfield(ProjecturedYAML, n) isa Module &&
-                            getfield(ProjecturedYAML, n) !== ProjecturedYAML &&
-                            parentmodule(getfield(ProjecturedYAML, n)) !== ProjecturedYAML))
+                   name = "yaml")
     check_projectured_top_level("ProjecturedYAML")
 end
 

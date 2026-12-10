@@ -205,9 +205,9 @@ _read_frames(filename::AbstractString, width::Integer, height::Integer) =
     end
 end
 @testset "the views of the window and its Appearance tab draw with the appearance of the take" begin
-    appearance = ProjecturedPlatform.Appearance()
+    appearance = ProjecturedPlatform.StyleModule.Appearance()
     seen = Ref{Any}(nothing)
-    timeline = Any[(await = editor -> (seen[] = ProjecturedPlatform.find_editor_appearance(; editor); true),
+    timeline = Any[(await = editor -> (seen[] = ProjecturedPlatform.AppearanceModule.find_editor_appearance(; editor); true),
                     hold = 1.0)]
     filename = tempname() * ".mp4"
     try
@@ -222,7 +222,7 @@ end
     # The tab and the keys change the appearance that the widgets of the window
     # draw with, so a step of a scale or an edit of a style shows.
     @test seen[] === appearance
-    @test any(entry -> ProjecturedPlatform.get_theme_type(entry.theme) === ProjecturedPlatform.WidgetTheme,
+    @test any(entry -> ProjecturedPlatform.StyleModule.get_theme_type(entry.theme) === ProjecturedPlatform.WidgetModule.WidgetTheme,
               values(appearance.themes))
 end
 @testset "at a zoom the frame shows the window larger, and a click lands where the frame shows" begin
@@ -232,13 +232,13 @@ end
     takes = map((1.0, 1.5)) do zoom
         opened = Ref(false)
         timeline = Any[(event = MouseClick(:left, 102, 65, 1, ModifierKeys(); time = 0.0), hold = 0.6),
-                       (await = editor -> (opened[] = ProjecturedPlatform.find_pane("Evaluator"; editor) !== nothing;
+                       (await = editor -> (opened[] = find_pane("Evaluator"; editor) !== nothing;
                                            true), hold = 1.0)]
         filename = tempname() * ".mp4"
         record_application_video(String[], timeline, filename; width, height, fps = 10, assistant = :none,
                                  root = mktempdir(), initial_hold = 0.5, final_hold = 0.3, supersample = 1,
                                  video_time = true, pointer = false,
-                                 appearance = ProjecturedPlatform.Appearance(scale = AppearanceScale(zoom = zoom)))
+                                 appearance = ProjecturedPlatform.StyleModule.Appearance(scale = AppearanceScale(zoom = zoom)))
         frame = _read_last_frame(filename, width, height)
         rm(filename; force = true)
         (opened = opened[], frame)

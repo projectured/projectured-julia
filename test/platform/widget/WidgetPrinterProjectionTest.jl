@@ -36,7 +36,7 @@ function _is_projection_type_name(name::AbstractString)
     symbol = Symbol(name)
     isdefined(ProjecturedPlatform, symbol) || return false
     value = getfield(ProjecturedPlatform, symbol)
-    value isa Type && value <: ProjecturedPlatform.Projection
+    value isa Type && value <: ProjecturedKernel.ProjectionModule.Projection
 end
 
 # Each call of the constructor of a projection type inside the definition `node`

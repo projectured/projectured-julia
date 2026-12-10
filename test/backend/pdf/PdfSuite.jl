@@ -11,13 +11,7 @@ package and its test package (`check_projectured_top_level`).
 function test_pdf_layering()
     main = get_package_source_root(ProjecturedPDF)
     check_layering(main, pathof(ProjecturedPDF);
-                   name = "pdf",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedPDF; all = true)
-                         if isdefined(ProjecturedPDF, n) &&
-                            getfield(ProjecturedPDF, n) isa Module &&
-                            getfield(ProjecturedPDF, n) !== ProjecturedPDF &&
-                            parentmodule(getfield(ProjecturedPDF, n)) !== ProjecturedPDF))
+                   name = "pdf")
     check_projectured_top_level("ProjecturedPDF")
 end
 

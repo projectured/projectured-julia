@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_mermaid_layering()
     main = get_package_source_root(ProjecturedMermaid)
     check_layering(main, pathof(ProjecturedMermaid);
-                   name = "mermaid",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedMermaid; all = true)
-                         if isdefined(ProjecturedMermaid, n) &&
-                            getfield(ProjecturedMermaid, n) isa Module &&
-                            getfield(ProjecturedMermaid, n) !== ProjecturedMermaid &&
-                            parentmodule(getfield(ProjecturedMermaid, n)) !== ProjecturedMermaid))
+                   name = "mermaid")
     check_projectured_top_level("ProjecturedMermaid")
 end
 

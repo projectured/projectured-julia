@@ -11,13 +11,7 @@ package and its test package (`check_projectured_top_level`).
 function test_console_layering()
     main = get_package_source_root(ProjecturedConsole)
     check_layering(main, pathof(ProjecturedConsole);
-                   name = "console",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedConsole; all = true)
-                         if isdefined(ProjecturedConsole, n) &&
-                            getfield(ProjecturedConsole, n) isa Module &&
-                            getfield(ProjecturedConsole, n) !== ProjecturedConsole &&
-                            parentmodule(getfield(ProjecturedConsole, n)) !== ProjecturedConsole))
+                   name = "console")
     check_projectured_top_level("ProjecturedConsole")
 end
 

@@ -250,9 +250,10 @@ end
 
 """
 Collect the module aliases declared at the top of the package file — every
-`const Xxx = OtherPackage.Xxx` binding. A `..Xxx` dep that resolves to an
-alias points at a *lower package's* module, so it never constrains the
-include order of this package.
+`const Xxx = OtherPackage.Xxx` binding, and every name of a
+`using OtherPackage: Xxx, Yyy` line. A `..Xxx` dep that resolves to an alias
+points at a *lower package's* module, so it never constrains the include order
+of this package.
 """
 function alias_names(top_file)
     ast = parse_file(top_file)
@@ -261,6 +262,16 @@ function alias_names(top_file)
     aliases = Set{Symbol}()
     for stmt in top_mods[1].args[3].args
         stmt isa Expr || continue
+        if stmt.head in (:using, :import)
+            for arg in stmt.args
+                # `using OtherPackage: Xxx`: a path of a package, then the names.
+                (arg isa Expr && arg.head === :(:) && arg.args[1].args[1] !== :.) || continue
+                for item in arg.args[2:end]
+                    item isa Expr && item.head === :. && push!(aliases, item.args[end])
+                end
+            end
+            continue
+        end
         stmt.head === :const || continue
         length(stmt.args) >= 1 && stmt.args[1] isa Expr || continue
         eq = stmt.args[1]
@@ -786,7 +797,6 @@ function check_layering(src_root, top_file; name = "package",
                         check_private_imports = false,
                         interface_files = Dict{String, Symbol}(),
                         unmigrated_files = Set{String}(),
-                        extra_aliases = Set{Symbol}(),
                         allow_root_fragments = false,
                         foreign_files = Set{String}(),
                         known = Pair{String,String}[])
@@ -827,12 +837,8 @@ function check_layering(src_root, top_file; name = "package",
             @test length(names) == length(unique(names))
         end
 
-        # A module the top file binds as a literal `const`, plus whatever the
-        # caller knows the file binds another way. A package whose root module
-        # binds its dependencies' submodules with a loop rather than a written
-        # table has no `const` line to read, so the caller passes the set it
-        # measured from the loaded package.
-        aliases = union(alias_names(top_file), extra_aliases)
+        # A module that the top file binds with a written `const` or `using` line.
+        aliases = alias_names(top_file)
 
         @testset "includes are a valid topological order" begin
             errs = topo_errors(entries, aliases)

@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_sequencechart_layering()
     main = get_package_source_root(ProjecturedSequenceChart)
     check_layering(main, pathof(ProjecturedSequenceChart);
-                   name = "sequencechart",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedSequenceChart; all = true)
-                         if isdefined(ProjecturedSequenceChart, n) &&
-                            getfield(ProjecturedSequenceChart, n) isa Module &&
-                            getfield(ProjecturedSequenceChart, n) !== ProjecturedSequenceChart &&
-                            parentmodule(getfield(ProjecturedSequenceChart, n)) !== ProjecturedSequenceChart))
+                   name = "sequencechart")
     check_projectured_top_level("ProjecturedSequenceChart")
 end
 

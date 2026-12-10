@@ -34,21 +34,6 @@ import ProjecturedKernelExample: Example, AtomicDocument, write_example_image,
                                  record_example_video, make_typein_gestures
 import ProjecturedPlatformExample: print_example, write_example_pdf
 
-# Re-export the lower example packages' entire public API so
-# `using ProjecturedExample` keeps providing every example and factory
-# unchanged — the per-name `import` form also lets this module add the
-# name-lookup method variants below.
-for _src in (ProjecturedKernelExample, ProjecturedPlatformExample,
-             ProjecturedJSONExample, ProjecturedYAMLExample, ProjecturedXMLExample, ProjecturedMarkdownExample, ProjecturedRSTExample, ProjecturedBookExample,
-             ProjecturedMathExample, ProjecturedJuliaExample, ProjecturedSQLExample, ProjecturedDatabaseExample, ProjecturedPlatformExample, ProjecturedGraphExample, ProjecturedChartExample,
-             ProjecturedSequenceChartExample, ProjecturedMermaidExample, ProjecturedDBCatalogExample, ProjecturedFormulaExample, ProjecturedFSMExample, ProjecturedProcessExample, ProjecturedGitExample, ProjecturedPivotExample, ProjecturedConversationExample, ProjecturedWorkflowExample, ProjecturedResearchExample)
-    _srcname = nameof(_src)
-    for _n in names(_src)
-        _n === _srcname && continue
-        Core.eval(@__MODULE__, Expr(:import, Expr(:(:), Expr(:., _srcname), Expr(:., _n))))
-        Core.eval(@__MODULE__, Expr(:export, _n))
-    end
-end
 # Loaded so the assistant example can talk to a real model: each package defines
 # a backend and registers it on the kernel's factory seam, which is what makes
 # `make_llm(:anthropic)` and `make_llm(:ollama)` resolve. The assistant *example

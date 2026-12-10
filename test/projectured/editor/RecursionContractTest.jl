@@ -32,7 +32,12 @@
 # from genuine child IoMaps and forces without error).
 
 using ProjecturedExample: examples
-using ProjecturedKernel.ProjectionModule: Projection, print_document
+using ProjecturedKernel: ProjectionModule
+using ProjecturedJSON.JsonModule: JsonArray, JsonObject
+using ProjecturedKernel.ProjectionModule: PrinterContext, Projection, print_document
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.SyntaxModule: SyntaxNode
+using ProjecturedXML.XmlModule: XmlElement
 using ProjecturedKernelExample: Example
 using ProjecturedKernelTest: _walk!, select_by_name
 using ProjecturedPlatformTest: _collect_iomaps, _format_round_trip_fault,
@@ -47,7 +52,7 @@ _SpyRecursion(real) = _SpyRecursion(real, Ref(0))
 
 # print_child(spy, child, ctx) == print_document(spy, spy, child, ctx),
 # so a delegating node lands here once per child; flatten-by-self never does.
-function ProjecturedAll.print_document(s::_SpyRecursion, recursion, input, ctx)
+function ProjectionModule.print_document(s::_SpyRecursion, recursion, input, ctx)
     s.count[] += 1
     print_document(s.real, s.real, input, ctx)
 end
@@ -57,10 +62,10 @@ end
 # false, so the probe never false-flags a leaf or an own-domain primitive (e.g.
 # TextToGraphics consuming TextString/TextLine is correctly NOT a delegator).
 function _should_delegate(input)
-    input isa ProjecturedAll.SyntaxNode && return length(input.children) > 0
-    input isa ProjecturedAll.JsonArray  && return length(input.elements) > 0
-    input isa ProjecturedAll.JsonObject && return length(input.entries) > 0
-    input isa ProjecturedAll.XmlElement && return length(input.children) > 0
+    input isa SyntaxNode && return length(input.children) > 0
+    input isa JsonArray  && return length(input.elements) > 0
+    input isa JsonObject && return length(input.entries) > 0
+    input isa XmlElement && return length(input.children) > 0
     false
 end
 
@@ -94,7 +99,7 @@ function probe_delegation(document, projection)
         # package/kernel/doc/projection-system.md). `ChainingProjection` is the
         # pipeline wrapper at the top of every curated example; probing it is a
         # false positive (the spy never sees a node recurse through the chain).
-        p isa ProjecturedAll.ChainingProjection && continue
+        p isa ChainingProjection && continue
         _should_delegate(input) || continue
         key = (objectid(p), objectid(input))
         key in seen && continue
@@ -102,7 +107,7 @@ function probe_delegation(document, projection)
         spy = _SpyRecursion(projection)
         ok = true
         try
-            res = print_document(p, spy, input, ProjecturedAll.PrinterContext())
+            res = print_document(p, spy, input, PrinterContext())
             _walk!(res, Set{UInt64}(), String[])   # force lazy child cells
         catch e
             ok = false                              # probe could not run; don't assert

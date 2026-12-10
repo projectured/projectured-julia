@@ -48,7 +48,7 @@ import ProjecturedMermaid
 # so the image holds again what a package loaded later made invalid below it.
 using ProjecturedPrecompile: @compile_ahead
 @compile_ahead begin
-    ProjecturedPlatform.warm_application()
+    ProjecturedPlatform.ApplicationModule.warm_application()
     ProjecturedSDL.run_sdl_window_workload()
 end
 

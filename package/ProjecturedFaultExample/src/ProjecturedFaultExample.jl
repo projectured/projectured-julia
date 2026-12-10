@@ -13,7 +13,7 @@ using ProjecturedPlatform
 # extensions below name their generics through them.
 import ProjecturedAll: ProjectionModule, OperationModule, BackendModule
 import ProjecturedExample: Example, run_example, make_example_editor
-import ProjecturedPlatform: default_backend
+import ProjecturedPlatform.ApplicationModule: default_backend
 import ProjecturedKernelExample: ScriptedLlm, make_scripted_turn, make_scripted_run,
                                  make_scripted_say
 

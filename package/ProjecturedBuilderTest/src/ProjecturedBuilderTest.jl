@@ -10,7 +10,7 @@ using Test
 using ProjecturedBuilder
 using ProjecturedKernelTest: check_layering, check_projectured_top_level, get_package_source_root, TestSuite
 # The parser of the application, which the help text of the binary must match.
-using ProjecturedPlatform: parse_application_arguments, APPLICATION_ASSISTANTS
+using ProjecturedPlatform.ApplicationModule: parse_application_arguments, APPLICATION_ASSISTANTS
 
 include("../../../test/tool/builder/BuilderSuite.jl")
 

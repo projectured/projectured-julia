@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_acp_layering()
     main = get_package_source_root(ProjecturedACP)
     check_layering(main, pathof(ProjecturedACP);
-                   name = "acp",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedACP; all = true)
-                         if isdefined(ProjecturedACP, n) &&
-                            getfield(ProjecturedACP, n) isa Module &&
-                            getfield(ProjecturedACP, n) !== ProjecturedACP &&
-                            parentmodule(getfield(ProjecturedACP, n)) !== ProjecturedACP))
+                   name = "acp")
     check_projectured_top_level("ProjecturedACP")
 end
 

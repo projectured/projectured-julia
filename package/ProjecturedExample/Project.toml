@@ -8,18 +8,27 @@ InteractiveUtils = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
 Profile = "9abbd945-dff8-562f-b5e8-e1ebf5ef1b79"
 ProjecturedAll = "3e41c706-0d64-40b0-8e9d-89616f7fa6cc"
 ProjecturedAnthropic = "7a22cfc9-547a-444c-98bf-c26ac0f0a0b0"
+ProjecturedBook = "9f92ab8d-1e4b-4b34-8cd3-a68ecab7f845"
 ProjecturedBookExample = "6d92c15d-7915-41b5-b681-43ccc0e928a7"
 ProjecturedChartExample = "0e53a0c9-3d54-4ef6-8a21-e550a94ca62b"
+ProjecturedConsole = "d7d6c9a1-04d6-4ada-9cc1-b2de81f79968"
 ProjecturedConversationExample = "347e843b-c443-43c2-b8df-78595927ced1"
 ProjecturedDBCatalogExample = "b9bdd725-befb-4dbf-8d36-33f4c892fad9"
 ProjecturedDatabaseExample = "ee9f8c84-306f-4f17-8271-ad471b5f4c56"
 ProjecturedFSMExample = "b1ba53a3-461e-4ef7-8c9b-f3916bec3479"
+ProjecturedFormula = "5b0a9501-da97-468b-b7ab-96b2aab72c39"
 ProjecturedFormulaExample = "e12fc55c-24d9-46de-99d8-255849114e23"
+ProjecturedGitExample = "854ecef7-4965-450c-adfe-b250a3163d4e"
 ProjecturedGraphExample = "0de1adc3-7512-4c4a-bda3-e5e1bc893aff"
+ProjecturedJSON = "975d7430-285c-49f1-8705-4e3c002513ca"
 ProjecturedJSONExample = "6cb86c1c-56e1-4bb3-a3ba-612b1e625b3f"
+ProjecturedJulia = "8625b742-6071-4be0-bd92-d89876019251"
 ProjecturedJuliaExample = "4bcc8087-a0d3-44e8-950a-3c1c95d942c2"
+ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
 ProjecturedKernelExample = "b2967ee9-386e-4698-a92b-2bf5f698f2fd"
+ProjecturedMarkdown = "0d968d4c-e8d6-48b2-bf35-e636991e1b44"
 ProjecturedMarkdownExample = "722875ac-d894-402c-8041-e4d11ad1bcfb"
+ProjecturedMath = "80f7b254-0441-42e3-ab4d-62a480615fad"
 ProjecturedMathExample = "73f1f682-f993-4b23-8fb6-96106c481b86"
 ProjecturedMermaidExample = "5c6f682b-eaa0-41da-922f-8535a298c15b"
 ProjecturedOllama = "1e313069-2975-45bd-ba6e-35a6296eb437"
@@ -28,30 +37,41 @@ ProjecturedPlatform = "b21cb890-5227-4e91-ae0e-8ab4d844f9f7"
 ProjecturedPlatformExample = "5049da3f-9201-47d6-95d8-24bb99c7096c"
 ProjecturedPrecompile = "8baac0ef-e501-42fc-bcd5-0b2a8f58a069"
 ProjecturedProcessExample = "957f07f7-0fb6-4a12-814a-3f612419e6b7"
-ProjecturedGitExample = "854ecef7-4965-450c-adfe-b250a3163d4e"
 ProjecturedRSTExample = "653aef14-a50f-441b-8c17-330b3d4bb59b"
 ProjecturedResearchExample = "bab7c980-c37e-4728-8721-418e90de58f8"
+ProjecturedSQL = "d8115f9e-353f-406e-8661-6168b14bd6fd"
 ProjecturedSQLExample = "6f92ce12-1ac0-47da-9eed-863a565badaf"
 ProjecturedSequenceChartExample = "5b64cb16-3395-4b64-9318-fc74b96892aa"
 ProjecturedWorkflowExample = "71334292-a0e7-448b-926e-a104a2d28203"
+ProjecturedXML = "6f8deb26-6771-4202-9df0-376c19aef1c5"
 ProjecturedXMLExample = "903c9982-1817-4ad4-896f-97194f4d58e8"
+ProjecturedYAML = "a9f201ce-8e0a-436b-92f0-224b8478d5cb"
 ProjecturedYAMLExample = "fed55f08-0afa-4f03-a954-955ab0bee64d"
 
 [sources]
 ProjecturedAll = {path = "../ProjecturedAll"}
 ProjecturedAnthropic = {path = "../ProjecturedAnthropic"}
+ProjecturedBook = {path = "../ProjecturedBook"}
 ProjecturedBookExample = {path = "../ProjecturedBookExample"}
 ProjecturedChartExample = {path = "../ProjecturedChartExample"}
+ProjecturedConsole = {path = "../ProjecturedConsole"}
 ProjecturedConversationExample = {path = "../ProjecturedConversationExample"}
 ProjecturedDBCatalogExample = {path = "../ProjecturedDBCatalogExample"}
 ProjecturedDatabaseExample = {path = "../ProjecturedDatabaseExample"}
 ProjecturedFSMExample = {path = "../ProjecturedFSMExample"}
+ProjecturedFormula = {path = "../ProjecturedFormula"}
 ProjecturedFormulaExample = {path = "../ProjecturedFormulaExample"}
+ProjecturedGitExample = {path = "../ProjecturedGitExample"}
 ProjecturedGraphExample = {path = "../ProjecturedGraphExample"}
+ProjecturedJSON = {path = "../ProjecturedJSON"}
 ProjecturedJSONExample = {path = "../ProjecturedJSONExample"}
+ProjecturedJulia = {path = "../ProjecturedJulia"}
 ProjecturedJuliaExample = {path = "../ProjecturedJuliaExample"}
+ProjecturedKernel = {path = "../ProjecturedKernel"}
 ProjecturedKernelExample = {path = "../ProjecturedKernelExample"}
+ProjecturedMarkdown = {path = "../ProjecturedMarkdown"}
 ProjecturedMarkdownExample = {path = "../ProjecturedMarkdownExample"}
+ProjecturedMath = {path = "../ProjecturedMath"}
 ProjecturedMathExample = {path = "../ProjecturedMathExample"}
 ProjecturedMermaidExample = {path = "../ProjecturedMermaidExample"}
 ProjecturedOllama = {path = "../ProjecturedOllama"}
@@ -60,11 +80,13 @@ ProjecturedPlatform = {path = "../ProjecturedPlatform"}
 ProjecturedPlatformExample = {path = "../ProjecturedPlatformExample"}
 ProjecturedPrecompile = {path = "../ProjecturedPrecompile"}
 ProjecturedProcessExample = {path = "../ProjecturedProcessExample"}
-ProjecturedGitExample = {path = "../ProjecturedGitExample"}
 ProjecturedRSTExample = {path = "../ProjecturedRSTExample"}
 ProjecturedResearchExample = {path = "../ProjecturedResearchExample"}
+ProjecturedSQL = {path = "../ProjecturedSQL"}
 ProjecturedSQLExample = {path = "../ProjecturedSQLExample"}
 ProjecturedSequenceChartExample = {path = "../ProjecturedSequenceChartExample"}
 ProjecturedWorkflowExample = {path = "../ProjecturedWorkflowExample"}
+ProjecturedXML = {path = "../ProjecturedXML"}
 ProjecturedXMLExample = {path = "../ProjecturedXMLExample"}
+ProjecturedYAML = {path = "../ProjecturedYAML"}
 ProjecturedYAMLExample = {path = "../ProjecturedYAMLExample"}

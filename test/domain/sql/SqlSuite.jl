@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_sql_layering()
     main = get_package_source_root(ProjecturedSQL)
     check_layering(main, pathof(ProjecturedSQL);
-                   name = "sql",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedSQL; all = true)
-                         if isdefined(ProjecturedSQL, n) &&
-                            getfield(ProjecturedSQL, n) isa Module &&
-                            getfield(ProjecturedSQL, n) !== ProjecturedSQL &&
-                            parentmodule(getfield(ProjecturedSQL, n)) !== ProjecturedSQL))
+                   name = "sql")
     check_projectured_top_level("ProjecturedSQL")
 end
 

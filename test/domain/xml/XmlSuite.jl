@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_xml_layering()
     main = get_package_source_root(ProjecturedXML)
     check_layering(main, pathof(ProjecturedXML);
-                   name = "xml",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedXML; all = true)
-                         if isdefined(ProjecturedXML, n) &&
-                            getfield(ProjecturedXML, n) isa Module &&
-                            getfield(ProjecturedXML, n) !== ProjecturedXML &&
-                            parentmodule(getfield(ProjecturedXML, n)) !== ProjecturedXML))
+                   name = "xml")
     check_projectured_top_level("ProjecturedXML")
 end
 

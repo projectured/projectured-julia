@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_process_layering()
     main = get_package_source_root(ProjecturedProcess)
     check_layering(main, pathof(ProjecturedProcess);
-                   name = "process",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedProcess; all = true)
-                         if isdefined(ProjecturedProcess, n) &&
-                            getfield(ProjecturedProcess, n) isa Module &&
-                            getfield(ProjecturedProcess, n) !== ProjecturedProcess &&
-                            parentmodule(getfield(ProjecturedProcess, n)) !== ProjecturedProcess))
+                   name = "process")
     check_projectured_top_level("ProjecturedProcess")
 end
 

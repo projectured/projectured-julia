@@ -13,13 +13,7 @@ package and its test package (`check_projectured_top_level`).
 function test_builder_layering()
     main = get_package_source_root(ProjecturedBuilder)
     check_layering(main, pathof(ProjecturedBuilder);
-                   name = "builder",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedBuilder; all = true)
-                         if isdefined(ProjecturedBuilder, n) &&
-                            getfield(ProjecturedBuilder, n) isa Module &&
-                            getfield(ProjecturedBuilder, n) !== ProjecturedBuilder &&
-                            parentmodule(getfield(ProjecturedBuilder, n)) !== ProjecturedBuilder))
+                   name = "builder")
     check_projectured_top_level("ProjecturedBuilder")
 end
 

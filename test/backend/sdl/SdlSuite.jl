@@ -38,13 +38,7 @@ package and its test package (`check_projectured_top_level`).
 function test_sdl_layering()
     main = get_package_source_root(ProjecturedSDL)
     check_layering(main, pathof(ProjecturedSDL);
-                   name = "sdl",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedSDL; all = true)
-                         if isdefined(ProjecturedSDL, n) &&
-                            getfield(ProjecturedSDL, n) isa Module &&
-                            getfield(ProjecturedSDL, n) !== ProjecturedSDL &&
-                            parentmodule(getfield(ProjecturedSDL, n)) !== ProjecturedSDL))
+                   name = "sdl")
     check_projectured_top_level("ProjecturedSDL")
 end
 

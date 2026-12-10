@@ -11,13 +11,7 @@ package and its test package (`check_projectured_top_level`).
 function test_web_layering()
     main = get_package_source_root(ProjecturedWeb)
     check_layering(main, pathof(ProjecturedWeb);
-                   name = "web",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedWeb; all = true)
-                         if isdefined(ProjecturedWeb, n) &&
-                            getfield(ProjecturedWeb, n) isa Module &&
-                            getfield(ProjecturedWeb, n) !== ProjecturedWeb &&
-                            parentmodule(getfield(ProjecturedWeb, n)) !== ProjecturedWeb))
+                   name = "web")
     check_projectured_top_level("ProjecturedWeb")
 end
 

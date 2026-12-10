@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_julia_layering()
     main = get_package_source_root(ProjecturedJulia)
     check_layering(main, pathof(ProjecturedJulia);
-                   name = "julia",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedJulia; all = true)
-                         if isdefined(ProjecturedJulia, n) &&
-                            getfield(ProjecturedJulia, n) isa Module &&
-                            getfield(ProjecturedJulia, n) !== ProjecturedJulia &&
-                            parentmodule(getfield(ProjecturedJulia, n)) !== ProjecturedJulia))
+                   name = "julia")
     check_projectured_top_level("ProjecturedJulia")
 end
 

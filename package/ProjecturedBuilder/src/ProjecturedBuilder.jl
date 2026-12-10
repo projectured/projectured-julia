@@ -14,9 +14,6 @@ include("../../../source/tool/builder/BuilderModule.jl")
 
 # A person loads this package by name, so its names are exported here.
 using .BuilderModule
-for _n in names(BuilderModule)
-    _n === :BuilderModule || Core.eval(@__MODULE__, Expr(:export, _n))
-end
 
 # The calls of the command that a build after an edit compiles, in
 # `precompile/rebuild.txt`, so that such a build compiles none of them. There

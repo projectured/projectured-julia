@@ -28,25 +28,11 @@ using ProjecturedPlatform: AssistantModule, CollectionModule, DisplayModule, Dom
 using ProjecturedPlatform.ApplicationModule: run_file_workload
 using ProjecturedPlatform.DisplayModule: run_natural_rows_workload
 
-for _src in (ProjecturedKernel, ProjecturedPlatform)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        # Every submodule of a Projectured package this source binds: the ones it
-        # defines, and the ones it re-aliases from a package below it.
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-    end
-end
-
 include("../../../source/domain/json/JsonModule.jl")
 
 # The names of the domain at the level of the package, so that `using ProjecturedJSON`
 # gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .JsonModule
-for _n in names(JsonModule)
-    _n === :JsonModule || Core.eval(@__MODULE__, Expr(:export, _n))
-end
 
 # The workload of this package: the natural rows of this domain, which every
 # first window of the display builds, and the open of a file of this domain in

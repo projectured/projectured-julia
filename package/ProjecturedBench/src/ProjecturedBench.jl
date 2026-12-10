@@ -25,7 +25,7 @@ module ProjecturedBench
 using ProjecturedAll
 using ProjecturedExample
 using Statistics
-using ProjecturedAll: ReactiveCell, ImmutableCell, MutableCell, AbstractCell, Cell
+using ProjecturedKernel.CellModule: ReactiveCell, ImmutableCell, MutableCell, AbstractCell, Cell
 
 # The bodies are measurements, not code that ships, so they live under `test/`
 # with every other thing a person runs to check the system.

@@ -875,7 +875,7 @@ uuid = "6d6e7243-47fe-4ef5-bfc4-3f9d59ae8572"
 version = "0.1.0"
 
 [[deps.ProjecturedBench]]
-deps = ["ProjecturedAll", "ProjecturedExample", "Statistics"]
+deps = ["ProjecturedAll", "ProjecturedExample", "ProjecturedGraph", "ProjecturedKernel", "Statistics"]
 path = "../../package/ProjecturedBench"
 uuid = "87fc7a1c-8193-40d7-8f93-8f0e7c2529c7"
 version = "0.1.0"
@@ -1007,7 +1007,7 @@ uuid = "8fa9f7e0-53e6-4165-9444-bc8617d011dc"
 version = "0.1.0"
 
 [[deps.ProjecturedExample]]
-deps = ["InteractiveUtils", "Profile", "ProjecturedAll", "ProjecturedAnthropic", "ProjecturedBookExample", "ProjecturedChartExample", "ProjecturedConversationExample", "ProjecturedDBCatalogExample", "ProjecturedDatabaseExample", "ProjecturedFSMExample", "ProjecturedFormulaExample", "ProjecturedGitExample", "ProjecturedGraphExample", "ProjecturedJSONExample", "ProjecturedJuliaExample", "ProjecturedKernelExample", "ProjecturedMarkdownExample", "ProjecturedMathExample", "ProjecturedMermaidExample", "ProjecturedOllama", "ProjecturedPivotExample", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedPrecompile", "ProjecturedProcessExample", "ProjecturedRSTExample", "ProjecturedResearchExample", "ProjecturedSQLExample", "ProjecturedSequenceChartExample", "ProjecturedWorkflowExample", "ProjecturedXMLExample", "ProjecturedYAMLExample"]
+deps = ["InteractiveUtils", "Profile", "ProjecturedAll", "ProjecturedAnthropic", "ProjecturedBook", "ProjecturedBookExample", "ProjecturedChartExample", "ProjecturedConsole", "ProjecturedConversationExample", "ProjecturedDBCatalogExample", "ProjecturedDatabaseExample", "ProjecturedFSMExample", "ProjecturedFormula", "ProjecturedFormulaExample", "ProjecturedGitExample", "ProjecturedGraphExample", "ProjecturedJSON", "ProjecturedJSONExample", "ProjecturedJulia", "ProjecturedJuliaExample", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedMarkdown", "ProjecturedMarkdownExample", "ProjecturedMath", "ProjecturedMathExample", "ProjecturedMermaidExample", "ProjecturedOllama", "ProjecturedPivotExample", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedPrecompile", "ProjecturedProcessExample", "ProjecturedRSTExample", "ProjecturedResearchExample", "ProjecturedSQL", "ProjecturedSQLExample", "ProjecturedSequenceChartExample", "ProjecturedWorkflowExample", "ProjecturedXML", "ProjecturedXMLExample", "ProjecturedYAML", "ProjecturedYAMLExample"]
 path = "../../package/ProjecturedExample"
 uuid = "e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b"
 version = "0.1.0"
@@ -1031,7 +1031,7 @@ uuid = "01095f28-dae7-4131-b352-cd496415c16e"
 version = "0.1.0"
 
 [[deps.ProjecturedFaultExample]]
-deps = ["ProjecturedAll", "ProjecturedExample", "ProjecturedKernelExample", "ProjecturedPlatform"]
+deps = ["ProjecturedAll", "ProjecturedExample", "ProjecturedJSON", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedPlatform"]
 path = "../../package/ProjecturedFaultExample"
 uuid = "d499710c-e3ef-422e-9e97-2622a1fb16a4"
 version = "0.1.0"
@@ -1043,7 +1043,7 @@ uuid = "5b0a9501-da97-468b-b7ab-96b2aab72c39"
 version = "0.1.0"
 
 [[deps.ProjecturedFormulaExample]]
-deps = ["ProjecturedConsole", "ProjecturedFormula", "ProjecturedJulia", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedPDF", "ProjecturedPlatform", "ProjecturedPlatformExample"]
+deps = ["ProjecturedConsole", "ProjecturedFormula", "ProjecturedJulia", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedMath", "ProjecturedPDF", "ProjecturedPlatform", "ProjecturedPlatformExample"]
 path = "../../package/ProjecturedFormulaExample"
 uuid = "e12fc55c-24d9-46de-99d8-255849114e23"
 version = "0.1.0"
@@ -1244,7 +1244,7 @@ uuid = "aed26263-2fd3-42de-9b03-7ee91ffa11a3"
 version = "0.1.0"
 
 [[deps.ProjecturedODBCExample]]
-deps = ["ProjecturedAll", "ProjecturedConsole", "ProjecturedExample", "ProjecturedODBC", "ProjecturedPDF", "ProjecturedPlatform"]
+deps = ["ProjecturedAll", "ProjecturedConsole", "ProjecturedDBCatalog", "ProjecturedDatabase", "ProjecturedExample", "ProjecturedGraph", "ProjecturedKernel", "ProjecturedODBC", "ProjecturedPDF", "ProjecturedPlatform"]
 path = "../../package/ProjecturedODBCExample"
 uuid = "774a7e67-86a2-4b07-97c4-9f1e93809c7a"
 version = "0.1.0"
@@ -1388,13 +1388,13 @@ uuid = "226d5d21-7a82-49ae-88d7-994b1059b66b"
 version = "0.1.0"
 
 [[deps.ProjecturedResearchExample]]
-deps = ["ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedResearch"]
+deps = ["ProjecturedFormula", "ProjecturedJulia", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedMarkdown", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedResearch"]
 path = "../../package/ProjecturedResearchExample"
 uuid = "bab7c980-c37e-4728-8721-418e90de58f8"
 version = "0.1.0"
 
 [[deps.ProjecturedResearchTest]]
-deps = ["Dates", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedPlatformTest", "ProjecturedPrecompile", "ProjecturedResearch", "ProjecturedResearchExample", "Test"]
+deps = ["Dates", "ProjecturedFormula", "ProjecturedGraph", "ProjecturedJulia", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedMarkdown", "ProjecturedMath", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedPlatformTest", "ProjecturedPrecompile", "ProjecturedResearch", "ProjecturedResearchExample", "Test"]
 path = "../../package/ProjecturedResearchTest"
 uuid = "81444a90-1d2d-4ee5-b890-01bda5725ad1"
 version = "0.1.0"
@@ -1454,7 +1454,7 @@ uuid = "b8f37bf2-d7d5-44f6-aa47-dae3ecf6ffb1"
 version = "0.1.0"
 
 [[deps.ProjecturedTest]]
-deps = ["DataFrames", "HTTP", "ProjecturedACPTest", "ProjecturedAll", "ProjecturedAnthropicTest", "ProjecturedBookTest", "ProjecturedChartTest", "ProjecturedConsoleTest", "ProjecturedConversationExample", "ProjecturedDBCatalogTest", "ProjecturedDataFrames", "ProjecturedDataFramesTest", "ProjecturedDatabaseTest", "ProjecturedExample", "ProjecturedFSMTest", "ProjecturedFormulaTest", "ProjecturedGitTest", "ProjecturedGraphTest", "ProjecturedJSON", "ProjecturedJSONTest", "ProjecturedJulia", "ProjecturedJuliaTest", "ProjecturedKernel", "ProjecturedKernelTest", "ProjecturedLanguageServerTest", "ProjecturedMCP", "ProjecturedMCPTest", "ProjecturedMarkdown", "ProjecturedMarkdownTest", "ProjecturedMathTest", "ProjecturedMermaidTest", "ProjecturedODBC", "ProjecturedODBCTest", "ProjecturedOllamaTest", "ProjecturedPDFTest", "ProjecturedPivotTest", "ProjecturedPlatform", "ProjecturedPlatformTest", "ProjecturedProcessTest", "ProjecturedRSTTest", "ProjecturedResearchTest", "ProjecturedSDL", "ProjecturedSDLTest", "ProjecturedSQLTest", "ProjecturedSequenceChartTest", "ProjecturedTulip", "ProjecturedTulipTest", "ProjecturedVideo", "ProjecturedVideoTest", "ProjecturedWeb", "ProjecturedWebTest", "ProjecturedWorkflowTest", "ProjecturedXML", "ProjecturedXMLTest", "ProjecturedYAML", "ProjecturedYAMLTest", "Sockets", "TOML", "Test"]
+deps = ["DataFrames", "HTTP", "ProjecturedACPTest", "ProjecturedAll", "ProjecturedAnthropicTest", "ProjecturedBookTest", "ProjecturedChart", "ProjecturedChartTest", "ProjecturedConsole", "ProjecturedConsoleTest", "ProjecturedConversationExample", "ProjecturedDBCatalogTest", "ProjecturedDataFrames", "ProjecturedDataFramesTest", "ProjecturedDatabaseTest", "ProjecturedExample", "ProjecturedFSMTest", "ProjecturedFormula", "ProjecturedFormulaExample", "ProjecturedFormulaTest", "ProjecturedGitExample", "ProjecturedGitTest", "ProjecturedGraph", "ProjecturedGraphTest", "ProjecturedJSON", "ProjecturedJSONExample", "ProjecturedJSONTest", "ProjecturedJulia", "ProjecturedJuliaTest", "ProjecturedKernel", "ProjecturedKernelExample", "ProjecturedKernelTest", "ProjecturedLanguageServerTest", "ProjecturedMCP", "ProjecturedMCPTest", "ProjecturedMarkdown", "ProjecturedMarkdownExample", "ProjecturedMarkdownTest", "ProjecturedMathTest", "ProjecturedMermaid", "ProjecturedMermaidTest", "ProjecturedODBC", "ProjecturedODBCTest", "ProjecturedOllamaTest", "ProjecturedPDFTest", "ProjecturedPivot", "ProjecturedPivotExample", "ProjecturedPivotTest", "ProjecturedPlatform", "ProjecturedPlatformExample", "ProjecturedPlatformTest", "ProjecturedProcessTest", "ProjecturedRSTTest", "ProjecturedResearch", "ProjecturedResearchExample", "ProjecturedResearchTest", "ProjecturedSDL", "ProjecturedSDLTest", "ProjecturedSQL", "ProjecturedSQLTest", "ProjecturedSequenceChart", "ProjecturedSequenceChartTest", "ProjecturedTulip", "ProjecturedTulipTest", "ProjecturedVideo", "ProjecturedVideoTest", "ProjecturedWeb", "ProjecturedWebTest", "ProjecturedWorkflow", "ProjecturedWorkflowExample", "ProjecturedWorkflowTest", "ProjecturedXML", "ProjecturedXMLExample", "ProjecturedXMLTest", "ProjecturedYAML", "ProjecturedYAMLExample", "ProjecturedYAMLTest", "Sockets", "TOML", "Test"]
 path = "../../package/ProjecturedTest"
 uuid = "c3f1d2e8-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
 version = "0.1.0"

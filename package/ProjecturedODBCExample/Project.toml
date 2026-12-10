@@ -12,12 +12,20 @@ authors = []
 [deps]
 ProjecturedAll = "3e41c706-0d64-40b0-8e9d-89616f7fa6cc"
 ProjecturedConsole = "d7d6c9a1-04d6-4ada-9cc1-b2de81f79968"
+ProjecturedDBCatalog = "b1d9ff6e-938d-43f9-b327-c16571782863"
+ProjecturedDatabase = "a8e362de-fb06-4734-b6cc-4acfede009df"
 ProjecturedExample = "e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b"
+ProjecturedGraph = "cfb0314b-b1fd-4c94-91d2-2de69579dcb1"
+ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
 ProjecturedODBC = "aed26263-2fd3-42de-9b03-7ee91ffa11a3"
 ProjecturedPDF = "18e37c66-e2b2-4424-ab73-223891693292"
 ProjecturedPlatform = "b21cb890-5227-4e91-ae0e-8ab4d844f9f7"
 
 [sources]
 ProjecturedConsole = {path = "../ProjecturedConsole"}
+ProjecturedDBCatalog = {path = "../ProjecturedDBCatalog"}
+ProjecturedDatabase = {path = "../ProjecturedDatabase"}
+ProjecturedGraph = {path = "../ProjecturedGraph"}
+ProjecturedKernel = {path = "../ProjecturedKernel"}
 ProjecturedPDF = {path = "../ProjecturedPDF"}
 ProjecturedPlatform = {path = "../ProjecturedPlatform"}

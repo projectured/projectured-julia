@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_graph_layering()
     main = get_package_source_root(ProjecturedGraph)
     check_layering(main, pathof(ProjecturedGraph);
-                   name = "graph",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedGraph; all = true)
-                         if isdefined(ProjecturedGraph, n) &&
-                            getfield(ProjecturedGraph, n) isa Module &&
-                            getfield(ProjecturedGraph, n) !== ProjecturedGraph &&
-                            parentmodule(getfield(ProjecturedGraph, n)) !== ProjecturedGraph))
+                   name = "graph")
     check_projectured_top_level("ProjecturedGraph")
 end
 

@@ -48,13 +48,6 @@ include("../../../source/kernel/agent/AgentModule.jl")               # layer 20 
 include("../../../source/kernel/feed/FeedModule.jl")                 # layer 21 — the registered inflows of an editor
 include("../../../source/kernel/editor/EditorModule.jl")             # layer 22 — the read-eval-print loop
 include("../../../source/kernel/playback/PlaybackModule.jl")         # layer 23 — scripted live playback
-include("../../../source/kernel/KernelModule.jl")                    # every module above, in one
-
-# A user who loads the package by name gets every module of it and every name that
-# one of them exports.
-for _n in names(KernelModule)
-    _n === :KernelModule || Core.eval(@__MODULE__, Expr(:export, _n))
-end
 
 # This package has no workload of its own. It compiles the calls that an
 # application records for it, as its preferences say.

@@ -10,8 +10,5 @@ module ProjecturedPrecompile
 include("../../../source/tool/precompile/PrecompileModule.jl")
 
 using .PrecompileModule
-for _n in names(PrecompileModule)
-    _n === :PrecompileModule || Core.eval(@__MODULE__, Expr(:export, _n))
-end
 
 end # module ProjecturedPrecompile

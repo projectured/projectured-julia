@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_languageserver_layering()
     main = get_package_source_root(ProjecturedLanguageServer)
     check_layering(main, pathof(ProjecturedLanguageServer);
-                   name = "languageserver",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedLanguageServer; all = true)
-                         if isdefined(ProjecturedLanguageServer, n) &&
-                            getfield(ProjecturedLanguageServer, n) isa Module &&
-                            getfield(ProjecturedLanguageServer, n) !== ProjecturedLanguageServer &&
-                            parentmodule(getfield(ProjecturedLanguageServer, n)) !== ProjecturedLanguageServer))
+                   name = "languageserver")
     check_projectured_top_level("ProjecturedLanguageServer")
 end
 

@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_pivot_layering()
     main = get_package_source_root(ProjecturedPivot)
     check_layering(main, pathof(ProjecturedPivot);
-                   name = "pivot",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedPivot; all = true)
-                         if isdefined(ProjecturedPivot, n) &&
-                            getfield(ProjecturedPivot, n) isa Module &&
-                            getfield(ProjecturedPivot, n) !== ProjecturedPivot &&
-                            parentmodule(getfield(ProjecturedPivot, n)) !== ProjecturedPivot))
+                   name = "pivot")
     check_projectured_top_level("ProjecturedPivot")
 end
 

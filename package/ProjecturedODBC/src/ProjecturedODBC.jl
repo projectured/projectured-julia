@@ -30,6 +30,5 @@ export OdbcDatabaseAdapter, OdbcConnectionPool, with_connection, get_dsn, close_
 
 # A person who names this package gets the names that most users call.
 using ProjecturedPlatform.EssentialsModule
-Core.eval(@__MODULE__, Expr(:export, filter(!=(:EssentialsModule), names(EssentialsModule))...))
 
 end # module Odbc

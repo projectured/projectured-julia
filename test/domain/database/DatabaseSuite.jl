@@ -9,14 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_database_layering()
     main = get_package_source_root(ProjecturedDatabase)
     check_layering(main, pathof(ProjecturedDatabase);
-                   name = "database",
-                   # PAR-QUALIFIED-EXTENSION: migrated to bare `using ..Xxx`
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedDatabase; all = true)
-                         if isdefined(ProjecturedDatabase, n) &&
-                            getfield(ProjecturedDatabase, n) isa Module &&
-                            getfield(ProjecturedDatabase, n) !== ProjecturedDatabase &&
-                            parentmodule(getfield(ProjecturedDatabase, n)) !== ProjecturedDatabase))
+                   name = "database")
     check_projectured_top_level("ProjecturedDatabase")
 end
 

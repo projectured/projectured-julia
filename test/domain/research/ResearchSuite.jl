@@ -9,13 +9,7 @@ package and its test package (`check_projectured_top_level`).
 function test_research_layering()
     main = get_package_source_root(ProjecturedResearch)
     check_layering(main, pathof(ProjecturedResearch);
-                   name = "research",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedResearch; all = true)
-                         if isdefined(ProjecturedResearch, n) &&
-                            getfield(ProjecturedResearch, n) isa Module &&
-                            getfield(ProjecturedResearch, n) !== ProjecturedResearch &&
-                            parentmodule(getfield(ProjecturedResearch, n)) !== ProjecturedResearch))
+                   name = "research")
     check_projectured_top_level("ProjecturedResearch")
 end
 

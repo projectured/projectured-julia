@@ -24,13 +24,6 @@ using ProjecturedKernel: AgentModule, BackendModule, CellModule, CellStructModul
     OperationModule, PerformanceModule, ProjectionModule, ReferenceModule, SelectionModule,
     ToolModule
 
-for _n in names(ProjecturedKernel; all = true)
-    isdefined(ProjecturedKernel, _n) || continue
-    _m = getfield(ProjecturedKernel, _n)
-    (_m isa Module && _m !== ProjecturedKernel && parentmodule(_m) !== Main) || continue
-    Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-end
-
 include("../../../source/platform/collection/CollectionModule.jl")
 include("../../../source/platform/component/ComponentModule.jl")
 include("../../../source/platform/memory/MemoryModule.jl")
@@ -89,13 +82,6 @@ include("../../../source/platform/assistant/AssistantModule.jl")
 include("../../../source/platform/shell/ShellModule.jl")
 include("../../../source/platform/mcplog/McpLogModule.jl")
 include("../../../source/platform/application/ApplicationModule.jl")
-include("../../../source/platform/PlatformModule.jl")
-
-# A user who loads the package by name gets every module of it and every name that
-# one of them exports.
-for _n in names(PlatformModule)
-    _n === :PlatformModule || Core.eval(@__MODULE__, Expr(:export, _n))
-end
 
 # The display of a value beside the REPL, at the level of the package.
 using .DisplayModule

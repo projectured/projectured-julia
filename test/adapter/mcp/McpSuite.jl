@@ -13,13 +13,7 @@ package and its test package (`check_projectured_top_level`).
 function test_mcp_layering()
     main = get_package_source_root(ProjecturedMCP)
     check_layering(main, pathof(ProjecturedMCP);
-                   name = "mcp",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedMCP; all = true)
-                         if isdefined(ProjecturedMCP, n) &&
-                            getfield(ProjecturedMCP, n) isa Module &&
-                            getfield(ProjecturedMCP, n) !== ProjecturedMCP &&
-                            parentmodule(getfield(ProjecturedMCP, n)) !== ProjecturedMCP))
+                   name = "mcp")
     check_projectured_top_level("ProjecturedMCP")
 end
 

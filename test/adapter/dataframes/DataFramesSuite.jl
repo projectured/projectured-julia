@@ -11,13 +11,7 @@ package and its test package (`check_projectured_top_level`).
 function test_dataframes_layering()
     main = get_package_source_root(ProjecturedDataFrames)
     check_layering(main, pathof(ProjecturedDataFrames);
-                   name = "dataframes",
-                   extra_aliases = Set{Symbol}(
-                       n for n in names(ProjecturedDataFrames; all = true)
-                         if isdefined(ProjecturedDataFrames, n) &&
-                            getfield(ProjecturedDataFrames, n) isa Module &&
-                            getfield(ProjecturedDataFrames, n) !== ProjecturedDataFrames &&
-                            parentmodule(getfield(ProjecturedDataFrames, n)) !== ProjecturedDataFrames))
+                   name = "dataframes")
     check_projectured_top_level("ProjecturedDataFrames")
 end
 

@@ -87,25 +87,6 @@ using ProjecturedPlatform: AssistantModule, ClipboardModule, ConversationModule,
     TooltipModule, TreeModule, UndoModule, WidgetModule, WorkPlanModule
 
 const _SOURCES = (ProjecturedKernel, ProjecturedPlatform, ProjecturedConsole, ProjecturedPDF)
-# The tests were written against the flat `Projectured` namespace. Build the
-# same namespace over the packages above — one mechanical pass, exactly like the
-# umbrella's re-export loop, but without re-exporting: alias every submodule and
-# `using` its exported names into scope.
-for _src in _SOURCES
-    _srcname = nameof(_src)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        # An aggregate repeats the modules and the names that this loop binds.
-        nameof(_m) in (:KernelModule, :PlatformModule) && continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-        _syms = [s for s in names(_m) if s !== nameof(_m) && isdefined(_m, s)]
-        isempty(_syms) && continue
-        Core.eval(@__MODULE__, Expr(:using, Expr(:(:),
-            Expr(:., _srcname, _n), (Expr(:., s) for s in _syms)...)))
-    end
-end
 
 # ── the tests of the packages that came out of base ─────────────────────────
 include("../../../test/platform/memory/HeldMemoryTest.jl")
@@ -452,24 +433,6 @@ using ..WidgetModule
 
 const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
-for _src in _SOURCES
-    _srcname = nameof(_src)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        # Every submodule of a Projectured package this source binds: the ones it
-        # defines, and the ones it re-aliases from a package below it.
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        # An aggregate repeats the modules and the names that this loop binds.
-        nameof(_m) in (:KernelModule, :PlatformModule) && continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-        _syms = [s for s in names(_m) if s !== nameof(_m) && isdefined(_m, s)]
-        isempty(_syms) && continue
-        Core.eval(@__MODULE__, Expr(:using, Expr(:(:),
-            Expr(:., _srcname, _n), (Expr(:., s) for s in _syms)...)))
-    end
-end
-
 include("../../../test/platform/filesystem/projection/FileSystemToSyntaxTest.jl")
 include("../../../test/platform/filesystem/projection/FileSystemToWidgetTest.jl")
 include("../../../test/platform/filesystem/document/FileSystemDocumentTest.jl")
@@ -536,24 +499,6 @@ using ..WidgetModule
 using ..WorkPlanModule
 
 const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
-
-for _src in _SOURCES
-    _srcname = nameof(_src)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        # Every submodule of a Projectured package this source binds: the ones it
-        # defines, and the ones it re-aliases from a package below it.
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        # An aggregate repeats the modules and the names that this loop binds.
-        nameof(_m) in (:KernelModule, :PlatformModule) && continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-        _syms = [s for s in names(_m) if s !== nameof(_m) && isdefined(_m, s)]
-        isempty(_syms) && continue
-        Core.eval(@__MODULE__, Expr(:using, Expr(:(:),
-            Expr(:., _srcname, _n), (Expr(:., s) for s in _syms)...)))
-    end
-end
 
 include("../../../test/platform/conversation/AssistantApiTest.jl")
 include("../../../test/platform/conversation/AssistantOverviewTest.jl")
@@ -667,24 +612,6 @@ using ..WidgetModule
 
 const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 
-for _src in _SOURCES
-    _srcname = nameof(_src)
-    for _n in names(_src; all = true)
-        isdefined(_src, _n) || continue
-        _m = getfield(_src, _n)
-        # Every submodule of a Projectured package this source binds: the ones it
-        # defines, and the ones it re-aliases from a package below it.
-        (_m isa Module && _m !== _src && parentmodule(_m) !== Main) || continue
-        # An aggregate repeats the modules and the names that this loop binds.
-        nameof(_m) in (:KernelModule, :PlatformModule) && continue
-        Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-        _syms = [s for s in names(_m) if s !== nameof(_m) && isdefined(_m, s)]
-        isempty(_syms) && continue
-        Core.eval(@__MODULE__, Expr(:using, Expr(:(:),
-            Expr(:., _srcname, _n), (Expr(:., s) for s in _syms)...)))
-    end
-end
-
 include("../../../test/platform/shell/WindowWrapTest.jl")
 include("../../../test/platform/shell/WidgetTooltipTest.jl")
 include("../../../test/platform/shell/ContextMenuWindowTest.jl")
@@ -796,14 +723,6 @@ using ..ReferenceModule
 include("../../../test/platform/display/EditorDisplayTest.jl")
 include("../../../test/platform/display/DisplaySuite.jl")
 end # module DisplayTests
-
-for _part in (FaultTests, FileSystemTests, ConversationTests, HelpTests, ShellTests, UndoTests,
-              FileChangeTests, DisplayTests)
-    Core.eval(@__MODULE__, Expr(:using, Expr(:., :., nameof(_part))))
-    for _n in names(_part)
-        _n === nameof(_part) || Core.eval(@__MODULE__, Expr(:export, _n))
-    end
-end
 
 # The suite of the platform names the parts of every slice above, also the suites
 # of the slices that the loop above binds, so it loads after them.
