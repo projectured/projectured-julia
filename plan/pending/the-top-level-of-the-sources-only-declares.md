@@ -1,9 +1,8 @@
 # The top level of the sources only declares
 
-> **Status (2026-12-10): approved; steps 1 to 3 are done (`main` f732e9f8a, 9dae231ed,
-> 1c7442b4c). Step 4 has a new form (D8). It is done on the branch `top-level-names`, with
-> part 5 on the branch of the same name in omnet-julia, and its land waits for the word of the
-> owner.** The owner
+> **Status (2026-12-10): approved; steps 1 to 4 are done (`main` f732e9f8a, 9dae231ed,
+> 1c7442b4c, 8982cf753; step 4 with part 5 in omnet-julia, `main` ed16e29ce). Step 5 is in
+> work on the branch `top-level-state`.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
