@@ -251,15 +251,16 @@ end
 """
 Collect the module aliases declared at the top of the package file — every
 `const Xxx = OtherPackage.Xxx` binding, and every name of a
-`using OtherPackage: Xxx, Yyy` line. A `..Xxx` dep that resolves to an alias
-points at a *lower package's* module, so it never constrains the include order
-of this package.
+`using OtherPackage: Xxx, Yyy` line — and the name of the package module, which
+each module binds, so a module of the package reaches the root as `..Package`. A
+`..Xxx` dep that resolves to an alias points at a *lower package's* module or at
+the root, so it never constrains the include order of this package.
 """
 function alias_names(top_file)
     ast = parse_file(top_file)
     top_mods = collect_exprs(e -> e.head === :module, ast)
     length(top_mods) == 1 || return Set{Symbol}()
-    aliases = Set{Symbol}()
+    aliases = Set{Symbol}([top_mods[1].args[2]])
     for stmt in top_mods[1].args[3].args
         stmt isa Expr || continue
         if stmt.head in (:using, :import)
@@ -972,6 +973,23 @@ synthetic entry lists, and for the `walk_includes` walker on a synthetic
 package tree.
 """
 function test_layering_checkers()
+    @testset "the package module and the modules that its file binds are aliases" begin
+        mktempdir() do root
+            write(joinpath(root, "Top.jl"), """
+                module Top
+                using Lower: XModule
+                const YModule = Lower.YModule
+                include("D.jl")
+                end
+                """)
+            # A module of the package reaches the root as `..Top`.
+            write(joinpath(root, "D.jl"), "module D\nusing ..Top\nusing ..XModule\nend\n")
+            @test alias_names(joinpath(root, "Top.jl")) == Set([:Top, :XModule, :YModule])
+            _, entries = walk_includes(joinpath(root, "Top.jl"), root)
+            @test isempty(topo_errors(entries, alias_names(joinpath(root, "Top.jl"))))
+        end
+    end
+
     @testset "walk_includes handles module files and layer fragments" begin
         mktempdir() do root
             # Top module includes one module file directly and one layer
