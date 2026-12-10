@@ -1,8 +1,9 @@
 # The top level of the sources only declares
 
 > **Status (2026-12-10): approved; steps 1 to 3 are done (`main` f732e9f8a, 9dae231ed,
-> 1c7442b4c). Step 4 has a new form (D8). On the branch `top-level-names`, its parts 1 to 4
-> are done and each package loads; its land runs and part 5 (omnet) are open.** The owner
+> 1c7442b4c). Step 4 has a new form (D8). It is done on the branch `top-level-names`, with
+> part 5 on the branch of the same name in omnet-julia, and its land waits for the word of the
+> owner.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
@@ -418,7 +419,50 @@ The form is D8. The parts:
    `ProjecturedPlatform`, `ProjecturedREPL`); a module of a package that an omnet package does
    not depend on comes through the alias in `ProjecturedAll`. A name that a part adds a
    method to gets an `import` line, because `_reexport!` of omnet imports each name, and a
-   method after a `using` line defines a new function.
+   method after a `using` line defines a new function. *Done* on the branch `top-level-names`
+   of omnet-julia; the facts of omnet are in its plan.
+
+   *Found in the work (2026-12-10):*
+   - **The tool in omnet** wrote 1,225 lines in 191 files. It wrote bare `using .X` lines into a
+     package file above the `include` of `X`; it now reports that case, and the lines are
+     removed by hand. An `export` line is no use of a name, so the tool can not see a name that
+     a package exports and that only a collecting package gave: a check of each exported name
+     for a binding found three such names, and they get a written line.
+   - **A seventh package**, `OmnetTest`, also passed on the export lists of other packages, and
+     loses its list as the six do (decision of the assistant, as the same case).
+   - **A name that two bare lines give has no binding.** `_reexport!` imported each name, so it
+     chose one; a bare `using` does not. `OmnetSimulator` binds `Queue` with a written line,
+     because `DataStructures` also exports one.
+   - **The manifest of omnet** is not in git, and it lists the dependencies of the packages of
+     projectured. The 3 dependency lists that this branch changes must go into it, in the
+     worktree and in the main checkout of omnet after the land.
+   - **inet-julia breaks:** 6 of its files name 12 flat names of projectured, and 8 take flat
+     names with a bare `using ProjecturedAll`. Work there is deferred (the owner, 2026-12-04).
+   - **The root as `..Package`.** Five model files that `OmnetSimulator` includes name the
+     root with `using ..OmnetSimulator`, which `extra_aliases` of omnet allowed. Each module
+     binds its own name, so `alias_names` now counts the name of the package module as bound,
+     and a self-test of the layering checkers says so (decision of the assistant, in place of
+     the keyword that part 4 removed).
+
+- **The land runs** (2026-12-10).
+  - `ProjecturedTest test_all` at 5707f1bf2: 750 parts done, 3,567,786 pass, 1 fail, 0 error,
+    3,810 broken. The fail is a time check of `test_assistant_stream`; it passes in the next run.
+  - `ProjecturedTest test_all` and `test_repository` at c576a72a9: 757 parts, 1 crash,
+    3,568,435 pass, 4 fail, 1 error, 3,812 broken. `test_package_graph` found that `ProjecturedBench`
+    declares `ProjecturedGraph`, which the guard does not find named in it; the bench now takes
+    the graph module through `ProjecturedAll`, and the dependency leaves. And
+    `test_package_export_lists` found the 4 display names of `ProjecturedPlatform`, which are
+    not each name of `DisplayModule`; both are corrected. The worker of
+    `test_integrations_load_with_extensions` got a SIGTERM that neither the runner nor the test
+    sends. `test_semantic_tokens` waited more than 10 s for the end of a clangd that it killed.
+  - The four parts again: the three of `test_repository` pass. `test_semantic_tokens` failed
+    again beside the parts that start child Julia processes, and passes alone in the runner
+    (25 pass) and outside it (25 pass). The branch does not change the language server, and no
+    marker is added.
+  - After the corrections: `ProjecturedPlatformTest test_platform`, 306 parts done, 239,627
+    pass, 0 fail, 0 error, 45 broken; `ProjecturedKernelTest test_kernel` (the change of the
+    layering guard), 90 parts done, 5,607 pass, 0 fail, 0 error, 5 broken; the six guards of
+    `test/suite/` pass; `ProjecturedBench` loads.
 
 - **Result:** an `export` edit changes only the files that import the name. No collecting module
   depends on each export below it.
