@@ -4,6 +4,7 @@
 # The text of a node: its inline text, joined, with a code span in backticks.
 _join_markdown_inline_text(node::MarkdownText) = node.content
 _join_markdown_inline_text(node::MarkdownCode) = "`" * node.content * "`"
+_join_markdown_inline_text(node::MarkdownImage) = "![" * node.alt * "](" * node.url * ")"
 _join_markdown_inline_text(node) = join(_join_markdown_inline_text(child) for child in node.content)
 
 _collect_parsed_markdown_blocks(source) = collect(parse_markdown(source).elements)
