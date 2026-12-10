@@ -1,8 +1,8 @@
 # The top level of the sources only declares
 
 > **Status (2026-12-10): approved; steps 1 to 3 are done (`main` f732e9f8a, 9dae231ed,
-> 1c7442b4c). Step 4 has a new form (D8), and the work on it starts on the branch
-> `top-level-names`.** The owner
+> 1c7442b4c). Step 4 has a new form (D8). On the branch `top-level-names`, its parts 1 to 4
+> are done and each package loads; its land runs and part 5 (omnet) are open.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
@@ -322,7 +322,7 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 
 The form is D8. The parts:
 
-1. **The tool** (`tool/julia-imports.jl`, proposed name). It loads the packages in the form of
+1. **The tool** (`tool/julia-imports.jl`, proposed name) — *done.* It loads the packages in the form of
    today. For each file of a package, an example or a test, it finds each global name that the
    file uses, and the module that owns the name (`Base.binding_module`). It writes
    `using Owner: a, b` lines at the top of the file, or at the top of the module of the file.
@@ -336,9 +336,39 @@ The form is D8. The parts:
    files name. The layering guard reads the edges from `..X` lines today, and reads such a
    line as it reads an alias. A path of a package in each `using` line would change about
    1,500 lines and the layering guard.
-2. **The imports.** The tool runs over the files of projectured, one commit for each group of
-   packages: the kernel, the platform, the domains, the adapters, the examples, the tests.
-3. **The loops leave.** The 140 forms of the list go, and with them `KernelModule`,
+
+   *Found in the work (2026-12-10):*
+   - **A relative line is a bare `using ..X`.** The rule PAR-QUALIFIED-EXTENSION and check 8 of
+     the layering guard refuse a symbol list on a relative `using`. So the tool writes
+     `using ..X` for each module whose names a module uses, in the file of its `module` line, and
+     a name list only in an absolute line (a test, an example, a package file). Each name that a
+     source module lost has a module that exports it; the tool found no exception. This kept the
+     source change at 646 bare lines in 42 module files, in place of 1,142 lines with lists in
+     342 files.
+   - **The reader of names.** Three gaps of the first reader showed as load faults: the type of
+     a keyword parameter (`x::T = d`), the arguments of a broadcast call (`f.(T)`), and a name in
+     a quoted expression, which resolves in the module of a macro when it has no `esc`. The tool
+     also reads each form after `macroexpand` in its module: `@document` emits `Reference` with
+     `esc`, so each module that declares a document needs `Reference` in scope
+     (`DocumentMacro.jl` says so). The reader takes a few local names as global ones (a loop
+     variable `paths`); such a line is harmless where the package depends on the owner, and two
+     of them in the standalone guards of `test/suite/` are removed by hand.
+   - **A written `const` line gives its name**, so `const McpLogModule = ProjecturedPlatform.McpLogModule`
+     gets no second line.
+   - **Scripts.** The 15 scripts under `tool/` that load a package of projectured run in `Main`,
+     outside each package. `--script` gives each name that a script uses and does not define a
+     line from the module that exports it (12 scripts, 135 lines). `tool/assistant/warm_session.jl`
+     runs command files that a model writes, as a REPL session does, so it calls
+     `use_every_module!()`.
+   - **Two reports.** The tool reports a package that names a module of a package that it does
+     not depend on (49 pairs in 8 packages: `ProjecturedTest` 21, `ProjecturedExample` 11, and 6
+     others), and a written line that takes a name from a flat export list (29 names in 4 files,
+     for example `using ProjecturedPlatform: parse_application_arguments`).
+2. **The imports** — *done* (the source, the example and the test commits on the branch). The
+   tool ran once over all packages, and the lines went into three commits by path. These commits
+   load only together with part 3: a written `using` line and a constant of a loop bind one name
+   twice.
+3. **The loops leave** — *done.* The 140 forms of the list go, and with them `KernelModule`,
    `PlatformModule`, the flat export lists of `ProjecturedAll` and `ProjecturedREPL`, and the
    module aliases of each package.
    - `ProjecturedREPL` gets `use_every_module!(target::Module)`, which runs a `using` line for
@@ -351,10 +381,25 @@ The form is D8. The parts:
      a new module of projectured is rare. Its flat export list leaves.
    - *Proposed:* the export-collision guard stays, because `use_every_module!` needs each
      exported name once.
-4. **The guards.** The list of the top-level guard loses the 140 forms. The layering guard
+   - *Found in the work:* the 49 missing dependencies of part 1 go into the `[deps]` and
+     `[sources]` of their 8 packages, and into the `deps` lists of `environment/all/Manifest.toml`
+     by hand. `Pkg.resolve()` of Julia 1.14 writes the manifest in a new format and moves 15
+     standard libraries to new versions, which is far more than the change. The 29 names of the
+     second report, and 14 qualified names such as `ProjecturedAll.print_document` and
+     `ProjecturedPlatform.find_pane`, which a check of each `Package.a.b` in the files found,
+     name their owner module.
+4. **The guards** — *done.* The list of the top-level guard loses the 140 forms. The layering guard
    takes the aliases of a package from its `const` lines and from a set that its caller
    measures from the loaded package (`extra_aliases` of `CheckLayering.jl`); it must also read
-   the written `using Package: X, Y` lines.
+   the written `using Package: X, Y` lines. *Done so:* `alias_names` reads the `const` lines and
+   the names of each `using Package: X, Y` line of the package file, and `extra_aliases` leaves
+   with its 39 callers. The naming guard loses its block for the two collecting modules, and
+   the inventory of `SEALING.md` loses `KernelModule.jl`.
+   *Checked (2026-12-10):* each of the 120 packages of `environment/all` loads; each qualified
+   name `Package.a.b` in the files resolves; the six guards of `test/suite/` pass; the guard parts
+   of `test_all` (each layering guard, the top level, the names, the exports, the export
+   collisions, the documentation of the surface) give 44 parts, 3,848 pass, 0 fail, 0 error, 66
+   broken, which are the items of the known lists. The land run of the suites is open.
 5. **Omnet** follows in the same land: its files that use the flat namespace of
    `ProjecturedAll` get their imports from the same tool (step 4 of the plan of omnet).
 
@@ -441,5 +486,12 @@ The form is D8. The parts:
 
 ## 9. Open points for the owner
 
-None. The owner answered the two points of the first form of this plan and the point of
-step 2 (section 8).
+1. **What a user gets from `using` of a package** (found in step 4, part 3, 2026-12-10). The 140
+   forms include the export loop of 39 package files: each domain, adapter and backend, the
+   example packages, `ProjecturedKernel` and `ProjecturedPlatform`. So `using ProjecturedJSON`
+   binds only `JsonModule`, and a user writes `using ProjecturedJSON.JsonModule`. The registry
+   holds these packages, so their next release takes a minor step. For `ProjecturedKernel` and
+   `ProjecturedPlatform`, D8 names this; for the others, the plan does not say. *Proposed:* each
+   package that a user loads by name, a domain, an adapter or a backend, keeps a written export
+   list of the names of its slice, as `Projectured` keeps its list; the example and test packages
+   and `ProjecturedKernel` and `ProjecturedPlatform` keep none.
