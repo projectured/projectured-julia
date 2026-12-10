@@ -39,6 +39,10 @@ export DataFrameColumnFilter, DataFrameSortKey, DataFrameQuery, DataFrameView, j
 
 # A person who names this package gets the names that most users call.
 using ProjecturedPlatform.EssentialsModule
+export EditorDisplay, display_in_editor, close_display_editor!, refresh_display_editor!,
+       Editor, build_editor, run_editor!,
+       parse_natural_text, NaturalToGraphics, FontFileMeasure,
+       print_document, write_image
 
 # The workload of this package: the first window of a data frame, with the
 # column types that a frame has most, so that the image holds the code of its

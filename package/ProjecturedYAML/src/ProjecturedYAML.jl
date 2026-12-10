@@ -28,6 +28,26 @@ include("../../../source/domain/yaml/YamlModule.jl")
 # The names of the domain at the level of the package, so that `using ProjecturedYAML`
 # gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .YamlModule
+export ACYamlBool, ACYamlInsertion, ACYamlMapping, ACYamlMappingEntry, ACYamlNothing,
+       ACYamlNull, ACYamlNumber, ACYamlSequence, ACYamlString, ACYamlTheme, AYamlBool,
+       AYamlInsertion, AYamlMapping, AYamlMappingEntry, AYamlNothing, AYamlNull,
+       AYamlNumber, AYamlSequence, AYamlString, AYamlTheme, DCYamlBool, DCYamlInsertion,
+       DCYamlMapping, DCYamlMappingEntry, DCYamlNothing, DCYamlNull, DCYamlNumber,
+       DCYamlSequence, DCYamlString, DCYamlTheme, ICYamlBool, ICYamlInsertion,
+       ICYamlMapping, ICYamlMappingEntry, ICYamlNothing, ICYamlNull, ICYamlNumber,
+       ICYamlSequence, ICYamlString, ICYamlTheme, MCYamlBool, MCYamlInsertion,
+       MCYamlMapping, MCYamlMappingEntry, MCYamlNothing, MCYamlNull, MCYamlNumber,
+       MCYamlSequence, MCYamlString, MCYamlTheme, MYamlBool, MYamlInsertion, MYamlMapping,
+       MYamlMappingEntry, MYamlNothing, MYamlNull, MYamlNumber, MYamlSequence, MYamlString,
+       MYamlTheme, RCYamlBool, RCYamlInsertion, RCYamlMapping, RCYamlMappingEntry,
+       RCYamlNothing, RCYamlNull, RCYamlNumber, RCYamlSequence, RCYamlString, RCYamlTheme,
+       ScaledYamlTheme, YamlBool, YamlBoolToSyntaxLeaf, YamlDocument, YamlFile,
+       YamlFileFormat, YamlInsertion, YamlInsertionToSyntaxLeaf, YamlMapping,
+       YamlMappingEntry, YamlMappingToSyntaxNode, YamlNothing, YamlNull,
+       YamlNullToSyntaxLeaf, YamlNumber, YamlNumberToSyntaxLeaf, YamlSequence,
+       YamlSequenceToBlockSyntaxNode, YamlSequenceToSyntaxNode, YamlString,
+       YamlStringToSyntaxLeaf, YamlTheme, YamlToSyntax, get_yaml_style, parse_yaml,
+       parse_yaml_file
 
 # The workload of this package: the natural rows of this domain, which every
 # first window of the display builds, and the open of a file of this domain in

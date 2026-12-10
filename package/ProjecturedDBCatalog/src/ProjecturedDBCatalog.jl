@@ -27,6 +27,24 @@ include("../../../source/domain/dbcatalog/DbCatalogModule.jl")
 # The names of the domain at the level of the package, so that `using ProjecturedDBCatalog`
 # gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .DbCatalogModule
+export ACDbCatalogColumn, ACDbCatalogDatabase, ACDbCatalogRdbms, ACDbCatalogSchema,
+       ACDbCatalogTable, ACDbCatalogTheme, ADbCatalogColumn, ADbCatalogDatabase,
+       ADbCatalogRdbms, ADbCatalogSchema, ADbCatalogTable, ADbCatalogTheme,
+       DCDbCatalogColumn, DCDbCatalogDatabase, DCDbCatalogRdbms, DCDbCatalogSchema,
+       DCDbCatalogTable, DCDbCatalogTheme, DbCatalogColumn, DbCatalogColumnToSql,
+       DbCatalogColumnToSyntaxLeaf, DbCatalogDatabase, DbCatalogDatabaseToSql,
+       DbCatalogDatabaseToSyntaxNode, DbCatalogDocument, DbCatalogRdbms,
+       DbCatalogRdbmsToSql, DbCatalogRdbmsToSyntaxNode, DbCatalogSchema,
+       DbCatalogSchemaToSql, DbCatalogSchemaToSyntaxNode, DbCatalogTable,
+       DbCatalogTableToSql, DbCatalogTableToSyntaxNode, DbCatalogTheme, DbCatalogToSql,
+       DbCatalogToSyntax, ICDbCatalogColumn, ICDbCatalogDatabase, ICDbCatalogRdbms,
+       ICDbCatalogSchema, ICDbCatalogTable, ICDbCatalogTheme, MCDbCatalogColumn,
+       MCDbCatalogDatabase, MCDbCatalogRdbms, MCDbCatalogSchema, MCDbCatalogTable,
+       MCDbCatalogTheme, MDbCatalogColumn, MDbCatalogDatabase, MDbCatalogRdbms,
+       MDbCatalogSchema, MDbCatalogTable, MDbCatalogTheme, RCDbCatalogColumn,
+       RCDbCatalogDatabase, RCDbCatalogRdbms, RCDbCatalogSchema, RCDbCatalogTable,
+       RCDbCatalogTheme, ScaledDbCatalogTheme, get_db_catalog_style,
+       is_dbcatalog_marker_eligible
 
 # This package has no workload of its own. It compiles the calls that an
 # application records for it, as its preferences say.

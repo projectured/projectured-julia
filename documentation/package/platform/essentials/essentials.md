@@ -32,7 +32,7 @@ These packages re-export its names:
 - the backends `ProjecturedConsole`, `ProjecturedPDF` and `ProjecturedWeb`;
 - `ProjecturedIntegrations`, through `Projectured`.
 
-Each one writes `using ProjecturedPlatform.EssentialsModule` and one `export` that reads `names(EssentialsModule)`, so the list has one place. Two packages that re-export the same binding do not conflict in `Main`. A domain does not re-export the names: a user names a backend to see a view, and the names come with it.
+Each one writes `using ProjecturedPlatform.EssentialsModule` and an `export` statement with the 12 names. `test_essential_names()` checks that each statement holds each name of `EssentialsModule`, so a list can not fall behind. Two packages that re-export the same binding do not conflict in `Main`. A domain does not re-export the names: a user names a backend to see a view, and the names come with it.
 
 `ProjecturedMCP` depends on the platform for this list. An MCP server drives an editor, which needs the platform in each real use.
 

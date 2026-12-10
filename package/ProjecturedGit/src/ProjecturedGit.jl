@@ -28,6 +28,24 @@ include("../../../source/domain/git/GitModule.jl")
 # The names of the domain at the level of the package, so that `using ProjecturedGit`
 # gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .GitModule
+export ACGitChangedFolder, ACGitCommit, ACGitCommitRange, ACGitDiffText, ACGitFileChange,
+       ACGitFileRevision, ACGitFileText, ACGitTheme, AGitChangedFolder, AGitCommit,
+       AGitCommitRange, AGitDiffText, AGitFileChange, AGitFileRevision, AGitFileText,
+       AGitTheme, ApplyGitCommitRangeOperation, DCGitChangedFolder, DCGitCommit,
+       DCGitCommitRange, DCGitDiffText, DCGitFileChange, DCGitFileRevision, DCGitFileText,
+       DCGitTheme, GitChangedFolder, GitCommit, GitCommitHeader, GitCommitRange,
+       GitCommitRangeToWidget, GitCommitToWidget, GitDiffFile, GitDiffHunk, GitDiffLine,
+       GitDiffText, GitDocument, GitException, GitFileChange, GitFileChangeToWidget,
+       GitFileRevision, GitFileRevisionToWidget, GitFileSummary, GitFileText, GitLinePlace,
+       GitText, GitTextLine, GitTextToText, GitTheme, ICGitChangedFolder, ICGitCommit,
+       ICGitCommitRange, ICGitDiffText, ICGitFileChange, ICGitFileRevision, ICGitFileText,
+       ICGitTheme, MCGitChangedFolder, MCGitCommit, MCGitCommitRange, MCGitDiffText,
+       MCGitFileChange, MCGitFileRevision, MCGitFileText, MCGitTheme, MGitChangedFolder,
+       MGitCommit, MGitCommitRange, MGitDiffText, MGitFileChange, MGitFileRevision,
+       MGitFileText, MGitTheme, RCGitChangedFolder, RCGitCommit, RCGitCommitRange,
+       RCGitDiffText, RCGitFileChange, RCGitFileRevision, RCGitFileText, RCGitTheme,
+       ScaledGitTheme, get_git_style, parse_git_commit_text, parse_git_diff_text,
+       parse_git_log_text, read_git_document!
 
 # The workload of this package: the natural rows of this domain, which every
 # first window of the display builds.

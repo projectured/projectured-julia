@@ -28,6 +28,17 @@ include("../../../source/domain/xml/XmlModule.jl")
 # The names of the domain at the level of the package, so that `using ProjecturedXML`
 # gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .XmlModule
+export ACXmlAttribute, ACXmlElement, ACXmlInsertion, ACXmlNothing, ACXmlText, ACXmlTheme,
+       AXmlAttribute, AXmlElement, AXmlInsertion, AXmlNothing, AXmlText, AXmlTheme,
+       DCXmlAttribute, DCXmlElement, DCXmlInsertion, DCXmlNothing, DCXmlText, DCXmlTheme,
+       ICXmlAttribute, ICXmlElement, ICXmlInsertion, ICXmlNothing, ICXmlText, ICXmlTheme,
+       MCXmlAttribute, MCXmlElement, MCXmlInsertion, MCXmlNothing, MCXmlText, MCXmlTheme,
+       MXmlAttribute, MXmlElement, MXmlInsertion, MXmlNothing, MXmlText, MXmlTheme,
+       PRED_REF_ELEMENT_TAG, RCXmlAttribute, RCXmlElement, RCXmlInsertion, RCXmlNothing,
+       RCXmlText, RCXmlTheme, ScaledXmlTheme, XmlAttribute, XmlAttributeToSyntaxNode,
+       XmlDocument, XmlElement, XmlElementToSyntaxNode, XmlFile, XmlFileFormat,
+       XmlInsertion, XmlInsertionToSyntaxLeaf, XmlNothing, XmlText, XmlTextToSyntaxLeaf,
+       XmlTheme, XmlToSyntax, get_xml_style, parse_xml, parse_xml_file
 
 # The workload of this package: the natural rows of this domain, which every
 # first window of the display builds, and the open of a file of this domain in

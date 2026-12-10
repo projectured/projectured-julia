@@ -34,6 +34,34 @@ include("../../../source/domain/graph/GraphModule.jl")
 # The names of the domain at the level of the package, so that `using ProjecturedGraph`
 # gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .GraphModule
+export ACEdgeLayout, ACGraphConstraint, ACGraphEdge, ACGraphGraph, ACGraphGroup,
+       ACGraphInsertion, ACGraphLayout, ACGraphTheme, ACGraphVertex, ACGroupLayout,
+       ACVertexLayout, AEdgeLayout, AGraphConstraint, AGraphEdge, AGraphGraph, AGraphGroup,
+       AGraphInsertion, AGraphLayout, AGraphTheme, AGraphVertex, AGroupLayout,
+       AVertexLayout, DCEdgeLayout, DCGraphConstraint, DCGraphEdge, DCGraphGraph,
+       DCGraphGroup, DCGraphInsertion, DCGraphLayout, DCGraphTheme, DCGraphVertex,
+       DCGroupLayout, DCVertexLayout, DeferredLayout, EdgeLayout, FruchtermanReingoldLayout,
+       GRAPH_CONSTRAINT_KINDS, GraphConstraint, GraphDocument, GraphEdge, GraphGraph,
+       GraphGraphToGraphLayout, GraphGraphToGraphLayoutIoMap, GraphGraphToWidgetScrollPane,
+       GraphGraphToWidgetScrollPaneIoMap, GraphGroup, GraphInsertion, GraphLayout,
+       GraphLayoutDocument, GraphLayoutEngine, GraphLayoutToGraphicsCanvas,
+       GraphLayoutToGraphicsCanvasIoMap, GraphTheme, GraphToGraphLayout, GraphToGraphics,
+       GraphVertex, GridEmbedding, GroupLayout, ICEdgeLayout, ICGraphConstraint,
+       ICGraphEdge, ICGraphGraph, ICGraphGroup, ICGraphInsertion, ICGraphLayout,
+       ICGraphTheme, ICGraphVertex, ICGroupLayout, ICVertexLayout, LayeredLayout,
+       MCEdgeLayout, MCGraphConstraint, MCGraphEdge, MCGraphGraph, MCGraphGroup,
+       MCGraphInsertion, MCGraphLayout, MCGraphTheme, MCGraphVertex, MCGroupLayout,
+       MCVertexLayout, MEdgeLayout, MGraphConstraint, MGraphEdge, MGraphGraph, MGraphGroup,
+       MGraphInsertion, MGraphLayout, MGraphTheme, MGraphVertex, MGroupLayout,
+       MVertexLayout, RCEdgeLayout, RCGraphConstraint, RCGraphEdge, RCGraphGraph,
+       RCGraphGroup, RCGraphInsertion, RCGraphLayout, RCGraphTheme, RCGraphVertex,
+       RCGroupLayout, RCVertexLayout, ScaledGraphTheme, VertexLayout, check_constraints,
+       fit_into_extent!, get_constraint_clusters, get_constraint_fixed_sizes,
+       get_constraint_pins, get_constraint_starts, get_extent_transform, get_graph_style,
+       get_straight_routes, get_supported_constraint_kinds, get_vertex_sizes,
+       layout_engine_name, layout_graph, layout_vertices, make_deferred_layout_engine,
+       make_preferred_layout_engine, make_pure_julia_layout_engine,
+       make_scrolling_graph_projection, resolve_layout_engine
 # The two layouters the C++ original draws a network with, ported file for file
 # from its layout folder. Each keeps the C++ file's name and the order of its
 # definitions, so a later fix over there can be read across.

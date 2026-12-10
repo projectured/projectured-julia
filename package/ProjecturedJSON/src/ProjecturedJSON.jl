@@ -29,6 +29,42 @@ include("../../../source/domain/json/JsonModule.jl")
 # The names of the domain at the level of the package, so that `using ProjecturedJSON`
 # gives them, as `using ProjecturedPlatform` gives the names of the platform.
 using .JsonModule
+export ACJsonArray, ACJsonArrayView, ACJsonBool, ACJsonBoolView, ACJsonInsertion,
+       ACJsonInsertionView, ACJsonNothing, ACJsonNothingView, ACJsonNull, ACJsonNullView,
+       ACJsonNumber, ACJsonNumberView, ACJsonObject, ACJsonObjectEntry,
+       ACJsonObjectEntryView, ACJsonObjectView, ACJsonString, ACJsonStringView, ACJsonTheme,
+       AJsonArray, AJsonArrayView, AJsonBool, AJsonBoolView, AJsonInsertion,
+       AJsonInsertionView, AJsonNothing, AJsonNothingView, AJsonNull, AJsonNullView,
+       AJsonNumber, AJsonNumberView, AJsonObject, AJsonObjectEntry, AJsonObjectEntryView,
+       AJsonObjectView, AJsonString, AJsonStringView, AJsonTheme, DCJsonArray,
+       DCJsonArrayView, DCJsonBool, DCJsonBoolView, DCJsonInsertion, DCJsonInsertionView,
+       DCJsonNothing, DCJsonNothingView, DCJsonNull, DCJsonNullView, DCJsonNumber,
+       DCJsonNumberView, DCJsonObject, DCJsonObjectEntry, DCJsonObjectEntryView,
+       DCJsonObjectView, DCJsonString, DCJsonStringView, DCJsonTheme, ICJsonArray,
+       ICJsonArrayView, ICJsonBool, ICJsonBoolView, ICJsonInsertion, ICJsonInsertionView,
+       ICJsonNothing, ICJsonNothingView, ICJsonNull, ICJsonNullView, ICJsonNumber,
+       ICJsonNumberView, ICJsonObject, ICJsonObjectEntry, ICJsonObjectEntryView,
+       ICJsonObjectView, ICJsonString, ICJsonStringView, ICJsonTheme, JsonArray,
+       JsonArrayToSyntaxNode, JsonArrayView, JsonBool, JsonBoolToSyntaxLeaf, JsonBoolView,
+       JsonDocument, JsonFile, JsonFileFormat, JsonInsertion, JsonInsertionToSyntaxLeaf,
+       JsonInsertionView, JsonNothing, JsonNothingView, JsonNull, JsonNullToSyntaxLeaf,
+       JsonNullView, JsonNumber, JsonNumberToSyntaxLeaf, JsonNumberView, JsonObject,
+       JsonObjectEntry, JsonObjectEntryToSyntaxNode, JsonObjectEntryView,
+       JsonObjectToSyntaxNode, JsonObjectView, JsonString, JsonStringToSyntaxLeaf,
+       JsonStringView, JsonTheme, JsonToSyntax, JsonView, MCJsonArray, MCJsonArrayView,
+       MCJsonBool, MCJsonBoolView, MCJsonInsertion, MCJsonInsertionView, MCJsonNothing,
+       MCJsonNothingView, MCJsonNull, MCJsonNullView, MCJsonNumber, MCJsonNumberView,
+       MCJsonObject, MCJsonObjectEntry, MCJsonObjectEntryView, MCJsonObjectView,
+       MCJsonString, MCJsonStringView, MCJsonTheme, MJsonArray, MJsonArrayView, MJsonBool,
+       MJsonBoolView, MJsonInsertion, MJsonInsertionView, MJsonNothing, MJsonNothingView,
+       MJsonNull, MJsonNullView, MJsonNumber, MJsonNumberView, MJsonObject,
+       MJsonObjectEntry, MJsonObjectEntryView, MJsonObjectView, MJsonString,
+       MJsonStringView, MJsonTheme, RCJsonArray, RCJsonArrayView, RCJsonBool,
+       RCJsonBoolView, RCJsonInsertion, RCJsonInsertionView, RCJsonNothing,
+       RCJsonNothingView, RCJsonNull, RCJsonNullView, RCJsonNumber, RCJsonNumberView,
+       RCJsonObject, RCJsonObjectEntry, RCJsonObjectEntryView, RCJsonObjectView,
+       RCJsonString, RCJsonStringView, RCJsonTheme, ScaledJsonTheme, get_json_style,
+       parse_json, parse_json_file
 
 # The workload of this package: the natural rows of this domain, which every
 # first window of the display builds, and the open of a file of this domain in

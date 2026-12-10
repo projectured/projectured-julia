@@ -107,11 +107,12 @@ using ProjecturedPlatform: CollectionModule, DomainModule, NaturalModule,
 include("../../../source/domain/fsm/FsmModule.jl")
 
 using .FsmModule
+export FsmDiagram, …
 
 end # module ProjecturedFSM
 ```
 
-The lines are written, so the static layering guard reads them off the file. A module of the domain names each module that it uses with a bare `using ..XxxModule` line, which resolves to one of these bindings. The umbrella exports only the names of the essentials slice, so a user who writes `FsmDiagram` loads `ProjecturedFSM`.
+The lines are written, so the static layering guard reads them off the file. A module of the domain names each module that it uses with a bare `using ..XxxModule` line, which resolves to one of these bindings. The `export` statement lists each name that the slice exports, sorted, so `using ProjecturedFSM` gives `FsmDiagram`; `tool/julia-imports.jl --exports ProjecturedFSM` writes the list again after the slice exports a new name. The umbrella exports only the names of the essentials slice, so a user who writes `FsmDiagram` loads `ProjecturedFSM`.
 
 ## Adding a domain
 
@@ -121,7 +122,7 @@ The lines are written, so the static layering guard reads them off the file. A m
 2. Write the documents, the parser and the projections; [domain-anatomy.md](domain-anatomy.md) lists the parts.
 3. Declare the natural notation with a method of `make_syntax_projection`, and the format of a document with a method of `find_natural_file_format` (see [natural.md](../package/platform/natural/natural.md)). Declare the format beside them, `struct XFileFormat <: FileFormat end`, with its extensions, its domain and its parser, the short name of its file, `const XFile = File{XFileFormat}`, and the seed of a new file, `make_document_seed(::Type{XDocument})`.
 4. Add the package to the two lists of the full set, which `test_repository()` and `test_builder()` keep equal:
-   - `ProjecturedAll`: the `[deps]` and `[sources]` of its `Project.toml`, the `import` list of its root module, and the `_SOURCES` tuple in `source/all/ProjecturedAll.jl`;
+   - `ProjecturedAll`: the `[deps]` and `[sources]` of its `Project.toml`, the `import` list of its root module, and a `const XxxModule = Projectured<Name>.XxxModule` line for each module of the package in `source/all/ProjecturedAll.jl`;
    - the binary: `PROJECTURED_APPLICATION_IMPORTS` in `source/tool/builder/ProjecturedProgram.jl`.
 5. Declare the table `[auto-integration]` in the domain's `Project.toml`, with the trigger `Projectured` and the default `auto`, so AutoIntegration loads the domain when a session loads `Projectured`; see [autointegration.md](../package/autointegration/autointegration.md).
 6. Add the test package to `ProjecturedTest`.

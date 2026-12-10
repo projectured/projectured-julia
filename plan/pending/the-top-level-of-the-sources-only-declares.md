@@ -381,6 +381,15 @@ The form is D8. The parts:
      a new module of projectured is rare. Its flat export list leaves.
    - *Proposed:* the export-collision guard stays, because `use_every_module!` needs each
      exported name once.
+   - **The export list of a package that a user loads by name** (the owner, section 8): each
+     domain package writes the sorted names that its slice exports, after its line
+     `using .XxxModule`; `tool/julia-imports.jl --exports` writes and refreshes the list. The
+     two tool packages that scripts load by name, `ProjecturedBuilder` and `ProjecturedPrecompile`,
+     get the same list (decision of the assistant, as the same case). The backends and adapters
+     already write the export list of their slice; the loop that they lose exported the 11 names
+     of `EssentialsModule`, which `Projectured` exports. The example and test packages,
+     `ProjecturedKernel` and `ProjecturedPlatform` write none. *Proposed:* a guard that the list
+     of a package holds each name that its slice exports, so the list can not go stale.
    - *Found in the work:* the 49 missing dependencies of part 1 go into the `[deps]` and
      `[sources]` of their 8 packages, and into the `deps` lists of `environment/all/Manifest.toml`
      by hand. `Pkg.resolve()` of Julia 1.14 writes the manifest in a new format and moves 15
@@ -402,6 +411,14 @@ The form is D8. The parts:
    broken, which are the items of the known lists. The land run of the suites is open.
 5. **Omnet** follows in the same land: its files that use the flat namespace of
    `ProjecturedAll` get their imports from the same tool (step 4 of the plan of omnet).
+   The six packages of omnet that pass on the export list of other packages lose it (the
+   owner, section 8), and the packages that pass on the names of their own modules write the
+   list out. The tool reads another repository with `--root` and `--prefix`; `--flat` names
+   the packages whose export list leaves (`ProjecturedAll`, `ProjecturedKernel`,
+   `ProjecturedPlatform`, `ProjecturedREPL`); a module of a package that an omnet package does
+   not depend on comes through the alias in `ProjecturedAll`. A name that a part adds a
+   method to gets an `import` line, because `_reexport!` of omnet imports each name, and a
+   method after a `using` line defines a new function.
 
 - **Result:** an `export` edit changes only the files that import the name. No collecting module
   depends on each export below it.
@@ -483,15 +500,14 @@ The form is D8. The parts:
   so it's ok to simplify here. Let's plan for the AI era. What do you suggest?" The assistant
   suggested the form of D8 that this plan now holds. To the question whether it goes into the
   plan as the new step 4, in place of the first D8, marked as a proposal: "Yes".
+- 2026-12-10, on step 4, part 3, to the question whether the domain, adapter and backend
+  packages keep a written export list of the names of their slice: "Yes, keep a written export
+  list".
+- 2026-12-10, on step 4, part 5, to the question whether the six packages of omnet that pass
+  on the export list of other packages (`Omnet`, `OmnetRepl`, `OmnetExample`, `OmnetLegacy`,
+  `OmnetIde`, `OmnetLegacySimulatorPresentation`) lose that list, as `ProjecturedAll` does, or
+  keep it written out: "I agree" to the recommendation of the assistant that they lose it.
 
 ## 9. Open points for the owner
 
-1. **What a user gets from `using` of a package** (found in step 4, part 3, 2026-12-10). The 140
-   forms include the export loop of 39 package files: each domain, adapter and backend, the
-   example packages, `ProjecturedKernel` and `ProjecturedPlatform`. So `using ProjecturedJSON`
-   binds only `JsonModule`, and a user writes `using ProjecturedJSON.JsonModule`. The registry
-   holds these packages, so their next release takes a minor step. For `ProjecturedKernel` and
-   `ProjecturedPlatform`, D8 names this; for the others, the plan does not say. *Proposed:* each
-   package that a user loads by name, a domain, an adapter or a backend, keeps a written export
-   list of the names of its slice, as `Projectured` keeps its list; the example and test packages
-   and `ProjecturedKernel` and `ProjecturedPlatform` keep none.
+None. The owner answered the point of the exports of the packages (section 8).

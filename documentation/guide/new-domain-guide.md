@@ -111,9 +111,10 @@ end # module BookmarkModule
 
 ## Step 2: The package root
 
-A domain package's root module does two things: it binds each module of the
+A domain package's root module does three things: it binds each module of the
 lower packages that the slice's `using ..XxxModule` lines name, with written
-lines, and it includes the slice's module file. Create
+lines, it includes the slice's module file, and it exports the names of the
+slice. Create
 `package/ProjecturedBookmark/Project.toml` (a fresh UUID; `[deps]` on the
 engine and platform packages named below) and
 `package/ProjecturedBookmark/src/ProjecturedBookmark.jl`:
@@ -130,6 +131,8 @@ using ProjecturedPlatform: CollectionModule
 include("../../../source/bookmark/Bookmark.jl")
 
 using .BookmarkModule
+export BookmarkDocument, BookmarkEntry, BookmarkEntryToSyntaxNode, BookmarkList,
+       BookmarkListToSyntaxNode, BookmarkTheme, BookmarkToSyntax, ScaledBookmarkTheme
 
 end # module ProjecturedBookmark
 ```
@@ -142,6 +145,11 @@ each module that a file of the slice names, and no other. Compare
 
 Because the lines are written, the static layering guard reads them off the
 file.
+
+The `export` statement gives the names of the slice to a user who writes
+`using ProjecturedBookmark`. It lists each name that the slice exports, sorted.
+`julia --project=environment/all tool/julia-imports.jl --exports ProjecturedBookmark`
+writes it, and writes it again after the slice exports a new name.
 
 ---
 
