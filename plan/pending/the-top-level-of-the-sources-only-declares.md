@@ -485,6 +485,82 @@ The form is D8. The parts:
 - **Check:** two editors in one process share no entry of a table; the suite of each changed
   package.
 
+**The facts of step 5** (2026-12-10, on `main` 8982cf753). A script loaded each package of
+`environment/all` whose name starts with `Projectured`, and read each global value of their
+modules that can change in place, or that holds such a value in a field. A `String`, a
+`Symbol`, a module, a type, a function and a scoped value do not count. A search of the text
+found the writes. It found 783 values: 344 in the sources, 245 in the example packages and 194
+in the test packages. The 344 of the sources:
+
+| group | count | the end |
+|---|---|---|
+| a reference step or a path in its cell form: each holds a `ReactiveCell`, and each editor that reads it adds itself to the readers of that one cell | 105 | data: the immutable cell form `IC…`, which `@document` already makes |
+| a table, a list or a set with no write, or a value that holds one in a field | 170 | data: a type of D9 |
+| a pattern (`Regex`) | 9 | data: it stays, because a `Regex` changes only its compiled form, and an image saves no pointer |
+| a value with a write: 20 reference cells, 13 tables, 3 atomic values, 1 list, 1 table in a field, `_CELL_WRITERS` | 39 | state of a session, a cache, or a fact of a process (below) |
+| a lock, 15 alone and 1 in a field | 16 | it goes with the value that it guards |
+| other values with no write: `_NO_MATCH`, `_IMAGE_SIZE_SOURCE`, `_SESSION_MCP_LOG_STORE`, `_SESSION_MESSAGE_LOG_STORE`, `_MAKE_FALLBACK` | 5 | read one by one |
+
+The 39 values with a write, by kind:
+
+- **State of a session** (it moves to the editor): `_TURN_WORKS`, `_EVALUATOR_SESSIONS`,
+  `_SESSION` of `EditorDisplay.jl`, `_RUNNING_GROUPS`, `_SESSION_OUTPUT_FOLDER`, the three
+  counters `_ASSISTANT_COUNT`, `_TASK_GROUP_COUNT` and `_OUTPUT_FILE_COUNT`, the clipboard
+  values `_READER`, `_WRITER` and `_LAST_CLIPBOARD_WRITE`, and the SDL values `_HELD_FRAMES`,
+  `_font_cache`, `_text_texture_cache` and `_LAST_PIXELS_PER_WINDOW_UNIT`.
+- **A cache of a value that the loaded code or a file gives**: `_API_INDEX`, `_GUIDE_INDEX`,
+  `_MEANING_STORES`, `_MEANING_FOLDER`, `_MEANING_WAIT_SECONDS`, `_NEWEST_MODELS`,
+  `_EXPRESSION_FUNCTIONS`, `_CANDIDATE_CACHE`, `_CONCRETE_CACHE`, `_PRED_NAMES`,
+  `_THEME_DEFAULTS`, `_UNIT_APPEARANCE`, `_checker_counter`.
+- **A check of the process for the tests**: `_CELL_WRITERS`, `_FOREIGN_WRITES`,
+  `_DECLARED_TYPE_CHECK_MODE`, `_DECLARED_TYPE_MISMATCHES`.
+- **A fact of the process**: `_DISPLAY_DENSITY_DETECTED`, `_DISPLAY_DENSITY_PROBED`,
+  `_PROBED_DISPLAY_DENSITY`, `_EGL_AVAILABLE`, `_GLX_AVAILABLE`,
+  `_REPLACED_KEY_WINDOW_METHODS` (the `__init__` of `SdlBackend.jl` resets them, as D5 says),
+  and `_WARNED_UNAVAILABLE`.
+
+**The example packages.** 215 of their 245 values are the cache of `Example`
+(`example/kernel/Harness.jl`): the fields `built_document` and `built_projection` keep the
+document and the projection after their first read. The other 30 are 25 tables and lists and 2
+patterns of examples, and 3 tables with a write.
+
+**Decisions of the assistant for step 5 (proposed):**
+
+- **D10. The types of D9** are `ImmutableTable{K,V} <: AbstractDict{K,V}`,
+  `ImmutableList{T} <: AbstractVector{T}` and `ImmutableSet{T} <: AbstractSet{T}`, as
+  `ImmutableCell` names a cell that can not change. They are a new layer 6 of the kernel,
+  `source/kernel/immutable/` with `ImmutableModule`, between the clock and the events: the
+  layers 1 to 5 are sealed and hold no such value, so no sealed file changes. The layer numbers
+  of `SEALING.md`, `ProjecturedKernel.jl` and the guides move by one.
+- **D11. A cache belongs to the editor.** The carve-out of `PAR-PER-EDITOR-STATE` for read-only
+  data derived from process-invariant sources leaves the rule: an index that reflection over the
+  loaded code builds is stale after an edit that the compiler server carries, and the owner
+  asked for no global state at all (section 8). A cache is a field of the editor, or of a
+  document of its session, and a function makes it.
+- **D12. A check of the process for the tests** is a scoped value, as the performance counters
+  are: the test binds it, and the code reads it.
+- **D13. The test packages are not the program.** Their 194 values are fixtures of the tests,
+  and the check of part 1 does not read them.
+
+**The parts of step 5:**
+
+1. **The check at a load.** `check_global_state` reads the modules of a loaded package and
+   gives each value of the inventory. A value that is not on a list fails. The list of the
+   values that stay (`PROJECTURED_PROCESS_STATE`: the facts of the process and the patterns)
+   passes; the list of the values that a part removes (`PROJECTURED_GLOBAL_STATE_KNOWN`, each
+   with its end and its part) gives one broken test for each value, as the list of step 1 does.
+   The layering function of each test package calls it for its package and its example package.
+2. **The types of D10**, with their tests, in the new layer 6.
+3. **The data:** the 170 tables, lists and sets with no write, and the 25 of the examples, get
+   a type of D10 or a tuple. A write that the search missed fails in the suites.
+4. **The references:** the 105 constants in their cell form get the `IC…` form.
+5. **The example cache:** `Example` keeps no built document; a test that needs the same
+   document twice keeps it in a local variable.
+6. **The state of a session and the caches** move to the editor (D11), with their locks. The
+   SDL values follow part 1 of `sdl-per-editor-state.md`.
+7. **The checks of the process** become scoped values (D12).
+8. **Omnet:** step 5 of the plan of omnet.
+
 ### Step 6. The list of the guard is empty
 
 - The forms that stay are those of D1 and the `__init__` functions of D5.
