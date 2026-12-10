@@ -1,0 +1,232 @@
+# The top level of the sources only declares
+
+> **Status (2026-12-10): a plan in discussion. No step is started.** The owner asked for the
+> design on 2026-12-10 and gave three answers on the same day (section 8). The assistant wrote
+> the plan from that discussion. The decisions of section 4 are proposals of the assistant.
+> Section 9 holds the open points for the owner. The same plan for the sources of omnet is
+> `plan/pending/the-top-level-of-the-sources-only-declares.md` in omnet-julia. The part of the
+> compiler is section 3.13 of `plan/pending/the-compiler-server-meets-its-requirements.md` in
+> CompilerServer.jl.
+
+## 1. The problem
+
+A load of a Julia program is a script: Julia evaluates the top-level forms of each file in
+their order. Most forms declare one thing: a method, a type, a constant. Some forms run code:
+a loop that exports names, a call that puts an entry into a table, an `__init__` function that
+fills a table at each start.
+
+A form that declares changes one known thing. The compiler server carries an edit of such a
+form in a small file of changes. A form that runs code can change each object of the program.
+So after an edit that reaches such a form, the build evaluates the form again, and then it
+checks each word of memory that the form wrote, or it writes the whole image. The long-term
+design names this as the first hard fact of the language (section 12.6 of
+`an-agent-gets-a-cheap-cycle-and-a-user-gets-a-fast-application.md`).
+
+The owner, 2026-12-10: "What would we need to change in the source code of projectured-julia
+and omnet-julia in order to greatly simplify the reactive incremental compilation basically
+allowing it to always succeed."
+
+## 2. The goal
+
+The top level of each source file of projectured only declares, and the program has no global
+state. Then:
+
+- each edit of the sources is an edit of declarations, which the fast way of the compiler
+  server carries;
+- a load changes no table, so a test has the tables of its own editor, and a copy of a loaded
+  program needs no repair;
+- a later plan can hold the program as a linked document, because each top-level form is one
+  thing with one name.
+
+A guard keeps the rule, so that it holds after this plan too.
+
+## 3. The facts
+
+Each number names what was counted, on 2026-12-10, by this session. The counts of forms come
+from the parser of Julia over the files of `source/` and of `package/`, with the kinds of
+`SourceDiff.entry_kind` of CompilerServer.jl. The counts of names and of values come from the
+image of the omnet IDE of 2026-12-09, which holds 39 packages of projectured and of omnet in
+251 modules.
+
+**The forms.** 26,557 top-level forms in 1,057 files. 25,979 are a method (16,143), a `using`
+or an `import` (3,104), a type (2,258), an `include` (1,734), an `export` (1,293), a constant
+(1,121), a module header (259), a macro (34) or a global with no `const` (33, of which 31 are
+calls of `@insertion`, which make a method). The other 578 are:
+
+| form | count | what it does |
+|---|---|---|
+| a call of a macro of ours that stands alone | 411 | `@projection_template` 187, `@compile_ahead` 76, `@gestures` 59, `@forward_vector_protocol` 30, `@rst_indented` 20, `@rst_flat` 12, and 5 more macros with 27 calls |
+| a loop that passes names from one module to another | 96 | `Core.eval` of an `export`, a `using`, or `const Name = Module`, over `names(Module)` |
+| a loop in a test package | 33 | the same loops over the names of a module, by one sample; not each one is read |
+| a loop that makes methods from a fixed list | 7 | `Theme.jl:85`, `ConversationToWidget.jl:1106` and `:1173`, `AppearanceDocument.jl:96`, `MarkdownToSyntax.jl:512`, `JuliaParser.jl:528`, `RstToSyntax.jl:972` |
+| a call of `Core.eval` | 11 | an `export` of each name of another module, for example `Projectured.jl:3` |
+| a call that fills a table | 5 | `register_palette!` 4, and one loop with `register_icon!` |
+| a docstring alone, `@doc`, `@enum`, `@static`, the call of a test suite or of a build script | 15 | |
+
+**The macros.** A report of a subagent read 24 macros of projectured, and this session
+checked three of its facts in the sources. No macro puts an entry into a table when its
+result loads. `@document`, `@gestures` and `@content_view` read earlier definitions when they
+expand, so the definition that they read must come first. The constant that `@compile_ahead`
+makes runs the compile-ahead step when a build loads the package
+(`documentation/design/compile-ahead.md`).
+
+**The `__init__` functions.** 37. 34 put entries into a table of the program, and one of
+these, `TerminalToWidget.jl:204`, also calls `atexit`. 3 do work that belongs to a process:
+`SdlBackend.jl:45` (facts of the machine, two variables of the environment),
+`ReferenceModule.jl:156` (an error hint in a table of `Base`), and `PrecompileFailure.jl:29`
+(a report, and a callback in a table of `Base`).
+
+**The tables that parts fill.**
+
+| table | filled by | calls |
+|---|---|---|
+| `_GRAPHICS_FACTORIES`, `_SYNTAX_FACTORIES`, `_FALLBACK_FACTORIES` (`NaturalRegistry.jl`) | `register_natural_graphics!`, `register_natural_syntax!`, `register_syntax_fallback!` | about 39 in both repositories, in `__init__` |
+| `_ASSISTANT_API`, `_ASSISTANT_API_DESCRIPTIONS` (`AssistantApi.jl`) | `register_assistant_api!` | 9, in `__init__` |
+| `_ROSTER_SOURCES` (`RosterSource.jl`) | `register_roster_source!` | 6, in `__init__` |
+| `_MARKER_FUNCTIONS` (`FileProject.jl`) | `register_marker_function!` | 3, in `__init__`; the first entry wins, so the result depends on the order of the starts |
+| `_PALETTES` (`Palette.jl`) | `register_palette!` | 4, at the top level |
+| `ICON_REGISTRY` (`WidgetToGraphics.jl`) | `register_icon!` | one loop at the top level |
+| `_EXTRA_GUIDE_ROOTS` (`Documentation.jl`), `_PREFERRED_ENGINE` (`GraphLayoutChoice.jl`) | `register_guide_root!`, `register_layout_engine!` | called from omnet |
+
+**The global values that can change in place.** In the image of the IDE the modules of
+projectured and of omnet own 94 tables (76 hold items), 85 lists (80 hold items), 21 reference
+cells, 3 atomic values, 5 values of other kinds, 18 locks and 13 scoped values. No global is
+without `const`. Many of the tables and lists are data that no code changes after the load.
+Which ones change is not counted yet.
+
+**The names.** Of about 11,100 names with no leading `_` (3,009 functions, 7,770 types, 337
+values), 2 belong to more than one module: `run_package_workload` and `PRECOMPILE_FAILURE`,
+which `@compile_ahead` makes in each package. Of about 8,300 names with a leading `_`, 207
+belong to more than one module, in 496 definitions. The modules hold 27,528 export marks.
+The export-collision guard keeps the exported names unique today.
+
+**What the modules give today.** A module of the kernel names each module that it uses with a
+`using` line, and the layering guard reads these lines as the edges between the layers
+(`KernelModule.jl`). A module also keeps a name with a leading `_` private. 5 sealed files of
+the kernel are module files, and the kernel has 23 sealed files in all.
+
+**What a build costs today** (section 3.4 of the plan of the compiler server; the wall time
+of the build command on projectured): an edit of a body 7.8 to 9.1 s; an exported name that
+comes 26.3 s; an exported name that leaves 19.3 to 19.4 s; a new global variable 113.7 s and a
+new module 90.0 s, as the whole image. In 400 commits of projectured, 30 % add an exported
+name and 6 % remove one (§11.6 of `documentation/design/architecture.md` of CompilerServer.jl).
+
+## 4. Decisions of the assistant (proposed)
+
+| | decision | set aside |
+|---|---|---|
+| D1 | **The rule.** A top-level form of a source file is a method, a type, a constant, a macro, a docstring, or a call of a macro that the guard lists as a macro that declares. The lines `module`, `using`, `import`, `export` and `include` are forms of the structure. Each other form breaks the rule: a loop, a condition, a block, a call of a function, a global with no `const`. | A rule only for the forms that the compiler server finds slow today: the next slow case would need a new rule. |
+| D2 | **A guard keeps the rule.** One static guard for each test package, beside the layering guard: it reads the files with the parser of Julia and loads no package. It holds a list of the forms that break the rule today. A form that is not on the list fails the guard, and a step of this plan removes forms from the list. | A rule in a document with no guard: the count grows again. |
+| D3 | **A table that parts fill is a function with a method for each part** (the owner chose this way, section 8; the form is the proposal). The key of a part is a type in the signature of its method: a document type where the entry belongs to one, else `Val{:key}`. One function of the platform lists the keys of such a function from its methods. A table whose content depends on a session is made by a function, and the editor holds it. | A function that names each entry in a list: the owner chose the method. |
+| D4 | **The order of the entries of a table comes from the keys, not from the load.** Where an order matters, as for the marker functions, the entry says its place. | The order of the starts of the packages, as today: it is no property of the sources. |
+| D5 | **An `__init__` function holds only work of a process:** a pointer, a handle of a library, a fact of the machine, a table of `Base` or of an outside package. The guard lists these functions. | No `__init__` function at all: Julia needs it for a value that only a running process has. |
+| D6 | **`@compile_ahead` stays as it is.** `documentation/design/compile-ahead.md` decides it. The guard lists it as a macro that declares. | |
+| D7 | **Git holds the plain `.jl` files, and they are the truth** (the owner: "The code would still be in a git repository and changes would still be tracked there"). | A linked form of the program in git: the plan of bound Julia code decides its stages. |
+
+## 5. The steps
+
+Each step is useful alone, and each ends with the guard of D2 on a shorter list.
+
+### Step 1. The rule and its guard
+
+- The rule of D1 goes into the rules of `documentation/rule/`, with the list of the macros that
+  declare.
+- The guard of D2 runs in each test package, with the list of the forms that break the rule
+  today (the counts of section 3).
+- **Check:** the guard passes on `main`, and a new loop at the top level of a file fails it.
+
+### Step 2. A table that parts fill is a function with a method for each part
+
+- The tables of section 3: the natural graphics, the natural syntax and its fallback, the
+  functions of the assistant, the sources of a roster, the marker functions, the palettes, the
+  icons, the roots of the guides and the choice of the layout engine.
+- Each `register_…!` call becomes a method (D3), and the function that needs the table reads
+  the methods (D4).
+- **Result:** 33 `__init__` functions leave, and 5 top-level forms. The `__init__` function of
+  `TerminalToWidget.jl` keeps only its `atexit` call (D5).
+- **Check:** the suite of each changed package; one test for each table that compares its
+  entries with those of today.
+
+### Step 3. The seven loops over a fixed list
+
+- Each loop becomes the methods that it makes, written out, or one method over a union of the
+  items.
+- **Check:** the suite of each changed package.
+
+### Step 4. No loop passes names between modules
+
+- The 96 loops and the 11 `Core.eval` calls leave, and the loops of the test packages with them. What stands in their place depends on the open
+  point 1 of section 9:
+  - with one module for each package, a package has one list of its exported names, and
+    nothing passes names inside it;
+  - with the modules of today, a tool writes the plain `using` and `export` lines that a loop
+    makes now, and a guard checks that they are current.
+- **Result:** an `export` edit is an edit of declarations. The check of the written pages and
+  the whole image leave the cycle of these sources.
+- **Check:** the names that each module exports equal those of today; the way and the time of
+  a build after an `export` edit, from `builds.txt`.
+
+### Step 5. No global state of the program
+
+- Each global value that can change in place (section 3) gets one of four ends: it is data
+  that no code changes, and it stays; it is a table that parts fill, and it goes with step 2;
+  it is state of a session, and it moves to the editor; it is a fact of a process, and it
+  stays with its `__init__` function (D5).
+- The guard gets a second check, at a load: a global value that can change in place is on a
+  list, with its end.
+- The pending plan `sdl-per-editor-state.md` covers the state of the SDL backend.
+- **Check:** two editors in one process share no entry of a table; the suite of each changed
+  package.
+
+### Step 6. The list of the guard is empty
+
+- The forms that stay are those of D1 and the `__init__` functions of D5.
+- The documents of `documentation/` say the rule and the form of a table (D3).
+
+## 6. What this plan does not do
+
+- **The program as a linked document, and the operations of an assistant on it.** This comes
+  after the plan of bound Julia code (`bound-julia-code-stores-each-name-once.md`), in a plan
+  of its own.
+- **A process that follows edits while it runs** (R14, section 3.7 of the plan of the compiler
+  server).
+- **The base image of the outside packages** (section 3.14 of the plan of the compiler
+  server).
+- **The sources of omnet:** the plan of the same name in omnet-julia.
+
+## 7. How the work runs
+
+- Each step has a worktree and a branch of its own, and one commit for each part of a step.
+- A step that changes a sealed file needs the word of the owner for that file (`SEALING.md`).
+  The steps 2 and 3 change no sealed file. Step 4 changes sealed files only when the modules
+  go.
+- Before a land: the suite of each package that the step changes, as `CLAUDE.md` says. A land
+  and a push need the word of the owner.
+
+## 8. The answers of the owner
+
+- 2026-12-10, on the modules: "we can simply remove the loops for the export statements. I'm
+  not even sure having the modules are useful for an AI, I kinda feel like it's for the human
+  to read and write code efficiently, but for an AI it's not that useful. Of course, I still
+  want to be able to read the source code occasionally but it would not be the primary way of
+  doing it. The code would still be in a git repository and changes would still be tracked
+  there."
+- 2026-12-10, on global state: "What if we move all global state into data structures filled
+  in by functions and used by the editor, etc. so no global state at all?"
+- 2026-12-10, to the question "Does the function that makes a table name each entry itself,
+  or does each part add a method that the function reads?": "way 2, a method for each part".
+- 2026-12-10, on the outside packages: "we can assume the base image contains all external
+  dependencies which are not developed as part of projectured or omnet. We don't have to
+  support following the changes in these packages and can simply rely on the base image."
+
+## 9. Open points for the owner
+
+1. **Do the modules inside a package go, so that a package is one module?** With them go the
+   module headers, most `using` and `export` lines, and the loops of step 4. The cost: 496
+   definitions with a leading `_` get a new name; the layering guards need the edges between
+   the layers from another source than the `using` lines; 5 sealed module files of the kernel
+   change. The assistant recommends: not in this plan. Step 4 with written lines gives the
+   compiler server the whole gain, and the modules go when the linked document gives the exact
+   edges between the layers.
+2. **The form of a table of data that no code changes** (step 5): a `Dict` or a `Vector` as
+   today, with the guard list as the only mark, or a type that can not change.

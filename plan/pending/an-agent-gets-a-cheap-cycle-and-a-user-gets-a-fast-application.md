@@ -10,7 +10,8 @@
 > (section 12.22). P5 holds for an edit of function bodies, with three facts that the design
 > must handle and seven parts that are not proven (section 12.23). The five proofs are done.
 > A plan comes after them, on the word of the owner. On 2026-12-03 the owner added a statement
-> on the peak memory of a compile (section 1, statement 3). Each number names what was measured, when, and by which session. A proposal
+> on the peak memory of a compile (section 1, statement 3). On 2026-12-10 the owner asked for sources
+> whose top level only declares, and gave three answers (section 13). Each number names what was measured, when, and by which session. A proposal
 > is marked as a proposal. Add a fact with its date; do not remove a fact that a later one
 > corrects, but mark it.
 
@@ -1261,3 +1262,48 @@ Method: `tool/probe-edit-cone.jl` of projectured-julia, which takes the load fro
 `julia --startup-file=no --threads=1 --project=environment/all tool/probe-edit-cone.jl measure <folder> --commits 400 --compile 100000 --late Projectured --test ProjecturedKernelTest test_kernel --skip test_supervised_runs <more suites> <packages>`,
 and with `--compare 10000 --commit 87867bd46` for the kernel commit.
 `tool/probe-edit-cone.jl list --commits 400` gives the table of the commits.
+
+## 13. The sources follow the design (2026-12-10)
+
+The first hard fact of 12.6 is a fact of the language: a top-level form can run any code. It
+is not a need of our programs. On 2026-12-10 the owner asked what the sources of projectured
+and of omnet must change so that the incremental compile gets much simpler and always
+succeeds. The plans are `plan/pending/the-top-level-of-the-sources-only-declares.md` here and
+in omnet-julia, and the sections 3.13 and 3.14 of
+`plan/pending/the-compiler-server-meets-its-requirements.md` in CompilerServer.jl.
+
+The answers of the owner, 2026-12-10:
+
+- **A table that parts fill:** "way 2, a method for each part". The question was whether the
+  function that makes a table names each entry itself, or each part adds a method that the
+  function reads. This is the declared table of rule 3 of decision 3, for each table of our
+  code.
+- **Global state:** "What if we move all global state into data structures filled in by
+  functions and used by the editor, etc. so no global state at all?"
+- **The outside packages:** "we can assume the base image contains all external dependencies
+  which are not developed as part of projectured or omnet. We don't have to support following
+  the changes in these packages and can simply rely on the base image." This is decision 9.
+- **The modules:** "I'm not even sure having the modules are useful for an AI, I kinda feel
+  like it's for the human to read and write code efficiently". Not decided: it is the open
+  point 1 of the plan of the sources.
+- **Git:** "The code would still be in a git repository and changes would still be tracked
+  there."
+
+What this changes in the design, as a proposal of the assistant:
+
+1. With such sources, rule 2 of decision 3 has no case in our code: no form changes an object
+   that a form before it made. The definition of a form is then what the form declares, and
+   the record of what a running form wrote is needed only for the sources of other people.
+2. The program of decision 4, a map from each slot to its definition, can have a second form
+   for a person and for an assistant: a document of the editor, with the packages, their
+   declarations, and in each declaration the bound code of
+   `bound-julia-code-stores-each-name-once.md`, where each use holds its definition. The owner,
+   2026-12-10: "I like your idea of the projectured document structure". One declaration of
+   that document is one form and one slot.
+3. Git holds the plain `.jl` files. The reader and the bind make the document from them, and
+   the printer writes a changed declaration back into its file. An assistant changes the
+   program by operations on the document: it finds a declaration, lists the users of one,
+   replaces one with new Julia text, renames one at its one place. A person can still edit a
+   file, and the system reads the tree at each request (decision 10).
+4. This document has no plan yet. It stands on the plan of bound Julia code, and it comes
+   after the plans of the sources.
