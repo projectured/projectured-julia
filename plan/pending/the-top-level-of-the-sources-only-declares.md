@@ -1,7 +1,8 @@
 # The top level of the sources only declares
 
-> **Status (2026-12-10): approved; step 1 is done, on `main` at f732e9f8a; step 2 is done on the
-> branch `top-level-tables`, and its land runs pass.** The owner
+> **Status (2026-12-10): approved; steps 1 to 3 are done (`main` f732e9f8a, 9dae231ed,
+> 1c7442b4c). Step 4 has a new form (D8), and the work on it starts on the branch
+> `top-level-names`.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
@@ -61,6 +62,21 @@ calls of `@insertion`, which make a method). The other 578 are:
 | a loop in a test package | 33 | the same loops over the names of a module, by one sample; not each one is read |
 | a loop that makes methods from a fixed list | 7 | `Theme.jl:85`, `ConversationToWidget.jl:1106` and `:1173`, `AppearanceDocument.jl:96`, `MarkdownToSyntax.jl:512`, `JuliaParser.jl:528`, `RstToSyntax.jl:972` |
 | a call of `Core.eval` | 11 | an `export` of each name of another module, for example `Projectured.jl:3` |
+
+**What the loops of step 4 make** (2026-12-10, on the branch `top-level-names`). A script loaded
+the packages and ran 136 of the 140 loops and calls once more in their modules, with each
+`Core.eval` replaced by a `push!` into a list:
+
+| where | what the loops make at a load |
+|---|---|
+| 57 example and test packages | about 42,000 `const Name = Module` and `using Module: names…` statements; `ProjecturedFSMTest` alone makes 680 of each |
+| 5 collecting modules | about 38,000 names in `export` lists: `ProjecturedREPL` 13,157, `PlatformModule` 9,556, `ProjecturedAll` 9,371, `ProjecturedPlatform` 4,766, `KernelModule` 1,561 |
+| the other packages | about 4,900 statements, most of them `const Name = Module` |
+
+**What reads the collecting namespaces** (a text search, 2026-12-10): 44 files of `source/` and
+`package/` write `using ..KernelModule` or `using ..PlatformModule`; 434 of the 607 test files
+that the test packages include have no `using` or `import` line of their own; in omnet-julia,
+119 files name `ProjecturedAll` and 29 of them write a bare `using ProjecturedAll`.
 | a call that fills a table | 5 | `register_palette!` 4, and one loop with `register_icon!` |
 | a docstring alone, `@doc`, `@enum`, `@static`, the call of a test suite or of a build script | 15 | |
 
@@ -125,7 +141,7 @@ name and 6 % remove one (§11.6 of `documentation/design/architecture.md` of Com
 | D5 | **An `__init__` function holds only work of a process:** a pointer, a handle of a library, a fact of the machine, a table of `Base` or of an outside package. The guard lists these functions. | No `__init__` function at all: Julia needs it for a value that only a running process has. |
 | D6 | **`@compile_ahead` stays as it is.** `documentation/design/compile-ahead.md` decides it. The guard lists it as a macro that declares. | |
 | D7 | **Git holds the plain `.jl` files, and they are the truth** (the owner: "The code would still be in a git repository and changes would still be tracked there"). | A linked form of the program in git: the plan of bound Julia code decides its stages. |
-| D8 | **A tool writes the lines that pass names between modules, and a guard checks them.** The modules stay (the owner, section 8). So each loop of step 4 becomes the plain `using`, `export` and `const Name = Module` lines that it makes today, in the file of the loop. The tool makes the lines from the `export` lines of the modules, and the guard fails when the lines are not current. | The lines by hand: the modules hold 27,528 export marks. A macro that makes the lines at a load: it is the loop again. |
+| D8 | **Each file imports each name that it uses from the module that owns the name** (proposed 2026-12-10, after the owner's "Let's plan for the AI era"; the owner agreed that it goes into the plan, section 8). The sources hold no collecting namespace: `KernelModule`, `PlatformModule`, the flat export lists of `ProjecturedAll` and `ProjecturedREPL`, and the module aliases of each package leave with their loops. A tool writes the imports one time, and stays as a helper for new code. A person at the REPL gets each name by one call in the session. The modules stay (the owner, section 8). | The first form of D8, a tool that writes out each line that the loops make: about 50,000 lines (section 3), and one new export changes several long lists. Only the collecting modules written out: about 38,000 names in 5 files, and the same coupling of each export to the lists. |
 | D9 | **The types of data that can not change** (the owner chose such a type, section 8; the form is the proposal). One table type, one list type and one set type. Each has the read functions of its abstract type of Julia (`AbstractDict`, `AbstractVector`, `AbstractSet`) and no function that writes. They are in the kernel, because each layer holds such data. A short list can be a tuple, a form that the constants of the sources use today. | `Base.ImmutableDict`: it is a linked list, so a read looks at each entry. |
 
 ## 5. The steps
@@ -187,7 +203,7 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   (`@unit`, `@dimension`, `@refunit`, `@derived_dimension`) break the rule, as the plan of
   omnet expects.
 
-### Step 2. A table that parts fill is a function with a method for each part — done on the branch
+### Step 2. A table that parts fill is a function with a method for each part — done (`main` 9dae231ed)
 
 - The tables of section 3: the natural graphics, the natural syntax and its fallback, the
   functions of the assistant, the sources of a roster, the marker functions, the palettes, the
@@ -267,7 +283,7 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   layout engine 1). So the omnet branch that changes these 8 calls lands with this step; the
   other tables of omnet stay for step 2 of the omnet plan.
 
-### Step 3. The seven loops over a fixed list — done on the branch
+### Step 3. The seven loops over a fixed list — done (`main` 1c7442b4c)
 
 - Each loop becomes the methods that it makes, written out, or one method over a union of the
   items.
@@ -302,14 +318,42 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   `ProjecturedRSTTest` and `ProjecturedMCPTest` give 437 parts, each `done`, 247,234 pass,
   0 fail, 0 error, 79 broken.
 
-### Step 4. No loop passes names between modules
+### Step 4. Each file imports what it uses, and no loop passes names between modules
 
-- The 96 loops and the 11 `Core.eval` calls leave, and the loops of the test packages with
-  them. The modules stay (the owner, section 8), so the lines of D8 stand in their place.
-- **Result:** an `export` edit is an edit of declarations. The check of the written pages and
-  the whole image leave the cycle of these sources.
-- **Check:** the names that each module exports equal those of today; the way and the time of
-  a build after an `export` edit, from `builds.txt`.
+The form is D8. The parts:
+
+1. **The tool** (`tool/julia-imports.jl`, proposed name). It loads the packages in the form of
+   today. For each file of a package, an example or a test, it finds each global name that the
+   file uses, and the module that owns the name (`Base.binding_module`). It writes
+   `using Owner: a, b` lines at the top of the file, or at the top of the module of the file.
+   `--report` shows the lines and writes nothing. A name that a file uses from another
+   package of projectured gets the path of that package, for example
+   `using ProjecturedKernel.CellModule: …`, in place of `using ..CellModule` through an alias.
+2. **The imports.** The tool runs over the files of projectured, one commit for each group of
+   packages: the kernel, the platform, the domains, the adapters, the examples, the tests.
+3. **The loops leave.** The 140 forms of the list go, and with them `KernelModule`,
+   `PlatformModule`, the flat export lists of `ProjecturedAll` and `ProjecturedREPL`, and the
+   module aliases of each package.
+   - `ProjecturedREPL` gets `use_every_module!(target::Module)`, which runs a `using` line for
+     each module of projectured in `target` when a person calls it. The start of the REPL
+     aliases calls it.
+   - `Projectured`, the package for people who use the library, keeps its short export list,
+     written out.
+   - *Proposed:* `ProjecturedAll` keeps its 105 module aliases (`const ToolModule =
+     ProjecturedKernel.ToolModule`), written out, because omnet names modules through it, and
+     a new module of projectured is rare. Its flat export list leaves.
+   - *Proposed:* the export-collision guard stays, because `use_every_module!` needs each
+     exported name once.
+4. **The guards.** The list of the top-level guard loses the 140 forms. The layering guard reads
+   the `using` lines as the edges between the layers; it must also read a line with the path
+   of a package (to check in part 1).
+5. **Omnet** follows in the same land: its files that use the flat namespace of
+   `ProjecturedAll` get their imports from the same tool (step 4 of the plan of omnet).
+
+- **Result:** an `export` edit changes only the files that import the name. No collecting module
+  depends on each export below it.
+- **Check:** the suite of each changed package; a test of `use_every_module!`; the way and the
+  time of a build after an `export` edit, from `builds.txt`.
 
 ### Step 5. No global state of the program
 
@@ -381,6 +425,11 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 - 2026-12-10, to the question "Which form do you want for a global value that holds only
   data?", with the two forms "the type of today" (a `Dict`, a `Vector` or a `Set`, and a list
   in the guard) and "a type that can not change": "a type that can not change".
+- 2026-12-10, on step 4, after the measure of section 3 showed about 50,000 written lines for
+  the first form of D8: "Wait, I expect humans to not write test code and run tests by hand,
+  so it's ok to simplify here. Let's plan for the AI era. What do you suggest?" The assistant
+  suggested the form of D8 that this plan now holds. To the question whether it goes into the
+  plan as the new step 4, in place of the first D8, marked as a proposal: "Yes".
 
 ## 9. Open points for the owner
 
