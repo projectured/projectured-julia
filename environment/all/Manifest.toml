@@ -875,7 +875,7 @@ uuid = "6d6e7243-47fe-4ef5-bfc4-3f9d59ae8572"
 version = "0.1.0"
 
 [[deps.ProjecturedBench]]
-deps = ["ProjecturedAll", "ProjecturedExample", "ProjecturedGraph", "ProjecturedKernel", "Statistics"]
+deps = ["ProjecturedAll", "ProjecturedExample", "ProjecturedKernel", "Statistics"]
 path = "../../package/ProjecturedBench"
 uuid = "87fc7a1c-8193-40d7-8f93-8f0e7c2529c7"
 version = "0.1.0"

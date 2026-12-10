@@ -6,7 +6,7 @@
 # between the boxes and pays for it — and the numbers say what that costs at
 # each size. An engine that a package registers can be passed as `engines`.
 
-using ProjecturedGraph.GraphModule: FruchtermanReingoldLayout, GraphEdge, GraphGraph,
+using ProjecturedAll.GraphModule: FruchtermanReingoldLayout, GraphEdge, GraphGraph,
     GraphVertex, GridEmbedding, LayeredLayout, layout_graph
 
 """

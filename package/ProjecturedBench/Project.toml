@@ -10,14 +10,12 @@ authors = []
 [deps]
 ProjecturedAll = "3e41c706-0d64-40b0-8e9d-89616f7fa6cc"
 ProjecturedExample = "e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b"
-ProjecturedGraph = "cfb0314b-b1fd-4c94-91d2-2de69579dcb1"
 ProjecturedKernel = "a3e3499a-684d-4df9-a0d6-de2d1797b1f3"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 
 [sources]
 ProjecturedAll = {path = "../ProjecturedAll"}
 ProjecturedExample = {path = "../ProjecturedExample"}
-ProjecturedGraph = {path = "../ProjecturedGraph"}
 ProjecturedKernel = {path = "../ProjecturedKernel"}
 
 [compat]
