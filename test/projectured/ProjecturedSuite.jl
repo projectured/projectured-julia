@@ -701,6 +701,7 @@ const test_repository = TestSuite("repository", [
     test_integrations_load_with_extensions,
     test_packages_declare_triggers,
     test_essential_names,
+    test_package_export_lists,
 ])
 
 """
@@ -717,7 +718,7 @@ const test_table = TestSuite("Table", [
 ])
 
 export test_all, test_integration, test_repository, test_umbrella_loads_integrations, test_integrations_load_with_extensions,
-       test_packages_declare_triggers, test_essential_names, test_documents, test_projections, test_domain_examples,
+       test_packages_declare_triggers, test_essential_names, test_package_export_lists, test_documents, test_projections, test_domain_examples,
        test_package_graph, test_worktree_environment, test_tree, test_naming,
        test_arguments, test_exports, test_top_level, test_documentation, test_style
 export test_kernel, test_platform, test_domain

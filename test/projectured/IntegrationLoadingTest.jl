@@ -162,6 +162,45 @@ function test_essential_names()
     end
 end
 
+# Each package and slice where the package file writes the export list of the
+# slice: a line `using .XxxModule` with an `export` statement right after it.
+function _read_listed_slices(repository)
+    pairs = Tuple{String,String}[]
+    for name in sort!(readdir(joinpath(repository, "package")))
+        file = joinpath(repository, "package", name, "src", "$name.jl")
+        isfile(file) || continue
+        lines = readlines(file)
+        for i in 1:(length(lines) - 1)
+            found = match(r"^using \.([A-Za-z0-9_]+)\s*$", lines[i])
+            found !== nothing && startswith(lines[i + 1], "export ") &&
+                push!(pairs, (name, found[1]))
+        end
+    end
+    pairs
+end
+
+function test_package_export_lists()
+    @testset "a package that writes the export list of a slice writes each name of it" begin
+        repository = normpath(joinpath(@__DIR__, "..", ".."))
+        pairs = _read_listed_slices(repository)
+        @test ("ProjecturedJSON", "JsonModule") in pairs
+        check = """
+            import $(join(unique(first.(pairs)), ", "))
+            for (package_name, slice_name) in $(repr(pairs))
+                package = getfield(Main, Symbol(package_name))
+                slice = getfield(package, Symbol(slice_name))
+                absent = setdiff(names(slice), names(package), (nameof(slice),))
+                isempty(absent) ||
+                    error("\$package_name does not export \$(sort!(collect(absent))) of \$slice_name")
+            end
+            """
+        command = addenv(`$(Base.julia_cmd()) --startup-file=no --project=$(joinpath(repository, "environment", "all")) -e $check`,
+                         "SDL_VIDEODRIVER" => "offscreen", "JULIA_PKG_OFFLINE" => "true",
+                         "JULIA_LOAD_PATH" => "@" * (Sys.iswindows() ? ";" : ":") * "@stdlib")
+        @test success(pipeline(command; stderr = stderr))
+    end
+end
+
 # The `Projectured*` names under the heading `[deps]` of the `Project.toml` of
 # the package `name`.
 function _read_project_packages(repository, name)
