@@ -7,6 +7,9 @@ file reached exactly once, files under a declared layer folder may only
 import from layers of index ≤ their own, cross-layer symbol imports may
 name only exported symbols, and every interface file declares without
 implementing (PAR-INTERFACE-DECLARES-ONLY).
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedKernel`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_kernel_layering()
     # `pkgdir` rejects the flat entryfile-at-root layout (main/ProjecturedKernel.jl
@@ -37,6 +40,7 @@ function test_kernel_layering()
                        "binding/GestureBindingInterface.jl" => :GestureBindingModule,
                        "projection/ProjectionInterface.jl" => :ProjectionModule,
                        "iomap/IoMapInterface.jl"     => :IoMapModule))
+    check_projectured_top_level("ProjecturedKernel")
 end
 
 """
@@ -48,6 +52,7 @@ self-tests, and every kernel unit test.
 const test_kernel = TestSuite("ProjecturedKernel", [
     test_kernel_layering,
     test_layering_checkers,
+    test_top_level_checker,
     test_suite_runner,
     test_supervised_runs,
     test_changed_parts,
@@ -145,6 +150,9 @@ export test_supervised_runs, repository_name
 export reached_test_paths, changed_files, select_changed_parts, run_changed_parts, test_changed_parts
 # layering guard (shared by base/visual/domain test packages)
 export check_layering, check_slice_edges, get_package_source_root, test_layering_checkers
+# the guard of PAR-TOP-LEVEL-DECLARES (shared with each test package and downstream)
+export collect_top_level_violations, check_top_level, test_top_level_checker,
+       check_projectured_top_level
 # kernel unit suites
 export test_fault_defaults, test_fault_record, test_fault_store,
        test_fault_cascade, test_fault_barrier, test_fault_example,

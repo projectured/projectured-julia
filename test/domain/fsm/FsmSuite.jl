@@ -2,6 +2,9 @@
     test_fsm_layering()
 
 Static layered-architecture guard for `ProjecturedFSM`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedFSM`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_fsm_layering()
     main = get_package_source_root(ProjecturedFSM)
@@ -13,6 +16,7 @@ function test_fsm_layering()
                             getfield(ProjecturedFSM, n) isa Module &&
                             getfield(ProjecturedFSM, n) !== ProjecturedFSM &&
                             parentmodule(getfield(ProjecturedFSM, n)) !== ProjecturedFSM))
+    check_projectured_top_level("ProjecturedFSM")
 end
 
 """

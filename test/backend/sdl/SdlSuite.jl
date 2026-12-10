@@ -29,6 +29,9 @@ include("projection/FileRewriteReadTest.jl")
     test_sdl_layering()
 
 Static layered-architecture guard for `ProjecturedSDL`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedSDL`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_sdl_layering()
     main = get_package_source_root(ProjecturedSDL)
@@ -40,6 +43,7 @@ function test_sdl_layering()
                             getfield(ProjecturedSDL, n) isa Module &&
                             getfield(ProjecturedSDL, n) !== ProjecturedSDL &&
                             parentmodule(getfield(ProjecturedSDL, n)) !== ProjecturedSDL))
+    check_projectured_top_level("ProjecturedSDL")
 end
 
 "Run the whole SDL backend suite."

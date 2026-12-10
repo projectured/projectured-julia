@@ -2,6 +2,9 @@
     test_formula_layering()
 
 Static layered-architecture guard for `ProjecturedFormula`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedFormula`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_formula_layering()
     main = get_package_source_root(ProjecturedFormula)
@@ -13,6 +16,7 @@ function test_formula_layering()
                             getfield(ProjecturedFormula, n) isa Module &&
                             getfield(ProjecturedFormula, n) !== ProjecturedFormula &&
                             parentmodule(getfield(ProjecturedFormula, n)) !== ProjecturedFormula))
+    check_projectured_top_level("ProjecturedFormula")
 end
 
 """

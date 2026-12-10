@@ -2,6 +2,9 @@
     test_anthropic_layering()
 
 Static layered-architecture guard for `ProjecturedAnthropic`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedAnthropic`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_anthropic_layering()
     main = get_package_source_root(ProjecturedAnthropic)
@@ -13,6 +16,7 @@ function test_anthropic_layering()
                             getfield(ProjecturedAnthropic, n) isa Module &&
                             getfield(ProjecturedAnthropic, n) !== ProjecturedAnthropic &&
                             parentmodule(getfield(ProjecturedAnthropic, n)) !== ProjecturedAnthropic))
+    check_projectured_top_level("ProjecturedAnthropic")
 end
 
 """

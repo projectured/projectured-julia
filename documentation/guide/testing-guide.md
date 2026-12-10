@@ -977,6 +977,7 @@ reads the repository as text, loads no package, and runs in about a second:
 | `test_exports()` | the rule of the export block of [code-quality-rules.md](../rule/code-quality-rules.md) §1: one `export` statement per fragment, in the order of the includes. |
 | `test_documentation()` | the part of [writing-rules.md](../rule/writing-rules.md) that a program can check: a dead link, an unknown `resource://guide/…`, a document with no header or no summary, and a forbidden phrase. |
 | `test_style()` | every font, color and length comes from a theme; see below. |
+| `test_top_level()` | [PAR-TOP-LEVEL-DECLARES](../rule/architecture-invariants.md#par-top-level-declares): each top-level form of a file that the load of a package evaluates declares, over the whole repository. The layering test of each test package runs the same guard over its own packages. The forms of `main` that break the rule are on a known list with their reasons. |
 | `test_kernel_layering()`, `test_platform_layering()`, … | the layering guard of each package; see [Per-package tests](#per-package-tests) below. |
 
 Each is callable alone from the REPL, and `test_all()` runs them first, before

@@ -4,6 +4,9 @@ include("ConsoleBackendTest.jl")
     test_console_layering()
 
 Static layered-architecture guard for `ProjecturedConsole`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedConsole`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_console_layering()
     main = get_package_source_root(ProjecturedConsole)
@@ -15,6 +18,7 @@ function test_console_layering()
                             getfield(ProjecturedConsole, n) isa Module &&
                             getfield(ProjecturedConsole, n) !== ProjecturedConsole &&
                             parentmodule(getfield(ProjecturedConsole, n)) !== ProjecturedConsole))
+    check_projectured_top_level("ProjecturedConsole")
 end
 
 """

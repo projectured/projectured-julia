@@ -6,6 +6,9 @@ include("PrecompileMeasurementTest.jl")
     test_precompile_layering()
 
 Static layered-architecture guard for `ProjecturedPrecompile`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedPrecompile`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_precompile_layering()
     main = get_package_source_root(ProjecturedPrecompile)
@@ -17,6 +20,7 @@ function test_precompile_layering()
                             getfield(ProjecturedPrecompile, n) isa Module &&
                             getfield(ProjecturedPrecompile, n) !== ProjecturedPrecompile &&
                             parentmodule(getfield(ProjecturedPrecompile, n)) !== ProjecturedPrecompile))
+    check_projectured_top_level("ProjecturedPrecompile")
 end
 
 """

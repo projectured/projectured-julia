@@ -2,6 +2,9 @@
     test_xml_layering()
 
 Static layered-architecture guard for `ProjecturedXML`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedXML`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_xml_layering()
     main = get_package_source_root(ProjecturedXML)
@@ -13,6 +16,7 @@ function test_xml_layering()
                             getfield(ProjecturedXML, n) isa Module &&
                             getfield(ProjecturedXML, n) !== ProjecturedXML &&
                             parentmodule(getfield(ProjecturedXML, n)) !== ProjecturedXML))
+    check_projectured_top_level("ProjecturedXML")
 end
 
 """

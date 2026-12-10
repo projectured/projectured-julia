@@ -2,6 +2,9 @@
     test_julia_layering()
 
 Static layered-architecture guard for `ProjecturedJulia`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedJulia`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_julia_layering()
     main = get_package_source_root(ProjecturedJulia)
@@ -13,6 +16,7 @@ function test_julia_layering()
                             getfield(ProjecturedJulia, n) isa Module &&
                             getfield(ProjecturedJulia, n) !== ProjecturedJulia &&
                             parentmodule(getfield(ProjecturedJulia, n)) !== ProjecturedJulia))
+    check_projectured_top_level("ProjecturedJulia")
 end
 
 """

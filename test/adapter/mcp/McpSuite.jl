@@ -6,6 +6,9 @@ include("McpFrameGuardTest.jl")
     test_mcp_layering()
 
 Static layered-architecture guard for `ProjecturedMCP`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedMCP`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_mcp_layering()
     main = get_package_source_root(ProjecturedMCP)
@@ -17,6 +20,7 @@ function test_mcp_layering()
                             getfield(ProjecturedMCP, n) isa Module &&
                             getfield(ProjecturedMCP, n) !== ProjecturedMCP &&
                             parentmodule(getfield(ProjecturedMCP, n)) !== ProjecturedMCP))
+    check_projectured_top_level("ProjecturedMCP")
 end
 
 """

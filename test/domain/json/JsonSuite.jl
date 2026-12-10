@@ -2,6 +2,9 @@
     test_json_layering()
 
 Static layered-architecture guard for `ProjecturedJSON`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedJSON`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_json_layering()
     main = get_package_source_root(ProjecturedJSON)
@@ -13,6 +16,7 @@ function test_json_layering()
                             getfield(ProjecturedJSON, n) isa Module &&
                             getfield(ProjecturedJSON, n) !== ProjecturedJSON &&
                             parentmodule(getfield(ProjecturedJSON, n)) !== ProjecturedJSON))
+    check_projectured_top_level("ProjecturedJSON")
 end
 
 """

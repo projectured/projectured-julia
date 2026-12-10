@@ -2,6 +2,9 @@
     test_markdown_layering()
 
 Static layered-architecture guard for `ProjecturedMarkdown`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedMarkdown`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_markdown_layering()
     main = get_package_source_root(ProjecturedMarkdown)
@@ -13,6 +16,7 @@ function test_markdown_layering()
                             getfield(ProjecturedMarkdown, n) isa Module &&
                             getfield(ProjecturedMarkdown, n) !== ProjecturedMarkdown &&
                             parentmodule(getfield(ProjecturedMarkdown, n)) !== ProjecturedMarkdown))
+    check_projectured_top_level("ProjecturedMarkdown")
 end
 
 """

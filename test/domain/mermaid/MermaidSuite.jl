@@ -2,6 +2,9 @@
     test_mermaid_layering()
 
 Static layered-architecture guard for `ProjecturedMermaid`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedMermaid`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_mermaid_layering()
     main = get_package_source_root(ProjecturedMermaid)
@@ -13,6 +16,7 @@ function test_mermaid_layering()
                             getfield(ProjecturedMermaid, n) isa Module &&
                             getfield(ProjecturedMermaid, n) !== ProjecturedMermaid &&
                             parentmodule(getfield(ProjecturedMermaid, n)) !== ProjecturedMermaid))
+    check_projectured_top_level("ProjecturedMermaid")
 end
 
 """

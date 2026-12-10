@@ -2,6 +2,9 @@
     test_git_layering()
 
 Static layered-architecture guard for `ProjecturedGit`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedGit`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_git_layering()
     main = get_package_source_root(ProjecturedGit)
@@ -13,6 +16,7 @@ function test_git_layering()
                             getfield(ProjecturedGit, n) isa Module &&
                             getfield(ProjecturedGit, n) !== ProjecturedGit &&
                             parentmodule(getfield(ProjecturedGit, n)) !== ProjecturedGit))
+    check_projectured_top_level("ProjecturedGit")
 end
 
 """

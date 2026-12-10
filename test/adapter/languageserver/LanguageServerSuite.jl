@@ -2,6 +2,9 @@
     test_languageserver_layering()
 
 Static layered-architecture guard for `ProjecturedLanguageServer`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedLanguageServer`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_languageserver_layering()
     main = get_package_source_root(ProjecturedLanguageServer)
@@ -13,6 +16,7 @@ function test_languageserver_layering()
                             getfield(ProjecturedLanguageServer, n) isa Module &&
                             getfield(ProjecturedLanguageServer, n) !== ProjecturedLanguageServer &&
                             parentmodule(getfield(ProjecturedLanguageServer, n)) !== ProjecturedLanguageServer))
+    check_projectured_top_level("ProjecturedLanguageServer")
 end
 
 """

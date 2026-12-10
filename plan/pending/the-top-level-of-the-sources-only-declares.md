@@ -1,6 +1,7 @@
 # The top level of the sources only declares
 
-> **Status (2026-12-10): a plan in discussion. No step is started.** The owner asked for the
+> **Status (2026-12-10): approved; step 1 is in work on the branch `top-level-guard`.** The owner
+> said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
 > `plan/pending/the-top-level-of-the-sources-only-declares.md` in omnet-julia. The part of the
@@ -138,6 +139,51 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   today (the counts of section 3).
 - **Check:** the guard passes on `main`, and a new loop at the top level of a file fails it.
 
+**Step 1 on the branch `top-level-guard` (2026-12-10).** What the work found and decided:
+
+- **The files of the rule.** The guard reads each file that the load of a package evaluates:
+  the include tree of `package/<Name>/src/<Name>.jl` inside `source/` and `package/`, and the
+  package extensions in `package/<Name>/ext/`. A script that a person or Pkg runs
+  (`runtests.jl`, `deps/build.jl`) and a file under `test/` that a test package includes are
+  not such files. 1,054 files of 122 packages; the guard reads them in about 1 s.
+- **An include of a computed path.** 94 includes of projectured and 360 of omnet name a path
+  that a constant holds, such as `joinpath(_EXAMPLE_DIR, "x.jl")`. The guard computes a
+  literal, `@__DIR__`, `joinpath`, `normpath`, `abspath`, and a constant that holds such a
+  path. Each other form is an error of the guard, not a guess.
+- **The macros that declare.** The 19 macros of projectured that stand at the top level, and
+  `@enum`. A probe expanded each of their 1,725 top-level calls one level in its module and ran
+  the rule over the expansion: each declares. `@theme` and `@settings` end their expansion
+  with the name of the type that they define, the value of the call. The macros of Julia that
+  give one form a property (`@inline`, `@kwdef`, `@max_methods`, …) declare when the form
+  that they wrap declares, and `@static if` when each branch declares.
+- **Where the guard runs** (D2). `check_top_level` and its self-test `test_top_level_checker`
+  are in `test/kernel/layering/CheckTopLevel.jl`, beside `CheckLayering.jl`. The lists of
+  projectured are in `test/kernel/layering/ProjecturedTopLevel.jl`. The layering function of
+  each of the 40 test packages calls `check_projectured_top_level("<Name>")`, which reads
+  `<Name>`, `<Name>Example` and `<Name>Test`, so the number of test parts does not change.
+  The umbrella part `test_top_level` reads the whole repository, also the 8 packages with no
+  test package of their own.
+- **The `__init__` functions of D5** are a list of their own, `PROJECTURED_PROCESS_INITS`,
+  which stays after step 6: `SdlBackend.jl`, `ReferenceModule.jl`, `PrecompileFailure.jl`.
+- **The known list:** 190 forms, each with its reason and its step. 129 loops that pass names
+  and 11 `Core.eval` calls (step 4); 34 `__init__` functions, 4 `register_palette!` calls and
+  the loop of the icons (step 2); 7 loops over a fixed list (step 3); 4 docstrings that a
+  comment separates from their definition, so they document nothing (step 3, new).
+- The rule is `PAR-TOP-LEVEL-DECLARES` in `documentation/rule/architecture-invariants.md`, and
+  the testing guide names `test_top_level`.
+- **The layering functions of `ProjecturedODBCTest` and `ProjecturedTulipTest`** are in no
+  suite, on `main` too, so their test packages run no layering guard. The umbrella part
+  `test_top_level` reads their packages. A part for each of them is a change of its own.
+- **The check (2026-12-10).** The layering part of each test package that has one (38), the
+  self-test and `test_top_level` ran on the branch: 0 Fail, 0 Error. `test_top_level` gives
+  5 pass and 190 broken, one broken for each listed form. The self-test writes a new loop, a
+  new `push!` and a new `__init__` at the top level of a file, and each fails the guard.
+- **Omnet** calls the same `check_top_level` with its own lists, so its step 1 starts when this
+  step is on `main`. The probe of the macros of omnet: `@rule` (53 calls), `@native_document`
+  (20), `@document_preset` (14) and `@terminal` (4) declare. The 8 calls of the Unitful macros
+  (`@unit`, `@dimension`, `@refunit`, `@derived_dimension`) break the rule, as the plan of
+  omnet expects.
+
 ### Step 2. A table that parts fill is a function with a method for each part
 
 - The tables of section 3: the natural graphics, the natural syntax and its fallback, the
@@ -154,6 +200,8 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 
 - Each loop becomes the methods that it makes, written out, or one method over a union of the
   items.
+- The four docstrings that a comment separates from their definition move to their definition
+  (`Editor.jl`, `McpServer.jl`, `TooltipContentToLayout.jl`, `TooltipNoteToLayout.jl`).
 - **Check:** the suite of each changed package.
 
 ### Step 4. No loop passes names between modules

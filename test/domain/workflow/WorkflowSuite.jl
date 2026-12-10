@@ -2,6 +2,9 @@
     test_workflow_layering()
 
 Static layered-architecture guard for `ProjecturedWorkflow`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedWorkflow`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_workflow_layering()
     main = get_package_source_root(ProjecturedWorkflow)
@@ -13,6 +16,7 @@ function test_workflow_layering()
                             getfield(ProjecturedWorkflow, n) isa Module &&
                             getfield(ProjecturedWorkflow, n) !== ProjecturedWorkflow &&
                             parentmodule(getfield(ProjecturedWorkflow, n)) !== ProjecturedWorkflow))
+    check_projectured_top_level("ProjecturedWorkflow")
 end
 
 """

@@ -2,6 +2,9 @@
     test_rst_layering()
 
 Static layered-architecture guard for `ProjecturedRST`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedRST`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_rst_layering()
     main = get_package_source_root(ProjecturedRST)
@@ -13,6 +16,7 @@ function test_rst_layering()
                             getfield(ProjecturedRST, n) isa Module &&
                             getfield(ProjecturedRST, n) !== ProjecturedRST &&
                             parentmodule(getfield(ProjecturedRST, n)) !== ProjecturedRST))
+    check_projectured_top_level("ProjecturedRST")
 end
 
 """

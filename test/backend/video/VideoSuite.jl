@@ -2,6 +2,9 @@
     test_video_layering()
 
 Static layered-architecture guard for `ProjecturedVideo`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedVideo`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_video_layering()
     main = get_package_source_root(ProjecturedVideo)
@@ -13,6 +16,7 @@ function test_video_layering()
                             getfield(ProjecturedVideo, n) isa Module &&
                             getfield(ProjecturedVideo, n) !== ProjecturedVideo &&
                             parentmodule(getfield(ProjecturedVideo, n)) !== ProjecturedVideo))
+    check_projectured_top_level("ProjecturedVideo")
 end
 
 "Run this package's whole suite: the layering guard and every video test."

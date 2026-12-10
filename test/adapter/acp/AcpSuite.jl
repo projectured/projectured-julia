@@ -2,6 +2,9 @@
     test_acp_layering()
 
 Static layered-architecture guard for `ProjecturedACP`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedACP`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_acp_layering()
     main = get_package_source_root(ProjecturedACP)
@@ -13,6 +16,7 @@ function test_acp_layering()
                             getfield(ProjecturedACP, n) isa Module &&
                             getfield(ProjecturedACP, n) !== ProjecturedACP &&
                             parentmodule(getfield(ProjecturedACP, n)) !== ProjecturedACP))
+    check_projectured_top_level("ProjecturedACP")
 end
 
 """

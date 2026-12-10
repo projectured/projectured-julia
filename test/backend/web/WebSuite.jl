@@ -4,6 +4,9 @@ include("WebTest.jl")
     test_web_layering()
 
 Static layered-architecture guard for `ProjecturedWeb`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedWeb`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_web_layering()
     main = get_package_source_root(ProjecturedWeb)
@@ -15,6 +18,7 @@ function test_web_layering()
                             getfield(ProjecturedWeb, n) isa Module &&
                             getfield(ProjecturedWeb, n) !== ProjecturedWeb &&
                             parentmodule(getfield(ProjecturedWeb, n)) !== ProjecturedWeb))
+    check_projectured_top_level("ProjecturedWeb")
 end
 
 """

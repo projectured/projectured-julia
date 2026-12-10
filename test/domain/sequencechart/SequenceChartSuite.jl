@@ -2,6 +2,9 @@
     test_sequencechart_layering()
 
 Static layered-architecture guard for `ProjecturedSequenceChart`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedSequenceChart`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_sequencechart_layering()
     main = get_package_source_root(ProjecturedSequenceChart)
@@ -13,6 +16,7 @@ function test_sequencechart_layering()
                             getfield(ProjecturedSequenceChart, n) isa Module &&
                             getfield(ProjecturedSequenceChart, n) !== ProjecturedSequenceChart &&
                             parentmodule(getfield(ProjecturedSequenceChart, n)) !== ProjecturedSequenceChart))
+    check_projectured_top_level("ProjecturedSequenceChart")
 end
 
 """

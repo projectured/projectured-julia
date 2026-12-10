@@ -2,6 +2,9 @@
     test_yaml_layering()
 
 Static layered-architecture guard for `ProjecturedYAML`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedYAML`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_yaml_layering()
     main = get_package_source_root(ProjecturedYAML)
@@ -13,6 +16,7 @@ function test_yaml_layering()
                             getfield(ProjecturedYAML, n) isa Module &&
                             getfield(ProjecturedYAML, n) !== ProjecturedYAML &&
                             parentmodule(getfield(ProjecturedYAML, n)) !== ProjecturedYAML))
+    check_projectured_top_level("ProjecturedYAML")
 end
 
 """

@@ -2,6 +2,9 @@
     test_ollama_layering()
 
 Static layered-architecture guard for `ProjecturedOllama`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedOllama`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_ollama_layering()
     main = get_package_source_root(ProjecturedOllama)
@@ -13,6 +16,7 @@ function test_ollama_layering()
                             getfield(ProjecturedOllama, n) isa Module &&
                             getfield(ProjecturedOllama, n) !== ProjecturedOllama &&
                             parentmodule(getfield(ProjecturedOllama, n)) !== ProjecturedOllama))
+    check_projectured_top_level("ProjecturedOllama")
 end
 
 """

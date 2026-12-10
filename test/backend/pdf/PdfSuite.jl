@@ -4,6 +4,9 @@ include("PdfWriterTest.jl")
     test_pdf_layering()
 
 Static layered-architecture guard for `ProjecturedPDF`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedPDF`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_pdf_layering()
     main = get_package_source_root(ProjecturedPDF)
@@ -15,6 +18,7 @@ function test_pdf_layering()
                             getfield(ProjecturedPDF, n) isa Module &&
                             getfield(ProjecturedPDF, n) !== ProjecturedPDF &&
                             parentmodule(getfield(ProjecturedPDF, n)) !== ProjecturedPDF))
+    check_projectured_top_level("ProjecturedPDF")
 end
 
 """

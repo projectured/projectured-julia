@@ -6,6 +6,9 @@ include("LauncherOutputTest.jl")
     test_builder_layering()
 
 Static layered-architecture guard for `ProjecturedBuilder`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedBuilder`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_builder_layering()
     main = get_package_source_root(ProjecturedBuilder)
@@ -17,6 +20,7 @@ function test_builder_layering()
                             getfield(ProjecturedBuilder, n) isa Module &&
                             getfield(ProjecturedBuilder, n) !== ProjecturedBuilder &&
                             parentmodule(getfield(ProjecturedBuilder, n)) !== ProjecturedBuilder))
+    check_projectured_top_level("ProjecturedBuilder")
 end
 
 """

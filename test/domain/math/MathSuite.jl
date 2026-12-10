@@ -2,6 +2,9 @@
     test_math_layering()
 
 Static layered-architecture guard for `ProjecturedMath`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedMath`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_math_layering()
     main = get_package_source_root(ProjecturedMath)
@@ -13,6 +16,7 @@ function test_math_layering()
                             getfield(ProjecturedMath, n) isa Module &&
                             getfield(ProjecturedMath, n) !== ProjecturedMath &&
                             parentmodule(getfield(ProjecturedMath, n)) !== ProjecturedMath))
+    check_projectured_top_level("ProjecturedMath")
 end
 
 """

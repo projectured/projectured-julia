@@ -2,6 +2,9 @@
     test_pivot_layering()
 
 Static layered-architecture guard for `ProjecturedPivot`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedPivot`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_pivot_layering()
     main = get_package_source_root(ProjecturedPivot)
@@ -13,6 +16,7 @@ function test_pivot_layering()
                             getfield(ProjecturedPivot, n) isa Module &&
                             getfield(ProjecturedPivot, n) !== ProjecturedPivot &&
                             parentmodule(getfield(ProjecturedPivot, n)) !== ProjecturedPivot))
+    check_projectured_top_level("ProjecturedPivot")
 end
 
 """

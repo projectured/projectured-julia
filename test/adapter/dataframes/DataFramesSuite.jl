@@ -4,6 +4,9 @@
 Static layered-architecture guard for `ProjecturedDataFrames`. The modules
 that the package root binds from the packages below it are the aliases that
 the source files import.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedDataFrames`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_dataframes_layering()
     main = get_package_source_root(ProjecturedDataFrames)
@@ -15,6 +18,7 @@ function test_dataframes_layering()
                             getfield(ProjecturedDataFrames, n) isa Module &&
                             getfield(ProjecturedDataFrames, n) !== ProjecturedDataFrames &&
                             parentmodule(getfield(ProjecturedDataFrames, n)) !== ProjecturedDataFrames))
+    check_projectured_top_level("ProjecturedDataFrames")
 end
 
 """

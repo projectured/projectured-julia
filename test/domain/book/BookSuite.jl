@@ -2,6 +2,9 @@
     test_book_layering()
 
 Static layered-architecture guard for `ProjecturedBook`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedBook`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_book_layering()
     main = get_package_source_root(ProjecturedBook)
@@ -13,6 +16,7 @@ function test_book_layering()
                             getfield(ProjecturedBook, n) isa Module &&
                             getfield(ProjecturedBook, n) !== ProjecturedBook &&
                             parentmodule(getfield(ProjecturedBook, n)) !== ProjecturedBook))
+    check_projectured_top_level("ProjecturedBook")
 end
 
 """

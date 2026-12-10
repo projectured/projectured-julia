@@ -5,6 +5,9 @@ The static layered-architecture guard of the platform (see
 `ProjecturedKernelTest.check_layering`): the topological include order of its
 entry file, and the file inventory of `source/platform/`. The rule of the edges
 between its slices is `test_platform_slice_edges`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedPlatform`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_platform_layering()
     for pkg in _SOURCES
@@ -19,6 +22,7 @@ function test_platform_layering()
         known = pkg === ProjecturedPlatform ? PLATFORM_LAYERING_KNOWN : Pair{String,String}[]
         check_layering(main, pathof(pkg); name = String(nameof(pkg)), extra_aliases = aliases, known)
     end
+    check_projectured_top_level("ProjecturedPlatform")
 end
 
 """

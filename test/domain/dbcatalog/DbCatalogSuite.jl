@@ -2,6 +2,9 @@
     test_dbcatalog_layering()
 
 Static layered-architecture guard for `ProjecturedDBCatalog`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedDBCatalog`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_dbcatalog_layering()
     main = get_package_source_root(ProjecturedDBCatalog)
@@ -13,6 +16,7 @@ function test_dbcatalog_layering()
                             getfield(ProjecturedDBCatalog, n) isa Module &&
                             getfield(ProjecturedDBCatalog, n) !== ProjecturedDBCatalog &&
                             parentmodule(getfield(ProjecturedDBCatalog, n)) !== ProjecturedDBCatalog))
+    check_projectured_top_level("ProjecturedDBCatalog")
 end
 
 """

@@ -2,6 +2,9 @@
     test_openrouter_layering()
 
 Static layered-architecture guard for `ProjecturedOpenRouter`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedOpenRouter`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_openrouter_layering()
     main = get_package_source_root(ProjecturedOpenRouter)
@@ -13,6 +16,7 @@ function test_openrouter_layering()
                             getfield(ProjecturedOpenRouter, n) isa Module &&
                             getfield(ProjecturedOpenRouter, n) !== ProjecturedOpenRouter &&
                             parentmodule(getfield(ProjecturedOpenRouter, n)) !== ProjecturedOpenRouter))
+    check_projectured_top_level("ProjecturedOpenRouter")
 end
 
 """

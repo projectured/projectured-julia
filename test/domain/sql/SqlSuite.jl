@@ -2,6 +2,9 @@
     test_sql_layering()
 
 Static layered-architecture guard for `ProjecturedSQL`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedSQL`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_sql_layering()
     main = get_package_source_root(ProjecturedSQL)
@@ -13,6 +16,7 @@ function test_sql_layering()
                             getfield(ProjecturedSQL, n) isa Module &&
                             getfield(ProjecturedSQL, n) !== ProjecturedSQL &&
                             parentmodule(getfield(ProjecturedSQL, n)) !== ProjecturedSQL))
+    check_projectured_top_level("ProjecturedSQL")
 end
 
 """

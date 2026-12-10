@@ -164,6 +164,7 @@ requirement; the rule is its own lead sentence.
 | [PAR-INTERFACE-DECLARES-ONLY](#par-interface-declares-only) | An interface file declares; it never implements |
 | [PAR-QUALIFIED-EXTENSION](#par-qualified-extension) | Import the names a file extends; name every other module with bare `using ..Xxx`. The compiler does not check it, so a guard does |
 | [PAR-PARALLEL-TRIADS](#par-parallel-triads) | Keep the main/test/example triads parallel and minimal-environment runnable |
+| [PAR-TOP-LEVEL-DECLARES](#par-top-level-declares) | A top-level form of a source file only declares; the load of a package runs no code of the program |
 
 **Testing and verification**
 
@@ -1602,6 +1603,58 @@ opt-in-coupled suites. Registering a new domain/projection means editing the
 package's entry module (`include` + `using` + `export`). This is what lets
 `test_kernel()`…`test_domain()` run without SDL/ODBC/etc. installed — do not
 break it.
+
+### PAR-TOP-LEVEL-DECLARES
+
+**A top-level form of a source file only declares.** The load of a package
+evaluates the top-level forms of its files in order. A form that declares makes
+one known thing with one name. A form that runs code can change each object of
+the program, so an edit that reaches it makes the compile of the whole program
+again, and a copy of a loaded program can not trust its tables. So each
+top-level form of a file that the load of a package evaluates is one of these:
+
+- a method, a type, a constant or a macro;
+- a line of the structure: `module`, `using`, `import`, `export`, `public`, or
+  `include` of a path that a reader can compute with no load;
+- a docstring of a name, or of a form that declares;
+- a call of a macro of Julia that gives one form a property, around a form that
+  declares: `@inline`, `@noinline`, `@nospecialize`, `@generated`, `@kwdef`,
+  `@propagate_inbounds`, `@assume_effects`, `@constprop`, `@max_methods`; and
+  `@static if`, when each form of each branch declares;
+- a call of a macro whose expansion only declares: `@enum`, and these macros of
+  this repository: `@adapt_map_protocol`, `@cell_struct`, `@command`,
+  `@compile_ahead`, `@content_view`, `@document`, `@domain`, `@forward_protocol`,
+  `@forward_vector_protocol`, `@gestures`, `@insertion`, `@iomap`,
+  `@_printer_only`, `@projection`, `@projection_template`, `@rst_flat`,
+  `@rst_indented`, `@settings` and `@theme`. `@compile_ahead` defines a constant
+  whose value compiles the recorded calls when a build loads the package
+  ([compile-ahead.md](../design/compile-ahead.md)).
+
+Each other form breaks the rule: a loop, a condition, a block, a call of a
+function, an assignment, a global variable with no `const`, a call of
+`Core.eval` or of `@eval`, and a docstring that a comment separates from its
+definition. A table that parts fill is a function with a method for each part,
+not a call that adds an entry when the package loads. A name that passes from
+one module to another is a written `using`, `export` or `const` line, not a loop
+over `names(…)`. A new macro that declares goes on the list above and on the
+list of the guard.
+
+An `__init__` function runs at each start of a process, so it holds only work
+of a process: a handle of a library, a fact of the machine, a variable of the
+environment, an entry in a table of `Base`. The guard lists each file whose
+`__init__` does such work, with what it does.
+
+Machine-checked: `check_top_level` in `test/kernel/layering/CheckTopLevel.jl`
+reads each file that the load of a package evaluates, with the parser of Julia
+and with no load: the include tree of the entry file of the package inside
+`source/` and `package/`, and its package extensions. A script that a person or
+Pkg runs, such as `runtests.jl`, is not such a file. The layering test of each
+test package runs the guard over its package, its example package and itself,
+and `test_top_level` of the umbrella runs it over the whole repository. Today
+190 forms of `main` break the rule: the guard holds them on a known list, each
+with its reason, in `test/kernel/layering/ProjecturedTopLevel.jl`, and
+[the plan of the rule](../../plan/pending/the-top-level-of-the-sources-only-declares.md)
+removes them step by step.
 
 ## Testing and verification
 

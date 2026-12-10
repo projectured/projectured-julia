@@ -17,6 +17,9 @@ include("external/DbCatalogSyntaxTest.jl")
     test_odbc_layering()
 
 Static layered-architecture guard for `ProjecturedODBC`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedODBC`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_odbc_layering()
     main = get_package_source_root(ProjecturedODBC)
@@ -28,6 +31,7 @@ function test_odbc_layering()
                             getfield(ProjecturedODBC, n) isa Module &&
                             getfield(ProjecturedODBC, n) !== ProjecturedODBC &&
                             parentmodule(getfield(ProjecturedODBC, n)) !== ProjecturedODBC))
+    check_projectured_top_level("ProjecturedODBC")
 end
 
 "Run the ODBC database + catalog suite (skips when no DB is reachable)."

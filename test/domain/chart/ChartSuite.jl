@@ -2,6 +2,9 @@
     test_chart_layering()
 
 Static layered-architecture guard for `ProjecturedChart`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedChart`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_chart_layering()
     main = get_package_source_root(ProjecturedChart)
@@ -13,6 +16,7 @@ function test_chart_layering()
                             getfield(ProjecturedChart, n) isa Module &&
                             getfield(ProjecturedChart, n) !== ProjecturedChart &&
                             parentmodule(getfield(ProjecturedChart, n)) !== ProjecturedChart))
+    check_projectured_top_level("ProjecturedChart")
 end
 
 """

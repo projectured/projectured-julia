@@ -2,6 +2,9 @@
     test_research_layering()
 
 Static layered-architecture guard for `ProjecturedResearch`.
+
+It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedResearch`, its example
+package and its test package (`check_projectured_top_level`).
 """
 function test_research_layering()
     main = get_package_source_root(ProjecturedResearch)
@@ -13,6 +16,7 @@ function test_research_layering()
                             getfield(ProjecturedResearch, n) isa Module &&
                             getfield(ProjecturedResearch, n) !== ProjecturedResearch &&
                             parentmodule(getfield(ProjecturedResearch, n)) !== ProjecturedResearch))
+    check_projectured_top_level("ProjecturedResearch")
 end
 
 """
