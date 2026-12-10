@@ -7,6 +7,10 @@
 # `ProjecturedExample` umbrella.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection
+using ProjecturedPlatform.StyleModule: AtLeastSpacing, ExactSpacing, MultipleSpacing,
+    SingleSpacing
+
 const syntax_example         = Example("syntax",         make_syntax_document_example,         make_syntax_projection_example)
 const text_example           = Example("text",           make_text_document_example,           make_text_projection_example)
 const plain_text_example     = Example("plain_text",     make_plain_text_document_example,     make_plain_text_projection_example)

@@ -1,3 +1,13 @@
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.PrimitiveModule: ObjectField, get_object_field_name
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.TextModule: TextBlock, TextToGraphics
+using ProjecturedPlatform.WidgetModule: ObjectToWidget, WidgetSpinBox, WidgetSwitch,
+    WidgetToGraphics, WidgetToggle, make_object_field_widget,
+    make_object_field_widget_dispatch
+
 # Project an object into an editable widget form: ObjectToWidget makes a labelled
 # widget for each field (a text field, a checkbox), each holding an `ObjectField`
 # of the object, and the renderer draws the form with the rows of a hand-laid form

@@ -1,3 +1,6 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonString
+using ProjecturedPlatform.DraggingModule: DraggingState
+
 # Dragging example document: a flat JSON array wrapped in a DraggingState so its
 # elements can be reordered by drag-and-drop. The wrapper is transparent — the
 # array renders exactly as the plain `json` example would; DraggingProjection

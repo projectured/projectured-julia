@@ -1,3 +1,7 @@
+using ProjecturedPlatform.DraggingModule: DraggingProjection
+using ProjecturedPlatform.ProjectionAlgebraModule: NestingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 # Dragging example projection. DraggingState wraps a content sub-tree exactly the
 # way WidgetScrollPane does, so this mirrors `make_scrolling_projection`:
 # NestingProjection applies DraggingProjection at the wrapper and hands the inner

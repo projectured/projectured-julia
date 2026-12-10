@@ -1,6 +1,11 @@
 # Navigator example documents: a navigator, and the copy of its address that the
 # bar shows and a person edits.
 
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, RangeReferenceStep
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.NavigatorModule: Navigator, NavigatorAddress
+
 # A navigator on the vertical layout example, which shows the whole layout.
 make_navigator_document_example() = Navigator(make_vertical_layout_document_example())
 

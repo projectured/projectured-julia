@@ -1,3 +1,8 @@
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.GestureModule: KeyDownPattern
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.TooltipModule: TooltipContent, TooltipNote, TooltipWindowState
+
 # The content of a tooltip window that shows one layer, the tooltip of one part.
 make_tooltip_content_document_example() =
     TooltipContent(; layers = Tuple{String,Document}[("Save", PrimitiveString("Saves the file."))], shown = 1)

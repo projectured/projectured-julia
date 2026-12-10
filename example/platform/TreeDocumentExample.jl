@@ -3,6 +3,12 @@
 # through its decoration, so the example declares a document of its own and gives
 # it those methods, as a slice does for its kind of node.
 
+using ProjecturedKernel.DocumentModule: @document, Document
+using ProjecturedKernel.ReferenceModule: FieldReferenceStep, Reference
+using ProjecturedPlatform: TreeModule
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.TreeModule: DocumentTree
+
 """
     OutlineItem(title, items)
 

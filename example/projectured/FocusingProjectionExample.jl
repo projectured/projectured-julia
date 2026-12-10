@@ -1,3 +1,11 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonToSyntax
+using ProjecturedKernel.ReferenceModule: ElementReferenceStep, Reference
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, FocusingProjection,
+    RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+
 function make_focusing_projection_example(; measure=FontFileMeasure())
     ChainingProjection(
         FocusingProjection(

@@ -1,3 +1,6 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonInsertion, JsonNull, JsonNumber,
+    JsonObject, JsonObjectEntry, JsonString
+
 function make_json_document_example()
     JsonObject(
         "name"    => JsonString("Alice"),

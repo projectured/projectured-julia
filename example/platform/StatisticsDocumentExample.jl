@@ -1,3 +1,6 @@
+using ProjecturedPlatform.FrameStatisticsModule: FrameStatistics, FrameStatisticsRow,
+    FrameTimeSeries
+
 # The frame statistics of two measurements, a time and a count, over no recent frames.
 function make_frame_statistics_document_example()
     statistics = FrameStatistics()

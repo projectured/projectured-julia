@@ -1,3 +1,7 @@
+using ProjecturedPlatform.StyleModule: StyleFont, color_default
+using ProjecturedPlatform.TextModule: FilteredText, HighlightedText, TextBlock, TextLine,
+    TextString
+
 # A text that keeps only its lines with "dolor". The pattern is a field of the
 # document, so a form of it edits the filter.
 function make_text_filtering_document_example()

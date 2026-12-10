@@ -1,3 +1,10 @@
+using ProjecturedDBCatalog.DbCatalogModule: DbCatalogRdbms, DbCatalogTable
+using ProjecturedDatabase.DatabaseModule: DatabaseCredentials, DatabaseInstance,
+    get_db_catalog_foreign_keys
+using ProjecturedGraph.GraphModule: GraphEdge, GraphGraph, GraphVertex
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetTable
+
 function make_dbcatalog_document_example(;
         dbname=get(ENV, "PGDATABASE", "projectured_test"),
         user=get(ENV, "PGUSER", "projectured"),

@@ -1,3 +1,7 @@
+using ProjecturedKernel.EditorModule: BackgroundWorkRecord, BackgroundWorkStore
+using ProjecturedPlatform: BackgroundWorkModule
+using ProjecturedPlatform.BackgroundWorkModule: flush_background_work_log!
+
 # The log of the background work of a session: the rows of two works of the reads
 # of folders, one that ended and one that failed, copied from a store as the feed
 # of an editor copies them, so a test makes it with no editor.

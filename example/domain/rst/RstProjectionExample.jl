@@ -1,3 +1,9 @@
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics, WordWrapping
+using ProjecturedRST.RstModule: RstToSyntax
+
 # The source view: colourised raw reStructuredText, every marker on the page.
 function make_rst_projection_example(; measure=FontFileMeasure())
     ChainingProjection(

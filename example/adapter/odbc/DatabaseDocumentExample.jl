@@ -1,3 +1,5 @@
+using ProjecturedDatabase.DatabaseModule: RawDatabaseResult, execute_db_raw
+
 function make_database_adapter_example(;
         dsn=get(ENV, "TEST_ODBC_DSN",
                 "Driver={PostgreSQL Unicode};Server=localhost;Port=5432;" *

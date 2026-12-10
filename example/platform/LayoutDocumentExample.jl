@@ -1,3 +1,10 @@
+using ProjecturedKernel.ReferenceModule: ElementReferenceStep, FieldReferenceStep, Reference
+using ProjecturedPlatform.LayoutModule: AnchoredEntry, AnchoredLayout, ConstraintLayout,
+    FlowLayout, GridLayout, HorizontalLayout, LayoutConstraint, ScrollLayout, StackLayout,
+    VerticalLayout, constrain, make_layout_anchor
+using ProjecturedPlatform.StyleModule: Inset, Point2D, StyleColor
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetStyle
+
 """
     make_layout_document_example(; width, height)
 

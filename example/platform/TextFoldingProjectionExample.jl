@@ -1,3 +1,11 @@
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection,
+    PredicateDispatchingProjection, RecursiveProjection, TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.TextModule: TextBlock, TextBlockToScrollLayout, TextFolding,
+    TextGutter, TextGutterToGraphics, TextLine, TextLineNumbering, TextToGraphics
+using ProjecturedPlatform.WidgetModule: WidgetToGraphics
+
 # The lines are numbered, folded and drawn with their gutters in a chain. A block
 # of lines goes to that chain, and a block of spans, the text of a mark, to the
 # text, so the recursion prints the numbers and the triangles.

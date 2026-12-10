@@ -1,3 +1,12 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedMath.MathModule: MathAccent, MathAssignment, MathBigOperator,
+    MathBinaryOperation, MathCase, MathCases, MathDerivative, MathDifferential,
+    MathFraction, MathFunction, MathInsertion, MathMatrix, MathParenthesized, MathRadical,
+    MathRow, MathScript, MathSpace, MathSubscript, MathSuperscript, MathSymbol, MathText,
+    MathUnaryOperation, MathVariable
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 # Atomic math leaves — one meaningful instance each, for the catalog.
 make_math_variable_document_example()  = MathVariable("x")
 make_math_insertion_document_example() = MathInsertion()

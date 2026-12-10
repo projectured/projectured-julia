@@ -1,3 +1,15 @@
+using ProjecturedJSON.JsonModule: JsonArrayView, JsonDocument, JsonToSyntax
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedMarkdown.MarkdownModule: MarkdownDocument, MarkdownRootView,
+    MarkdownToSyntax
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, CopyingProjection,
+    RecursiveProjection, TypeDispatchingProjection, ViewingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextBlockToGraphicsCanvas, TextFolding,
+    TextView, TextViewToGraphicsCanvas
+
 # The stage that prints a Markdown document with a JSON part to the syntax. Each
 # domain prints its own nodes with its own table, and neither table names the
 # other; a collection of children copies, as it does in each of the two tables.

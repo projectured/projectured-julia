@@ -1,3 +1,8 @@
+using ProjecturedBook.BookModule: BookBook, BookChapter, BookInsertion, BookList,
+    BookParagraph, BookPicture
+using ProjecturedPlatform.StyleModule: StyleFont, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+
 # ── Atomic Book leaves — one meaningful instance each, for the catalog. ──
 make_book_paragraph_document_example() =
     BookParagraph(TextBlock(TextLine(TextString("Reactive cells propagate changes automatically.",

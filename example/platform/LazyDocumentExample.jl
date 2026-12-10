@@ -1,3 +1,7 @@
+using ProjecturedKernel.CellModule: set_cell_computation!, set_cell_value!
+using ProjecturedPlatform.CollectionModule: ListNode
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+
 # Helper to create a ListNode with lazy thunk for next direction
 function lazy_node(value, next_thunk::Function)
     node = ListNode(value)

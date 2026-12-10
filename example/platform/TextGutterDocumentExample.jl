@@ -3,6 +3,16 @@
 # pane smaller than the text, so the gutter stays at the left edge while the lines
 # scroll.
 
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, layout_none
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.StyleModule: Point2D, StyleFont, color_default,
+    color_solarized_red
+using ProjecturedPlatform.TextModule: TextBlock, TextDocument, TextGutter, TextLine,
+    TextString
+using ProjecturedPlatform.WidgetModule: WidgetCheckbox, WidgetScrollPane
+
 # A breakpoint: a red dot, as a canvas of 10 by 10.
 _make_text_gutter_breakpoint() =
     GraphicsCanvas(Cell(Int32(0)), Cell(Int32(0)), Cell(Int32(10)), Cell(Int32(10)),

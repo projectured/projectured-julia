@@ -1,3 +1,7 @@
+using ProjecturedJSON.JsonModule: parse_json
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedMarkdown.MarkdownModule: parse_markdown
+
 # The workflow "Ship the CSV importer" at its last stage, with elements of three
 # other domains: the settings of the importer as JSON under the goal, the design
 # note as a Markdown page under the parser, and the entry point of the parser as

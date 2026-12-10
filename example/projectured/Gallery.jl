@@ -9,6 +9,48 @@
 # point (`run_example("json")`) lives in the `ProjecturedExample` umbrella, which
 # owns the global registry.
 
+using ProjecturedConsole.ConsoleModule: ConsoleBackend
+using ProjecturedKernel.BackendModule: get_display_size, record_video, write_to_devices!
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.DeviceModule: Device, Keyboard
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.EditorModule: make_editor, post_operation!, run_editor!
+using ProjecturedKernel.EventModule: KeyPress, ModifierKeys
+using ProjecturedKernel.FaultModule: FaultPolicy, attach_fault_target!
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: @reference, EmptyReference, is_reference_equal,
+    is_reference_prefix, strip_reference_types
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.ApplicationModule: default_backend
+using ProjecturedPlatform.AssistantModule: AgentEventFeed, Assistant
+using ProjecturedPlatform.ClipboardModule: make_clipboard_document,
+    make_clipboard_projection
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation
+using ProjecturedPlatform.DraggingModule: make_dragging_document, make_dragging_projection
+using ProjecturedPlatform.FaultViewModule: FaultLog, make_fault_tolerant_projection
+using ProjecturedPlatform.FocusModule: FocusCyclingProjection
+using ProjecturedPlatform.GestureHelpModule: GestureHelpDecoratorProjection,
+    GestureHelpState, GestureMap, make_gesture_map_projection
+using ProjecturedPlatform.GestureLogModule: GestureLog, GestureLogOverlayProjection,
+    GestureLogRecordingProjection, default_gesture_log_filter
+using ProjecturedPlatform.NaturalModule: make_natural_tooltip_row
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, CopyingProjection,
+    IdentityProjection, NestingProjection, RecursiveProjection,
+    ReferenceDispatchingProjection, TypeDispatchingProjection
+using ProjecturedPlatform.ScreenModule: EscapeQuittingProjection, ScreenDocument,
+    ScreenToScreen, WindowDocument, WindowManagingProjection, make_tracking_screen
+using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SystemProcessModule: SystemProcessFeed
+using ProjecturedPlatform.TaskModule: TaskFeed
+using ProjecturedPlatform.TextModule: ReferenceToHumanReadableText, ReferenceToText,
+    TextBlock, TextDocument, TextLine, TextString, TextToGraphics, WordWrapping
+using ProjecturedPlatform.TooltipModule: TooltipDecoratorProjection, TooltipSource,
+    wrap_tooltip_window
+using ProjecturedPlatform.WidgetModule: wrap_context_menu_window
+
 function run_example(example::Example; kwargs...)
     run_example([example]; kwargs...)
 end

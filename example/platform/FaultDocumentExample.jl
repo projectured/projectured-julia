@@ -1,3 +1,5 @@
+using ProjecturedPlatform.FaultViewModule: FaultLog, FaultLogEntry
+
 # A fault log of two lines: a fault found in three places, and one found once.
 function make_fault_log_document_example()
     log = FaultLog()

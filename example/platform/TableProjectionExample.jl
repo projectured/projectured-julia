@@ -1,3 +1,6 @@
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont
+
 # Table examples render a `WidgetTable` (the single table abstraction). The
 # renderer delegates positioning to a GridLayout and recurses each cell document
 # through the projection, so the recursion must dispatch widgets, layouts, and

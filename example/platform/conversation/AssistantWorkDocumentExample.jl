@@ -5,6 +5,17 @@
 # events of the agent apply as the feed of a window applies them, and each time
 # that the page shows is fixed.
 
+using ProjecturedKernel.AgentModule: AgentPlanEntry, AgentPlanUpdate, AgentSubagentUpdate,
+    AgentUsageUpdate
+using ProjecturedKernel.LlmModule: LlmMessage, LlmText
+using ProjecturedPlatform.AssistantModule: AgentBackgroundTask, AgentBackgroundTaskResult,
+    AgentNotice, AgentTerminalCommand, Assistant, AssistantWork, apply_agent_event!
+using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationPart,
+    ConversationTurn, EvaluatorForm, make_evaluator_arguments_text
+using ProjecturedPlatform.TaskModule: ProgramTask, TaskDocument, TaskExecution,
+    add_task_execution!, finish_task_execution!, make_task_execution_shadow,
+    update_task_execution!
+
 # The time at which the background task of the example started, in seconds since
 # the epoch.
 const _EXAMPLE_WORK_START = 1_760_004_500.0

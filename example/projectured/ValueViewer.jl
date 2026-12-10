@@ -14,6 +14,16 @@
 # reaches.
 # ──────────────────────────────────────────────────────────────────────────
 
+using ProjecturedKernel.BackendModule: get_display_size
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedPlatform.ApplicationModule: default_backend
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection
+using ProjecturedPlatform.ReflectionModule: AReflectedNode, DepthPolicy, ReflectionFeed,
+    ReflectionToWidget, reflect_document
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.WidgetModule: WidgetToGraphics
+
 """
     make_value_viewer(value; tree = true, depth = 1, elements = 20,
                       measure = FontFileMeasure()) -> (document, projection)

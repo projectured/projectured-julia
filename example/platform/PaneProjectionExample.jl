@@ -1,3 +1,16 @@
+using ProjecturedPlatform.DomainModule: DocumentInsertion, DocumentNothing
+using ProjecturedPlatform.FocusModule: FocusCyclingProjection
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.PaneModule: PaneToWidget, default_new_pane_tab
+using ProjecturedPlatform.PrimitiveModule: PrimitiveDocument
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, color_solarized_gray
+using ProjecturedPlatform.SyntaxModule: DocumentInsertionToSyntaxLeaf, ObjectToSyntax,
+    SyntaxToText
+using ProjecturedPlatform.TextModule: PrimitiveToText, TextToGraphics
+using ProjecturedPlatform.WidgetModule: WidgetToGraphics
+
 # The pane-tree projection: two stages, exactly as the plan describes them.
 #
 #   1. `PaneToWidget` turns the layout tree into split panes and tabbed panes. A

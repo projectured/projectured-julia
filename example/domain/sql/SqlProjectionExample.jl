@@ -1,3 +1,9 @@
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedSQL.SqlModule: SqlToSyntax
+
 function make_sql_syntax_projection_example(; measure=FontFileMeasure())
     ChainingProjection(
         RecursiveProjection(SqlToSyntax()),

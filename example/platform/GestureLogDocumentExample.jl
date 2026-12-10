@@ -1,3 +1,7 @@
+using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.OperationModule: DoNothingOperation
+using ProjecturedPlatform.GestureLogModule: GestureLog, record_gesture!
+
 # A gesture log of a run of typed characters, folded into one entry, and a key that does something else.
 function make_gesture_log_document_example()
     log = GestureLog()

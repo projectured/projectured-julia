@@ -1,3 +1,6 @@
+using ProjecturedPlatform.StyleModule: StyleFont, color_default
+using ProjecturedPlatform.TextModule: HighlightedText, TextBlock, TextLine, TextString
+
 # A text whose matches of "dolor" are highlighted. The pattern is a field of the
 # document, so a form of it edits the highlight.
 function make_text_highlighting_document_example()

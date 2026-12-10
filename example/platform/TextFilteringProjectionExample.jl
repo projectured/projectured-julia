@@ -1,3 +1,9 @@
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, IdentityProjection,
+    RecursiveProjection, TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.TextModule: FilteredText, FilteredTextToText, HighlightedText,
+    HighlightedTextToText, TextBlock, TextToGraphics
+
 # The text stage keeps the lines of a `FilteredText` that match its pattern, and
 # passes a plain block through; the graphics stage draws the block that comes
 # back.

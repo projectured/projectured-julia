@@ -3,6 +3,17 @@
 # `SqlToCellTable` over an ODBC `OdbcConnectionPool`. The static SQL→syntax
 # projections stay in the base example package.
 
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveDocument,
+    PrimitiveNumber, PrimitiveString
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: PrimitiveBoolToSyntaxLeaf,
+    PrimitiveNumberToSyntaxLeaf, PrimitiveStringToSyntaxLeaf, SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedPlatform.WidgetModule: CellTableToWidgetTable, WidgetToGraphics
+
 function make_sql_table_projection_example(; measure=FontFileMeasure(),
                                              pool=OdbcConnectionPool(),
                                              instance=make_database_instance_document_example())

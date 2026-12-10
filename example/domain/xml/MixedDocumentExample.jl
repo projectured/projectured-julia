@@ -1,3 +1,6 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber, JsonObject, JsonString
+using ProjecturedXML.XmlModule: XmlAttribute, XmlElement, XmlText
+
 function make_mixed_document_example()
     JsonObject(
         "meta" => JsonObject(

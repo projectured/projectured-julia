@@ -1,3 +1,13 @@
+using ProjecturedFormula.FormulaModule: ComputeFormulasOperation, FormulaEnvironment,
+    FormulaFormula
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ReferenceModule: @reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedMarkdown.MarkdownModule: MarkdownCode, MarkdownHeading, MarkdownList,
+    MarkdownListItem, MarkdownParagraph, MarkdownRoot, MarkdownStrong, MarkdownText
+using ProjecturedMath.MathModule: parse_math
+
 # A page of prose that holds a sheet: the Markdown says what the sheet computes,
 # and the sheet computes it. The formulas edit as in any sheet: change the
 # principal, the rate or the term and press Enter, and the payment and the totals

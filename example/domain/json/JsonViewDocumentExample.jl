@@ -1,3 +1,13 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayView, JsonFile, JsonInsertion,
+    JsonNumber, JsonObject, JsonObjectView, JsonString, JsonStringView
+using ProjecturedKernel.ReferenceModule: @reference, concat_references
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.FileFormatModule: make_file_view
+using ProjecturedPlatform.LayoutModule: Fill, HorizontalLayout, LayoutConstraint,
+    VerticalLayout
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.UndoModule: UndoBuffer
+
 # One JSON string in two views at three places of a vertical layout. The first and
 # the third place show view A, so they share its caret; the second place shows
 # view B, with a caret of its own. The string holds no caret.

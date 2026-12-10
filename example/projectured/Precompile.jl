@@ -5,6 +5,15 @@
 # walk over it reaches each pair of a printer and a node type. The catalog
 # coverage test uses these walks to check that each atom renders and parses.
 
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics, find_natural_file_format,
+    print_natural_text
+using ProjecturedPlatform.SerializationModule: parse_document_string
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 """
     precompile_atoms(atoms; projection = NaturalToGraphics(…)) -> Int
 

@@ -1,3 +1,11 @@
+using ProjecturedFormula.FormulaModule: ComputeFormulasOperation, FormulaEnvironment,
+    FormulaFormula, FormulaInsertion
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedKernel.OperationModule: evaluate_operation
+using ProjecturedKernel.ReferenceModule: @reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedMath.MathModule: parse_math
+
 function make_formula_document_example()
     # A sheet in which a formula refers to another by its name. Each row shows one
     # feature to try: change `A`, and every formula that reads it computes again;

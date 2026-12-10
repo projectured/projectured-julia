@@ -1,3 +1,9 @@
+using ProjecturedKernel.ReferenceModule: @reference, concat_references
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: StyleFont, StyleText, color_default
+using ProjecturedPlatform.TextModule: TextView, make_flat_caret_reference, make_text_block
+
 # One text in two views at three places of a vertical layout. The first and the
 # third place show view A, so they share its caret; the second place shows view B,
 # with a caret of its own. The text holds no caret.

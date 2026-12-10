@@ -1,3 +1,8 @@
+using ProjecturedMarkdown.MarkdownModule: MarkdownCode, MarkdownCodeBlock, MarkdownEmphasis,
+    MarkdownFencedDocument, MarkdownHeading, MarkdownImage, MarkdownInsertion, MarkdownLink,
+    MarkdownList, MarkdownListItem, MarkdownParagraph, MarkdownQuote, MarkdownRoot,
+    MarkdownStrong, MarkdownTable, MarkdownTableRow, MarkdownText, MarkdownThematicBreak
+
 # Atomic Markdown leaves — one meaningful instance each, for the catalog.
 function make_markdown_text_document_example()
     MarkdownText("Hello, world")

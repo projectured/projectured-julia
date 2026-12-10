@@ -1,3 +1,14 @@
+using ProjecturedJSON.JsonModule: JsonNullToSyntaxLeaf, JsonObject, JsonStringToSyntaxLeaf,
+    JsonToSyntax
+using ProjecturedKernel.ReferenceModule: @reference
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    SortingAtProjection, WindowInputUnwrappingProjection
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxLeafToText, SyntaxToText
+using ProjecturedPlatform.TextModule: SelectionInverting, TextToGraphics
+
 function make_json_projection_example(; measure=FontFileMeasure())
     ChainingProjection(
         RecursiveProjection(JsonToSyntax()),

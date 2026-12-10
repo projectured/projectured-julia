@@ -1,3 +1,8 @@
+using ProjecturedPlatform.StyleModule: Point2D, StyleFont, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextDocument, TextFold, TextLine,
+    TextString
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane
+
 # A small JSON text whose object and whose list fold, in a scroll pane. The fold of
 # the list gives a placeholder that shows its brackets, `…],`, so the closed list
 # reads as one line; the numbers of the lines after a closed fold stay.

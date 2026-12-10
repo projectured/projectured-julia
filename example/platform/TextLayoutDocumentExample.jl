@@ -3,6 +3,9 @@
 # document says what to look at. `make_text_layout_projection_example` lays them
 # out.
 
+using ProjecturedPlatform.StyleModule: StyleFont, color_default, color_solarized_violet
+using ProjecturedPlatform.TextModule: TextBlock, TextGraphics, TextLine, TextString
+
 _make_layout_heading(text) = TextString(text, StyleFont("Ubuntu", 24; weight = 700), color_default)
 _make_layout_prose(text) = TextString(text, StyleFont("Ubuntu", 20), color_default)
 _make_layout_code(text) = TextString(text, StyleFont("Ubuntu Mono", 20), color_solarized_violet)

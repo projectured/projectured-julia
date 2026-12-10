@@ -1,4 +1,17 @@
 
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep
+using ProjecturedPlatform.FocusModule: FocusCyclingProjection
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, IdentityProjection,
+    NestingProjection, RecursiveProjection, ReferenceDispatchingProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.ScreenModule: ScreenToScreen, WindowDocument,
+    WindowManagingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.TextModule: TextBlock, TextToGraphics
+using ProjecturedPlatform.WidgetModule: WidgetToGraphics
+
 # The standard widget projection: recursively dispatches every widget node
 # through WidgetToGraphics. The light theme drives all colors, radius and
 # spacing — see WidgetTheme. Use this for every per-widget example whose content

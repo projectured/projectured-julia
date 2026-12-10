@@ -1,3 +1,11 @@
+using ProjecturedPlatform.AssistantModule: AssistantToWidgetSplitPane
+using ProjecturedPlatform.ConversationModule: make_conversation_draft_row,
+    make_conversation_row
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.WidgetModule: WidgetToGraphics
+
 """
     make_assistant_projection_example(; measure=FontFileMeasure())
 

@@ -12,6 +12,22 @@
 # without the multi-minute `create_app` build.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedConsole.ConsoleModule: ConsoleBackend
+using ProjecturedJSON.JsonModule: JsonInsertion
+using ProjecturedJulia.JuliaModule: JuliaInsertion
+using ProjecturedKernel.BackendModule: get_display_size
+using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
+using ProjecturedKernel.EditorModule: Editor
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, WindowInput
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.OperationModule: Operation, evaluate_operation
+using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedPlatform.ApplicationModule: default_backend, evaluate_reachable_cells!
+using ProjecturedPlatform.FileFormatModule: read_document_file, write_document_file!
+using ProjecturedPlatform.SerializationModule: load_file
+using ProjecturedSQL.SqlModule: SqlInsertion
+using ProjecturedXML.XmlModule: XmlInsertion
+
 """
     EditorDomain(name; make_empty_document, make_projection, load_file=nothing, save_file=nothing)
 

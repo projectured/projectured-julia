@@ -1,3 +1,7 @@
+using ProjecturedFormula.FormulaModule: FormulaEnvironment
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 # The page of `make_formula_report_document_example`: the natural renderer stacks
 # the blocks of the page, and draws each one through its own chain, the prose as
 # rendered Markdown and the sheet as the text of its formulas. The sheet is the

@@ -15,6 +15,14 @@
 # delay before the next entry.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedJSON.JsonModule: JsonInsertion
+using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
+using ProjecturedKernel.PlaybackModule: play_live!
+using ProjecturedKernel.ReferenceModule: @reference, EmptyReference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
+
 """
     LiveExample(name, example, timeline; initial_selection=nothing,
                 width=900, height=600, fps=30)

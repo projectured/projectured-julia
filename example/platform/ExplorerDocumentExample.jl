@@ -3,6 +3,10 @@
 # of cards. The entries are outlines and a dashboard, plain documents, so a test
 # makes them with no editor and no folder.
 
+using ProjecturedPlatform.ExplorerModule: Dashboard, DashboardCard, Explorer,
+    ExplorerSearch, ExplorerSection
+using ProjecturedPlatform.TreeModule: DocumentTree
+
 # A dashboard of one card, which shows an outline as a tree.
 make_dashboard_document_example() =
     Dashboard("Study", Any[DashboardCard("Concepts",

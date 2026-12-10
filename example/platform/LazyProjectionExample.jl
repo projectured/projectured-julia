@@ -1,3 +1,15 @@
+using ProjecturedKernel.ClockModule: get_reactive_clock_time
+using ProjecturedPlatform.CollectionModule: ListNode, count_computed_nodes
+using ProjecturedPlatform.LayoutModule: Content, Fill, GridLayout
+using ProjecturedPlatform.PaneModule: find_pane, focus_pane!, open_pane!
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, NestingProjection,
+    RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: CollectionToSyntax, PrimitiveNumberToSyntaxLeaf,
+    SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetScrollPane
+
 function make_lazy_projection_example(; measure=FontFileMeasure())
     ChainingProjection(
         NestingProjection(CollectionToSyntax(), PrimitiveNumberToSyntaxLeaf()),

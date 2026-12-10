@@ -1,3 +1,13 @@
+using ProjecturedGraph.GraphModule: GraphGraphToGraphLayout, GraphLayoutToGraphicsCanvas,
+    make_deferred_layout_engine
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, NestingProjection,
+    RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedProcess.ProcessModule: ProcessDiagramToGraph, ProcessToProcessDiagram,
+    ProcessToSyntax, ProcessToSyntaxLabel
+
 # The natural notation pipeline: the process/julia merged dispatch table through
 # the shared Syntax → Text → Graphics tail every domain ends with.
 function make_process_projection_example(; measure=FontFileMeasure())

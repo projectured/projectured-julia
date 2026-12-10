@@ -1,3 +1,5 @@
+using ProjecturedDatabase.DatabaseModule: DatabaseCredentials, DatabaseInstance
+
 function make_database_instance_document_example()
     DatabaseInstance(
         database="projectured_test",

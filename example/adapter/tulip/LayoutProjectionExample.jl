@@ -5,6 +5,8 @@
 # for the dependency-free `FallbackConstraintSolver`. Building the projection is
 # cheap; the LP solve happens lazily when the projection is printed.
 
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 function make_constraint_layout_tulip_projection_example(; measure=FontFileMeasure())
     make_constraint_layout_projection_example(; measure=measure,
                                               solver=TulipConstraintSolver())

@@ -2,6 +2,9 @@
 # `PivotTable` through the seam `make_graphics_projection` of the pivot domain,
 # and the widgets and the cell documents inside it through its own rows.
 
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont
+
 """
     make_pivot_projection_example(; measure = FontFileMeasure())
 

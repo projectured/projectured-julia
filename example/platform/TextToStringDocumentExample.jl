@@ -1,3 +1,6 @@
+using ProjecturedPlatform.StyleModule: StyleColor, StyleFont, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+
 function make_text_to_string_document_example()
     TextBlock(
         TextLine(

@@ -9,6 +9,12 @@
 # domain's data model: any AbstractVector works, so a data-frame column would
 # drop straight in without the chart package knowing about data frames.
 
+using ProjecturedChart.ChartModule: Chart, ChartAxis, ChartBarSeries, ChartCategoryAxis,
+    ChartHistogramSeries, ChartLegend, ChartLineSeries, ChartPlot, ChartScatterSeries,
+    ChartStripSeries
+using ProjecturedPlatform.StyleModule: color_solarized_cyan, color_solarized_violet
+using ProjecturedPlatform.WidgetModule: WidgetSplitPane, WidgetTable
+
 _chart_ramp(n, lo, hi) = collect(range(lo, hi; length=n))
 
 # A deterministic wobble, so the examples render identically every run without

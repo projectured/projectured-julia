@@ -1,3 +1,5 @@
+using ProjecturedPlatform.SyntaxModule: SyntaxDocument, SyntaxLeaf, SyntaxNode
+
 function make_syntax_document_example()
     SyntaxNode(SyntaxDocument[
         SyntaxLeaf("defun"),

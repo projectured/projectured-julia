@@ -1,6 +1,11 @@
 # One diagram of each kind, read from its text, as a Mermaid fence of a Markdown
 # page holds it.
 
+using ProjecturedMermaid.MermaidModule: MermaidFrame, MermaidFrameSection, MermaidLink,
+    MermaidLinkChain, MermaidMessage, MermaidNode, MermaidNote, MermaidParticipant,
+    MermaidPieSlice, MermaidState, MermaidStateNote, MermaidSubgraph, MermaidTransition,
+    parse_mermaid
+
 function make_mermaid_sequence_diagram_document_example()
     parse_mermaid("""
         sequenceDiagram

@@ -1,3 +1,10 @@
+using ProjecturedKernel.ReferenceModule: @reference, concat_references
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: StyleFont, color_default, color_solarized_gray
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxLeafView
+using ProjecturedPlatform.TextModule: TextString
+
 # One syntax leaf in two views at three places of a vertical layout. The first and
 # the third place show view A, so they share its caret; the second place shows
 # view B, with a caret of its own. The leaf and its text hold no caret.

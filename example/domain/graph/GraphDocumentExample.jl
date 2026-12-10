@@ -3,6 +3,15 @@
 # be anything." The vertices are held in the GraphGraph and referenced by the
 # edges by identity.
 
+using ProjecturedGraph.GraphModule: EdgeLayout, GraphEdge, GraphGraph, GraphLayout,
+    GraphVertex, VertexLayout
+using ProjecturedJSON.JsonModule: JsonBool, JsonNumber, JsonObject, JsonString
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.StyleModule: StyleFont, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedPlatform.WidgetModule: WidgetTable
+using ProjecturedXML.XmlModule: XmlAttribute, XmlElement, XmlText
+
 function make_graph_document_example()
     # Vertex 1: a tiny table (2 columns: Name / Role).
     table = WidgetTable(;

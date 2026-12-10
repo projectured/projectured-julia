@@ -9,6 +9,15 @@
 # recording carries every tool a person sitting at the window has.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedKernel.EditorModule: build_editor, run_editor!
+using ProjecturedKernel.FaultModule: FaultPolicy
+using ProjecturedPlatform.ApplicationModule: make_application_assistant,
+    make_application_content_projections, make_application_document,
+    make_application_projection, make_application_wrappers, start_application!
+using ProjecturedPlatform.FaultViewModule: FaultSettings
+using ProjecturedPlatform.SettingsModule: get_settings_group!, make_settings
+using ProjecturedPlatform.StyleModule: Appearance, FontFileMeasure
+
 # The selection on the content of the first file tab of the main group of the
 # window `tree`, as a press on that tab gives it.
 function _focus_first_file_tab!(tree)

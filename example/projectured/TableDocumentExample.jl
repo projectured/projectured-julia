@@ -2,6 +2,12 @@
 # are domain documents recursed by the projection. The first variant uses JSON
 # cells; the second uses Primitive / Math cells.
 
+using ProjecturedJSON.JsonModule: JsonNumber, JsonString
+using ProjecturedMath.MathModule: MathBinaryOperation, MathParenthesized, MathVariable
+using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber, PrimitiveString
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: WidgetTable
+
 function make_table_document_example()
     WidgetTable(;
         position = Point2D(40, 40), column_headers = Any[JsonString("Name"), JsonString("Age"), JsonString("City")],

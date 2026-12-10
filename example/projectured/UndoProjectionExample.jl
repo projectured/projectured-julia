@@ -1,3 +1,16 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayToSyntaxNode, JsonBool,
+    JsonBoolToSyntaxLeaf, JsonInsertion, JsonInsertionToSyntaxLeaf, JsonNull,
+    JsonNullToSyntaxLeaf, JsonNumber, JsonNumberToSyntaxLeaf, JsonObject, JsonObjectEntry,
+    JsonObjectEntryToSyntaxNode, JsonObjectToSyntaxNode, JsonString, JsonStringToSyntaxLeaf
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, CopyingProjection,
+    RecursiveProjection, TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedPlatform.UndoModule: UndoBuffer, UndoBufferToAnyProjection,
+    UndoBufferToSyntax
+
 # Projects an UndoBuffer down to graphics. The undo projection sits at the top of
 # the recursion: it prints the document the buffer holds and answers that output,
 # so the buffer is invisible, and the same dispatcher turns that JSON into a

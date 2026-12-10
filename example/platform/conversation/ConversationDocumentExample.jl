@@ -1,3 +1,12 @@
+using ProjecturedJulia.JuliaModule: JuliaIdentifier, parse_julia
+using ProjecturedMarkdown.MarkdownModule: parse_markdown
+using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationDraft,
+    ConversationPart, ConversationTurn, EvaluatorForm, EvaluatorToplevel,
+    make_conversation_thinking_part, make_evaluator_arguments_text,
+    make_evaluator_result_text
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+
 # A standalone conversation document — the chat history on its own, with no
 # Assistant wrapper / input box. Lets the conversation rendering be
 # tested in isolation (`test_example(conversation_widget_example)`,

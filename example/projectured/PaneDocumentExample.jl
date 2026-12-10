@@ -4,6 +4,13 @@
 # strings, because the pane slice sits below every source domain. This tier is
 # above them, so a tab here can hold the json example document itself.
 
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    get_pane_tab_reference
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.StyleModule: Inset
+using ProjecturedPlatform.WidgetModule: WidgetSplitPane, WidgetTabbedPane
+
 # Three tab groups, and the focused tab holds the json example document.
 #
 #   +-----------------+-----------+

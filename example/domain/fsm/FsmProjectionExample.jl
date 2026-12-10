@@ -1,3 +1,13 @@
+using ProjecturedFSM.FsmModule: FsmDiagramToGraph, FsmToFsmDiagram, FsmToSyntax,
+    FsmToSyntaxLabel
+using ProjecturedGraph.GraphModule: FruchtermanReingoldLayout, GraphGraphToGraphLayout,
+    GraphLayoutToGraphicsCanvas
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, NestingProjection,
+    RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+
 # The natural notation pipeline: the fsm/julia merged dispatch table through
 # the shared Syntax → Text → Graphics tail every domain ends with.
 function make_fsm_projection_example(; measure=FontFileMeasure())

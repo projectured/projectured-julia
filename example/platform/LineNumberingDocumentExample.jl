@@ -1,3 +1,6 @@
+using ProjecturedPlatform.StyleModule: StyleFont, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+
 function make_line_numbering_document_example()
     TextBlock(
         TextLine(TextString("Lorem ipsum dolor sit amet,", StyleFont("Ubuntu Mono", 20), color_default)),

@@ -1,3 +1,18 @@
+using ProjecturedJSON.JsonModule: JsonDocument
+using ProjecturedJulia.JuliaModule: JuliaDocument
+using ProjecturedMarkdown.MarkdownModule: MarkdownDocument, MarkdownRoot,
+    MarkdownRootToVerticalLayout
+using ProjecturedPlatform.ConversationModule: ConversationComposerToWidget,
+    ConversationToWidget
+using ProjecturedPlatform.GraphicsModule: GraphicsDocument
+using ProjecturedPlatform.LayoutModule: VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, IdentityProjection,
+    RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedXML.XmlModule: XmlDocument
+using ProjecturedYAML.YamlModule: YamlDocument
+
 # Render a widget tree (from ConversationToWidget / the composer) to graphics,
 # including the part-content documents embedded in the cards.
 #

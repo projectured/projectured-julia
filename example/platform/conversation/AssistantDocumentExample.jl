@@ -1,3 +1,7 @@
+using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
+    FieldReferenceStep, RangeReferenceStep
+using ProjecturedPlatform.AssistantModule: Assistant, AssistantList
+
 """
     make_assistant_document_example(; backend = :none, model = "") -> Assistant
 

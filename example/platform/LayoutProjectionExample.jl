@@ -1,3 +1,12 @@
+using ProjecturedPlatform.LayoutModule: ConstraintLayout, ConstraintLayoutToGraphicsCanvas,
+    FallbackConstraintSolver, FlowLayout, FlowLayoutToGraphicsCanvas, GridLayout,
+    GridLayoutToGraphicsCanvas, HorizontalLayout, HorizontalLayoutToGraphicsCanvas,
+    VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.WidgetModule: WidgetToGraphics
+
 """
     make_layout_projection_example(; measure)
 

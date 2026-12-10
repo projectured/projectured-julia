@@ -1,3 +1,6 @@
+using ProjecturedPlatform.CollectionModule: CellTable, CellVector, ListNode
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+
 function make_collection_document_example()
     CellVector(
         PrimitiveString("banana     (1)"),

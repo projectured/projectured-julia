@@ -1,3 +1,6 @@
+using ProjecturedPlatform.StyleModule: ColorRole
+using ProjecturedPlatform.TextModule: MarkedText, TextMark
+
 # A piece of C code whose names are marked in the colours of their kinds, as a
 # language server gives them: `main` is a function, and `count` is a variable. A
 # key, Enter and a paste edit the string; the marks stay where they are.

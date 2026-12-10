@@ -8,6 +8,18 @@
 # `post_operation!` — the omnet watch, the runners of the fault examples —
 # demonstrates it. The fault store's wake shows in `fault_print_example`.
 
+using ProjecturedKernel.EditorModule: run_editor!
+using ProjecturedKernel.FeedModule: Feed
+using ProjecturedPlatform.ApplicationModule: default_backend
+using ProjecturedPlatform.FrameStatisticsModule: FrameStatistics, FrameStatisticsFeed
+using ProjecturedPlatform.MessageLogModule: MessageLog, MessageLogFeed, MessageLogStore,
+    MessageLogToSyntax, record_message!
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+
 """
     make_message_log_feed_projection_example(; measure = FontFileMeasure())
 

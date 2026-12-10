@@ -19,6 +19,10 @@
 # Embedded guards and actions are real Julia subtrees, written here as source
 # and parsed once (`parse_julia`) rather than hand-assembled node by node.
 
+using ProjecturedFSM.FsmModule: FsmComponent, FsmEvent, FsmInsertion, FsmMachine, FsmState,
+    FsmTimer, FsmTransition, FsmVariable
+using ProjecturedJulia.JuliaModule: parse_julia
+
 # Atomic documents for the catalog.
 make_fsm_variable_document_example()   = FsmVariable("num_retries"; default = parse_julia("0"))
 make_fsm_timer_document_example()      = FsmTimer("tx_timer")

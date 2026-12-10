@@ -1,3 +1,7 @@
+using ProjecturedPlatform.StyleModule: Inset, Point2D
+using ProjecturedPlatform.WidgetModule: Action, Shortcut, WidgetMenu, WidgetMenuItem,
+    WidgetScrollPane, WidgetShell, WidgetStatusBar, WidgetTabbedPane, WidgetToolbar
+
 # Lightweight wrapper that escapes the surrounding projection's type-dispatch
 # path so an arbitrary Julia value (the editor's document, projection, …) can
 # be embedded in a widget tree without the widget projection trying to render

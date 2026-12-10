@@ -14,6 +14,26 @@
 # would drive into the throw. They run by value, exactly as
 # `make_dvdrental_relationship_example()` does.
 
+using ProjecturedJSON.JsonModule: JsonObject, JsonString, JsonToSyntax
+using ProjecturedKernel.AgentModule: Agent, run_turn!
+using ProjecturedKernel.BackendModule: Backend, configure_devices!, get_display_size,
+    get_pointer_position, initialize_backend!, open_native_windows!, quit_backend!,
+    take_from_devices!, wait_for_input, wake_backend!, write_to_devices!
+using ProjecturedKernel.EditorModule: run_editor!
+using ProjecturedKernel.EventModule: KeyDown
+using ProjecturedKernel.IntentModule: Intent
+using ProjecturedKernel.IoMapModule: get_iomap_input
+using ProjecturedKernel.LlmModule: LlmMessage
+using ProjecturedKernel.OperationModule: Operation
+using ProjecturedKernel.ProjectionModule: Projection, map_reference_backward,
+    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ToolModule: Tool, register_tool!
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection,
+    FaultCatchingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: FaultToSyntax, SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+
 # The value the demos break on. Everything else in the document is healthy,
 # which is what makes the containment visible.
 const BROKEN_VALUE = "broken on purpose"

@@ -15,6 +15,29 @@
 # because the search *executes* projections on the documents.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedBook.BookModule: BookToSyntax
+using ProjecturedJSON.JsonModule: JsonToSyntax
+using ProjecturedJulia.JuliaModule: JuliaToSyntax
+using ProjecturedKernel.CellModule: unwrap_cell
+using ProjecturedKernel.DocumentModule: Document
+using ProjecturedKernel.EditorModule: make_document_projection
+using ProjecturedKernel.ProjectionModule: Projection, print_document
+using ProjecturedMarkdown.MarkdownModule: MarkdownToSyntax
+using ProjecturedMath.MathModule: MathToSyntax
+using ProjecturedPlatform.DomainModule: get_domain_insertion, get_nothing_document
+using ProjecturedPlatform.FileSystemModule: FileSystemToSyntax
+using ProjecturedPlatform.GraphicsModule: GraphicsDocument
+using ProjecturedPlatform.PrimitiveModule: PrimitiveInsertion
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, IdentityProjection,
+    RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxDocument, SyntaxLeaf, SyntaxToText
+using ProjecturedPlatform.TextModule: PrimitiveToText, TextDocument, TextToGraphics,
+    WordWrapping
+using ProjecturedSQL.SqlModule: SqlToSyntax
+using ProjecturedXML.XmlModule: XmlToSyntax
+using ProjecturedYAML.YamlModule: YamlToSyntax
+
 # ── The atomic-document registry (hand-authored; tier slices concatenated) ────────
 "The hand-authored atomic documents the catalog builds on, every tier's slice concatenated."
 atomic_documents() = AtomicDocument[platform_atomic_documents; domain_atomic_documents]

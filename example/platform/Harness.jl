@@ -10,6 +10,11 @@
 # in the `ProjecturedExample` umbrella.
 # ═══════════════════════════════════════════════════════════════════════════
 
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedPDF.PdfModule: write_pdf
+using ProjecturedPlatform.SyntaxModule: print_object
+
 function print_example(example::Example)
     iomap = print_document(example.projection, example.document)
     output = iomap.output

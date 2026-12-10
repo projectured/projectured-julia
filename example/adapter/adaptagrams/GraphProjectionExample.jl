@@ -6,6 +6,10 @@
 # call happens lazily when the projection is printed. The shim need not be built
 # first: an unbuilt shim falls back to a pure-Julia layout engine and warns once.
 
+using ProjecturedPlatform.ProjectionAlgebraModule: TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetTable
+
 function make_graph_adaptagrams_projection_example(; measure=FontFileMeasure())
     make_graph_projection_example(; measure=measure, engine=AdaptagramsLayout())
 end

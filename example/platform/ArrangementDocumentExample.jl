@@ -1,3 +1,9 @@
+using ProjecturedKernel.ReferenceModule: EmptyReference
+using ProjecturedPlatform.ArrangementModule: ArrangementChips, ArrangementDocument,
+    ArrangementEntry, ArrangementFirst
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+
 # Three strings with an entry at the whole collection that keeps the first two.
 function make_arrangement_document_example()
     items = CellVector(Any[PrimitiveString("gamma"), PrimitiveString("alpha"), PrimitiveString("beta")])

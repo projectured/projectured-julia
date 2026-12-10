@@ -5,6 +5,14 @@
 # study is on another subject, and each could have been made in the editor: the
 # ids are in order, a status comes from a decision, and the times follow the work.
 
+using ProjecturedFormula.FormulaModule: FormulaEnvironment, FormulaFormula
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedMarkdown.MarkdownModule: parse_markdown
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedResearch.ResearchModule: ResearchAnalysis, ResearchDecision,
+    ResearchEvidence, ResearchExpectation, ResearchExperiment, ResearchHypothesis,
+    ResearchQuestion, ResearchResult, ResearchSource, ResearchStudy
+
 _stage_time(day::Integer, hour::Integer, minute::Integer) =
     "2026-10-" * lpad(string(day), 2, '0') * "T" * lpad(string(hour), 2, '0') * ":" *
     lpad(string(minute), 2, '0') * ":00Z"

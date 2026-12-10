@@ -10,6 +10,14 @@
 # graph is in a scroll pane of its own, which scrolls only a graph larger than its
 # view.
 
+using ProjecturedGraph.GraphModule: GraphGraphToGraphLayout, GraphLayoutToGraphicsCanvas,
+    make_deferred_layout_engine, make_scrolling_graph_projection
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, NestingProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.WidgetModule: WidgetTable
+
 function make_graph_projection_example(; measure=FontFileMeasure(),
                                        engine=make_deferred_layout_engine(),
                                        content=nothing, edge_shape=:straight)

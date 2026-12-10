@@ -1,3 +1,11 @@
+using ProjecturedPlatform.FocusModule: FocusCyclingProjection
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PaneModule: PaneToWidget, default_new_pane_tab
+using ProjecturedPlatform.PrimitiveModule: PrimitiveDocument
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont
+using ProjecturedPlatform.TextModule: PrimitiveToText, TextToGraphics
+
 # The pane-tree projection of the domain tier: the same two stages the visual
 # tier's `make_pane_projection_example` has, but with a renderer that knows every
 # source domain.

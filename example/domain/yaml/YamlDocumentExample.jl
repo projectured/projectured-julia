@@ -1,3 +1,6 @@
+using ProjecturedYAML.YamlModule: YamlBool, YamlInsertion, YamlMapping, YamlNull,
+    YamlNumber, YamlSequence, YamlString
+
 # ── Atomic YAML scalars — one meaningful instance per leaf type, for the catalog. ──
 function make_yaml_null_document_example()
     YamlNull()

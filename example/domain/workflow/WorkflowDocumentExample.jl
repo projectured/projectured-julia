@@ -1,5 +1,13 @@
 # ── Atomic workflow documents — one meaningful instance each, for the catalog. ──
 
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetTable
+using ProjecturedWorkflow.WorkflowModule: WorkflowDecision, WorkflowEntry, WorkflowJournal,
+    WorkflowList, WorkflowOption, WorkflowStep
+
 make_workflow_entry_document_example() =
     WorkflowEntry(time = "2026-10-09T13:40:00", author = :person, kind = :comment,
                   text = PrimitiveString("Keep the records readable in a text editor."))

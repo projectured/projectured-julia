@@ -1,3 +1,10 @@
+using ProjecturedKernel.ReferenceModule: @reference, concat_references
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+using ProjecturedPlatform.StyleModule: StyleFont, color_default
+using ProjecturedPlatform.SyntaxModule: SyntaxLeaf, SyntaxNode, SyntaxNodeView
+using ProjecturedPlatform.TextModule: TextString
+
 # One syntax node in two views at three places of a vertical layout. The first and
 # the third place show view A, which is folded; the second place shows view B,
 # which is open and has its caret in the second child. The node holds no caret

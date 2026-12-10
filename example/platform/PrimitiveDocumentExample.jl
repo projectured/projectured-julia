@@ -1,3 +1,6 @@
+using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveInsertion,
+    PrimitiveNumber, PrimitiveString
+
 function make_primitive_string_document_example()
     PrimitiveString("Hello, world")
 end

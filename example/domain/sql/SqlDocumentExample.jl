@@ -1,3 +1,14 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedSQL.SqlModule: SqlAllColumns, SqlAnd, SqlColumnAlias, SqlColumnDefinition,
+    SqlColumnName, SqlColumnReference, SqlComparison, SqlCreateSchemaStatement,
+    SqlCreateTableStatement, SqlFromClause, SqlFromItem, SqlInnerJoin, SqlInsertStatement,
+    SqlJoinOnCondition, SqlJoinUsingCondition, SqlJoinedFromItem, SqlNot, SqlOr,
+    SqlRawCondition, SqlRawExpression, SqlScalarValue, SqlSelectClause, SqlSelectItem,
+    SqlSelectStatement, SqlStatementList, SqlSubqueryFromItem, SqlTableAlias,
+    SqlTableExpression, SqlTableName, SqlUpdateAssignment, SqlUpdateStatement,
+    SqlWhereClause, SqlWhereFilterCondition
+
 function make_sql_document_example()
     # SELECT * FROM persons
     SqlSelectStatement("persons")

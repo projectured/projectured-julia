@@ -1,3 +1,6 @@
+using ProjecturedPlatform.PaneModule: PaneSplit, find_pane, focus_pane!, get_pane_groups,
+    get_pane_parent, get_pane_tab_title_string, get_window_tree, open_pane!
+
 """
     show_beside!(editor, document, title; side = :right, share = 0.6) -> ReferencedDocument
 

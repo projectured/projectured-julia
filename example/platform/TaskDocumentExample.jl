@@ -1,6 +1,10 @@
 # The documents of the task slice, each made from one build step that has not run,
 # so a test makes them with no process.
 
+using ProjecturedPlatform.TaskModule: BuildCommandTask, ClosedTaskGroup, TaskDocument,
+    TaskExecution, TaskGroup, TaskGroupList, TaskStreamLines, make_task_execution_shadow,
+    make_task_stream, wrap_task_group_document
+
 # A build step that runs `true` in the current folder.
 _make_example_build_step() =
     BuildCommandTask(; action = "Compiling", subject = "hello.c", working_directory = ".",

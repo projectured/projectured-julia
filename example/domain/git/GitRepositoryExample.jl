@@ -1,3 +1,7 @@
+using ProjecturedGit.GitModule: GitCommit
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 """
     make_git_example_repository(folder) -> String
 

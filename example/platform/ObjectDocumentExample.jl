@@ -1,6 +1,8 @@
 using ProjecturedKernel.DocumentModule: Document
 using ProjecturedKernel.ReferenceModule: Reference
 
+using ProjecturedKernel.DocumentModule: @document
+
 @document struct Address
     street::String
     city::String

@@ -1,6 +1,13 @@
 # The documents of the pivot examples: a small table of sales, as a vector of
 # named tuples, and a pivot of it.
 
+using ProjecturedChart.ChartModule: Chart, ChartBarSeries, ChartCategoryAxis, ChartLegend
+using ProjecturedPivot.PivotModule: PivotChartCell, PivotMeasure, PivotPartTable,
+    make_pivot_table
+using ProjecturedPlatform.CollectionModule: make_table_part
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane
+
 """
     make_pivot_sales_rows() -> Vector{NamedTuple}
 

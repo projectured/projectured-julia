@@ -1,3 +1,7 @@
+using ProjecturedPlatform.StyleModule: Image, ImageMemory, StyleFont, color_default
+using ProjecturedPlatform.TextModule: TextBlock, TextGraphics, TextLine, TextSpacing,
+    TextString, TextView
+
 function make_text_document_example()
     regular = StyleFont("Ubuntu Mono", 20)
     TextBlock(

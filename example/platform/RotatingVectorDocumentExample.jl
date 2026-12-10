@@ -32,6 +32,14 @@
 # `IdentityProjection`: the document already *is* the animated `GraphicsCanvas`,
 # so it passes straight through to the backend / `write_image`.
 
+using ProjecturedKernel.CellModule: @computation, Cell
+using ProjecturedKernel.ClockModule: Clock, get_clock_time, get_reactive_clock_time
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsLine,
+    GraphicsPolyline, GraphicsRect
+using ProjecturedPlatform.StyleModule: StyleColor, color_solarized_background_lighter,
+    color_solarized_blue, color_solarized_content_darker, color_solarized_content_lighter,
+    color_solarized_green, color_solarized_magenta
+
 function make_rotating_vector_document(; w = 600, h = 600,   # canvas size
                                        cx = 170, cy = 170,    # circle centre
                                        r = 110,               # radius

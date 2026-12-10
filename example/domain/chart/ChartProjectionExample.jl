@@ -7,6 +7,16 @@
 # is why the standalone examples ask for a bigger canvas than the ones sharing a
 # two-by-two grid.
 
+using ProjecturedChart.ChartModule: Chart, ChartSeries, make_chart_projection
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont
+using ProjecturedPlatform.TextModule: TextBlock, TextToGraphics
+using ProjecturedPlatform.WidgetModule: ObjectToWidget, WidgetToGraphics,
+    make_object_field_widget_dispatch
+
 make_chart_pipeline_example(; measure=FontFileMeasure(),
                             width::Integer=760, height::Integer=460) =
     make_chart_projection(; measure, width, height)

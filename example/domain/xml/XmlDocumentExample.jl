@@ -1,3 +1,5 @@
+using ProjecturedXML.XmlModule: XmlAttribute, XmlElement, XmlInsertion, XmlText
+
 # A bare XML text node — the atomic XML leaf, for the catalog.
 function make_xml_text_document_example()
     XmlText("Hello, world")

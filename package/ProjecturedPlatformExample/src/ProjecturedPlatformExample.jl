@@ -28,6 +28,9 @@ import ProjecturedPDF
 using ProjecturedKernelExample
 import ProjecturedKernelExample: Example
 
+using ProjecturedPlatform: FileSystemModule, ProjectionAlgebraModule, StyleModule,
+    SyntaxModule, TextModule, WidgetModule
+
 # The example factories were written against the flat `Projectured` namespace.
 # Build the same flat namespace over this package's three main-package sources —
 # one mechanical pass, exactly like the `Projectured` umbrella's re-export
@@ -319,6 +322,13 @@ import ProjecturedConsole
 using ProjecturedKernelExample
 using ..ProjecturedPlatformExample
 import ProjecturedKernelExample: Example, AtomicDocument, make_typein_gestures
+
+using ..FileSystemModule
+using ..ProjectionAlgebraModule
+using ..StyleModule
+using ..SyntaxModule
+using ..TextModule
+using ..WidgetModule
 
 const _SOURCES = (ProjecturedPlatform, ProjecturedConsole, ProjecturedKernel, ProjecturedPDF)
 

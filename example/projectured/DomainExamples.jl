@@ -6,6 +6,14 @@
 # global `examples` registry that interleaves every tier lives in the
 # `ProjecturedExample` umbrella.
 
+using ProjecturedPlatform.NavigatorModule: Navigator
+using ProjecturedPlatformExample.FileSystemExamples: make_files_document_example,
+    make_files_projection_example, make_filesystem_chooser_document_example,
+    make_filesystem_directory_document_example, make_filesystem_document_example,
+    make_filesystem_file_document_example, make_filesystem_projection_example,
+    make_filesystem_widget_projection_example, make_workspace_document_example,
+    make_workspace_explorer_document_example, make_workspace_folder_document_example
+
 const json_example           = Example("json",           make_json_document_example,           make_json_projection_example)
 const json_string_view_example = Example("json_string_view", make_json_string_view_document_example, make_json_string_view_projection_example)
 const json_array_view_example = Example("json_array_view", make_json_array_view_document_example, make_json_array_view_projection_example)

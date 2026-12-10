@@ -1,3 +1,10 @@
+using ProjecturedFormula.FormulaModule: FormulaEnvironmentToTable, FormulaToSyntax
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+
 function make_formula_projection_example(; measure=FontFileMeasure())
     ChainingProjection(
         RecursiveProjection(FormulaToSyntax()),

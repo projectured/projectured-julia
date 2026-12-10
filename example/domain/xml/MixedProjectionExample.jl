@@ -1,3 +1,16 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayToSyntaxNode, JsonBool,
+    JsonBoolToSyntaxLeaf, JsonInsertion, JsonInsertionToSyntaxLeaf, JsonNull,
+    JsonNullToSyntaxLeaf, JsonNumber, JsonNumberToSyntaxLeaf, JsonObject, JsonObjectEntry,
+    JsonObjectEntryToSyntaxNode, JsonObjectToSyntaxNode, JsonString, JsonStringToSyntaxLeaf
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, CopyingProjection,
+    RecursiveProjection, TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+using ProjecturedXML.XmlModule: XmlAttribute, XmlAttributeToSyntaxNode, XmlElement,
+    XmlElementToSyntaxNode, XmlText, XmlTextToSyntaxLeaf
+
 function JsonXmlToSyntax()
     RecursiveProjection(TypeDispatchingProjection(
         JsonNull        => JsonNullToSyntaxLeaf(),

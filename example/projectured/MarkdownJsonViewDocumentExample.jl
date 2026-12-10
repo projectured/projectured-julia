@@ -1,3 +1,10 @@
+using ProjecturedJSON.JsonModule: JsonArray, JsonNumber, JsonString
+using ProjecturedKernel.ReferenceModule: @reference, concat_references
+using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedMarkdown.MarkdownModule: MarkdownHeading, MarkdownParagraph, MarkdownRoot,
+    MarkdownRootView, MarkdownText
+using ProjecturedPlatform.LayoutModule: VerticalLayout
+
 # One Markdown document that holds a JSON array, in one view at two places. The
 # first place shows the view of the document, and the JSON array shows inside it.
 # The second place shows the view of the array alone. It is the same view at both

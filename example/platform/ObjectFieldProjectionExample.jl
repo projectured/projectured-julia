@@ -1,3 +1,13 @@
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.PrimitiveModule: ObjectField, get_object_field_name
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: ObjectFieldToSyntax, ObjectToSyntax, SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextToGraphics
+using ProjecturedPlatform.WidgetModule: WidgetSpinBox, WidgetSwitch, WidgetToGraphics,
+    make_object_field_widget, make_object_field_widget_dispatch
+
 # The form is one recursion that draws it. The table of
 # `make_object_field_widget_dispatch` holds the row of a bare `ObjectField`, which
 # makes the widget for the type of its value with the field in its value slot,

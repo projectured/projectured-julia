@@ -1,5 +1,10 @@
 # Pane-tree example documents.
 
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
+    get_pane_tab_reference
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+
 # The state a fresh layout starts in: one tab group, with no tabs. The new-tab
 # button on its strip is the only affordance, and `Ctrl+T` is the only chord that
 # does anything — everything else in the layout grows from here.

@@ -3,6 +3,12 @@
 # says what the case must do, and a splitter below it. Drag the splitter, or
 # resize the window, and see how the parts share the space.
 
+using ProjecturedPlatform.LayoutModule: Fill, Fixed, HorizontalLayout, LayoutConstraint,
+    Relative, VerticalLayout
+using ProjecturedPlatform.StyleModule: StyleColor
+using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetList,
+    WidgetScrollPane, WidgetSplitPane, WidgetStyle, WidgetTable, WidgetText
+
 const _LAYOUT_CASE_BLUE   = StyleColor(0.86, 0.92, 0.98, 1.0)
 const _LAYOUT_CASE_ORANGE = StyleColor(0.98, 0.92, 0.86, 1.0)
 const _LAYOUT_CASE_GREEN  = StyleColor(0.88, 0.96, 0.88, 1.0)

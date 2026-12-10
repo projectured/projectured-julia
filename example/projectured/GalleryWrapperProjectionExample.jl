@@ -1,3 +1,14 @@
+using ProjecturedKernel.BackendModule: render_canvas
+using ProjecturedPlatform.GestureHelpModule: CommandPaletteDecoratorProjection
+using ProjecturedPlatform.GraphicsModule: GraphicsCaching
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, IdentityProjection,
+    NestingProjection, RecursiveProjection, TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, color_transparent
+using ProjecturedPlatform.SyntaxModule: ObjectToSyntax, SyntaxToText, render
+using ProjecturedPlatform.TextModule: TextToGraphics, WordWrapping
+using ProjecturedPlatform.WidgetModule: WidgetScrollPaneToGraphicsCanvas, WidgetTheme,
+    WidgetToGraphics
+
 function make_graphics_caching(projection; render=render_canvas)
     ChainingProjection(projection, RecursiveProjection(GraphicsCaching(render=render)))
 end

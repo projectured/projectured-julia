@@ -6,6 +6,17 @@
 # does need is a size: the fallback below applies when no parent layout has
 # allocated one.
 
+using ProjecturedPlatform.LayoutModule: LayoutToGraphics
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont
+using ProjecturedPlatform.TextModule: TextBlock, TextToGraphics
+using ProjecturedPlatform.WidgetModule: ObjectToWidget, WidgetToGraphics,
+    make_object_field_widget_dispatch
+using ProjecturedSequenceChart.SequenceChartModule: SequenceChart, SequenceChartAxis,
+    make_sequence_chart_projection
+
 make_sequencechart_pipeline_example(; measure=FontFileMeasure(),
                                     width::Integer=900, height::Integer=520) =
     make_sequence_chart_projection(; measure, width, height)

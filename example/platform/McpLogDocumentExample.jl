@@ -1,3 +1,5 @@
+using ProjecturedPlatform.McpLogModule: McpCallEntry, McpLog, record_mcp_call!
+
 # An MCP log of two calls: a tool that answered and a resource read that failed.
 function make_mcp_log_document_example()
     log = McpLog()

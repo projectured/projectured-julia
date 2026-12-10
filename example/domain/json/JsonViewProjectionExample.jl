@@ -1,3 +1,14 @@
+using ProjecturedJSON.JsonModule: JsonArrayView, JsonObjectView, JsonStringView,
+    JsonToSyntax
+using ProjecturedPlatform.LayoutModule: VerticalLayout, VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection, ViewingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextBlock, TextBlockToGraphicsCanvas, TextFolding,
+    TextView, TextViewToGraphicsCanvas
+
 # The layout draws each place. A place prints its string view in three stages, each
 # a viewing step or the text stage: JSON to syntax gives the view of the leaf of the
 # string, syntax to text the view of its text, and the text stage draws that view.

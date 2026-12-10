@@ -12,6 +12,13 @@
 # That spread is exactly what the nonlinear timeline exists for, and a linear
 # axis would collapse the whole first half of this chart onto one pixel.
 
+using ProjecturedPlatform.StyleModule: color_solarized_blue, color_solarized_green,
+    color_solarized_orange, color_solarized_red, color_solarized_violet
+using ProjecturedPlatform.WidgetModule: WidgetSplitPane, WidgetTable
+using ProjecturedSequenceChart.SequenceChartModule: SequenceChart, SequenceChartArrowKind,
+    SequenceChartArrows, SequenceChartAxis, SequenceChartBandSeries, SequenceChartEventKind,
+    SequenceChartEvents, SequenceChartPlot, SequenceChartTimeline
+
 # The kinds a service trace distinguishes, and how each reads.
 function _service_arrow_kinds()
     Any[

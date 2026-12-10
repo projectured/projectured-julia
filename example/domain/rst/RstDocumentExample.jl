@@ -1,3 +1,12 @@
+using ProjecturedRST.RstModule: RstAdmonition, RstAudio, RstBlockQuote, RstBulletList,
+    RstCodeBlock, RstComment, RstDefinitionItem, RstDefinitionList, RstDirective,
+    RstDirectiveOption, RstEmphasis, RstEnumeratedList, RstField, RstFieldList, RstFigure,
+    RstFootnote, RstFootnoteReference, RstGridTable, RstImage, RstInsertion, RstLineBlock,
+    RstListItem, RstLiteral, RstLiteralBlock, RstLiteralInclude, RstMathBlock, RstParagraph,
+    RstRawBlock, RstReference, RstRole, RstRoleDefinition, RstRoot, RstSection, RstStrong,
+    RstSubstitutionDefinition, RstSubstitutionReference, RstTableCell, RstTableRow,
+    RstTarget, RstText, RstToctree, RstTransition, RstVideo
+
 # Atomic RST leaves — one meaningful instance each, for the catalog.
 function make_rst_text_document_example()
     RstText("Frame replication")

@@ -2,6 +2,8 @@
 # that waits for another one, and steps under a step, drawn with the view of a
 # plan: its progress, and the tree of its steps.
 
+using ProjecturedPlatform.WorkPlanModule: WorkPlan, WorkPlanStep
+
 function make_work_plan_document_example()
     WorkPlan("tasks"; title = "Fix the parser", steps = [
         WorkPlanStep("1", "Read the failing test"; status = :completed),

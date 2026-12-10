@@ -1,3 +1,6 @@
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedPlatform.CollectionModule: CellVector
+
 # A heterogeneous document for the natural projection: a CellVector combinator
 # holding a mix of domain documents (JSON data, Math, Julia code, Text prose,
 # XML markup). It exercises NaturalToGraphics across several domains *and*

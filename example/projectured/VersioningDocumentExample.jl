@@ -1,3 +1,6 @@
+using ProjecturedJSON.JsonModule: JsonNumber, JsonObject, JsonString
+using ProjecturedPlatform.VersioningModule: ObjectVersion, VersionedObject
+
 # A VersionedObject over a small JSON object, carrying three ObjectVersions with
 # different timestamps and authors (newest-first by convention). The default
 # criterion is VersionCriterionLatest, so the elimination projection shows the

@@ -1,3 +1,18 @@
+using ProjecturedJulia.JuliaModule: JuliaAbstractType, JuliaAnonymousTypeAnnotation,
+    JuliaArray, JuliaAssignment, JuliaBegin, JuliaBinaryOperation, JuliaBlock, JuliaBool,
+    JuliaBreak, JuliaBroadcast, JuliaCall, JuliaChar, JuliaComment, JuliaComprehension,
+    JuliaConst, JuliaContinue, JuliaCurly, JuliaDo, JuliaDocstring, JuliaEmpty,
+    JuliaEndOfLineComment, JuliaFieldAccess, JuliaFloat, JuliaFor, JuliaForIterator,
+    JuliaFunction, JuliaFunctionDeclaration, JuliaIdentifier, JuliaIf, JuliaIndex,
+    JuliaInsertion, JuliaInteger, JuliaInterpolation, JuliaLambda, JuliaLet, JuliaMacroCall,
+    JuliaMacroLiteral, JuliaModuleDefinition, JuliaMultilineComment, JuliaNamedTuple,
+    JuliaNothing, JuliaRange, JuliaReturn, JuliaSplat, JuliaString, JuliaStringChunk,
+    JuliaStringInterpolation, JuliaStruct, JuliaSubtype, JuliaSymbol, JuliaTernary,
+    JuliaToplevel, JuliaTry, JuliaTuple, JuliaTypeAnnotation, JuliaUnaryOperation,
+    JuliaUsing, JuliaWhere, JuliaWhereParameters, JuliaWhile, parse_julia
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane
+
 # ── Atomic Julia leaves — one meaningful instance each, for the catalog. ──
 make_julia_bool_document_example()       = JuliaBool(true)
 make_julia_break_document_example()      = JuliaBreak()

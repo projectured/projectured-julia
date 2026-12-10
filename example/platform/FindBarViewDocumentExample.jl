@@ -1,3 +1,8 @@
+using ProjecturedPlatform.LayoutModule: FormLayout
+using ProjecturedPlatform.PrimitiveModule: ObjectField
+using ProjecturedPlatform.TextModule: FilteredText, HighlightedText
+using ProjecturedPlatform.WidgetModule: FindBarView, WidgetCard, WidgetLabel
+
 # Wrap a text document in a find bar view: the text, highlighted or filtered by
 # a pattern, under a collapsible card that holds a form of the fields of the
 # pattern. Ctrl+F shows the bar and puts the caret in the pattern, and Escape

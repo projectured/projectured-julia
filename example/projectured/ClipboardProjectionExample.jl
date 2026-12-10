@@ -5,6 +5,18 @@
 # fallback when the internal slice is empty). Both are handed to
 # ClipboardSliceToAnyProjection; with them unset the clipboard stays OS-inert.
 
+using ProjecturedJSON.JsonModule: JsonArray, JsonArrayToSyntaxNode, JsonBool,
+    JsonBoolToSyntaxLeaf, JsonInsertion, JsonInsertionToSyntaxLeaf, JsonNull,
+    JsonNullToSyntaxLeaf, JsonNumber, JsonNumberToSyntaxLeaf, JsonObject, JsonObjectEntry,
+    JsonObjectToSyntaxNode, JsonString, JsonStringToSyntaxLeaf, parse_json
+using ProjecturedKernel.CellModule: Cell
+using ProjecturedPlatform.ClipboardModule: ClipboardSlice, ClipboardSliceToAnyProjection
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, CopyingProjection,
+    RecursiveProjection, TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+
 # JSON-escape a string into a quoted literal.
 function _json_escape(s::AbstractString)
     io = IOBuffer()

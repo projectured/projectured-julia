@@ -1,3 +1,13 @@
+using ProjecturedMath.MathModule: MathToGraphics, MathToSyntax
+using ProjecturedPlatform.CollectionModule: CellVector
+using ProjecturedPlatform.LayoutModule: CellVectorToVerticalLayout, LayoutToGraphics,
+    VerticalLayoutToGraphicsCanvas
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection,
+    TypeDispatchingProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedPlatform.SyntaxModule: SyntaxToText
+using ProjecturedPlatform.TextModule: TextToGraphics
+
 function make_math_projection_example(; measure=FontFileMeasure())
     ChainingProjection(
         RecursiveProjection(MathToSyntax()),

@@ -4,6 +4,16 @@
 # K is the capacity of the queue of an M/M/1/K router, which holds K packets
 # besides the one in service, so its blocking is (1 - ρ) ρ^(K+1) / (1 - ρ^(K+2)).
 
+using ProjecturedFormula.FormulaModule: FormulaEnvironment, FormulaFormula
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedPlatform.NaturalModule: NaturalToGraphics
+using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+using ProjecturedResearch.ResearchModule: ResearchAnalysis, ResearchAnswer,
+    ResearchDecision, ResearchEvidence, ResearchExpectation, ResearchExperiment,
+    ResearchHypothesis, ResearchMap, ResearchQuestion, ResearchResult, ResearchSource,
+    ResearchStudy
+
 _example_time(minute::Integer) = "2026-10-22T07:" * lpad(string(minute), 2, '0') * ":00Z"
 
 """

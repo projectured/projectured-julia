@@ -8,6 +8,11 @@
 # Embedded actions and conditions are real Julia subtrees, written here as
 # source and parsed once (`parse_julia`) rather than hand-assembled node by node.
 
+using ProjecturedJulia.JuliaModule: parse_julia
+using ProjecturedProcess.ProcessModule: ProcessBreak, ProcessContinue, ProcessDecision,
+    ProcessEdgeLabel, ProcessForeach, ProcessInsertion, ProcessModel, ProcessReturn,
+    ProcessSequence, ProcessStep, ProcessTerminal, ProcessWhile
+
 # Atomic documents for the catalog.
 make_process_step_document_example()     = ProcessStep("prepare"; action = parse_julia("x = encode(frame)"))
 make_process_sequence_document_example() = ProcessSequence([make_process_step_document_example()])

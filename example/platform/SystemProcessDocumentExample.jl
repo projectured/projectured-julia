@@ -3,6 +3,9 @@
 # machine and reads nothing of the machine. Two reads one second apart give each
 # process a processor load.
 
+using ProjecturedPlatform.SystemProcessModule: SystemProcessTree, read_system_processes,
+    sync_system_process_tree!
+
 # The boot time of the folder, in seconds since the epoch.
 const _EXAMPLE_BOOT_TIME = 1_760_000_000
 

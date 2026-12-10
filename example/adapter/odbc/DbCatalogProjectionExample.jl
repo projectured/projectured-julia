@@ -1,5 +1,11 @@
 # ── Text-based pipeline: Domain → Syntax → Text → Graphics ──────────────
 
+using ProjecturedDBCatalog.DbCatalogModule: DbCatalogToSyntax, is_dbcatalog_marker_eligible
+using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, color_default
+using ProjecturedPlatform.SyntaxModule: ObjectToSyntax, SyntaxToText
+using ProjecturedPlatform.TextModule: TextString, TextToGraphics
+
 function make_dbcatalog_projection_example(; measure=FontFileMeasure(),
                                              pool=OdbcConnectionPool())
     ChainingProjection(

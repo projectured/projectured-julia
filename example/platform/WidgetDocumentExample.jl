@@ -1,3 +1,30 @@
+using ProjecturedKernel.OperationModule: replace_mouse_target!
+using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep, Reference
+using ProjecturedKernel.SelectionModule: set_selection!
+using ProjecturedPlatform.ClipboardModule: ClipboardCollection, ClipboardSlice
+using ProjecturedPlatform.FocusModule: get_first_focusable_path
+using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect
+using ProjecturedPlatform.InspectorModule: ReferenceInspector
+using ProjecturedPlatform.LayoutModule: Fill, FormLayout, HorizontalLayout,
+    LayoutConstraint, StackLayout, VerticalLayout
+using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
+using ProjecturedPlatform.SerializationModule: TextFile
+using ProjecturedPlatform.StyleModule: Inset, Point2D, StyleColor, StyleFont, color_default,
+    color_solarized_blue, color_solarized_gray, color_solarized_green, color_solarized_red
+using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
+using ProjecturedPlatform.TooltipModule: TooltipSource
+using ProjecturedPlatform.WidgetModule: Action, ContextMenuWindowState, Shortcut,
+    WidgetAccordion, WidgetAlert, WidgetAvatar, WidgetBadge, WidgetButton, WidgetCard,
+    WidgetCheckbox, WidgetChoice, WidgetChoiceList, WidgetComposite, WidgetContextMenu,
+    WidgetFactGroup, WidgetHighlight, WidgetIcon, WidgetIconMark, WidgetInsertion,
+    WidgetLabel, WidgetLink, WidgetList, WidgetMenu, WidgetMenuItem, WidgetMessageBox,
+    WidgetOption, WidgetProgressBar, WidgetProgressRing, WidgetRadioGroup, WidgetScrollBar,
+    WidgetScrollPane, WidgetSelect, WidgetSeparator, WidgetShell, WidgetSkeleton,
+    WidgetSlider, WidgetSpinBox, WidgetSplitPane, WidgetStatusBar, WidgetStyle,
+    WidgetSwatch, WidgetSwitch, WidgetTabbedPane, WidgetTable, WidgetText, WidgetTextarea,
+    WidgetTitlePane, WidgetToggle, WidgetToggleGroup, WidgetToolButton, WidgetToolbar,
+    WidgetToolbarItem, WidgetTooltip, WidgetTransformPane, WidgetTree, WidgetTreeNode
+
 # The widget gallery: one document that demonstrates every widget type, grouped
 # into tabs inside a WidgetShell with a Stage-3/4 chrome (horizontal menu bar with
 # submenus + shared Actions + Ctrl+S, a toolbar of the same commands, a status bar,

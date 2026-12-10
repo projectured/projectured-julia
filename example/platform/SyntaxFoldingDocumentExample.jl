@@ -1,3 +1,7 @@
+using ProjecturedPlatform.StyleModule: Point2D
+using ProjecturedPlatform.SyntaxModule: SyntaxDocument, SyntaxLeaf, SyntaxNode
+using ProjecturedPlatform.WidgetModule: WidgetScrollPane
+
 # A small Lisp function in a scroll pane, whose body and whose `cond` put their
 # parts on lines of their own, so each folds as a region of lines.
 function make_syntax_folding_document_example()
