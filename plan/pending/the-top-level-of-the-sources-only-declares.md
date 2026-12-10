@@ -1,7 +1,8 @@
 # The top level of the sources only declares
 
 > **Status (2026-12-10): a plan in discussion. No step is started.** The owner asked for the
-> design on 2026-12-10 and gave three answers on the same day (section 8). The assistant wrote
+> design on 2026-12-10 and gave four answers on the same day (section 8): the last one keeps
+> the modules until the linked document exists. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant.
 > Section 9 holds the open points for the owner. The same plan for the sources of omnet is
 > `plan/pending/the-top-level-of-the-sources-only-declares.md` in omnet-julia. The part of the
@@ -89,10 +90,12 @@ these, `TerminalToWidget.jl:204`, also calls `atexit`. 3 do work that belongs to
 | `_EXTRA_GUIDE_ROOTS` (`Documentation.jl`), `_PREFERRED_ENGINE` (`GraphLayoutChoice.jl`) | `register_guide_root!`, `register_layout_engine!` | called from omnet |
 
 **The global values that can change in place.** In the image of the IDE the modules of
-projectured and of omnet own 94 tables (76 hold items), 85 lists (80 hold items), 21 reference
-cells, 3 atomic values, 5 values of other kinds, 18 locks and 13 scoped values. No global is
-without `const`. Many of the tables and lists are data that no code changes after the load.
-Which ones change is not counted yet.
+projectured and of omnet own 222 such values: 94 tables, 85 lists, 19 sets, 21 reference cells
+and 3 atomic values. They also own 18 locks, 13 scoped values and 5 values of other kinds. No
+global is without `const`. A search of the text of the sources finds a write to 46 of the 222:
+17 tables, 7 lists, 1 set, 18 reference cells and the 3 atomic values. It finds no write to
+176: 77 tables, 78 lists, 18 sets and 3 reference cells. The search reads the text, so it can
+miss a write through a function that gets the value as an argument.
 
 **The names.** Of about 11,100 names with no leading `_` (3,009 functions, 7,770 types, 337
 values), 2 belong to more than one module: `run_package_workload` and `PRECOMPILE_FAILURE`,
@@ -122,6 +125,7 @@ name and 6 % remove one (§11.6 of `documentation/design/architecture.md` of Com
 | D5 | **An `__init__` function holds only work of a process:** a pointer, a handle of a library, a fact of the machine, a table of `Base` or of an outside package. The guard lists these functions. | No `__init__` function at all: Julia needs it for a value that only a running process has. |
 | D6 | **`@compile_ahead` stays as it is.** `documentation/design/compile-ahead.md` decides it. The guard lists it as a macro that declares. | |
 | D7 | **Git holds the plain `.jl` files, and they are the truth** (the owner: "The code would still be in a git repository and changes would still be tracked there"). | A linked form of the program in git: the plan of bound Julia code decides its stages. |
+| D8 | **A tool writes the lines that pass names between modules, and a guard checks them.** The modules stay (the owner, section 8). So each loop of step 4 becomes the plain `using`, `export` and `const Name = Module` lines that it makes today, in the file of the loop. The tool makes the lines from the `export` lines of the modules, and the guard fails when the lines are not current. | The lines by hand: the modules hold 27,528 export marks. A macro that makes the lines at a load: it is the loop again. |
 
 ## 5. The steps
 
@@ -155,12 +159,8 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 
 ### Step 4. No loop passes names between modules
 
-- The 96 loops and the 11 `Core.eval` calls leave, and the loops of the test packages with them. What stands in their place depends on the open
-  point 1 of section 9:
-  - with one module for each package, a package has one list of its exported names, and
-    nothing passes names inside it;
-  - with the modules of today, a tool writes the plain `using` and `export` lines that a loop
-    makes now, and a guard checks that they are current.
+- The 96 loops and the 11 `Core.eval` calls leave, and the loops of the test packages with
+  them. The modules stay (the owner, section 8), so the lines of D8 stand in their place.
 - **Result:** an `export` edit is an edit of declarations. The check of the written pages and
   the whole image leave the cycle of these sources.
 - **Check:** the names that each module exports equal those of today; the way and the time of
@@ -192,14 +192,15 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
   server).
 - **The base image of the outside packages** (section 3.14 of the plan of the compiler
   server).
+- **The modules inside a package.** They stay until the linked document exists (the owner,
+  section 8).
 - **The sources of omnet:** the plan of the same name in omnet-julia.
 
 ## 7. How the work runs
 
 - Each step has a worktree and a branch of its own, and one commit for each part of a step.
 - A step that changes a sealed file needs the word of the owner for that file (`SEALING.md`).
-  The steps 2 and 3 change no sealed file. Step 4 changes sealed files only when the modules
-  go.
+  No file that section 3 names is sealed.
 - Before a land: the suite of each package that the step changes, as `CLAUDE.md` says. A land
   and a push need the word of the owner.
 
@@ -218,15 +219,17 @@ Each step is useful alone, and each ends with the guard of D2 on a shorter list.
 - 2026-12-10, on the outside packages: "we can assume the base image contains all external
   dependencies which are not developed as part of projectured or omnet. We don't have to
   support following the changes in these packages and can simply rely on the base image."
+- 2026-12-10, to the question "Do the modules inside a package go in this plan, or do they
+  stay until the linked document exists?": "they stay until the linked document exists". The
+  facts of that question: with the modules go the module headers, most `using` and `export`
+  lines and the loops of step 4; 496 definitions with a leading `_` get a new name; the
+  layering guards need the edges between the layers from another source than the `using`
+  lines; 5 sealed module files of the kernel change.
 
 ## 9. Open points for the owner
 
-1. **Do the modules inside a package go, so that a package is one module?** With them go the
-   module headers, most `using` and `export` lines, and the loops of step 4. The cost: 496
-   definitions with a leading `_` get a new name; the layering guards need the edges between
-   the layers from another source than the `using` lines; 5 sealed module files of the kernel
-   change. The assistant recommends: not in this plan. Step 4 with written lines gives the
-   compiler server the whole gain, and the modules go when the linked document gives the exact
-   edges between the layers.
-2. **The form of a table of data that no code changes** (step 5): a `Dict` or a `Vector` as
-   today, with the guard list as the only mark, or a type that can not change.
+1. **The form of a global value that holds data and that no code changes** (step 5; 176
+   values by the search of section 3): a `Dict`, a `Vector` or a `Set` as today, with the list
+   of the guard as the only mark, or a type that can not change. With such a type the guard
+   of step 5 is exact: a global value of a type that can change in place is state, and it is
+   on the list. The assistant recommends the type that can not change.

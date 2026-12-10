@@ -11,7 +11,7 @@
 > must handle and seven parts that are not proven (section 12.23). The five proofs are done.
 > A plan comes after them, on the word of the owner. On 2026-12-03 the owner added a statement
 > on the peak memory of a compile (section 1, statement 3). On 2026-12-10 the owner asked for sources
-> whose top level only declares, and gave three answers (section 13). Each number names what was measured, when, and by which session. A proposal
+> whose top level only declares, and gave four answers (section 13). Each number names what was measured, when, and by which session. A proposal
 > is marked as a proposal. Add a fact with its date; do not remove a fact that a later one
 > corrects, but mark it.
 
@@ -1284,8 +1284,9 @@ The answers of the owner, 2026-12-10:
   which are not developed as part of projectured or omnet. We don't have to support following
   the changes in these packages and can simply rely on the base image." This is decision 9.
 - **The modules:** "I'm not even sure having the modules are useful for an AI, I kinda feel
-  like it's for the human to read and write code efficiently". Not decided: it is the open
-  point 1 of the plan of the sources.
+  like it's for the human to read and write code efficiently". Then, to the question whether
+  the modules inside a package go in the plan of the sources: "they stay until the linked
+  document exists".
 - **Git:** "The code would still be in a git repository and changes would still be tracked
   there."
 
