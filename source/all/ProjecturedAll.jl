@@ -49,6 +49,7 @@ const GitModule = ProjecturedGit.GitModule
 const GraphModule = ProjecturedGraph.GraphModule
 const GraphicsModule = ProjecturedPlatform.GraphicsModule
 const HelpModule = ProjecturedPlatform.HelpModule
+const ImmutableModule = ProjecturedKernel.ImmutableModule
 const InspectorModule = ProjecturedPlatform.InspectorModule
 const IntentModule = ProjecturedKernel.IntentModule
 const IoMapModule = ProjecturedKernel.IoMapModule

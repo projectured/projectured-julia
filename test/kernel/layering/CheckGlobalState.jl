@@ -53,24 +53,36 @@ is_unchangeable_leaf(value) =
     value isa Function
 
 """
-    find_changeable_path(value) -> Union{Nothing, Vector{Any}}
+    find_changeable_part(value) -> Union{Nothing, Tuple{Vector{Any}, Any}}
 
-The names of the fields from `value` to its first part that can change in place:
-an empty list when `value` itself can change, and `nothing` when no part can. A
-mutable struct whose fields are all `const` can not change in place: it is
-mutable only to have an identity, so the walk reads its fields.
+The first part of `value` that can change in place, with the path to it: `nothing`
+when no part can, `(Any[], value)` when `value` itself can. A step of the path is
+the name of a field, or `[key]` for an item of a collection that can not change.
+A mutable struct whose fields are all `const` can not change in place: it is
+mutable only to have an identity, so the walk reads its fields. An
+`ImmutableTable`, an `ImmutableList` and an `ImmutableSet` hold their items in a
+collection of Julia that no code reaches, so the walk reads their items.
 """
-function find_changeable_path(value, depth::Int = 0)
+function find_changeable_part(value, depth::Int = 0)
     depth > 8 && return nothing
     is_unchangeable_leaf(value) && return nothing
+    if value isa Union{ImmutableTable, ImmutableList, ImmutableSet}
+        for (index, item) in enumerate(value)
+            for part in (item isa Pair ? (item.first, item.second) : (item,))
+                found = find_changeable_part(part, depth + 1)
+                found === nothing || return (Any["[$index]"; first(found)], last(found))
+            end
+        end
+        return nothing
+    end
     T = typeof(value)
     ismutable(value) && !(T isa DataType && all(i -> isconst(T, i), 1:fieldcount(T))) &&
-        return Any[]
+        return (Any[], value)
     isbitstype(T) && return nothing
     for i in 1:nfields(value)
         isdefined(value, i) || continue
-        path = find_changeable_path(getfield(value, i), depth + 1)
-        path === nothing || return Any[fieldname(T, i); path]
+        found = find_changeable_part(getfield(value, i), depth + 1)
+        found === nothing || return (Any[fieldname(T, i); first(found)], last(found))
     end
     return nothing
 end
@@ -111,12 +123,12 @@ function collect_global_state(modules)
             push!(entries, "$place is a global variable with no `const`")
             continue
         end
-        path = find_changeable_path(value)
-        path === nothing && continue
+        found = find_changeable_part(value)
+        found === nothing && continue
+        path, inner = found
         if isempty(path)
             push!(entries, "$place is $(describe_changeable_kind(value))")
         else
-            inner = foldl(getfield, path; init = value)
             push!(entries, "$place holds $(describe_changeable_kind(inner)) in the field $(join(path, '.'))")
         end
     end
@@ -195,6 +207,8 @@ function test_global_state_checker()
             const name::String
         end
         const NAMED = Named("a")
+        const READ_ONLY = $(ImmutableTable(:a => (1, 2), :b => ImmutableList(["c"])))
+        const READ_ONLY_HOLDER = $(ImmutableList([(1,), ([2],)]))
         module Inner
             const LIST = Int[]
             const LOCK = ReentrantLock()
@@ -211,6 +225,7 @@ function test_global_state_checker()
                     "$place.HOLDER holds a list in the field 2.items",
                     "$place.Inner.LIST is a list",
                     "$place.Inner.LOCK is a lock",
+                    "$place.READ_ONLY_HOLDER holds a list in the field [2].1",
                     "$place.TABLE is a table",
                     "$place.counter is a global variable with no `const`"]
 
@@ -219,7 +234,7 @@ function test_global_state_checker()
     known = ["$place.TABLE is a table" => "data", "$place.GONE is a list" => "data"]
     split = split_known_violations(found, known; list_name = "the list")
     @test split.listed == ["$place.TABLE is a table"]
-    @test length(split.new) == 5
+    @test length(split.new) == 6
     @test split.stale == ["$place.GONE is a list: is not a violation now; remove it from the list"]
     @test get_state_root("Small.Inner.LIST is a list") == "Small"
 end

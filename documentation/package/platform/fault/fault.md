@@ -147,7 +147,7 @@ fills them with `get_fault_style`, from a `FaultTheme` scaled or not, or the def
 
 ## How it fits
 
-The kernel layer `fault` is the lowest layer of the kernel and imports nothing. The cell layer uses it for `is_fault_exception`. The barrier is in the projection algebra and each mark in its own domain, so every slice that builds a recursion point names its barrier when it builds the pipeline. The fault slice depends on the kernel and on the collection, domain, focus, graphics, natural, projection, serialization, settings, style, syntax, text, tooltip and widget slices.
+The kernel layer `fault` imports no other layer of the kernel, and only the layer of the collections that can not change is below it. The cell layer uses it for `is_fault_exception`. The barrier is in the projection algebra and each mark in its own domain, so every slice that builds a recursion point names its barrier when it builds the pipeline. The fault slice depends on the kernel and on the collection, domain, focus, graphics, natural, projection, serialization, settings, style, syntax, text, tooltip and widget slices.
 
 The `fault_log` wrapper attaches the session's fault log when a window starts, and the shell slice's toolbar has a Fault log button that opens it only when the wrapper is on; see [shell.md](../shell/shell.md). The gallery wraps each window with `make_fault_tolerant_projection` unless `fault_tolerant = false`. A built binary takes `--strict-fault-policy`.
 

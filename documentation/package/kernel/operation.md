@@ -364,7 +364,7 @@ The material above is *how* to reach for and add operations. The rest of this
 guide is the layer's **structure**: where the code lives, and the open seams that
 a path-bearing operation, a container document or a new operation type extends.
 
-Layer 13 of the kernel is **changing documents**. An operation is the reified
+Layer 14 of the kernel is **changing documents**. An operation is the reified
 edit the reader side of the projection pipeline produces and
 `evaluate_operation` applies. The layer holds the abstract `Operation` and
 `WrappingOperation` supertypes, the built-in concrete operations, the builders
@@ -494,7 +494,7 @@ that contract: a `ReplacePathOperation` answers `get_operation_path` and
 **Testing pressure.** `test/kernel/operation/RerootingTest.jl` declares a test-local
 `ToyPathOperation <: Operation` that answers only the pair, and the catch-all
 reroots it, proving the seam is genuinely open: you cannot depend on a concrete
-higher-layer type at layer 13.
+higher-layer type at layer 14.
 
 ### An operation that names no place: `is_self_contained_operation`
 

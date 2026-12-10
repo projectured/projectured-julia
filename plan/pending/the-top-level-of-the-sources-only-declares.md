@@ -573,6 +573,14 @@ patterns of examples, and 3 tables with a write.
      `__init__` resets (`_WARNED_UNAVAILABLE`, part 6), and 7 checks of the process with their
      locks (part 7).
 2. **The types of D10**, with their tests, in the new layer 1.
+   *Done (2026-12-10).* `source/kernel/immutable/` holds `ImmutableModule` and one fragment
+   for each type; `test_immutable` tests them, and `documentation/package/kernel/immutable.md`
+   is the guide. The kernel has 24 layers; `SEALING.md`, `ProjecturedKernel.jl`, the layering
+   guard and the guides number them again, and `ProjecturedAll` has the alias
+   `ImmutableModule`. The check of part 1 reads the items of the three types, and not the
+   collection of Julia inside them. The suite of the kernel and `test_repository` gave 106
+   parts, 1 fail: the time check of `test_kernel_frame_guards` (a ratio of 30.2 against a
+   bound of 3.0 while 8 workers ran); alone it gives 13 pass, 0 fail.
 3. **The data:** the 170 tables, lists and sets with no write, and the 25 of the examples, get
    a type of D10 or a tuple. A write that the search missed fails in the suites.
 4. **The references:** the 105 constants in their cell form get the `IC…` form.

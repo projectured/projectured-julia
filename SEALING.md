@@ -123,7 +123,12 @@ the guide yourself: the survey does not judge them.
 The layer *numbers* below live only in this list and in `ProjecturedKernel.jl`'s
 include order — the source files state their dependencies, never their index.
 
-- **Layer 1 — fault** (`fault/`)
+- **Layer 1 — immutable** (`immutable/`)
+  - ⬜ `immutable/ImmutableModule.jl`
+  - ⬜ `immutable/ImmutableTable.jl`
+  - ⬜ `immutable/ImmutableList.jl`
+  - ⬜ `immutable/ImmutableSet.jl`
+- **Layer 2 — fault** (`fault/`)
   - 🔒 `fault/FaultModule.jl`
   - 🔒 `fault/FaultInterface.jl`
   - 🔒 `fault/FaultDefaults.jl`
@@ -132,11 +137,11 @@ include order — the source files state their dependencies, never their index.
   - 🔒 `fault/FaultPolicy.jl`
   - 🔒 `fault/FaultCascade.jl`
   - 🔒 `fault/FaultBarrier.jl`
-- **Layer 2 — performance** (`performance/`)
+- **Layer 3 — performance** (`performance/`)
   - 🔒 `performance/PerformanceModule.jl`
   - 🔒 `performance/PerformanceCounter.jl`
   - 🔒 `performance/FrameMeasurement.jl`
-- **Layer 3 — cell** (`cell/`)
+- **Layer 4 — cell** (`cell/`)
   - 🔒 `cell/CellModule.jl`
   - ⬜ `cell/CellInterface.jl`
   - 🔒 `cell/CellComputation.jl`
@@ -147,14 +152,14 @@ include order — the source files state their dependencies, never their index.
   - 🔒 `cell/ImmutableCell.jl`
   - 🔒 `cell/UntrackedCell.jl`
   - 🔒 `cell/CellDefaults.jl`
-- **Layer 4 — struct** (`struct/`)
+- **Layer 5 — struct** (`struct/`)
   - 🔒 `struct/CellStructModule.jl`
   - 🔒 `struct/CellStructPlan.jl`
   - 🔒 `struct/CellStruct.jl`
-- **Layer 5 — clock** (`clock/`)
+- **Layer 6 — clock** (`clock/`)
   - 🔒 `clock/ClockModule.jl`
   - 🔒 `clock/Clock.jl`
-- **Layer 6 — event** (`event/`)
+- **Layer 7 — event** (`event/`)
   - ⬜ `event/EventModule.jl`
   - ⬜ `event/EventInterface.jl`
   - ⬜ `event/ModifierKeys.jl`
@@ -166,13 +171,13 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `event/SystemEvent.jl`
   - ⬜ `event/WindowInput.jl`
   - ⬜ `event/EventDefaults.jl`
-- **Layer 7 — device** (`device/`)
+- **Layer 8 — device** (`device/`)
   - ⬜ `device/DeviceModule.jl`
   - ⬜ `device/DeviceInterface.jl`
   - ⬜ `device/Keyboard.jl`
   - ⬜ `device/Mouse.jl`
   - ⬜ `device/Display.jl`
-- **Layer 8 — gesture** (`gesture/`)
+- **Layer 9 — gesture** (`gesture/`)
   - ⬜ `gesture/GestureModule.jl`
   - ⬜ `gesture/GestureInterface.jl`
   - ⬜ `gesture/MouseGesture.jl`
@@ -182,12 +187,12 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `gesture/ClickRecognition.jl`
   - ⬜ `gesture/ChordRecognition.jl`
   - ⬜ `gesture/DwellRecognition.jl`
-- **Layer 9 — backend** (`backend/`)
+- **Layer 10 — backend** (`backend/`)
   - ⬜ `backend/BackendModule.jl`
   - ⬜ `backend/BackendInterface.jl`
   - ⬜ `backend/HeldFrameState.jl`
   - ⬜ `backend/BackendDefaults.jl`
-- **Layer 10 — document** (`document/`)
+- **Layer 11 — document** (`document/`)
   - ⬜ `document/DocumentModule.jl`
   - ⬜ `document/DocumentInterface.jl`
   - ⬜ `document/DocumentDefaults.jl`
@@ -199,7 +204,7 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `document/DocumentWalk.jl`
   - ⬜ `document/ForwardProtocol.jl`
   - ⬜ `document/StandardLibrary.jl`
-- **Layer 11 — reference** (`reference/`)
+- **Layer 12 — reference** (`reference/`)
   - ⬜ `reference/ReferenceModule.jl`
   - ⬜ `reference/ReferenceInterface.jl`
   - ⬜ `reference/ReferenceStep.jl`
@@ -214,11 +219,11 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `reference/ReferencePatternString.jl`
   - ⬜ `reference/ReferenceBuilder.jl`
   - ⬜ `reference/ReferencedDocument.jl`
-- **Layer 12 — selection** (`selection/`)
+- **Layer 13 — selection** (`selection/`)
   - ⬜ `selection/SelectionModule.jl`
   - ⬜ `selection/SelectionInterface.jl`
   - ⬜ `selection/SelectionDefaults.jl`
-- **Layer 13 — operation** (`operation/`)
+- **Layer 14 — operation** (`operation/`)
   - ⬜ `operation/OperationModule.jl`
   - ⬜ `operation/OperationInterface.jl`
   - ⬜ `operation/OperationDefaults.jl`
@@ -227,20 +232,20 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `operation/Rerooting.jl`
   - ⬜ `operation/Inversion.jl`
   - ⬜ `operation/Description.jl`
-- **Layer 14 — intent** (`intent/`)
+- **Layer 15 — intent** (`intent/`)
   - ⬜ `intent/IntentModule.jl`
   - ⬜ `intent/Intent.jl`
-- **Layer 15 — binding** (`binding/`)
+- **Layer 16 — binding** (`binding/`)
   - ⬜ `binding/GestureBindingModule.jl`
   - ⬜ `binding/GestureBindingInterface.jl`
   - ⬜ `binding/GestureBinding.jl`
   - ⬜ `binding/Gestures.jl`
-- **Layer 16 — iomap** (`iomap/`)
+- **Layer 17 — iomap** (`iomap/`)
   - ⬜ `iomap/IoMapModule.jl`
   - ⬜ `iomap/IoMapInterface.jl`
   - ⬜ `iomap/IoMapDefaults.jl`
   - ⬜ `iomap/IoMapReconcile.jl`
-- **Layer 17 — projection** (`projection/`)
+- **Layer 18 — projection** (`projection/`)
   - ⬜ `projection/ProjectionModule.jl`
   - ⬜ `projection/PrinterContext.jl`
   - ⬜ `projection/ProjectionReferenceStep.jl`
@@ -251,7 +256,7 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `projection/ProjectionGestureBindings.jl`
   - ⬜ `projection/ProjectionTemplate.jl`
   - ⬜ `projection/ProvisionalOutput.jl`
-- **Layer 18 — tool** (`tool/`)
+- **Layer 19 — tool** (`tool/`)
   - ⬜ `tool/ToolModule.jl`
   - ⬜ `tool/Tool.jl`
   - ⬜ `tool/ToolSet.jl`
@@ -265,14 +270,14 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `tool/RelevanceSearch.jl`
   - ⬜ `tool/AssistantMark.jl`
   - ⬜ `tool/DefaultTools.jl`
-- **Layer 19 — llm** (`llm/`)
+- **Layer 20 — llm** (`llm/`)
   - ⬜ `llm/LlmModule.jl`
   - ⬜ `llm/LlmInterface.jl`
   - ⬜ `llm/LlmDefaults.jl`
   - ⬜ `llm/Llm.jl`
   - ⬜ `llm/LlmMessage.jl`
   - ⬜ `llm/LlmEvent.jl`
-- **Layer 20 — agent** (`agent/`)
+- **Layer 21 — agent** (`agent/`)
   - ⬜ `agent/AgentModule.jl`
   - ⬜ `agent/AgentInterface.jl`
   - ⬜ `agent/AgentDefaults.jl`
@@ -282,11 +287,11 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `agent/AgentConnectionInterface.jl`
   - ⬜ `agent/AgentConnectionDefaults.jl`
   - ⬜ `agent/AgentConnectionEvent.jl`
-- **Layer 21 — feed** (`feed/`)
+- **Layer 22 — feed** (`feed/`)
   - ⬜ `feed/FeedModule.jl`
   - ⬜ `feed/FeedInterface.jl`
   - ⬜ `feed/FeedDefaults.jl`
-- **Layer 22 — editor** (`editor/`)
+- **Layer 23 — editor** (`editor/`)
   - ⬜ `editor/EditorModule.jl`
   - ⬜ `editor/Editor.jl`
   - ⬜ `editor/Inbox.jl`
@@ -300,6 +305,6 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `editor/EditorLoop.jl`
   - ⬜ `editor/BackendChoice.jl`
   - ⬜ `editor/EditorBuild.jl`
-- **Layer 23 — playback** (`playback/`)
+- **Layer 24 — playback** (`playback/`)
   - ⬜ `playback/PlaybackModule.jl`
   - ⬜ `playback/Playback.jl`

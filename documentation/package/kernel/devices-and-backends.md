@@ -459,9 +459,9 @@ gesture layer (`gesture/`); see
 separate, much higher layer (`binding/`); see
 [below](#gesture-bindings-a-separate-higher-layer).
 
-## The event layer (layer 6)
+## The event layer (layer 7)
 
-Layer 6 of the kernel — **input events**. The layer depends on nothing: an
+Layer 7 of the kernel — **input events**. The layer depends on nothing: an
 event is data, and carries no reference to the device that produced it, nor to
 the document it will end up changing. The layer names no gesture: the gesture
 layer above finds the gestures that several events make, and holds the
@@ -526,9 +526,9 @@ means the kernel has no edge onto `ScreenDocument`.
 (This is the canonical statement of the `WindowInput`-placement rationale;
 other package docs defer here rather than repeat it.)
 
-## The device layer (layer 7)
+## The device layer (layer 8)
 
-Layer 7 of the kernel — **the input/output devices**: `Display`, `Keyboard`,
+Layer 8 of the kernel — **the input/output devices**: `Display`, `Keyboard`,
 and `Mouse` under an abstract `Device`. Each holds its physical properties: the
 size, the density and the zoom of a display, the buttons and the scroll wheel of a
 mouse, and the layout of a keyboard. A device interprets nothing, so this layer
@@ -554,7 +554,7 @@ independent siblings, bound only by a concrete implementation.
 
 ## Where gestures are recognized
 
-Layer 8 of the kernel, `gesture/`, holds **the gestures, the pattern language
+Layer 9 of the kernel, `gesture/`, holds **the gestures, the pattern language
 and the recognitions**. A gesture is a pattern that several events make — a
 click with its count, a key chord, a mouse dwell — and the code that holds the
 state across the events makes it. A gesture is not an event: the two are
@@ -618,9 +618,9 @@ and a host wraps the document of the editor in its `GestureTrackingState`. An
 editor whose projection has no gesture tracker gets events and no gestures.
 The meaning of a gesture is decided where it is bound, in the `binding/` layer.
 
-## The backend layer (layer 9)
+## The backend layer (layer 10)
 
-Layer 9 of the kernel — **the seam to a platform**: the life of a backend, one
+Layer 10 of the kernel — **the seam to a platform**: the life of a backend, one
 input at a time, the output of each frame, the wait between frames, a few
 queries, and the output to a file. The layer carries the abstract `Backend` type
 and the backend generics. The SDL, web and video backends live in opt-in
@@ -712,7 +712,7 @@ agent, or editor.
 Recognising a gesture and giving it *meaning* are different heights: a
 gesture is a combination of events and carries no intent, but deciding what a
 `MouseClick` does to a `JsonArray` needs `Document` and `Operation`. That
-pulls gesture bindings up to layer 15 — `binding/` — above `document/`,
+pulls gesture bindings up to layer 16 — `binding/` — above `document/`,
 `reference/`, `selection/`, and `operation/`, rather than beside the
 event/device/gesture layers below.
 

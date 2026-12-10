@@ -98,7 +98,7 @@ The gesture tracker recognizes the click and the dwell from the times of the eve
 
 ## How it fits
 
-The field comes from the document layer, layer 10, the same `@document` macro that adds `selection`. The chain write, `get_mouse_target` and `ReplaceMouseTargetOperation` are in the operation layer, layer 13, beside `replace_selection!` and `ReplaceSelectionOperation`. `map_mouse_target_forward` is in the projection layer, layer 17, beside `map_selection_forward`. None of this needs the selection layer itself, because the mouse target is its own kind of path with no dormant state.
+The field comes from the document layer, layer 11, the same `@document` macro that adds `selection`. The chain write, `get_mouse_target` and `ReplaceMouseTargetOperation` are in the operation layer, layer 14, beside `replace_selection!` and `ReplaceSelectionOperation`. `map_mouse_target_forward` is in the projection layer, layer 18, beside `map_selection_forward`. None of this needs the selection layer itself, because the mouse target is its own kind of path with no dormant state.
 
 The graphics slice of `ProjecturedPlatform` holds the container routing that every container shares: the hit test, the comparison of the old and the new child, and the outward read of a dwell and a right click. The widget slice reads the mouse target to draw its light and to open a context menu by a right click; the syntax slice reads it to light the brackets of a tree; the tooltip slice reads a dwell routed by position to open its window. A domain needs no slice of its own for this: the field, the chain and the forward map work the same way for every document, so a new domain gets a lit part under the pointer with no code written for it.
 

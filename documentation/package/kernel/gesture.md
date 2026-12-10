@@ -269,13 +269,13 @@ kind.
 ## How it fits
 
 `Gesture`, the three recognitions and `GesturePattern` are the gesture layer of
-the kernel, layer 8 of 23, above `device` and below `backend`; the layer depends
+the kernel, layer 9 of 24, above `device` and below `backend`; the layer depends
 only on the `event` layer under it, and defines no document and no operation.
 `GestureBinding`, `@gestures` and `read_gesture` are the binding layer, layer
 15, which depends on the operation layer for the kind of value a binding
-answers. `read_gesture_outward` is the projection layer, layer 17, built on
+answers. `read_gesture_outward` is the projection layer, layer 18, built on
 `is_collecting_operation` and `join_collected_operations` of the operation
-layer, layer 13.
+layer, layer 14.
 
 The platform graphics slice turns the projection layer's rule into the routing
 every container shares: `is_outward_gesture`, `compute_part_at_point`,

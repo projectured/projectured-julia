@@ -19,7 +19,7 @@ function test_kernel_layering()
     main = get_package_source_root(ProjecturedKernel)
     check_layering(main, pathof(ProjecturedKernel);
                    name = "kernel",
-                   layers = ["fault", "performance", "cell", "struct", "clock", "event",
+                   layers = ["immutable", "fault", "performance", "cell", "struct", "clock", "event",
                              "device", "gesture", "backend",
                              "document", "reference", "selection", "operation", "intent",
                              "binding", "iomap", "projection", "tool", "llm", "agent",
@@ -78,6 +78,7 @@ const test_kernel = TestSuite("ProjecturedKernel", [
     test_performance_counter,
     test_performance_example,
     test_clock,
+    test_immutable,
     test_printer_context_range,
     test_routed_change,
     test_reader_jobs,
@@ -164,7 +165,7 @@ export collect_package_modules, collect_global_state, check_global_state, test_g
 # kernel unit suites
 export test_fault_defaults, test_fault_record, test_fault_store,
        test_fault_cascade, test_fault_barrier, test_fault_example,
-       test_cell, test_cell_struct, test_cell_struct_plan, test_untracked_cell, test_cell_fault_scope, test_cell_example, test_cell_struct_example, test_clock_example, test_performance_counter, test_performance_example, test_clock, test_printer_context_range, test_provisional_output,
+       test_cell, test_cell_struct, test_cell_struct_plan, test_untracked_cell, test_cell_fault_scope, test_cell_example, test_cell_struct_example, test_clock_example, test_performance_counter, test_performance_example, test_clock, test_immutable, test_printer_context_range, test_provisional_output,
        test_routed_change, test_reader_jobs, test_introduced_path, test_child_path_computations,
        test_projection_reference_step, test_projection_defaults, test_projection_macro,
        test_document_contract, test_document_macro, test_standard_library,
