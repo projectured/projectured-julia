@@ -83,8 +83,10 @@ include("../../../source/platform/shell/ShellModule.jl")
 include("../../../source/platform/mcplog/McpLogModule.jl")
 include("../../../source/platform/application/ApplicationModule.jl")
 
-# The display of a value beside the REPL, at the level of the package.
-using .DisplayModule
+# The display of a value beside the REPL, at the level of the package: the four
+# names that show a value, and not the other names of the slice.
+using .DisplayModule: EditorDisplay, display_in_editor, close_display_editor!,
+                      refresh_display_editor!
 export EditorDisplay, display_in_editor, close_display_editor!, refresh_display_editor!
 
 # The workload of this package: the first window of a session, with a backend
@@ -93,10 +95,10 @@ export EditorDisplay, display_in_editor, close_display_editor!, refresh_display_
 # a menu, a tool of the toolbar, a file or the assistant compiles nothing.
 using ProjecturedPrecompile: @compile_ahead
 @compile_ahead begin
-    run_display_workload(make_workload_table())
+    DisplayModule.run_display_workload(DisplayModule.make_workload_table())
     # The `__init__` functions of the slices, which Julia runs only after the
     # workload.
-    run_module_initializers!(@__MODULE__)
+    DisplayModule.run_module_initializers!(@__MODULE__)
     ApplicationModule.run_window_workload()
 end
 
