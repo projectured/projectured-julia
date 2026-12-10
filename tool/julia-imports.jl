@@ -93,16 +93,31 @@ is_import_form(form) = form isa Expr && form.head in (:using, :import)
 function collect_used_names!(names, x)
     x isa Symbol && return push!(names, x)
     x isa Expr || return names
-    x.head in (:using, :import, :export, :public, :quote, :inert, :module, :line) && return names
-    if x.head === :.
+    x.head in (:using, :import, :export, :public, :inert, :module, :line) && return names
+    # A quoted expression: only the parts that `$` puts in it are names of the scope.
+    x.head === :quote && return collect_interpolated_names!(names, x)
+    if x.head === :. && length(x.args) == 2 && x.args[2] isa QuoteNode
         collect_used_names!(names, x.args[1])     # `a.b`: only `a` is a name of the scope
         return names
     end
     if x.head === :kw
-        collect_used_names!(names, x.args[2])     # a keyword: only its value
+        # `x::T = d` in a signature: the type and the value; `key = value` in a call: the value.
+        x.args[1] isa Expr && x.args[1].head === :(::) &&
+            collect_used_names!(names, x.args[1].args[end])
+        collect_used_names!(names, x.args[2])
         return names
     end
     foreach(a -> collect_used_names!(names, a), x.args)
+    names
+end
+
+function collect_interpolated_names!(names, x)
+    x isa Expr || return names
+    if x.head === :$
+        foreach(a -> collect_used_names!(names, a), x.args)
+        return names
+    end
+    foreach(a -> collect_interpolated_names!(names, a), x.args)
     names
 end
 
@@ -195,6 +210,21 @@ function find_import_source(scope::Module, name::Symbol)
         return parentmodule(value)
     end
     is_projectured(owner) ? owner : nothing
+end
+
+"""
+The module that a bare `using` line names to give `name` to `scope`: `owner` if
+it exports the name, else a module of `modules` that exports the same binding,
+else `nothing`.
+"""
+function find_exporting_module(scope::Module, name::Symbol, owner::Module, modules)
+    Base.isexported(owner, name) && return owner
+    value = getglobal(scope, name)
+    for m in modules
+        Base.isexported(m, name) && isdefined(m, name) && getglobal(m, name) === value &&
+            return m
+    end
+    nothing
 end
 
 """
@@ -305,6 +335,20 @@ function run_imports(arguments)
     headers = Dict(part.module_path => part for part in parts if part.is_header)
     edits = Dict{String,Vector{Tuple{Int,Vector{String}}}}()       # file => (line, new lines)
     alias_needs = Dict{Vector{Symbol},Dict{Module,Set{Symbol}}}()  # module => source => names
+    bare_needs = Dict{Vector{Symbol},Set{Module}}()                # module => sources
+
+    # The modules right below the root of each loaded package of projectured, which a
+    # bare relative line can name.
+    modules = Module[]
+    for root in Base.loaded_modules_array()
+        (is_projectured(root) && parentmodule(root) === root) || continue
+        for n in names(root; all = true)
+            isdefined(root, n) || continue
+            m = getglobal(root, n)
+            m isa Module && parentmodule(m) === root && m !== root && push!(modules, m)
+        end
+    end
+    sort!(unique!(modules); by = m -> join(String.(fullname(m)), "."))
 
     for part in parts
         isempty(part.module_path) && continue
@@ -319,16 +363,37 @@ function run_imports(arguments)
         used = Set{Symbol}()
         foreach(form -> is_import_form(form) || collect_used_names!(used, form), part.forms)
         needs = Dict{Module,Set{Symbol}}()
+        bare = Set{Module}()
         for name in used
             name in given && continue
             source = find_import_source(scope, name)
             source === nothing && continue
+            # A relative line is a bare `using ..X` (PAR-QUALIFIED-EXTENSION): it names a
+            # module right below a package root, which binds the name of the module and
+            # gives what it exports.
+            if length(fullname(scope)) >= 2
+                value = getglobal(scope, name)
+                if value isa Module && nameof(value) === name && length(fullname(value)) == 2
+                    push!(bare, value)
+                    continue
+                end
+                if is_relative_target(scope, source)
+                    exporter = find_exporting_module(scope, name, source, modules)
+                    if exporter !== nothing
+                        push!(bare, exporter)
+                        continue
+                    end
+                    println(stderr, "$(relpath(part.file, REPOSITORY_ROOT)): no module ",
+                            "exports $name of $(nameof(source)), so its line lists it")
+                end
+            end
             push!(get!(Set{Symbol}, needs, source), name)
         end
+        isempty(bare) || union!(get!(Set{Module}, bare_needs, part.module_path), bare)
         # A relative line that the tool writes reaches a module of a lower package
         # through the package, which must bind it with a written line.
         package_root = resolve_module(part.module_path[1:1])
-        for source in keys(needs)
+        for source in union(keys(needs), bare)
             is_relative_target(scope, source) || continue
             fullname(source)[1] === nameof(package_root) && continue
             push!(get!(Set{Symbol}, get!(Dict{Module,Set{Symbol}}, alias_needs,
@@ -356,12 +421,42 @@ function run_imports(arguments)
         end
         isempty(needs) && continue
         line = find_first_code_line(part.forms)
-        line === nothing && continue
+        if line === nothing
+            println(stderr, "$(relpath(part.file, REPOSITORY_ROOT)): no line of code to ",
+                    "write the lines above")
+            continue
+        end
         lines = String[]
         for (source, names) in sort!(collect(needs); by = p -> join(String.(fullname(p[1])), "."))
             append!(lines, format_using_lines(format_import_path(scope, source), names, ""))
         end
         push!(get!(Vector{Tuple{Int,Vector{String}}}, edits, part.file), (line, lines))
+    end
+    # The bare lines of a module go into the file of its `module` line, beside its
+    # other lines, because each one gives its names to each file of the module.
+    for (module_path, sources) in bare_needs
+        header = headers[module_path]
+        scope = resolve_module(module_path)
+        present = Set{Module}()
+        for form in header.forms
+            (form isa Expr && form.head === :using) || continue
+            for argument in form.args
+                argument isa Expr && argument.head === :(:) && continue
+                target = find_path_module(scope, import_path(argument))
+                target === nothing || push!(present, target)
+            end
+        end
+        lines = ["using " * format_import_path(scope, source)
+                 for source in sort!(collect(setdiff(sources, present));
+                                     by = m -> String(nameof(m)))]
+        isempty(lines) && continue
+        line = find_first_code_line(header.forms)
+        if line === nothing
+            println(stderr, "$(relpath(header.file, REPOSITORY_ROOT)): no line of code to ",
+                    "write the lines above")
+            continue
+        end
+        push!(get!(Vector{Tuple{Int,Vector{String}}}, edits, header.file), (line, lines))
     end
     for (module_path, needs) in alias_needs
         header = headers[module_path]
