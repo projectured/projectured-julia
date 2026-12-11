@@ -537,8 +537,6 @@ function test_click_roundtrips(; only = nothing, skip = nothing)
                               # its navigation sweeps cover the carets.
                               "fsm", "fsm_toggle", "fsm_crossing", "fsm_alternating_bit") && continue
             @testset "$(example.name)" begin
-                # A fresh document, as the navigation sweep below: a walk before this
-                # one, such as the repl sweep, edits the cached `example.document`.
                 test_click_roundtrip(example.name, example.make_document(), example.make_projection();
                                      broken=click_broken(example.name))
             end
@@ -631,11 +629,6 @@ function test_text_navigation_invariants_all(; only = nothing, skip = nothing)
                               # the same notation.
                               "fsm", "fsm_crossing", "fsm_alternating_bit") && continue
             @testset "$(example.name)" begin
-                # Walk a FRESH document, not the cached `example.document`: the
-                # repl sweep mutates the shared instance in place, and a mutated
-                # doc changes the caret walk enough to flip a `@test_broken`
-                # left/right-stall marker into an Unexpected Pass. A fresh build
-                # matches the isolated behaviour the markers were calibrated on.
                 test_text_navigation_invariants(example.name, example.make_document(),
                                          example.make_projection(); broken=get_navigation_broken(example.name))
             end

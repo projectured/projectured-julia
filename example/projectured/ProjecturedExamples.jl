@@ -1,6 +1,6 @@
-using ProjecturedKernel.ImmutableModule: ImmutableTable
+using ProjecturedKernel.ImmutableModule: ImmutableList, ImmutableTable
 
-const examples = [
+const examples = ImmutableList{Example}([
     json_example, json_sorted_example, json_insertion_example,
     yaml_example,
     xml_example, mixed_example, natural_example, syntax_example, text_example, plain_text_example, text_with_image_example,
@@ -72,7 +72,7 @@ const examples = [
     sql_update_syntax_example,
     sql_nested_syntax_example,
     dragging_example,
-]
+])
 
 """
     run_assistant_example(; backend = :ollama, model = "", kwargs...) -> Nothing

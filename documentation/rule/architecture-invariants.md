@@ -1705,7 +1705,7 @@ side table needs a dedicated test.
 **Verify a change by driving the behaviour, not only by reading code.** Use the
 walker helpers (`walk_printer_output`, `walk_repl_loop`,
 `explore_position_selections`) and the REPL reproducers (`run_example`,
-`print_example`; `reset=true` for a fresh instance) to exercise the affected
+`print_example`) to exercise the affected
 pipeline headlessly. The console backend and offscreen renderers
 (`write_image`, `write_pdf`) make this possible without a display, and
 development must not depend on a graphical display.

@@ -60,7 +60,7 @@ EditorDomain(name::Symbol; make_empty_document, make_projection,
     EditorDomain(name, make_empty_document, make_projection, load_file, save_file)
 
 """
-    EDITOR_DOMAINS :: Dict{Symbol,EditorDomain}
+    EDITOR_DOMAINS :: ImmutableTable{Symbol,EditorDomain}
 
 Registry of editor domains keyed by symbol, so the builder/launcher are
 data-driven rather than a `if domain == …` ladder. Every domain loads and saves
@@ -70,7 +70,7 @@ parser/printer, a `.pdoc` file through the binary snapshot, and a non-existent
 file opens as the seed of the domain of its format. `make_empty_document` is the
 scratch document used when no file is given.
 """
-const EDITOR_DOMAINS = Dict{Symbol,EditorDomain}(
+const EDITOR_DOMAINS = ImmutableTable{Symbol,EditorDomain}(
     :json => EditorDomain(:json;
         make_empty_document = () -> JsonInsertion(),
         make_projection     = make_json_projection_example,

@@ -161,13 +161,12 @@ When `profile=true`, the read-eval-print loop runs under `Profile.@profile`.
 The profile buffer is cleared first; once the editor window is closed (the
 loop exits) a sampled backtrace report is printed via `Profile.print`.
 """
-function run_example(examples::AbstractVector{Example}; reset=false, kwargs...)
+function run_example(examples::AbstractVector{Example}; kwargs...)
     isempty(examples) && error("run_example: empty examples vector")
-    # Resolve each example to a bare (document, projection) pair — a fresh one
-    # from the factories when reset=true, otherwise the example's cached
-    # instance — then hand off to the Example-free core, which applies the flags.
-    documents   = Any[reset ? ex.make_document()   : ex.document   for ex in examples]
-    projections = Any[reset ? ex.make_projection() : ex.projection for ex in examples]
+    # Resolve each example to a fresh (document, projection) pair, then hand off
+    # to the Example-free core, which applies the flags.
+    documents   = Any[ex.document   for ex in examples]
+    projections = Any[ex.projection for ex in examples]
     names       = String[ex.name for ex in examples]
     run_example(documents, projections, names; kwargs...)
 end

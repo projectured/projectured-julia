@@ -637,9 +637,57 @@ patterns of examples, and 3 tables with a write.
      umbrella, gave 566 parts: 0 fail, 0 error.
 5. **The example cache:** `Example` keeps no built document; a test that needs the same
    document twice keeps it in a local variable.
+   *Done (2026-12-11).* `example.document` and `example.projection` call the functions of the
+   example at each read. Found in the work:
+   - `catalog` makes one step cache for each call and gives it to `path_sequences`,
+     `_text_sequence` and `_atom_examples`.
+   - The titles of the beside and lazy list examples are session documents of the editor
+     (`BesideTitles`, `LazyListTitles`), which `get_session_document!` gives.
+   - `EDITOR_DOMAINS` is an `ImmutableTable`, and `examples` an `ImmutableList{Example}`.
+   - The initial selection of a `LiveExample` is a function of the document. The timed
+     operation of `json_select_and_edit_live` is `_make_select_and_edit_operation`, which types
+     its path against a fresh example document: a playback in a window gives the screen
+     document, and reroots the operation itself.
+   - `run_example` has no keyword `reset`: each run starts from a fresh document, and the
+     debugging guide says so.
+   - `test_reactive_surface` and `test_tree_navigation` keep the document in a local variable.
+   - The lists after the part: 54 known values (30 of a session, 16 caches, 7 checks, 1 fact of
+     the process) and the 6 that stay.
 6. **The state of a session and the caches** move to the editor (D11), with their locks. The
    SDL values follow part 1 of `sdl-per-editor-state.md`.
+   *Found before the work (2026-12-11),* from a read of each reader and writer:
+   - The editor is in reach of these values, so they move as D11 says:
+     `_SESSION_DOCUMENTS_LOCK` (a field of the editor), `_EVALUATOR_SESSIONS` and `_TURN_WORKS`
+     (documents of the session), and `_HELD_FRAMES` (a field of `SdlBackend`, because the
+     table has one entry for each backend).
+   - **Open 1.** 13 caches are read where no editor is in reach: the parsed fonts
+     (`_TTF_CACHE`, `_FONT_AVAILABLE`), the default values of a theme (`_THEME_DEFAULTS`, a
+     field default of a projection), `_UNIT_APPEARANCE`, the searches over the loaded types
+     (`_CANDIDATE_CACHE`, `_CONCRETE_CACHE`, `_PRED_NAMES`), `_EXPRESSION_FUNCTIONS`,
+     `_NEWEST_MODELS`, `_checker_counter`, and the indexes of the tools (`_API_INDEX`,
+     `_DECLARED_INDEX`, `_GUIDE_INDEX`; a tool call has the editor, a direct call does not).
+     Six values of a session have the same problem: the counters of the names
+     (`_ASSISTANT_COUNT`, `_TASK_GROUP_COUNT`, `_OUTPUT_FILE_COUNT`) and the stores
+     `SESSION_TASK_FEED_STORE`, `_SESSION_MCP_LOG_STORE` and `_SESSION_OUTPUT_FOLDER`, which a
+     constructor with no editor reads. The code can find an editor only through the scoped
+     value of the running evaluation (`find_evaluation_editor()`), or through a new argument.
+   - **Open 2.** Some values are one for the process by their nature: `DisplayModule._SESSION`
+     holds the editor that the REPL finds; the logger of Julia fills the message log store from
+     any task; the system clipboard is one (`_READER`, `_WRITER`, the chain of writes); the
+     `atexit` hook ends the process groups of `_RUNNING_GROUPS` at the exit of the process.
+   - **Open 3.** Part 1 of `sdl-per-editor-state.md` keeps `_font_cache` and
+     `_text_texture_cache` in the process, as the carve-out of `PAR-PER-EDITOR-STATE` allows,
+     and names neither `_HELD_FRAMES` nor `_LAST_PIXELS_PER_WINDOW_UNIT`. D11 removes the
+     carve-out.
 7. **The checks of the process** become scoped values (D12).
+   *Found before the work (2026-12-11):*
+   - The check of a declared type fits D12: only a person or a tool sets its mode, and the
+     default is `:throw`.
+   - **Open 4.** The check of the writer of a cell is not a check for the tests: the loop of
+     each editor adds its task (`add_cell_writer!`), and the editor takes the foreign writes in
+     each frame and records each one as a fault (`FaultBarriers.jl`). A scoped value that the
+     loop binds checks only the tasks that start inside the loop, and the check at each write
+     of a reactive cell reads it.
 8. **Omnet:** step 5 of the plan of omnet.
 
 ### Step 6. The list of the guard is empty
