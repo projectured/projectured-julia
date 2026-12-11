@@ -13,6 +13,7 @@ using ProjecturedJulia.JuliaModule: JuliaAssignment, JuliaBinaryOperation, Julia
 using ProjecturedKernel.CellModule: Cell
 using ProjecturedKernel.DocumentModule: Document, get_document_title
 using ProjecturedKernel: EditorModule
+using ProjecturedPlatform: ConversationModule
 using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown,
     MouseScroll, MouseUp, find_typed_character
 using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings,
@@ -45,18 +46,24 @@ using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
 using ProjecturedPlatform.WidgetModule: WidgetTheme
 
 # `execute_julia_code!` reads the `tools` field of an editor, and the evaluator
-# keeps its session in the session documents of the editor.
+# reads its session as a part of the editor. The session shares the observers of
+# the tools, as the start step of the wrapper `evaluator` makes it do.
 mutable struct _EvaluatorToplevelMockEditor
     document::Any
     tools::ToolSet
-    session_documents::IdDict{Type,Any}
+    session::Any
 end
 
-_EvaluatorToplevelMockEditor(document, tools::ToolSet) =
-    _EvaluatorToplevelMockEditor(document, tools, IdDict{Type,Any}())
+function _EvaluatorToplevelMockEditor(document, tools::ToolSet)
+    set = ToolSet()
+    set.observers = tools.observers
+    _EvaluatorToplevelMockEditor(document, tools, ConversationModule._EvaluatorSession(set))
+end
 
-EditorModule.get_session_document!(make, editor::_EvaluatorToplevelMockEditor, type::Type) =
-    get!(make, editor.session_documents, type)
+function EditorModule.get_editor_part(editor::_EvaluatorToplevelMockEditor, type::Type)
+    editor.session isa type || error("The mock editor has no part of type $(type).")
+    editor.session
+end
 
 # Flatten a result document (a `TextBlock`, or another document's own printed
 # text) to a plain string.

@@ -49,7 +49,7 @@ function _work_item_editor()
     list = TaskGroupList()
     editor = Editor(PaneTree(PaneGroup(PaneTab[PaneTab("Tasks", list)])),
                     NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0)); backend = HeadlessBackend(),
-                    devices = Device[])
+                    devices = Device[], parts = Any[list])
     @assert get_session_task_group_list(; editor) === list
     (editor, list)
 end

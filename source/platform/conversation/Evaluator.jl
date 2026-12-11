@@ -540,9 +540,9 @@ end
 # The namespace belongs to the tools of the editor, so the evaluators of one
 # window are one session, as the windows of one Julia process share `Main`, and
 # a name one form binds is defined in the next. It shares the observers of those
-# tools, so a host still hears what an evaluation made. The session is a document
-# of the session of the editor, so an editor that is gone takes its namespace
-# with it.
+# tools, so a host still hears what an evaluation made. The session is a part of
+# the editor, which the wrapper `evaluator` makes, so an editor that is gone takes
+# its namespace with it.
 #
 # A session also keeps the background work of each form whose evaluation runs, so
 # a stop of the form finds it. The end of the work takes it out, because the work
@@ -555,14 +555,27 @@ end
 
 _EvaluatorSession(set::ToolSet) = _EvaluatorSession(set, IdDict{EvaluatorForm,BackgroundWork}(), ReentrantLock())
 
-# The session of the evaluators of `editor`, a document of its session.
-function _get_evaluator_session(editor)
-    get_session_document!(editor, _EvaluatorSession) do
-        set = ToolSet()
-        set.observers = editor.tools.observers
-        _EvaluatorSession(set)
-    end
+# The session of the evaluators of `editor`, a part of the editor. An operation of
+# an evaluator has only the editor: the key that makes it is a gesture of the
+# document type, and the projection of a form is made by a table of types.
+_get_evaluator_session(editor) = get_editor_part(editor, _EvaluatorSession)
+
+"""
+    evaluator = true
+
+The wrapper of `build_editor` that gives the editor the session of its evaluators:
+the namespace in which each evaluator of the editor runs its forms, and the work
+of each form whose evaluation runs. The session shares the observers of the tools
+of the editor. It is on by default: an evaluator that a person opens in any
+window of the editor needs it.
+"""
+function wrap_editor!(::Val{:evaluator}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, _EvaluatorSession(ToolSet()))
+    parts
 end
+
+get_wrapper_layers(::Val{:evaluator}) = (:screen => 20,)
+is_wrapper_default(::Val{:evaluator}) = true
 
 # The namespace binds `editor` while an evaluation runs. Once none runs, it binds
 # nothing, so the namespace holds no editor.
@@ -591,6 +604,9 @@ function evaluate_operation(editor, op::EvaluateSelectedFormOperation)
     hides_value = _ends_with_semicolon(text)
     describe_value = hides_value ? (_ -> "") : describe_value_for_person
     session = _get_evaluator_session(editor)
+    # The namespace shares the observers of the tools of the editor, so a host hears
+    # what an evaluation made, also in an editor whose start steps did not run.
+    session.set.observers = editor.tools.observers
     # The expression is made here, because it reads the form, a document. A failure
     # to make it is the result of the form.
     expression = nothing

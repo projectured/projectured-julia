@@ -68,7 +68,8 @@ export Editor, make_editor, run_editor!, run_read_stage!, read_rooted_operation,
        find_rooted_operation, insert_elements!, delete_elements!,
        RootedOperation, make_change, combine_changes, apply_change!,
        get_frame_clock_time,
-       post_operation!, drain_operations!, is_editor_degraded, get_session_document!,
+       post_operation!, drain_operations!, is_editor_degraded,
+       get_editor_part, find_editor_part,
        get_consecutive_fault_limit,
        is_editor_in_safe_mode, make_safe_mode_projection, enter_safe_mode!,
        leave_safe_mode!,
@@ -77,13 +78,14 @@ export Editor, make_editor, run_editor!, run_read_stage!, read_rooted_operation,
        get_frame_part_measurement_name, run_code_unit!, find_code_unit_thread_notice,
        get_backend_name, get_backend_output, collect_backend_types, DEFAULT_BACKEND,
        make_default_backend,
-       EditorParts, EDITOR_WRAPPER_LAYERS, wrap_editor!, get_wrapper_layers,
+       EditorParts, add_editor_part!, EDITOR_WRAPPER_LAYERS, wrap_editor!, get_wrapper_layers,
        get_excluded_wrappers, is_wrapper_default, make_wrapper_argument,
        wrap_window_content, WindowLayers, make_window_content,
        make_document_projection, build_editor, make_editor_parts,
        BackgroundSource, make_background_cell, wait_for_cell!,
        BackgroundWorkRecord, BackgroundWorkStore, get_background_work_store
 
+include("BackgroundCellState.jl")
 include("Editor.jl")
 include("Inbox.jl")
 include("Feeds.jl")

@@ -473,6 +473,7 @@ using ..GraphicsModule
 using ..IntentModule
 using ..IoMapModule
 using ..LlmModule
+using ..MessageLogModule
 using ..NaturalModule
 using ..NavigatorModule
 using ..OperationModule

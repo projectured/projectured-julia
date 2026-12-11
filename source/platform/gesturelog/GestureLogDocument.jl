@@ -185,8 +185,9 @@ end
 
 The gesture log of the session of `editor`: by default the editor of the
 evaluation, or of the loop that runs the calling code. Each editor has its own,
-one history of what a person did to it, which the `gesture_log` wrapper records
-into. With no editor, a new empty log, which nothing keeps and nothing fills.
+one history of what a person did to it, a part of the editor that the
+`gesture_log` wrapper gives and records into. With no editor, a new empty log,
+which nothing keeps and nothing fills. An editor with no such log is an error.
 
 Every gesture log a person opens in a window of the editor is this document, so
 two of them show the same history rather than two halves of it. A view that
@@ -205,8 +206,9 @@ For the assistant.
 """
 function get_session_gesture_log end
 
-get_session_gesture_log(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(GestureLog, editor, GestureLog) : GestureLog()
+function get_session_gesture_log(; editor = find_evaluation_editor())
+    editor === nothing ? GestureLog() : get_editor_part(editor, GestureLog)
+end
 
 # A person who types `gestures` into an empty tab gets the log of the editor, not
 # a fresh empty one. A fresh one would never fill: what records is a decorator at

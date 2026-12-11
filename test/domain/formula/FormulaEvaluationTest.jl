@@ -254,7 +254,8 @@ function test_formula_task()
     sheet = _formula_sheet("A" => "2", "T" => "(A, Base.current_task())")
     A, T = sheet.formulas
     editor = run_editor!(() -> Editor(sheet, RecursiveProjection(FormulaToSyntax());
-                                      backend = HeadlessBackend(), devices = Device[]); wait = false)
+                                      backend = HeadlessBackend(), devices = Device[],
+                                      parts = Any[ProjecturedFormula.FormulaModule._FormulaComputer()]); wait = false)
     loop = editor.loop_task
     try
         run_on_editor_task!(() -> evaluate_operation(editor, ComputeFormulasOperation(sheet)), editor)
@@ -284,7 +285,8 @@ function test_formula_task_waits_for_a_busy_editor()
     sheet = _formula_sheet("A" => "(sleep(1.0); 2)", "B" => "A + 1")
     A, B = sheet.formulas
     editor = run_editor!(() -> Editor(sheet, RecursiveProjection(FormulaToSyntax());
-                                      backend = HeadlessBackend(), devices = Device[]); wait = false)
+                                      backend = HeadlessBackend(), devices = Device[],
+                                      parts = Any[ProjecturedFormula.FormulaModule._FormulaComputer()]); wait = false)
     loop = editor.loop_task
     gate = Channel{Nothing}(1)
     try

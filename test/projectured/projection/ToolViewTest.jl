@@ -260,7 +260,7 @@ function test_gesture_log_in_tab()
 _stub = FixedMeasure(10, 18, 6, 0)
 
 session_editor = Editor(PrimitiveString("x"), NaturalToGraphics(measure = _stub);
-                        backend = HeadlessBackend(), devices = Device[])
+                        backend = HeadlessBackend(), devices = Device[], parts = Any[GestureLog()])
 log = get_session_gesture_log(; editor = session_editor)
 
 @testset "opening a log by name gives the log of the editor" begin
@@ -319,7 +319,7 @@ function drawn(node, depth = 0)
 end
 
 session_editor = Editor(PrimitiveString("x"), NaturalToGraphics(measure = _stub);
-                        backend = HeadlessBackend(), devices = Device[])
+                        backend = HeadlessBackend(), devices = Device[], parts = Any[MessageLog()])
 log = get_session_message_log(; editor = session_editor)
 feed = MessageLogFeed(store = get_session_message_log_store(), log = log)
 # The store can hold lines that another test of the session logged, and lines

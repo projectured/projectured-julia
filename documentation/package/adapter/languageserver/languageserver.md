@@ -45,7 +45,7 @@ A tab that nobody sees prints nothing, so no question goes to the server for it.
 
 ### The server of an editor
 
-**Each editor has its own servers**, one for each command, in a session document (`LanguageServers`). A server holds one text of each file, and two editors can hold two texts of one file, so a server is not shared between editors. The open of a tab acquires the file (`acquire_document!`): the file watches its file on disk, as every file does, and the field `server` of its `server_text` takes the connection of the editor for the command of the file. The acquire starts no process. The first work starts it, off the loop. The close of the tab releases the file: the server gets `didClose` on a task, and the file keeps its marks. The wrapper `language_server` of `build_editor`, on by default, stops every server of the editor when its loop ends.
+**Each editor has its own servers**, one for each command, in a part of the editor (`LanguageServers`, which the wrapper `language_server` makes). A server holds one text of each file, and two editors can hold two texts of one file, so a server is not shared between editors. The open of a tab acquires the file (`acquire_document!`): the file watches its file on disk, as every file does, and the field `server` of its `server_text` takes the connection of the editor for the command of the file. The acquire starts no process. The first work starts it, off the loop. The close of the tab releases the file: the server gets `didClose` on a task, and the file keeps its marks. The wrapper `language_server` of `build_editor`, on by default, stops every server of the editor when its loop ends.
 
 ### The connection
 

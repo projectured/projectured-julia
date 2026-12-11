@@ -174,13 +174,13 @@ end
 # script reads a folder that it shows. With `files`, the Files tool is a group of
 # its own at the left of the window, as a person who moves it there has it.
 function _app_make_window(paths; files::Bool = false, focus_file::Bool = false, keywords...)
-    document, projection = make_application_window(paths; keywords...)
+    document, projection, parts = make_application_window(paths; keywords...)
     focus_file && _app_focus_first_file!(document)
     files && _app_add_files_group!(document, get(keywords, :root, pwd()))
     for workspace in search_documents(document, node -> node isa Workspace)
         foreach(folder -> read_filesystem_folder!(folder.directory), workspace.folders)
     end
-    (document, projection)
+    (document, projection, parts)
 end
 
 # The selection on the content of the first file of the window of `document`: the
@@ -226,21 +226,22 @@ end
 # the state of the window; else the root is the scene.
 function _app_make_scene(paths, dir; assistant = nothing, files::Bool = false, focus_file::Bool = false,
                          context_menu::Bool = false)
-    document, projection = _app_make_window(paths; root = dir, assistant = assistant, files, focus_file)
+    document, projection, parts = _app_make_window(paths; root = dir, assistant = assistant, files, focus_file)
     scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
     composed = make_window_scene_projection(projection;
         opened_window_projections = make_opened_window_projections())
     root = scene
     context_menu && ((root, composed) = wrap_context_menu_window(scene, composed))
     iomap = print_document(composed, root)
-    (document, scene, composed, iomap, root)
+    (document, scene, composed, iomap, root, parts)
 end
 
 # An editor over that scene, for a case that presses a button of the window or
-# opens a file: those post their edit, and only an editor has the inbox.
-function _app_make_editor(scene, composed, iomap)
+# opens a file: those post their edit, and only an editor has the inbox. `parts`
+# are the parts of the editor that the wrappers of the window made.
+function _app_make_editor(scene, composed, iomap, parts)
     editor = Editor(scene, composed; backend = ConsoleBackend(),
-                    devices = Device[Display(), Keyboard(), Mouse()])
+                    devices = Device[Display(), Keyboard(), Mouse()], parts)
     editor.iomap = iomap
     editor
 end
@@ -587,7 +588,7 @@ function test_application()
         paths = _app_write_files(dir)
         @testset "the application window" begin
             @testset "as the window opens, every level holds its part of the first focus" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:2], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:2], dir)
                 tree = _app_window(document)
                 path = repr(strip_reference_types(get_selection(tree)))
                 @test startswith(path, ".root.")
@@ -603,7 +604,7 @@ function test_application()
                 @test level(document.content.content) == ".content" * path
                 # So Ctrl+C copies what the focus names, with no verb called first.
                 editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                devices = Device[Display(), Keyboard(), Mouse()])
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
                 editor.iomap = iomap
                 copy = _app_fire(composed, iomap, KeyDown(:c, ModifierKeys(ctrl = true); time = 0.0))
                 copy isa Operation && evaluate_operation(editor, copy)
@@ -614,9 +615,9 @@ function test_application()
             end
 
             @testset "a verb focuses a pane through the readers, and every level holds its part" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:2], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:2], dir)
                 editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                devices = Device[Display(), Keyboard(), Mouse()])
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
                 editor.iomap = iomap
                 files = find_pane_reference("Explorer"; editor)
                 @test evaluate_reference(scene, files) isa PaneTab
@@ -755,7 +756,7 @@ function test_application()
                 assistant.agent_title = "Window assistant"
                 document, projection = _app_make_window(paths[1:1]; root = dir, assistant)
                 editor = build_editor(document, projection; backend = HeadlessBackend(),
-                                      tabs = false,
+                                      tabs = false, assistant_list = true,
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
@@ -807,7 +808,7 @@ function test_application()
                 assistant.agent_title = "Window assistant"
                 document, projection = _app_make_window(paths[1:1]; root = dir, assistant)
                 editor = build_editor(document, projection; backend = HeadlessBackend(),
-                                      tabs = false,
+                                      tabs = false, assistant_list = true,
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
@@ -904,8 +905,8 @@ function test_application()
             end
 
             @testset "the pane verbs take and answer complete references, and write at the root" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:2], dir)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:2], dir)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 tree = _app_window(document)
                 history = document.content.content.undo_entries
                 title(pane) = get_pane_tab_title_string(evaluate_reference(scene, get_reference(pane)))
@@ -959,8 +960,8 @@ function test_application()
             end
 
             @testset "the layout is a tree of reference steps, and a pane moves by its references" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:2], dir)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:2], dir)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 tree = _app_window(document)
                 layout = show_layout(; editor)
                 lines = split(chomp(layout), "\n")
@@ -1020,7 +1021,7 @@ function test_application()
 
             @testset "Ctrl+S saves the focused file" begin
                 json = joinpath(dir, "a.json")
-                document, scene, composed, iomap = _app_make_scene([json], dir; focus_file = true)
+                document, scene, composed, iomap, _, parts = _app_make_scene([json], dir; focus_file = true)
                 editor = _AppFakeEditor(scene, iomap)
                 operation = _app_fire(composed, iomap, KeyDown(:s, ModifierKeys(ctrl = true); time = 0.0))
                 # The save of the file checks the disk first.
@@ -1034,9 +1035,9 @@ function test_application()
             end
 
             @testset "Escape in a file selects its tab as a whole, after an open menu closes" begin
-                document, scene, composed, iomap, root = _app_make_scene(paths[1:1], dir; focus_file = true,
+                document, scene, composed, iomap, root, parts = _app_make_scene(paths[1:1], dir; focus_file = true,
                                                                          context_menu = true)
-                editor = _app_make_editor(root, composed, iomap)
+                editor = _app_make_editor(root, composed, iomap, parts)
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
                     operation isa Operation && evaluate_operation(editor, operation)
@@ -1073,7 +1074,7 @@ function test_application()
                 # The shell has no size of its own and takes the window's, so the
                 # panes share the whole window, every menu of the menu bar is
                 # inside it, and the status line runs along the bottom edge.
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
                 drawn = _app_drawn_at(print_document(composed, scene).output.windows[1].content)
                 at(name) = [(x, y) for (text, x, y) in drawn if text == name]
                 (file_x, file_y), (view_x, view_y) = only(at("File")), only(at("View"))
@@ -1089,8 +1090,8 @@ function test_application()
             end
 
             @testset "View opens the gesture log in a tab, and the window draws it" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 drawn() = _app_drawn_strings(print_document(composed, scene).output.windows[1].content)
                 @test !any(text -> occursin("Gestures", text), drawn())
                 function walk(node)
@@ -1117,8 +1118,8 @@ function test_application()
                 connection = ScriptedAgentConnection(Any[]; options = make_scripted_agent_options())
                 chat = make_application_assistant(:acp)
                 chat.agent_session = ExternalAgentSession(connection)
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir; assistant = chat)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir; assistant = chat)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 drawn() = _app_drawn_at(print_document(composed, scene).output.windows[1].content)
                 (x, y) = only((x, y) for (text, x, y) in drawn() if text == "Start the agent")
                 _app_apply!(editor, _app_fire(composed, iomap, MouseClick(:left, x + 2, y + 2, 1,
@@ -1157,8 +1158,8 @@ function test_application()
             @testset "a press on a menu name opens its menu as a window under the name" begin
                 # A menu of the bar is a menu of the selected part, which the context
                 # menu window opens.
-                document, scene, composed, iomap, root = _app_make_scene(paths[1:1], dir; context_menu = true)
-                editor = _app_make_editor(root, composed, iomap)
+                document, scene, composed, iomap, root, parts = _app_make_scene(paths[1:1], dir; context_menu = true)
+                editor = _app_make_editor(root, composed, iomap, parts)
                 drawn = _app_drawn_at(get_iomap_output(iomap).windows[1].content)
                 # The pixel of the label, found where it is drawn.
                 (x, y) = only((x, y) for (text, x, y) in drawn if text == "File")
@@ -1180,7 +1181,7 @@ function test_application()
             @testset "a press that no layer claims gives no operation" begin
                 # The press itself came back as the operation, from the identity
                 # stage of a clipboard chain, and a context menu then never opened.
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
                 @test _app_fire(composed, iomap, MouseClick(:right, 900, 300, 1, ModifierKeys(); time = 0.0)) === nothing
             end
 
@@ -1188,8 +1189,8 @@ function test_application()
                 # A popup never takes the focus, so what closes it happens in the
                 # window under it: a press there, or an Escape, which must not reach
                 # the rule of the editor that quits.
-                document, scene, composed, iomap, root = _app_make_scene(paths[1:1], dir; context_menu = true)
-                editor = _app_make_editor(root, composed, iomap)
+                document, scene, composed, iomap, root, parts = _app_make_scene(paths[1:1], dir; context_menu = true)
+                editor = _app_make_editor(root, composed, iomap, parts)
                 fire(event) = begin
                     operation = _app_fire(composed, print_document(composed, root), event)
                     operation isa Operation && _app_apply!(editor, operation)
@@ -1215,8 +1216,8 @@ function test_application()
             end
 
             @testset "the menu of a menu name draws its commands, and a press on one runs it" begin
-                document, scene, composed, iomap, root = _app_make_scene(paths[1:1], dir; context_menu = true)
-                editor = _app_make_editor(root, composed, iomap)
+                document, scene, composed, iomap, root, parts = _app_make_scene(paths[1:1], dir; context_menu = true)
+                editor = _app_make_editor(root, composed, iomap, parts)
                 drawn = _app_drawn_at(get_iomap_output(iomap).windows[1].content)
                 (x, y) = only((x, y) for (text, x, y) in drawn if text == "File")
                 _app_apply!(editor, _app_fire(composed, iomap,
@@ -1242,8 +1243,8 @@ function test_application()
             end
 
             @testset "Help opens the document types and the page about the program in tabs, and the window draws them" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 drawn() = _app_drawn_strings(print_document(composed, scene).output.windows[1].content)
                 help = only(item for item in make_window_menu_bar().elements
                             if string(item.action.label) == "Help")
@@ -1268,8 +1269,8 @@ function test_application()
             @testset "a double click opens a group of a tree of the help, and a wheel over its table moves its rows" begin
                 # The table of the 42 groups of the platform is longer than its tab, and
                 # it scrolls its rows in the height that the tab gives it.
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 help = only(item for item in make_window_menu_bar().elements
                             if string(item.action.label) == "Help")
                 projections = only(item.command for item in help.submenu.elements
@@ -1307,8 +1308,8 @@ function test_application()
             end
 
             @testset "a tool button opens its tool beside the files, not in the explorer that holds the focus" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 tree = _app_window(document)
                 focus_pane!(find_pane_reference("Explorer"; editor); editor)
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
@@ -1327,12 +1328,12 @@ function test_application()
             end
 
             @testset "the Evaluator button opens an evaluator, and Enter evaluates what is typed" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
                 # A real editor, because an evaluation reads the tools of the editor.
                 # The iomap stands, as it does in a live editor, so what is drawn
                 # is what the cells follow and not what a fresh print shows.
                 editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                devices = Device[Display(), Keyboard(), Mouse()])
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
                 editor.iomap = iomap
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
@@ -1400,9 +1401,9 @@ function test_application()
             end
 
             @testset "Up and Down in the evaluator recall its history through the window" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
                 editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                devices = Device[Display(), Keyboard(), Mouse()])
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
                 editor.iomap = iomap
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
@@ -1448,9 +1449,9 @@ function test_application()
             end
 
             @testset "a structured form takes keys through the window, and Enter evaluates it" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
                 editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                devices = Device[Display(), Keyboard(), Mouse()])
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
                 editor.iomap = iomap
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
@@ -1493,9 +1494,9 @@ function test_application()
             end
 
             @testset "a noted object pasted into a form runs as itself, and its tab draws the change" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir; focus_file = true)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir; focus_file = true)
                 editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                devices = Device[Display(), Keyboard(), Mouse()])
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
                 editor.iomap = iomap
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
@@ -1560,9 +1561,9 @@ function test_application()
                 buffer = Ref("")
                 set_os_clipboard_backend!(read = () -> buffer[], write = text -> (buffer[] = text; true))
                 try
-                    document, scene, composed, iomap = _app_make_scene(paths[1:1], dir; focus_file = true)
+                    document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir; focus_file = true)
                     editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                    devices = Device[Display(), Keyboard(), Mouse()])
+                                    devices = Device[Display(), Keyboard(), Mouse()], parts)
                     editor.iomap = iomap
                     press!(event) = begin
                         operation = _app_fire(composed, editor.iomap, event)
@@ -1616,9 +1617,9 @@ function test_application()
             end
 
             @testset "a noted circle, pasted into code, draws the change the code makes" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
                 editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                devices = Device[Display(), Keyboard(), Mouse()])
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
                 editor.iomap = iomap
                 fire!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
@@ -1695,9 +1696,9 @@ function test_application()
             end
 
             @testset "an evaluated form draws as Julia, and a form that keeps its string as typed" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir)
                 editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                devices = Device[Display(), Keyboard(), Mouse()])
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
                 editor.iomap = iomap
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
@@ -1752,10 +1753,10 @@ function test_application()
 
             @testset "a closed assistant and a closed Files tool come back as they were" begin
                 started = make_application_assistant(:ollama; model = "small", context = 4096)
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir;
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir;
                                                                    assistant = started)
                 tree = _app_window(document)
-                editor = _app_make_editor(scene, composed, iomap)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
                 button(label) = only(item for item in toolbar.elements
                                      if string(item.action.label) == label)
@@ -1802,8 +1803,8 @@ function test_application()
             end
 
             @testset "a press on the picture opens the tool, and the pointer at rest names it" begin
-                document, projection = _app_make_window(paths[1:1]; root = dir,
-                                                               assistant = nothing)
+                document, projection, parts = _app_make_window(paths[1:1]; root = dir,
+                                                                      assistant = nothing)
                 scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
                 composed = make_window_scene_projection(projection;
                     opened_window_projections = make_opened_window_projections(;
@@ -1824,7 +1825,7 @@ function test_application()
                 x = (0:3:600)[column]
 
                 operation = _app_fire(composed, iomap, MouseClick(:left, x, y, ModifierKeys(); time = 0.0))
-                editor = _app_make_editor(scene, composed, iomap)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 _app_apply!(editor, operation)
                 tree = _app_window(document)
                 @test count(tab -> get_wrapped_document(tab.content) === get_session_message_log(; editor),
@@ -2002,8 +2003,8 @@ function test_application()
             end
 
             @testset "the Files pane opens a file beside the files" begin
-                document, scene, composed, iomap = _app_make_scene(paths[1:1], dir; files = true)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir; files = true)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 y, operation = _app_find_file_row(composed, iomap)
                 @test _app_plain(operation) isa OpenFileOperation
                 @test basename(_app_plain(operation).path) == "a.jl"    # the first file row
@@ -2029,8 +2030,8 @@ function test_application()
                         mkpath(joinpath(tall, folder))
                         write(joinpath(tall, folder, "file$k.jl"), "x = $k\n")
                     end
-                    document, scene, composed, iomap = _app_make_scene(String[], tall; files = true)
-                    editor = _app_make_editor(scene, composed, iomap)
+                    document, scene, composed, iomap, _, parts = _app_make_scene(String[], tall; files = true)
+                    editor = _app_make_editor(scene, composed, iomap, parts)
                     drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
                     lowest() = maximum(y for (text, x, y) in drawn() if text == "file9.jl" && x < 400)
                     # @broken: the Files pane's tree opens collapsed by default, so
@@ -2080,8 +2081,8 @@ function test_application()
             # The ring shows a selection that ends at the Files pane. A row the
             # person selects is inside it, so the ring is off.
             @testset "a click and an Alt+double click select a row inside the Files pane" begin
-                document, scene, composed, iomap = _app_make_scene(String[], dir; files = true)
-                editor = _app_make_editor(scene, composed, iomap)
+                document, scene, composed, iomap, _, parts = _app_make_scene(String[], dir; files = true)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
                     operation isa Operation && _app_apply!(editor, operation)
@@ -2144,9 +2145,9 @@ function test_application()
         @testset "after each gesture, the live selection is one path from the root" begin
             window() = begin
                 assistant = Assistant(; llm = FakeLlm("ok"))
-                document, scene, composed, iomap =
+                document, scene, composed, iomap, _, parts =
                     _app_make_scene(paths[1:1], dir; assistant = assistant, focus_file = true)
-                editor = _app_make_editor(scene, composed, iomap)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
                     operation isa Operation && _app_apply!(editor, operation)
@@ -2280,8 +2281,8 @@ function test_application()
         # A file opened from the explorer takes a click, a key and an Alt+double click in
         # its document, as the document alone takes them.
         @testset "a click in a file opened from the explorer reaches its document" begin
-            document, scene, composed, iomap = _app_make_scene(paths[2:2], dir; files = true)
-            editor = _app_make_editor(scene, composed, iomap)
+            document, scene, composed, iomap, _, parts = _app_make_scene(paths[2:2], dir; files = true)
+            editor = _app_make_editor(scene, composed, iomap, parts)
             press!(event) = begin
                 operation = _app_fire(composed, editor.iomap, event)
                 operation isa Operation && _app_apply!(editor, operation)

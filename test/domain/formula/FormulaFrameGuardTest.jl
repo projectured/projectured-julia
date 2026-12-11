@@ -46,6 +46,7 @@ function _make_formula_frame_guard_scene()
             _compute_formula_sheet!(sheet[])
             editor = Editor(sheet[], FormulaFrameGuardProjection(); backend = FormulaFrameGuardBackend(),
                             devices = Device[],
+                            parts = Any[ProjecturedFormula.FormulaModule._FormulaComputer()],
                             fault_policy = FaultPolicy(is_console_enabled = false, is_sound_enabled = false))
             run_print_stage!(editor)
             editor

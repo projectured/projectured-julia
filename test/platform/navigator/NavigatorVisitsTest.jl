@@ -96,7 +96,8 @@ function test_navigator_visits()
         shelf = NavigatorTestShelf("Shelf", _nav_vector([
             NavigatorTestBook("A", _nav_vector([NavigatorTestChapter("A1", nothing), runs]), nothing)]), nothing)
         navigator = Navigator(shelf)
-        editor = Editor(navigator, IdentityProjection(); backend = HeadlessBackend(), devices = Device[])
+        editor = Editor(navigator, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
+                        parts = Any[ProjecturedPlatform.DomainModule.DocumentHolders()])
         evaluate_operation(editor, AcquireDocumentOperation(navigator))
         # The shelf shows as itself, and the navigator holds it.
         @test navigator.page_view === nothing && get_navigator_page_view(navigator) === shelf

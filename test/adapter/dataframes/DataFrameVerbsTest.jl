@@ -5,16 +5,22 @@ using Test
 
 using ProjecturedKernel.DocumentModule: get_document
 using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
-    make_application_window, start_application!
+    make_application_document, make_application_projection, make_application_wrappers,
+    start_application!
+using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
 
 # An application window with `document` in the tab `title`.
 function _make_data_frame_verbs_application(document, title)
-    window, projection = make_application_window(String[]; root = mktempdir(), assistant = nothing)
-    editor = build_editor(window, projection; backend = _ColumnWidthBackend(), tabs = false,
+    root = mktempdir()
+    settings = make_settings()
+    window = make_application_document(String[]; root, settings)
+    editor = build_editor(window, make_application_projection(); backend = _ColumnWidthBackend(),
+                          settings, tabs = false,
                           window = (; title = "ProjecturEd", width = 1280, height = 720,
                                     opened_window_projections = make_opened_window_projections(;
-                                        content = make_application_content_projections())))
+                                        content = make_application_content_projections())),
+                          make_application_wrappers(; root, document = window)...)
     start_application!(editor)
     run_frame!(editor)
     open_pane!(document; title, editor)

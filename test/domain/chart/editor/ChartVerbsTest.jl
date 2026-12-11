@@ -9,17 +9,23 @@ using ProjecturedKernel.EditorModule: build_editor, make_change, run_frame!
 using ProjecturedKernel.ReferenceModule: get_edited_document
 using ProjecturedKernel.ToolModule: call_tool
 using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
-    make_application_window, start_application!
+    make_application_document, make_application_projection, make_application_wrappers,
+    start_application!
 using ProjecturedPlatform.PaneModule: find_pane, open_pane!
+using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
 
 # An application window with `document` in the tab `title`.
 function _make_chart_verbs_application(document, title)
-    window, projection = make_application_window(String[]; root = mktempdir(), assistant = nothing)
-    editor = build_editor(window, projection; backend = HeadlessBackend(), tabs = false,
+    root = mktempdir()
+    settings = make_settings()
+    window = make_application_document(String[]; root, settings)
+    editor = build_editor(window, make_application_projection(); backend = HeadlessBackend(),
+                          settings, tabs = false,
                           window = (; title = "ProjecturEd", width = 1280, height = 720,
                                     opened_window_projections = make_opened_window_projections(;
-                                        content = make_application_content_projections())))
+                                        content = make_application_content_projections())),
+                          make_application_wrappers(; root, document = window)...)
     start_application!(editor)
     run_frame!(editor)
     open_pane!(document; title, editor)

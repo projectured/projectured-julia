@@ -32,11 +32,11 @@ function test_part_picture()
         path = joinpath(directory, "notes.txt")
         write(path, "one\ntwo\nthree\n")
         assistant = make_application_assistant(:ollama; model = "small")
-        document, projection = make_application_window([path]; root = directory, assistant)
+        document, projection, parts = make_application_window([path]; root = directory, assistant)
         scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
         composed = make_window_scene_projection(projection;
             opened_window_projections = make_opened_window_projections())
-        editor = Editor(scene, composed; backend = SdlBackend())
+        editor = Editor(scene, composed; backend = SdlBackend(), parts)
         editor.iomap = print_document(composed, scene)
         window = write_window_picture(; editor, filename = joinpath(directory, "window.png"))
         @test window isa ImageFile

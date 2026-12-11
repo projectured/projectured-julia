@@ -324,14 +324,16 @@ end
                             status_bar = true,
                             measure = FontFileMeasure(),
                             appearance::Appearance = Appearance())
-        -> (document, projection)
+        -> (document, projection, parts)
 
 The content of the application window with its wrappers, for a caller that
 draws it in a window scene of its own, such as a test or a rehearsal: the document of [`make_application_document`](@ref) and the
 projection of [`make_application_projection`](@ref), wrapped by
 `make_editor_parts` with the keywords of [`make_application_wrappers`](@ref),
-with no backend and so no window. Nothing runs the start steps of the parts, so
-no log capture is installed.
+with no backend and so no window, and `parts`, the parts of the editor that the
+wrappers made. A caller that makes an editor over the window gives it `parts`
+(`Editor(…; parts)`). Nothing runs the start steps of the wrappers, so no log
+capture is installed.
 """
 function make_application_window(paths::AbstractVector;
                                  root::AbstractString = pwd(), assistant = nothing,
@@ -345,7 +347,7 @@ function make_application_window(paths::AbstractVector;
                               appearance = false, settings = false,
                               make_application_wrappers(; root, assistant, status_bar, measure,
                                                           appearance, document)...)
-    (parts.document, parts.projection)
+    (parts.document, parts.projection, parts.editor_parts)
 end
 
 _make_assistant_factory(::Nothing) = nothing

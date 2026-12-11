@@ -84,7 +84,7 @@ Enter on a row, or a double click, makes an `OpenFileOperation(path)`. The opera
 
 ### The files of the workspace folders
 
-`WorkspaceFileList` lists every file below the folders of a workspace, for the search that finds a file by its name. An editor keeps one as a session document (`get_session_workspace_file_list`). It has four cells:
+`WorkspaceFileList` lists every file below the folders of a workspace, for the search that finds a file by its name. An editor keeps one as a part (`get_session_workspace_file_list`), which the wrapper `workspace_files` adds. It has four cells:
 
 - `folders`, the absolute folders that it reads;
 - `read_count`, the count of the reads that were asked for;

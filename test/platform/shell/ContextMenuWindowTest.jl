@@ -29,7 +29,7 @@ function _cm_editor(document = _cm_parts();
         inner_wrappers = [wrap_context_menu_window])
     backend = HeadlessBackend()
     editor = Editor(document, EscapeQuittingProjection(inner = projection); backend = backend,
-                    devices = Device[Keyboard(), Mouse()])
+                    devices = Device[Keyboard(), Mouse()], parts = Any[ProjecturedPlatform.DomainModule.DocumentHolders()])
     run_frame!(editor)
     (editor, backend, scene)
 end

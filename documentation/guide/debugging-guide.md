@@ -461,7 +461,7 @@ julia> before = held(compute_held_memory(editor; small...));   # after cycle 130
 
 julia> after = held(compute_held_memory(editor; small...));    # after cycle 230
 
-julia> path = ".session_documents[DocumentHolders].counts[#b261e0 Navigator].key.back.elements";
+julia> path = only(p for p in keys(before) if endswith(p, ".key.back.elements"));   # the Back list of a navigator
 
 julia> before[path], after[path]
 (1027639, 1824291)

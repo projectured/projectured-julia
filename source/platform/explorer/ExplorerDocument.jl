@@ -168,9 +168,11 @@ make_insertion_document(::Type{Explorer}) = Explorer(get_session_explorer_conten
 
 The root section of the explorer of the session of `editor`: by default the
 editor of the evaluation, or of the loop that runs the calling code. Each editor
-has its own, made at the first call: the section that an explorer in a tab of its
-window shows, or else a new empty section. With no editor, such as a script that
-runs outside every window, a new section, which nothing keeps.
+has its own, a part of the editor that the wrapper `explorer` gives when the
+editor is built: the section that an explorer in a tab of its window shows, or
+else a new empty section. With no editor, such as a script that runs outside
+every window, a new section, which nothing keeps. An editor with no such section
+is an error.
 
 Use it to read or change the entries that every explorer of the window shows.
 
@@ -183,18 +185,32 @@ See also `Explorer` and `ExplorerSection`.
 """
 function get_session_explorer_content end
 
-get_session_explorer_content(; editor = find_evaluation_editor()) =
-    editor isa Editor ?
-        get_session_document!(() -> something(_find_window_explorer_content(editor),
-                                              ExplorerSection("Explorer")),
-                              editor, ExplorerSection) :
-        ExplorerSection("Explorer")
+function get_session_explorer_content(; editor = find_evaluation_editor())
+    editor === nothing ? ExplorerSection("Explorer") : get_editor_part(editor, ExplorerSection)
+end
 
-# The root section of an explorer in a tab of the window of `editor`, or `nothing`
-# when no tab holds an explorer.
-function _find_window_explorer_content(editor::Editor)
+"""
+    explorer = true
+
+The wrapper of `build_editor` that gives the editor the root section of its
+explorers as a part ([`get_session_explorer_content`](@ref)): the section that an
+explorer in a tab of the window shows, or a new empty section. It is on by
+default: an explorer that a person opens in any window of the editor shows it.
+"""
+function wrap_editor!(::Val{:explorer}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, something(_find_window_explorer_content(parts.document),
+                                      ExplorerSection("Explorer")))
+    parts
+end
+
+get_wrapper_layers(::Val{:explorer}) = (:screen => 20,)
+is_wrapper_default(::Val{:explorer}) = true
+
+# The root section of an explorer in a tab of the window of `document`, or
+# `nothing` when no tab holds an explorer.
+function _find_window_explorer_content(document::Document)
     tree = try
-        get_window_tree(getfield(editor, :document))
+        get_window_tree(document)
     catch
         nothing
     end

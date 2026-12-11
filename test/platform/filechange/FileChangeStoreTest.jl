@@ -506,7 +506,9 @@ function test_file_change_store()
 
         @testset "a file that a tab shows watches its file while the tab is open" begin
             editor = Editor(PrimitiveString("x"), IdentityProjection(); backend = HeadlessBackend(),
-                            devices = Device[], feeds = Feed[FileChangeFeed()])
+                            devices = Device[], feeds = Feed[FileChangeFeed()],
+                            parts = Any[ProjecturedPlatform.DomainModule.DocumentHolders(),
+                                        FileFormatModule._make_open_file_list()])
             try
                 store = get_session_file_change_store(; editor)
                 (path, file) = _make_watched_text_file("one\n")
@@ -523,7 +525,9 @@ function test_file_change_store()
                 evaluate_operation(editor, ReleaseDocumentOperation(view_tab))
                 @test !is_document_file_watched(file; store)
                 # An editor with no file change feed watches nothing.
-                plain = Editor(PrimitiveString("x"), IdentityProjection(); backend = HeadlessBackend(), devices = Device[])
+                plain = Editor(PrimitiveString("x"), IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
+                               parts = Any[ProjecturedPlatform.DomainModule.DocumentHolders(),
+                                           FileFormatModule._make_open_file_list()])
                 evaluate_operation(plain, AcquireDocumentOperation(tab))
                 @test !is_document_file_watched(file; store)
             finally
@@ -533,7 +537,9 @@ function test_file_change_store()
 
         @testset "a view holds the file that it shows, where nothing else acquires the file" begin
             editor = Editor(PrimitiveString("x"), IdentityProjection(); backend = HeadlessBackend(),
-                            devices = Device[], feeds = Feed[FileChangeFeed()])
+                            devices = Device[], feeds = Feed[FileChangeFeed()],
+                            parts = Any[ProjecturedPlatform.DomainModule.DocumentHolders(),
+                                        FileFormatModule._make_open_file_list()])
             try
                 store = get_session_file_change_store(; editor)
                 (path, file) = _make_watched_text_file("one\n")
@@ -901,7 +907,8 @@ function test_file_change_store()
             view = make_file_view(file)
             editor = build_editor(view, NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
                                   backend = HeadlessBackend(), devices = Device[], window = false, tabs = false,
-                                  appearance = false, settings = false, file_change = true)
+                                  appearance = false, settings = false, file_change = true,
+                                  fault_log = true)
             try
                 store = get_session_file_change_store(; editor)
                 run_frame!(editor)

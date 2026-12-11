@@ -40,13 +40,13 @@ function make_editor(directory)
     # makes a rehearsal repeatable.
     assistant = make_application_assistant(:ollama;
                                            llm = OllamaLlm(context = 32768, seed = 1))
-    document, projection = make_application_window([joinpath(directory, "people.json")];
-                                                   root = directory, assistant = assistant)
+    document, projection, parts = make_application_window([joinpath(directory, "people.json")];
+                                                          root = directory, assistant = assistant)
     scene = make_window_scene(document, "ProjecturEd"; width = WIDTH, height = HEIGHT)
     composed = make_window_scene_projection(projection;
         opened_window_projections = make_opened_window_projections())
     editor = Editor(scene, composed; backend = ConsoleBackend(),
-                    devices = Device[Display(), Keyboard(), Mouse()])
+                    devices = Device[Display(), Keyboard(), Mouse()], parts)
     editor.iomap = print_document(composed, nothing, scene,
                                   PrinterContext(EmptyReference(), Cell(WIDTH), Cell(HEIGHT),
                                                  Dict{Symbol,Any}(), Clock()))

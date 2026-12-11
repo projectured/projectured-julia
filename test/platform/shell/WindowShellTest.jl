@@ -1,6 +1,22 @@
 # The chrome a window is drawn in, and the rule that keeps it honest.
 
-mutable struct _ShellFakeEditor; document::Any; end
+# A fake editor that holds its parts in a list, as an `Editor` does. It has the
+# parts that the tools of the window read: the explorer section, the logs and the
+# statistics of the frames.
+mutable struct _ShellFakeEditor
+    document::Any
+    parts::Vector{Any}
+end
+_ShellFakeEditor(document) =
+    _ShellFakeEditor(document, Any[ProjecturedPlatform.ExplorerModule.ExplorerSection("Explorer"),
+                                   MessageLog(), GestureLog(), FaultLog(), FrameStatistics(),
+                                   FrameTimeSeries()])
+
+function ProjecturedKernel.EditorModule.get_editor_part(editor::_ShellFakeEditor, type::Type)
+    index = findfirst(part -> part isa type, editor.parts)
+    index === nothing && error("The fake editor has no part of type $(type).")
+    editor.parts[index]
+end
 
 # Whether the tab at `index` of `group` has the focus. The group is compared by
 # identity, because two groups can hold equal tabs.

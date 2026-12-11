@@ -293,6 +293,7 @@ include order — the source files state their dependencies, never their index.
   - ⬜ `feed/FeedDefaults.jl`
 - **Layer 23 — editor** (`editor/`)
   - ⬜ `editor/EditorModule.jl`
+  - ⬜ `editor/BackgroundCellState.jl`
   - ⬜ `editor/Editor.jl`
   - ⬜ `editor/Inbox.jl`
   - ⬜ `editor/Feeds.jl`

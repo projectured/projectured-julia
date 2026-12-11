@@ -110,13 +110,14 @@ function _ce_drag!(w, (_, x, y), width)
 end
 
 # The window of the application over `paths`, in an editor with the gesture
-# tracker, as the application has it.
+# tracker and the parts that the wrappers of the window made, as the application
+# has it.
 function _ce_window(paths, root; assistant = nothing)
-    document, projection = make_application_window(paths; root, assistant)
+    document, projection, parts = make_application_window(paths; root, assistant)
     scene = make_window_scene(document, "W"; width = 1400, height = 900)
     tracked, tracking = make_tracking_screen(scene, make_window_scene_projection(projection))
     backend = HeadlessBackend()
-    editor = Editor(tracked, tracking; backend, devices = Device[Keyboard(), Mouse()])
+    editor = Editor(tracked, tracking; backend, devices = Device[Keyboard(), Mouse()], parts)
     run_frame!(editor)
     (; editor, backend, scene)
 end

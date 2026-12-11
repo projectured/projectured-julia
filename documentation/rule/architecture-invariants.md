@@ -217,7 +217,7 @@ no cached value can see it. `PAR-NO-WRITE-IN-THUNK` carries the same carve-out a
 names the cases: the fault store and the counter store of a performance scope. A counter or a log that a cell or a computation
 reads does not qualify, and a write to it stays forbidden.
 
-The record of a demand of a background cell is a case of the carve-out: the editor holds the demands in a session document that no cell depends on and no computation reads. The read of the state that guards the record, which tells whether a demand for the same inputs waits or runs, is a case too. It decides whether the record is made, and it never decides the value that the computation gives.
+The record of a demand of a background cell is a case of the carve-out: the editor holds the demands in a field of the editor that no cell depends on and no computation reads. The read of the state that guards the record, which tells whether a demand for the same inputs waits or runs, is a case too. It decides whether the record is made, and it never decides the value that the computation gives.
 
 ### PAR-NO-WRITE-IN-THUNK
 
@@ -1249,10 +1249,10 @@ when none is bound; `find_evaluation_editor()` answers `nothing` then. Only a
 verb reads it, and only as the default of its `editor` keyword,
 `focus_pane!(reference; editor = get_evaluation_editor())`, so the code of a
 person or a model names no editor. A document of the session of an editor, such
-as the message log, the gesture log or the assistant list, is kept on the editor
-(`get_session_document!`), and its reader takes `editor =
+as the message log, the gesture log or the assistant list, is a part of the editor
+(`get_editor_part`), and its reader takes `editor =
 find_evaluation_editor()`: with no editor it answers a new document that nothing
-keeps. The loop and a frame bind their editor because an insertion or a source of
+keeps, and for an editor with no such part it is an error. The loop and a frame bind their editor because an insertion or a source of
 a roster calls such a reader in a frame, with no editor to pass. Every other code
 passes the editor it has: an operation gets it from `evaluate_operation(editor,
 operation)`, and a projection and a call from a package never read the scope.

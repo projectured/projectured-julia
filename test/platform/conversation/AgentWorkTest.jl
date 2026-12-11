@@ -340,7 +340,7 @@ function test_agent_work()
             a = _make_agent_assistant(connection)
             backend = _SleepingWorkBackend()
             editor = Editor(a, IdentityProjection(); backend, devices = Device[],
-                            feeds = Feed[AgentEventFeed(), TaskFeed()])
+                            feeds = Feed[AgentEventFeed(), TaskFeed()], parts = _work_parts())
             loop = @async run_editor!(editor)
             @test timedwait(() -> editor.loop_task !== nothing, 5.0; pollint = 0.01) === :ok
             a.input.value = "First"
@@ -542,7 +542,10 @@ end
 # feeds that the wrappers of `build_editor` give a window.
 _work_editor(a::Assistant) =
     Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
-           feeds = Feed[AgentEventFeed(), TaskFeed()])
+           feeds = Feed[AgentEventFeed(), TaskFeed()], parts = _work_parts())
+
+# The parts that the assistant, its tasks and its messages read from the editor.
+_work_parts() = Any[TaskGroupList(), AssistantList(), MessageLog()]
 
 # A backend whose wait ends only at its timeout or at a wake, as the wait of a
 # window on SDL does. `is_sleeping` says whether the loop waits with no timeout

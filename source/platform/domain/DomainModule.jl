@@ -32,6 +32,7 @@ using ..FaultModule
 
 # Imported to extend: this module adds a method to each of these.
 import ..DocumentModule: has_document_duplicate
+import ..EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
 import ..GestureBindingModule: get_document_gesture_bindings_own
 import ..OperationModule: evaluate_operation, make_inverse_operation, describe_operation,
                           is_self_contained_operation

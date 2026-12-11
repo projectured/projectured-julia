@@ -91,6 +91,7 @@ the editor ends. It is off by default.
 function wrap_editor!(::Val{:message_log}, layer::Symbol, argument, parts::EditorParts)
     feed = MessageLogFeed()
     push!(parts.feeds, feed)
+    add_editor_part!(parts, feed.log)
     replaced = Ref{Union{Nothing,Base.CoreLogging.AbstractLogger}}(nothing)
     push!(parts.start_steps, _ -> (replaced[] = install_message_log_capture!(); nothing))
     push!(parts.stop_steps, _ -> (replaced[] === nothing || remove_message_log_capture!(replaced[]);

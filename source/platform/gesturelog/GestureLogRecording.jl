@@ -116,7 +116,8 @@ map_reference_backward(p::GestureLogRecordingProjection,
 The wrapper of `build_editor` that records each operation of a window in the
 gesture log of the session of its editor ([`get_session_gesture_log`](@ref)),
 with the key or the click that made it. That log is `log`, by default a new one,
-such as the log of a tab that a file gave before the editor existed. It records
+such as the log of a tab that a file gave before the editor existed, and the
+wrapper gives it to the editor as a part. It records
 no move of the selection, and a run of typed characters is one entry. View → Gesture log and the toolbar of the `shell`
 wrapper open the log. It is off by default. It acts outermost in the content of
 the window, so it sees every operation that the window makes.
@@ -140,7 +141,7 @@ function wrap_editor!(::Val{:gesture_log}, layer::Symbol, argument, parts::Edito
     log = get(options, :log, nothing)
     log === nothing && (log = GestureLog())
     parts.projection = GestureLogRecordingProjection(inner = inner, log = log, fold_typing = true)
-    push!(parts.start_steps, editor -> (get_session_document!(() -> log, editor, GestureLog); nothing))
+    add_editor_part!(parts, log)
     parts
 end
 

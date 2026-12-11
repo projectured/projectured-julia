@@ -31,7 +31,7 @@ end
     WorkspaceFileList()
 
 The list of the files of the folders of a workspace that an editor keeps, as a
-session document (`get_session_workspace_file_list`). Its cells:
+part of the editor (`get_session_workspace_file_list`). Its cells:
 
 - `folders`, the absolute folders that it reads;
 - `read_count`, the count of the reads that were asked for, so that a new search
@@ -60,13 +60,31 @@ end
 """
     get_session_workspace_file_list(; editor = find_evaluation_editor()) -> WorkspaceFileList
 
-The list of the files of the folders of the workspace that `editor` keeps, made
-at the first call.
+The list of the files of the folders of the workspace that `editor` keeps, a part
+of the editor that the wrapper `workspace_files` makes. With no editor, a new
+list, which nothing keeps. An editor with no such list is an error.
 """
 function get_session_workspace_file_list end
 
-get_session_workspace_file_list(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(WorkspaceFileList, editor, WorkspaceFileList) : WorkspaceFileList()
+function get_session_workspace_file_list(; editor = find_evaluation_editor())
+    editor === nothing ? WorkspaceFileList() : get_editor_part(editor, WorkspaceFileList)
+end
+
+"""
+    workspace_files = true
+
+The wrapper of `build_editor` that gives the editor the list of the files of the
+folders of its workspace as a part ([`get_session_workspace_file_list`](@ref)),
+which the search of a file reads. It is on by default; the list reads no folder
+until a search asks for it.
+"""
+function wrap_editor!(::Val{:workspace_files}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, WorkspaceFileList())
+    parts
+end
+
+get_wrapper_layers(::Val{:workspace_files}) = (:screen => 20,)
+is_wrapper_default(::Val{:workspace_files}) = true
 
 """
     read_workspace_files_again!(list, folders) -> list

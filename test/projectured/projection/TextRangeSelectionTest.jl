@@ -25,6 +25,7 @@ using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
     make_window_scene_projection
 using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, StyleText, color_black,
     compute_text_extent
+using ProjecturedPlatform.TaskModule: TaskGroupList
 using ProjecturedPlatform.TextModule: PrimitiveStringToTextBlock, TextRangeReferenceStep,
     TextToGraphics, WordWrapping, make_text_block
 
@@ -89,12 +90,14 @@ end
 const _TR_TIME = Ref(0.0)
 
 # An editor whose screen has the gesture tracker, as an application has it: a press
-# and a release make a click, and a press can take the pointer for a drag.
+# and a release make a click, and a press can take the pointer for a drag. Its task
+# list is where a turn of an assistant finds the task groups that the turn started.
 function _tr_tracking_editor(document, projection)
     backend = HeadlessBackend()
     scene = make_window_scene(document, "W"; width = 1200, height = 800)
     tracked, tracking = make_tracking_screen(scene, make_window_scene_projection(projection))
-    editor = Editor(tracked, tracking; backend = backend, devices = Device[Keyboard(), Mouse()])
+    editor = Editor(tracked, tracking; backend = backend, devices = Device[Keyboard(), Mouse()],
+                    parts = Any[TaskGroupList()])
     run_frame!(editor)
     (editor, backend)
 end

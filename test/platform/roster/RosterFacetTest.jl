@@ -122,7 +122,8 @@ function test_roster_facets()
         # The records of the tasks are those of the session of the editor of the
         # evaluation, as in a frame of that editor.
         editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                        backend = HeadlessBackend(), devices = Device[])
+                        backend = HeadlessBackend(), devices = Device[],
+                        parts = Any[TaskModule.TaskGroupList()])
         list = TaskModule.get_session_task_group_list(; editor)
         TaskModule.add_task_group!(list, fingerprint)
         TaskModule.add_task_group!(list, smoke)

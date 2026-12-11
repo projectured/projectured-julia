@@ -3,29 +3,29 @@
 # toolbar that opens the log.
 
 """
-    McpLogFeed(; store = get_session_mcp_log_store(), log = nothing)
+    McpLogFeed(; store = get_session_mcp_log_store(), log = McpLog())
 
-Copies the calls of the store into `log` once per frame, on the editor task, or
-with no `log` into the MCP log of the session of its editor
-([`get_session_mcp_log`](@ref)), so each editor has its own log, and two editors
-that read one store each get every call. The wrapper `mcp_log = true` adds it to
-an editor, and detaches its wake when the loop of the editor ends.
+Copies the calls of the store into `log` once per frame, on the editor task, so
+each editor has its own log ([`get_session_mcp_log`](@ref)), and two editors that
+read one store each get every call. The wrapper `mcp_log = true` adds it to an
+editor, gives the editor its log as a part, and detaches its wake when the loop of
+the editor ends.
 """
 mutable struct McpLogFeed <: Feed
     store::McpLogStore
-    log::Union{Nothing,McpLog}
+    log::McpLog
     # The number of the next call of the store to copy.
     next::Int
 end
 
 McpLogFeed(; store::McpLogStore = get_session_mcp_log_store(),
-             log::Union{Nothing,McpLog} = nothing) = McpLogFeed(store, log, 1)
+             log::McpLog = McpLog()) = McpLogFeed(store, log, 1)
 
 function drain_changes!(feed::McpLogFeed, editor)
     calls, next = read_mcp_calls(feed.store, feed.next)
     feed.next = next
     isempty(calls) && return 0
-    log = something(feed.log, get_session_mcp_log(; editor))
+    log = feed.log
     for call in calls
         record_mcp_call!(log, McpCallEntry(call.time, call.method, call.name, call.arguments,
                                            call.answer, call.duration, call.fault))
@@ -46,6 +46,7 @@ It is off by default. A window shows the log in a tab, which the button of
 function wrap_editor!(::Val{:mcp_log}, layer::Symbol, argument, parts::EditorParts)
     feed = McpLogFeed()
     push!(parts.feeds, feed)
+    add_editor_part!(parts, feed.log)
     push!(parts.stop_steps, _ -> (detach_mcp_log_wake!(feed.store, feed); nothing))
     parts
 end

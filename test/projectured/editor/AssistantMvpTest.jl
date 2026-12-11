@@ -90,6 +90,7 @@ using ProjecturedPlatform.LayoutModule: VerticalLayout
 using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
 using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.SyntaxModule: PrimitiveToSyntax, SyntaxToText
+using ProjecturedPlatform.TaskModule: TaskGroupList
 using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextToGraphics
 using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetCard
 
@@ -299,7 +300,8 @@ end
 # An editor with no loop, on the assistant, for an operation to be evaluated in.
 _mvp_editor(a::Assistant) =
     Editor(a, make_assistant_projection_example(); backend = HeadlessBackend(),
-           devices = Device[], tools = register_default_tools!(ToolSet()))
+           devices = Device[], tools = register_default_tools!(ToolSet()),
+           parts = Any[TaskGroupList()])
 
 function _mvp_test_submit_while_streaming()
     @testset "Return while a turn streams sends the message" begin
@@ -358,7 +360,7 @@ function _mvp_test_stop_turn()
         llm = ScriptedLlm([_tool_use_script("tu_1", "wait", Dict{String,Any}()), _final_text_script("Done.")])
         a = Assistant(; llm)
         editor = Editor(a, make_assistant_projection_example(); backend = HeadlessBackend(),
-                        devices = Device[], tools = tools)
+                        devices = Device[], tools = tools, parts = Any[TaskGroupList()])
         a.input.value = "Go"
         evaluate_operation(editor, SubmitProseOperation(a))
         @test timedwait(() -> isready(started), 5.0; pollint = 0.01) === :ok
@@ -446,7 +448,8 @@ function _mvp_test_turn_writes_on_editor_task()
         a = Assistant(; llm = ScriptedLlm([_tool_use_script("tu_1", "mark", Dict{String,Any}()),
                                             _final_text_script("Done.")]))
         editor = Editor(a, make_assistant_projection_example(); backend = HeadlessBackend(),
-                        devices = Device[], tools = tools, feeds = Feed[AgentEventFeed()])
+                        devices = Device[], tools = tools, feeds = Feed[AgentEventFeed()],
+                        parts = Any[TaskGroupList()])
         editor.loop_task = current_task()
         _mvp_type!(a, "Hello")
         evaluate_operation(editor, SubmitDraftTurnOperation(a))

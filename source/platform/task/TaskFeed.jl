@@ -205,14 +205,20 @@ compute_wake_deadline(feed::TaskFeed, editor) =
     has_task_feed_entries(feed.store; editor) ? feed.flush_interval : nothing
 
 """
-    task = true
+    task = true | (; list)
 
 The wrapper of `build_editor` that gives the editor a [`TaskFeed`](@ref), so each
-document of the editor that shows a task follows it. It is on by default: a feed
-that watches no execution asks for no frame.
+document of the editor that shows a task follows it, and the list of the groups of
+tasks of its session as a part ([`get_session_task_group_list`](@ref)): `list`,
+or else the list that a tab of the window shows, or else a new one. It is on by
+default: a feed that watches no execution asks for no frame.
 """
 function wrap_editor!(::Val{:task}, layer::Symbol, argument, parts::EditorParts)
     push!(parts.feeds, TaskFeed())
+    given = argument isa NamedTuple ? get(argument, :list, nothing) : nothing
+    list = given !== nothing ? given :
+           something(_find_window_task_group_list(parts.document), TaskGroupList())
+    add_editor_part!(parts, list)
     parts
 end
 
@@ -223,7 +229,8 @@ is_wrapper_default(::Val{:task}) = true
     make_task_feeds() -> Vector{Feed}
 
 The `feeds` of an editor that shows tasks and is made with no wrappers, as
-`Editor(…; feeds = make_task_feeds())` makes it: one [`TaskFeed`](@ref) over the
-store of the session. `build_editor` gives the feed with its wrapper `task`.
+`Editor(…; feeds = make_task_feeds(), parts = Any[TaskGroupList()])` makes it: one
+[`TaskFeed`](@ref) over the store of the session. Such an editor gives its task
+list as a part. `build_editor` gives the feed and the list with its wrapper `task`.
 """
 make_task_feeds() = Feed[TaskFeed()]

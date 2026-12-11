@@ -20,6 +20,26 @@ using ProjecturedPlatform.TreeModule: collect_tree_children, is_explorer_entry_t
 using ProjecturedWorkflow.WorkflowModule: WorkflowEntry, WorkflowList, WorkflowListToWidget,
     WorkflowStep, get_session_workflow_list, make_workflow_decision
 
+# An editor that shows `document`, with the open file list as a part and the list of
+# the workflows over it, as the wrappers `open_files` and `workflows` give them.
+function _make_workflow_list_editor(document)
+    files = ProjecturedPlatform.FileFormatModule._make_open_file_list()
+    _make_workflow_view_editor(document; parts = Any[files, WorkflowList(files)])
+end
+
+# An editor with the parts that the first content of an explorer reads: the logs, the
+# statistics, the background work and the assistants, over the default parts of
+# `build_editor`, which hold the open file list and the list of the workflows.
+function _make_workflow_explorer_editor(document)
+    editor = ProjecturedKernel.EditorModule.build_editor(
+        document, NaturalToGraphics(; measure = FixedMeasure(10, 18, 6, 0));
+        backend = HeadlessBackend(), devices = Device[], window = false, tabs = true,
+        appearance = false, settings = false, message_log = true, gesture_log = true,
+        fault_log = true, frame_statistics = true, background_work = true, assistant_list = true)
+    run_frame!(editor)
+    editor
+end
+
 # A folder with a workflow file and a `.pred` file of another document.
 function _make_workflow_list_folder()
     folder = mktempdir()
@@ -43,7 +63,7 @@ of a file, its facets give the columns, and its page counts the workflows.
 function test_workflow_list()
     @testset "WorkflowList" begin
         @testset "a row for each open file that holds a workflow, while it is open" begin
-            editor = _make_workflow_view_editor(PrimitiveString("start"))
+            editor = _make_workflow_list_editor(PrimitiveString("start"))
             folder = _make_workflow_list_folder()
             plan = make_file_tab_content(joinpath(folder, "plan.pred")).file
             other = make_file_tab_content(joinpath(folder, "other.pred")).file
@@ -66,7 +86,7 @@ function test_workflow_list()
         end
 
         @testset "the first content of an explorer holds the list of its editor" begin
-            editor = _make_workflow_view_editor(PrimitiveString("start"))
+            editor = _make_workflow_explorer_editor(PrimitiveString("start"))
             content = make_editor_explorer_content(; editor)
             list = only(entry for entry in content.entries if entry isa WorkflowList)
             @test list === get_session_workflow_list(; editor)
@@ -76,7 +96,7 @@ function test_workflow_list()
         end
 
         @testset "the tree reaches the steps through a file" begin
-            editor = _make_workflow_view_editor(PrimitiveString("start"))
+            editor = _make_workflow_list_editor(PrimitiveString("start"))
             plan = make_file_tab_content(joinpath(_make_workflow_list_folder(), "plan.pred")).file
             add_open_file!(editor, plan)
             list = get_session_workflow_list(; editor)
@@ -98,7 +118,7 @@ function test_workflow_list()
             @test compute_item_facet(workflow, Val(:goal)) == "Goal"
             @test compute_item_facet(workflow, Val(:last_entry)) == ""
             @test compute_item_facet(workflow, Val(:open_decisions)) == 0
-            editor = _make_workflow_view_editor(PrimitiveString("start"))
+            editor = _make_workflow_list_editor(PrimitiveString("start"))
             list = get_session_workflow_list(; editor)
             line() = print_document(WorkflowListToWidget(), nothing, list, nothing).output.children[1].content
             @test startswith(line(), "No workflow is open.")

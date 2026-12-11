@@ -9,7 +9,7 @@
 # An editor that drains the changes of its files and folders, and draws nothing.
 _make_folder_editor() =
     Editor(PrimitiveString("x"), IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
-           feeds = Feed[FileChangeFeed()])
+           feeds = Feed[FileChangeFeed()], parts = Any[ProjecturedPlatform.DomainModule.DocumentHolders()])
 
 _get_entry_names(folder) = [basename(entry.pathname) for entry in folder.elements]
 

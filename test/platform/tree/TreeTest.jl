@@ -85,7 +85,8 @@ _doctree_held(name, children...) = _DocTreeHeld(name, CellVector(Any[children...
 
 # An editor that counts the holders of the documents, and draws nothing.
 _doctree_hold_editor(document) =
-    Editor(document, IdentityProjection(); backend = HeadlessBackend(), devices = Device[])
+    Editor(document, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
+           parts = Any[ProjecturedPlatform.DomainModule.DocumentHolders()])
 
 # How often the label of each node is computed.
 const _DOCTREE_LABEL_COUNTS = IdDict{Any,Int}()

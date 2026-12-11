@@ -34,6 +34,15 @@ using ProjecturedWorkflow.WorkflowModule: WorkflowDecision, WorkflowEntry, Workf
     make_workflow_state_operation, record_workflow_decision!, reject_workflow_option!,
     start_workflow!
 
+# The parts that the workflows of an editor read: the open file list, and the list
+# of the workflows over it, and the root section of the explorers.
+function _make_workflow_session_parts()
+    files = ProjecturedPlatform.FileFormatModule._make_open_file_list()
+    Any[files, WorkflowModule.WorkflowList(files),
+        ProjecturedPlatform.ExplorerModule.ExplorerSection("Explorer"),
+        ProjecturedPlatform.DomainModule.DocumentHolders()]
+end
+
 # The object that the verbs evaluate an operation against: a workflow that no
 # view shows, so each verb evaluates its operation directly.
 mutable struct _WorkflowTestEditor
@@ -229,7 +238,8 @@ function test_workflow_edits()
         @testset "a workflow that the assistant starts opens with its steps and joins the explorer" begin
             editor = Editor(PaneTree(PaneGroup(PaneTab[PaneTab("start", PrimitiveString("x"))])),
                             NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[],
+                            parts = _make_workflow_session_parts())
             plan = run_with_evaluation_editor(editor) do
                 start_workflow!("A study of the Aloha sample"; steps = ["Read the model", "Run the sweep"])
             end
@@ -251,7 +261,8 @@ function test_workflow_edits()
             files = PaneGroup(PaneTab[PaneTab("files", PrimitiveString("f"))])
             tree = PaneTree(PaneSplit(:vertical, Any[files, conversation]; weights = [0.5, 0.5]))
             editor = Editor(tree, NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[],
+                            parts = _make_workflow_session_parts())
             run_with_evaluation_editor(editor) do
                 start_workflow!("First plan"; steps = ["a"])
             end

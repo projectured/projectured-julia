@@ -60,7 +60,8 @@ function test_task_group_verbs()
                                          title = "the verbs")
         editor = Editor(PaneTree(PaneGroup(PaneTab[PaneTab("verbs", group)])),
                         NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0)); backend = HeadlessBackend(),
-                        devices = Device[])
+                        devices = Device[],
+                        parts = Any[TaskGroupList(), ProjecturedPlatform.DomainModule.DocumentHolders()])
         run_with_evaluation_editor(() -> start_task_group_document!(group), editor)
         @test wait_for_task_group!(editor, group) === group
         identifier = getfield(group, :identifier)[]

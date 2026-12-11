@@ -75,8 +75,9 @@ make_insertion_document(::Type{BackgroundWorkLog}) = get_session_background_work
 
 The log of the background work of the session of `editor`: by default the editor
 of the evaluation, or of the loop that runs the calling code. Each editor has its
-own, and its [`BackgroundWorkFeed`](@ref) fills it while a view shows it. With no
-editor, a new empty log, which nothing fills.
+own, a part of the editor that the wrapper `background_work` makes, and its
+[`BackgroundWorkFeed`](@ref) fills it while a view shows it. With no editor, a new
+empty log, which nothing fills. An editor with no such log is an error.
 
 Use it to read which works the editor runs in the background, and which failed.
 
@@ -88,9 +89,9 @@ See also `get_background_work_store`.
 """
 function get_session_background_work_log end
 
-get_session_background_work_log(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(_make_background_work_log, editor, BackgroundWorkLog) :
-                        _make_background_work_log()
+function get_session_background_work_log(; editor = find_evaluation_editor())
+    editor === nothing ? _make_background_work_log() : get_editor_part(editor, BackgroundWorkLog)
+end
 
 # The log runs while a work runs, says how many, and fails while a row failed.
 function get_document_decoration(log::BackgroundWorkLog)

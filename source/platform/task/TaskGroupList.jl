@@ -88,11 +88,12 @@ is_field_walked(::TaskGroupList, name::Symbol) = name === :groups
     get_session_task_group_list(; editor = find_evaluation_editor()) -> TaskGroupList
 
 The list of the groups of the session of `editor`: by default the editor of the
-evaluation, or of the loop that runs the calling code. Each editor has its own,
-made at the first call: the list that a tab of its window shows or holds in its
-content, which a window made before its editor existed, or else a new list. With no editor, such as a
-script that runs outside every window, a new list, which nothing keeps; so a
-group that starts there joins no list.
+evaluation, or of the loop that runs the calling code. Each editor has its own, a
+part of the editor that the wrapper `task` gives when the editor is built: the
+list that a tab of its window shows or holds in its content, which a window made
+before its editor existed, or else a new list. With no editor, such as a script
+that runs outside every window, a new list, which nothing keeps; so a group that
+starts there joins no list. An editor with no such list is an error.
 
 Use it to read the groups of tasks and the other work items of the session.
 
@@ -106,11 +107,9 @@ For the assistant.
 """
 function get_session_task_group_list end
 
-get_session_task_group_list(; editor = find_evaluation_editor()) =
-    editor isa Editor ?
-        get_session_document!(() -> something(_find_window_task_group_list(editor), TaskGroupList()), editor,
-                              TaskGroupList) :
-        TaskGroupList()
+function get_session_task_group_list(; editor = find_evaluation_editor())
+    editor === nothing ? TaskGroupList() : get_editor_part(editor, TaskGroupList)
+end
 
 # The list of the session is what a person adds by name, to a tab or to an
 # explorer, and the kind is in the list of `+` of an explorer.
@@ -124,13 +123,13 @@ is_explorer_entry_type(::Type{TaskGroupList}) = true
 pred_arguments(::TaskGroupList) = (), Pair{Symbol,Any}[]
 make_pred_document(::Type{<:TaskGroupList}, positional, keywords) = get_session_task_group_list()
 
-# The list that a tab of the window of `editor` shows, or that the content of a tab
-# holds a few documents down, such as the workspace of a navigator; `nothing` when
-# no tab has one. A document that holds no pane tree, such as one page in an editor
-# of its own, shows none.
-function _find_window_task_group_list(editor::Editor)
+# The list that a tab of the window of `document` shows, or that the content of a
+# tab holds a few documents down, such as the workspace of a navigator; `nothing`
+# when no tab has one. A document that holds no pane tree, such as one page in an
+# editor of its own, shows none.
+function _find_window_task_group_list(document::Document)
     tree = try
-        get_window_tree(getfield(editor, :document))
+        get_window_tree(document)
     catch
         nothing
     end

@@ -26,9 +26,9 @@ using ProjecturedWorkflow.WorkflowModule: WorkflowEntryToWidget, WorkflowNodeToW
 
 # An editor that shows `document` through the renderer of any document, with a font
 # of fixed size, so the places of the parts are the same on every machine.
-function _make_workflow_view_editor(document)
+function _make_workflow_view_editor(document; parts = Any[])
     projection = NaturalToGraphics(; measure = FixedMeasure(10, 18, 6, 0))
-    editor = make_editor(document, projection; backend = HeadlessBackend())
+    editor = make_editor(document, projection; backend = HeadlessBackend(), parts)
     run_frame!(editor)
     editor
 end

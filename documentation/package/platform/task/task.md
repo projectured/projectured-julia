@@ -408,12 +408,12 @@ change as a group of five.
 `TaskGroupList` is the work items of the session of an editor, in the order of
 their starts, which the Tasks pane shows newest first. It holds groups, tasks
 alone, closed rows, and any other work item, such as a search below a node of an
-explorer ([explorer.md](../explorer/explorer.md)). It is a session document of the
+explorer ([explorer.md](../explorer/explorer.md)). It is a part of the
 editor (`get_session_task_group_list(; editor = find_evaluation_editor())`), and
-no module constant holds it. The first call with an editor takes the list that a
+no module constant holds it. The wrapper `task` of `build_editor` adds the part: the list that a
 tab of its window shows, or that the content of a tab holds a few documents down,
 such as the content of a navigator, because a window can make its Tasks tab before
-its editor exists; else it makes a new list. The search enters no collection, so
+its editor exists; else a new list. The search enters no collection, so
 it reads no lazy part of a content. A group adds itself at the end of the
 list of the editor of the evaluation when it starts. A group that starts outside
 every editor, such as from a script, joins no list.

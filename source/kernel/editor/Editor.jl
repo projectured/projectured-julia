@@ -39,9 +39,22 @@ _FrameStages() = _FrameStages(0.0, :none, nothing, 0.0,
                               Base.Experimental.task_running_time_ns(current_task()))
 
 """
+    WindowLayers(arguments, backend)
+
+The wrappers that an editor was built with, as [`make_window_content`](@ref) needs
+them: the argument of each wrapper that is on, by its keyword, and the backend.
+[`build_editor`](@ref) keeps them in the editor; an editor that it did not build
+holds an empty `WindowLayers`, with no argument and no backend.
+"""
+struct WindowLayers
+    arguments::Dict{Symbol,Any}
+    backend::Union{Backend,Nothing}
+end
+
+"""
     Editor(document, projection; backend, devices = Device[Display(), Keyboard(), Mouse()],
            clock = Clock(), tools = ToolSet(), faults = FaultStore(),
-           fault_policy = make_strict_fault_policy(), feeds = Feed[])
+           fault_policy = make_strict_fault_policy(), feeds = Feed[], parts = Any[])
 
 Holds the state for a read-eval-print loop:
   - `document`   — the reactive document being edited
@@ -136,13 +149,17 @@ Holds the state for a read-eval-print loop:
                    loop measures, and the time that the frame spent in held
                    frames. A frame that is slow anyway is reported
                    with them, and each frame records them (internal).
-  - `session_documents` — the documents of the session of this editor that a
-                   slice keeps for it, by their type, such as its message log;
-                   [`get_session_document!`](@ref) makes each one the first time.
-                   No other editor shows them, so no document has two owners.
-  - `session_documents_lock` — the lock under which the session documents are
-                   made: a caller on another task, such as a person at the REPL
-                   who opens the log of a window, can ask while the loop asks.
+  - `parts`      — the parts of the editor, such as its message log, at most one
+                   of each type: the code that makes the editor gives them, as the
+                   wrappers of [`build_editor`](@ref) do, and nothing adds one
+                   later. A part is one object of this editor, so no part has two
+                   owners. [`get_editor_part`](@ref) finds one by its type.
+  - `background_demands` — the demands of the background cells in the frames
+                   of this editor (internal).
+  - `background_work_store` — the records of the works of the background cells
+                   of this editor; see [`get_background_work_store`](@ref).
+  - `window_layers` — the wrappers that the editor was built with, for a window
+                   that opens later (internal).
 """
 mutable struct Editor
     backend::Backend
@@ -172,8 +189,10 @@ mutable struct Editor
     unapplied_operations::Vector{Operation}
     has_loop_ended::Bool
     frame_stages::_FrameStages
-    session_documents::IdDict{Type,Any}
-    session_documents_lock::ReentrantLock
+    parts::Vector{Any}
+    background_demands::BackgroundDemands
+    background_work_store::BackgroundWorkStore
+    window_layers::WindowLayers
 end
 
 # The inbox is bounded: a producer that outruns the editor should wait for it,
@@ -192,7 +211,7 @@ function Editor(document, projection; backend::Backend,
                 clock::Clock = Clock(), tools::ToolSet = ToolSet(),
                 faults::FaultStore = FaultStore(),
                 fault_policy::FaultPolicy = make_strict_fault_policy(),
-                feeds::Vector{Feed} = Feed[])
+                feeds::Vector{Feed} = Feed[], parts::AbstractVector = Any[])
     editor = Editor(backend, document, projection, devices, clock, tools,
                     Channel{Operation}(INBOX_CAPACITY), Channel{Operation}(Inf),
                     nothing, nothing, faults, fault_policy, nothing,
@@ -202,8 +221,8 @@ function Editor(document, projection; backend::Backend,
                     # has happened.
                     Feed[InboxFeed(); feeds], Threads.Atomic{Bool}(true),
                     FrameMeasurementStore(), nothing, Dict{Symbol, Float64}(), Any[],
-                    nothing, Any[], Operation[], false, _FrameStages(), IdDict{Type,Any}(),
-                    ReentrantLock())
+                    nothing, Any[], Operation[], false, _FrameStages(), _check_editor_parts(parts),
+                    BackgroundDemands(), BackgroundWorkStore(), WindowLayers(Dict{Symbol,Any}(), nothing))
     # Registration is the one moment a feed meets its editor. The callback is
     # the only handle a producer-side store gets: a store lives below the
     # editor layer and must not name `Editor`.
@@ -216,6 +235,26 @@ function Editor(document, projection; backend::Backend,
     # the very next frame rather than on the next unrelated event.
     attach_fault_wake!(faults, wake)
     editor
+end
+
+# The parts of an editor. Two parts of one type are an error. The type of a
+# `@document` is parametric, so the name of the type decides.
+function _check_editor_parts(parts::AbstractVector)
+    checked = Any[]
+    for part in parts
+        _has_part_of_type(checked, part) && error("The editor has two parts of type $(typeof(part)).")
+        push!(checked, part)
+    end
+    checked
+end
+
+_has_part_of_type(parts::Vector{Any}, part) =
+    any(other -> Base.typename(typeof(other)) === Base.typename(typeof(part)), parts)
+
+# The first of `parts` that is a `type`, or `nothing`.
+function _find_part(parts::Vector{Any}, type::Type)
+    index = findfirst(part -> part isa type, parts)
+    index === nothing ? nothing : parts[index]
 end
 
 # A timer set again under the same name replaces the one before.
@@ -252,12 +291,37 @@ ReferenceModule.find_referenced_document(locator::DocumentLocator{<:Editor}) =
 FaultModule.get_fault_store(editor::Editor) = editor.faults
 
 """
-    get_session_document!(make, editor, type) -> document
+    get_editor_part(editor, type) -> part
 
-The document of type `type` of the session of `editor`, such as its message log,
-which `make()` makes the first time that it is asked. Each editor has its own, so
-no document is shared by two editors: a feed of the editor fills it, and only
-the editor that shows it writes it.
+The part of type `type` of `editor`, which the code that made the editor gave
+it, such as the session of its evaluators that a wrapper of
+[`build_editor`](@ref) made. Code that has only the editor reads
+its part here: an operation that a key of a document type makes, the acquire of a
+document that a pane shows, a document made from its type, and code that a person
+types. It throws when the editor has no such part: the editor was built without
+the wrapper that makes it, or not by [`build_editor`](@ref).
+
+See also [`find_editor_part`](@ref).
 """
-get_session_document!(make, editor::Editor, type::Type) =
-    lock(() -> get!(make, editor.session_documents, type), editor.session_documents_lock)
+function get_editor_part(editor::Editor, type::Type)
+    part = find_editor_part(editor, type)
+    part === nothing &&
+        error("The editor has no part of type $(type). Build it with `build_editor` and the ",
+              "wrapper that makes the part.")
+    part
+end
+
+"""
+    find_editor_part(editor, type) -> part or nothing
+
+The part of type `type` of `editor`, or `nothing` when the editor has none, for
+code that works without it, such as the first content of an explorer, which shows
+the documents of the session that the editor has.
+
+See also [`get_editor_part`](@ref).
+"""
+find_editor_part(editor::Editor, type::Type) = _find_part(editor.parts, type)
+
+# An object that is no editor, such as `nothing` when no editor evaluates, has no
+# part.
+find_editor_part(editor, type::Type) = nothing

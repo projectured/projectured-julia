@@ -56,15 +56,16 @@ function test_message_log_feed()
         first_feed = MessageLogFeed(store = store)
         second_feed = MessageLogFeed(store = store)
         first_editor = Editor(MessageLog(), MessageLogToSyntax(); backend = HeadlessBackend(),
-                              devices = Device[], feeds = Feed[first_feed])
+                              devices = Device[], feeds = Feed[first_feed], parts = Any[first_feed.log])
         second_editor = Editor(MessageLog(), MessageLogToSyntax(); backend = HeadlessBackend(),
-                               devices = Device[], feeds = Feed[second_feed])
+                               devices = Device[], feeds = Feed[second_feed], parts = Any[second_feed.log])
         record_message!(store, "Info", "for both")
         @test first_editor.wake_pending[] && second_editor.wake_pending[]
         drain_feeds!(first_editor)
         drain_feeds!(second_editor)
         first_log = get_session_message_log(; editor = first_editor)
         second_log = get_session_message_log(; editor = second_editor)
+        @test first_log === first_feed.log && second_log === second_feed.log
         @test first_log !== second_log
         @test [entry.message for entry in first_log.entries] == ["for both"]
         @test [entry.message for entry in second_log.entries] == ["for both"]

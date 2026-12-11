@@ -217,9 +217,13 @@ the two-line form of what the guide spells out: a barrier around the whole
 pipeline, and the panel over it.
 
     projection, log = make_fault_tolerant_projection(composed)
-    editor = make_editor(document, projection; backend, fault_policy = FaultPolicy())
+    editor = make_editor(document, projection; backend, fault_policy = FaultPolicy(),
+                         parts = Any[log])
     attach_fault_target!(editor.faults, log)
     run_editor!(editor)
+
+The editor gets `log` as a part, so the fault log that a person opens by its name
+in a tab is the log of the panel.
 
 The barrier goes **inside** the panel, not outside it. A fault in the pipeline
 must not take the panel that would have reported it, and a fault in the panel

@@ -216,7 +216,8 @@ function test_task_document()
             # list of its session; a group that starts outside every editor joins
             # no list.
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[],
+                            parts = Any[TaskGroupList()])
             earlier = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0); name = "earlier"))
             add_task_group!(get_session_task_group_list(; editor), earlier)
             run_with_evaluation_editor(() -> start_task_group_document!(document), editor)
@@ -308,7 +309,8 @@ function test_task_document()
                                                          FieldReferenceStep("inner_group"))) === inner
             @test find_task_group_document(document, 3) === nothing && find_task_group_document(document, 0) === nothing
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[],
+                            parts = Any[TaskGroupList()])
             run_with_evaluation_editor(() -> start_task_group_document!(document), editor)
             wait_task_group_document(document; editor)
             @test get_task_group_document_status(document) === :finished
@@ -441,7 +443,8 @@ function test_task_document()
             document = wrap_task_group_document(group; title = "Walk log", description = "the log of the walk")
             alone = TaskDocument(program("alone", "echo alone"); title = "Alone")
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[],
+                            parts = Any[TaskGroupList()])
             start_task_group_document!(document; editor)
             wait_task_group_document(document; editor)
             @test build_task_group_document_counts(document)[:done] == 2

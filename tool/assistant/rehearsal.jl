@@ -153,13 +153,13 @@ function make_rehearsal_editor(directory, llm; prepare = prepare_window!, files 
     write(path, PEOPLE)
     assistant = make_application_assistant(:ollama; llm = llm)
     paths = [path; [joinpath(directory, file) for file in files]]
-    document, projection = make_application_window(paths; root = directory, assistant = assistant)
+    document, projection, parts = make_application_window(paths; root = directory, assistant = assistant)
     prepare(document)
     scene = make_window_scene(document, "ProjecturEd"; width = WIDTH, height = HEIGHT)
     composed = make_window_scene_projection(projection;
         opened_window_projections = make_opened_window_projections())
     editor = Editor(scene, composed; backend = ConsoleBackend(),
-                    devices = Device[Display(), Keyboard(), Mouse()])
+                    devices = Device[Display(), Keyboard(), Mouse()], parts)
     editor.iomap = print_document(composed, nothing, scene,
                                   PrinterContext(EmptyReference(), Cell(WIDTH), Cell(HEIGHT),
                                                  Dict{Symbol,Any}(), Clock()))
