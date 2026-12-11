@@ -577,6 +577,14 @@ patterns of examples, and 3 tables with a write.
   type of the kernel (the background work store, the background demands, the window layers) is
   a field of the editor. Kind 3 with no editor at all, such as the load of a `.pred` file before
   an editor exists, makes a fresh document that no one keeps, as now.
+- **D16. The explorer shows the documents of the session that the editor has** (proposed,
+  2026-12-11). `make_editor_explorer_content` reads each list, log and statistic of the session
+  with `find_editor_part`, and leaves out a document that the editor does not have, as it does for
+  the settings and for the kinds that a package marks. So a window whose builder does not turn on
+  a wrapper shows no document of that wrapper. Found in the work: the campaign window of omnet
+  names no wrapper by its own rule (its caller decides), and a strict read of the logs gave an
+  error at the start of that window. Set aside: the campaign window turns on the log wrappers
+  itself, which breaks that rule.
 
 **The parts of step 5:**
 
@@ -758,6 +766,97 @@ patterns of examples, and 3 tables with a write.
        `get_session_document!` moves: to a capture where an object of the builder is in reach,
        or to `get_editor_part` for the four kinds. A test that gives a fake editor gives its
        parts (Open 5).
+       *Facts of the work (2026-12-11):*
+       - The code that makes the editor gives the parts: `build_editor` the parts that its
+         wrappers add (`add_editor_part!(parts::EditorParts, part)`), and a caller of
+         `make_editor` or `Editor` the keyword `parts`. The first print sees them. Nothing adds
+         a part later. 137 test files and the gallery, the playback and some examples make an
+         editor with `make_editor` or `Editor`, so D15 takes this keyword in place of "only
+         `build_editor` writes it".
+       - The editor finds a part with `isa`: the type of a `@document` is parametric, so a
+         part of `MessageLog` has the type `MessageLog{…}`. `parts` is a `Vector{Any}`, with at
+         most one part for each name of a type.
+       - `find_editor_part(editor, T)` answers `nothing` when the editor has no such part, and
+         for an object that is no editor. Each reader of a part reads it with
+         `get_editor_part`, which throws when an `Editor` has no such part (Open 6, way A). With
+         no editor at all, a getter of the session answers a new document that nothing keeps;
+         the holders of a document count nothing for the stand-in of a test that is no
+         `Editor`. Only the explorer of the application reads with `find_editor_part`: it
+         shows the entries of the session that the editor has.
+       - A feed of a log makes its own log, and its wrapper gives that log as a part:
+         `MessageLogFeed`, `McpLogFeed`, `BackgroundWorkFeed` and `FrameStatisticsFeed`. Their
+         field of the log is never `nothing`.
+       - The wrapper `task` takes `(; list)`, as `gesture_log` takes `(; log)`; else it takes
+         the list that a tab of the window shows, or a new one. The campaign window of omnet
+         gives its list there, and `fill_campaign_explorer_content!` has no keyword `tasks`.
+       - New wrappers that are on by default: `evaluator`, `explorer`, `document_release`,
+         `open_files`, `workspace_files`, `formulas`, `workflows` (after `open_files`, whose
+         list it reads with `find_editor_part(parts::EditorParts, T)`); in the example package
+         `show_beside` and `lazy_lists`; in omnet `legacy_test_files` and `run_details`.
+       - The stop button of an evaluation form reads the session as a part: the projection of
+         a form is made by a table of types, which no builder reaches.
+       - The kernel types are fields of the editor: `background_demands`,
+         `background_work_store` and `window_layers`. Their types come before the `Editor`
+         struct: the data of the background cells in the new fragment
+         `BackgroundCellState.jl`, and `WindowLayers` in `Editor.jl`.
+       - The kernel suite: 92 parts, 1 fail in `test_editor_timer` (the first wait of the loop
+         was not bounded by the timer). The part passes three times alone, so it fails only
+         under the load of the suite.
+       - The platform suite: 306 parts, 17 with faults, about 60 checks. Each of the 17 makes
+         an editor with a plain `make_editor` or `Editor`, so no wrapper runs and the editor has
+         no part. A session getter then answers a new object that nothing keeps, where the test
+         reads the object of a feed, of a tab or of a verb; or `get_editor_part` throws. The
+         gallery (`_make_window_scene_editor`) has the same fault: Enter in an evaluator and the
+         formulas of a sheet throw. It also copies the feeds of the default wrappers by hand. So
+         the rule "a getter answers a new document that nothing keeps" is wrong where two places
+         must share one object. Open 6, answered by the owner: way A (section 8). The same cause gives faults in
+         `test_formula` (2 errors and 1 timeout in 12 parts) and in `test_workflow` (2 of 10
+         parts); `test_languageserver` passes (4 parts, 117 pass).
+       - The work of way A: the 13 session getters read with `get_editor_part`, and make a new
+         document only with no editor. The holders of a document read with `get_editor_part`
+         for an `Editor`. The wrapper `workflows` fails when the wrapper `open_files` is off.
+         The gallery (`_make_window_scene_editor`) calls `build_editor` with the default
+         wrappers that make a window scene off (`_WINDOW_SCENE_WRAPPERS_OFF`: `window`,
+         `tooltip`, `context_menu`, `tabs`, `focus_cycling`, `appearance`, `settings`), so it
+         gets the parts, the feeds and the steps of the other default wrappers and copies no
+         feed by hand. In omnet the test helper `_make_ide_test_editor` and the study recording
+         give the root section of the explorer and the task list as parts. A test editor and a
+         fake editor give the parts that their code reads. A name of a log or a list typed into
+         a tab of an editor whose wrapper is off, such as `assistants` with `assistant_list`
+         off, is an error, where it gave a new document that nothing filled.
+       - After the strict getters: the platform suite has 20 parts with faults (52 errors, 20
+         fails), all from a test editor with no part; `test_formula` 2 errors, `test_workflow`
+         6 errors.
+       - The tests of the 14 packages above the platform whose tests make an editor: faults in
+         8 parts of the umbrella, 1 of Git and 1 of Pivot, all from a test editor with no part.
+         There are two causes:
+         1. At the end of each turn, an assistant reads the task list of its editor
+            (`_find_turn_task_groups`). So an editor that runs a turn of an assistant needs a
+            `TaskGroupList` part.
+         2. Seven tests called `build_editor` over the window of `make_application_window`. They
+            wrapped the window two times and dropped the parts of the first wrap, so
+            `start_application!` found no message log. They now build as `run_application`
+            does: `make_application_document`, then `build_editor` with
+            `make_application_wrappers`. `ScrollWorkTest` still builds over
+            `make_application_window`: it passes, and it runs no `start_application!`.
+
+         After the fixes, all parts of these packages pass.
+       - The omnet suites: the campaign window failed at its start, because its explorer read
+         the logs strictly and `run_campaign_window` turns on no log wrapper. The explorer now
+         leaves out a document of the session that the editor does not have (D16).
+       - A review of the source found four more faults, now fixed:
+         1. Two tools (`tool/assistant/rehearsal.jl`, `tool/video/rehearse_assistant.jl`) and
+            the study recording of omnet made an editor with no parts. They now give the parts
+            of `make_application_window`, or the holders and the open files.
+         2. The evaluator session took the observers of the tools of the editor in a start step,
+            and `make_application_window` runs none. The evaluation of a form now shares them.
+         3. The wrapper `formulas` made the scratch module of the formulas at each build. An
+            evaluation into a new module during the precompile of a package is an error, and a
+            workload of a package builds editors. The first formula job now makes the module.
+         4. Some docstrings named the removed mechanism ("session document").
+
+         `play_live!(document, …)` makes an editor with no parts. Its one caller plays examples
+         that read no part, so it gets no keyword `parts` until a caller needs one.
      - [ ] 6.2 The stores and the counters of a session: the store of the task feed, the folder
        and the count of the output files, the store of the MCP log, the counters of the names of
        the assistants and the task groups, and `_TURN_WORKS`.
@@ -858,7 +957,11 @@ patterns of examples, and 3 tables with a write.
   want way A?" (way A: the editor keeps the parts by type, and only the builder puts them in;
   the alternative: each of these kinds of code gets its part directly, for example a key
   binding of the projection in place of `@gestures` on the document type): "Agreed".
+- 2026-12-11, on Open 6 of step 5, part 6 (who gives the parts of an editor that a plain
+  `make_editor` or `Editor` makes, with no wrapper; way A: the code that calls `make_editor`
+  gives the parts that it reads, and a getter throws when the editor has no part; way B:
+  `make_editor` makes a default part of each kind itself): "Yes, way A".
 
 ## 9. Open points for the owner
 
-None. The owner answered the point of the four kinds of entry that have only the editor (section 8).
+None. The owner answered Open 6 (section 8).
