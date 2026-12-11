@@ -677,6 +677,9 @@ patterns of examples, and 3 tables with a write.
      `SESSION_TASK_FEED_STORE`, `_SESSION_MCP_LOG_STORE` and `_SESSION_OUTPUT_FOLDER`, which a
      constructor with no editor reads. The code can find an editor only through the scoped
      value of the running evaluation (`find_evaluation_editor()`), or through a new argument.
+     The loop, each frame (`run_frame!`) and the first print bind that value. A value can not
+     move into the object that uses it in each case: `FontFileMeasure` holds no font, because
+     each call names its font.
    - **Open 2.** Some values are one for the process by their nature: `DisplayModule._SESSION`
      holds the editor that the REPL finds; the logger of Julia fills the message log store from
      any task; the system clipboard is one (`_READER`, `_WRITER`, the chain of writes); the
