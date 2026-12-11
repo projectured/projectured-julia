@@ -564,6 +564,19 @@ patterns of examples, and 3 tables with a write.
   - `inset_default` gets cells that can not change: the four fields of `Inset` take any cell
     (`AbstractCell`). The alternative, a function at each of its 67 uses, makes 12 reactive
     cells for each card at each print.
+- **D15. A part of the editor is the argument of a wrapper** (proposed, 2026-12-11). The build
+  has this mechanism already: `make_wrapper_argument(Val(keyword), argument)` makes the object,
+  `make_document_projection(document; arguments...)` gives it to the projection, and the start
+  steps, the stop steps and the feeds of the wrapper capture it. The editor keeps the parts by
+  their types in a field `parts`, and only `build_editor` writes it. `get_editor_part(editor, T)`
+  reads a part for the four kinds of entry that have only the editor, and fails with the name of
+  the wrapper when the editor has no such part. A type that no wrapper makes now gets a wrapper
+  that is on by default (`is_wrapper_default`): the evaluator, the formulas, the holders of a
+  document, the open files, the files of the workspace, the content of the explorer and the list
+  of the workflows. The field `session_documents`, its lock and `get_session_document!` go. A
+  type of the kernel (the background work store, the background demands, the window layers) is
+  a field of the editor. Kind 3 with no editor at all, such as the load of a `.pred` file before
+  an editor exists, makes a fresh document that no one keeps, as now.
 
 **The parts of step 5:**
 
@@ -739,6 +752,22 @@ patterns of examples, and 3 tables with a write.
 
        Kinds 3 and 4 do not get the editor as an argument. They find it through the scoped
        value of the evaluation (`find_evaluation_editor()`).
+   - *The work of part 6, in this order (2026-12-11), each with its own commit and its tests:*
+     - [ ] 6.1 The parts of the editor (D15): the field `parts`, `get_editor_part`, the kernel
+       types as fields of the editor, and the new wrappers. Each of the 29 calls of
+       `get_session_document!` moves: to a capture where an object of the builder is in reach,
+       or to `get_editor_part` for the four kinds. A test that gives a fake editor gives its
+       parts (Open 5).
+     - [ ] 6.2 The stores and the counters of a session: the store of the task feed, the folder
+       and the count of the output files, the store of the MCP log, the counters of the names of
+       the assistants and the task groups, and `_TURN_WORKS`.
+     - [ ] 6.3 The fonts: a font store in `FontFileMeasure`, in the SDL and web backends and in
+       the PDF writer; the 60 places that write `FontFileMeasure()`.
+     - [ ] 6.4 The caches that an object of the builder can hold: the indexes of the tools, the
+       functions of the data frame expressions, the newest models, the checker counter.
+     - [ ] 6.5 The values of the loaded code and of a type: measure the cost of each at each use;
+       then a computation at each use, or a part, as the numbers show.
+     - Open 2, Open 3 and Open 4 stay open until the work reaches them.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
    - The check of a declared type fits D12: only a person or a tool sets its mode, and the
@@ -825,13 +854,11 @@ patterns of examples, and 3 tables with a write.
   capture, and writes the result into the plan: "Yes". The result is in step 5, part 6, "The
   check of composition". This changes D11: a cache or a value of a session belongs to a part
   that the builder makes, not to a store of the editor that code fills at its first use.
+- 2026-12-11, to the question "For the four kinds of code that have only the editor, do you
+  want way A?" (way A: the editor keeps the parts by type, and only the builder puts them in;
+  the alternative: each of these kinds of code gets its part directly, for example a key
+  binding of the projection in place of `@gestures` on the document type): "Agreed".
 
 ## 9. Open points for the owner
 
-- **The four kinds of entry that have only the editor** (step 5, part 6, "The check of
-  composition"). Way A: the editor keeps the parts by type, only the builder puts them in, and
-  the code reads its part with `get_editor_part(editor, T)`, which fails if the builder did not
-  put it in; kinds 3 and 4 still find the editor through the scoped value of the evaluation.
-  The alternative changes the entry itself, so that it gets its part: for example, a key
-  binding of the projection in place of `@gestures` on the document type. The assistant
-  recommends way A.
+None. The owner answered the point of the four kinds of entry that have only the editor (section 8).
