@@ -538,6 +538,9 @@ patterns of examples, and 3 tables with a write.
   loaded code builds is stale after an edit that the compiler server carries, and the owner
   asked for no global state at all (section 8). A cache is a field of the editor, or of a
   document of its session, and a function makes it.
+  *Changed by the owner (2026-12-11, section 8):* the editor is built from parts. A cache or a
+  value of a session is a field of a part that the builder makes and gives to the code that
+  uses it. A type of the kernel is a field of the editor.
 - **D12. A check of the process for the tests** is a scoped value, as the performance counters
   are: the test binds it, and the code reads it.
 - **D13. The test packages are not the program.** Their 194 values are fixtures of the tests,
@@ -689,6 +692,53 @@ patterns of examples, and 3 tables with a write.
      and names neither `_HELD_FRAMES` nor `_LAST_PIXELS_PER_WINDOW_UNIT`. D11 removes the
      carve-out. `_HELD_FRAMES` has one entry for each backend, so it can be a field of
      `SdlBackend`, but its type is defined after the backend.
+   - *The check of composition (2026-12-11).* The owner: the editor is built from parts, not
+     the other way around (section 8). A part owns its state. The builder makes the part and
+     gives it to the editor and to the code that uses it. No code looks for the editor to find
+     its state, and no code makes a part at its first use. A read of each reader and writer of
+     the 19 values of Open 1 and of the 29 calls of `get_session_document!` gave four groups:
+     - **An object that the builder makes is in reach, so the builder gives the part to it:**
+       - the parsed fonts (`_TTF_CACHE`, `_FONT_AVAILABLE`): a font store in `FontFileMeasure`,
+         in the SDL and web backends, and in the page context of the PDF writer. The metric
+         functions `font_x_height` and the others take the measure of `MathConfig`. The 60
+         places that write `FontFileMeasure()`, most of them default arguments, get the measure
+         from their caller;
+       - `_EXPRESSION_FUNCTIONS`: the data frame view; `_NEWEST_MODELS`: the model of the
+         assistant; `_checker_counter`: its projection;
+       - the indexes of the tools (`_API_INDEX`, `_DECLARED_INDEX`, `_GUIDE_INDEX`): the
+         `ToolSet`, and the lookup functions that the evaluator binds in the scratch module;
+       - the stores of the tasks (`SESSION_TASK_FEED_STORE`, `_OUTPUT_FILE_COUNT`,
+         `_SESSION_OUTPUT_FOLDER`): the `TaskFeed`, and the runtime of a task group;
+       - `_SESSION_MCP_LOG_STORE`: the `McpServer` and the `McpLogFeed`;
+       - the start steps, the stop steps and the feeds of the wrappers `language_server`,
+         `gesture_log`, `fault_log`, `assistant_list`, `message_log`, `mcp_log`,
+         `frame_statistics` and `background_work`: the wrapper makes the part and captures it;
+       - the stop button of an evaluation form: the projection holds the evaluator, and the
+         action captures it.
+     - **A part of the kernel.** The background work store, the background demands and the
+       window layers have types of the kernel, so they are fields of the editor, as `faults` is.
+     - **A value of the loaded code or of a type, with no content of a session:**
+       `_THEME_DEFAULTS`, `_UNIT_APPEARANCE`, `_CANDIDATE_CACHE`, `_CONCRETE_CACHE` and
+       `_PRED_NAMES`. Some readers have nothing: a projection constructor with no theme, the print
+       of an insertion leaf, the parse of a `.pred` text. These values need no part if the code
+       computes them at each use. Open: the cost of the three searches over the loaded types at
+       each use.
+     - **Only the editor.** Four kinds of entry give the code nothing but the editor or the
+       document:
+       1. A key binding on a document type (`@gestures`) makes its operation from the document
+          alone. Example: Enter in the evaluator makes `EvaluateSelectedFormOperation`, which
+          needs the session of the evaluator.
+       2. `acquire_document!(editor, document)`, which a pane calls for each document that it
+          shows: the language servers, the open files, the holders of a document, the formulas.
+       3. A document made from its type (`make_insertion_document(::Type{T})`, for example a tab
+          of the message log; 11 methods read a session document) or from a saved file
+          (`make_pred_document`): the logs and the lists of the session, and the counters of the
+          names of the assistants and the task groups.
+       4. Code that a person types in the evaluator or the REPL: the task verbs, `open_file!`,
+          `find_explorer_content`.
+
+       Kinds 3 and 4 do not get the editor as an argument. They find it through the scoped
+       value of the evaluation (`find_evaluation_editor()`).
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
    - The check of a declared type fits D12: only a person or a tool sets its mode, and the
@@ -765,7 +815,23 @@ patterns of examples, and 3 tables with a write.
   on the export list of other packages (`Omnet`, `OmnetRepl`, `OmnetExample`, `OmnetLegacy`,
   `OmnetIde`, `OmnetLegacySimulatorPresentation`) lose that list, as `ProjecturedAll` does, or
   keep it written out: "I agree" to the recommendation of the assistant that they lose it.
+- 2026-12-11, on Open 1 of step 5, part 6, after the question whether the 19 values reach the
+  editor through the scoped value of the evaluation or through a new argument: "We should use
+  composition to build the editor from parts not the other way around." To four examples (the
+  task feed makes its own store, the measure holds the fonts, a counter is a field of its part,
+  the evaluator is a part that holds its session): "I like the above solutions." On the stop
+  button of an evaluation form: "Why didn't the action capture the evaluator in the first
+  place?" To the question whether the assistant checks each place for one that has no part to
+  capture, and writes the result into the plan: "Yes". The result is in step 5, part 6, "The
+  check of composition". This changes D11: a cache or a value of a session belongs to a part
+  that the builder makes, not to a store of the editor that code fills at its first use.
 
 ## 9. Open points for the owner
 
-None. The owner answered the point of the exports of the packages (section 8).
+- **The four kinds of entry that have only the editor** (step 5, part 6, "The check of
+  composition"). Way A: the editor keeps the parts by type, only the builder puts them in, and
+  the code reads its part with `get_editor_part(editor, T)`, which fails if the builder did not
+  put it in; kinds 3 and 4 still find the editor through the scoped value of the evaluation.
+  The alternative changes the entry itself, so that it gets its part: for example, a key
+  binding of the projection in place of `@gestures` on the document type. The assistant
+  recommends way A.
