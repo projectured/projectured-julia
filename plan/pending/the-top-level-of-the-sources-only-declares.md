@@ -652,14 +652,20 @@ patterns of examples, and 3 tables with a write.
      debugging guide says so.
    - `test_reactive_surface` and `test_tree_navigation` keep the document in a local variable.
    - The lists after the part: 54 known values (30 of a session, 16 caches, 7 checks, 1 fact of
-     the process) and the 6 that stay.
+     the process) and the 6 that stay. The suites of the kernel, the platform and the video,
+     with the integration of the umbrella, gave 521 parts: 0 fail, 0 error.
 6. **The state of a session and the caches** move to the editor (D11), with their locks. The
    SDL values follow part 1 of `sdl-per-editor-state.md`.
    *Found before the work (2026-12-11),* from a read of each reader and writer:
    - The editor is in reach of these values, so they move as D11 says:
-     `_SESSION_DOCUMENTS_LOCK` (a field of the editor), `_EVALUATOR_SESSIONS` and `_TURN_WORKS`
-     (documents of the session), and `_HELD_FRAMES` (a field of `SdlBackend`, because the
-     table has one entry for each backend).
+     `_SESSION_DOCUMENTS_LOCK` (a field of the editor) and `_EVALUATOR_SESSIONS` (a document of
+     the session). The mock editor of the evaluator tests keeps session documents of its own.
+     `_WARNED_UNAVAILABLE` is a fact of the process, and the `__init__` of the adaptagrams
+     adapter resets it (D5).
+   - **Open 5.** `_TURN_WORKS` can be a document of the session too, but 30 test files give a
+     `NamedTuple` with `document` and `tools` as the editor, and a session document needs a
+     real editor: in the platform and MCP tests, 70 errors. The tests can give a real editor,
+     or a test type that keeps session documents.
    - **Open 1.** 13 caches are read where no editor is in reach: the parsed fonts
      (`_TTF_CACHE`, `_FONT_AVAILABLE`), the default values of a theme (`_THEME_DEFAULTS`, a
      field default of a projection), `_UNIT_APPEARANCE`, the searches over the loaded types
@@ -678,7 +684,8 @@ patterns of examples, and 3 tables with a write.
    - **Open 3.** Part 1 of `sdl-per-editor-state.md` keeps `_font_cache` and
      `_text_texture_cache` in the process, as the carve-out of `PAR-PER-EDITOR-STATE` allows,
      and names neither `_HELD_FRAMES` nor `_LAST_PIXELS_PER_WINDOW_UNIT`. D11 removes the
-     carve-out.
+     carve-out. `_HELD_FRAMES` has one entry for each backend, so it can be a field of
+     `SdlBackend`, but its type is defined after the backend.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
    - The check of a declared type fits D12: only a person or a tool sets its mode, and the

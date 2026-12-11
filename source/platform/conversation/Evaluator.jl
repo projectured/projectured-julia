@@ -540,9 +540,9 @@ end
 # The namespace belongs to the tools of the editor, so the evaluators of one
 # window are one session, as the windows of one Julia process share `Main`, and
 # a name one form binds is defined in the next. It shares the observers of those
-# tools, so a host still hears what an evaluation made. The table is weak, and
-# the namespace lets go of `editor` once no evaluation of it runs, so an editor
-# that is gone takes its namespace with it.
+# tools, so a host still hears what an evaluation made. The session is a document
+# of the session of the editor, so an editor that is gone takes its namespace
+# with it.
 #
 # A session also keeps the background work of each form whose evaluation runs, so
 # a stop of the form finds it. The end of the work takes it out, because the work
@@ -555,21 +555,12 @@ end
 
 _EvaluatorSession(set::ToolSet) = _EvaluatorSession(set, IdDict{EvaluatorForm,BackgroundWork}(), ReentrantLock())
 
-const _EVALUATOR_SESSIONS = Ref{Any}(nothing)
-const _EVALUATOR_SESSIONS_LOCK = ReentrantLock()
-
+# The session of the evaluators of `editor`, a document of its session.
 function _get_evaluator_session(editor)
-    tools = hasproperty(editor, :tools) ? editor.tools : nothing
-    tools isa ToolSet || return _EvaluatorSession(ToolSet())
-    lock(_EVALUATOR_SESSIONS_LOCK) do
-        sessions = _EVALUATOR_SESSIONS[]
-        sessions === nothing &&
-            (sessions = _EVALUATOR_SESSIONS[] = WeakKeyDict{ToolSet,_EvaluatorSession}())
-        get!(sessions, tools) do
-            set = ToolSet()
-            set.observers = tools.observers
-            _EvaluatorSession(set)
-        end
+    get_session_document!(editor, _EvaluatorSession) do
+        set = ToolSet()
+        set.observers = editor.tools.observers
+        _EvaluatorSession(set)
     end
 end
 

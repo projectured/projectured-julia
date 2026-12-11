@@ -23,6 +23,7 @@ using ..CellModule
 using ..CollectionModule
 using ..DocumentModule
 using ..DomainModule
+using ..EditorModule
 using ..EventModule
 using ..EventModule
 using ..FaultModule

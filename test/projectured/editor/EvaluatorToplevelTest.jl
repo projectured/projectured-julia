@@ -12,6 +12,7 @@ using ProjecturedJulia.JuliaModule: JuliaAssignment, JuliaBinaryOperation, Julia
     JuliaObject, JuliaToplevel
 using ProjecturedKernel.CellModule: Cell
 using ProjecturedKernel.DocumentModule: Document, get_document_title
+using ProjecturedKernel: EditorModule
 using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown,
     MouseScroll, MouseUp, find_typed_character
 using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings,
@@ -43,8 +44,19 @@ using ProjecturedPlatform.SyntaxModule: render
 using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
 using ProjecturedPlatform.WidgetModule: WidgetTheme
 
-# `execute_julia_code!` reads the `tools` field of an editor.
-mutable struct _EvaluatorToplevelMockEditor; document::Any; tools::ToolSet; end
+# `execute_julia_code!` reads the `tools` field of an editor, and the evaluator
+# keeps its session in the session documents of the editor.
+mutable struct _EvaluatorToplevelMockEditor
+    document::Any
+    tools::ToolSet
+    session_documents::IdDict{Type,Any}
+end
+
+_EvaluatorToplevelMockEditor(document, tools::ToolSet) =
+    _EvaluatorToplevelMockEditor(document, tools, IdDict{Type,Any}())
+
+EditorModule.get_session_document!(make, editor::_EvaluatorToplevelMockEditor, type::Type) =
+    get!(make, editor.session_documents, type)
 
 # Flatten a result document (a `TextBlock`, or another document's own printed
 # text) to a plain string.

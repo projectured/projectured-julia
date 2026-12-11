@@ -13,6 +13,8 @@ The global values of this repository that stay: each is a fact of a process, and
 the `__init__` of its file sets it, as `entry => what it holds`.
 """
 const PROJECTURED_PROCESS_STATE = Pair{String,String}[
+    "ProjecturedAdaptagrams.AdaptagramsModule._WARNED_UNAVAILABLE is a reference cell" =>
+        "whether the warning that the native shim is not built was said; `__init__` resets it",
     "ProjecturedSDL.SdlModule._DISPLAY_DENSITY_DETECTED is a reference cell" =>
         "whether the probe found the density of the display; `__init__` resets it",
     "ProjecturedSDL.SdlModule._DISPLAY_DENSITY_PROBED is a reference cell" =>
@@ -29,7 +31,6 @@ const PROJECTURED_PROCESS_STATE = Pair{String,String}[
 
 const _END_SESSION = "state of a session: it moves to the editor (step 5, part 6)"
 const _END_CACHE = "a cache: it moves to the editor (D11; step 5, part 6)"
-const _END_PROCESS = "a fact of the process: `__init__` resets it (step 5, part 6)"
 const _END_CHECK = "a check of the process for the tests: a scoped value (D12; step 5, part 7)"
 
 """
@@ -37,7 +38,6 @@ The global values of main that can change in place, as `entry => end`. An entry
 is the text of `collect_global_state` (`CheckGlobalState.jl`).
 """
 const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
-    "ProjecturedAdaptagrams.AdaptagramsModule._WARNED_UNAVAILABLE is a reference cell" => _END_PROCESS,
     "ProjecturedAnthropic.AnthropicModule._NEWEST_MODELS is a table" => _END_CACHE,
     "ProjecturedAnthropic.AnthropicModule._NEWEST_MODELS_LOCK is a lock" => _END_SESSION,
     "ProjecturedDataFrames.DataFramesModule._EXPRESSION_FUNCTIONS is a table" => _END_CACHE,
@@ -49,7 +49,6 @@ const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
     "ProjecturedKernel.DocumentModule._DECLARED_TYPE_CHECK_MODE is a reference cell" => _END_CHECK,
     "ProjecturedKernel.DocumentModule._DECLARED_TYPE_MISMATCHES is a table" => _END_CHECK,
     "ProjecturedKernel.DocumentModule._DECLARED_TYPE_MISMATCH_LOCK is a lock" => _END_CHECK,
-    "ProjecturedKernel.EditorModule._SESSION_DOCUMENTS_LOCK is a lock" => _END_SESSION,
     "ProjecturedKernel.ToolModule._API_INDEX is a reference cell" => _END_CACHE,
     "ProjecturedKernel.ToolModule._DECLARED_INDEX is a table" => _END_CACHE,
     "ProjecturedKernel.ToolModule._GUIDE_INDEX is a reference cell" => _END_CACHE,
@@ -65,8 +64,6 @@ const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
     "ProjecturedPlatform.ClipboardModule._LAST_CLIPBOARD_WRITE is a reference cell" => _END_SESSION,
     "ProjecturedPlatform.ClipboardModule._READER is a reference cell" => _END_SESSION,
     "ProjecturedPlatform.ClipboardModule._WRITER is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.ConversationModule._EVALUATOR_SESSIONS is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.ConversationModule._EVALUATOR_SESSIONS_LOCK is a lock" => _END_SESSION,
     "ProjecturedPlatform.DisplayModule._SESSION is a reference cell" => _END_SESSION,
     "ProjecturedPlatform.DisplayModule._SESSION_LOCK is a lock" => _END_SESSION,
     "ProjecturedPlatform.DomainModule._CANDIDATE_CACHE is a table" => _END_CACHE,

@@ -140,6 +140,9 @@ Holds the state for a read-eval-print loop:
                    slice keeps for it, by their type, such as its message log;
                    [`get_session_document!`](@ref) makes each one the first time.
                    No other editor shows them, so no document has two owners.
+  - `session_documents_lock` — the lock under which the session documents are
+                   made: a caller on another task, such as a person at the REPL
+                   who opens the log of a window, can ask while the loop asks.
 """
 mutable struct Editor
     backend::Backend
@@ -170,6 +173,7 @@ mutable struct Editor
     has_loop_ended::Bool
     frame_stages::_FrameStages
     session_documents::IdDict{Type,Any}
+    session_documents_lock::ReentrantLock
 end
 
 # The inbox is bounded: a producer that outruns the editor should wait for it,
@@ -198,7 +202,8 @@ function Editor(document, projection; backend::Backend,
                     # has happened.
                     Feed[InboxFeed(); feeds], Threads.Atomic{Bool}(true),
                     FrameMeasurementStore(), nothing, Dict{Symbol, Float64}(), Any[],
-                    nothing, Any[], Operation[], false, _FrameStages(), IdDict{Type,Any}())
+                    nothing, Any[], Operation[], false, _FrameStages(), IdDict{Type,Any}(),
+                    ReentrantLock())
     # Registration is the one moment a feed meets its editor. The callback is
     # the only handle a producer-side store gets: a store lives below the
     # editor layer and must not name `Editor`.
@@ -246,11 +251,6 @@ ReferenceModule.find_referenced_document(locator::DocumentLocator{<:Editor}) =
 # tool against a target it knows only as `Any`.
 FaultModule.get_fault_store(editor::Editor) = editor.faults
 
-# The documents of the sessions of the editors are made under one lock: a caller
-# on another task, such as a person at the REPL who opens the log of a window,
-# can ask while the loop asks.
-const _SESSION_DOCUMENTS_LOCK = ReentrantLock()
-
 """
     get_session_document!(make, editor, type) -> document
 
@@ -260,4 +260,4 @@ no document is shared by two editors: a feed of the editor fills it, and only
 the editor that shows it writes it.
 """
 get_session_document!(make, editor::Editor, type::Type) =
-    lock(() -> get!(make, editor.session_documents, type), _SESSION_DOCUMENTS_LOCK)
+    lock(() -> get!(make, editor.session_documents, type), editor.session_documents_lock)
