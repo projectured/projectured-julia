@@ -857,6 +857,26 @@ patterns of examples, and 3 tables with a write.
 
          `play_live!(document, …)` makes an editor with no parts. Its one caller plays examples
          that read no part, so it gets no keyword `parts` until a caller needs one.
+       - The land run of the 12 suites that the branch changes (2026-12-11, fresh workers, 57
+         minutes): 619 parts, each `done`; 3 fail and 2 error in 5 parts.
+         1. `test_catalog_clicks(other domains)`: a click into the example `explorer` throws "The
+            editor has no part of type AssistantList". The `+` menu of the explorer makes the
+            document of each kind when it builds its items (`_make_add_menu_operation`), and the
+            table of keys of the explorer builds the menu for `Insert`. The click test builds its
+            editor with the default wrappers, and `assistant_list` is off by default. A window of
+            a user with that wrapper off, such as the campaign window of omnet, gives the same
+            error. Before 6.1, the build of the menu made an assistant list in the editor. Open 7.
+         2. `test_sdl_workload`: an Unexpected Pass of its marker. The test package of SDL starts
+            SDL in its `__init__`, and a part that quits SDL before it in the same worker shuts
+            the event queue down. In the land run the part ran alone in its worker, so the push
+            worked. After `test_native_window` in one worker, the part gave its two broken
+            checks again. The part now starts SDL itself, and both markers are plain checks:
+            7 pass in that order.
+         3. Checks of a time under the load of the run: `test_assistant_stream` (7.0 ms, the
+            bound is 5 ms), `test_window_frame_guards` (a ratio of 3.04, the bound is 3.0) and
+            `test_semantic_tokens` (no answer of the language server in 30 s). The first two pass
+            in one worker with no other test job. Alone, `test_semantic_tokens` failed in the
+            restart of clangd, as a run of another branch did on 2026-12-05.
      - [ ] 6.2 The stores and the counters of a session: the store of the task feed, the folder
        and the count of the output files, the store of the MCP log, the counters of the names of
        the assistants and the task groups, and `_TURN_WORKS`.
@@ -964,4 +984,14 @@ patterns of examples, and 3 tables with a write.
 
 ## 9. Open points for the owner
 
-None. The owner answered Open 6 (section 8).
+- **Open 7.** The `+` menu of the explorer offers each kind of entry, and two kinds are lists
+  of the session: "Tasks" (`TaskGroupList`) and "Assistants" (`AssistantList`). When the editor
+  has no such list because its wrapper is off, the build of the menu throws (step 5, part 6.1,
+  the land run). Two ways:
+  - Way 1 (proposed, my recommendation): the menu leaves out the kind of a list that the
+    editor does not have, as D16 does for the first content of the explorer. The two lists
+    answer `true` to `is_session_explorer_entry_type`, which `WorkflowList` already uses for
+    the same meaning, and the menu and the first content read that trait.
+  - Way 2: the menu offers each kind, and makes its document only when the person chooses the
+    item. The choice of "Assistants" in an editor with no assistant list then gives the error
+    of Open 6.
