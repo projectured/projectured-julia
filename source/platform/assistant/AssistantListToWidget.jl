@@ -219,9 +219,9 @@ end
 # The steps from the root of the pane to the detail: the split is the second
 # child of the root, in a constraint, and the detail is the second pane of the
 # split, in a constraint too.
-const _ASSISTANT_DETAIL_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2),
-                                 FieldReferenceStep("child"), FieldReferenceStep("elements"),
-                                 RangeReferenceStep(1, 2), FieldReferenceStep("child"))
+const _ASSISTANT_DETAIL_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2),
+                                 ICFieldReferenceStep("child"), ICFieldReferenceStep("elements"),
+                                 ICRangeReferenceStep(1, 2), ICFieldReferenceStep("child"))
 
 # The documents of an assistant that the detail edits, each with the place of its
 # card among the parts of the detail, counted from 0: after the title and the

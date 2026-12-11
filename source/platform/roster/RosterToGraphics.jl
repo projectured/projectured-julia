@@ -483,7 +483,7 @@ function _get_column_path(row::RosterRow, r::Int, c::Int)
 end
 
 # The steps from the layout to the table.
-const _TABLE_STEPS = (FieldReferenceStep("children"), ElementReferenceStep(1))
+const _TABLE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 
 _make_table_path(steps...) = extend_reference(EmptyReference(), _TABLE_STEPS..., steps...)
 

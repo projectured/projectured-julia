@@ -711,8 +711,8 @@ end
 
 # Where the terminal of a sign-in sits in the card of its part: the fourth child
 # of the body.
-const _SIGN_IN_TERMINAL_PREFIX = ImmutableList{Any}([FieldReferenceStep("content"), FieldReferenceStep("children"),
-                                                     RangeReferenceStep(3, 4)])
+const _SIGN_IN_TERMINAL_PREFIX = ImmutableList{Any}([ICFieldReferenceStep("content"), ICFieldReferenceStep("children"),
+                                                     ICRangeReferenceStep(3, 4)])
 
 # The field of the content of a part in which a person works, inside a transcript
 # that is otherwise read: the terminal of a sign-in. `nothing` for a content

@@ -29,8 +29,8 @@ end
     line_iomap::Any
 end
 
-const _URL_LINE_STEPS = (FieldReferenceStep("children"), ElementReferenceStep(1))
-const _URL_VIEW_STEP = FieldReferenceStep("url")
+const _URL_LINE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _URL_VIEW_STEP = ICFieldReferenceStep("url")
 
 function print_document(p::UrlViewToWidget, recursion, view::UrlView, context)
     url = view.url

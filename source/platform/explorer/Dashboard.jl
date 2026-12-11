@@ -205,7 +205,7 @@ function _get_card_own_view(card::DashboardCard)
     (view === card.content || is_following_content_selection(view)) ? nothing : view
 end
 
-const _CARD_VIEW_STEPS = (FieldReferenceStep("content_view"), FieldReferenceStep("view"))
+const _CARD_VIEW_STEPS = (ICFieldReferenceStep("content_view"), ICFieldReferenceStep("view"))
 
 # A card whose view keeps a selection of its own has its content at `content` and
 # the view at `content_view.view`: a path of the content is a path of the view there,

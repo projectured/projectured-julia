@@ -52,11 +52,11 @@ end
 # The one step from the buffer to what it holds. Every reference that crosses
 # this projection gains or loses it, and every operation the content answers is
 # rerooted through it.
-const _CONTENT_STEPS = (FieldReferenceStep("content"),)
+const _CONTENT_STEPS = (ICFieldReferenceStep("content"),)
 
 # The steps from the view of a buffer to a document that has no view: the buffer,
 # and its document.
-const _VIEWED_CONTENT_STEPS = (FieldReferenceStep("viewed"), FieldReferenceStep("content"))
+const _VIEWED_CONTENT_STEPS = (ICFieldReferenceStep("viewed"), ICFieldReferenceStep("content"))
 
 # What the projection prints: a buffer, or the view of a buffer.
 const _ShownBuffer = Union{UndoBuffer, UndoBufferView}

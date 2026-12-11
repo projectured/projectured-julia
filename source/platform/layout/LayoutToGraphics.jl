@@ -727,7 +727,7 @@ A constraint that states a size cuts its child at that size (`layout-rules.md`
 §3b): on an axis where it states a preferred size or a weight and gets an exact
 size, it cuts at that size, and on an axis where it states a maximum and gets an
 edge, it cuts at the edge. While the child is larger than that size, its output
-is a canvas of the size that holds the child in a viewport (`_CUT_CHILD_STEPS`),
+is a canvas of the size that holds the child in a viewport (`_make_cut_child_path()`),
 so the next child of a row starts after the size, and nothing draws past it; a
 child that fits is the output itself. The cut matters for a child that is a layout:
 a widget takes an exact size and cuts its content at its box itself.
@@ -794,13 +794,13 @@ end
 
 # The steps from the output of a constraint that cuts its child to the output of
 # the child: the viewport, the canvas in it, and the child in that canvas.
-const _CUT_CHILD_STEPS =
+_make_cut_child_path() =
     ConcreteReference(FieldReferenceStep("elements"), ConcreteReference(RangeReferenceStep(0, 1),
         ConcreteReference(FieldReferenceStep("content"), ConcreteReference(FieldReferenceStep("elements"),
             ConcreteReference(RangeReferenceStep(0, 1), EmptyReference())))))
 
 # Whether the constraint of `iomap` cuts its child: its output holds the output of
-# the child, by identity, at the end of `_CUT_CHILD_STEPS`.
+# the child, by identity, at the end of `_make_cut_child_path()`.
 function _is_cut_constraint(iomap)
     inner = iomap.inner_iomap
     inner === nothing && return false
@@ -815,11 +815,11 @@ function _is_cut_constraint(iomap)
 end
 
 # `reference`, a path into the output of a constraint that cuts its child, as a path
-# into the output of the child: `_CUT_CHILD_STEPS` taken off. A path that stops
+# into the output of the child: `_make_cut_child_path()` taken off. A path that stops
 # before the child names the child itself, and any other path is the same in both
 # frames, because the child sits at the origin of the output.
 function _strip_cut_child_steps(reference)
-    steps = _CUT_CHILD_STEPS
+    steps = _make_cut_child_path()
     rest = reference
     while steps isa ConcreteReference
         rest isa ConcreteReference || return EmptyReference()
@@ -841,7 +841,7 @@ function map_reference_forward(::LayoutConstraintToGraphicsCanvas, iomap::Conten
     h isa FieldReferenceStep && h.name == "child" || return nothing
     answer = map_reference_forward(iomap.inner_iomap.projection, iomap.inner_iomap, reference.tail)
     answer === nothing && return nothing
-    _is_cut_constraint(iomap) ? concat_references(_CUT_CHILD_STEPS, answer) : answer
+    _is_cut_constraint(iomap) ? concat_references(_make_cut_child_path(), answer) : answer
 end
 
 # The wrapper forwards the child's canvas as its own output, so a path into that

@@ -83,6 +83,10 @@ PositionReferenceStep(index::Int) = RangeReferenceStep(index, index)
 MElementReferenceStep(index::Int) = MRangeReferenceStep(index - 1, index)
 MPositionReferenceStep(index::Int) = MRangeReferenceStep(index, index)
 
+# The IC convenience, for a constant step that no code changes: its cells can not change,
+# and no editor reads it as a reactive cell. The kind constructor takes the selection too.
+ICRangeReferenceStep(start::Int, stop::Int) = ICRangeReferenceStep(start, stop, :forward, nothing)
+
 # ── Predicates ────────────────────────────────────────────────────────────
 
 "True when `r` encodes a single element (stop == start + 1)."
@@ -244,6 +248,9 @@ References a named field of an object/record.
 @document [C, M] struct FieldReferenceStep <: ReferenceStep
     name::String
 end
+
+# The IC convenience, as for `ICRangeReferenceStep`.
+ICFieldReferenceStep(name::AbstractString) = ICFieldReferenceStep(name, nothing)
 
 # A `FieldReferenceStep` addresses a struct field by name — OR, when the document is
 # an `AbstractDict`, a dict entry by key. A reference into a dict records the

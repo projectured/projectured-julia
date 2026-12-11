@@ -32,7 +32,7 @@ end
 
 # The steps from the page to the widget of the card, and from that widget to what
 # the card draws of its content.
-const _LONE_CARD_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(0, 1))
+const _LONE_CARD_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 const _LONE_CARD_BODY_STEPS = _CARD_BODY_STEPS[1:4]
 
 function print_document(p::DashboardCardToWidget, recursion, card::DashboardCard, context)

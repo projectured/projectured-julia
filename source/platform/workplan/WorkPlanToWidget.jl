@@ -21,10 +21,10 @@ end
 # The place of the tree among the parts of a plan of steps, and the steps from the
 # root of the view to the root of the tree document.
 const _STEP_TREE_PLACE = 3
-const _STEP_TREE_STEPS = (FieldReferenceStep("children"), ElementReferenceStep(_STEP_TREE_PLACE),
-                          FieldReferenceStep("child"), FieldReferenceStep("root"))
+const _STEP_TREE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(_STEP_TREE_PLACE - 1, _STEP_TREE_PLACE),
+                          ICFieldReferenceStep("child"), ICFieldReferenceStep("root"))
 # The steps from the root of the view to the document of the text of a plan.
-const _TEXT_STEPS = (FieldReferenceStep("children"), ElementReferenceStep(1))
+const _TEXT_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 
 function print_document(p::WorkPlanToWidget, recursion, plan::WorkPlan, context)
     root = VerticalLayout(Any[]; gap = p.gap, child_width = Fill)

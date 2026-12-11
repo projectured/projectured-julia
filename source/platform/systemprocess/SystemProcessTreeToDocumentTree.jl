@@ -18,7 +18,7 @@ struct SystemProcessTreeToDocumentTree <: Projection end
     output::Any         # DocumentTree
 end
 
-const _ROOT_STEP = FieldReferenceStep("root")
+const _ROOT_STEP = ICFieldReferenceStep("root")
 
 function print_document(p::SystemProcessTreeToDocumentTree, recursion, tree::SystemProcessTree, context)
     output = DocumentTree(tree; title = tree.title)

@@ -131,7 +131,7 @@ find_first_baseline(iomap::TextViewToGraphicsCanvasIoMap) =
 
 # The output is the band, the drawing of the content and the caret, in this order,
 # so the content is its second element, at the place of the view.
-const _TEXT_VIEW_CONTENT_STEP =
+_make_text_view_content_path() =
     ConcreteReference(FieldReferenceStep("elements"), ConcreteReference(RangeReferenceStep(1, 2), EmptyReference()))
 
 function print_document(p::TextViewToGraphicsCanvas, recursion, view::TextView, ctx)
@@ -220,7 +220,7 @@ function map_reference_forward(::TextViewToGraphicsCanvas, iomap::TextViewToGrap
     place === nothing && return nothing
     content = iomap.content
     image = map_reference_forward(content.projection, content, place)
-    image === nothing ? nothing : concat_references(_TEXT_VIEW_CONTENT_STEP, image)
+    image === nothing ? nothing : concat_references(_make_text_view_content_path(), image)
 end
 
 # A point, or a path into the drawing of the content, maps back through the IO map

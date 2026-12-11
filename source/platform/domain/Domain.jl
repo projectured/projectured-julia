@@ -611,7 +611,7 @@ end
 # ── Insert-key gesture (shared by @domain and DocumentNothing) ────────────────
 
 # The char cursor at offset 0 of an insertion's `value` buffer.
-const _INSERTION_CURSOR = ConcreteReference(FieldReferenceStep("value"),
+_make_insertion_cursor() = ConcreteReference(FieldReferenceStep("value"),
     ConcreteReference(RangeReferenceStep(0, 0), EmptyReference()))
 
 """
@@ -623,7 +623,7 @@ pre-placed at the start of its `value` buffer.
 """
 insert_document_operation(::Type{I}) where {I} =
     make_replace_document_operation(EmptyReference(),
-                                     set_selection!(I(), _INSERTION_CURSOR))
+                                     set_selection!(I(), _make_insertion_cursor()))
 
 """
     replace_selected_document(document, replacement) -> Operation

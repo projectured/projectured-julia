@@ -36,7 +36,7 @@ end
 
 get_child_iomaps(iomap::AppearanceManagingIoMap) = Any[iomap.child_iomap]
 
-const _CONTENT_STEPS = (FieldReferenceStep("content"),)
+const _CONTENT_STEPS = (ICFieldReferenceStep("content"),)
 
 # ── Printer (transparent) ─────────────────────────────────────────────────
 

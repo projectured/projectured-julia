@@ -1916,7 +1916,7 @@ _make_drawn_text_canvas(x::Int, y::Int, build::Cell, w, measure, band_color) =
 function _build_label(p::WidgetLabelToGraphicsCanvas, w::WidgetLabel, box::BoxGeometry, ctx)
     drawn = DrawnTextLine[]
     content = get_shown_picture(w.content)
-    part = _is_drawn_value(content) ? _CONTENT_PART : nothing
+    part = _is_drawn_value(content) ? _make_content_part() : nothing
     # A label may carry its own font+color (e.g. a chat card's title) that
     # overrides the theme's default label style — or a bare COLOUR, which
     # takes the theme's font and only changes the ink, or a bare FONT, which
@@ -1975,7 +1975,7 @@ function _build_label(p::WidgetLabelToGraphicsCanvas, w::WidgetLabel, box::BoxGe
 end
 
 # The part `.content` of a widget that shows its content as a text.
-const _CONTENT_PART = ConcreteReference(FieldReferenceStep("content"), EmptyReference())
+_make_content_part() = ConcreteReference(FieldReferenceStep("content"), EmptyReference())
 
 # Whether a widget draws `value` as a text that it records: a value that is no
 # document and no picture, such as a `String` or a number, which the widget draws as
@@ -2923,7 +2923,7 @@ function print_document(p::WidgetButtonToGraphicsCanvas, recursion, w::WidgetBut
 end
 
 # The part that the label of a button or a toolbar item shows: the label of its action.
-const _ACTION_LABEL_PART =
+_make_action_label_part() =
     ConcreteReference(FieldReferenceStep("action"), ConcreteReference(FieldReferenceStep("label"), EmptyReference()))
 
 # The box, the icon and the label of a button: `(; width, height, elements, drawn)`.
@@ -2998,7 +2998,7 @@ function _build_button(p::WidgetButtonToGraphicsCanvas, w::WidgetButton, box::Bo
                    content_height; placeholder_color = p.placeholder_color)
     drawn = DrawnTextLine[]
     _is_drawn_value(label_content) && !isempty(string(label_content)) &&
-        push!(drawn, DrawnTextLine(last(elements), _ACTION_LABEL_PART, 0))
+        push!(drawn, DrawnTextLine(last(elements), _make_action_label_part(), 0))
     _cut_content_at_box!(elements, first_content, box, button_width, button_height, full_w, full_h)
     _push_focus_ring!(elements, w, box, button_width, button_height, p.focus_ring_stroke, corner_radius)
     # A press on a button that acts runs its action.
@@ -3197,7 +3197,7 @@ function _build_link(p::WidgetLinkToGraphicsCanvas, w::WidgetLink, box::BoxGeome
         starts = _find_line_starts(string(w.content), measured.texts)
         for (text, line, start) in zip(measured.texts, measured.boxes, starts)
             _push_text!(body, p.measure, style.font, text, text_x, top, style.color)
-            isempty(text) || push!(lines, DrawnTextLine(last(body), _CONTENT_PART, start))
+            isempty(text) || push!(lines, DrawnTextLine(last(body), _make_content_part(), start))
             _push_link_underline!(body, w, text_x, top + min(line.baseline + thickness, line.height - thickness),
                                   line.width, thickness, style.color)
             top += line.height
@@ -4004,7 +4004,7 @@ function _build_toolbar_item(p::WidgetToolbarItemToGraphicsCanvas, w::WidgetTool
         content_width, content_height = _text_size(p.measure, label.font, text)
         _push_text!(elements, p.measure, label.font, text, cox, coy, label.color)
         _is_drawn_value(command.label) && !isempty(text) &&
-            push!(lines, DrawnTextLine(last(elements), _ACTION_LABEL_PART, 0))
+            push!(lines, DrawnTextLine(last(elements), _make_action_label_part(), 0))
     end
     # What it shows, raised to the minimum of its range: a toolbar gives its
     # items no minimum, so an item there is as large as what it shows.
@@ -9326,7 +9326,7 @@ function _build_badge_elements(p::WidgetBadgeToGraphicsCanvas, w::WidgetBadge, b
     _push_box_parts!(elements, box, style.colors, width - inset_width, height - inset_height;
                      radius = border_box_height ÷ 2)
     _push_text!(elements, p.measure, style.label.font, text, content_x, content_y, style.label.color)
-    drawn === nothing || _is_drawn_value(w.content) && push!(drawn, DrawnTextLine(last(elements), _CONTENT_PART, 0))
+    drawn === nothing || _is_drawn_value(w.content) && push!(drawn, DrawnTextLine(last(elements), _make_content_part(), 0))
     _cut_content_at_box!(elements, length(elements), box, width, height, content_width, content_height)
 end
 
@@ -10686,7 +10686,7 @@ function print_document(p::WidgetAvatarToGraphicsCanvas, recursion, w::WidgetAva
             _push_text!(elements, p.measure, font, initials,
                         content_x + _place_in_room(radius - initials_width ÷ 2, initials_width, size),
                         content_y + _place_in_room(radius - initials_height ÷ 2, initials_height, size), label.color)
-            _is_drawn_value(w.initials) && push!(drawn, DrawnTextLine(last(elements), _INITIALS_PART, 0))
+            _is_drawn_value(w.initials) && push!(drawn, DrawnTextLine(last(elements), _make_initials_part(), 0))
             _cut_content_at_box!(elements, first_initials, box, size + inset_width, size + inset_height,
                                  initials_width, initials_height)
         end
@@ -10696,7 +10696,7 @@ function print_document(p::WidgetAvatarToGraphicsCanvas, recursion, w::WidgetAva
                    geometry, Cell(@computation build[].drawn))
 end
 
-const _INITIALS_PART = ConcreteReference(FieldReferenceStep("initials"), EmptyReference())
+_make_initials_part() = ConcreteReference(FieldReferenceStep("initials"), EmptyReference())
 
 # An avatar maps and reads a click on its initials as a label does on its text.
 map_reference_forward(::WidgetAvatarToGraphicsCanvas, iomap, reference) = _map_drawn_text_forward(iomap, reference)
@@ -10784,7 +10784,7 @@ function print_document(p::WidgetAlertToGraphicsCanvas, recursion, w::WidgetAler
                                                colors.content)
         _push_text!(elements, p.measure, title.font, title_string, content_x + icon_size + icon_gap,
                     y + (row_height - title_height) ÷ 2, title.color)
-        _is_drawn_value(w.title) && push!(drawn, DrawnTextLine(last(elements), _ALERT_TITLE, 0))
+        _is_drawn_value(w.title) && push!(drawn, DrawnTextLine(last(elements), _make_alert_title_part(), 0))
         max_content_width = max(max_content_width, icon_size + icon_gap + title_width); y += row_height
         if w.description !== nothing
             y += p.title_gap
@@ -10796,7 +10796,7 @@ function print_document(p::WidgetAlertToGraphicsCanvas, recursion, w::WidgetAler
                     edge !== nothing ? max(0, Int(edge[]) - inset_width) : 0
             description_width, description_height =
                 _push_text_block!(elements, p.measure, description, string(w.description), content_x, y, bound;
-                                  part = _ALERT_DESCRIPTION,
+                                  part = _make_alert_description_part(),
                                   drawn = _is_drawn_value(w.description) ? drawn : nothing)
             max_content_width = max(max_content_width, description_width); y += description_height
         end
@@ -10814,8 +10814,8 @@ function print_document(p::WidgetAlertToGraphicsCanvas, recursion, w::WidgetAler
                    geometry, Cell(@computation build[].drawn))
 end
 
-const _ALERT_TITLE = ConcreteReference(FieldReferenceStep("title"), EmptyReference())
-const _ALERT_DESCRIPTION = ConcreteReference(FieldReferenceStep("description"), EmptyReference())
+_make_alert_title_part() = ConcreteReference(FieldReferenceStep("title"), EmptyReference())
+_make_alert_description_part() = ConcreteReference(FieldReferenceStep("description"), EmptyReference())
 
 # An alert maps and reads a click on its title and its description as a label does
 # on its text.
@@ -12944,7 +12944,7 @@ function print_document(p::WidgetFactGroupToGraphicsCanvas, recursion, w::Widget
             title_string = string(w.title)
             title_width, title_height = _text_size(p.measure, title.font, title_string)
             _push_text!(elements, p.measure, title.font, title_string, content_x, y, title.color)
-            _is_drawn_value(w.title) && push!(drawn, DrawnTextLine(last(elements), _FACT_GROUP_TITLE, 0))
+            _is_drawn_value(w.title) && push!(drawn, DrawnTextLine(last(elements), _make_fact_group_title_part(), 0))
             content_width = title_width; y += title_height + p.title_gap
         end
         value_width = 0
@@ -13005,7 +13005,7 @@ function print_document(p::WidgetFactGroupToGraphicsCanvas, recursion, w::Widget
                                          Cell(@computation build[].drawn))
 end
 
-const _FACT_GROUP_TITLE = ConcreteReference(FieldReferenceStep("title"), EmptyReference())
+_make_fact_group_title_part() = ConcreteReference(FieldReferenceStep("title"), EmptyReference())
 
 # The path of the fact `i`, `facts[i]`.
 _make_fact_reference(i::Int) =
@@ -14974,13 +14974,13 @@ end
 # row draws the marks of its own label, and a reader finds the line of a row in
 # the canvas of that row.
 
-const _WTREE_LABEL_PART = ConcreteReference(FieldReferenceStep("label"), EmptyReference())
+_make_widget_tree_label_part() = ConcreteReference(FieldReferenceStep("label"), EmptyReference())
 
 # The part that the label of `node`, the node at `path`, shows, or `nothing` for a
 # label that the tree draws from a document or a picture.
 function _find_wtree_label_part(node, path::Vector{Int})
     node isa WidgetTreeNode &&
-        return _is_drawn_value(node.label) ? concat_references(_wtree_path_ref(path), _WTREE_LABEL_PART) : nothing
+        return _is_drawn_value(node.label) ? concat_references(_wtree_path_ref(path), _make_widget_tree_label_part()) : nothing
     node === nothing || !_is_drawn_value(node) ? nothing : _wtree_path_ref(path)
 end
 

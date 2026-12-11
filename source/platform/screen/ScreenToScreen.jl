@@ -182,7 +182,7 @@ _is_content_covered(iomap::ScreenWindowIoMap) =
     unwrap_cell(get_iomap_output(iomap.content_iomap)) isa GraphicsCanvas
 
 # The steps from the canvas of a window to its content.
-const _COVERED_CONTENT_STEPS = (FieldReferenceStep("elements"), ElementReferenceStep(1))
+const _COVERED_CONTENT_STEPS = (ICFieldReferenceStep("elements"), ICRangeReferenceStep(0, 1))
 
 # ── Reference mapping (order- and structure-preserving) ───────────────────────
 

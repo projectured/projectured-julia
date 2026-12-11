@@ -2,7 +2,7 @@
 # such as code, a page of text, a table or a chart, that a record holds in a list
 # field named `elements` and that its row draws after its fields.
 
-const _ELEMENTS_PATH = Reference(FieldReferenceStep("elements"))
+_make_elements_path() = Reference(FieldReferenceStep("elements"))
 
 """
     make_add_element_operation(holder, document; index = length(holder.elements) + 1) -> Operation
@@ -13,7 +13,7 @@ named `elements`, at the 1-based `index`, the end by default. The operation name
 document that a note of the clipboard holds stands at two places.
 """
 make_add_element_operation(holder, document; index::Integer = length(holder.elements) + 1) =
-    make_insert_elements_operation(_ELEMENTS_PATH, index, Any[document]; root = holder)
+    make_insert_elements_operation(_make_elements_path(), index, Any[document]; root = holder)
 
 """
     make_remove_element_operation(holder, index) -> Operation
@@ -21,7 +21,7 @@ make_add_element_operation(holder, document; index::Integer = length(holder.elem
 Remove the element at the 1-based `index` from the elements of `holder`.
 """
 make_remove_element_operation(holder, index::Integer) =
-    make_delete_elements_operation(_ELEMENTS_PATH, index; root = holder)
+    make_delete_elements_operation(_make_elements_path(), index; root = holder)
 
 """
     make_new_element_operation(holder) -> Operation

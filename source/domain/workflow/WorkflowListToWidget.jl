@@ -18,8 +18,8 @@ bar.
     gap::Int = get_workflow_style(nothing, :gap)
 end
 
-const _WORKFLOW_LIST_TABLE_STEP = FieldReferenceStep("table")
-const _WORKFLOW_LIST_TABLE_PLACE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
+const _WORKFLOW_LIST_TABLE_STEP = ICFieldReferenceStep("table")
+const _WORKFLOW_LIST_TABLE_PLACE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
 
 # The line above the table: the open workflows, and the open decisions in them.
 function _format_workflow_list_line(list::WorkflowList)

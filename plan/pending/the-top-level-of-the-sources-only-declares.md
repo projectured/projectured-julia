@@ -558,9 +558,9 @@ patterns of examples, and 3 tables with a write.
     reactive cells (`@cell_struct`), and the kernel has no `IC` form of a path. The alternative,
     an `IC` form of the path in the kernel, is a new mechanism of the kernel; it is not in this
     plan.
-  - `inset_default` gets cells that can not change: `Inset` gets the type of its cells as a
-    type parameter. The alternative, a function at each of its 67 uses, makes 12 reactive cells
-    for each card at each print.
+  - `inset_default` gets cells that can not change: the four fields of `Inset` take any cell
+    (`AbstractCell`). The alternative, a function at each of its 67 uses, makes 12 reactive
+    cells for each card at each print.
 
 **The parts of step 5:**
 
@@ -623,6 +623,18 @@ patterns of examples, and 3 tables with a write.
      show the part inside them: the 8 lists of examples hold an `Example` with its cache
      (part 5), and the two prefixes of the terminal hold reference steps (part 4).
 4. **The references:** the 105 constants in their cell form get the `IC…` form.
+   *Done (2026-12-11), in the three forms of D14.* 88 step values in 38 files take the `IC`
+   form, and `_get_child_steps` and `_get_side_steps` of the explorer, which make only such
+   constants, make it too. 16 paths and the two notes of the frame statistics are functions
+   `_make_…()`. The fields of `Inset` take any cell, and `inset_default` holds four
+   `ImmutableCell`s. Found in the work:
+   - A method on an alias that `@document` makes must come after the `@document` form: a
+     method above it lands on a function of the same name, which the alias then replaces.
+   - A type parameter on `Inset` breaks a field of a projection of the type `Inset`: the field
+     takes only a cell of that exact type.
+   - The lists after the part: 282 known values and the 6 that stay. The suites of the kernel,
+     the platform, the data frames, git, Julia and the workflow, with the integration of the
+     umbrella, gave 566 parts: 0 fail, 0 error.
 5. **The example cache:** `Example` keeps no built document; a test that needs the same
    document twice keeps it in a local variable.
 6. **The state of a session and the caches** move to the editor (D11), with their locks. The

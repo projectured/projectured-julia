@@ -40,10 +40,10 @@ make_help_group_projection(; theme = nothing, gap = get_widget_style(nothing, :s
     HelpGroupToWidget(; gap, line = get_help_style(theme, :heading_text))
 
 # The place of the table in the grid of the page, and the field of its rows.
-const _HELP_TABLE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
-const _HELP_LINE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(0, 1))
-const _HELP_ROWS_STEP = FieldReferenceStep("rows")
-const _HELP_CHILDREN_STEP = FieldReferenceStep("children")
+const _HELP_TABLE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
+const _HELP_LINE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _HELP_ROWS_STEP = ICFieldReferenceStep("rows")
+const _HELP_CHILDREN_STEP = ICFieldReferenceStep("children")
 
 const _HELP_TABLE_TOOLTIP = "A double press opens the page of a row, and a Ctrl+press opens it in a new tab."
 

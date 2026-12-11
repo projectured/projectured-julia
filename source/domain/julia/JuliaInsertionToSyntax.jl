@@ -184,7 +184,7 @@ _julia_ins_commit(ins) =
 # The Tab navigation predicate + in-hole cursor: land on the next `JuliaInsertion`,
 # cursor at its buffer offset 0 so it is ready to type.
 _is_julia_hole(node) = node isa JuliaInsertion
-const _JULIA_HOLE_CURSOR = @reference ::JuliaInsertion.value::String{0}::Position
+_make_julia_hole_cursor() = @reference ::JuliaInsertion.value::String{0}::Position
 
 # Tab: commit the buffer and jump to the next hole.
 #  - empty buffer            → just advance (skip the untouched hole).
@@ -197,7 +197,7 @@ const _JULIA_HOLE_CURSOR = @reference ::JuliaInsertion.value::String{0}::Positio
 function _julia_ins_tab(ins)
     value = something(ins.value, "")
     isempty(strip(value)) &&
-        return SelectNextInsertionOperation(_is_julia_hole, _JULIA_HOLE_CURSOR)
+        return SelectNextInsertionOperation(_is_julia_hole, _make_julia_hole_cursor())
     scaffold = make_julia_scaffold(value)
     scaffold === nothing ||
         return make_replace_document_operation(EmptyReference(), scaffold)
@@ -205,7 +205,7 @@ function _julia_ins_tab(ins)
     parsed === nothing && return nothing
     commit = make_replace_document_operation(EmptyReference(), parsed)
     CompoundOperation(Any[commit.operations...,
-                          SelectNextInsertionOperation(_is_julia_hole, _JULIA_HOLE_CURSOR)])
+                          SelectNextInsertionOperation(_is_julia_hole, _make_julia_hole_cursor())])
 end
 
 # The keys of a hole that mean something to Julia: Return commits in place, and Tab

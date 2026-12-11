@@ -336,14 +336,14 @@ between the parts.
     gap::Int = get_git_style(nothing, :gap)
 end
 
-const _COMMIT_TREE_STEP = FieldReferenceStep("tree")
-const _COMMIT_DIFF_STEP = FieldReferenceStep("diff")
-const _COMMIT_SPLIT_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
-const _COMMIT_HOLDER_STEPS = (_COMMIT_SPLIT_STEPS..., FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
-                              FieldReferenceStep("child"))
-const _COMMIT_TREE_PLACE_STEPS = (_COMMIT_HOLDER_STEPS..., FieldReferenceStep("children"), RangeReferenceStep(0, 1))
-const _COMMIT_DIFF_PLACE_STEPS = (_COMMIT_SPLIT_STEPS..., FieldReferenceStep("elements"), RangeReferenceStep(1, 2),
-                                  FieldReferenceStep("child"), FieldReferenceStep("content"))
+const _COMMIT_TREE_STEP = ICFieldReferenceStep("tree")
+const _COMMIT_DIFF_STEP = ICFieldReferenceStep("diff")
+const _COMMIT_SPLIT_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
+const _COMMIT_HOLDER_STEPS = (_COMMIT_SPLIT_STEPS..., ICFieldReferenceStep("elements"), ICRangeReferenceStep(0, 1),
+                              ICFieldReferenceStep("child"))
+const _COMMIT_TREE_PLACE_STEPS = (_COMMIT_HOLDER_STEPS..., ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _COMMIT_DIFF_PLACE_STEPS = (_COMMIT_SPLIT_STEPS..., ICFieldReferenceStep("elements"), ICRangeReferenceStep(1, 2),
+                                  ICFieldReferenceStep("child"), ICFieldReferenceStep("content"))
 
 function print_document(p::GitCommitToWidget, recursion, commit::GitCommit, ctx)
     heading = VerticalLayout(Any[]; horizontal_align = :left, gap = p.gap)
@@ -458,15 +458,15 @@ as a page of its own.
     gap::Int = get_widget_style(nothing, :section_gap)
 end
 
-const _RANGE_LINE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(0, 1))
-const _RANGE_SPLIT_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
-const _RANGE_TABLE_PLACE_STEPS = (_RANGE_SPLIT_STEPS..., FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
-                                  FieldReferenceStep("child"))
-const _RANGE_HOLDER_STEPS = (_RANGE_SPLIT_STEPS..., FieldReferenceStep("elements"), RangeReferenceStep(1, 2),
-                             FieldReferenceStep("child"))
-const _RANGE_COMMIT_PLACE_STEPS = (_RANGE_HOLDER_STEPS..., FieldReferenceStep("children"), RangeReferenceStep(0, 1))
-const _RANGE_TABLE_STEP = FieldReferenceStep("table")
-const _RANGE_COMMITS_STEP = FieldReferenceStep("commits")
+const _RANGE_LINE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _RANGE_SPLIT_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
+const _RANGE_TABLE_PLACE_STEPS = (_RANGE_SPLIT_STEPS..., ICFieldReferenceStep("elements"), ICRangeReferenceStep(0, 1),
+                                  ICFieldReferenceStep("child"))
+const _RANGE_HOLDER_STEPS = (_RANGE_SPLIT_STEPS..., ICFieldReferenceStep("elements"), ICRangeReferenceStep(1, 2),
+                             ICFieldReferenceStep("child"))
+const _RANGE_COMMIT_PLACE_STEPS = (_RANGE_HOLDER_STEPS..., ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _RANGE_TABLE_STEP = ICFieldReferenceStep("table")
+const _RANGE_COMMITS_STEP = ICFieldReferenceStep("commits")
 
 # The line above the table: the revisions, the count of the commits, the paths, and
 # a read that is still to come or failed.

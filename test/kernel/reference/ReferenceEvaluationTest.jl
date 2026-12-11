@@ -385,6 +385,17 @@ function test_reference_evaluation()
         @test copied !== reactive
     end
 
+    @testset "a constant step in the IC form reads as the default form and takes no write" begin
+        field = ICFieldReferenceStep("left")
+        range = ICRangeReferenceStep(0, 1)
+        @test field isa ICFieldReferenceStep && range isa ICRangeReferenceStep
+        @test field == FieldReferenceStep("left") && hash(field) == hash(FieldReferenceStep("left"))
+        @test range == ElementReferenceStep(1) && range.direction === :forward
+        @test evaluate_reference(root, Reference(field)) === root.left
+        @test_throws MethodError getfield(range, :start)[] = 5
+        @test range.start == 0
+    end
+
     @testset "get_valid_reference_prefix keeps the part of a path that resolves" begin
         typed = annotate_reference_types(root, Reference(FieldReferenceStep("left"),
                                                          FieldReferenceStep("value")))

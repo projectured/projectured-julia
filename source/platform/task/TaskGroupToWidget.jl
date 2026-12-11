@@ -497,13 +497,13 @@ _make_task_column_cell(cells::TaskCells, task, item::TaskDocument, key) =
                            cells.picture_height)
 
 # The path from a group to its table.
-const _TABLE_STEP = FieldReferenceStep("table")
+const _TABLE_STEP = ICFieldReferenceStep("table")
 
 # The steps from the root of the pane to the table: the split is the third child
 # of the root, in a constraint, and the table is the first pane of the split, in a
 # constraint (`_build_group_parts`).
-const _TABLE_PLACE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(2, 3), FieldReferenceStep("child"),
-                            FieldReferenceStep("elements"), RangeReferenceStep(0, 1), FieldReferenceStep("child"))
+const _TABLE_PLACE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3), ICFieldReferenceStep("child"),
+                            ICFieldReferenceStep("elements"), ICRangeReferenceStep(0, 1), ICFieldReferenceStep("child"))
 
 # ── The detail of one task ───────────────────────────────────────────────────
 
@@ -520,14 +520,14 @@ const _TABLE_PLACE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(2
 # the third child of the root, in a constraint. It holds the split, whose second
 # pane is the detail, in a constraint too, or the detail alone
 # (`_build_group_parts`).
-const _PLACE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(2, 3), FieldReferenceStep("child"))
-const _DETAIL_STEPS = (_PLACE_STEPS..., FieldReferenceStep("elements"), RangeReferenceStep(1, 2),
-                       FieldReferenceStep("child"))
+const _PLACE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3), ICFieldReferenceStep("child"))
+const _DETAIL_STEPS = (_PLACE_STEPS..., ICFieldReferenceStep("elements"), ICRangeReferenceStep(1, 2),
+                       ICFieldReferenceStep("child"))
 _get_detail_steps(doc::TaskGroupDocument) = getfield(doc, :is_detail_alone)[] ? _PLACE_STEPS : _DETAIL_STEPS
 
 # The steps from the detail to the column of its parts: the detail is a scroll
 # area, and its content a column.
-const _COLUMN_STEPS = (FieldReferenceStep("content"), FieldReferenceStep("children"))
+const _COLUMN_STEPS = (ICFieldReferenceStep("content"), ICFieldReferenceStep("children"))
 
 # The steps from the column of the detail to the place of each document of a
 # task: the slot in the column, then the place in the slot. The slot of the
@@ -535,10 +535,10 @@ const _COLUMN_STEPS = (FieldReferenceStep("content"), FieldReferenceStep("childr
 # the error line and the buttons, and it holds the one place. The tree of the
 # processes is the first part of the fifth, the slot of the parts below the
 # document (`_build_task_parts`).
-const _DOCUMENT_SLOT_STEPS = (kind_document = (RangeReferenceStep(3, 4), FieldReferenceStep("children"),
-                                               RangeReferenceStep(0, 1)),
-                              process_tree = (RangeReferenceStep(4, 5), FieldReferenceStep("children"),
-                                              RangeReferenceStep(0, 1)))
+const _DOCUMENT_SLOT_STEPS = (kind_document = (ICRangeReferenceStep(3, 4), ICFieldReferenceStep("children"),
+                                               ICRangeReferenceStep(0, 1)),
+                              process_tree = (ICRangeReferenceStep(4, 5), ICFieldReferenceStep("children"),
+                                              ICRangeReferenceStep(0, 1)))
 
 # The document of the kind that the place below the card of the group holds while
 # the detail is alone: the one of the selected task, or `nothing` for a task that
@@ -1464,8 +1464,8 @@ function _format_list_heading(items)
 end
 
 # The steps from the root of the pane to the table: the third child of its grid.
-const _LIST_TABLE_STEP = FieldReferenceStep("table")
-const _LIST_GRID_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(2, 3))
+const _LIST_TABLE_STEP = ICFieldReferenceStep("table")
+const _LIST_GRID_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3))
 
 function print_document(p::TaskGroupListToWidgetPane, recursion, list::TaskGroupList, ctx)
     heading = WidgetLabel(() -> _format_list_heading(collect_work_items(list)))

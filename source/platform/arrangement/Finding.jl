@@ -165,7 +165,7 @@ function make_find_move(arrangement::ArrangementDocument, backward::Bool)
 end
 
 # The steps from a find to its text.
-const _FIND_TEXT = (FieldReferenceStep("text"),)
+const _FIND_TEXT = (ICFieldReferenceStep("text"),)
 
 # The path in an arrangement of the path `at` in its document.
 _make_document_reference(at::Reference) =

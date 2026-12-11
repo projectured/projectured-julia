@@ -201,7 +201,7 @@ function make_content_edit(view::ContentView, operation::ReplaceReferencedValueO
 end
 
 # The step from a view to its content.
-const _VIEWED_STEP = FieldReferenceStep("viewed")
+const _VIEWED_STEP = ICFieldReferenceStep("viewed")
 
 # The deepest view above the place that `steps` name from `view`, and the count of
 # the steps that lead to it: the walk goes through the views of the children, and it

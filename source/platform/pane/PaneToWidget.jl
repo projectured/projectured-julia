@@ -191,7 +191,7 @@ function print_document(p::PaneTreeToWidget, recursion, tree::PaneTree, ctx)
         path isa ConcreteReference || return nothing
         rest = _after_field(path, "root")
         rest === nothing && return nothing
-        rest isa EmptyReference && return _PANE_LAYER
+        rest isa EmptyReference && return _make_pane_layer_path()
         map_reference_forward(p, iomap, ConcreteReference(path.type, path.head, _index_prefix(rest)))
     end
     set_cell_computation!(getfield(composite, :selection), () -> map_forward(get_selection(tree)))
@@ -200,7 +200,7 @@ function print_document(p::PaneTreeToWidget, recursion, tree::PaneTree, ctx)
     iomap
 end
 
-const _PANE_LAYER = @reference ::WidgetComposite.elements::CellVector[1]::WidgetDocument
+_make_pane_layer_path() = @reference ::WidgetComposite.elements::CellVector[1]::WidgetDocument
 
 # ── The drop indicator ─────────────────────────────────────────────────────
 #
@@ -495,7 +495,7 @@ end) === true
 # The close button of a tab is a part that this projection puts in the strip, and
 # it has no place in the group. A path names it as the tab and a step that this
 # projection introduced, whose output path is the field of the button in the page.
-const _CLOSE_BUTTON_PATH = Reference(FieldReferenceStep("close"))
+_make_close_button_path() = Reference(FieldReferenceStep("close"))
 
 # Whether `rest`, a path below a tab, names its close button.
 _is_close_button_reference(rest) =
@@ -639,7 +639,7 @@ function map_reference_backward(p::PaneGroupToWidgetTabbedPane,
                 return @reference ::PaneGroup.tabs::CellVector[i]::PaneTab.title::PaneTabTitle
             # The close button of a tab is a part that this projection put there.
             _is_close_path(rest) &&
-                return concat_references(tab, make_introduced_reference(p, PaneTab, _CLOSE_BUTTON_PATH))
+                return concat_references(tab, make_introduced_reference(p, PaneTab, _make_close_button_path()))
             # `concat_references`, not the `^` splice of `@reference`: the splice
             # hoists the spliced path's leading type onto the node before it, so a
             # content path that starts at its own checkpoint would overwrite

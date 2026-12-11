@@ -17,9 +17,9 @@ and its first inputs. A person filters and sorts the table in its bar.
     gap::Int = get_widget_style(nothing, :section_gap)
 end
 
-const _LINE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(0, 1))
-const _TABLE_PLACE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
-const _TABLE_STEP = FieldReferenceStep("table")
+const _LINE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _TABLE_PLACE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
+const _TABLE_STEP = ICFieldReferenceStep("table")
 
 # The line above the table: the works that run and the works that failed, among the
 # rows that the log shows.

@@ -44,10 +44,10 @@ end
 
 _make_steps(steps...) = extend_reference(EmptyReference(), steps...)
 
-_get_child_steps(k::Int) = (FieldReferenceStep("children"), RangeReferenceStep(k - 1, k))
+_get_child_steps(k::Int) = (ICFieldReferenceStep("children"), ICRangeReferenceStep(k - 1, k))
 
 # A side of the split pane: its slot, and the constraint that sets its share.
-_get_side_steps(k::Int) = (FieldReferenceStep("elements"), RangeReferenceStep(k - 1, k), FieldReferenceStep("child"))
+_get_side_steps(k::Int) = (ICFieldReferenceStep("elements"), ICRangeReferenceStep(k - 1, k), ICFieldReferenceStep("child"))
 
 const _LEFT_STEPS = _get_side_steps(1)
 const _BAR_STEPS = (_LEFT_STEPS..., _get_child_steps(1)...)
@@ -55,7 +55,7 @@ const _FIELD_STEPS = (_BAR_STEPS..., _get_child_steps(1)...)
 const _HOLDER_STEPS = (_LEFT_STEPS..., _get_child_steps(2)...)
 const _SHOWN_STEPS = (_HOLDER_STEPS..., _get_child_steps(1)...)
 const _NAVIGATOR_STEPS = _get_side_steps(2)
-const _FIELD_CONTENT_STEPS = (_FIELD_STEPS..., FieldReferenceStep("content"))
+const _FIELD_CONTENT_STEPS = (_FIELD_STEPS..., ICFieldReferenceStep("content"))
 
 const _FILTER_FIELD_WIDTH = 80
 
