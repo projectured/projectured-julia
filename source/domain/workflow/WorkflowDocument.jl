@@ -223,7 +223,7 @@ const WORKFLOW_ENTRY_KINDS = (:comment, :decision, :state, :link)
 const WORKFLOW_ENTRY_AUTHORS = (:person, :assistant)
 
 # The form of the `time` of an entry.
-const _WORKFLOW_TIME_FORMAT = Dates.DateFormat("yyyy-mm-ddTHH:MM:SS")
+const _WORKFLOW_TIME_FORMAT = "yyyy-mm-ddTHH:MM:SS"
 
 """
     format_workflow_time(time::DateTime) -> String

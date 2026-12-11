@@ -14,7 +14,7 @@ using ProjecturedKernel
 using ProjecturedPlatform
 
 using ProjecturedKernel: BackendModule, CellModule, DeviceModule, DocumentModule,
-    EditorModule, EventModule
+    EditorModule, EventModule, ImmutableModule
 using ProjecturedPlatform: CollectionModule, GraphicsModule, ScreenModule, StyleModule
 
 include("../../../source/backend/web/WebModule.jl")

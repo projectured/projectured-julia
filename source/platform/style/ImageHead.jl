@@ -8,7 +8,7 @@
 # The walk of a GIF or a JPEG gives up at this byte of the file.
 const _IMAGE_HEAD_WALK_LIMIT = 1_048_576
 
-const _PNG_SIGNATURE = UInt8[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+const _PNG_SIGNATURE = ImmutableList{UInt8}([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 @inline _u16_little(b, o) = UInt16(b[o + 1]) | (UInt16(b[o + 2]) << 8)
 @inline _u32_little(b, o) = UInt32(_u16_little(b, o)) | (UInt32(_u16_little(b, o + 2)) << 16)

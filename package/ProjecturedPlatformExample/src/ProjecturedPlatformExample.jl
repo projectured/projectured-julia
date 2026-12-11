@@ -27,6 +27,7 @@ import ProjecturedConsole
 import ProjecturedPDF
 using ProjecturedKernelExample
 import ProjecturedKernelExample: Example
+using ProjecturedKernel.ImmutableModule: ImmutableList
 
 using ProjecturedPlatform: FileSystemModule, ProjectionAlgebraModule, StyleModule,
     SyntaxModule, TextModule, WidgetModule

@@ -51,14 +51,14 @@ end
 
 # Color palette for distinguishing cached images
 # @style: a tint of the paint flashing, a view for debugging
-const _checker_colors = [
+const _checker_colors = (
     StyleColor(255 / 255, 230 / 255, 230 / 255, 40 / 255),  # pale red
     StyleColor(230 / 255, 255 / 255, 230 / 255, 40 / 255),  # pale green
     StyleColor(230 / 255, 230 / 255, 255 / 255, 40 / 255),  # pale blue
     StyleColor(255 / 255, 255 / 255, 210 / 255, 40 / 255),  # pale yellow
     StyleColor(255 / 255, 220 / 255, 255 / 255, 40 / 255),  # pale magenta
     StyleColor(220 / 255, 255 / 255, 255 / 255, 40 / 255),  # pale cyan
-]
+)
 const _checker_counter = Ref(0)
 
 function _compute_bounds(canvas::GraphicsCanvas)

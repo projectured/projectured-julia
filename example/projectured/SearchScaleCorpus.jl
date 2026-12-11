@@ -7,6 +7,8 @@
 # what a person says, not what a docstring says, so a name that is found only by
 # its own words is found here only by luck.
 
+using ProjecturedKernel.ImmutableModule: ImmutableList
+
 """
     SCALE_SEARCH_MODULE_NAMES
 
@@ -36,7 +38,7 @@ What a person asks of the scale corpus, each with the name or the guide it
 means. A sentence says what the thing does and avoids the words of its name
 where a person would, so the table shows what the search adds to the spelling.
 """
-const SCALE_SEARCH_QUESTIONS = ScaleQuestion[
+const SCALE_SEARCH_QUESTIONS = ImmutableList{ScaleQuestion}([
     # What is drawn, and how it is placed.
     (sentence = "put widgets beside each other in one row",
      expected = "HorizontalLayout", kind = :api),
@@ -106,7 +108,7 @@ const SCALE_SEARCH_QUESTIONS = ScaleQuestion[
      expected = "kernel/editor", kind = :guide),
     (sentence = "how to add support for a new file format as a domain",
      expected = "guide/new-domain-guide", kind = :guide),
-]
+])
 
 """
     measure_projectured_search_scale!(; backend = nothing, io = stdout) -> Vector

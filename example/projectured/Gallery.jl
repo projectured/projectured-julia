@@ -56,7 +56,7 @@ function run_example(example::Example; kwargs...)
 end
 
 """
-    run_example(examples::Vector{Example}; width, height,
+    run_example(examples::AbstractVector{Example}; width, height,
                 caching=false, scrolling=false, reset=false,
                 tooltip=false, introspection=false, selection=nothing,
                 shell=false, dragging=false, gesture_help=false,
@@ -161,7 +161,7 @@ When `profile=true`, the read-eval-print loop runs under `Profile.@profile`.
 The profile buffer is cleared first; once the editor window is closed (the
 loop exits) a sampled backtrace report is printed via `Profile.print`.
 """
-function run_example(examples::Vector{Example}; reset=false, kwargs...)
+function run_example(examples::AbstractVector{Example}; reset=false, kwargs...)
     isempty(examples) && error("run_example: empty examples vector")
     # Resolve each example to a bare (document, projection) pair — a fresh one
     # from the factories when reset=true, otherwise the example's cached

@@ -15,7 +15,7 @@ const _ATTEMPTS = 6
 
 const _NOUL_INSTRUCTIONS =
     "Would a programmer call or use this API entry to do what the request asks, or one step of it?"
-const _NOUL_CRITERIA = Dict(
+const _NOUL_CRITERIA = ImmutableTable(
     "true" => "The entry does what the request asks, or a necessary step of it.",
     "false" => "The entry is about a similar topic, but it does not do what the request asks.")
 const _CHOICE_INSTRUCTIONS =

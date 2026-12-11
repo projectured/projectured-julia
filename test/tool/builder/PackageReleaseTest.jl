@@ -527,7 +527,7 @@ function test_package_release()
         end
         # A package of the table is released, or a package that a released test
         # needs.
-        for name in keys(PROJECTURED_PACKAGE_ASSETS)
+        for name in first.(PROJECTURED_PACKAGE_ASSETS)
             @test has_package_directory(context, name)
         end
         # The scan passes on the code as it is, so a path that leaves a package
@@ -594,7 +594,7 @@ function test_package_release()
                            read(joinpath(output, "Projectured", "test", "runtests.jl"), String))
             # Each released package, and no other, has a README entry whose document
             # exists, and its README holds its sentence and the install lines.
-            @test sort(collect(keys(PROJECTURED_PACKAGE_READMES))) == sort(names)
+            @test sort(collect(first.(PROJECTURED_PACKAGE_READMES))) == sort(names)
             for (name, readme) in PROJECTURED_PACKAGE_READMES
                 @test isfile(joinpath(context.root, readme.document))
             end
@@ -617,7 +617,7 @@ function test_package_release()
             @test all(name -> occursin("| [$name]($name) | ", front), names)
             @test occursin("pkg> registry add General\npkg> registry add $PROJECTURED_REGISTRY_URL\n", front)
             readme = read(joinpath(output, "ProjecturedJSON", "README.md"), String)
-            @test occursin(PROJECTURED_PACKAGE_READMES["ProjecturedJSON"].summary, readme)
+            @test occursin(Dict(PROJECTURED_PACKAGE_READMES)["ProjecturedJSON"].summary, readme)
             @test occursin("pkg> registry add General\npkg> registry add $PROJECTURED_REGISTRY_URL\n" *
                            "pkg> add ProjecturedJSON\n", readme)
             # A README says when AutoIntegration loads the package, from the triggers
@@ -632,7 +632,7 @@ function test_package_release()
             # The front page has a row for each integration, with its folder, the
             # repository of the package that it joins, and its triggers.
             @test occursin("| [`ProjecturedSDL`](ProjecturedSDL) | " *
-                           "[SimpleDirectMediaLayer]($(PROJECTURED_JOINED_PACKAGE_URLS["SimpleDirectMediaLayer"])) | " *
+                           "[SimpleDirectMediaLayer]($(Dict(PROJECTURED_JOINED_PACKAGE_URLS)["SimpleDirectMediaLayer"])) | " *
                            "Projectured and SimpleDirectMediaLayer |", front)
             @test count("| [`Projectured", split(front, "### Choose")[1]) == 6
             # The front page says that the first window of a session compiles.

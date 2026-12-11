@@ -186,8 +186,8 @@ function _make_git_line_note(line)
                 hint = "Ctrl+click opens the file at this line, and Ctrl+Shift+click opens it in a new tab.")
 end
 
-const _GIT_LINE_TITLES = Dict(:path => "Changed file", :hunk => "Start of a hunk", :kept => "Kept line",
-                              :removed => "Removed line", :added => "Added line")
+const _GIT_LINE_TITLES = ImmutableTable(:path => "Changed file", :hunk => "Start of a hunk", :kept => "Kept line",
+                                        :removed => "Removed line", :added => "Added line")
 
 # The line that a person points at in a git text: the line under the pointer, or,
 # when the pointer is not on the text, the line of the selection.

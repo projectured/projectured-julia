@@ -115,7 +115,7 @@ _get_style_value(style) = style
 # The columns of the summary, and how each aligns.
 const _SUMMARY_HEADERS = ("measurement", "unit", "frames", "minimum", "maximum", "mean",
                           "deviation", "total")
-const _SUMMARY_ALIGN = [:left, :left, :right, :right, :right, :right, :right, :right]
+const _SUMMARY_ALIGN = (:left, :left, :right, :right, :right, :right, :right, :right)
 
 # A column of the table of the frames takes no share of the width: with no
 # width of its own, it is as wide as its header.

@@ -19,7 +19,7 @@ using ProjecturedPlatform
 using DataFrames
 
 using ProjecturedKernel: AgentModule, CellModule, DocumentModule, EditorModule, EventModule,
-    GestureBindingModule, GestureModule, IntentModule, IoMapModule, OperationModule,
+    GestureBindingModule, GestureModule, ImmutableModule, IntentModule, IoMapModule, OperationModule,
     ProjectionModule, ReferenceModule, ToolModule
 using ProjecturedPlatform: AppearanceModule, ArrangementModule, AssistantModule,
     CollectionModule, DomainModule, FocusModule, GraphicsModule, LayoutModule,

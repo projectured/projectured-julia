@@ -352,8 +352,8 @@ function _parse_git_line_path(line::AbstractString)
 end
 
 # The escapes of one letter in a quoted path of git.
-const _QUOTED_ESCAPES = Dict('a' => 0x07, 'b' => 0x08, 't' => 0x09, 'n' => 0x0a, 'v' => 0x0b, 'f' => 0x0c,
-                             'r' => 0x0d, '"' => UInt8('"'), '\\' => UInt8('\\'))
+const _QUOTED_ESCAPES = ImmutableTable('a' => 0x07, 'b' => 0x08, 't' => 0x09, 'n' => 0x0a, 'v' => 0x0b, 'f' => 0x0c,
+                                       'r' => 0x0d, '"' => UInt8('"'), '\\' => UInt8('\\'))
 
 # The path of the quoted name that starts at the quote at byte `start` of `text`, and
 # the byte after its closing quote. git writes a name in quotes when it holds a

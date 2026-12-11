@@ -12,6 +12,7 @@ using ..CellStructModule
 using ..CollectionModule
 using ..DocumentModule
 using ..EditorModule
+using ..ImmutableModule
 using ..OperationModule
 using ..ReferenceModule
 using ..SettingsModule

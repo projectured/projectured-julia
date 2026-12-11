@@ -275,7 +275,9 @@ macro insertion(ex)
     :($M.make_insertion_document(::Type{<:$(esc(T))}) = $(esc(body)))
 end
 
-const _MAKE_FALLBACK = which(make_insertion_document, Tuple{Type{Document}})
+# The signature of the method `make_insertion_document(::Type{T}) where {T}`, which
+# each type with no method of its own reaches.
+const _MAKE_FALLBACK_SIGNATURE = Tuple{typeof(make_insertion_document), Type{T}} where {T}
 
 # `hasmethod(T, Tuple{})` cannot see *required keyword arguments* — a
 # `@document` type with a non-defaulted field still has a zero-positional-arg
@@ -304,7 +306,7 @@ opts its `*Nothing` placeholders out; anything else opts out with a one-line
 method.
 """
 insertable(@nospecialize(T::Type)) =
-    which(make_insertion_document, Tuple{Type{T}}) !== _MAKE_FALLBACK ||
+    which(make_insertion_document, Tuple{Type{T}}).sig != _MAKE_FALLBACK_SIGNATURE ||
     _zero_arg_constructible(T)
 
 # ── Candidate enumeration (reflection, world-age memoized) ────────────────────

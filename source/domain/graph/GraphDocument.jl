@@ -205,8 +205,8 @@ function _make_graph_vertex_note(graph::GraphGraph)
 end
 
 # The table of the graph: a dwell answers the note of the vertex under the pointer.
-const _GRAPH_GRAPH_BINDINGS = GestureBinding[
-    make_tooltip_binding(_make_graph_vertex_note; description = "Show the edges of the vertex")]
+const _GRAPH_GRAPH_BINDINGS = ImmutableList{GestureBinding}([
+    make_tooltip_binding(_make_graph_vertex_note; description = "Show the edges of the vertex")])
 
 @gestures GraphGraph begin
     splice(_GRAPH_GRAPH_BINDINGS)

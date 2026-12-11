@@ -197,12 +197,12 @@ end
 # The stop reasons of the Messages API, as the reasons of `LlmTurnEnd`. A stop
 # sequence, a refusal and a paused turn end the turn as a finished answer does.
 # A reason that is not in the table goes on as its own symbol.
-const _STOP_REASONS = Dict("end_turn"      => :end_turn,
-                           "tool_use"      => :tool_use,
-                           "max_tokens"    => :max_tokens,
-                           "stop_sequence" => :end_turn,
-                           "refusal"       => :end_turn,
-                           "pause_turn"    => :end_turn)
+const _STOP_REASONS = ImmutableTable("end_turn"      => :end_turn,
+                                     "tool_use"      => :tool_use,
+                                     "max_tokens"    => :max_tokens,
+                                     "stop_sequence" => :end_turn,
+                                     "refusal"       => :end_turn,
+                                     "pause_turn"    => :end_turn)
 
 # Translate one Anthropic SSE event and hand the result to `emit`. This function is
 # the whole of what the rest of the system is spared: above `stream_turn`,

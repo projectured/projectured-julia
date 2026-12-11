@@ -7,6 +7,7 @@ statements (assign/for/if/function/block).
 """
 module JuliaModule
 
+using ..ImmutableModule
 using ..ReferenceModule   # `@document` injects the implicit `selection::Union{Nothing, Reference}` field
 
 # Imported to extend: this module adds a method to each of these.

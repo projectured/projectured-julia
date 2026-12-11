@@ -23,7 +23,7 @@ using ProjecturedPlatform
 using ProjecturedFormula: FormulaModule
 using ProjecturedGraph: GraphModule
 using ProjecturedKernel: AgentModule, CellModule, DocumentModule, EditorModule,
-    GestureBindingModule, GestureModule, IoMapModule, OperationModule, ProjectionModule,
+    GestureBindingModule, GestureModule, ImmutableModule, IoMapModule, OperationModule, ProjectionModule,
     ReferenceModule, SelectionModule, ToolModule
 using ProjecturedMarkdown: MarkdownModule
 using ProjecturedMath: MathModule

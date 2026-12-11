@@ -55,7 +55,7 @@ function _name!(p)
     String(p.cs[start:p.i - 1])
 end
 
-const _NAMED_ENTITIES = Dict("lt" => "<", "gt" => ">", "quot" => "\"", "apos" => "'", "amp" => "&")
+const _NAMED_ENTITIES = ImmutableTable("lt" => "<", "gt" => ">", "quot" => "\"", "apos" => "'", "amp" => "&")
 
 # One pass reads the named entities and the numeric character references, so the
 # `&` that `&amp;` gives never starts a second reference: `&amp;#65;` is `&#65;`.

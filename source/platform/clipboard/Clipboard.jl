@@ -47,25 +47,28 @@ function _shell_write(cmd::Cmd, text::AbstractString)::Bool
     end
 end
 
-# Read commands tried in order; first installed tool that yields text wins.
+# Read commands tried in order, as the words of each; first installed tool that
+# yields text wins.
 const _READ_COMMANDS = (
-    `xclip -selection clipboard -o`,
-    `xsel --clipboard --output`,
-    `wl-paste --no-newline`,
-    `pbpaste`,
+    ("xclip", "-selection", "clipboard", "-o"),
+    ("xsel", "--clipboard", "--output"),
+    ("wl-paste", "--no-newline"),
+    ("pbpaste",),
 )
 
-# Write commands tried in order; first installed tool that succeeds wins.
+# Write commands tried in order, as the words of each; first installed tool that
+# succeeds wins.
 const _WRITE_COMMANDS = (
-    `xclip -selection clipboard -i`,
-    `xsel --clipboard --input`,
-    `wl-copy`,
-    `pbcopy`,
+    ("xclip", "-selection", "clipboard", "-i"),
+    ("xsel", "--clipboard", "--input"),
+    ("wl-copy",),
+    ("pbcopy",),
 )
 
 function _default_read()::Union{String,Nothing}
-    for cmd in _READ_COMMANDS
-        Sys.which(_prog(cmd)) === nothing && continue
+    for words in _READ_COMMANDS
+        Sys.which(first(words)) === nothing && continue
+        cmd = Cmd(collect(words))
         out = _shell_read(cmd)
         out === nothing || return out
     end
@@ -73,9 +76,9 @@ function _default_read()::Union{String,Nothing}
 end
 
 function _default_write(text::AbstractString)::Bool
-    for cmd in _WRITE_COMMANDS
-        Sys.which(_prog(cmd)) === nothing && continue
-        _shell_write(cmd, text) && return true
+    for words in _WRITE_COMMANDS
+        Sys.which(first(words)) === nothing && continue
+        _shell_write(Cmd(collect(words)), text) && return true
     end
     false
 end

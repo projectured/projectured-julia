@@ -5,6 +5,8 @@
 # DB-derived document (make_dvdrental_relationship_graph_document_example) from
 # ProjecturedODBCExample.
 
+using ProjecturedAll.ImmutableModule: ImmutableList
+
 # Native AdaptagramsLayout graph layout.
 const graph_adaptagrams_example      = Example("graph_adaptagrams",      make_graph_document_example,                        make_graph_adaptagrams_projection_example)
 
@@ -31,6 +33,6 @@ make_dvdrental_relationship_example() = Example("dvdrental_relationship",
 
 # The Adaptagrams tier's example slice (sweep-safe subset — the DB-backed
 # relationship diagram is excluded, as above).
-const adaptagrams_examples = Example[
+const adaptagrams_examples = ImmutableList{Example}([
     graph_adaptagrams_example,
-]
+])

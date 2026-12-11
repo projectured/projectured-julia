@@ -15,7 +15,7 @@
 #
 # The side buttons of the mouse go back and forward, wherever the pointer is on
 # the navigator, as in a browser.
-const _NAVIGATOR_POINTER_BINDINGS = GestureBinding[
+const _NAVIGATOR_POINTER_BINDINGS = ImmutableList{GestureBinding}([
     GestureBinding(MouseClickPattern(:right),
                    (navigator, gesture, _) -> _make_part_menu_operation(navigator, gesture);
                    description = "Show the menu of the part as a page", domain = "context menu",
@@ -23,7 +23,7 @@ const _NAVIGATOR_POINTER_BINDINGS = GestureBinding[
     GestureBinding(MouseClickPattern(:back), (navigator, gesture, _) -> make_navigator_back_operation(navigator);
                    description = "Go back", domain = "navigator"),
     GestureBinding(MouseClickPattern(:forward), (navigator, gesture, _) -> make_navigator_forward_operation(navigator);
-                   description = "Go forward", domain = "navigator")]
+                   description = "Go forward", domain = "navigator")])
 
 @gestures Navigator begin
     override(KeyDown(:left_bracket; ctrl)) => GoToPreviousPageCommand => "Go back" =>

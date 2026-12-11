@@ -207,9 +207,9 @@ end
 # weights that divide the width: the prose most, a number least. The columns of
 # the kind of the tasks (`get_task_columns`) stand between the state and the
 # progress, and are those of the first task.
-const _LEADING_COLUMNS = ["state" => 1]
-const _TRAILING_COLUMNS = ["progress" => 2, "elapsed" => 1, "process" => 1, "processor" => 1,
-                           "memory" => 1, "result" => 1, "expected" => 1, "reason" => 4]
+const _LEADING_COLUMNS = ImmutableList{Pair{String,Int}}(["state" => 1])
+const _TRAILING_COLUMNS = ImmutableList{Pair{String,Int}}(["progress" => 2, "elapsed" => 1, "process" => 1, "processor" => 1,
+                                                           "memory" => 1, "result" => 1, "expected" => 1, "reason" => 4])
 
 _get_table_columns(group) = vcat(_LEADING_COLUMNS,
     isempty(group.tasks) ? Pair{String,Int}[] : get_task_columns(first(group.tasks)), _TRAILING_COLUMNS)

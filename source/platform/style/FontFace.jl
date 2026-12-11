@@ -21,7 +21,7 @@ end
 # each are the ones that the file declares in its OS/2 table, which
 # `test_font_face` checks. The family is the name that the file declares, except
 # Lucide, which the file names in lower case.
-const _FONT_FACES = FontFace[
+const _FONT_FACES = ImmutableList{FontFace}([
     FontFace("DejaVu Sans", 400, false, "DejaVuSans.ttf"),
     FontFace("DejaVu Sans", 400, true, "DejaVuSans-Oblique.ttf"),
     FontFace("DejaVu Sans", 700, false, "DejaVuSans-Bold.ttf"),
@@ -56,7 +56,7 @@ const _FONT_FACES = FontFace[
     FontFace("Ubuntu Mono", 400, true, "UbuntuMono-RI.ttf"),
     FontFace("Ubuntu Mono", 700, false, "UbuntuMono-B.ttf"),
     FontFace("Ubuntu Mono", 700, true, "UbuntuMono-BI.ttf"),
-]
+])
 
 """
     find_font_face(family, weight, italic) -> FontFace or nothing
@@ -155,7 +155,7 @@ const _DEFAULT_FONT_FAMILY = "DejaVu Sans"
 
 # The path of the file of each face, in the order of `_FONT_FACES`, as the
 # package was built. `font_file` resolves it where the file is opened.
-const _FONT_FACE_PATHS = [joinpath(_FONT_DIR, face.file) for face in _FONT_FACES]
+const _FONT_FACE_PATHS = ImmutableList{String}([joinpath(_FONT_DIR, face.file) for face in _FONT_FACES])
 
 """
     compute_font_path(font) -> String

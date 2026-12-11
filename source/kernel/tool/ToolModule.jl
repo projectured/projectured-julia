@@ -76,6 +76,7 @@ module ToolModule
 using Base.ScopedValues: ScopedValue, with
 using ..FaultModule
 using ..DocumentModule
+using ..ImmutableModule
 
 export Tool, Resource, ToolSet, ApiEntry, MeaningModel, set_meaning_model!,
        RelevanceModel, set_relevance_model!,

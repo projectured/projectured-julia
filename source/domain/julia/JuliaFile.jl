@@ -193,8 +193,8 @@ function _make_julia_call_note(file::JuliaFile)
 end
 
 # The table of the file: a dwell answers the note of the call under the pointer.
-const _JULIA_FILE_BINDINGS = GestureBinding[
-    make_tooltip_binding(_make_julia_call_note; description = "Show the function that is called")]
+const _JULIA_FILE_BINDINGS = ImmutableList{GestureBinding}([
+    make_tooltip_binding(_make_julia_call_note; description = "Show the function that is called")])
 
 @gestures JuliaFile begin
     splice(_JULIA_FILE_BINDINGS)

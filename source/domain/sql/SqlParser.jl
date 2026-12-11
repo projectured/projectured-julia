@@ -95,7 +95,7 @@ struct SqlToken
     pos::Int
 end
 
-const SQL_KEYWORDS = Set{String}([
+const SQL_KEYWORDS = ImmutableSet{String}([
     "SELECT", "FROM", "WHERE", "AS", "JOIN", "ON", "USING",
     "AND", "OR", "NOT", "DISTINCT",
     "LEFT", "RIGHT", "FULL", "OUTER", "INNER", "CROSS",
@@ -1044,7 +1044,7 @@ end
 
 # The keywords that end a condition: the two that join two conditions, the clauses
 # that follow a `WHERE` or an `ON`, and the ones that start a join.
-const CONDITION_END_KEYWORDS = Set{String}([
+const CONDITION_END_KEYWORDS = ImmutableSet{String}([
     "AND", "OR", "WHERE",
     "GROUP", "ORDER", "HAVING", "LIMIT", "OFFSET", "UNION",
     "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "NATURAL",
@@ -1100,7 +1100,7 @@ end
 
 # ── Fallback: greedy token collection for unsupported expressions ─────────────
 
-const FALLBACK_DELIMITERS = Set{String}([
+const FALLBACK_DELIMITERS = ImmutableSet{String}([
     ",", ")", "AND", "OR", "FROM", "WHERE",
     "GROUP", "ORDER", "HAVING", "LIMIT", "UNION", "OFFSET",
 ])

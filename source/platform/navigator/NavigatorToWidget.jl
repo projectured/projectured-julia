@@ -175,7 +175,7 @@ end
 # the names of the documents on it, the path, or the path with the type of each
 # node. One control steps through them.
 
-const _ADDRESS_VIEWS = [:titles, :path, :types]
+const _ADDRESS_VIEWS = ImmutableList([:titles, :path, :types])
 
 # The control that steps through the views: it shows the current one, and a press
 # writes the next into the address copy, which the reader marks as view state.

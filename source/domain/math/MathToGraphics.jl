@@ -46,7 +46,7 @@ end
 
 # The lines of a box that draws no text of a field, such as an operation or a
 # symbol, whose glyph is not the text of its name.
-const _NO_MATH_LINES = DrawnTextLine[]
+const _NO_MATH_LINES = ImmutableList{DrawnTextLine}()
 
 """
     MathProjection
@@ -652,7 +652,7 @@ end
 # The three pieces a tall delimiter is tiled from: top, extension, bottom, and
 # for a brace the middle joint. The code points exist for exactly this purpose
 # and DejaVu carries them all.
-const _DELIMITER_PIECES = Dict{Tuple{Symbol, Symbol}, NTuple{4, Char}}(
+const _DELIMITER_PIECES = ImmutableTable{Tuple{Symbol, Symbol}, NTuple{4, Char}}(
     (:parenthesis, :open)  => ('⎛', '⎜', '⎝', '\0'),
     (:parenthesis, :close) => ('⎞', '⎟', '⎠', '\0'),
     (:bracket, :open)      => ('⎡', '⎢', '⎣', '\0'),
@@ -1454,7 +1454,7 @@ struct MathAccentToGraphics <: MathProjection
 end
 MathAccentToGraphics(c::MathConfig) = MathAccentToGraphics(c, :display)
 
-const _ACCENT_GLYPHS = Dict{Symbol, String}(
+const _ACCENT_GLYPHS = ImmutableTable{Symbol, String}(
     :hat => "ˆ", :tilde => "˜", :dot => "˙", :ddot => "¨",
     :check => "ˇ", :breve => "˘", :acute => "´", :grave => "`",
     :vec => "→", :widehat => "ˆ", :widetilde => "˜",

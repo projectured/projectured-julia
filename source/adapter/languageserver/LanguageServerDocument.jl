@@ -13,9 +13,9 @@ source file. Each extension is one of `SourceFileFormat`, whose file is a `Sourc
 folder of a project. It reads an included header from the open documents first
 (`--use-dirty-headers`), so a header that is open shows its text of now.
 """
-const SOURCE_FILE_LANGUAGES = let clangd = ["clangd", "--log=error", "--background-index=false",
-                                                  "--use-dirty-headers"]
-    Dict{String, @NamedTuple{language::String, command::Vector{String}}}(
+const SOURCE_FILE_LANGUAGES = let clangd = ImmutableList(["clangd", "--log=error", "--background-index=false",
+                                                          "--use-dirty-headers"])
+    ImmutableTable{String, @NamedTuple{language::String, command::ImmutableList{String}}}(
         ".c" => (language = "c", command = clangd),
         ".h" => (language = "cpp", command = clangd),
         ".cc" => (language = "cpp", command = clangd),

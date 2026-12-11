@@ -60,6 +60,12 @@ function test_immutable()
         @test ImmutableList(x for x in 1:2) == [1, 2]
         @test ImmutableList{Float64}([1, 2]) == [1.0, 2.0]
         @test isempty(ImmutableList{Int}())
+        # A vector converts to a list, so a field of the type of a list takes it.
+        converted = convert(ImmutableList{String}, ["a"])
+        @test converted isa ImmutableList{String} && converted == ["a"]
+        @test convert(ImmutableList{String}, list) === list
+        @test NamedTuple{(:names,),Tuple{ImmutableList{String}}}((["a"],)).names isa
+              ImmutableList{String}
     end
 
     @testset "a list copies its items and takes no write" begin

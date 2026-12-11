@@ -470,14 +470,14 @@ function _next_escape_event!(buf::Vector{UInt8}, settled::Bool, time::Real)
 end
 
 # The keys of the final byte of a control sequence, and of the byte after `ESC O`.
-const _FINAL_BYTE_KEYS = Dict{UInt8,Symbol}(
+const _FINAL_BYTE_KEYS = ImmutableTable{UInt8,Symbol}(
     UInt8('A') => :up, UInt8('B') => :down, UInt8('C') => :right, UInt8('D') => :left,
     UInt8('H') => :home, UInt8('F') => :end,
     UInt8('P') => :f1, UInt8('Q') => :f2, UInt8('R') => :f3, UInt8('S') => :f4)
 
 # The keys of `ESC [ n ~`, by the number n. 1 and 7 are Home, 4 and 8 are End:
 # xterm and rxvt send different numbers.
-const _TILDE_KEYS = Dict{Int,Symbol}(
+const _TILDE_KEYS = ImmutableTable{Int,Symbol}(
     1 => :home, 2 => :insert, 3 => :delete, 4 => :end, 5 => :page_up, 6 => :page_down,
     7 => :home, 8 => :end, 11 => :f1, 12 => :f2, 13 => :f3, 14 => :f4, 15 => :f5,
     17 => :f6, 18 => :f7, 19 => :f8, 20 => :f9, 21 => :f10, 23 => :f11, 24 => :f12)

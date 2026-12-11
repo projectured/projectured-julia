@@ -29,6 +29,7 @@ using ..FaultModule
 using ..FocusModule
 using ..GestureBindingModule
 using ..GestureModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule

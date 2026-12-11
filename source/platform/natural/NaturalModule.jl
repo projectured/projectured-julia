@@ -51,6 +51,7 @@ using ..DocumentModule
 using ..DomainModule
 using ..GraphicsModule
 using ..GestureBindingModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule

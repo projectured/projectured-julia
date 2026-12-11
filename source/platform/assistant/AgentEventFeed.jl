@@ -395,7 +395,7 @@ function _apply_agent_work_update!(editor, a::Assistant, work::AgentWork, event)
 end
 
 # The notice of a compaction of the context, by its status.
-const _COMPACTION_NOTICES = Dict(
+const _COMPACTION_NOTICES = ImmutableTable(
     :in_progress => (:info, "The context is being compacted"),
     :completed => (:info, "The context was compacted"),
     :failed => (:warning, "The compaction of the context failed"),
@@ -517,7 +517,7 @@ end
 
 # The result code of a background task that ended, by its status.
 const _BACKGROUND_TASK_CODES =
-    Dict(:completed => "DONE", :failed => "ERROR", :stopped => "CANCEL")
+    ImmutableTable(:completed => "DONE", :failed => "ERROR", :stopped => "CANCEL")
 
 # The task of an update in the work, found by its task id or added as a
 # `TaskDocument`, with the fields that the update gives.

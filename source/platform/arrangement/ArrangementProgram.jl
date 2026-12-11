@@ -37,8 +37,8 @@ describe_arrangement_part(aggregate::ArrangementAggregate) =
     aggregate.operator === :count ? "count" : string(aggregate.operator, " of ", _describe_key(aggregate.key))
 describe_arrangement_part(first::ArrangementFirst) = string("first ", first.count)
 
-const _OPERATOR_TEXTS = Dict(:equal => "=", :not_equal => "≠", :less => "<", :greater => ">",
-                             :at_most => "≤", :at_least => "≥", :contains => "contains")
+const _OPERATOR_TEXTS = ImmutableTable(:equal => "=", :not_equal => "≠", :less => "<", :greater => ">",
+                                       :at_most => "≤", :at_least => "≥", :contains => "contains")
 
 # The path of a key as a person reads it: the names of its fields and the numbers
 # of its items, "value" for the item itself, or "any value" for any value inside
@@ -558,7 +558,7 @@ function _get_comparison(comparison)
                         repr(comparison) * "."))
 end
 
-const _COMPARISON_OPERATORS = IdDict{Any,Symbol}(
+const _COMPARISON_OPERATORS = ImmutableTable{Any,Symbol}(
     (==) => :equal, isequal => :equal, (!=) => :not_equal, (<) => :less, (>) => :greater,
     (<=) => :at_most, (>=) => :at_least, contains => :contains)
 

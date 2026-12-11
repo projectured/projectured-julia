@@ -40,10 +40,13 @@ A role says what `opp_repl` says with a terminal colour: `:success` for its
 green, `:info` for its cyan, `:warning` for its yellow and `:error` for its red.
 """
 struct ResultCodes
-    codes::Vector{String}
-    roles::Vector{Symbol}
+    codes::ImmutableList{String}
+    roles::ImmutableList{Symbol}
     expected::String
 end
+
+ResultCodes(codes::AbstractVector, roles::AbstractVector, expected::AbstractString) =
+    ResultCodes(ImmutableList{String}(codes), ImmutableList{Symbol}(roles), String(expected))
 
 """The codes of a task that runs something: `DONE`, `SKIP`, `CANCEL`, `ERROR`."""
 const RUN_RESULT_CODES = ResultCodes(["DONE", "SKIP", "CANCEL", "ERROR"],
@@ -307,7 +310,7 @@ end
 The past tense of the action of a group, as `opp_repl` writes it when the group
 ends: `"Running"` becomes `"Ran"`. An action that is not here stays as it is.
 """
-const PAST_TENSE = Dict{String,String}(
+const PAST_TENSE = ImmutableTable{String,String}(
     "Building" => "Built", "Cleaning" => "Cleaned", "Compiling" => "Compiled",
     "Generating" => "Generated", "Linking" => "Linked", "Copying" => "Copied",
     "Running" => "Ran", "Testing" => "Tested", "Updating" => "Updated",

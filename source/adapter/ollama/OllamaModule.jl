@@ -28,6 +28,7 @@ using JSON3
 import ..LlmModule: stream_turn, render_tool_schema, make_llm, get_default_llm_model,
                     has_meaning_model, get_meaning_model_name, compute_meaning_vectors
 
+using ..ImmutableModule
 using ..LlmModule
 using ..ToolModule
 

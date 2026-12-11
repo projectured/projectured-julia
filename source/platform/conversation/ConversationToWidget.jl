@@ -120,7 +120,7 @@ that domain's root, so one entry covers a kind while it is typed and after it is
 committed. This judgement belongs to this package; the kinds do not, and a format
 that the set does not name is prose as far as this file is concerned.
 """
-const CODE_FORMATS = Set([:jl, :json, :xml])
+const CODE_FORMATS = ImmutableSet([:jl, :json, :xml])
 
 # The short name of the format that writes `content`: the first extension of the
 # format without its dot, such as `:json`, the name that `parse_natural_text`
@@ -711,8 +711,8 @@ end
 
 # Where the terminal of a sign-in sits in the card of its part: the fourth child
 # of the body.
-const _SIGN_IN_TERMINAL_PREFIX = Any[FieldReferenceStep("content"), FieldReferenceStep("children"),
-                                     RangeReferenceStep(3, 4)]
+const _SIGN_IN_TERMINAL_PREFIX = ImmutableList{Any}([FieldReferenceStep("content"), FieldReferenceStep("children"),
+                                                     RangeReferenceStep(3, 4)])
 
 # The field of the content of a part in which a person works, inside a transcript
 # that is otherwise read: the terminal of a sign-in. `nothing` for a content

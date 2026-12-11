@@ -135,4 +135,4 @@ get_document_gesture_bindings_own(::Type{<:PivotMeasure}) =
 # A right click on the pivot opens its menu; the gesture table of the pivot
 # splices it.
 const _PIVOT_MENU =
-    GestureBinding[make_context_menu_binding(compute_context_menu; description = "Show the menu of the pivot")]
+    ImmutableList{GestureBinding}([make_context_menu_binding(compute_context_menu; description = "Show the menu of the pivot")])

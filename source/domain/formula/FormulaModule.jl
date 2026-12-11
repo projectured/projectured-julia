@@ -8,6 +8,7 @@ refers to another by its name.
 """
 module FormulaModule
 
+using ..ImmutableModule
 using ..JuliaModule
 using ..MathModule
 import ..SerializationModule: pred_arguments, make_pred_document

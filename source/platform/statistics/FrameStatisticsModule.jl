@@ -26,6 +26,7 @@ using ..DomainModule
 using ..EventModule
 using ..FeedModule
 using ..GestureModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule

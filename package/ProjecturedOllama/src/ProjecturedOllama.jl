@@ -11,7 +11,7 @@ module ProjecturedOllama
 
 using ProjecturedKernel
 
-using ProjecturedKernel: LlmModule, ToolModule
+using ProjecturedKernel: ImmutableModule, LlmModule, ToolModule
 
 include("../../../source/adapter/ollama/OllamaModule.jl")
 

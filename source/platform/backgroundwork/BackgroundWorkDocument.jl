@@ -48,7 +48,7 @@ that no feed fills stays empty.
     table::Any = nothing
 end
 
-const _LOG_COLUMNS = ["number", "source", "values", "started", "took", "state", "failure", "inputs"]
+const _LOG_COLUMNS = ("number", "source", "values", "started", "took", "state", "failure", "inputs")
 
 # A log with its table: an arrangement of a roster of the rows, whose source is
 # the collection at `rows` of the log.

@@ -14,7 +14,7 @@ using ProjecturedKernel
 using ProjecturedPlatform
 
 using ProjecturedKernel: BackendModule, CellModule, DeviceModule, DocumentModule,
-    EditorModule, EventModule, FaultModule, IoMapModule, ProjectionModule, ReferenceModule
+    EditorModule, EventModule, FaultModule, ImmutableModule, IoMapModule, ProjectionModule, ReferenceModule
 using ProjecturedPlatform: ApplicationModule, CollectionModule, DisplayModule,
     GraphicsModule, LinkModule, ScreenModule, SettingsModule, StyleModule
 

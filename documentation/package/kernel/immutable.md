@@ -39,7 +39,8 @@ push!(_COLUMNS, "owner")    # MethodError
 
 With no type parameters, the types come from the items, as for the collections of
 Julia. A constructor copies the items, so no other value shares them, and a later write
-of the source changes no read. A function that makes a new collection, such as
+of the source changes no read. A vector converts to an `ImmutableList`, so a field or an
+item of the type `ImmutableList{T}` takes a vector. A function that makes a new collection, such as
 `filter`, `map`, `union` or a range of a list, gives the plain collection of Julia, which
 the caller can change.
 

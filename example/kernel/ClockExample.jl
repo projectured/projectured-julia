@@ -1,6 +1,6 @@
 # The walkthrough of the clock layer.
 
-const _CLOCK_WALKTHROUGH = [
+const _CLOCK_WALKTHROUGH = ImmutableList{String}([
     "# The cells come from the cell layer.",
     "using ProjecturedKernel.CellModule",
     "# A clock holds a time in seconds. It starts at zero.",
@@ -28,7 +28,7 @@ const _CLOCK_WALKTHROUGH = [
     "clock.time = \"text\"; try get_clock_time(clock) catch exception; typeof(exception) end",
     "# The owner of the cells writes the time, and then reads them, once in each frame.",
     "[(set_clock_time!(clock, frame / 4); angle[]) for frame in 1:3]",
-]
+])
 
 """
     print_clock_example(io::IO = stdout)

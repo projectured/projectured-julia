@@ -44,7 +44,7 @@ const _MEANING_BATCH_SIZE = 64
 const _MEANING_CHUNK_CHARACTERS = 2000
 
 # The first bytes of a vector file. A file that starts otherwise is not one.
-const _MEANING_FILE_HEADER = Vector{UInt8}("PJMEAN01")
+const _MEANING_FILE_HEADER = ImmutableList{UInt8}(codeunits("PJMEAN01"))
 
 mutable struct _MeaningStore
     const name::String

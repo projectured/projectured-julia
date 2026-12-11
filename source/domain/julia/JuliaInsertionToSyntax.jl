@@ -27,7 +27,7 @@
 
 # Each scaffold pre-selects its first hole's own char cursor (`…value{0}`, the buffer
 # offset 0), so it is ready to type into the moment the keyword commits.
-const _JULIA_KEYWORD_SCAFFOLDS = Tuple{String,Function}[
+const _JULIA_KEYWORD_SCAFFOLDS = ImmutableList{Tuple{String,Function}}([
     ("function", () -> (d = JuliaFunction(JuliaInsertion(), Any[JuliaInsertion()], JuliaBlock(Any[JuliaInsertion()]));
         set_selection!(d, @reference(d, name.value{0})))),
     ("if", () -> (d = JuliaIf(JuliaInsertion(), JuliaBlock(Any[JuliaInsertion()]), JuliaBlock(Any[JuliaInsertion()]));
@@ -40,7 +40,7 @@ const _JULIA_KEYWORD_SCAFFOLDS = Tuple{String,Function}[
         set_selection!(d, @reference(d, body.statements[1].value{0})))),
     ("return", () -> (d = JuliaReturn(JuliaInsertion());
         set_selection!(d, @reference(d, value.value{0})))),
-]
+])
 
 """
     make_julia_scaffold(text) -> Document | nothing

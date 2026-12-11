@@ -130,7 +130,7 @@ end
 
 # The title of each card of the page that holds no document.
 const _WORK_CARD_TITLES =
-    Dict(:job => "The job", :now => "Now", :notices => "Notices",
+    ImmutableTable(:job => "The job", :now => "Now", :notices => "Notices",
          :no_processes => "Processes")
 
 # The title of the card of a plan: the plan of the plan mode, or the title of the

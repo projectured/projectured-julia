@@ -1117,7 +1117,7 @@ end
 
 # The CSS cursor of each shape of the pointer. `:default` and a shape that this
 # table does not name are the arrow.
-const _CSS_CURSOR_OF_SHAPE = Dict{Symbol,String}(
+const _CSS_CURSOR_OF_SHAPE = ImmutableTable{Symbol,String}(
     :arrow => "default", :ibeam => "text",
     :double_arrow_horizontal => "col-resize", :double_arrow_vertical => "row-resize",
     :pointing_hand => "pointer", :open_hand => "grab", :closed_hand => "grabbing",

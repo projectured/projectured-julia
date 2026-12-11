@@ -6065,7 +6065,7 @@ end
 # ── The shape of the pointer ───────────────────────────────────────────
 
 # The cursor of the system for each shape that SDL has one for.
-const _SYSTEM_CURSOR_OF_SHAPE = Dict{Symbol,SDL_SystemCursor}(
+const _SYSTEM_CURSOR_OF_SHAPE = ImmutableTable{Symbol,SDL_SystemCursor}(
     :arrow                   => SDL_SYSTEM_CURSOR_ARROW,
     :ibeam                   => SDL_SYSTEM_CURSOR_IBEAM,
     :double_arrow_horizontal => SDL_SYSTEM_CURSOR_SIZEWE,
@@ -6076,7 +6076,7 @@ const _SYSTEM_CURSOR_OF_SHAPE = Dict{Symbol,SDL_SystemCursor}(
 
 # SDL has no open and no closed hand of the system, so the backend makes each from
 # the glyph of the Lucide font that shows it: `hand` and `grab`.
-const _GLYPH_OF_SHAPE = Dict{Symbol,Char}(:open_hand => Char(0xe1d7), :closed_hand => Char(0xe1e6))
+const _GLYPH_OF_SHAPE = ImmutableTable{Symbol,Char}(:open_hand => Char(0xe1d7), :closed_hand => Char(0xe1e6))
 
 # The size of the glyph of a cursor, in logical pixels. At 19 the hand is about as
 # large as the hand of a cursor theme at its usual size of 24 logical pixels.

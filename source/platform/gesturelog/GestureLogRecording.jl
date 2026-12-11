@@ -81,7 +81,7 @@ end
 
 # The keys that type no character. The press of any other key comes with the
 # character that it types.
-const _NON_TYPING_KEYS = Set{Symbol}([:left, :right, :up, :down, :home, :end, :page_up, :page_down,
+const _NON_TYPING_KEYS = ImmutableSet{Symbol}([:left, :right, :up, :down, :home, :end, :page_up, :page_down,
                                       :escape, :insert, :backspace, :delete,
                                       :f1, :f2, :f3, :f4, :f5, :f6, :f7, :f8, :f9, :f10, :f11, :f12])
 

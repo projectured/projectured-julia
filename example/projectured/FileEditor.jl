@@ -19,6 +19,7 @@ using ProjecturedKernel.BackendModule: get_display_size
 using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
 using ProjecturedKernel.EditorModule: Editor
 using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, WindowInput
+using ProjecturedKernel.ImmutableModule: ImmutableList, ImmutableTable
 using ProjecturedKernel.IntentModule: Intent
 using ProjecturedKernel.OperationModule: Operation, evaluate_operation
 using ProjecturedKernel.ProjectionModule: print_document, read_intent
@@ -106,14 +107,14 @@ function editor_domain(name::Symbol)
 end
 
 """
-    EXTENSION_DOMAINS :: Dict{String,Symbol}
+    EXTENSION_DOMAINS :: ImmutableTable{String,Symbol}
 
 Maps a file extension (lowercased, with the dot) to the editor domain that opens
 it — the runtime seam that lets *one* executable edit several file kinds by looking
 at the argument's extension. Mirrors the extension set `read_document_file`
 understands (see `FileFormatModule`).
 """
-const EXTENSION_DOMAINS = Dict{String,Symbol}(
+const EXTENSION_DOMAINS = ImmutableTable{String,Symbol}(
     ".json" => :json,
     ".xml"  => :xml,
     ".sql"  => :sql,
@@ -196,7 +197,7 @@ end
 # reprint machinery: seed the first caret (Ctrl+Home), navigate, type a couple of
 # characters, and delete. Events that don't apply to a given domain still warm the
 # reader pipeline (the reader runs regardless of whether it yields an operation).
-const _WARMUP_EVENTS = Any[
+const _WARMUP_EVENTS = ImmutableList{Any}([
     KeyDown(:home,  ModifierKeys(ctrl = true); time = time()),   # seed the first caret
     KeyDown(:right, ModifierKeys(); time = time()),
     KeyDown(:left,  ModifierKeys(); time = time()),
@@ -207,7 +208,7 @@ const _WARMUP_EVENTS = Any[
     KeyPress('1'; time = time()),
     KeyDown(:backspace, ModifierKeys(); time = time()),
     KeyDown(:delete,    ModifierKeys(); time = time()),
-]
+])
 
 """
     warm_file_editor(domain::Symbol) -> nothing

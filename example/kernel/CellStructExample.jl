@@ -1,6 +1,6 @@
 # The walkthrough of the struct layer.
 
-const _CELL_STRUCT_WALKTHROUGH = [
+const _CELL_STRUCT_WALKTHROUGH = ImmutableList{String}([
     "# The cells come from the cell layer.",
     "using ProjecturedKernel.CellModule",
     "# @cell_struct makes each field a cell. A read and a write look like those of a plain field.",
@@ -39,7 +39,7 @@ const _CELL_STRUCT_WALKTHROUGH = [
     "macro labeled(definition); plan = make_cell_struct_plan(definition); add_cell_struct_field!(plan, :label; type = :String, default = \"none\"); esc(build_cell_struct_exprs(plan; source = __source__)); end",
     "@labeled struct Tagged; value::Int; end",
     "Tagged(value = 3).label",
-]
+])
 
 """
     print_cell_struct_example(io::IO = stdout)

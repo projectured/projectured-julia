@@ -44,7 +44,7 @@ replaces.
 - `SDL2_mixer_jll` and `SDL2_gfx_jll`: SimpleDirectMediaLayer names them, and no
   program calls a function of them.
 """
-const PROJECTURED_STAND_INS = [
+const PROJECTURED_STAND_INS = (
     StandIn("alsa_plugins_jll", "5ac2f6bb-493e-5871-9171-112d4c21a6e7"; version = "1.2.13",
             keeps = ["libsamplerate_jll" => "9427e74d-4e05-59c1-8ff3-7d74b6e52ac8",
                      "Libiconv_jll" => "94ce4f54-9a6c-5748-9c1c-f9c7231a4531"],
@@ -60,7 +60,7 @@ const PROJECTURED_STAND_INS = [
     StandIn("SDL2_mixer_jll", "7e88e5ca-120e-58e7-9660-b2187fd466c0"; version = "2.8.1",
             named_by = ["SimpleDirectMediaLayer"]),
     StandIn("SDL2_gfx_jll", "323748d4-b4be-59be-a22c-1904c60787cb"; version = "1.0.4",
-            named_by = ["SimpleDirectMediaLayer"])]
+            named_by = ["SimpleDirectMediaLayer"]))
 
 """
     ENVIRONMENT_STAND_INS
@@ -81,10 +81,10 @@ manifest of its environment.
   that its wrapper does not name, and no library of HarfBuzz links Cairo. The video
   code needs FFmpeg, and FFmpeg brings HarfBuzz through `libass_jll`.
 """
-const ENVIRONMENT_STAND_INS = [
+const ENVIRONMENT_STAND_INS = (
     only(filter(stand_in -> stand_in.name == "alsa_plugins_jll", PROJECTURED_STAND_INS)),
     StandIn("Cairo_jll", "83423d85-b0ee-5818-9007-b63ccbeb887a"; version = "1.18.7",
-            named_by = ["HarfBuzz_jll"])]
+            named_by = ["HarfBuzz_jll"]))
 
 """
     write_environment_stand_ins!(directory = <repository>/package) -> String
@@ -112,7 +112,7 @@ versions it carries. Every URL and SHA-256 was checked by a download: alsa-lib
 on 2026-12-07, each other part on 2026-09-30. [`build_source_archive`](@ref)
 stops when the bundle carries another version of one of the JLLs.
 """
-const PROJECTURED_SOURCE_OFFERS = [
+const PROJECTURED_SOURCE_OFFERS = (
     SourceOffer("alsa-lib", "1.2.16.1"; jll = "alsa_jll", jll_version = "1.2.16+0",
         url = "https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.16.1.tar.bz2",
         sha256 = "f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e",
@@ -181,7 +181,7 @@ const PROJECTURED_SOURCE_OFFERS = [
         notes = "MIT, with the LGPL-2.1 part src/dl-cache.h in libjulia-internal. The " *
                 "SHA-256 is the one of\n" *
                 "julia-1.13.0.sha256 of the Julia project."),
-]
+)
 
 """
     APPLICATION_OPTIONS
@@ -200,7 +200,7 @@ The groups:
 - `:fault` — what the program does with a fault;
 - `:files` — the folder that the Files pane lists.
 """
-const APPLICATION_OPTIONS = [
+const APPLICATION_OPTIONS = (
     (group = :assistant, label = "--assistant=ollama|anthropic|acp|none",
      description = "the model backend of the assistant, an external\nagent (acp), or no assistant (default: the\nsettings, ollama at first)"),
     (group = :assistant, label = "--model=NAME",
@@ -217,7 +217,7 @@ const APPLICATION_OPTIONS = [
      description = "stop at the first fault and print its stack,\ninstead of surviving it"),
     (group = :assistant, label = "--agent-command=COMMAND",
      description = "the command line of the external agent of\n--assistant=acp (default: the settings,\nthe built-in Claude Code agent at first)"),
-]
+)
 
 """
     make_application_usage(description; synopsis = "[options] [files...]",
@@ -254,14 +254,14 @@ end
 What a machine needs to run a `projectured` distribution, as the lines of its
 README.
 """
-const PROJECTURED_REQUIREMENTS = [
+const PROJECTURED_REQUIREMENTS = (
     "Linux on x86-64.",
     "A display for the native window, or a web browser with --backend=web.",
     "For the assistant: an Ollama server with a pulled model, an Anthropic " *
         "API key in the environment variable ANTHROPIC_API_KEY, or, with " *
         "--assistant=acp, Claude Code installed and signed in, or another agent of " *
         "the Agent Client Protocol, signed in with its own sign-in.",
-]
+)
 
 """
     PROJECTURED_LICENCES
@@ -270,7 +270,7 @@ The licence files of the repository, which the archive of a distribution and
 every released package carry: the Mozilla Public License 2.0. It asks that a
 copy of the code carries its text.
 """
-const PROJECTURED_LICENCES = ["LICENSE"]
+const PROJECTURED_LICENCES = ("LICENSE",)
 
 """
     PROJECTURED_CREDITS
@@ -279,10 +279,10 @@ Sentences that the licence of a library in the binary asks to appear in its
 documentation: the IJG licence of libjpeg-turbo, and the FreeType License, with
 the year of the FreeType that the binary carries (2.14.3, copyright 1996-2026).
 """
-const PROJECTURED_CREDITS = [
+const PROJECTURED_CREDITS = (
     "This software is based in part on the work of the Independent JPEG Group.",
     "Portions of this software are copyright © 2026 The FreeType Project " *
-        "(https://freetype.org). All rights reserved."]
+        "(https://freetype.org). All rights reserved.")
 
 """
     PROJECTURED_EXTRA_TEXTS
@@ -292,7 +292,7 @@ The licence texts that the archive takes from this repository, as
 `share/julia/cert.pem` are under MPL-2.0, and their JLL names no artifact to take
 the text from. It is the text of `LICENSE`.
 """
-const PROJECTURED_EXTRA_TEXTS = ["MozillaCACerts" => "LICENSE"]
+const PROJECTURED_EXTRA_TEXTS = ("MozillaCACerts" => "LICENSE",)
 
 """
     PROJECTURED_DATA_TEXTS
@@ -301,9 +301,9 @@ The licence texts of the data from others that the code of a `projectured` binar
 holds, as `"<name>" => "<file>"`: the colours of the Radix, Tailwind and Solarized
 palettes, each under the MIT License, which asks for its notice in every copy.
 """
-const PROJECTURED_DATA_TEXTS = ["RadixColors" => "asset/licence/RadixColors-MIT.txt",
+const PROJECTURED_DATA_TEXTS = ("RadixColors" => "asset/licence/RadixColors-MIT.txt",
                                 "TailwindCSS" => "asset/licence/TailwindCSS-MIT.txt",
-                                "Solarized" => "asset/licence/Solarized-MIT.txt"]
+                                "Solarized" => "asset/licence/Solarized-MIT.txt")
 
 """
     PROJECTURED_SOURCE
@@ -320,8 +320,8 @@ The folders of the repository that a `projectured` binary reads while it runs,
 as `"<folder>" => "<folder in the bundle>"`: the web client, and the guides
 that the assistant reads. The binary reads them from the bundle.
 """
-const PROJECTURED_ASSETS = ["asset/web" => "share/projectured/web",
-                            "documentation" => "share/projectured/documentation"]
+const PROJECTURED_ASSETS = ("asset/web" => "share/projectured/web",
+                            "documentation" => "share/projectured/documentation")
 
 """
     make_projectured_usage(backends) -> Usage
@@ -341,13 +341,13 @@ adapters, so that it opens every format: the console and PDF backends and the
 domains. A binary holds a fixed set of packages, so it loads the platform and not
 the umbrella, and AutoIntegration has no part in it.
 """
-const PROJECTURED_APPLICATION_IMPORTS = ["ProjecturedConsole", "ProjecturedPDF",
+const PROJECTURED_APPLICATION_IMPORTS = ("ProjecturedConsole", "ProjecturedPDF",
     "ProjecturedJSON", "ProjecturedYAML", "ProjecturedXML", "ProjecturedMarkdown",
     "ProjecturedRST", "ProjecturedBook", "ProjecturedMath", "ProjecturedJulia",
     "ProjecturedSQL", "ProjecturedDatabase", "ProjecturedGraph", "ProjecturedChart",
     "ProjecturedSequenceChart", "ProjecturedDBCatalog", "ProjecturedFormula",
     "ProjecturedFSM", "ProjecturedProcess", "ProjecturedGit", "ProjecturedPivot",
-    "ProjecturedWorkflow", "ProjecturedResearch", "ProjecturedMermaid"]
+    "ProjecturedWorkflow", "ProjecturedResearch", "ProjecturedMermaid")
 
 """
     build_projectured_executable(; name = "projectured", backends = (:sdl, :web),
@@ -443,7 +443,7 @@ function build_projectured_distribution(; name::AbstractString = "projectured",
                        credits = PROJECTURED_CREDITS,
                        extra_texts = PROJECTURED_EXTRA_TEXTS,
                        data_texts = PROJECTURED_DATA_TEXTS,
-                       expect = vcat(["share/projectured/font"], last.(PROJECTURED_ASSETS)),
+                       expect = ["share/projectured/font", last.(PROJECTURED_ASSETS)...],
                        check = check_projectured_copy)
 end
 
@@ -457,9 +457,9 @@ machine of the user, or serves only the development of this repository, as
 `ProjecturedAll` does and as the stand-ins of the developer
 environments, [`ENVIRONMENT_STAND_INS`](@ref), do.
 """
-const PROJECTURED_RELEASE_EXCLUSIONS = ["ProjecturedAdaptagrams", "ProjecturedBench",
+const PROJECTURED_RELEASE_EXCLUSIONS = ("ProjecturedAdaptagrams", "ProjecturedBench",
                                         "ProjecturedBuild", "ProjecturedBuilder", "ProjecturedREPL",
-                                        [stand_in.name for stand_in in ENVIRONMENT_STAND_INS]...]
+                                        [stand_in.name for stand_in in ENVIRONMENT_STAND_INS]...)
 
 """
     PROJECTURED_PACKAGE_ASSETS
@@ -470,16 +470,16 @@ of its tests, reads while it runs, as
 the same place relative to the source of the package as in the repository, so
 the code that reads it needs no change.
 """
-const PROJECTURED_PACKAGE_ASSETS = Dict(
-    "ProjecturedKernel" => ["documentation" => "documentation"],
-    "ProjecturedPlatform" => ["asset/font" => "asset/font"],
-    "ProjecturedWeb" => ["asset/web" => "asset/web", "asset/font" => "asset/font"],
-    "ProjecturedPlatformExample" => ["asset/image/file.png" => "asset/image/file.png",
-                                     "asset/image/projectured.png" => "asset/image/projectured.png"],
-    "ProjecturedMarkdownTest" => ["asset/image/file.png" => "asset/image/file.png"],
-    "ProjecturedSDLTest" => ["example/projectured/ExampleWorkload.jl" =>
-                             "example/projectured/ExampleWorkload.jl"],
-    "ProjecturedTest" => ["test/suite" => "test/suite"])
+const PROJECTURED_PACKAGE_ASSETS = (
+    "ProjecturedKernel" => ("documentation" => "documentation",),
+    "ProjecturedPlatform" => ("asset/font" => "asset/font",),
+    "ProjecturedWeb" => ("asset/web" => "asset/web", "asset/font" => "asset/font"),
+    "ProjecturedPlatformExample" => ("asset/image/file.png" => "asset/image/file.png",
+                                     "asset/image/projectured.png" => "asset/image/projectured.png"),
+    "ProjecturedMarkdownTest" => ("asset/image/file.png" => "asset/image/file.png",),
+    "ProjecturedSDLTest" => ("example/projectured/ExampleWorkload.jl" =>
+                             "example/projectured/ExampleWorkload.jl",),
+    "ProjecturedTest" => ("test/suite" => "test/suite",))
 
 """
     PROJECTURED_JULIA_COMPAT
@@ -497,7 +497,7 @@ const PROJECTURED_JULIA_COMPAT = "1.12"
 The Julia versions on which the workflow of the release repository tests each
 package: the oldest that the packages name in their `[compat]`.
 """
-const PROJECTURED_CI_JULIA_VERSIONS = [PROJECTURED_JULIA_COMPAT]
+const PROJECTURED_CI_JULIA_VERSIONS = (PROJECTURED_JULIA_COMPAT,)
 
 """
     PROJECTURED_REGISTRY_URL
@@ -568,7 +568,7 @@ The repository of each package of another author that an integration joins, as
 `"<package>" => "<url>"`, for the links of the front page. An integration that
 joins a package without an entry stops the release.
 """
-const PROJECTURED_JOINED_PACKAGE_URLS = Dict(
+const PROJECTURED_JOINED_PACKAGE_URLS = (
     "DataFrames" => "https://github.com/JuliaData/DataFrames.jl",
     "FFMPEG" => "https://github.com/JuliaIO/FFMPEG.jl",
     "ModelContextProtocol" => "https://github.com/JuliaSMLM/ModelContextProtocol.jl",
@@ -585,7 +585,7 @@ what the package holds or does, for a person who does not know ProjecturEd, and
 the document that says more. A released package without an entry stops the
 release.
 """
-const PROJECTURED_PACKAGE_READMES = Dict(
+const PROJECTURED_PACKAGE_READMES = (
     "Projectured" =>
         (summary = "The umbrella package of ProjecturEd: it loads the kernel, the platform and AutoIntegration, and gives the names that most users call.",
          document = "documentation/guide/own-project-guide.md"),
@@ -747,7 +747,7 @@ function build_projectured_package_release!(output::AbstractString;
                                               kwargs...)
     build_package_release!(context;
                            packages = collect_projectured_release_packages(context),
-                           output = output, assets = PROJECTURED_PACKAGE_ASSETS,
+                           output = output, assets = Dict(PROJECTURED_PACKAGE_ASSETS),
                            licences = PROJECTURED_LICENCES,
                            readme = name -> _format_projectured_package_readme(context, name),
                            tests = name -> _find_projectured_release_test(context, name),
@@ -787,10 +787,11 @@ end
 # The README of the folder of one released package, which is also its page on
 # GitHub: what it is, how to install and load it, and where its source is.
 function _format_projectured_package_readme(context::BuildContext, name)
-    haskey(PROJECTURED_PACKAGE_READMES, name) ||
+    readmes = Dict(PROJECTURED_PACKAGE_READMES)
+    haskey(readmes, name) ||
         error("build_projectured_package_release!: $name has no README; add it to " *
               "PROJECTURED_PACKAGE_READMES")
-    readme = PROJECTURED_PACKAGE_READMES[name]
+    readme = readmes[name]
     """
     # $name
 
@@ -870,10 +871,12 @@ function _format_projectured_release_overview(context::BuildContext, names)
     badge(name) = _find_projectured_release_test(context, name) === nothing ? "" :
         "[![tests]($PROJECTURED_RELEASE_URL/actions/workflows/$name.yml/badge.svg)]" *
         "($PROJECTURED_RELEASE_URL/actions/workflows/$name.yml)"
+    readmes = Dict(PROJECTURED_PACKAGE_READMES)
     rows = join(["| [$name]($name) | $(badge(name)) | " *
-                 "$(PROJECTURED_PACKAGE_READMES[name].summary) |\n" for name in order])
+                 "$(readmes[name].summary) |\n" for name in order])
     # An integration declares a trigger beside the umbrella: the package that it joins.
     integrations = String[]
+    joined_urls = Dict(PROJECTURED_JOINED_PACKAGE_URLS)
     for name in order
         declaration = _find_auto_integration(context, name)
         declaration === nothing && continue
@@ -881,8 +884,8 @@ function _format_projectured_release_overview(context::BuildContext, names)
                         by = trigger -> (trigger != "Projectured", trigger))
         joined = filter(!=("Projectured"), triggers)
         isempty(joined) && continue
-        links = [haskey(PROJECTURED_JOINED_PACKAGE_URLS, package) ?
-                 "[$package]($(PROJECTURED_JOINED_PACKAGE_URLS[package]))" :
+        links = [haskey(joined_urls, package) ?
+                 "[$package]($(joined_urls[package]))" :
                  error("build_projectured_package_release!: $name joins $package, which has no " *
                        "repository; add it to PROJECTURED_JOINED_PACKAGE_URLS")
                  for package in joined]

@@ -18,8 +18,8 @@ const sql_table_example         = Example("sql_table",         make_sql_document
 
 # The ODBC tier's example slice (sweep-safe subset — the fully-walked
 # dvdrental_object view is excluded, as above).
-const odbc_examples = Example[
+const odbc_examples = ImmutableList{Example}([
     dbcatalog_example,
     dvdrental_catalog_example,
     sql_table_example,
-]
+])

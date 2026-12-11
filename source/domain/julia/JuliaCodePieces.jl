@@ -12,11 +12,11 @@
 const _JULIA_CODE_TOKEN = r"(?<comment>#.*)|(?<string>\"(?:[^\"\\]|\\.)*\"?)|(?<char>'(?:[^'\\]|\\.)')|(?<operator>::|[&|<>=!+\-*/^%÷∈≤≥≠]+)|(?<symbol>:[A-Za-z_][A-Za-z0-9_!]*)|(?<number>\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|(?<word>[A-Za-z_][A-Za-z0-9_!]*)"
 
 # The words that the keyword role colors.
-const _JULIA_CODE_KEYWORDS = Set(["if", "else", "elseif", "end", "for", "while", "function", "return",
-                                  "let", "begin", "do", "try", "catch", "finally", "where", "in", "isa"])
+const _JULIA_CODE_KEYWORDS = ImmutableSet(["if", "else", "elseif", "end", "for", "while", "function", "return",
+                                           "let", "begin", "do", "try", "catch", "finally", "where", "in", "isa"])
 
 # The words that are a value, by the text role of `JuliaTheme` that colors each.
-const _JULIA_CODE_CONSTANTS = Dict("true" => :bool_text, "false" => :bool_text, "nothing" => :nothing_text)
+const _JULIA_CODE_CONSTANTS = ImmutableTable("true" => :bool_text, "false" => :bool_text, "nothing" => :nothing_text)
 
 # The text role of `JuliaTheme` that colors a token, or `nothing` for a name,
 # which keeps the color of the field.

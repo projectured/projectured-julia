@@ -1548,7 +1548,7 @@ _strip_end(s::ChartStripSeries, view) =
     s.x_end === nothing ? view.x_max : Float64(s.x_end)
 
 """
-    _strip_spans(g, index) -> Vector{Tuple{Int,Int,Int}}
+    _strip_spans(g, index) -> AbstractVector{Tuple{Int,Int,Int}}
 
 The `(left, right, code)` pixel spans a strip draws over the visible window:
 clipped to the window, runs of equal values coalesced, and sub-pixel runs folded
@@ -1564,7 +1564,7 @@ column rebuilds the layout, where a cache filled on demand would have gone stale
 behind an unchanged one. (Strips contribute no y bounds, so nothing else in the
 layout reads `values`.)
 """
-const _NO_SPANS = Tuple{Int,Int,Int}[]
+const _NO_SPANS = ImmutableList{Tuple{Int,Int,Int}}()
 
 _strip_spans(g, index::Int) = get(g.strip_spans, index, _NO_SPANS)
 
@@ -2654,7 +2654,7 @@ function compute_context_menu(plot::ChartPlot)
 end
 
 const _CHART_MENU_BINDINGS =
-    GestureBinding[make_context_menu_binding(compute_context_menu; description = "Show the menu of the chart")]
+    ImmutableList{GestureBinding}([make_context_menu_binding(compute_context_menu; description = "Show the menu of the chart")])
 
 # The zoom of a chart with axes: the keys, the menu and the buttons start the same
 # commands. A key with no change, such as Ctrl+0 on a chart that shows all its

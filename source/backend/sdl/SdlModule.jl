@@ -33,6 +33,7 @@ using ..EditorModule
 using ..EventModule
 using ..FaultModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..IoMapModule
 using ..ProjectionModule
 using ..ReferenceModule

@@ -21,6 +21,7 @@ using ..CollectionModule
 using ..DocumentModule
 using ..EventModule
 using ..GestureModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..OperationModule

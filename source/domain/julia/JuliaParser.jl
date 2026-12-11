@@ -31,7 +31,7 @@
 # knows how to render. Anything outside these sets falls through to `JuliaCall`,
 # which is lossless for display.
 
-const BINARY_OPERATORS = Set{Symbol}([
+const BINARY_OPERATORS = ImmutableSet{Symbol}([
     :+, :-, :*, :/, :^, :%, :÷, :(==), :(!=), :(<), :(>), :(<=), :(>=),
     :(===), :(!==), :isa, :in, :∈, :∉, :(=>), :|>,
     :&, :|, :⊻, :\, ://, :<<, :>>, :>>>,
@@ -39,9 +39,9 @@ const BINARY_OPERATORS = Set{Symbol}([
     :.+, :.-, :.*, :./, :.^, :.%,
     Symbol(".=="), Symbol(".!="), Symbol(".<"), Symbol(".>"), Symbol(".<="), Symbol(".>=")])
 
-const UNARY_OPERATORS = Set{Symbol}([:-, :!, :~])
+const UNARY_OPERATORS = ImmutableSet{Symbol}([:-, :!, :~])
 
-const COMPOUND_ASSIGNMENTS = Set{Symbol}([:(+=), :(-=), :(*=), :(/=)])
+const COMPOUND_ASSIGNMENTS = ImmutableSet{Symbol}([:(+=), :(-=), :(*=), :(/=)])
 
 # ── Entry points ──────────────────────────────────────────────────────────────
 

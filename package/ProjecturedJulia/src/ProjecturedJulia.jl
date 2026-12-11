@@ -19,7 +19,7 @@ using ProjecturedKernel
 using ProjecturedPlatform
 
 using ProjecturedKernel: CellModule, DocumentModule, EventModule, GestureBindingModule,
-    IoMapModule, OperationModule, ProjectionModule, ReferenceModule, SelectionModule
+    ImmutableModule, IoMapModule, OperationModule, ProjectionModule, ReferenceModule, SelectionModule
 using ProjecturedPlatform: ArrangementModule, CollectionModule, DisplayModule, DomainModule,
     FileFormatModule, GraphicsModule, NaturalModule, ProjectionAlgebraModule,
     SerializationModule, StyleModule, SyntaxModule, TextModule, TooltipModule, UndoModule,

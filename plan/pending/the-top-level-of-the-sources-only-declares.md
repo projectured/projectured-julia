@@ -542,6 +542,25 @@ patterns of examples, and 3 tables with a write.
   are: the test binds it, and the code reads it.
 - **D13. The test packages are not the program.** Their 194 values are fixtures of the tests,
   and the check of part 1 does not read them.
+- **D14. The form of each reference value of part 4.** The 107 values have three forms, and each
+  gets its own end:
+  - A step, or a tuple or a list of steps (88 values), takes the `IC` form. The kind
+    constructor that `@document` makes takes the selection too, as
+    `ICFieldReferenceStep("children", nothing)`, so `ReferenceStep.jl` gets
+    `ICFieldReferenceStep(name)` and `ICRangeReferenceStep(start, stop)`, beside
+    `ElementReferenceStep`. A copy of a selection keeps the step objects of the path that it
+    copies (`strip_reference_types`), and a caret move writes the start and the stop of the last
+    range step of a stored selection in place (`_mutate_terminal_step!`). So a write into a
+    constant step is possible, and the `IC` form makes it fail at once.
+  - A whole path (16 values: `ConcreteReference`, `Reference(…)`, `@reference`,
+    `extend_reference`) and a document (`_FRAME_CHOICE_NOTE`, `_SUMMARY_CHOICE_NOTE`) becomes
+    a function that makes it at each use, as `_make_insertion_cursor()`. A node of a path holds
+    reactive cells (`@cell_struct`), and the kernel has no `IC` form of a path. The alternative,
+    an `IC` form of the path in the kernel, is a new mechanism of the kernel; it is not in this
+    plan.
+  - `inset_default` gets cells that can not change: `Inset` gets the type of its cells as a
+    type parameter. The alternative, a function at each of its 67 uses, makes 12 reactive cells
+    for each card at each print.
 
 **The parts of step 5:**
 
@@ -583,6 +602,26 @@ patterns of examples, and 3 tables with a write.
    bound of 3.0 while 8 workers ran); alone it gives 13 pass, 0 fail.
 3. **The data:** the 170 tables, lists and sets with no write, and the 25 of the examples, get
    a type of D10 or a tuple. A write that the search missed fails in the suites.
+   *Done (2026-12-11).* The 192 data values of the list got a type of D10 or a tuple, in about
+   190 files. `_DECLARED_INDEX` is a cache that `get!` fills, so it moved to part 6. Found in
+   the work:
+   - A value of a type that can not change can hold a list in a field. `StandIn.keeps`,
+     `StandIn.named_by` and `SourceOffer.patches` are tuples now, because the builder does not
+     depend on the kernel; `SearchQuestion.expected` is an `ImmutableList{String}`; the fields
+     of `GesturePattern.modifiers`, `TablePalette`, `ResultCodes`, `StreamWindow` and
+     `_TableHeaderLevels` hold types of D10. `_VECTOR_PROTOCOL` holds the names in `Base`, and
+     `@forward_vector_protocol` makes the expressions.
+   - Julia converts a vector only to an `Array` type. So `ImmutableList` got a `convert` from a
+     vector, and a field or an item of the type `ImmutableList{T}` takes a vector.
+   - A signature that names a concrete collection does not take the type of D10:
+     `_binary_operator(token, level::Set{Symbol})` of the math parser takes an
+     `AbstractSet{Symbol}` now. The suites found no other.
+   - A `DateFormat` is a mutable struct, so `_RESEARCH_TIME_FORMAT` and
+     `_WORKFLOW_TIME_FORMAT` hold the text of the format.
+   - The lists after the part: 389 known values (228 of the examples, 107 references, 30 of a
+     session, 16 caches, 1 fact of the process, 7 checks) and the 6 that stay. Ten values now
+     show the part inside them: the 8 lists of examples hold an `Example` with its cache
+     (part 5), and the two prefixes of the terminal hold reference steps (part 4).
 4. **The references:** the 105 constants in their cell form get the `IC…` form.
 5. **The example cache:** `Example` keeps no built document; a test that needs the same
    document twice keeps it in a local variable.

@@ -35,6 +35,7 @@ using ..DocumentModule
 using ..EditorModule
 using ..FileFormatModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..OperationModule
 using ..ProjectionAlgebraModule
 using ..ReferenceModule

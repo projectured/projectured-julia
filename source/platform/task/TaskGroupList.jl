@@ -47,8 +47,8 @@ function TaskGroupList(; groups::CellVector = CellVector())
 end
 
 # The columns of the table of the Tasks pane, and their shares of its width.
-const _TASK_LIST_COLUMNS = ["title", "identifier", "kind", "started_by", "state", "counts", "progress", "elapsed"]
-const _TASK_LIST_SHARES = [4, 1, 2, 2, 1, 3, 1, 1]
+const _TASK_LIST_COLUMNS = ("title", "identifier", "kind", "started_by", "state", "counts", "progress", "elapsed")
+const _TASK_LIST_SHARES = ImmutableList{Int}([4, 1, 2, 2, 1, 3, 1, 1])
 
 # The open row of `list` that the buttons of the Tasks pane act on: the item whose
 # identifier `selected` names, or `nothing` when no open row has it.

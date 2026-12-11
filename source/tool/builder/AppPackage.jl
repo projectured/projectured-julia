@@ -284,7 +284,7 @@ function _compute_app_load_order(context::BuildContext, packages, imports)
 end
 
 """
-    StandIn(name, uuid; version, keeps = Pair{String,String}[], named_by = String[])
+    StandIn(name, uuid; version, keeps = (), named_by = ())
 
 A JLL package that a binary must not carry: [`write_app_package`](@ref) writes a
 package of the same `name` and `uuid` in its place.
@@ -304,15 +304,15 @@ struct StandIn
     name::String
     uuid::String
     version::String
-    keeps::Vector{Pair{String,String}}
-    named_by::Vector{String}
+    keeps::Tuple{Vararg{Pair{String,String}}}
+    named_by::Tuple{Vararg{String}}
 end
 
 StandIn(name::AbstractString, uuid::AbstractString; version::AbstractString,
-        keeps = Pair{String,String}[], named_by = String[]) =
+        keeps = (), named_by = ()) =
     StandIn(String(name), String(uuid), String(version),
-            Pair{String,String}[String(k) => String(v) for (k, v) in keeps],
-            String[String(package) for package in named_by])
+            Tuple(String(k) => String(v) for (k, v) in keeps),
+            Tuple(String(package) for package in named_by))
 
 # A package in place of a JLL: the same name and uuid, the version that it claims,
 # the dependencies it keeps, and the three bindings that a user of a JLL reads, all

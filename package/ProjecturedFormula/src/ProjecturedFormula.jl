@@ -18,7 +18,7 @@ using ProjecturedPlatform
 
 using ProjecturedJulia: JuliaModule
 using ProjecturedKernel: AgentModule, CellModule, DocumentModule, EditorModule, EventModule,
-    GestureBindingModule, GestureModule, IntentModule, IoMapModule, OperationModule,
+    GestureBindingModule, GestureModule, ImmutableModule, IntentModule, IoMapModule, OperationModule,
     ProjectionModule, ReferenceModule, ToolModule
 using ProjecturedMath: MathModule
 using ProjecturedPlatform: AssistantModule, CollectionModule, DomainModule, LayoutModule,

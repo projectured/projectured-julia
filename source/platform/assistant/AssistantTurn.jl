@@ -671,8 +671,8 @@ function _make_user_turn_content(t::ConversationTurn)
 end
 
 # The types of a picture that a model reads, by the extension of its file.
-const _PICTURE_TYPES = Dict(".png" => "image/png", ".jpg" => "image/jpeg", ".jpeg" => "image/jpeg",
-                            ".gif" => "image/gif", ".webp" => "image/webp")
+const _PICTURE_TYPES = ImmutableTable(".png" => "image/png", ".jpg" => "image/jpeg", ".jpeg" => "image/jpeg",
+                                      ".gif" => "image/gif", ".webp" => "image/webp")
 
 # The bytes of the file of a picture, or `nothing` when the file is gone or is of
 # a type that a model does not read.
@@ -1122,7 +1122,7 @@ end
 
 # The natural format of the media type of a result, the extension that the
 # parsers of the session are keyed by, or `nothing` for a text that is only text.
-const _RESULT_FORMATS = Dict(
+const _RESULT_FORMATS = ImmutableTable(
     "text/markdown" => :md, "text/x-julia" => :jl, "application/json" => :json,
     "application/xml" => :xml, "text/xml" => :xml, "application/yaml" => :yaml, "text/yaml" => :yaml)
 

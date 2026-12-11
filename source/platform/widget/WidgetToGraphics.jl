@@ -473,7 +473,7 @@ end
 WidgetBoxIoMap(projection, input, output, box) =
     WidgetBoxIoMap(projection, input, output, box, _NO_DRAWN_TEXT_LINES)
 
-const _NO_DRAWN_TEXT_LINES = DrawnTextLine[]
+const _NO_DRAWN_TEXT_LINES = ImmutableList{DrawnTextLine}()
 
 # The IO map of a widget that holds children: the fields of a `ChildrenIoMap`,
 # whose `child_iomaps` holds an `(x, y, child_iomap)` entry for each child, and

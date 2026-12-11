@@ -50,6 +50,7 @@ using ..FocusModule
 using ..GestureBindingModule
 using ..GestureModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..IoMapModule
 using ..LayoutModule
 using ..LlmModule

@@ -498,7 +498,7 @@ end
 # Arm words this DSL does not accept, and what to write instead. They raise where
 # written, so a block that uses one gets a message that names the word to write.
 # `_parse_arm_pattern` gives `prefix` a message of its own.
-const REFERENCE_RETIRED_ARMS = Dict(
+const REFERENCE_RETIRED_ARMS = ImmutableTable(
     :at_or_below => "within",
     :at_or_above => "toward")
 
@@ -572,8 +572,10 @@ end
 
 # The value of an arm that does not match. The generated arms and the match branch
 # that an extension step returns (`match_reference_step`) name it as `_NO_MATCH`, and
-# the expansion reads it from this module, so no call allocates one.
-const _NO_MATCH = Base.RefValue{Any}()
+# the expansion reads it from this module. It is the one value of its own type, so no
+# call allocates one and no code can write into it.
+struct _NoMatch end
+const _NO_MATCH = _NoMatch()
 
 # Returns (expr, boundnames)
 #

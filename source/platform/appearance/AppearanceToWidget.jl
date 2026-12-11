@@ -138,9 +138,9 @@ function _step_font_family(font::StyleFont, delta::Integer)
 end
 
 # The names of the weights on the scale of CSS.
-const _FONT_WEIGHT_NAMES = Dict(100 => "Thin", 200 => "Extra Light", 300 => "Light",
-                                400 => "Regular", 500 => "Medium", 600 => "Semi Bold",
-                                700 => "Bold", 800 => "Extra Bold", 900 => "Black")
+const _FONT_WEIGHT_NAMES = ImmutableTable(100 => "Thin", 200 => "Extra Light", 300 => "Light",
+                                          400 => "Regular", 500 => "Medium", 600 => "Semi Bold",
+                                          700 => "Bold", 800 => "Extra Bold", 900 => "Black")
 
 _get_font_weight_name(weight::Integer) = get(_FONT_WEIGHT_NAMES, Int(weight), string(weight))
 
@@ -770,7 +770,7 @@ function _get_color_setting_values(colors::AppearanceColors, field::Symbol)
     field === :color_palette && return get_palette_names()
     field === :color_accent && return [:system; [hue for hue in PALETTE_HUES if hue !== :neutral]]
     palette = something(find_palette(colors.color_palette), find_palette(DEFAULT_PALETTE_NAME))
-    copy(get_palette_neutrals(palette))
+    collect(get_palette_neutrals(palette))
 end
 
 # The value `delta` values away from the colour setting `field` of `colors`.

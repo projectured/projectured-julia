@@ -32,7 +32,7 @@
 # than the docutils set: every character docutils allows but this omits would
 # collide with a construct that starts a line (`|` with a line block, `>` with
 # a quote), and none of them adorns a title in the corpus.
-const _ADORNMENT_CHARS = Set{Char}("=-~^+*#\"'`:._")
+const _ADORNMENT_CHARS = ImmutableSet{Char}("=-~^+*#\"'`:._")
 
 _blank(line::AbstractString) = all(isspace, line)
 
@@ -588,8 +588,8 @@ _build(s::_Section) = RstSection(s.level, s.title.adornment, _parse_inline(s.tit
 # a page of that corpus writes `*.host.numApps = 1` in running prose, and without the
 # rule that a start-string is followed by a non-blank and an end-string is
 # preceded by a non-blank, every such wildcard would open an emphasis span.
-const _PRE_OK  = Set{Char}(" \t\n-:/'\"<([{")
-const _POST_OK = Set{Char}(" \t\n-.,:;!?\\/'\")]}>")
+const _PRE_OK  = ImmutableSet{Char}(" \t\n-:/'\"<([{")
+const _POST_OK = ImmutableSet{Char}(" \t\n-.,:;!?\\/'\")]}>")
 
 # May a delimiter of `width` characters start a span at `i`?
 function _start_ok(cs::Vector{Char}, i::Int, width::Int)

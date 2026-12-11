@@ -14,7 +14,7 @@ module ProjecturedConsole
 using ProjecturedKernel
 using ProjecturedPlatform
 
-using ProjecturedKernel: BackendModule, EditorModule, EventModule
+using ProjecturedKernel: BackendModule, EditorModule, EventModule, ImmutableModule
 using ProjecturedPlatform: StyleModule, TextModule
 
 include("../../../source/backend/console/ConsoleModule.jl")

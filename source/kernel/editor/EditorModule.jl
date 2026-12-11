@@ -49,6 +49,7 @@ using ..EventModule
 using ..FaultModule
 using ..FeedModule
 using ..GestureBindingModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..OperationModule

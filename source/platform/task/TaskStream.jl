@@ -44,15 +44,20 @@ The lines of the file of a stream around an offset, as
   last lines knows it from the count of the lines of the file. Else `0`.
 """
 struct StreamWindow
-    offsets::Vector{Int}
-    texts::Vector{String}
-    steps::Vector{Int}
+    offsets::ImmutableList{Int}
+    texts::ImmutableList{String}
+    steps::ImmutableList{Int}
     top::Int
-    before::Vector{Int}
-    before_steps::Vector{Int}
+    before::ImmutableList{Int}
+    before_steps::ImmutableList{Int}
     to_end::Int
     number::Int
 end
+
+StreamWindow(offsets::AbstractVector, texts::AbstractVector, steps::AbstractVector, top::Integer,
+             before::AbstractVector, before_steps::AbstractVector, to_end::Integer, number::Integer) =
+    StreamWindow(ImmutableList{Int}(offsets), ImmutableList{String}(texts), ImmutableList{Int}(steps), top,
+                 ImmutableList{Int}(before), ImmutableList{Int}(before_steps), to_end, number)
 
 const EMPTY_STREAM_WINDOW = StreamWindow(Int[], String[], Int[], 1, Int[], Int[], -1, 0)
 

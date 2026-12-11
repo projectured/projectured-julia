@@ -109,8 +109,8 @@ function _find_xml_namespace(elements)
 end
 
 # The table of the file: a dwell answers the note of the part under the pointer.
-const _XML_FILE_BINDINGS = GestureBinding[
-    make_tooltip_binding(_make_xml_part_note; description = "Show the path of the part")]
+const _XML_FILE_BINDINGS = ImmutableList{GestureBinding}([
+    make_tooltip_binding(_make_xml_part_note; description = "Show the path of the part")])
 
 @gestures XmlFile begin
     splice(_XML_FILE_BINDINGS)

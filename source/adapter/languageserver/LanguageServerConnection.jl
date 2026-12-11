@@ -96,10 +96,10 @@ const LANGUAGE_SERVER_STOP_TIMEOUT = 2.0
 const LANGUAGE_SERVER_REQUEST_TIMEOUT = 30.0
 
 # The kinds of semantic tokens of the protocol, which the client offers at the start.
-const _SEMANTIC_TOKEN_TYPES = ["namespace", "type", "class", "enum", "interface", "struct",
+const _SEMANTIC_TOKEN_TYPES = ImmutableList(["namespace", "type", "class", "enum", "interface", "struct",
     "typeParameter", "parameter", "variable", "property", "enumMember", "event", "function",
     "method", "macro", "keyword", "modifier", "comment", "string", "number", "regexp",
-    "operator", "decorator"]
+    "operator", "decorator"])
 
 """
     start_language_server!(connection) -> LanguageServerConnection

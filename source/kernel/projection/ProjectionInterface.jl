@@ -528,7 +528,7 @@ function get_children_container_type end
 # ── The gesture-binding seam (default in ProjectionGestureBindings.jl) ───────────────
 
 """
-    get_projection_gesture_bindings(projection, iomap) -> Vector{GestureBinding}
+    get_projection_gesture_bindings(projection, iomap) -> AbstractVector{GestureBinding}
 
 Gestures owned by a *projection* rather than a document (focus, collapse
 glyph, clipboard, …). The default answers an empty vector; a projection adds a

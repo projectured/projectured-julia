@@ -9,7 +9,7 @@ The role of the colour theme for each kind of semantic token of the protocol,
 and of the kinds that `clangd` adds (`concept`, `bracket`, `label`). A kind that
 is not here, such as `unknown`, gets no mark.
 """
-const SEMANTIC_TOKEN_ROLES = Dict{String, Symbol}(
+const SEMANTIC_TOKEN_ROLES = ImmutableTable{String, Symbol}(
     "namespace" => :module_name, "type" => :type_name, "class" => :type_name,
     "enum" => :type_name, "interface" => :type_name, "struct" => :type_name,
     "concept" => :type_name, "typeParameter" => :type_parameter, "parameter" => :parameter,

@@ -38,7 +38,7 @@ For the assistant.
     table::Any
 end
 
-const _WORKFLOW_LIST_COLUMNS = ["goal", "state", "active", "last_entry", "open_decisions", "within.name"]
+const _WORKFLOW_LIST_COLUMNS = ("goal", "state", "active", "last_entry", "open_decisions", "within.name")
 
 # The list over the open file list of the editor of the evaluation, with the files
 # that hold a workflow and the table of their workflows. The first content of an

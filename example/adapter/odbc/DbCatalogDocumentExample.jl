@@ -2,6 +2,7 @@ using ProjecturedDBCatalog.DbCatalogModule: DbCatalogRdbms, DbCatalogTable
 using ProjecturedDatabase.DatabaseModule: DatabaseCredentials, DatabaseInstance,
     get_db_catalog_foreign_keys
 using ProjecturedGraph.GraphModule: GraphEdge, GraphGraph, GraphVertex
+using ProjecturedKernel.ImmutableModule: ImmutableTable
 using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
 using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetTable
 
@@ -92,7 +93,7 @@ end
 # whole card — very wide (a `last_update timestamp without time zone` row alone is
 # wider than the 260px card floor). Map the verbose spellings to the conventional
 # short ER names so cards stay compact; unknown types pass through unchanged.
-const _SHORT_TYPES = Dict(
+const _SHORT_TYPES = ImmutableTable(
     "timestamp without time zone" => "timestamp",
     "timestamp with time zone"    => "timestamptz",
     "time without time zone"      => "time",

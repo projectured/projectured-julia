@@ -1,6 +1,6 @@
 # The walkthrough of the fault layer.
 
-const _FAULT_WALKTHROUGH = [
+const _FAULT_WALKTHROUGH = ImmutableList{String}([
     "# A store holds the faults that the barriers catch. An editor has one.",
     "store = FaultStore(capacity = 2); get_fault_records(store)",
     "# A policy says whether a barrier catches, and where a report goes. This one catches and is quiet.",
@@ -35,7 +35,7 @@ const _FAULT_WALKTHROUGH = [
     "is_fault_exception(ErrorException(\"x\")), is_fault_exception(InterruptException())",
     "# A strict policy catches nothing, so a test sees the exception.",
     "try run_fault_barrier!(() -> error(\"no such node\"), store; policy = make_strict_fault_policy(), backend = nothing, site = :print) catch exception; exception end",
-]
+])
 
 """
     print_fault_example(io::IO = stdout)

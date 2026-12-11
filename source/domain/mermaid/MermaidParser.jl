@@ -56,7 +56,7 @@ end
 _fail_mermaid_line(number, line, reason) = error("Mermaid: line $number, `$line`, $reason")
 
 # The words of a direction, and the direction that each names.
-const _MERMAID_DIRECTIONS = Dict("TD" => :tb, "TB" => :tb, "BT" => :bt, "LR" => :lr, "RL" => :rl)
+const _MERMAID_DIRECTIONS = ImmutableTable("TD" => :tb, "TB" => :tb, "BT" => :bt, "LR" => :lr, "RL" => :rl)
 
 # A text of the diagram as the tree holds it: each `<br/>` a line break.
 _read_mermaid_text(text::AbstractString) = replace(String(text), r"<br\s*/?>"i => "\n")
@@ -77,7 +77,7 @@ const _MERMAID_NOTE_PATTERN = r"^[Nn]ote\s+(over|left of|right of)\s+(\w+)(?:\s*
 
 # The kinds of a frame, and the keyword of a section after the first in each.
 const _MERMAID_FRAME_KINDS = (:alt, :opt, :loop, :par, :critical, :break)
-const _MERMAID_SECTION_KEYWORDS = Dict(:alt => "else", :par => "and", :critical => "option")
+const _MERMAID_SECTION_KEYWORDS = ImmutableTable(:alt => "else", :par => "and", :critical => "option")
 
 function _parse_mermaid_sequence_diagram(lines)
     root = Any[]
@@ -133,7 +133,7 @@ end
 
 # The shapes of a node, by the bracket that opens it, with the bracket that
 # closes it.
-const _MERMAID_NODE_BRACKETS = Dict('[' => (']', :rectangle), '(' => (')', :round), '{' => ('}', :diamond))
+const _MERMAID_NODE_BRACKETS = ImmutableTable('[' => (']', :rectangle), '(' => (')', :round), '{' => ('}', :diamond))
 
 # The links, the longest first, each with its line and its heads.
 const _MERMAID_LINKS = (("<-.->", :dotted, :both), ("<-->", :solid, :both), ("<==>", :thick, :both),

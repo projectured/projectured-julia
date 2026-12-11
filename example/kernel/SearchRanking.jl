@@ -19,7 +19,7 @@ What a question of a ranking asks:
   or `:log`, so a report can count each group apart.
 """
 const SearchQuestion = NamedTuple{(:sentence, :context, :expected, :kind, :source),
-                                  Tuple{String,String,Vector{String},Symbol,Symbol}}
+                                  Tuple{String,String,ImmutableList{String},Symbol,Symbol}}
 
 """
     make_search_question(question::ScaleQuestion) -> SearchQuestion

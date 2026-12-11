@@ -28,9 +28,9 @@ get_build_invocation() = get(ENV, "PROJECTURED_BUILD_COMMAND",
 
 The binaries that the command line builds, as `name => description`.
 """
-const BUILD_BINARIES = ["projectured" =>
+const BUILD_BINARIES = ("projectured" =>
     "the application: files in a window, a Files\n" *
-    "pane and an AI assistant"]
+    "pane and an AI assistant",)
 
 """
     COMPILER_SERVER_BUILD_OPTIONS
@@ -40,7 +40,7 @@ description)`: what every build command of this builder takes, here and in a
 repository that builds its binaries with it.
 [`apply_compiler_server_build_option!`](@ref) reads them.
 """
-const COMPILER_SERVER_BUILD_OPTIONS = [
+const COMPILER_SERVER_BUILD_OPTIONS = (
     ("--no-compiler-server", "--no-compiler-server",
      "compile the whole program with PackageCompiler,\n" *
      "also with a Julia that has the hooks of\n" *
@@ -49,7 +49,7 @@ const COMPILER_SERVER_BUILD_OPTIONS = [
     ("--found", "--found",
      "with CompilerServer.jl: make the first build again\n" *
      "now, a whole build"),
-]
+)
 
 """
     BUILD_OPTIONS
@@ -59,7 +59,7 @@ the application, and [`COMPILER_SERVER_BUILD_OPTIONS`](@ref). A key that ends in
 takes a value. The help text lists the table, and the parser refuses an option
 that the table does not name.
 """
-const BUILD_OPTIONS = [
+const BUILD_OPTIONS = (
     ("--distribution", "--distribution",
      "build for other machines: a fresh image for many\n" *
      "processor families, a test that a copy runs outside\n" *
@@ -103,7 +103,7 @@ const BUILD_OPTIONS = [
      "and compile nothing"),
     COMPILER_SERVER_BUILD_OPTIONS...,
     ("-h", "-h, --help", "print this text and exit"),
-]
+)
 
 """
     format_build_usage(; fixed = get_fixed_build_binary(), invocation = get_build_invocation()) -> String

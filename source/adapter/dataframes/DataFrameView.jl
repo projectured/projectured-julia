@@ -315,8 +315,8 @@ make_change(::typeof(jump_to_row!), view::ReferencedDocument, row::Integer; edit
 # A right click on the corner of the table opens the menu of the view
 # (`compute_context_menu`), which shows the hidden columns again.
 const _DATA_FRAME_VIEW_MENU =
-    GestureBinding[make_context_menu_binding(compute_context_menu;
-                                             description = "Show the menu of the view")]
+    ImmutableList{GestureBinding}([make_context_menu_binding(compute_context_menu;
+                                                             description = "Show the menu of the view")])
 
 @gestures DataFrameView begin
     KeyDown(:home; ctrl) => "Jump to the first row" => jump_to_row(doc, 1)

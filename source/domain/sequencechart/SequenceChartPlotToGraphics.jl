@@ -2631,7 +2631,7 @@ function compute_context_menu(plot::SequenceChartPlot)
 end
 
 const _SEQUENCE_CHART_MENU_BINDINGS =
-    GestureBinding[make_context_menu_binding(compute_context_menu; description = "Show the menu of the sequence chart")]
+    ImmutableList{GestureBinding}([make_context_menu_binding(compute_context_menu; description = "Show the menu of the sequence chart")])
 
 # The zoom of a sequence chart: the keys, the menu and the buttons start the same
 # commands, which the window of the plot does. A key with no change, such as

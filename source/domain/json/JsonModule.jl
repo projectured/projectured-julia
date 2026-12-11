@@ -43,6 +43,7 @@ using ..DomainModule
 using ..EventModule
 using ..FocusModule
 using ..GestureBindingModule
+using ..ImmutableModule
 using ..OperationModule
 using ..PrimitiveModule
 using ..ProjectionAlgebraModule

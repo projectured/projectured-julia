@@ -17,6 +17,7 @@
 
 using ProjecturedJSON.JsonModule: JsonInsertion
 using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.ImmutableModule: ImmutableList
 using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
 using ProjecturedKernel.PlaybackModule: play_live!
 using ProjecturedKernel.ReferenceModule: @reference, EmptyReference
@@ -272,9 +273,9 @@ const json_build_live = LiveExample("json_build", json_build_example,
     initial_selection = EmptyReference(),
     width = 760, height = 1000)
 
-const live_examples = LiveExample[
+const live_examples = ImmutableList{LiveExample}([
     json_typein_live,
     json_select_and_edit_live,
     json_insert_live,
     json_build_live,
-]
+])

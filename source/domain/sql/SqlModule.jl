@@ -7,6 +7,7 @@ and `SqlToCellTable` executes it against a `DatabaseInstance`.
 """
 module SqlModule
 
+using ..ImmutableModule
 using ..ReferenceModule   # `@document` injects the implicit `selection::Union{Nothing, Reference}` field
 
 # Imported to extend: this module adds a method to each of these.

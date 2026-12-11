@@ -259,7 +259,7 @@ end
 # The menu of an arranged document on a right click: the edits of the value under
 # the pointer, which filter or sort the collection that holds it.
 const _ARRANGEMENT_MENU =
-    GestureBinding[make_context_menu_binding(_make_arrangement_menu; description = "Show the arrangement menu")]
+    ImmutableList{GestureBinding}([make_context_menu_binding(_make_arrangement_menu; description = "Show the arrangement menu")])
 
 # The keys of find in an arranged document, and the menu of a value. The keys
 # reach this table when the document does not answer them; Return moves only

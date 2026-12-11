@@ -106,7 +106,7 @@ end
 # The colour of each accent that a system names: the solid step (step 9) of the
 # hue of the default palette that the name means, so the appearance finds that hue.
 # A grey accent names no hue.
-const _NAMED_ACCENT_COLORS = Dict{String,NTuple{3,UInt8}}(
+const _NAMED_ACCENT_COLORS = ImmutableTable{String,NTuple{3,UInt8}}(
     "red" => (0xe5, 0x48, 0x4d), "orange" => (0xf7, 0x6b, 0x15),
     "yellow" => (0xff, 0xc5, 0x3d), "green" => (0x30, 0xa4, 0x6c),
     "teal" => (0x12, 0xa5, 0x94), "blue" => (0x3e, 0x63, 0xdd),
@@ -140,8 +140,8 @@ end
 
 # The accents of macOS by their number in `AppleAccentColor`: -1 is graphite, a
 # grey, and no number is the default blue.
-const _MACOS_ACCENT_NAMES = Dict(0 => "red", 1 => "orange", 2 => "yellow", 3 => "green",
-                                 4 => "blue", 5 => "purple", 6 => "pink")
+const _MACOS_ACCENT_NAMES = ImmutableTable(0 => "red", 1 => "orange", 2 => "yellow", 3 => "green",
+                                           4 => "blue", 5 => "purple", 6 => "pink")
 
 function _read_macos_colors(limit::Real)
     read_default(arguments...) = _read_command_output(`defaults read $arguments`, limit)

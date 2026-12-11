@@ -55,8 +55,8 @@ end
 
 # Where the input line sits in the output: the content of the third child of the
 # column.
-const _TERMINAL_INPUT_PREFIX = Any[FieldReferenceStep("children"), RangeReferenceStep(2, 3),
-                                   FieldReferenceStep("content")]
+const _TERMINAL_INPUT_PREFIX = ImmutableList{Any}([FieldReferenceStep("children"), RangeReferenceStep(2, 3),
+                                                   FieldReferenceStep("content")])
 
 function print_document(p::TerminalToWidget, recursion, terminal::TerminalDocument, ctx)
     status = WidgetLabel(() -> _format_terminal_status(terminal.status); text_style = p.status_text)

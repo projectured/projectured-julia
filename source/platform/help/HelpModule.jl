@@ -23,6 +23,7 @@ using ..CollectionModule
 using ..DocumentModule
 using ..DomainModule
 using ..GestureModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule

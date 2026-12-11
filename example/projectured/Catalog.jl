@@ -21,6 +21,7 @@ using ProjecturedJulia.JuliaModule: JuliaToSyntax
 using ProjecturedKernel.CellModule: unwrap_cell
 using ProjecturedKernel.DocumentModule: Document
 using ProjecturedKernel.EditorModule: make_document_projection
+using ProjecturedKernel.ImmutableModule: ImmutableList
 using ProjecturedKernel.ProjectionModule: Projection, print_document
 using ProjecturedMarkdown.MarkdownModule: MarkdownToSyntax
 using ProjecturedMath.MathModule: MathToSyntax
@@ -54,7 +55,7 @@ const _TEXT_TO_GRAPHICS = () -> ChainingProjection(
 # finds them, so a domain's own bridge to syntax comes before `JuliaToSyntax`:
 # the Julia bridge draws any document as one object leaf, so it reaches syntax
 # from every domain.
-const BRIDGES = Function[
+const BRIDGES = ImmutableList{Function}([
     () -> RecursiveProjection(JsonToSyntax()),
     () -> RecursiveProjection(XmlToSyntax()),
     () -> RecursiveProjection(YamlToSyntax()),
@@ -69,7 +70,7 @@ const BRIDGES = Function[
     # `FontFileMeasure` (the same default `run_example` uses). Output is an
     # `RCGraphicsCanvas` (<: GraphicsDocument), so `:graphics` entries render via `run_example`.
     _TEXT_TO_GRAPHICS,
-]
+])
 
 # (input type, bridge index) → output instance | nothing. Bridges (esp. the slow ones)
 # run at most once per input type. Output type depends only on input type.

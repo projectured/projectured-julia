@@ -113,9 +113,9 @@ counters records only `:time`.
 const FRAME_PART_MEASURES = (:time, :cell_reads, :cell_checks, :cell_computes, :cell_stops,
                              :cell_invalidations, :cell_writes)
 
-const _FRAME_PART_MEASUREMENT_NAMES = Dict((part, measure) => Symbol(part, :_, measure)
-                                           for part in FRAME_PARTS
-                                           for measure in FRAME_PART_MEASURES)
+const _FRAME_PART_MEASUREMENT_NAMES = ImmutableTable((part, measure) => Symbol(part, :_, measure)
+                                                     for part in FRAME_PARTS
+                                                     for measure in FRAME_PART_MEASURES)
 
 """
     get_frame_part_measurement_name(part, measure) -> Symbol

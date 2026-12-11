@@ -139,8 +139,8 @@ end
 
 # A right click on the header of a tab opens its menu. The tree holds the rule,
 # because the tree holds the commands of a tab.
-const _PANE_TAB_MENU_BINDINGS = GestureBinding[
+const _PANE_TAB_MENU_BINDINGS = ImmutableList{GestureBinding}([
     GestureBinding(MouseClickPattern(:right), _make_tab_menu_operation;
                    applicable = (tree, selection) -> _find_pointed_tab_header(tree) !== nothing,
                    description = "Show the menu of the tab", domain = "context menu",
-                   name = "Show the menu of the tab")]
+                   name = "Show the menu of the tab")])

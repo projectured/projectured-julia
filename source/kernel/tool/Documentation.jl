@@ -920,7 +920,7 @@ end
 The parts of each preset of [`describe_api`](@ref): `:full`, for a model with a
 large context, and `:compact`, for a small local model.
 """
-const API_INDEX_PRESETS = Dict{Symbol,NamedTuple}(
+const API_INDEX_PRESETS = ImmutableTable{Symbol,NamedTuple}(
     :full => (module_sentences = true, function_names = true, function_sentences = false, types = :names),
     :compact => (module_sentences = false, function_names = true, function_sentences = false, types = :count))
 
@@ -1412,7 +1412,7 @@ _prefix_note(note, text::AbstractString) = note === nothing ? String(text) : not
 # model that wants the lie of the land asks for names; one that has narrowed the
 # search asks for full. Each level has a limit of its own, because one whole
 # docstring costs what twenty names cost.
-const _DETAIL_LIMITS = Dict("names" => 25, "summary" => 8, "full" => 3)
+const _DETAIL_LIMITS = ImmutableTable("names" => 25, "summary" => 8, "full" => 3)
 
 # The detail a search was asked for, as a tool argument spells it, or the reason
 # it can not be read. A missing detail is the summary.

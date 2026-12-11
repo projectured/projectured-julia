@@ -21,6 +21,7 @@ using ..EventModule
 using ..FileSystemModule
 using ..GestureBindingModule
 using ..GestureModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule
