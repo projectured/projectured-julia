@@ -430,6 +430,36 @@ that the two timers fire in different frames. Two processes, each with no failed
    `level-4a` and `level-4b`.
 4. Remove the store `/var/tmp/h8/store-workload`.
 
+*Done, and each bar holds* (2026-12-14, `26e10bc61`, a load average of 1 to 9). Point 1 compiled
+12 packages in 34 s. The tree `julia-image-levels` is at `42d934bcb5`, with its system image of
+2026-12-14 11:46, the image of `level-4a` and `level-4b`. Its version line still names
+`161b4589bd`. The worktree differs from the worktree of `level-4a` (`8982cf753`) only in
+`ApplicationWorkload.jl`. Records: `holder-tree/record/workload/workload-a` and `workload-b`.
+
+| The measure | The stock way | `level-4a`, `level-4b` | `workload-a`, `workload-b` |
+| --- | --- | --- | --- |
+| The edit to the last result, W0 / W1 / W2, empty store | 56.4 / 26.1 / 113.9 s | 2.4 / 8.5 / 15.1 s | 2.3 / 5.3 / 11.4 s |
+| The same, full store | | 2.4 / 8.3 / 14.6 s | 2.4 / 5.1 / 11.3 s |
+| The three worktrees are ready, empty store and full store | 284.6 s | 61.9 and 14.2 s | 57.2 and 11.3 s |
+| The peak of the sum of Pss after the edit | 12,033 MB | 2,868 and 2,997 MB | 2,732 and 3,215 MB |
+| The processor time after the edit | 301 s | 37 and 35 s | 34 and 34 s |
+| `test_file_workload` in a holder | | 5,564 to 5,683 ms | 2,420 to 2,568 ms |
+
+- The last result of W1 comes 3.2 s earlier in both runs, and that of W2 3.7 and 3.3 s earlier.
+  The bar is 2.5 s.
+- `test_file_workload` stays the longest part after the edit, with 2.42 to 2.57 s. The next is
+  `test_roster_table`, with 1.72 and 1.83 s.
+- The peak of Pss after the edit of `workload-b` is 7.3 % above `level-4b`. The bar is 10 %. The
+  peak of `workload-a` is 4.7 % below `level-4a`. Each other measure is better than in `level-4a`
+  and `level-4b`, and each is better than the stock way.
+- Each run has the 46 part runs of `level-4a` and `level-4b`, each `done`, with the same counts of
+  pass, fail, error, broken and old code. No part made or compiled an old body.
+- The checks of the stop give the results of `level-4a` and `level-4b`: `stop_failed`,
+  `jump_failed` and `jump_other_form` are 0. The facts of the stop differ in times, in frozen
+  bytes, in 1 to 7 pages of jumps, and in 1 to 7 leaf entries. The image of R holds 153,950 code
+  instances, 2 more than before, because the platform changed.
+- The store, 270 MB, and the folders of the two runs are removed.
+
 ### F6 The result goes into the study
 
 1. Write the facts into this plan, into a new section of the README of `holder-tree`, and into
