@@ -39,7 +39,7 @@ using ..FrameStatisticsModule
 using ..BackgroundWorkModule
 using ..GestureHelpModule
 using ..GestureLogModule
-using ..GestureTrackingModule: PointerSettings
+using ..GestureTrackingModule
 using ..HelpModule
 using ..InspectorModule
 using ..McpLogModule

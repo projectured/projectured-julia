@@ -225,8 +225,12 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
 2. ~~Write the changes of decisions 2, 3 and 4.~~ Done. `_set_lowest_pointer_limits!` takes the
    lowest value of each range from the declaration of `PointerSettings`
    (`find_setting_description(PointerSettings, name).values`), so a change of a range reaches
-   the workload. `ApplicationModule` imports `PointerSettings` from `GestureTrackingModule`, a
-   slice that comes before it.
+   the workload. `ApplicationModule` uses `GestureTrackingModule`, a slice that comes before it,
+   for `PointerSettings`. The first run of F2 found that the table of the slice edges
+   (`PLATFORM_SLICE_EDGES` in `test/platform/PlatformSuite.jl`) did not allow this edge, and
+   that the guard of the imports wants a bare `using`. Decision 3 names `PointerSettings` in the
+   slice `application`, and that slice already reaches `gesturetracking` through `screen`, so
+   the row of `application` gets the edge `gesturetracking`, and `application.md` names it.
 3. ~~Commit.~~ Done.
 
 ### F2 The tests
@@ -245,6 +249,9 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
    the fault stayed hidden. The repair restores the 16 links as the copies hold them and
    removes the 16 wrong links. It changes the default Julia in place, so it waits for the
    owner's word.
+
+   *Repaired (2026-12-14):* the owner said "yes, repair it and continue the plan". The folder has
+   the 63 links of the copies again, each with the same target, and no wrong link is left.
 2. In a test session of the worktree, run each of the parts `test_application_workload`,
    `test_window_workload` and `test_file_workload` five times.
 
