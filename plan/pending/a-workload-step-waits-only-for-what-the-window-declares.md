@@ -1,0 +1,320 @@
+# A workload step waits only for what the window declares
+
+> **Status (2026-12-14): written, not approved.**
+>
+> The owner said "write the plan for test_file_workload" (2026-12-14). Before that, the report
+> said that a share of the partitions of an image by cost can not make the large change of the
+> tree of holders shorter, and that the part `test_file_workload` is the largest single item of
+> its last result.
+
+## 1. What this plan does, and why
+
+The goals of the session, in the words of the owner: "more efficient use of resources and
+shortening the development cycle" (2026-12-10), "we need to beat the stock method in every
+measure" (2026-12-12), and "correctness is important" (2026-12-13). This plan is for the second
+goal. It keeps the bars of the other two (section 6).
+
+- **The problem.** In the tree of holders (the study `documentation/study/one-server/holder-tree`
+  of CompilerServer.jl), the parts after the medium change (W1) and after the large change (W2)
+  run 5.70 to 5.87 s. The part `test_file_workload` takes 5.57 to 5.68 s of it in each holder and
+  ends last. The next longest part runs 1.65 to 1.77 s. So this one part decides about 4 s of the
+  8.3 to 8.5 s of W1 and of the 14.6 to 15.1 s of W2.
+- **The cause.** The part waits for about 90 % of its time. A warm run of its workload takes 5.27
+  to 5.55 s of wall time and 0.64 to 0.95 s of processor time. Two waits make the difference:
+  - Before each of its 12 steps, and after the last step, the workload waits until the window
+    stays quiet for 0.25 s (`_QUIET_WINDOW_SECONDS`): 13 × 0.25 s = 3.3 s.
+  - After each of its three clicks, the workload waits for the tooltip timer of the pointer (the
+    dwell), which fires after 0.5 s: 1.5 s.
+- **The flags of the window declare each effect that a step must wait for.** The window is busy
+  when the last frame applied an input, a wake waits, a timer waits, or the backend holds an
+  input. In 552 waits of 32 workload runs, no look saw the window busy again after the first look
+  that saw it quiet. The quiet time let one effect run that no flag shows: the turn of the
+  assistant, which runs on a task off the loop. The step after it names its target, so it waits
+  for the answer anyway.
+- **The same waits are in each workload of the window.** The package images of 14 domain packages
+  and of the platform, the build of the binary, and six test parts run them. A warm run of the
+  window workload takes 46.6 s, of which 45.1 s are waits.
+- **This plan ends a wait at the first look that sees the window quiet, and gives the window of a
+  workload the shortest pointer limits that its settings allow (0.1 s).** It does not change the
+  steps. The dwell still fires after each click, so the same code runs. A check of the compiled
+  code shows it (step F4).
+
+## 2. The facts
+
+### The part and its steps
+
+- `test_file_workload` (`test/platform/application/ApplicationWorkloadTest.jl:122`) calls
+  `run_file_workload(TextFile)` (`source/platform/application/ApplicationWorkload.jl:620`).
+  The workload has 12 steps: a click on the tool Files, a click on the row "a.txt", Return, a
+  wait for the text "four", a click on "four", the key "x", Ctrl+S, Ctrl+Z, Ctrl+T, the key "a",
+  Escape and Ctrl+W.
+- `run_application_workload` starts the window on a `WorkloadBackend`, in a temporary folder,
+  with the settings of `make_application_settings(nothing; assistant = :none, mcp = false)`.
+- `run_workload_steps!` calls `_wait_for_quiet_window` before each step and after the last step.
+  A look is a call on the task of the loop, and the looks come every 5 ms. `_is_window_busy` gives
+  the four flags: `editor.operation`, `editor.wake_pending`, `editor.timers`, and
+  `has_workload_inputs(editor.backend)`. The wait ends when the looks see the window quiet for
+  0.25 s.
+- A step with a target (`WorkloadClick`, `WorkloadWait`) tries again every 0.05 s until the
+  window draws its target, for at most `timeout` seconds.
+- The plan `plan/done/a-gesture-compiles-nothing.md` gives the reason for the timers: the gesture
+  tracking holds a click until its timer shows that no second click follows, and a key typed
+  before that timer fires is lost. It gives no reason for the 0.25 s. The comment at the constant
+  says that a gesture of several events, such as a click, ends in this time. But both backends
+  declare the inputs that they hold: `WorkloadBackend` its queue, and `SdlBackend` its queue and
+  the events of the keyboard and of the mouse in the queue of SDL.
+- The timer of the dwell is `gesture_tracking_3`, the third standard recognition
+  (`DwellRecognition`), with `dwell_delay` = 0.5 s of `PointerSettings`. Its range is 0.1 to 3.0 s.
+  The double click time `multi_click_max_interval` is 0.3 s, with the range 0.1 to 1.0 s. The
+  timer of the click recognition did not show in any look of the probes.
+- A run of typed keys ends after `TYPING_PAUSE` = 1.0 s with no key. The chord recognition has no
+  time limit.
+
+### Where the time of the part goes (probe 1)
+
+The probe `holder-tree/workload_probe.jl` of the study runs the steps of `run_file_workload(TextFile)`
+three times in one process, on the copy-parent worktree (`8982cf753`), with 2 + 1 threads. It
+records each look that changes the reasons of the busy window. Record:
+`holder-tree/record/workload/steps-1.log`. The load average of the machine was about 7 on 32
+cores.
+
+| The measure | Run 2 | Run 3 |
+| --- | --- | --- |
+| The run, wall time | 5.27 s | 5.55 s |
+| The run, processor time | 0.64 s | 0.95 s |
+| The start of the editor | 0.23 s | 0.23 s |
+| The quiet time at the end of the 13 waits | 3.35 s | 3.31 s |
+| The 3 waits that hold the dwell timer, busy time | 1.52 s | 1.51 s |
+| The busy time of the other 10 waits | 0.14 s | 0.39 s |
+| The finds of the targets, 12 calls | 0.03 s | 0.11 s |
+
+Run 1 compiles: 120.4 s, of which 51.1 s are compile. In run 1, the first find of the row
+"a.txt" did not find the row, and the step found it at the next try.
+
+The clicks on the tool Files, on the row "a.txt" and on the text "four" each start the dwell
+timer. Each of the next three waits is busy for 0.50 to 0.52 s, until the timer fires.
+
+### What the quiet time catches (probe 2)
+
+The probe `holder-tree/quiet_probe.jl` puts a copy of `_wait_for_quiet_window` that counts into
+the module, and runs the real workloads with `ProjecturedAll` loaded: the window workload and
+the file workload of each of the 15 types of `collect_workload_file_types()`, two times each. The
+first run of each compiles. Each look also reads the count of the frames of the editor
+(`editor.frame_measurements.frame_count`). Record: `holder-tree/record/workload/quiet-1.log`.
+
+| The measure | The count |
+| --- | --- |
+| The runs | 32 |
+| The waits | 552 |
+| The looks after the first quiet look of a wait | 11,094 |
+| Of them, looks that see the window busy | 0 |
+| Frames that no look made, after the first quiet look of a wait | 4, all in one wait |
+
+- Each look makes one frame. Between two looks after the first quiet look, the count of frames
+  grows by 1, with one exception.
+- The exception is the wait before `WorkloadWait(DrawnText("The sum is two."))` in the window
+  workload, after the Return that sends the turn of the assistant. Four frames come in the first
+  five looks after the first quiet look, and no flag shows them. The turn of the model runs on a task off the
+  loop, and its events come through a feed. The next step names its target, so it tries again
+  until the window draws the answer.
+- No frame that no look made follows a save. The watch of the files does not wake the editor in
+  the quiet time.
+- A warm run of the file workload takes 5.38 to 5.98 s for each type, with 4.96 to 5.06 s of
+  waits. A warm run of the window workload takes 46.55 s, with 45.12 s of waits in 76 waits. It
+  has 49 clicks.
+
+### The part in the tree of holders
+
+The records `level-4a` (empty store) and `level-4b` (full store) of `holder-tree/record/exit`:
+
+| The measure | W1, `level-4a` / `level-4b` | W2, `level-4a` / `level-4b` |
+| --- | --- | --- |
+| The edit to the last result | 8.5 / 8.3 s | 15.1 / 14.6 s |
+| The parts after the edit, from the first send to the last result | 5.76 / 5.70 s | 5.87 / 5.75 s |
+| `test_file_workload`, its run in the fork | 5,656 / 5,609 ms | 5,683 / 5,569 ms |
+| Of it, compile | 476 / 542 ms | 507 / 488 ms |
+| The next longest part | `test_roster_table` 1,737 ms / `test_program_task` 1,707 ms | `test_roster_table` 1,766 ms / `test_program_task` 1,649 ms |
+
+- The parts before the edit of W0, W1 and W2 also end with `test_file_workload`: 5.66 to 5.79 s.
+  The time when a worktree is ready holds them.
+- The stock records `stock-p1` and `stock-p2` hold no time of a part.
+
+### The other users of the wait
+
+- `run_file_workload` runs in the `@compile_ahead` block of 14 domain packages and of
+  `PrecompilePackage`. `ProjecturedPlatform` runs `run_window_workload` in its own block, and
+  `ProjecturedSDL` runs the window workload on its backend (`run_sdl_window_workload`).
+  `warm_application` runs the window workload and the file workload of each type in the build of
+  the binary.
+- Six test parts run a workload: `test_application_workload`, `test_window_workload` and
+  `test_file_workload` of `ProjecturedPlatformTest`, `test_sdl_workload` of `ProjecturedSDLTest`,
+  `test_file_workloads` of the integration tests, and the test of `GestureCompileTest`.
+- A land run of 2026-12-11 in a worktree (`/var/tmp/tls-land.tsv`, with much compile) gives
+  `test_file_workload` 16.6 s, `test_application_workload` 27.8 s, `test_window_workload` 90.6 s,
+  `test_sdl_workload` 174.9 s and `test_file_workloads` 141.2 s.
+
+## 3. The alternatives
+
+The quiet time of 3.3 s:
+
+| Alternative | Correct? | Cost |
+| --- | --- | --- |
+| A1. Keep the 0.25 s | Yes | no gain |
+| A2. A shorter fixed time, such as 0.02 s | Not sure: the time is a guess, and the plan can not name what it protects | gain about 3.0 s in the part |
+| A3. The first look that sees the window quiet ends the wait | Yes for each effect that the editor and the backend declare. Probe 2 finds no busy look after a quiet look. The only frames that no flag shows come from a task off the loop, and the step after them names its target | gain about 3.3 s in the part, about 19 s in the window workload |
+| A4. A quiet time for each backend | As A2: both backends declare the inputs that they hold | as A2 |
+| A5. The editor declares the work of its tasks off the loop, and the wait includes it | Yes, and stricter than A3 | a new mechanism of the kernel; no step of a workload needs it today |
+
+The dwell time of 1.5 s:
+
+| Alternative | Correct? | Cost |
+| --- | --- | --- |
+| B1. Keep 0.5 s | Yes | no gain |
+| B2. The window of a workload gets the lowest limits of `PointerSettings`: the dwell and the double click time 0.1 s each | Yes: the dwell still fires after each click, and the next click comes after the double click time | gain about 1.2 s in the part, about 19 s in the window workload |
+| B3. The wait does not wait for a timer | No: a key typed before the timer of a click fires is lost, and the code of the tooltip does not run | |
+| B4. A clock of the workload, which the editor reads, so that a timer fires at once | Yes | a change of the kernel: the editor, the feeds, and each reader of the time |
+
+## 4. The decisions
+
+1. **The plan is for the part `test_file_workload` (the owner's request).**
+
+   The next decisions were proposed by the assistant, and are approved with the plan.
+2. **Alternative A3.** The wait before a step, and the wait after the last step, end at the first
+   look that sees the window quiet. `_QUIET_WINDOW_SECONDS` goes. The four flags stay as they
+   are. They are what the editor and the backend declare. An effect that comes later from a task
+   off the loop is not declared. A step that needs such an effect names its target, and tries
+   again until the window draws it, as now. *Rejected:* A1, because it keeps the cost; A2 and A4,
+   because their time is a guess; A5, because no step needs it.
+3. **Alternative B2.** `run_application_workload` sets two values in the group `PointerSettings`
+   of the settings that it makes: `dwell_delay` = 0.1 s and `multi_click_max_interval` = 0.1 s,
+   the lowest values of their ranges. The dwell recognition still fires after each click, so the
+   code of the dwell and of the tooltip runs. The dwell is at least as long as the double click
+   time, so a click of the next step comes after the double click time of the click before, and
+   two steps never make a double click. The defaults of the product do not change. *Rejected:*
+   B1, because it keeps the cost; B3, because it loses keys and code; B4, because it changes the
+   kernel for a gain that B2 gives.
+4. **The text.** The docstring of `run_workload_steps!`, the comments of
+   `_wait_for_quiet_window` and of `_is_window_busy`, the docstring of `run_application_workload`,
+   and the line of `documentation/package/platform/application/application.md` that names the
+   0.25 s say the new rule, in the present tense.
+5. **The branch.** The change goes on the branch `workload-waits`, in a worktree that
+   `tool/julia-worktree new projectured-julia workload-waits` makes. No file of `SEALING.md`
+   changes: `ApplicationWorkload.jl` and the document are not sealed. Nothing lands and nothing
+   is pushed without the owner's word.
+6. **The probes and the records.** The probes of steps F3 and F4 are scripts in
+   `documentation/study/one-server/holder-tree/` of CompilerServer.jl (branch `one-server`). Their
+   records go into `holder-tree/record/workload/`.
+7. **The runs of the tree.** They are the runs of `level-4a` and `level-4b`, with the same Julia
+   (branch `image-levels`, `42d934bcb5`, local), the same options (`--test-level 0`, `--stop`,
+   `--infer-threads 16`, the level 1 of optimization), the same parts and the same points B0, B1
+   and B2. They start from the worktree of the branch, so the holders load the changed
+   platform. The first run starts with the empty store `/var/tmp/h8/store-workload`, and the
+   second run uses the store of the first. The records are `workload-a` and `workload-b`.
+
+## 5. The steps
+
+Each Julia run is a job of `bounded-run`, through `julia-worktree run` of the worktree of the
+branch, with no network. Each step ends with a commit, and the plan gets the facts of each step.
+
+### F1 The change
+
+1. Make the branch and the worktree of decision 5.
+2. Write the changes of decisions 2, 3 and 4.
+3. Commit.
+
+### F2 The tests
+
+1. Run the suite `test_platform` of `ProjecturedPlatformTest`, as the land of a change of the
+   platform runs it ("Main is green" of `CLAUDE.md`), with a record.
+2. In a test session of the worktree, run each of the parts `test_application_workload`,
+   `test_window_workload` and `test_file_workload` five times.
+
+### F3 The probes after the change
+
+1. Run probe 1 on the worktree of the branch, with the new wait: the record `steps-2.log`.
+2. Run probe 2 with no copy of the wait, so that each workload uses the new wait. The record
+   `quiet-2.log` holds the time of each run, and shows that each run ends with no error.
+
+### F4 The check of the code that runs
+
+1. A probe runs the window workload and the file workload of each type in a new process with
+   `--trace-compile`. In each process it sets both functions that the change touches,
+   `_wait_for_quiet_window` and `run_application_workload`: in two processes with their bodies of
+   before the change, and in two with their bodies of after. So the four processes have the same
+   images, and each compiles the two functions in the same way.
+2. The stable list of before holds each line that both processes of before give. Each line of
+   the stable list must be in a list of after, except the lines that name the two functions or
+   their closures.
+3. The record is `code-check-1/`, with the four lists and the lines that are only in one side.
+
+### F5 The tree
+
+1. Load `ProjecturedPlatformTest` one time with the Julia of decision 7 in the worktree, so that
+   the depot gets the package files for that Julia before the runs that are measured.
+2. Run the tree two times as decision 7 says: `workload-a` and `workload-b`.
+3. Compare each measure with `level-4a` and `level-4b`, and the checks of the stop with those of
+   `level-4a` and `level-4b`.
+4. Remove the store `/var/tmp/h8/store-workload`.
+
+### F6 The result goes into the study
+
+1. Write the facts into this plan, into a new section of the README of `holder-tree`, and into
+   the README of `one-server`.
+2. Move this plan to `plan/done/`.
+
+## 6. The measures and their bars
+
+The bars of F2 and F3:
+
+- The suite `test_platform` gives 0 unmarked `Fail`, 0 `Error`, and the result `done` for each
+  part. The 15 runs of F2 point 2 pass.
+- Each workload of probe 2 ends with no error. A warm run of the file workload of each type takes
+  at most 1.5 s, against 5.38 to 5.98 s. A warm run of the window workload takes at most 12 s,
+  against 46.55 s.
+
+The bar of F4: each line of the stable list of before is in a list of after, except the lines
+that name the two functions or their closures.
+
+The bars of F5, against the table of the records (1 MB = 1,024 kB):
+
+| The measure | The stock way | `level-4a`, `level-4b` |
+| --- | --- | --- |
+| The edit to the last result, W0 / W1 / W2, empty store | 56.4 / 26.1 / 113.9 s | 2.4 / 8.5 / 15.1 s |
+| The same, full store | | 2.4 / 8.3 / 14.6 s |
+| The three worktrees are ready, empty store and full store | 284.6 s | 61.9 and 14.2 s |
+| The peak of the sum of Pss after the edit | 12,033 MB | 2,868 and 2,997 MB |
+| The processor time after the edit | 301 s | 37 and 35 s |
+
+- `test_file_workload` takes at most 2.0 s in each holder.
+- The last result of W1 and of W2 comes at least 3.0 s earlier than in `level-4a` and
+  `level-4b`. The estimate is about 4 s: the parts after the edit end about 1.9 s after their
+  start, with the next part as the longest.
+- The last result of W0, and each other measure of the table, is at most 10 % worse than in
+  `level-4a` and `level-4b`.
+- Each measure is better than the stock way.
+- Each of the 46 part runs ends with `done`, with the counts of passes of `level-4a` and
+  `level-4b`. The checks of the stop give the results of `level-4a` and `level-4b`.
+
+## 7. What can stop the work
+
+When one of these is true, the work stops at that step, and the plan gets the facts:
+
+- A workload throws an error, or a test fails, in any run of F2, F3 or F5.
+- The check of F4 finds a line of the stable list of before that no list of after holds, and that
+  does not name the two functions.
+- A bar of section 6 does not hold.
+
+No step is added when the work stops.
+
+## 8. Not in this plan
+
+- The time of the package images of `ProjecturedPlatform` and of the domain packages, and of the
+  build of the binary. They run the same workloads, so their waits become shorter, but this plan
+  does not measure them.
+- The suites of the packages above the platform: `ProjecturedSDLTest` with `test_sdl_workload`,
+  and the integration tests with `test_file_workloads` and `GestureCompileTest`. The land runs
+  only the suite of the changed package, and the CI runs the others after a push.
+- The next longest parts of W1 and W2: `test_roster_table` and `test_program_task`.
+- A clock of the workload that the editor reads (B4), and a declared count of the work of the
+  tasks off the loop (A5).
+- The land, the push, and the new record of the calls of the tests after a land.
