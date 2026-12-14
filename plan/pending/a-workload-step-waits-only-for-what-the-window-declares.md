@@ -1,6 +1,9 @@
 # A workload step waits only for what the window declares
 
-> **Status (2026-12-14): approved, in progress on the branch `workload-waits`.**
+> **Status (2026-12-14): stopped at F4 by section 7.** F1 and F2 are done on the branch
+> `workload-waits`. The check of F4 finds 5 lines of the stable list of before that no list of
+> after holds, and none of them names a changed function (F4 has the facts). F3 and F5 are not
+> run. Nothing is landed or pushed.
 >
 > The owner said "yes, implement the plan" to the question "Do you approve the plan, so that I
 > implement it from step F1?".
@@ -265,6 +268,9 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
 
 ### F3 The probes after the change
 
+*Not run.* F3 measures times, and a load average of 30 to 45 from another session was on the
+machine after F2, so F4 ran first. F4 stopped the work.
+
 1. Run probe 1 on the worktree of the branch, with the new wait: the record `steps-2.log`.
 2. Run probe 2 with no copy of the wait, so that each workload uses the new wait. The record
    `quiet-2.log` holds the time of each run, and shows that each run ends with no error.
@@ -280,6 +286,38 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
    the stable list must be in a list of after, except the lines that name the two functions or
    their closures.
 3. The record is `code-check-1/`, with the four lists and the lines that are only in one side.
+
+*Done, and the bar does not hold* (2026-12-14, `holder-tree/code_check.jl`,
+`holder-tree/code_check.py`, record `holder-tree/record/workload/code-check-1/` of the study,
+commit of the branch `fb0c1ed7e`). The four processes ran one after the other in one job, each
+with no failed run.
+
+| The list | Lines |
+| --- | --- |
+| Before, process 1 / process 2 | 21,640 / 21,103 |
+| The stable list of before | 21,103 |
+| After, process 1 / process 2 / in either | 22,223 / 22,271 / 22,272 |
+| Stable lines of before that no list of after holds | 5, and 0 that name a changed function |
+| Lines of after that no list of before holds | 657 |
+
+The 5 lines (`missing.txt`), each a method instance that a list of after does not hold:
+
+- `ProjecturedPlatform.GestureTrackingModule._join_operations(::ReplaceViewStateOperation,
+  ::ReplaceViewStateOperation)`;
+- `ProjecturedPlatform.TooltipModule._join_operations(::ReplaceViewStateOperation, ::Nothing)`;
+- `ProjecturedPlatform.WidgetModule._join_menu_operations(::ReplaceViewStateOperation,
+  ::Nothing)`;
+- `ProjecturedKernel.ReferenceModule.annotate_reference_types` for a `WidgetScrollPane` and for a
+  `WidgetTabbedPane`, each with `ReactiveCell{Any}` in each field, and a `ConcreteReference`.
+
+The lists of after hold the same functions with other argument types: `_join_operations` of
+the gesture tracking 11 times (12 before), of the tooltip 16 times (15 to 16 before),
+`_join_menu_operations` 16 times (16 before), and `annotate_reference_types` one time for each
+of the two panes (one to two before). So the joins of the after runs see other combinations of
+operations in a frame, and two panes are not built with these cell types. The cause, the wait
+or the pointer limits, is not found. The first run of the window workload in these processes,
+with its compile and under the load of the machine, took 100.7 and 155.7 s before, and 73.5 and
+74.7 s after.
 
 ### F5 The tree
 
