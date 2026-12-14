@@ -16,11 +16,11 @@ ProjecturedPlatform = {path = "../ProjecturedPlatform"}
 ProjecturedPrecompile = {path = "../ProjecturedPrecompile"}
 ProjecturedSDL3Library = {path = "../ProjecturedSDL3Library"}
 
-# AutoIntegration loads this package when Projectured and SimpleDirectMediaLayer are loaded,
+# AutoIntegration loads this package when Projectured and SDL3_jll are loaded,
 # unless the environment of the user sets it to "manual".
 [auto-integration]
 default = "auto"
 
 [auto-integration.triggers]
 Projectured = "92922de3-b970-4d9a-8b2a-9d6f361397b5"
-SimpleDirectMediaLayer = "98e33af6-2ee5-5afd-9e75-cbc738b767c4"
+SDL3_jll = "2ba93a3a-fedc-51ce-95ef-b8954c61046f"

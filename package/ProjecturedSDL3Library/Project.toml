@@ -3,5 +3,8 @@ uuid = "819a1ab9-1c24-4c42-b0e4-048c476fe2b5"
 version = "0.1.0"
 authors = []
 
-# The bindings of the C API of SDL 3. The libraries are those of the system;
-# no JLL of SDL 3 is registered yet.
+# The bindings of the C API of SDL 3. The three JLLs give the libraries.
+[deps]
+SDL3_image_jll = "e15bb190-6b7b-5d60-b00a-fa1d58957724"
+SDL3_jll = "2ba93a3a-fedc-51ce-95ef-b8954c61046f"
+SDL3_ttf_jll = "6e21ae68-1faa-5903-ac5b-ef0965d4d08c"

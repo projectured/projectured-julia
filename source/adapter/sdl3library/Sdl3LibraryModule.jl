@@ -10,10 +10,15 @@ constant for each value, and a union is a struct of its bytes with a
 `getproperty` for each member of a pointer to it.
 
 Each call names its library as a constant, so a binary that `juliac --trim`
-builds keeps the calls that it makes. The libraries are those of the system,
-found by their file names.
+builds keeps the calls that it makes. The constant is the file name of the
+library, and the JLLs `SDL3_jll`, `SDL3_ttf_jll` and `SDL3_image_jll` give the
+libraries: the module loads them, and each one opens its library from its
+artifact when it loads, so a call by the file name finds that library and not
+one of the system.
 """
 module Sdl3LibraryModule
+
+import SDL3_jll, SDL3_ttf_jll, SDL3_image_jll
 
 "The file name of the SDL 3 library on this platform."
 const libsdl3 = Sys.iswindows() ? "SDL3.dll" : Sys.isapple() ? "libSDL3.0.dylib" : "libSDL3.so.0"
