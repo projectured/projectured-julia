@@ -315,7 +315,10 @@ the gesture tracking 11 times (12 before), of the tooltip 16 times (15 to 16 bef
 `_join_menu_operations` 16 times (16 before), and `annotate_reference_types` one time for each
 of the two panes (one to two before). So the joins of the after runs see other combinations of
 operations in a frame, and two panes are not built with these cell types. The cause, the wait
-or the pointer limits, is not found. The first run of the window workload in these processes,
+or the pointer limits, is not found. Two runs of the same bodies differ: before-1 holds 537
+lines that before-2 lacks, and after-2 holds 49 lines that after-1 lacks. But each of the 5 lines
+is in both runs of before and in no run of after, so the difference comes from the change, not
+from the noise between runs. The first run of the window workload in these processes,
 with its compile and under the load of the machine, took 100.7 and 155.7 s before, and 73.5 and
 74.7 s after.
 
