@@ -282,7 +282,12 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
    Under a load average of 30 to 45 from another session, the warm runs (requests 2 to 5) take
    0.9 to 1.9 s for `test_file_workload`, 4.6 to 5.6 s for `test_application_workload`, and
    16.2 to 18.8 s for `test_window_workload`.
-3. Run points 1 and 2 again on the code of F1 point 4, with only the new wait.
+3. ~~Run points 1 and 2 again on the code of F1 point 4, with only the new wait.~~ Done
+   (`d52268c98`). The suite gives 306 parts, each `done`, with 239,627 pass, 0 fail, 0 error and
+   45 broken, the counts of the first run. The supervisor stored the record of `d52268c98`. The
+   15 runs of the three parts pass. With a load average of 1 to 8, the warm runs (requests 3 to
+   5, and request 2 of a part whose worker did not change) take 2.1 s for `test_file_workload`,
+   6.8 to 7.1 s for `test_application_workload`, and 36.4 to 42.6 s for `test_window_workload`.
 
 ### F3 The probes after the change
 
