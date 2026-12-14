@@ -252,8 +252,16 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
 
    *Repaired (2026-12-14):* the owner said "yes, repair it and continue the plan". The folder has
    the 63 links of the copies again, each with the same target, and no wrong link is left.
-2. In a test session of the worktree, run each of the parts `test_application_workload`,
-   `test_window_workload` and `test_file_workload` five times.
+
+   ~~Done~~ (`fb0c1ed7e`): the second run gives 306 parts, each `done`, with 239,627 pass, 0
+   fail, 0 error and 45 broken. The first run, on `2079dfebc`, gave the same count of broken
+   parts and two fails of the guards of the slices, which the F1 notes describe. The supervisor
+   stored the record of `fb0c1ed7e`.
+2. ~~In a test session of the worktree, run each of the parts `test_application_workload`,
+   `test_window_workload` and `test_file_workload` five times.~~ Done: 15 runs, each passes.
+   Under a load average of 30 to 45 from another session, the warm runs (requests 2 to 5) take
+   0.9 to 1.9 s for `test_file_workload`, 4.6 to 5.6 s for `test_application_workload`, and
+   16.2 to 18.8 s for `test_window_workload`.
 
 ### F3 The probes after the change
 
