@@ -1,6 +1,9 @@
 # A workload step waits only for what the window declares
 
-> **Status (2026-12-14): written, not approved.**
+> **Status (2026-12-14): approved, in progress on the branch `workload-waits`.**
+>
+> The owner said "yes, implement the plan" to the question "Do you approve the plan, so that I
+> implement it from step F1?".
 >
 > The owner said "write the plan for test_file_workload" (2026-12-14). Before that, the report
 > said that a share of the partitions of an image by cost can not make the large change of the
@@ -218,9 +221,13 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
 
 ### F1 The change
 
-1. Make the branch and the worktree of decision 5.
-2. Write the changes of decisions 2, 3 and 4.
-3. Commit.
+1. ~~Make the branch and the worktree of decision 5.~~ Done.
+2. ~~Write the changes of decisions 2, 3 and 4.~~ Done. `_set_lowest_pointer_limits!` takes the
+   lowest value of each range from the declaration of `PointerSettings`
+   (`find_setting_description(PointerSettings, name).values`), so a change of a range reaches
+   the workload. `ApplicationModule` imports `PointerSettings` from `GestureTrackingModule`, a
+   slice that comes before it.
+3. ~~Commit.~~ Done.
 
 ### F2 The tests
 

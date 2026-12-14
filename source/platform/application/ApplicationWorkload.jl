@@ -147,10 +147,6 @@ function stream_turn(model::_WorkloadLlm, ::LlmRequest; on_event::Function)
     nothing
 end
 
-# How long the window stays quiet before a workload gives the next step, in
-# seconds. A gesture that takes several events, such as a click, ends in this time.
-const _QUIET_WINDOW_SECONDS = 0.25
-
 """
     run_application_workload(files; steps, llm = nothing, timeout = 300,
                              backend = WorkloadBackend(; events = Event[])) -> Nothing
@@ -162,6 +158,12 @@ the Files pane lists. `llm` is the model of the assistant; with `nothing`, a
 turn of the assistant fails, as it does when no model is named. The backend
 takes the inputs of the steps by [`send_workload_inputs!`](@ref), and a backend
 of another package that has a method of it runs the same steps.
+
+The tooltip delay and the double click time of the window are the lowest values
+of their ranges in `PointerSettings`, so that a step waits less for the timers of
+the click before it. A step waits for the tooltip timer of the click before it,
+and the tooltip delay is not shorter than the double click time, so the clicks of
+two steps never make a double click.
 
 The steps run as [`run_workload_steps!`](@ref) runs them, and after the last
 step the folder is removed. A package calls it in its `@compile_workload`, so
@@ -178,6 +180,7 @@ function run_application_workload(files::AbstractVector{<:Pair}; steps::Abstract
         # No file and no variable of the environment starts a server, a process
         # or a connection to a model.
         settings = make_application_settings(nothing; assistant = :none, mcp = false)
+        _set_lowest_pointer_limits!(settings)
         # The loop writes a line for each operation that it applies; the task of
         # the loop keeps the logger of the scope that starts it.
         logger = Base.CoreLogging.ConsoleLogger(stderr, Base.CoreLogging.Warn)
@@ -195,6 +198,16 @@ function run_application_workload(files::AbstractVector{<:Pair}; steps::Abstract
     nothing
 end
 
+# Give the tooltip delay and the double click time of `settings` the lowest value
+# of the range that `PointerSettings` declares for each.
+function _set_lowest_pointer_limits!(settings::Settings)
+    pointer = get_settings_group!(settings, PointerSettings)
+    for name in (:dwell_delay, :multi_click_max_interval)
+        setproperty!(pointer, name, first(find_setting_description(PointerSettings, name).values))
+    end
+    settings
+end
+
 """
     run_workload_steps!(editor, steps; timeout = 300) -> Nothing
 
@@ -203,9 +216,12 @@ the other, and stop the loop of the editor after the last step. The caller
 starts the editor with `run_editor!(…; wait = false)`, on a backend that takes
 the inputs of a step by [`send_workload_inputs!`](@ref).
 
-Before each step, the window becomes quiet: no frame applies an input, and no
-input or timer waits. A step with a target waits until the window draws the
-target, for at most `timeout` seconds.
+Before each step, and after the last step, a look on the task of the loop sees
+the window quiet: the last frame applied no input, and no wake, timer or input
+of the backend waits. A step with a target waits until the window draws the
+target, for at most `timeout` seconds. A task off the loop, such as the turn of a
+model, can change the window after that look, so a step that needs its change
+names a target that the change draws.
 
 It throws an error that names each step whose target the window did not draw,
 the step before which the loop ended, and each fault that a barrier of the
@@ -262,15 +278,11 @@ function _wait_for_held_frames_end(editor, deadline::Float64)
     end
 end
 
-# Wait until the window stays quiet for `_QUIET_WINDOW_SECONDS`, or until
-# `deadline` or the end of the loop. Each look is a call on the editor, between
-# two frames.
+# Wait until a look sees the window quiet, or until `deadline` or the end of the
+# loop. Each look is a call on the editor, between two frames.
 function _wait_for_quiet_window(editor, deadline::Float64)
-    quiet_since = time()
     while time() < deadline && !editor.has_loop_ended
-        _call_on_loop(() -> _is_window_busy(editor), editor, deadline) === false ||
-            (quiet_since = time())
-        time() - quiet_since >= _QUIET_WINDOW_SECONDS && return true
+        _call_on_loop(() -> _is_window_busy(editor), editor, deadline) === false && return true
         sleep(0.005)
     end
     false
@@ -279,7 +291,8 @@ end
 # Whether the last frame applied an input, a wake waits, a timer waits, or the
 # backend holds an input that it did not give. A timer is a gesture that is not
 # read yet: a click waits for a second click, and a rest of the pointer for a
-# tooltip.
+# tooltip. These are what the editor and the backend declare; the work of a task
+# off the loop is not among them.
 _is_window_busy(editor) =
     editor.operation !== nothing || editor.wake_pending[] || !isempty(editor.timers) ||
     has_workload_inputs(editor.backend)
