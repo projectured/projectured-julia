@@ -5,7 +5,7 @@
 > cause in the pointer limits, and a check with a dwell of 0.2 s still lost 2 lines. On the
 > owner's word, the branch keeps only the new wait (decision 3 changed), and its F4 check loses
 > no line. F2, F3 and F5 then hold each bar: in the tree, the last result of W1 and W2 comes 3.2
-> to 3.7 s earlier. Nothing is landed or pushed.
+> to 3.7 s earlier.
 >
 > The owner said "yes, implement the plan" to the question "Do you approve the plan, so that I
 > implement it from step F1?".
