@@ -1,10 +1,10 @@
 # A workload step waits only for what the window declares
 
-> **Status (2026-12-14): stopped at F4 by section 7.** F1 and F2 are done on the branch
-> `workload-waits`. The check of F4 finds 5 lines of the stable list of before that no list of
-> after holds, and none of them names a changed function (F4 has the facts). A check of each half
-> of the change finds the cause: the new wait alone loses no line, and the pointer limits alone
-> lose the same 5 lines. F3 and F5 are not run. Nothing is landed or pushed.
+> **Status (2026-12-14): in progress, with the new wait only.** F4 stopped the work: the full
+> change lost 5 lines of compiled code. A check of each half found the cause in the pointer
+> limits, and a check with a dwell of 0.2 s still lost 2 lines. On the owner's word, the branch
+> `workload-waits` keeps only the new wait (decision 3 changed), and its F4 check loses no line.
+> F2 runs again on the changed code. F3, F5 and F6 are not run. Nothing is landed or pushed.
 >
 > The owner said "yes, implement the plan" to the question "Do you approve the plan, so that I
 > implement it from step F1?".
@@ -45,6 +45,8 @@ goal. It keeps the bars of the other two (section 6).
   workload the shortest pointer limits that its settings allow (0.1 s).** It does not change the
   steps. The dwell still fires after each click, so the same code runs. A check of the compiled
   code shows it (step F4).
+- **Changed after F4: the plan keeps only the new wait.** The check of F4 showed that the pointer
+  limits change the code that the workloads run (decision 3 has the facts).
 
 ## 2. The facts
 
@@ -200,6 +202,15 @@ The dwell time of 1.5 s:
    two steps never make a double click. The defaults of the product do not change. *Rejected:*
    B1, because it keeps the cost; B3, because it loses keys and code; B4, because it changes the
    kernel for a gain that B2 gives.
+
+   *Changed to B1 (2026-12-14).* The check of F4 showed that B2 changes the code that the
+   workloads run: with a dwell of 0.1 s, 5 lines of compiled code are lost, and with a dwell of
+   0.2 s and a double click time of 0.1 s, 2 lines are lost (F4 has the facts). The assistant
+   asked: "Do you approve the check with a tooltip delay of 0.2 s and a double click time of
+   0.1 s, so that I keep both halves if it loses no instance, and keep only the new wait if it
+   loses instances?". The owner said "yes, run the check with 0.2 s". The check lost 2 lines, so
+   the workload keeps the defaults of `PointerSettings`. The gain of B2, about 1.2 s in the part,
+   goes, and the bars of section 6 that count on it change.
 4. **The text.** The docstring of `run_workload_steps!`, the comments of
    `_wait_for_quiet_window` and of `_is_window_busy`, the docstring of `run_application_workload`,
    and the line of `documentation/package/platform/application/application.md` that names the
@@ -236,6 +247,11 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
    slice `application`, and that slice already reaches `gesturetracking` through `screen`, so
    the row of `application` gets the edge `gesturetracking`, and `application.md` names it.
 3. ~~Commit.~~ Done.
+4. ~~Take the pointer limits out (decision 3, changed).~~ Done. `_set_lowest_pointer_limits!`,
+   its call, the paragraph of the docstring of `run_application_workload` that names the limits,
+   the `using ..GestureTrackingModule`, the edge `gesturetracking` of the table and of
+   `application.md`, and the sentence of `application.md` about the limits go. The code of the
+   branch is now the code of the side `wait` of the check of F4.
 
 ### F2 The tests
 
@@ -266,6 +282,7 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
    Under a load average of 30 to 45 from another session, the warm runs (requests 2 to 5) take
    0.9 to 1.9 s for `test_file_workload`, 4.6 to 5.6 s for `test_application_workload`, and
    16.2 to 18.8 s for `test_window_workload`.
+3. Run points 1 and 2 again on the code of F1 point 4, with only the new wait.
 
 ### F3 The probes after the change
 
@@ -352,6 +369,26 @@ run. Record: `wait-1`, `wait-2`, `pointer-1`, `pointer-2`, `missing-wait.txt`,
 - The times in `halves.log` are of first runs with their compile, and the two sides use different
   waits, so they are no measure of a half.
 
+*The check of a dwell of 0.2 s* (2026-12-14, on the owner's word "yes, run the check with
+0.2 s"). The side `apart` has the new wait, a dwell of 0.2 s and a double click time of 0.1 s, so
+that the two timers fire in different frames. Two processes, each with no failed run. Record:
+`apart-1`, `apart-2`, `missing-apart.txt`, `only-apart.txt.gz`, and the end of `halves.log`.
+
+| The side | Process 1 / process 2 / in either | Stable lines of before that it lacks | Its lines that no list of before holds |
+| --- | --- | --- | --- |
+| `apart` | 21,770 / 21,927 / 21,927 | 2 | 306 |
+
+- The 3 joins come back: both processes hold `_join_operations` of the gesture tracking and of
+  the tooltip, and `_join_menu_operations`, with the argument types of before. So the two timers
+  that fired in one frame caused their loss.
+- The 2 lines of `annotate_reference_types` stay lost. Each list of before calls it on the
+  `WidgetScrollPane` and on the `WidgetTabbedPane` with a `ConcreteReference`, and before-1 also
+  with an `EmptyReference`. The side `apart` calls it on the two panes only with an
+  `EmptyReference`. So a dwell of 0.5 s reaches a call that a dwell of 0.2 s does not reach. Its
+  caller is not found.
+- So the workload keeps the defaults of `PointerSettings` (decision 3, changed). The code of the
+  branch is the code of the side `wait`, which loses no line. This is the result of F4.
+
 ### F5 The tree
 
 1. Load `ProjecturedPlatformTest` one time with the Julia of decision 7 in the worktree, so that
@@ -374,8 +411,10 @@ The bars of F2 and F3:
 - The suite `test_platform` gives 0 unmarked `Fail`, 0 `Error`, and the result `done` for each
   part. The 15 runs of F2 point 2 pass.
 - Each workload of probe 2 ends with no error. A warm run of the file workload of each type takes
-  at most 1.5 s, against 5.38 to 5.98 s. A warm run of the window workload takes at most 12 s,
-  against 46.55 s.
+  at most 3.0 s, against 5.38 to 5.98 s. A warm run of the window workload takes at most 30 s,
+  against 46.55 s. These bars are for the new wait only (decision 3, changed). The estimates are
+  2.1 to 2.7 s (5.38 to 5.98 s less 13 × 0.25 s) and about 27.5 s (46.55 s less 76 × 0.25 s).
+  With the pointer limits, the bars were 1.5 s and 12 s.
 
 The bar of F4: each line of the stable list of before is in a list of after, except the lines
 that name the two functions or their closures.
@@ -390,10 +429,12 @@ The bars of F5, against the table of the records (1 MB = 1,024 kB):
 | The peak of the sum of Pss after the edit | 12,033 MB | 2,868 and 2,997 MB |
 | The processor time after the edit | 301 s | 37 and 35 s |
 
-- `test_file_workload` takes at most 2.0 s in each holder.
-- The last result of W1 and of W2 comes at least 3.0 s earlier than in `level-4a` and
-  `level-4b`. The estimate is about 4 s: the parts after the edit end about 1.9 s after their
-  start, with the next part as the longest.
+- `test_file_workload` takes at most 3.0 s in each holder. The estimate is about 2.3 s.
+- The last result of W1 and of W2 comes at least 2.5 s earlier than in `level-4a` and
+  `level-4b`. The estimate is about 3.3 s: `test_file_workload` stays the longest part, and ends
+  about 2.3 s after its start in place of 5.6 s.
+- These two bars are for the new wait only (decision 3, changed). With the pointer limits, they
+  were 2.0 s and 3.0 s, with an estimate of about 4 s.
 - The last result of W0, and each other measure of the table, is at most 10 % worse than in
   `level-4a` and `level-4b`.
 - Each measure is better than the stock way.

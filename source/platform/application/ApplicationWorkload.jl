@@ -159,12 +159,6 @@ turn of the assistant fails, as it does when no model is named. The backend
 takes the inputs of the steps by [`send_workload_inputs!`](@ref), and a backend
 of another package that has a method of it runs the same steps.
 
-The tooltip delay and the double click time of the window are the lowest values
-of their ranges in `PointerSettings`, so that a step waits less for the timers of
-the click before it. A step waits for the tooltip timer of the click before it,
-and the tooltip delay is not shorter than the double click time, so the clicks of
-two steps never make a double click.
-
 The steps run as [`run_workload_steps!`](@ref) runs them, and after the last
 step the folder is removed. A package calls it in its `@compile_workload`, so
 that its package image holds the code of the steps.
@@ -180,7 +174,6 @@ function run_application_workload(files::AbstractVector{<:Pair}; steps::Abstract
         # No file and no variable of the environment starts a server, a process
         # or a connection to a model.
         settings = make_application_settings(nothing; assistant = :none, mcp = false)
-        _set_lowest_pointer_limits!(settings)
         # The loop writes a line for each operation that it applies; the task of
         # the loop keeps the logger of the scope that starts it.
         logger = Base.CoreLogging.ConsoleLogger(stderr, Base.CoreLogging.Warn)
@@ -196,16 +189,6 @@ function run_application_workload(files::AbstractVector{<:Pair}; steps::Abstract
         rm(directory; recursive = true, force = true)
     end
     nothing
-end
-
-# Give the tooltip delay and the double click time of `settings` the lowest value
-# of the range that `PointerSettings` declares for each.
-function _set_lowest_pointer_limits!(settings::Settings)
-    pointer = get_settings_group!(settings, PointerSettings)
-    for name in (:dwell_delay, :multi_click_max_interval)
-        setproperty!(pointer, name, first(find_setting_description(PointerSettings, name).values))
-    end
-    settings
 end
 
 """
