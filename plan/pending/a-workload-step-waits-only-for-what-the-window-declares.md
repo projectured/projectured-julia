@@ -233,6 +233,18 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
 
 1. Run the suite `test_platform` of `ProjecturedPlatformTest`, as the land of a change of the
    platform runs it ("Main is green" of `CLAUDE.md`), with a record.
+
+   *Blocked (2026-12-14):* the first run ended after 17 s, before a part ran. The new depot of
+   the worktree must compile `Markdown`, and `Markdown` needs `StyledStrings`, whose link the
+   default Julia (`julia-compiler-server-1.14`) lacks. The folder
+   `usr/share/julia/stdlib/v1.14` of that tree has 47 entries, and each copy of the tree has 63.
+   The 16 links of the external standard libraries went away on 2026-12-13 at 03:02. At the
+   same time, each of their 16 source folders got a link with its own name that points into
+   `julia-read-trace`. So a setup step of the copy `julia-read-trace` very probably wrote
+   through a link into the original. A depot that compiled before that time still works, so
+   the fault stayed hidden. The repair restores the 16 links as the copies hold them and
+   removes the 16 wrong links. It changes the default Julia in place, so it waits for the
+   owner's word.
 2. In a test session of the worktree, run each of the parts `test_application_workload`,
    `test_window_workload` and `test_file_workload` five times.
 
