@@ -294,9 +294,36 @@ branch, with no network. Each step ends with a commit, and the plan gets the fac
 *Not run.* F3 measures times, and a load average of 30 to 45 from another session was on the
 machine after F2, so F4 ran first. F4 stopped the work.
 
-1. Run probe 1 on the worktree of the branch, with the new wait: the record `steps-2.log`.
-2. Run probe 2 with no copy of the wait, so that each workload uses the new wait. The record
-   `quiet-2.log` holds the time of each run, and shows that each run ends with no error.
+1. ~~Run probe 1 on the worktree of the branch, with the new wait: the record `steps-2.log`.~~
+   Done (2026-12-14, `8a79048dd`, a load average of about 3). The probe found no
+   `_QUIET_WINDOW_SECONDS` and no `_set_lowest_pointer_limits!`, so it ran the code of the branch
+   as it is. The measures of the warm runs, from `steps-1.log` and `steps-2.log` by one script:
+
+   | The measure | Before, run 2 / run 3 | After, run 2 / run 3 |
+   | --- | --- | --- |
+   | The run, wall time | 5.27 / 5.55 s | 2.02 / 2.06 s |
+   | The run, processor time | 0.64 / 0.95 s | 0.46 / 0.41 s |
+   | The start of the editor | 0.23 / 0.23 s | 0.20 / 0.19 s |
+   | The quiet time at the end of the 12 waits before the steps | 3.10 / 3.07 s | 0.15 / 0.14 s |
+   | The wait after the last step | 0.29 / 0.33 s | 0.04 / 0.04 s |
+   | The 3 waits that hold the dwell timer, busy time | 1.52 / 1.51 s | 1.50 / 1.50 s |
+   | The busy time of the other 9 waits before the steps | 0.10 / 0.29 s | 0.10 / 0.14 s |
+   | The finds of the targets, 12 calls | 0.03 / 0.10 s | 0.04 / 0.04 s |
+
+   A warm run is 3.25 and 3.49 s shorter. The quiet time of a wait is now one look, about 0.012
+   s. The three dwell waits stay, as decision 3 (changed) says. Run 1 took 52.6 s with 25.1 s of
+   compile, against 120.4 s with 51.1 s before, but the depot of the worktree held other compiled
+   files, so run 1 is no measure of the change.
+2. ~~Run probe 2 with no copy of the wait, so that each workload uses the new wait. The record
+   `quiet-2.log` holds the time of each run, and shows that each run ends with no error.~~ Done
+   (2026-12-14, `--plain`). The 32 runs end with no error (`failed runs 0`). The bars of
+   section 6 hold:
+
+   | The run | Before (`quiet-1.log`) | After (`quiet-2.log`) | The bar |
+   | --- | --- | --- | --- |
+   | A warm file workload, each of the 15 types | 5.38 to 5.98 s | 2.10 to 2.66 s | at most 3.0 s |
+   | A warm window workload | 46.55 s | 28.14 s | at most 30 s |
+   | The first window workload, with its compile | | 78.94 s | |
 
 ### F4 The check of the code that runs
 
