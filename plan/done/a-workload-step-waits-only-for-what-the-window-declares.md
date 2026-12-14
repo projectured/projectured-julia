@@ -1,10 +1,11 @@
 # A workload step waits only for what the window declares
 
-> **Status (2026-12-14): in progress, with the new wait only.** F4 stopped the work: the full
-> change lost 5 lines of compiled code. A check of each half found the cause in the pointer
-> limits, and a check with a dwell of 0.2 s still lost 2 lines. On the owner's word, the branch
-> `workload-waits` keeps only the new wait (decision 3 changed), and its F4 check loses no line.
-> F2 runs again on the changed code. F3, F5 and F6 are not run. Nothing is landed or pushed.
+> **Status (2026-12-14): done on the branch `workload-waits`, with the new wait only.** F4
+> stopped the work: the full change lost 5 lines of compiled code. A check of each half found the
+> cause in the pointer limits, and a check with a dwell of 0.2 s still lost 2 lines. On the
+> owner's word, the branch keeps only the new wait (decision 3 changed), and its F4 check loses
+> no line. F2, F3 and F5 then hold each bar: in the tree, the last result of W1 and W2 comes 3.2
+> to 3.7 s earlier. Nothing is landed or pushed.
 >
 > The owner said "yes, implement the plan" to the question "Do you approve the plan, so that I
 > implement it from step F1?".
@@ -462,9 +463,12 @@ that the two timers fire in different frames. Two processes, each with no failed
 
 ### F6 The result goes into the study
 
-1. Write the facts into this plan, into a new section of the README of `holder-tree`, and into
-   the README of `one-server`.
-2. Move this plan to `plan/done/`.
+1. ~~Write the facts into this plan, into a new section of the README of `holder-tree`, and into
+   the README of `one-server`.~~ Done: the section "The waits of a workload" of
+   `holder-tree/README.md`, a paragraph in "The stop of a change at an equal summary" of
+   `one-server/README.md`, and the entry of the index `plan/pending/README.md` of
+   CompilerServer.jl (branch `one-server`, `3ad03ee` and `2283f61`).
+2. ~~Move this plan to `plan/done/`.~~ Done.
 
 ## 6. The measures and their bars
 
