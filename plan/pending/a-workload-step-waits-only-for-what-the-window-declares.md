@@ -2,8 +2,9 @@
 
 > **Status (2026-12-14): stopped at F4 by section 7.** F1 and F2 are done on the branch
 > `workload-waits`. The check of F4 finds 5 lines of the stable list of before that no list of
-> after holds, and none of them names a changed function (F4 has the facts). F3 and F5 are not
-> run. Nothing is landed or pushed.
+> after holds, and none of them names a changed function (F4 has the facts). A check of each half
+> of the change finds the cause: the new wait alone loses no line, and the pointer limits alone
+> lose the same 5 lines. F3 and F5 are not run. Nothing is landed or pushed.
 >
 > The owner said "yes, implement the plan" to the question "Do you approve the plan, so that I
 > implement it from step F1?".
@@ -314,13 +315,42 @@ The lists of after hold the same functions with other argument types: `_join_ope
 the gesture tracking 11 times (12 before), of the tooltip 16 times (15 to 16 before),
 `_join_menu_operations` 16 times (16 before), and `annotate_reference_types` one time for each
 of the two panes (one to two before). So the joins of the after runs see other combinations of
-operations in a frame, and two panes are not built with these cell types. The cause, the wait
-or the pointer limits, is not found. Two runs of the same bodies differ: before-1 holds 537
+operations in a frame, and two panes are not built with these cell types. Two runs of the same bodies differ: before-1 holds 537
 lines that before-2 lacks, and after-2 holds 49 lines that after-1 lacks. But each of the 5 lines
 is in both runs of before and in no run of after, so the difference comes from the change, not
 from the noise between runs. The first run of the window workload in these processes,
 with its compile and under the load of the machine, took 100.7 and 155.7 s before, and 73.5 and
 74.7 s after.
+
+*The check of each half* (2026-12-14, on the owner's word "yes, run the two code checks"). The
+probe takes two more sides: `wait` sets the new wait and the old body of
+`run_application_workload`, and `pointer` sets the old wait with its 0.25 s and the pointer
+limits. Four more processes ran in one job, wait and pointer two times each, each with no failed
+run. Record: `wait-1`, `wait-2`, `pointer-1`, `pointer-2`, `missing-wait.txt`,
+`missing-pointer.txt`, `only-wait.txt`, `only-pointer.txt.gz` and `halves.log` in `code-check-1/`.
+
+| The side | Process 1 / process 2 / in either | Stable lines of before that it lacks | Its lines that no list of before holds |
+| --- | --- | --- | --- |
+| `wait` | 21,380 / 21,381 / 21,381 | 0 | 3, each a method of `Base` |
+| `pointer` | 22,279 / 22,330 / 22,330 | 5, the 5 lines above | 715 |
+
+- The new wait changes no code that the workloads run. Its 3 new lines are `in(::String,
+  ::NTuple{4,String})` and two `isequal` of tuples.
+- The pointer limits change the code that the workloads run. Of the 715 new lines, 381 are
+  methods of `ProjectionModule`, 164 of `DocumentModule` and 113 of `GestureBindingModule`. 36
+  name a function of the tooltip, such as `_find_widget_tooltip`, `make_tooltip_operation` and
+  `_as_tooltip_document`. So with a dwell of 0.1 s, the window shows a tooltip in more places.
+- The pointer side compiles the same functions as the 5 lines, with other argument types:
+  `TooltipModule._join_operations(::ReplaceViewStateOperation, ::CompoundOperation)` in place of
+  `(…, ::Nothing)`, a `_join_menu_operations` of four `ReplaceViewStateOperation` and an
+`OpenWindowOperation` in place of `(…, ::Nothing)`, and
+  `annotate_reference_types` for an `Assistant` and a `WorkspaceExplorer` in place of the two
+  panes.
+- One possible cause, not shown: with 0.1 s for each, the dwell timer and the double click timer
+  fire in the same frame, and the joins get two operations where they got one before. With the
+  defaults of 0.5 s and 0.3 s, the two timers fire in different frames.
+- The times in `halves.log` are of first runs with their compile, and the two sides use different
+  waits, so they are no measure of a half.
 
 ### F5 The tree
 
