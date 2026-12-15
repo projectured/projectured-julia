@@ -1,7 +1,9 @@
 # A record of the agents shows which alternative works best
 
-> **Status (2026-12-15): approved by the owner ("yes, commit the plan and start with step 1"). Step 1
-> is done on the branch `agent-record`, and step 2 waits for the word of the owner.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
+> **Status (2026-12-15): approved by the owner ("yes, commit the plan and start with step 1", "yes,
+> start step 2"). Step 1 is done. The program of step 2 is done and tested on the branch
+> `agent-record`. Its installation and the trial in one session of the owner wait for the word of the
+> owner.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
 > Section 6 separates the answers of the owner from the proposals of the assistant, which are
 > approved with the plan.
 
@@ -110,16 +112,21 @@ line, and a program only appends to it.
 - **`context.jsonl`**: the machine, the kernel, the version of each Julia, the commits of the tools,
   and the alternative of each checkout: one line at each start and at each change.
 
+A line of a hook keeps the name that Claude Code gives the event: `PreToolUse` is the start of a tool
+call, and `PostToolUse` or `PostToolUseFailure` is its end. The messages of the person and of the model
+leave only their length.
+
 An example of one test request. The numbers are invented:
 
 ```json
-{"event":"start","source":"hook","id":"toolu_41","session":"16c7","agent":null,"tool":"Bash","time":1000.00,"input":{"command":"... run-tests.jl --send ..."}}
-{"event":"start","source":"shell","id":"s-881","session":"16c7","time":1000.02,"group":"agent-s-881.scope","command":"..."}
+{"source":"hook","event":"PreToolUse","time":1000.00,"session_id":"16c7","tool_use_id":"toolu_41","tool_name":"Bash","tool_input":{"command":"... run-tests.jl --send ..."}}
+{"source":"shell","event":"start","time":1000.02,"id":"s-881","session":"16c7","folder":"...","command":"..."}
+{"source":"shell","event":"group","time":1000.03,"id":"s-881","group":".../agent-record.service/s-881"}
 {"event":"start","source":"test","id":"r-12","request":"1000-77","package":"ProjecturedKernelTest","suite":"test_kernel","only":"cell","time":1000.10}
 {"event":"end","source":"test","id":"r-12.revise","time":1003.40}
 {"event":"end","source":"test","id":"r-12","time":1009.80,"parts":4,"fail":0,"compile_seconds":5.1}
-{"event":"end","source":"shell","id":"s-881","time":1009.95,"exit_code":0,"cpu_seconds":0.4,"memory_peak":71000000}
-{"event":"end","source":"hook","id":"toolu_41","time":1009.97,"duration_ms":9950}
+{"source":"shell","event":"end","time":1009.95,"id":"s-881","exit_code":0,"cpu_seconds":0.4,"memory_peak":71000000,"children_left":false}
+{"source":"hook","event":"PostToolUse","time":1009.97,"session_id":"16c7","tool_use_id":"toolu_41","duration_ms":9950}
 ```
 
 The command itself used 0.4 s of processor time. The work was in the session. The lines of the
@@ -231,27 +238,37 @@ Step 1 found this form. Each part of it has its reason in the results of step 1.
 1. `CLAUDE_CODE_SHELL_PREFIX` names a small `sh` script outside the repository. The script starts the
    recorder when the recorder is there, and else it runs the command with `bash -c`.
 2. The recorder that runs is an installed copy. `agent-record install` makes it after the `selftest`
-   passes, so an edit of the repository can not break the commands of the agents.
+   passes, so an edit of the repository can not break the commands of the agents. The copy is a module
+   with a small start program, because Python keeps the compiled form of a module only.
 3. The recorder writes the start line first, before any other step.
 4. One service of the user owns a folder of control groups (`Delegate=yes`, `KillMode=process`). The
    recorder makes a group there, and starts the command inside it with `clone3` and
    `CLONE_INTO_CGROUP`. When a step fails, the command starts with no group.
 5. At the end, the recorder reads the group, writes the end line, and removes the group when it is
-   empty. A child that still runs keeps the group, and the sampler removes it later.
-6. The hooks have the form with `args`, which does not go through the prefix.
+   empty. A child that still runs keeps the group. The service looks each second, and it writes the last
+   numbers of a group that is empty and removes it.
+6. The hooks have the form with `args`, which does not go through the prefix. They run beside the
+   session (`async`), except the one for the end of a session.
+7. A signal to the recorder reaches the command one second later, if the command still runs. The sender
+   stops the whole process group, so the command has the signal already. A second SIGTERM makes Julia
+   skip its work at exit.
+8. A SIGKILL to the recorder ends the command too, as a SIGKILL to `bash` does with no recorder.
+9. After the start of a command, no fault of the recorder starts the command again.
 
 ## 5. The steps
 
 Each step has a bar. Each step is a commit in a worktree.
 
-1. [x] **Probe the hook and the prefix.** (done 2026-12-15, the results are below) One session with its own settings runs each kind of command
-   with and without the recorder: foreground, background, `cd`, a time limit, a cancel, a denied
-   permission, a subagent, and the Bash tool of the editor. *Bar:* each command behaves in the same
+1. [x] **Probe the hook and the prefix** (done 2026-12-15, the results are below). One session with its
+   own settings runs each kind of command with and without the recorder: foreground, background, `cd`, a
+   time limit, a cancel, a denied permission, a subagent, and the Bash tool of the editor. *Bar:* each
+   command behaves in the same
    way, and each one leaves a start and an end. *If the prefix changes a permission or a result:* the
    recorder uses no prefix, and the sampler finds the processes of a command by the variable
    `CLAUDE_CODE_SESSION_ID` in their environment.
 2. [ ] **The program, the hooks and the shell commands,** with a `selftest`. *Bar:* at most 30 ms more
-   for a command, in the median of 100.
+   for a command, in the median of 100. (The program is done 2026-12-15, the results are below. The
+   installation and the trial are open.)
 3. [ ] **The sampler and the snapshots,** as a service of the user. *Bar:* at most 2 % of one core over
    an hour, and the sum of the groups agrees with the memory of the machine within 5 %.
 4. [ ] **The lines of `bounded-run` and of the test supervisor,** and the prefix for the terminals of the
@@ -318,6 +335,39 @@ Not tested in step 1, and tested later:
   session of the owner, before the settings change for all sessions;
 - the Bash tool of the assistant inside the editor: step 4, with the change of the terminals.
 
+### The results of step 2 (2026-12-15)
+
+`tool/agent-record` writes the lines of the sources `hook`, `shell` and `group`. The guide is
+`documentation/guide/agent-record-guide.md`, and CI runs the self test.
+
+**The bar holds:** the recorder adds 13.9 ms to a command, as the difference of the medians of 100
+commands each (1.6 ms with `bash` alone, 15.5 ms with the recorder).
+
+| Check | Result |
+| --- | --- |
+| The self test: each command gives the same output, exit code, signals, environment and open files as with `bash` alone | all pass |
+| Ten faults put into copies of the program on purpose | the self test finds each one |
+| Real sessions with the builds 2.1.332 and 2.1.347: permission asked and given or refused, the 12 basic commands, quotes, a child, a cancel, a subagent | equal without and with the recorder, except the words that the model chose for a subagent |
+| The record of these sessions | each of the 40 shell commands has a start, a group and an end |
+| A restart and a SIGKILL of the service while a command runs | the command runs on, and its end is recorded |
+
+What step 2 found:
+
+1. **A caller that ignores `SIGCHLD` made the command run two times**, because the wait for it failed and
+   the fallback started it again. The recorder now sets the signal back, and after the start of a command
+   nothing starts it again.
+2. **Python compiles a program at each start, but a module only once.** The copy as a module made the
+   added time 13 ms smaller.
+
+Two differences from `bash` alone stay:
+
+- In a folder that is deleted, `sh` writes one warning line more to the error output.
+- When the caller ignores `SIGPIPE` or `SIGXFSZ`, the command does not ignore them, because Python loses
+  that fact at its start. Claude Code sets the signals back before it starts a command.
+
+Not tested: VS Code with its window. The answer to a permission came from a test program, through the
+protocol that a program outside of Claude Code uses for it.
+
 Steps 1 to 4 must come first, because each day without a record is lost for the comparison.
 
 ## 6. The decisions
@@ -337,6 +387,8 @@ Proposed by the assistant:
 - **P6.** An official Julia 1.14 is installed for A and B. Only 1.12 and our own build are installed now.
 - **P7.** (after step 1) The recorder runs from an installed copy, behind a script with a fallback
   (section 4.9).
+- **P8.** (in step 2) The messages of the person and of the model leave only their length. The measures
+  of section 4.7 need their times, and the transcripts of Claude Code hold the texts.
 
 ## 7. When the plan stops
 

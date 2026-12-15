@@ -1,0 +1,752 @@
+#!/usr/bin/env -S python3 -S -E
+"""agent-record: the raw data of everything that the agents of this machine do.
+
+The record holds what happened and when, and no conclusion: a report decides later which
+command was a test. Each line is one JSON object in DAY/activity.jsonl under the folder
+~/.local/state/agent-record. The folder is private to its user, because it holds commands
+and sources.
+
+The sources of the lines (the field `source`):
+
+    hook     each event of a Claude Code session, under its own name (`PreToolUse`, ...): the
+             session, the agent, the tool, its whole input and the first part of its answer.
+             The messages of the person and of the model stay out: a line has their length.
+    shell    each shell command of a session, at its start, at a signal and at its end: the
+             whole command, the folder, the JULIA_ variables, the exit code, the processor
+             time and the peak memory of the command with all its children.
+    group    the last numbers of a control group whose command left a child behind, or whose
+             recorder was killed.
+
+A shell command runs in a control group of its own. The service agent-record.service owns the
+folder of these groups. A command starts inside its group, so no process has to move.
+
+The recorder never stops an agent. The program `shell` that Claude Code calls is a small
+script: it runs the command with bash when the recorder is off or not there. When a step of
+the recorder fails before the start of the command, bash takes its place.
+
+Commands:
+
+    agent-record selftest            check that a recorded command behaves as with bash alone
+    agent-record measure             the time that the recorder adds to a command
+    agent-record install             test, then copy the program to ~/.local/share/agent-record,
+                                     start the service, and print the settings of Claude Code
+    agent-record uninstall           stop the service and remove the copy; the record stays
+    agent-record settings            print the settings of Claude Code
+    agent-record off | on            stop all sources at once, or start them again
+    agent-record status
+
+The programs that other programs call: `hook` reads an event from its input, `shell COMMAND`
+runs a command, and `serve` is the service. `--root FOLDER` before the command names another
+folder for the record, and `--home FOLDER` another folder for the copy.
+"""
+
+import json
+import os
+import signal
+import sys
+import time
+
+ROOT = os.path.expanduser("~/.local/state/agent-record")
+HOME = os.path.expanduser("~/.local/share/agent-record")
+SERVICE = "agent-record"
+CGROUP_ROOT = "/sys/fs/cgroup"
+BASH = "/bin/bash"
+INPUT_LIMIT = 1 << 20        # characters of one text in the input of a tool
+OUTPUT_LIMIT = 1 << 16       # characters of one text in the answer of a command
+ANSWER_LIMIT = 1 << 12       # characters of one text in the answer of another tool
+FORWARD_SECONDS = 1.0        # from a signal to the recorder until its command gets it too
+EVENTS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
+          "PermissionRequest", "PermissionDenied", "Notification", "SubagentStart", "SubagentStop", "Stop",
+          "StopFailure", "Interrupt", "PreCompact", "PostCompact")
+MESSAGES = ("prompt", "last_assistant_message")
+
+
+# ── The lines ─────────────────────────────────────────────────────────────────
+
+def write_line(source, event, at=None, **fields):
+    """Add one line to the file of today. One write to a file that only grows, so the lines
+    of many processes do not mix. A fault leaves no line and stops nothing."""
+    try:
+        at = time.time() if at is None else at
+        line = json.dumps({"source": source, "event": event, "time": round(at, 6), **fields},
+                          ensure_ascii=False, separators=(",", ":"))
+        folder = os.path.join(ROOT, time.strftime("%Y-%m-%d", time.localtime(at)))
+        path = os.path.join(folder, "activity.jsonl")
+        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT
+        try:
+            handle = os.open(path, flags, 0o600)
+        except FileNotFoundError:
+            os.makedirs(ROOT, mode=0o700, exist_ok=True)
+            os.makedirs(folder, mode=0o700, exist_ok=True)
+            handle = os.open(path, flags, 0o600)
+        try:
+            os.write(handle, (line + "\n").encode("utf-8", "replace"))
+        finally:
+            os.close(handle)
+    except Exception:
+        pass
+
+
+def is_off():
+    return os.path.exists(os.path.join(ROOT, "off"))
+
+
+def cut_texts(value, limit):
+    """The same value, where each text longer than `limit` is its first part and its length."""
+    if isinstance(value, str):
+        return value if len(value) <= limit else {"text": value[:limit], "length": len(value)}
+    if isinstance(value, dict):
+        return {key: cut_texts(item, limit) for key, item in value.items()}
+    if isinstance(value, list):
+        return [cut_texts(item, limit) for item in value]
+    return value
+
+
+# ── An event of a session ─────────────────────────────────────────────────────
+
+def record_hook():
+    at = time.time()
+    if is_off():
+        return
+    event = json.load(sys.stdin)
+    for name in MESSAGES:
+        if isinstance(event.get(name), str):
+            event[name + "_length"] = len(event.pop(name))
+    tool = event.get("tool_name", "")
+    answer_limit = OUTPUT_LIMIT if tool.rsplit("__", 1)[-1].startswith("Bash") else ANSWER_LIMIT
+    fields = {name: cut_texts(value, INPUT_LIMIT if name == "tool_input" else answer_limit)
+              for name, value in event.items() if name != "hook_event_name"}
+    write_line("hook", event.get("hook_event_name"), at, **fields)
+
+
+# ── The control group of a command ────────────────────────────────────────────
+
+def read_folder():
+    try:
+        return os.getcwd()
+    except OSError:
+        return None    # the folder is deleted
+
+
+def read_own_group():
+    with open("/proc/self/cgroup") as handle:
+        for line in handle:
+            if line.startswith("0::"):
+                return line[3:].strip()
+    return None
+
+
+def find_groups():
+    """The folder of the groups, which the service wrote, or None when no service has one."""
+    try:
+        with open(os.path.join(ROOT, "groups")) as handle:
+            folder = handle.read().strip()
+        return folder if os.path.isdir(os.path.join(folder, "main")) else None
+    except OSError:
+        return None
+
+
+def read_usage(group):
+    """The numbers of a control group: the processor time in seconds, the memory in bytes."""
+    usage = {}
+    for name, key in (("memory.peak", "memory_peak"), ("memory.current", "memory_current")):
+        try:
+            with open(os.path.join(group, name)) as handle:
+                usage[key] = int(handle.read())
+        except (OSError, ValueError):
+            pass
+    for name, keys in (("cpu.stat", {"usage_usec": "cpu_seconds", "user_usec": "user_seconds",
+                                     "system_usec": "system_seconds"}),
+                       ("memory.events", {"oom_kill": "oom_kills"})):
+        try:
+            with open(os.path.join(group, name)) as handle:
+                for line in handle:
+                    key, value = line.split()
+                    if key in keys:
+                        usage[keys[key]] = int(value) / 1e6 if key.endswith("_usec") else int(value)
+        except (OSError, ValueError):
+            pass
+    return usage
+
+
+def is_populated(group):
+    try:
+        with open(os.path.join(group, "cgroup.events")) as handle:
+            return "populated 1" in handle.read()
+    except OSError:
+        return False
+
+
+def remove_group(group):
+    """Remove an empty group. A group with a process stays, because the kernel refuses."""
+    try:
+        os.rmdir(group)
+        return True
+    except OSError:
+        return False
+
+
+# ── A shell command ───────────────────────────────────────────────────────────
+
+def restore_signals():
+    """Python ignores these signals at its start, and a child would inherit that."""
+    for name in ("SIGPIPE", "SIGXFSZ"):
+        signal.signal(getattr(signal, name), signal.SIG_DFL)
+
+
+def start_child(words, group):
+    """Start `words` as a child, inside the control group `group` when it is given.
+
+    clone3 with CLONE_INTO_CGROUP: the child is born in the group. A move of a process that
+    runs waits for the kernel about 20 ms. The child gets SIGKILL when the recorder dies, so
+    a SIGKILL to the recorder ends the command, as it does with no recorder."""
+    import ctypes
+    import struct
+    library = ctypes.PyDLL(None, use_errno=True)
+    recorder = os.getpid()
+    child = -1
+    if group is not None:
+        handle = os.open(group, os.O_RDONLY | os.O_DIRECTORY)
+        fields = struct.pack("11Q", 0x200000000, 0, 0, 0, signal.SIGCHLD, 0, 0, 0, 0, 0, handle)
+        arguments = ctypes.create_string_buffer(fields, len(fields))
+        child = library.syscall(435, arguments, len(fields))
+        if child != 0:
+            os.close(handle)
+    is_in_group = child >= 0
+    if child < 0:
+        child = os.fork()
+    if child == 0:
+        try:
+            library.prctl(1, int(signal.SIGKILL), 0, 0, 0)
+            if os.getppid() == recorder:
+                restore_signals()
+                os.execv(words[0], words)
+        finally:
+            os._exit(127)
+    return child, is_in_group
+
+
+def run_command(command):
+    """Run `command` with bash, and write its start, its signals and its end. Answer its wait
+    status. An exception comes only before the start of the command, because the caller then
+    runs the command with bash."""
+    key = f"{os.getpid()}-{time.time_ns() // 1000000}"
+    own = read_own_group() or ""
+    outer = own.rsplit("/", 1)[-1] if f"/{SERVICE}" in own else None
+    write_line("shell", "start", id=key, outer=outer, session=os.environ.get("CLAUDE_CODE_SESSION_ID"),
+               folder=read_folder(), command=command, pid=os.getpid(), parent=os.getppid(),
+               environment={name: value for name, value in os.environ.items() if name.startswith("JULIA_")})
+    group = None
+    groups = find_groups()
+    if groups is not None:
+        try:
+            group = os.path.join(groups, key)
+            os.mkdir(group)
+        except OSError:
+            group = None
+
+    child = None
+    is_forwarded = False
+
+    def receive_signal(number, _frame):
+        write_line("shell", "signal", id=key, signal=signal.Signals(number).name)
+        # A sender stops the whole process group or each process of the tree, so the command
+        # has the signal already. A second SIGTERM makes Julia skip its work at the exit. A
+        # sender that knows only the recorder is the rare case: the command gets the signal
+        # after a time, if it still runs.
+        signal.signal(signal.SIGALRM, lambda *_: forward_signal(number))
+        signal.setitimer(signal.ITIMER_REAL, FORWARD_SECONDS)
+
+    def forward_signal(number):
+        nonlocal is_forwarded
+        if child is not None and not is_forwarded:
+            is_forwarded = True
+            try:
+                os.kill(child, number)
+            except OSError:
+                pass
+
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
+        # A signal that the caller ignores, as nohup does, stays ignored for the command.
+        if signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, receive_signal)
+    # Where the caller ignores SIGCHLD, the kernel keeps no status, and the wait fails.
+    signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+    child, is_in_group = start_child([BASH, "-c", command], group)
+    if group is not None:
+        write_line("shell", "group", id=key, group=group if is_in_group else None, child=child)
+
+    _, status, resources = os.wait4(child, 0)
+    at = time.time()
+    signal.setitimer(signal.ITIMER_REAL, 0)
+    try:
+        write_end(key, at, status, resources, group, is_in_group)
+    except Exception:
+        pass
+    return status
+
+
+def write_end(key, at, status, resources, group, is_in_group):
+    """Write the end of a command with the numbers of its group, and remove the empty group."""
+    usage = read_usage(group) if group is not None and is_in_group else {}
+    is_left = group is not None and is_populated(group)
+    write_line("shell", "end", at, id=key, exit_code=os.waitstatus_to_exitcode(status), **usage, children_left=is_left,
+               waited={"user_seconds": resources.ru_utime, "system_seconds": resources.ru_stime,
+                       "largest_process": resources.ru_maxrss * 1024, "blocks_read": resources.ru_inblock,
+                       "blocks_written": resources.ru_oublock})
+    if group is not None and not is_left:
+        remove_group(group)
+
+
+def record_shell(command):
+    try:
+        if is_off():
+            raise InterruptedError
+        status = run_command(command)
+    except BaseException:
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
+            if signal.getsignal(number) != signal.SIG_IGN:
+                signal.signal(number, signal.SIG_DFL)
+        restore_signals()
+        os.execv(BASH, [BASH, "-c", command])
+    code = os.waitstatus_to_exitcode(status)
+    if code < 0:
+        # End by the signal that ended the command, with no second core file.
+        import resource
+        resource.setrlimit(resource.RLIMIT_CORE, (0, resource.getrlimit(resource.RLIMIT_CORE)[1]))
+        if -code not in (signal.SIGKILL, signal.SIGSTOP):
+            signal.signal(-code, signal.SIG_DFL)
+        os.kill(os.getpid(), -code)
+        time.sleep(1)
+        code = 128 - code
+    os._exit(code)
+
+
+# ── The service ───────────────────────────────────────────────────────────────
+
+def serve():
+    """Own the folder of the groups, and close each group that its recorder left."""
+    own = CGROUP_ROOT + read_own_group()
+    if not own.endswith("/main"):
+        raise SystemExit("agent-record: `serve` runs as the service, in its group main")
+    groups = os.path.dirname(own)
+    with open(os.path.join(groups, "cgroup.subtree_control"), "w") as handle:
+        handle.write("+memory")
+    os.makedirs(ROOT, mode=0o700, exist_ok=True)
+    path = os.path.join(ROOT, "groups")
+    with open(path + ".new", "w") as handle:
+        handle.write(groups)
+    os.replace(path + ".new", path)
+    empty = set()
+    while True:
+        # A recorder makes its group a moment before the command is in it, and removes it a
+        # moment after. So a group counts as left when two looks in a row see it empty.
+        here = {entry.name for entry in os.scandir(groups) if entry.is_dir() and entry.name != "main"
+                and not is_populated(entry.path)}
+        for name in here & empty:
+            group = os.path.join(groups, name)
+            usage = read_usage(group)
+            if remove_group(group):
+                write_line("group", "end", id=name, **usage)
+        empty = here - empty
+        time.sleep(1.0)
+
+
+# ── The installation ──────────────────────────────────────────────────────────
+
+def make_unit(home, root):
+    return (f"[Unit]\nDescription=The record of the agents: the control groups of their commands\n\n"
+            f"[Service]\nExecStart=/usr/bin/python3 -S -E {home}/agent-record --root {root} serve\n"
+            f"Delegate=yes\nDelegateSubgroup=main\nKillMode=process\nRestart=on-failure\nRestartSec=5\n\n"
+            f"[Install]\nWantedBy=default.target\n")
+
+
+def make_shell_script(home, root):
+    return (f"#!/bin/sh\n# Run the command of Claude Code in $1 through the recorder, or with bash alone when the\n"
+            f"# recorder is off or not there.\n"
+            f"if [ ! -e '{root}/off' ] && [ -r '{home}/agent-record' ] && [ -r '{home}/agent_record.py' ] &&\n"
+            f"    [ -x /usr/bin/python3 ]; then\n"
+            f"    exec /usr/bin/python3 -S -E '{home}/agent-record' --root '{root}' shell \"$1\"\n"
+            f"fi\nexec {BASH} -c \"$1\"\n")
+
+
+def make_settings(home, root):
+    def make_hook(event):
+        hook = {"type": "command", "command": "/usr/bin/python3",
+                "args": ["-S", "-E", f"{home}/agent-record", "--root", root, "hook"]}
+        # The end of a session stops a hook that runs beside it, so that one runs before it.
+        return [{"hooks": [hook if event == "SessionEnd" else {**hook, "async": True}]}]
+    return {"env": {"CLAUDE_CODE_SHELL_PREFIX": f"{home}/shell"}, "hooks": {event: make_hook(event) for event in EVENTS}}
+
+
+# The copy is a module with a small start program, because Python keeps the compiled form of a
+# module, and it compiles a program again at each start.
+START = """#!/usr/bin/env -S python3 -S -E
+import sys
+from agent_record import main
+sys.exit(main(sys.argv[1:]))
+"""
+
+
+def write_copy(home, root, change=lambda text: text):
+    """The program, its start and its script in `home`, each written whole by a rename."""
+    import py_compile
+    os.makedirs(home, mode=0o700, exist_ok=True)
+    with open(os.path.realpath(__file__)) as handle:
+        program = change(handle.read())
+    for name, text in (("agent_record.py", program), ("agent-record", START), ("shell", make_shell_script(home, root))):
+        path = os.path.join(home, name)
+        with open(path + ".new", "w") as handle:
+            handle.write(text)
+        os.chmod(path + ".new", 0o644 if name.endswith(".py") else 0o755)
+        os.replace(path + ".new", path)
+    py_compile.compile(os.path.join(home, "agent_record.py"))
+
+
+def get_unit_path():
+    configuration = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(configuration, "systemd", "user", f"{SERVICE}.service")
+
+
+def command_install():
+    import subprocess
+    if command_selftest() != 0:
+        print("agent-record: the self test fails, so nothing is installed", file=sys.stderr)
+        return 1
+    write_copy(HOME, ROOT)
+    path = get_unit_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as handle:
+        handle.write(make_unit(HOME, ROOT))
+    for words in (["daemon-reload"], ["enable", SERVICE], ["restart", SERVICE]):
+        subprocess.run(["systemctl", "--user", "--quiet", *words], check=True)
+    print(f"\ninstalled in {HOME}; the record is in {ROOT}\n"
+          f"Claude Code records a session when its settings hold these lines:\n")
+    return command_settings()
+
+
+def command_uninstall():
+    import subprocess
+    subprocess.run(["systemctl", "--user", "--quiet", "disable", "--now", SERVICE])
+    if os.path.exists(get_unit_path()):
+        os.unlink(get_unit_path())
+    subprocess.run(["systemctl", "--user", "daemon-reload"])
+    # `shell` stays: the settings of a session that runs can name it.
+    for name in ("agent-record", "agent_record.py"):
+        if os.path.exists(os.path.join(HOME, name)):
+            os.unlink(os.path.join(HOME, name))
+    print(f"the service and the program are removed. The record stays in {ROOT}.\n"
+          f"{HOME}/shell stays too, and runs each command with bash alone: remove it after the settings\n"
+          f"of Claude Code name it no more, because a prefix that is not there breaks each command.")
+    return 0
+
+
+def command_settings():
+    print(json.dumps(make_settings(HOME, ROOT), indent=2))
+    return 0
+
+
+def command_switch(is_on):
+    path = os.path.join(ROOT, "off")
+    os.makedirs(ROOT, mode=0o700, exist_ok=True)
+    if is_on and os.path.exists(path):
+        os.unlink(path)
+    elif not is_on:
+        open(path, "w").close()
+    return command_status()
+
+
+def command_status():
+    import subprocess
+    state = subprocess.run(["systemctl", "--user", "is-active", SERVICE], capture_output=True, text=True).stdout.strip()
+    print(f"recorder: {'off' if is_off() else 'on'}; program {'installed' if os.path.exists(HOME + '/agent-record') else 'not installed'}; "
+          f"service {state or 'unknown'}; groups of commands: {'yes' if find_groups() else 'no'}")
+    days = sorted(name for name in os.listdir(ROOT) if name[:2] == "20") if os.path.isdir(ROOT) else []
+    for day in days[-7:]:
+        path = os.path.join(ROOT, day, "activity.jsonl")
+        with open(path, "rb") as handle:
+            lines = sum(1 for _ in handle)
+        print(f"  {day}: {lines} lines, {os.path.getsize(path) / 1e6:.1f} MB")
+    return 0
+
+
+# ── The checks ────────────────────────────────────────────────────────────────
+
+class Trial:
+    """A copy of the program in a folder of its own, with a service of its own when the
+    machine has systemd for the user."""
+
+    def __init__(self, folder):
+        import subprocess
+        self.home, self.root = os.path.join(folder, "home"), os.path.join(folder, "root")
+        self.unit = f"{SERVICE}-trial-{os.getpid()}"
+        write_copy(self.home, self.root)
+        os.makedirs(self.root, mode=0o700)
+        self.shell = os.path.join(self.home, "shell")
+        answer = subprocess.run(
+            ["systemd-run", "--user", "--quiet", "--collect", f"--unit={self.unit}", "-p", "Delegate=yes",
+             "-p", "DelegateSubgroup=main", "-p", "KillMode=process",
+             "/usr/bin/python3", "-S", "-E", self.home + "/agent-record", "--root", self.root, "serve"],
+            capture_output=True) if os.path.exists("/usr/bin/systemd-run") else None
+        self.has_service = answer is not None and answer.returncode == 0 and self.wait(
+            lambda: os.path.exists(self.root + "/groups"), 5)
+
+    def wait(self, condition, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if condition():
+                return True
+            time.sleep(0.02)
+        return condition()
+
+    def read_lines(self):
+        lines = []
+        for day in sorted(os.listdir(self.root)):
+            path = os.path.join(self.root, day, "activity.jsonl")
+            if os.path.exists(path):
+                with open(path) as handle:
+                    lines += [json.loads(line) for line in handle]
+        return lines
+
+    def find_lines(self, command):
+        """The lines of the last run of `command`, by their events."""
+        lines = self.read_lines()
+        keys = [line["id"] for line in lines if line["source"] == "shell" and line.get("command") == command]
+        return {line["event"] + ("" if line["source"] == "shell" else " of group"): line
+                for line in lines if keys and line.get("id") == keys[-1]}
+
+    def stop(self):
+        import subprocess
+        if not self.has_service:
+            return
+        with open(self.root + "/groups") as handle:
+            groups = handle.read()
+        subprocess.run(["systemctl", "--user", "stop", self.unit], capture_output=True)
+        if os.path.isdir(groups):
+            for entry in os.scandir(groups):
+                if entry.is_dir():
+                    remove_group(entry.path)
+            remove_group(groups)
+
+
+def command_selftest():
+    import subprocess
+    import tempfile
+    failures = []
+
+    def expect(condition, text):
+        print(("ok    " if condition else "FAIL  ") + text, flush=True)
+        if not condition:
+            failures.append(text)
+
+    def run(words, given=b"", **options):
+        answer = subprocess.run(words, input=given, capture_output=True, timeout=60, **options)
+        return answer.returncode, answer.stdout, answer.stderr
+
+    # Each command must give the same exit code, output and error output as with bash alone.
+    same = {
+        "an exit code, and both outputs": "echo out; echo err >&2; exit 3",
+        "quotes, a variable and letters that are not ASCII": "x=1; printf '%s|' \"a 'b' \\\"c\\\" $x é\" '$x' \"\\\\n\"",
+        "a here document": "cat <<'END'\nline 'one' $HOME\nEND",
+        "the input": "wc -c; echo after",
+        "bytes that are no text": "head -c 300 /dev/urandom > /dev/null; printf '\\x00\\xff\\xfe'",
+        "a pipe whose reader stops early": "yes | head -1; echo ${PIPESTATUS[@]}",
+        "a command that kills itself": "kill -9 $$",
+        "a command that ends by SIGTERM": "kill -TERM $$",
+        "the environment": "env | grep -v '^_=' | sort",
+        "the ignored and the blocked signals": "grep -E '^Sig(Blk|Ign)' /proc/self/status",
+        "the open files": "ls /proc/self/fd",
+        "the folder, the mask and the limits": "pwd; umask; ulimit -a; nice",
+        "the name and the options of the shell": "echo $0 $- $SHLVL",
+        "a syntax error": "if then",
+    }
+    with tempfile.TemporaryDirectory(prefix="agent-record-selftest-") as folder:
+        trial = Trial(os.path.realpath(folder))
+        try:
+            for text, command in same.items():
+                alone = run([BASH, "-c", command], b"some input")
+                recorded = run([trial.shell, command], b"some input")
+                expect(alone == recorded, f"the same result: {text}" + ("" if alone == recorded else f": {alone} and {recorded}"))
+                lines = trial.find_lines(command)
+                expect("start" in lines and lines.get("end", {}).get("exit_code") == alone[0], f"a start and an end: {text}")
+            ignored = "grep -E '^SigIgn' /proc/self/status; echo nohup"
+            expect(run(["nohup", BASH, "-c", ignored]) == run(["nohup", trial.shell, ignored]),
+                   "a signal that the caller ignores stays ignored")
+
+            def stop_command(words, number, to_group=True, after=0.5):
+                notes = os.path.join(folder, f"notes-{time.time_ns()}")
+                command = (f"trap 'echo TERM >> {notes}; sleep 1.6; exit 5' TERM; trap 'echo INT >> {notes}; exit 6' INT; "
+                           f"echo ready >> {notes}; for i in $(seq 80); do sleep 0.1; done; echo late >> {notes}")
+                process = subprocess.Popen([*words, command], start_new_session=True, stdin=subprocess.DEVNULL,
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                trial.wait(lambda: os.path.exists(notes), 5)
+                time.sleep(after)
+                (os.killpg if to_group else os.kill)(process.pid, number)
+                code = process.wait(20)
+                time.sleep(0.3)
+                with open(notes) as handle:
+                    return code, handle.read().split()[1:], command
+            alone, recorded = stop_command([BASH, "-c"], signal.SIGINT), stop_command([trial.shell], signal.SIGINT)
+            expect(alone[:2] == recorded[:2] == (6, ["INT"]), f"a signal to the process group comes one time: {alone[:2]} and {recorded[:2]}")
+            expect(trial.find_lines(recorded[2]).get("signal", {}).get("signal") == "SIGINT", "a signal has a line")
+            counter = ("exec /usr/bin/python3 -c 'import signal, sys, time; seen = []; "
+                       "signal.signal(signal.SIGTERM, lambda *_: seen.append(1)); print(\"ready\", flush=True)\n"
+                       "while not seen: time.sleep(0.01)\n"
+                       "end = time.monotonic() + 0.6\n"
+                       "while time.monotonic() < end: time.sleep(0.01)\n"
+                       "print(len(seen))'")
+            process = subprocess.Popen([trial.shell, counter], start_new_session=True, stdout=subprocess.PIPE)
+            process.stdout.readline()
+            os.killpg(process.pid, signal.SIGTERM)
+            count = process.communicate(timeout=20)[0]
+            expect(count == b"1\n", f"a program that works at its exit gets no second SIGTERM at once: {count}")
+            recorded = stop_command([trial.shell], signal.SIGTERM, to_group=False)
+            expect(recorded[:2] == (5, ["TERM"]), f"a signal to the recorder alone reaches the command: {recorded[:2]}")
+            recorded = stop_command([trial.shell], signal.SIGKILL, to_group=False)
+            expect(recorded[0] == -9 and "late" not in recorded[1], f"a kill of the recorder ends its command: {recorded[:2]}")
+            if trial.has_service:
+                expect(trial.wait(lambda: "end of group" in trial.find_lines(recorded[2]), 6),
+                       "the service writes the end of a command whose recorder was killed")
+
+            command = "(sleep 2.5; echo late > late) > /dev/null 2>&1 & echo started"
+            before = time.monotonic()
+            answer = run([trial.shell, command], cwd=folder)
+            expect(answer == (0, b"started\n", b"") and time.monotonic() - before < 2, "a child that runs on does not hold the command")
+            expect(trial.wait(lambda: os.path.exists(folder + "/late"), 6), "a child that runs on reaches its end")
+            if trial.has_service:
+                expect(trial.find_lines(command)["end"]["children_left"] is True, "the end says that a child runs on")
+                expect(trial.wait(lambda: "end of group" in trial.find_lines(command), 6), "the group of that child has an end")
+                command = "head -c 60000000 /dev/zero | tr '\\0' x | sort | wc -c"
+                run([trial.shell, command])
+                end = trial.find_lines(command)["end"]
+                expect(end.get("memory_peak", 0) > 60e6 and 0 < end.get("cpu_seconds", 0) < 60,
+                       f"the peak memory and the processor time of a command: {end.get('memory_peak')}, {end.get('cpu_seconds')}")
+                command = f"{trial.shell} 'echo inner'"
+                run([trial.shell, command])
+                expect(trial.find_lines("echo inner")["start"]["outer"] == trial.find_lines(command)["start"]["id"],
+                       "a recorded command inside another one names it")
+
+            count = 40
+            processes = [subprocess.Popen([trial.shell, f"echo many {number}"], stdout=subprocess.DEVNULL) for number in range(count)]
+            expect(all(process.wait(60) == 0 for process in processes), f"{count} commands at one time")
+            many = [line for line in trial.read_lines() if str(line.get("command", "")).startswith("echo many")]
+            expect(len({line["id"] for line in many}) == count, "each of them has its own start")
+
+            program = [sys.executable, "-S", "-E", trial.home + "/agent-record", "--root", trial.root, "hook"]
+            event = {"hook_event_name": "PostToolUse", "session_id": "s", "tool_name": "mcp__x__Bash", "tool_use_id": "t",
+                     "tool_input": {"command": "x" * 70000}, "tool_response": {"stdout": "y" * 70000}}
+            answers = [run(program, json.dumps(event).encode()),
+                       run(program, json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "secret words"}).encode()),
+                       run(program, b"no json")]
+            expect(all(answer == (0, b"", b"") for answer in answers), "a hook answers nothing and never fails")
+            hooks = {line["event"]: line for line in trial.read_lines() if line["source"] == "hook"}
+            expect(len(hooks["PostToolUse"]["tool_input"]["command"]) == 70000
+                   and hooks["PostToolUse"]["tool_response"]["stdout"] == {"text": "y" * OUTPUT_LIMIT, "length": 70000},
+                   "a hook line has the whole input and the first part of a long answer")
+            expect(hooks["UserPromptSubmit"]["prompt_length"] == 12 and "secret" not in json.dumps(hooks["UserPromptSubmit"]),
+                   "a message of the person leaves only its length")
+            settings = make_settings(trial.home, trial.root)
+            expect(set(settings["hooks"]) == set(EVENTS) and settings["env"]["CLAUDE_CODE_SHELL_PREFIX"] == trial.shell,
+                   "the settings name each event and the script")
+            day = os.path.join(trial.root, time.strftime("%Y-%m-%d"))
+            expect(os.stat(day).st_mode & 0o777 == 0o700 and os.stat(day + "/activity.jsonl").st_mode & 0o777 == 0o600,
+                   "only the user can read the record")
+
+            if trial.has_service:
+                process = subprocess.Popen([trial.shell, "sleep 1.5; echo alive"], stdout=subprocess.PIPE)
+                trial.wait(lambda: "group" in trial.find_lines("sleep 1.5; echo alive"), 5)
+                subprocess.run(["systemctl", "--user", "stop", trial.unit], capture_output=True)
+                expect(process.communicate(timeout=20)[0] == b"alive\n" and process.returncode == 0,
+                       "a stop of the service does not stop a command")
+            before = len(trial.read_lines())
+            os.rename(trial.root, trial.root + "-away")
+            open(trial.root, "w").close()
+            expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b""), "a command runs when no line can be written")
+            os.unlink(trial.root)
+            os.rename(trial.root + "-away", trial.root)
+            open(trial.root + "/off", "w").close()
+            expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b"") and len(trial.read_lines()) == before,
+                   "a command runs and leaves no line when the recorder is off")
+            os.unlink(trial.root + "/off")
+            deleted = f"mkdir {folder}/deleted; cd {folder}/deleted; rmdir {folder}/deleted; "
+            # `sh` adds one warning to the error output there.
+            expect(run([BASH, "-c", deleted + f"exec {trial.shell} 'echo works; exit 4'"])[:2] == (4, b"works\n"),
+                   "a command runs in a deleted folder")
+            ignoring = (f"import os, signal; signal.signal(signal.SIGCHLD, signal.SIG_IGN); "
+                        f"os.execv('/usr/bin/python3', ['python3', '-S', '-E', '{trial.home}/agent-record', "
+                        f"'--root', '{trial.root}', 'shell', 'echo works; exit 4'])")
+            expect(run(["/usr/bin/python3", "-c", ignoring]) == (4, b"works\n", b""),
+                   "a command runs one time when the caller ignores the end of a child")
+            for function in ("read_own_group", "find_groups", "start_child", "write_end"):
+                write_copy(trial.home, trial.root, lambda text: text.replace(f"def {function}(", f"def {function}(*_):\n    raise OSError\n\n\ndef unused_{function}("))
+                expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b""), f"a command runs one time when {function} fails")
+            for name in ("agent_record.py", "agent-record"):
+                os.unlink(os.path.join(trial.home, name))
+                expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b""), f"a command runs when {name} is not there")
+        finally:
+            trial.stop()
+        if not trial.has_service:
+            print("note  no systemd for this user: the checks of the control groups did not run")
+    print(f"selftest: {'all pass' if not failures else f'{len(failures)} failures'}", flush=True)
+    return 1 if failures else 0
+
+
+def command_measure(count=100, pause=0.5):
+    """The time of a command that does nothing, with bash alone and with the recorder, one after
+    the other with a pause before each, because a quiet machine answers slower."""
+    import statistics
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="agent-record-measure-") as folder:
+        trial = Trial(os.path.realpath(folder))
+        try:
+            times = {"bash alone": [], "with the recorder": []}
+            for _ in range(count):
+                for name, words in (("bash alone", [BASH, "-c", "true"]), ("with the recorder", [trial.shell, "true"])):
+                    time.sleep(pause)
+                    before = time.perf_counter()
+                    subprocess.run(words)
+                    times[name].append((time.perf_counter() - before) * 1000)
+        finally:
+            trial.stop()
+    for name, values in times.items():
+        values.sort()
+        print(f"{name}: median {statistics.median(values):.1f} ms, 9 of 10 below {values[int(count * 0.9)]:.1f} ms")
+    added = statistics.median(times["with the recorder"]) - statistics.median(times["bash alone"])
+    print(f"added by the recorder: {added:.1f} ms, the difference of the medians of {count} commands each; "
+          f"control groups: {'yes' if trial.has_service else 'no'}")
+    return 0
+
+
+# ── Entry ─────────────────────────────────────────────────────────────────────
+
+def main(words):
+    global ROOT, HOME
+    while words[:1] in (["--root"], ["--home"]) and len(words) > 1:
+        if words[0] == "--root":
+            ROOT = os.path.abspath(words[1])
+        else:
+            HOME = os.path.abspath(words[1])
+        words = words[2:]
+    name = words[0] if words else ""
+    if name == "shell" and len(words) == 2:
+        record_shell(words[1])
+    if name == "hook":
+        try:
+            record_hook()
+        except Exception:
+            pass
+        return 0
+    if name == "serve":
+        serve()
+    commands = {"selftest": command_selftest, "measure": command_measure, "install": command_install,
+                "uninstall": command_uninstall, "settings": command_settings, "status": command_status,
+                "off": lambda: command_switch(False), "on": lambda: command_switch(True)}
+    if name in commands and len(words) == 1:
+        return commands[name]()
+    print(__doc__)
+    return 0 if name in ("--help", "-h", "help") else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
