@@ -1,7 +1,7 @@
 # A record of the agents shows which alternative works best
 
 > **Status (2026-12-15): approved by the owner ("yes, commit the plan and start with step 1"). Step 1
-> is in work.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
+> is done on the branch `agent-record`, and step 2 waits for the word of the owner.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
 > Section 6 separates the answers of the owner from the proposals of the assistant, which are
 > approved with the plan.
 
@@ -87,7 +87,7 @@ One program, `tool/agent-record`, in Python with the standard library only, as `
 | Source | When | What it adds |
 | --- | --- | --- |
 | **hook** | each event of a session: start and end of a tool call, a message of the person, a permission, the start and the end of an agent | who, what, when |
-| **shell** | each shell command, through the prefix | a control group for the command: its processor time, peak memory and exit code, with all its children |
+| **shell** | each shell command, through the prefix (section 4.9) | a control group for the command: its processor time, peak memory and exit code, with all its children |
 | **job** | each job of `bounded-run` | the time of the ask, the time of the start, the limits, the use |
 | **test** | each request to the test supervisor, each apply of an edit, each part | the work inside a session, which no command shows |
 | **server** | each work item of a server of an alternative | the request that it serves, or "background" |
@@ -224,11 +224,27 @@ The rule is fixed before the first comparison, so that a result can not change i
    and no other measure is more than 10 % worse. If not, the report shows the trade-off, and the
    owner decides.
 
+### 4.9 How a shell command is recorded
+
+Step 1 found this form. Each part of it has its reason in the results of step 1.
+
+1. `CLAUDE_CODE_SHELL_PREFIX` names a small `sh` script outside the repository. The script starts the
+   recorder when the recorder is there, and else it runs the command with `bash -c`.
+2. The recorder that runs is an installed copy. `agent-record install` makes it after the `selftest`
+   passes, so an edit of the repository can not break the commands of the agents.
+3. The recorder writes the start line first, before any other step.
+4. One service of the user owns a folder of control groups (`Delegate=yes`, `KillMode=process`). The
+   recorder makes a group there, and starts the command inside it with `clone3` and
+   `CLONE_INTO_CGROUP`. When a step fails, the command starts with no group.
+5. At the end, the recorder reads the group, writes the end line, and removes the group when it is
+   empty. A child that still runs keeps the group, and the sampler removes it later.
+6. The hooks have the form with `args`, which does not go through the prefix.
+
 ## 5. The steps
 
 Each step has a bar. Each step is a commit in a worktree.
 
-1. [ ] **Probe the hook and the prefix.** One session with its own settings runs each kind of command
+1. [x] **Probe the hook and the prefix.** (done 2026-12-15, the results are below) One session with its own settings runs each kind of command
    with and without the recorder: foreground, background, `cd`, a time limit, a cancel, a denied
    permission, a subagent, and the Bash tool of the editor. *Bar:* each command behaves in the same
    way, and each one leaves a start and an end. *If the prefix changes a permission or a result:* the
@@ -253,6 +269,55 @@ Each step has a bar. Each step is a commit in a worktree.
 9. [ ] **The adapter D and its comparison.** It starts when the tree runs the suites of the kernel and
    the platform. A request that the tree can not run goes to B, and the report counts these.
 
+### The results of step 1 (2026-12-15)
+
+A separate `claude -p` process with its own settings ran each case one time without and one time with a
+test recorder. The 12 basic commands, the cancel, the time limit and the child process ran with Claude
+Code 2.1.332, the build of the terminal. The quotes, two refused commands and the subagent ran also
+with 2.1.347, the build that VS Code starts.
+
+**The bar holds for each case that ran:** each command gave the same output, the same exit code and the
+same answer of the permission rules, and each command that ran left a start and an end.
+
+| Case | Result |
+| --- | --- |
+| Permission rules: allowed, denied, not allowed | equal; the rules see the command without the prefix. A refused command has a start in the hooks and no shell line. |
+| Background command | the hook ends when the command starts; the shell line has the true end |
+| Time limit | Claude Code stops the command (SIGTERM), or moves it to the background. In the second case the true end came 13 s after the end of the hook. |
+| Cancel | no hook at the end; the shell line has the signal and the end |
+| `cd`, quotes, a here document, a pipe, the input | equal |
+| A child that lives longer than its command | it lives on, as without the recorder |
+| Subagent | its hook lines have the id of the agent; its shell lines have only the session, so the report joins them by the session, the text and the time |
+| The form of the editor (`bash -c` in a process group of its own, stopped by a signal to the group) | equal; tested outside the editor |
+
+What step 1 changed in the design:
+
+1. **A prefix that names a missing file breaks each command of each agent** (exit code 127). So the
+   prefix is a small script with a fallback.
+2. **A group from systemd is too slow, and it stays.** systemd kept the group of almost every command
+   after its end: 125 groups in this probe. They were empty, and they are removed.
+3. **The move of a process into a group is slow** when the machine is quiet. A start inside the group
+   needs no move.
+4. **A hook with `command` alone goes through the prefix too.** A hook with `args` does not.
+5. **A start line after the first steps can get lost:** one recorder was killed before it wrote.
+
+The time that the recorder adds to a command that does nothing, as the difference of the medians, with
+a pause of 0.5 s between the commands:
+
+| How the command gets its group | Commands | Added time |
+| --- | --- | --- |
+| systemd makes the group (with the fallback script) | 40 | 46 ms |
+| the recorder makes the group and moves into it | 60 | 37 ms |
+| the recorder starts the command inside the group | 100 | 19 ms |
+
+About 14 ms of the last number is the start of Python.
+
+Not tested in step 1, and tested later:
+
+- a permission that a person gives in the dialog, and VS Code itself with its window: step 2, in one
+  session of the owner, before the settings change for all sessions;
+- the Bash tool of the assistant inside the editor: step 4, with the change of the terminals.
+
 Steps 1 to 4 must come first, because each day without a record is lost for the comparison.
 
 ## 6. The decisions
@@ -270,6 +335,8 @@ Proposed by the assistant:
 - **P4.** The limits: 90 days, 50 GB free, files up to 10 MB in a snapshot.
 - **P5.** The alternatives A to D of section 4.5, and the rule of section 4.8.
 - **P6.** An official Julia 1.14 is installed for A and B. Only 1.12 and our own build are installed now.
+- **P7.** (after step 1) The recorder runs from an installed copy, behind a script with a fallback
+  (section 4.9).
 
 ## 7. When the plan stops
 
