@@ -20,6 +20,8 @@ The sources of the lines (the field `source`):
 A shell command runs in a control group of its own. The service agent-record.service owns the
 folder of these groups. A command starts inside its group, so no process has to move.
 
+A fault of the recorder leaves a line with the event `fault` and its error.
+
 The recorder never stops an agent. The program `shell` that Claude Code calls is a small
 script: it runs the command with bash when the recorder is off or not there. When a step of
 the recorder fails before the start of the command, bash takes its place.
@@ -116,6 +118,10 @@ def record_hook():
     answer_limit = OUTPUT_LIMIT if tool.rsplit("__", 1)[-1].startswith("Bash") else ANSWER_LIMIT
     fields = {name: cut_texts(value, INPUT_LIMIT if name == "tool_input" else answer_limit)
               for name, value in event.items() if name != "hook_event_name"}
+    # An event can have a field with the name of one that each line has: SessionStart has `source`.
+    for name in ("source", "event", "at", "time"):
+        if name in fields:
+            fields["hook_" + name] = fields.pop(name)
     write_line("hook", event.get("hook_event_name"), at, **fields)
 
 
@@ -281,8 +287,8 @@ def run_command(command):
     signal.setitimer(signal.ITIMER_REAL, 0)
     try:
         write_end(key, at, status, resources, group, is_in_group)
-    except Exception:
-        pass
+    except Exception as fault:
+        write_line("shell", "fault", id=key, error=repr(fault))
     return status
 
 
@@ -303,7 +309,9 @@ def record_shell(command):
         if is_off():
             raise InterruptedError
         status = run_command(command)
-    except BaseException:
+    except BaseException as fault:
+        if not is_off():
+            write_line("shell", "fault", error=repr(fault), command=command)
         for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
             if signal.getsignal(number) != signal.SIG_IGN:
                 signal.signal(number, signal.SIG_DFL)
@@ -465,8 +473,8 @@ def command_status():
     for day in days[-7:]:
         path = os.path.join(ROOT, day, "activity.jsonl")
         with open(path, "rb") as handle:
-            lines = sum(1 for _ in handle)
-        print(f"  {day}: {lines} lines, {os.path.getsize(path) / 1e6:.1f} MB")
+            lines = [b',"event":"fault",' in line for line in handle]
+        print(f"  {day}: {len(lines)} lines, {sum(lines)} faults of the recorder, {os.path.getsize(path) / 1e6:.1f} MB")
     return 0
 
 
@@ -637,6 +645,8 @@ def command_selftest():
                      "tool_input": {"command": "x" * 70000}, "tool_response": {"stdout": "y" * 70000}}
             answers = [run(program, json.dumps(event).encode()),
                        run(program, json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "secret words"}).encode()),
+                       run(program, json.dumps({"hook_event_name": "SessionStart", "source": "startup", "event": "e",
+                                                "time": 1, "at": 2}).encode()),
                        run(program, b"no json")]
             expect(all(answer == (0, b"", b"") for answer in answers), "a hook answers nothing and never fails")
             hooks = {line["event"]: line for line in trial.read_lines() if line["source"] == "hook"}
@@ -645,6 +655,10 @@ def command_selftest():
                    "a hook line has the whole input and the first part of a long answer")
             expect(hooks["UserPromptSubmit"]["prompt_length"] == 12 and "secret" not in json.dumps(hooks["UserPromptSubmit"]),
                    "a message of the person leaves only its length")
+            start = hooks.get("SessionStart", {})
+            expect([start.get("hook_" + name) for name in ("source", "event", "time", "at")] == ["startup", "e", 1, 2],
+                   "a field of an event with the name of a field of each line stays")
+            expect("JSONDecodeError" in hooks.get("fault", {}).get("error", ""), "a fault of a hook leaves a line")
             settings = make_settings(trial.home, trial.root)
             expect(set(settings["hooks"]) == set(EVENTS) and settings["env"]["CLAUDE_CODE_SHELL_PREFIX"] == trial.shell,
                    "the settings name each event and the script")
@@ -680,6 +694,8 @@ def command_selftest():
             for function in ("read_own_group", "find_groups", "start_child", "write_end"):
                 write_copy(trial.home, trial.root, lambda text: text.replace(f"def {function}(", f"def {function}(*_):\n    raise OSError\n\n\ndef unused_{function}("))
                 expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b""), f"a command runs one time when {function} fails")
+            faults = [line for line in trial.read_lines() if line["source"] == "shell" and line["event"] == "fault"]
+            expect(len(faults) == 4, "each of these faults leaves a line")
             for name in ("agent_record.py", "agent-record"):
                 os.unlink(os.path.join(trial.home, name))
                 expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b""), f"a command runs when {name} is not there")
@@ -734,8 +750,8 @@ def main(words):
     if name == "hook":
         try:
             record_hook()
-        except Exception:
-            pass
+        except Exception as fault:
+            write_line("hook", "fault", error=repr(fault))
         return 0
     if name == "serve":
         serve()

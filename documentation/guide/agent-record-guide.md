@@ -29,6 +29,11 @@ wrote it:
 | `shell` | Each shell command: `start`, `group`, `signal` and `end`. |
 | `group` | The last numbers of a command that left a child behind, or whose recorder was killed. |
 
+A line with the event `fault` holds an error of the recorder itself, and
+`tool/agent-record status` counts these lines. When an event of a session has a
+field with the name of a field of each line, the line keeps it with `hook_` in
+front: `SessionStart` has `hook_source`.
+
 A start and an end are two lines with the same `id`, so a command that the
 system kills leaves its start. The `end` of a command has the exit code, the
 processor time and the peak memory of the command and all its children.

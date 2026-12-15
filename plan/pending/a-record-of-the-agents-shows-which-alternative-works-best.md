@@ -2,8 +2,8 @@
 
 > **Status (2026-12-15): approved by the owner ("yes, commit the plan and start with step 1", "yes,
 > start step 2"). Step 1 is done. The program of step 2 is done and tested on the branch
-> `agent-record`. Its installation and the trial in one session of the owner wait for the word of the
-> owner.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
+> `agent-record`. The recorder is installed for a trial on the word of the owner ("yes, install it and
+> set up the trial"). The settings for all sessions wait for the result of the trial.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
 > Section 6 separates the answers of the owner from the proposals of the assistant, which are
 > approved with the plan.
 
@@ -267,8 +267,10 @@ Each step has a bar. Each step is a commit in a worktree.
    recorder uses no prefix, and the sampler finds the processes of a command by the variable
    `CLAUDE_CODE_SESSION_ID` in their environment.
 2. [ ] **The program, the hooks and the shell commands,** with a `selftest`. *Bar:* at most 30 ms more
-   for a command, in the median of 100. (The program is done 2026-12-15, the results are below. The
-   installation and the trial are open.)
+   for a command, in the median of 100. (The program is done and installed 2026-12-15, the results are
+   below. The trial in one session of the owner is open. Its settings are only in the worktree
+   `projectured-julia-agent-record`, in `.claude/settings.local.json`. Git tracks that file, so the lines
+   are a local change that no commit may take.)
 3. [ ] **The sampler and the snapshots,** as a service of the user. *Bar:* at most 2 % of one core over
    an hour, and the sum of the groups agrees with the memory of the machine within 5 %.
 4. [ ] **The lines of `bounded-run` and of the test supervisor,** and the prefix for the terminals of the
@@ -358,6 +360,10 @@ What step 2 found:
    nothing starts it again.
 2. **Python compiles a program at each start, but a module only once.** The copy as a module made the
    added time 13 ms smaller.
+3. **The start of a session left no line.** `SessionStart` has a field `source`, as each line has, so the
+   write failed, and the program hid the failure. The first session of the trial folder showed it. Such a
+   field now keeps its value under another name, and each fault of the recorder leaves a line. The status
+   counts these lines.
 
 Two differences from `bash` alone stay:
 
