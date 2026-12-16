@@ -54,7 +54,7 @@ import ..OperationModule: evaluate_operation, is_self_contained_operation,
                           get_wrapped_operation, rewrap_operation
 import ..ProjectionModule: print_document, read_intent, map_reference_forward, map_reference_backward,
                            map_operation_backward
-import ..SelectionModule: has_dormant_selection
+import ..SelectionModule: has_dormant_selection, is_live_selection
 
 export Inset, Point2D, WidgetDocument, WidgetToolButton, WidgetMessageBox, WidgetInputDialog,
        WidgetTreeNode, CloseTabOperation, OpenTabOperation,
