@@ -618,6 +618,30 @@ patterns of examples, and 3 tables with a write.
   counter in the part, as the example `make_task_group_identifier(tasks)` of 2026-12-11 had it. A
   group of a window file is made before the editor and its parts exist, so two such groups would
   have the same identifier.
+- **D23. A measure of the font files holds the fonts that it parsed** (proposed). `FontFileMeasure`
+  has one field, a `FontStore`: a table from the path of a font file to the parsed font, or to
+  `nothing` when the file is not installed. So `_TTF_CACHE` and `_FONT_AVAILABLE` both go. Each
+  user of fonts has its own store: the projections of an editor share the measure of their
+  builder, and a backend and a PDF writer have one of their own. Measured (2026-12-16): the parse
+  of one font file takes 0.02 to 0.4 ms, and the parsed font takes 0.2 to 2 MB.
+- **D24. Code that measures a text takes the measure as an argument** (proposed). No function makes
+  a measure for itself, so `compute_text_extent(text, font)` goes, and `hit_element_at`,
+  `get_graphics_size`, the bounds and the boxes have no default measure. The layout projections
+  get the field `measure`, which the text and widget projections have already, because a layout
+  measures and hits a bare text. Set aside: a `GraphicsText` that holds the measure of its
+  producer. It changes about 50 places in place of about 200, and the hit test and the bounds then
+  need no argument. But a document would hold a part of the editor, and a person or an assistant
+  that writes a `GraphicsText` by hand would need a measure for it.
+- **D25. Who makes a measure** (proposed): `run_application`, `make_application_window`, the window
+  of `display`, a wrapper of `build_editor` that gets no `measure` in its argument, a backend, the
+  writer of a PDF and of a picture of a part, an example and a test. All other code gets it from
+  its caller.
+- **D26. The metric functions of a font take a measure** (proposed): `font_ascent(measure, font)`
+  and the others, so math with a `FixedMeasure` is fixed as a whole. A `FixedMeasure` gives the
+  half of its ascent as the x height, its ascent as the height of a capital, and its box as the
+  ink of a glyph.
+- **D27. The SDL values stay for Open 3** (proposed). `_font_cache` and `_text_texture_cache` hold
+  handles of SDL, not parsed fonts, and `SDL_Quit` ends them for the whole process.
 
 **The parts of step 5:**
 
