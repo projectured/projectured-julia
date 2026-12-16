@@ -862,8 +862,7 @@ WidgetMenuToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                            vertical_border = _themed(Inset, theme, t -> _make_uniform_inset(t.border_width)),
                            vertical_padding = _themed(Inset, theme, t -> _make_uniform_inset(t.menu_padding)),
                            margin_color = color_transparent, border_color = color_transparent,
-                           padding_color = _themed(StyleColor, theme, t -> t.chrome),
-                           content_color = _themed(StyleColor, theme, t -> t.chrome),
+                           padding_color = color_transparent, content_color = color_transparent,
                            vertical_border_color = _themed(StyleColor, theme, t -> t.border),
                            vertical_padding_color = _themed(StyleColor, theme, t -> t.popover),
                            vertical_content_color = _themed(StyleColor, theme, t -> t.popover),
@@ -1204,8 +1203,7 @@ WidgetToolbarToGraphicsCanvas(theme; measure,
                               margin = inset_default, border = inset_default,
                               padding = _themed(Inset, theme, t -> t.toolbar_padding),
                               margin_color = color_transparent, border_color = color_transparent,
-                              padding_color = _themed(StyleColor, theme, t -> t.chrome),
-                              content_color = _themed(StyleColor, theme, t -> t.chrome),
+                              padding_color = color_transparent, content_color = color_transparent,
                               font = _themed(StyleFont, theme, t -> t.font),
                               item_gap = _themed(Int, theme, t -> t.item_gap)) =
     WidgetToolbarToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color,
@@ -4757,11 +4755,13 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
         end
         line_width = has_width ? Int(outer_width[]) :
             maximum((Int(cim.output.w[]) for (_, cim) in slots[] if cim.output isa GraphicsCanvas); init = 0)
-        # The surface under a row that holds both bands. Each band paints its own
-        # box, and the two differ in height and leave a gap between them, so the row
-        # carries the surface and the bands draw on it.
-        merged && push!(elems, GraphicsRect(0, bands[].coy, line_width, bands[].row_h;
-                                            color = p.band_color))
+        # The surface of the chrome, behind every band above the content. A band
+        # paints no surface of its own — a toolbar inside a document is no chrome —
+        # so the shell carries it, and a band shorter than its row still reads as a
+        # band across the window.
+        chrome_height = bands[].content_y - bands[].coy - line
+        chrome_height > 0 && push!(elems, GraphicsRect(0, bands[].coy, line_width, chrome_height;
+                                                       color = p.band_color))
         for (field, line_name) in ((:menu_bar, :menu_line), (:toolbar, :tool_line), (:status_bar, :status_line))
             # On one row the two bands share the line under the row, which the
             # toolbar draws.
