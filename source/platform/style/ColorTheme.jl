@@ -85,8 +85,6 @@ bold.
     search_match::ThemeColor = PaletteColor(:amber, 9; alpha = 0.45)
     "The caret of the text that holds the keyboard."
     caret::ThemeColor = PaletteColor(:neutral, 12)
-    "The caret of a text that keeps its place while another holds the keyboard."
-    caret_dormant::ThemeColor = PaletteColor(:neutral, 9)
     # ── Status ──
     "A solid mark of an error, and the fill of an action that deletes; white text reads on it."
     error_fill::ThemeColor = PaletteColor(:red, 9; minimum_contrast = 4.5, against = color_white)

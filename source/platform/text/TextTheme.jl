@@ -23,8 +23,8 @@ colors and fonts as keywords: no view of the platform builds them.
 @theme struct TextTheme
     "The caret of the text that holds the keyboard."
     caret::ThemeColor = ColorRole(:caret)
-    "The caret of a text that keeps its place while another holds the keyboard."
-    dormant_caret::ThemeColor = ColorRole(:caret_dormant)
+    "The caret of a text that keeps its place while another holds the keyboard. It is clear, so one caret shows in a window and a person reads where the keyboard is from it alone; the band of the dormant selection still says where that text was left."
+    dormant_caret::ThemeColor = color_transparent
     "The width of a caret."
     caret_width::LineWidth = LineWidth(2)
     "The band under the selected text, while its text holds the keyboard."
