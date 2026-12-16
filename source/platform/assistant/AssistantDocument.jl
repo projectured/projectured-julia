@@ -175,9 +175,9 @@ the name "assistant" and a duplicate give the lowest number that no assistant in
 tab of the window has. A `.pred` file does not keep it, and a load gives 1.
 
 `identifier` names the assistant in the rows of the task list that it starts
-(`WorkStarter`): `A1`, `A2`, … in the order the assistants of the process are
-made. It never changes while the assistant lives, so its work page finds its rows.
-A duplicate and a load get a new one.
+(`WorkStarter`). It is made from the clock, so it differs from that of each other
+assistant, and it never changes while the assistant lives, so its work page finds
+its rows. No view shows it. A duplicate and a load get a new one.
 
 `turn_control` is the live control of the turn that runs, an
 `AssistantTurnControl`, and `nothing` between turns. A stop sets its flag. It is
@@ -358,10 +358,8 @@ function Assistant(; conversation::ConversationConversation = ConversationConver
     a
 end
 
-# The counter of the identifiers of the assistants of the process.
-const _ASSISTANT_COUNT = Threads.Atomic{Int}(0)
-
-_make_assistant_identifier() = "A" * string(Threads.atomic_add!(_ASSISTANT_COUNT, 1) + 1)
+# The identifier of a new assistant, from the moment in nanoseconds when it is made.
+_make_assistant_identifier() = "A" * string(time_ns(); base = 36)
 
 """
     make_assistant_starter(assistant; tool_call = "") -> WorkStarter

@@ -353,7 +353,7 @@ function test_assistant_work()
                                                   stop_reason = "tool_use"),
                                make_scripted_turn(make_scripted_say("Done."; delay = 0); stop_reason = "end_turn")])
             a = Assistant(; llm)
-            @test occursin(r"^A\d+$", a.identifier)
+            @test startswith(a.identifier, "A") && Assistant(; llm).identifier != a.identifier
             @test make_document_duplicate(a).identifier != a.identifier
             a.input.value = "Start it."
             evaluate_operation((document = a, tools = set), SubmitProseOperation(a))

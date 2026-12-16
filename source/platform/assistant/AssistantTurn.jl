@@ -115,29 +115,29 @@ is_assistant_turn_running(a::Assistant) = a.status === :streaming
 
 The live control of the turn of an assistant that runs: a stop sets
 `is_cancelled`; a message that the agent took into the turn sets
-`is_split_asked`, so the answer goes on in a new turn below the message; and
+`is_split_asked`, so the answer goes on in a new turn below the message;
 `seen_turn_count` counts the turns of the conversation that the turn read, so a
-user turn after them is a message that waits. The assistant holds it in
-`turn_control` while the turn runs.
+user turn after them is a message that waits; and `work` is the background work of
+the turn while it runs, so a stop of the turn reaches the work of its tool calls.
+The assistant holds it in `turn_control` while the turn runs.
 """
 mutable struct AssistantTurnControl
     is_cancelled::Bool
     is_split_asked::Bool
     seen_turn_count::Int
+    # The task of the turn clears it, and the task of the editor reads it.
+    @atomic work::Union{BackgroundWork,Nothing}
 end
 
-AssistantTurnControl() = AssistantTurnControl(false, false, 0)
+AssistantTurnControl() = AssistantTurnControl(false, false, 0, nothing)
 
-# The background work of each turn that runs, under the control of the turn, so a
-# stop of the turn reaches the work of its tool calls. The table is here and not
-# in the assistant, because the work holds the editor, and no document holds an
-# editor.
-const _TURN_WORKS = IdDict{AssistantTurnControl, BackgroundWork}()
-const _TURN_WORKS_LOCK = ReentrantLock()
+# The control is no document: a walk of the documents stops here and does not
+# reach what the work of the turn holds, such as the editor.
+is_walk_opaque(::AssistantTurnControl) = true
 
 # Stop the work of the turn of `control`, which stops the work of its tool call.
 function _stop_turn_work!(control::AssistantTurnControl)
-    work = lock(() -> get(_TURN_WORKS, control, nothing), _TURN_WORKS_LOCK)
+    work = @atomic control.work
     work === nothing || stop_background_work!(work)
     nothing
 end
@@ -325,7 +325,7 @@ function _launch_agent_turn!(editor, a::Assistant)
     a.turn_control = control
     is_external = a.backend === :acp
     is_sticky = !is_editor_loop_running(editor)
-    # The turn starts once the table holds its work, so its end finds it there.
+    # The turn starts once its control holds its work, so its end clears it there.
     is_kept = Base.Event()
     work = start_background_work(; description = "the turn of the assistant", editor,
                                  parent = nothing, is_sticky) do
@@ -353,7 +353,7 @@ function _launch_agent_turn!(editor, a::Assistant)
                       _make_instant_turn(:assistant, [ConversationPart("Error: " * err)]))
             end
         finally
-            lock(() -> delete!(_TURN_WORKS, control), _TURN_WORKS_LOCK)
+            @atomic control.work = nothing
             run_on_editor_task!(editor; wait = false) do
                 a.status === :streaming && (a.status = :idle)
                 a.turn_control === control && (a.turn_control = nothing)
@@ -364,7 +364,7 @@ function _launch_agent_turn!(editor, a::Assistant)
             end
         end
     end
-    lock(() -> (_TURN_WORKS[control] = work), _TURN_WORKS_LOCK)
+    @atomic control.work = work
     notify(is_kept)
     nothing
 end

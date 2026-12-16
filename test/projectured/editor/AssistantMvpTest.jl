@@ -27,8 +27,7 @@
 using ProjecturedKernel.ToolModule: ToolSet, register_default_tools!, is_background_work_done
 using ProjecturedPlatform.AssistantModule: _text_to_string, _run_agent_loop!,
                                             _eval_code, _eval_result, _doc_source,
-                                            _eval_form_doc, AssistantToWidgetCard,
-                                            _TURN_WORKS, _TURN_WORKS_LOCK
+                                            _eval_form_doc, AssistantToWidgetCard
 import ProjecturedKernel.LlmModule: stream_turn,
     LlmEvent, LlmTextStart, LlmTextDelta, LlmTextStop,
     LlmToolUse, LlmToolUseStart, LlmToolInputDelta, LlmToolUseStop,
@@ -131,7 +130,7 @@ function _mvp_wait_idle!(a::Assistant; timeout_seconds::Real = 120)
     deadline = time() + timeout_seconds
     while a.status === :streaming && time() < deadline
         control = a.turn_control
-        work = control === nothing ? nothing : lock(() -> get(_TURN_WORKS, control, nothing), _TURN_WORKS_LOCK)
+        work = control === nothing ? nothing : @atomic control.work
         if work === nothing || is_background_work_done(work)
             sleep(0.005)
         else
