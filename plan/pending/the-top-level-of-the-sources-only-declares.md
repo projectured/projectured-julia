@@ -628,16 +628,25 @@ patterns of examples, and 3 tables with a write.
   goes: each call names its measure. A `GraphicsText` keeps the measure that its projection placed
   it with (Open 8, answered by the owner: way B), so the hit test, the bounds, the layouts and the
   backends read it from the text and take no measure.
-- **D25. Who makes a measure** (proposed): `run_application`, `make_application_window`, the window
-  of `display`, a wrapper of `build_editor` that gets no `measure` in its argument, a backend, the
-  writer of a PDF and of a picture of a part, an example and a test. All other code gets it from
-  its caller.
+- **D25. Who makes a measure** (proposed): a function that opens a window (`run_application`,
+  `make_application_window`, the window of `display`, and the windows of omnet), a wrapper of
+  `build_editor` that gets no `measure` in its argument, a function that writes a picture
+  or a document to a file, a workload, an example and a test. Three parts of the editor draw when
+  nothing else does, so each makes its own: the safe mode, the busy bar of a held SDL window and
+  the fault line of a video. All other code gets it from its caller, and a backend reads it from
+  each text.
 - **D26. The metric functions of a font take a measure** (proposed): `font_ascent(measure, font)`
   and the others, so math with a `FixedMeasure` is fixed as a whole. A `FixedMeasure` gives the
   half of its ascent as the x height, its ascent as the height of a capital, and its box as the
   ink of a glyph.
 - **D27. The SDL values stay for Open 3** (proposed). `_font_cache` and `_text_texture_cache` hold
   handles of SDL, not parsed fonts, and `SDL_Quit` ends them for the whole process.
+- **D28. A measure is closed to the generic readers of a document** (proposed). A text of a drawing
+  is a document that a person can search, print and save, and its measure holds the bytes of the
+  fonts. So a walk of the documents does not go into a measure (`is_walk_opaque`), a print of an
+  object shows its type name alone, and a `.pred` file writes `measure = FontFileMeasure()`. A file
+  can not say that two texts share a measure, so each text that it gives back has its own, up to
+  2 MB for each text that is drawn.
 
 **The parts of step 5:**
 
@@ -974,8 +983,33 @@ patterns of examples, and 3 tables with a write.
          reads the group of a command, and a runner of GitHub starts no command in a group of the
          service. The self test now leaves out those checks there. The fault came here with a copy
          of the tool whose start in a group fails, and the corrected self test passes in both forms.
-     - [ ] 6.3 The fonts: a font store in `FontFileMeasure`, in the SDL and web backends and in
-       the PDF writer; the 60 places that write `FontFileMeasure()`.
+     - [x] 6.3 The fonts: a font store in `FontFileMeasure`, and the measure as a field of each
+       text.
+       *Done on the branch `top-level-fonts` of both repositories (2026-12-16), with D23 to D28.*
+       The list of the known values lost 2 lines, `_TTF_CACHE` and `_FONT_AVAILABLE`. Found in
+       the work:
+       - **What a person sees:** nothing changes. The pictures of the 142 examples of
+         `ProjecturedExample`, drawn by SDL with `main` 56c67257a and with the branch, are the
+         same byte for byte.
+       - The SDL and web backends have no measure of their own: they read it from each text. The
+         cache of the SDL textures has the measure in its key. The PDF writer keeps a `FontStore`
+         for the files that it embeds.
+       - Types that measured nothing had a field `measure` (the window shell, the context menu,
+         and the rows of the notebook of omnet). It is gone.
+       - A test that makes a measure for each of 2,000 texts needs more than 4 GB, because each
+         measure parses its fonts. So a code makes one measure for all its texts, and the
+         docstring of `FontFileMeasure` says so.
+       - A test helper that walks every field of a drawn tree reached the table of the fonts. It
+         now leaves out the field `measure`.
+       - A text with its measure broke three generic readers, and no test of the platform showed it:
+         two parts of omnet did, with more than 8 GB. A search of one drawn text stopped at its
+         bound of 100,000 visits inside the fonts, a print of the whole output printed the bytes of
+         the fonts, and a `.pred` file refused a drawing that holds a text. D28 corrects them, and
+         each has a test in the platform suite now.
+       - The ink check of the layout rules tried two measures for each text. It now prints with the
+         font files, the measure of the screen. This showed that a select lower than 16 pixels did
+         not cut its chevron; it now cuts it at its box.
+       - The demos and the example projections keep a default measure.
      - [ ] 6.4 The caches that an object of the builder can hold: the indexes of the tools, the
        functions of the data frame expressions, the newest models, the checker counter.
      - [ ] 6.5 The values of the loaded code and of a type: measure the cost of each at each use;
