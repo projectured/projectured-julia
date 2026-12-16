@@ -160,6 +160,18 @@ end
     @test _text_view_is_caret_live.(view_iomaps) == [false, false, true]
 end
 
+@testset "A dormant caret is clear, so one caret shows in a window" begin
+    replace_selection!(root, caret_at(3, 7))
+    @test _text_view_is_caret_live.(view_iomaps) == [false, false, true]
+    # A dormant caret draws nothing: a person reads where the keyboard is from the
+    # one caret that shows, and the band of the dormant selection still says where
+    # each other text was left.
+    for iomap in view_iomaps
+        _text_view_is_caret_live(iomap) && continue
+        @test iomap.output.elements[3].color.alpha == 0
+    end
+end
+
 @testset "A key moves the caret of the view" begin
     @test press!(key(:right)) isa ReplaceSelectionOperation
     @test stored(view_a) == caret(8)
