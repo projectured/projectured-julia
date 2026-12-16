@@ -13,11 +13,11 @@ using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOper
 using ProjecturedKernel.ProjectionModule: with_exact_size
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.LayoutModule: LayoutToGraphics
-using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, compute_theme_defaults
 using ProjecturedPlatform.WidgetModule: DragTabOperation, EndSplitterDragOperation,
     ResizeSplitPaneOperation, StartSplitterDragOperation, WidgetLabel, WidgetMenu,
     WidgetMenuItem, WidgetScrollPane, WidgetShell, WidgetSplitPane, WidgetStatusBar,
-    WidgetTabbedPane, WidgetToGraphics, WidgetToolbar
+    WidgetTabbedPane, WidgetTheme, WidgetToGraphics, WidgetToolbar, WidgetToolbarItem
 
 _shell_layout_value(v) = v isa CellModule.Cell ? v[] : v
 
@@ -84,6 +84,33 @@ function test_widget_shell_layout()
         @test (x, w) == (0, 800)
         @test y == content[2]
         @test y + h + 1 == status[2]
+    end
+
+    @testset "with both bands it draws them on one row" begin
+        theme = compute_theme_defaults(WidgetTheme)
+        both = WidgetShell(WidgetScrollPane(WidgetLabel("body"); size = Point2D(0, 0));
+                           menu_bar = WidgetMenu(Any[WidgetMenuItem("File"), WidgetMenuItem("View")];
+                                                 orientation = :horizontal),
+                           toolbar = WidgetToolbar(Any[WidgetToolbarItem("Open")]),
+                           status_bar = WidgetStatusBar(Any["ready"]))
+        iomap = print_document(rec, nothing, both, offer(800, 600))
+        (menu, tool, content, status) = getfield(iomap, :child_iomaps)[]
+        band_width(entry) = Int(_shell_layout_value(entry[3].output.w))
+        band_height(entry) = Int(_shell_layout_value(entry[3].output.h))
+        # The menu bar is as wide as its names, and the toolbar begins where the menu
+        # bar ends and takes the rest of the row.
+        @test band_width(menu) < 800
+        @test tool[1] == menu[1] + band_width(menu) + theme.bar_gap
+        @test band_width(tool) == 800 - band_width(menu) - theme.bar_gap
+        # Each band is centred on the row, which is as tall as the taller of the two.
+        row = max(band_height(menu), band_height(tool))
+        @test menu[2] == (row - band_height(menu)) ÷ 2
+        @test tool[2] == (row - band_height(tool)) ÷ 2
+        # One row and one line under it, so the content hangs a band's height higher
+        # than it would under two.
+        @test content[2] == row + theme.band_gap + 1
+        @test content[2] < row + band_height(menu)
+        @test status[2] == 600 - band_height(status)
     end
 
     @testset "with no offer it takes its content's extent, and still shows the status line" begin
