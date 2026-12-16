@@ -482,7 +482,8 @@ What step 4 found, and the decisions in it:
 
 **The command `check`** (2026-12-16). It reads the files of one day and answers the three questions of the
 bar. The service runs it for each day that is over, and keeps the answer in `check.jsonl`. Its self test
-uses a small record with known numbers. Of 20 faults put in on purpose, the self test finds each one.
+uses a small record with known numbers. Of 23 faults put in on purpose, the self test finds each one.
+The service used 1.39 % of one core in 10 minutes with the new program.
 
 What its numbers mean:
 
@@ -504,15 +505,19 @@ What step 5 changed, and the decisions in it:
 1. **A scratch folder can hold a whole unpacked Julia.** Its snapshot was then too large, so each request
    that named the folder was not sure. Now the snapshot leaves out such a folder and keeps the scripts.
 2. **A change just before a request made it not sure,** also when nothing changed after the start. The times
-   of the changes tell the order.
-3. **The file of a day can now be read alone.** Before, a process that started on the day before had no
+   of the changes tell the order. A file has only the time of its last change. So a file that changed
+   before the start and again after it, in the time between two snapshots, counts as a change after it.
+3. **A request can start while the files of its scratch folder change,** some before and some after the
+   start. It is not sure, but a line has the time of each of the first 50 changed files, so a replay can
+   put the files together from the two snapshots.
+4. **The file of a day can now be read alone.** Before, a process that started on the day before had no
    line with its command, and a counter had no first value.
-4. **The editor of the owner runs a binary from before step 4.** The commands of its assistant stay in the
+5. **The editor of the owner runs a binary from before step 4.** The commands of its assistant stay in the
    group of the desktop until the owner builds the editor again and restarts it. Until then the first
    bar can not hold on a day with much work in the editor.
-5. **A worktree from before the land has the old runner of the tests.** Its runs have the lines of their
+6. **A worktree from before the land has the old runner of the tests.** Its runs have the lines of their
    command or job, and no `test` lines, until the worktree takes the new `main`.
-6. **The processes of a container are outside the group of their job:** 199 s of that day.
+7. **The processes of a container are outside the group of their job:** 199 s of that day.
 
 Steps 1 to 4 must come first, because each day without a record is lost for the comparison.
 

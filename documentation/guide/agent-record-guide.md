@@ -98,8 +98,9 @@ The service takes a snapshot of a checkout at the start and at the end of each
 command, job and test request that names it, after each edit of a file in it, and
 in a round of all checkouts that an agent used in the last hour. `snapshot.jsonl`
 has a line for each one, with the branch, the commit and the `tree`. Two lines with
-the same `tree` mean that no file changed. A line with a change has `change_times`: the
-time of the first and of the last change.
+the same `tree` mean that no file changed. A line with a change has `change_times`, the
+time of the first and of the last change. It also names the first 50 changed `files`, and
+`file_times` has the time of each one.
 
 A snapshot holds the files that git follows and the new files. It also holds the
 `Manifest.toml` and `LocalPreferences.toml` files beside each `Project.toml`,

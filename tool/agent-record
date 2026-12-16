@@ -758,8 +758,8 @@ class Snapshots:
 
     def choose_files(self, checkout, names, is_scratch):
         """The files that go into the snapshot, those that are too large for it, the bytes of the
-        first, and the times of their first and their last change. A name with a slash at its end
-        is another repository inside this one."""
+        first, and the earliest and the latest possible time of the last change of each one. A
+        name with a slash at its end is another repository inside this one."""
         limit = SCRATCH_FILE_LIMIT if is_scratch else FILE_LIMIT
         chosen, left_out, total, times = [], [], 0, []
         for name in sorted(names):
@@ -768,18 +768,18 @@ class Snapshots:
                 continue
             try:
                 state = os.lstat(path)
-                size, changed = state.st_size, [state.st_ctime]
+                size, changed = state.st_size, (state.st_ctime, state.st_ctime)
             except OSError:
                 # The file is gone, and git removes it from the index. It went before the last
                 # change of its folder, and nothing tells its first possible time.
-                size, changed = 0, [0.0, self.read_change_time(os.path.dirname(path))]
+                size, changed = 0, (0.0, self.read_change_time(os.path.dirname(path)))
             if size > limit:
                 left_out.append(name)
             elif not os.path.isfile(path) or os.access(path, os.R_OK):
                 chosen.append(name)
                 total += size
-                times += changed
-        return chosen, left_out, total, [round(min(times), 6), round(max(times), 6)] if times else None
+                times.append(changed)
+        return chosen, left_out, total, times
 
     def read_change_time(self, folder):
         while not os.path.isdir(folder):
@@ -828,7 +828,8 @@ class Snapshots:
                 commit = run_git(self.store, ["commit-tree", tree, *parent], text=os.fsencode(checkout)).decode().strip()
                 run_git(self.store, ["update-ref", name, commit])
                 state.update(tree=tree, commit=commit, day=day)
-                fields = {"changed": len(chosen), "files": chosen[:50], "change_times": times}
+                fields = {"changed": len(chosen), "files": chosen[:50], "file_times": [round(last, 6) for _, last in times[:50]],
+                          "change_times": [round(min(times)[0], 6), round(max(last for _, last in times), 6)] if times else None}
         if left_out != state["left_out"]:
             state["left_out"] = fields["left_out"] = left_out
         append_text("snapshot", at, make_line("snapshot", "snapshot", at, {
@@ -1337,10 +1338,12 @@ def check_requests(day):
                 result = "no snapshot"
                 continue
             (_, tree, times), before = lines[k], lines[k - 1][1] if k else None
-            if tree is None or (k and before is None):
+            if tree is None:
                 result = "too large"
             elif times and times[1] < at or tree == before:
                 pass
+            elif k and before is None:
+                result = "too large"
             elif not k:
                 result = "no snapshot"
             elif not times or times[0] < at:
@@ -1576,11 +1579,14 @@ def check_files(folder, expect):
         take(command=f"cd {project}")
         times = read_snapshots(project)[-1]["change_times"]
         expect(changed - 0.01 < times[0] <= times[1] <= time.time(), f"a snapshot has the times of its changes: {times}, {changed}")
+        line = read_snapshots(project)[-1]
+        expect(dict(zip(line["files"], line["file_times"])) == {name: round(os.lstat(f"{project}/{name}").st_ctime, 6) for name in ("source/a.jl", "Manifest.toml", "new.jl")},
+               "a snapshot has the time of each changed file")
         os.unlink(project + "/b c é.jl")
         del expected["b c é.jl"]
         take(command=f"cd {project}")
         times = read_snapshots(project)[-1]["change_times"]
-        expect(times[0] == 0 and changed < times[1] <= time.time(), "nothing tells when a file went, but it was before the last change of its folder")
+        expect(times[0] == 0 and changed < times[1] <= time.time() and read_snapshots(project)[-1]["file_times"] == [times[1]], "nothing tells when a file went, but it was before the last change of its folder")
         expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "a snapshot has each change, also a file that is gone")
         expect(read_tree(first["tree"])["source/a.jl"] == "a = 1\n", "the snapshot before stays")
         expected["LocalPreferences.toml"] = "p\n"
@@ -1723,10 +1729,11 @@ def check_days(expect):
 
     for at, tree, times in ((10, "a", None), (20, "a", None), (30, "b", (1025, 1026)), (40, "c", (1033, 1034)), (50, "d", (1043, 1048)), (60, "d", None)):
         add("snapshot", at, "snapshot", "snapshot", end=start + at + 1, checkout="/p/q", tree=tree, **({"change_times": times} if times else {}))
-    for at in (10, 60):
-        add("snapshot", at, "snapshot", "too large", checkout="/large")
+    for at, checkout in ((10, "/large"), (60, "/large"), (10, "/cut")):
+        add("snapshot", at, "snapshot", "too large", checkout=checkout)
     for checkout, at, tree, times in (("/one", 30, "t", (900, 1001)), ("/one", 60, "t", None), ("/p", 90, "t", None),
-                                      ("/two", 10, "t", None), ("/two", 50, "u", (1049, 1050.7)), ("/two", 60, "u", None)):
+                                      ("/two", 10, "t", None), ("/two", 50, "u", (1049, 1050.7)), ("/two", 60, "u", None),
+                                      ("/cut", 40, "v", (1020, 1021))):
         add("snapshot", at, "snapshot", "snapshot", end=start + at + 1, checkout=checkout, tree=tree, change_times=times)
     def ask(key, at, text, source="shell", **fields):
         add("activity", at, source, "start", **{"id": key, "session": "s", "outer": None, "folder": "/p/q", "command": text, **fields})
@@ -1734,6 +1741,7 @@ def check_days(expect):
     for key, at, text, result in (("equal", 15, "julia", "sure"), ("before", 27, "julia", "sure"), ("after", 32, "julia", "sure"), ("between", 45, "julia", "changed at the start"),
                                   ("running", 50.5, "julia", "sure"), ("change in a snapshot that runs", 50.5, "cd /two && julia", "changed at the start"), ("last", 70, "julia", "no snapshot"), ("first", 5, "julia", "no snapshot"),
                                   ("first of a checkout", 25, "cd /one && julia", "sure"), ("large", 15, "julia /large/x.jl", "too large"),
+                                  ("before, after a large one", 25, "cd /cut && julia", "sure"), ("with a large one", 15, "cd /cut && julia", "too large"),
                                   ("second checkout", 45, "cd /one && julia", "changed at the start")):
         with contextlib.suppress(OSError):
             os.unlink(f"{ROOT}/{day}/activity.jsonl")
