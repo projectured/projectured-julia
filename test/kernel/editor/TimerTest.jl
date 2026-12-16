@@ -122,6 +122,15 @@ function test_editor_timer()
     end
 
     @testset "the loop wakes at a timer that a reader set" begin
+        # A first loop runs the same steps and compiles their code, so the first
+        # frame of the loop that the checks read ends long before its timer comes.
+        warm_log = Any[]
+        warm_key = WindowInput(:main, KeyDown(:probe, ModifierKeys(); time = time()))
+        warm_editor = _timer_editor(TimerProbeBackend(Any[warm_key]), warm_log; delay = 0.1)
+        warm_loop = @async run_editor!(warm_editor)
+        @test timedwait(() -> !isempty(warm_log), 60.0) === :ok
+        post_operation!(warm_editor, QuitEditorOperation())
+        @test timedwait(() -> istaskdone(warm_loop), 60.0) === :ok
         log = Any[]
         started = time()
         key = WindowInput(:main, KeyDown(:probe, ModifierKeys(); time = started))

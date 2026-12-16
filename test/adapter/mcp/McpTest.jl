@@ -620,8 +620,10 @@ end
 # logger that was there before back, and a test puts the logger it found back
 # too, so a server that fails to start leaves no foreign logger behind.
 
+# The system chooses the port, so two test processes that look for one at the same
+# time get two ports.
 function _find_free_mcp_port()
-    port, listener = listenany(ip"127.0.0.1", 20000)
+    port, listener = listenany(ip"127.0.0.1", 0)
     close(listener)
     Int(port)
 end
