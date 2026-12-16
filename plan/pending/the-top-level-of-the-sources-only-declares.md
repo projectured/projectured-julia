@@ -1010,6 +1010,13 @@ patterns of examples, and 3 tables with a write.
          font files, the measure of the screen. This showed that a select lower than 16 pixels did
          not cut its chevron; it now cuts it at its box.
        - The demos and the example projections keep a default measure.
+       - The tests: the platform suite, 306 parts, 245,455 pass; the suites of kernel, math, chart,
+         sequence chart, SDL, web, PDF, video, pivot and data frames, 180 parts, of which 179 pass;
+         the integration and repository suites, 123 parts, 3,342,335 pass;
+         the five suites of omnet, 252 parts, pass, two of them after D28 and a correction of a test
+         walker. `test_supervised_runs` of the kernel fails on this machine, because VS Code holds
+         65,324 of the 65,536 inotify watches and Revise gets none (`ENOSPC`); it needs the higher
+         limit and no code of the branch.
      - [ ] 6.4 The caches that an object of the builder can hold: the indexes of the tools, the
        functions of the data frame expressions, the newest models, the checker counter.
      - [ ] 6.5 The values of the loaded code and of a type: measure the cost of each at each use;
