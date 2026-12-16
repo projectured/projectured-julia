@@ -625,8 +625,9 @@ patterns of examples, and 3 tables with a write.
   builder, and a backend and a PDF writer have one of their own. Measured (2026-12-16): the parse
   of one font file takes 0.02 to 0.4 ms, and the parsed font takes 0.2 to 2 MB.
 - **D24. No code makes a measure for itself** (proposed), so `compute_text_extent(text, font)`
-  goes: each call names its measure. Where the hit test, the bounds, the layouts and the backends
-  get it from is Open 8.
+  goes: each call names its measure. A `GraphicsText` keeps the measure that its projection placed
+  it with (Open 8, answered by the owner: way B), so the hit test, the bounds, the layouts and the
+  backends read it from the text and take no measure.
 - **D25. Who makes a measure** (proposed): `run_application`, `make_application_window`, the window
   of `display`, a wrapper of `build_editor` that gets no `measure` in its argument, a backend, the
   writer of a PDF and of a picture of a part, an example and a test. All other code gets it from
@@ -994,7 +995,8 @@ patterns of examples, and 3 tables with a write.
          text, so the hit test, the layouts and the backends need no argument and no measure of
          their own, and a text is hit and drawn exactly as it was placed. A text that a person or
          an assistant writes by hand must name a measure.
-       - The assistant recommends way B: the projection knew the measure when it made the text.
+       - The assistant recommended way B: the projection knew the measure when it made the text.
+         The owner chose way B (2026-12-16, section 8).
      - Open 2, Open 3 and Open 4 stay open until the work reaches them.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
@@ -1094,7 +1096,11 @@ patterns of examples, and 3 tables with a write.
   "Tasks" and "Assistants"; way 1: the menu leaves out a list that the editor does not have;
   way 2: the menu offers it, and the choice gives an error): "agreed" to way 1, the
   recommendation of the assistant.
+- 2026-12-16, on Open 8 of step 5, part 6.3 (from where the code that measures a text after
+  its projection placed it gets the measure; way A: each caller gives the measure as an
+  argument; way B: each `GraphicsText` keeps the measure that it was placed with): "yes, each
+  text keeps its measure", so way B.
 
 ## 9. Open points for the owner
 
-None. The owner answered Open 7 (section 8).
+None. The owner answered Open 8 (section 8).
