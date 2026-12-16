@@ -63,8 +63,11 @@ EVENTS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostT
 MESSAGES = ("prompt", "last_assistant_message", "compact_summary", "custom_instructions", "session_title")
 # The tools that change no file. Each other tool can, so a snapshot follows it.
 READERS = {"Read", "Grep", "Glob", "ToolSearch", "Skill", "WebFetch", "WebSearch", "TaskStop", "AskUserQuestion"}
-LOOK_SECONDS = 30            # between two looks at the memory of each process
-ROUND_SECONDS = 60           # between two snapshots of a checkout that no event names
+PROCESS_SECONDS = 2          # between two samples of the processes
+KIND_SECONDS = 5             # between two looks at the kinds of memory of a group
+LOOK_SECONDS = 30            # at least, between two looks at the memory of each process
+ROUND_SECONDS = 60           # at least, between two rounds of snapshots of all active checkouts
+WORK_SHARE = 0.005           # a look and a round wait until they are this part of the time
 ACTIVE_SECONDS = 3600        # a checkout is active for this time after a session named it
 FILE_LIMIT = 10_000_000      # bytes of one file in a snapshot
 SCRATCH_FILE_LIMIT = 1_000_000
@@ -360,8 +363,14 @@ def record_shell(command):
 def read_text(path):
     """The text of a file of the kernel, or an empty text when it is gone or not for us."""
     try:
-        with open(path, "rb") as handle:
-            return handle.read().decode("utf-8", "replace")
+        handle = os.open(path, os.O_RDONLY)
+        try:
+            parts = [os.read(handle, 1 << 16)]
+            while parts[-1]:
+                parts.append(os.read(handle, 1 << 16))
+        finally:
+            os.close(handle)
+        return b"".join(parts).decode("utf-8", "replace")
     except OSError:
         return ""
 
@@ -396,6 +405,7 @@ class Samples:
         self.others = set()    # the numbers of the processes of other users
         self.programs = set()  # the files of the Julia programs that ran
         self.looks = 0
+        self.processes_at = self.kinds_at = 0.0
 
     def list_groups(self):
         """Each group of this user, and of the rest of the machine only the highest groups."""
@@ -412,16 +422,22 @@ class Samples:
 
     def sample_groups(self):
         seen = set()
+        has_kinds = time.monotonic() >= self.kinds_at
+        if has_kinds:
+            self.kinds_at = time.monotonic() + KIND_SECONDS - 0.5
         for group in self.list_groups():
             seen.add(group)
             folder = os.path.join(CGROUP_ROOT, group)
             numbers = (read_text(folder + "/cpu.stat").partition("\n")[0], read_text(folder + "/memory.current"))
-            if self.groups.get(group) == numbers:
+            known = self.groups.get(group)
+            if known == numbers:
                 continue
             self.groups[group] = numbers
-            kinds = read_numbers(read_text(folder + "/memory.stat"), self.GROUP_MEMORY)
-            swap = read_text(folder + "/memory.swap.current")
-            yield "group", {"group": group, **read_usage(folder), **kinds, "swap": int(swap or 0)}
+            fields = {"group": group, **read_usage(folder)}
+            if has_kinds or known is None:
+                fields |= read_numbers(read_text(folder + "/memory.stat"), self.GROUP_MEMORY)
+                fields["swap"] = int(read_text(folder + "/memory.swap.current") or 0)
+            yield "group", fields
         for group in self.groups.keys() - seen:
             del self.groups[group]
             yield "group gone", {"group": group}
@@ -457,6 +473,9 @@ class Samples:
                 "folder": read_link("cwd"), "environment": environment}
 
     def sample_processes(self):
+        if time.monotonic() < self.processes_at:
+            return
+        self.processes_at = time.monotonic() + PROCESS_SECONDS - 0.5
         here = {int(name) for name in os.listdir("/proc") if name.isdigit()}
         self.others &= here
         for number in here - self.others:
@@ -501,8 +520,10 @@ class Samples:
 
     def look_at_memory(self):
         """The shared and the own memory of each process that worked since its last look. At
-        each tenth look, of all: the share of an idle process changes with its neighbors."""
+        each tenth look, of all: the share of an idle process changes with its neighbors.
+        Answer the seconds until the next look."""
         self.looks += 1
+        begin = time.thread_time()
         lines = []
         at = time.time()
         for number, process in list(self.processes.items()):
@@ -515,6 +536,7 @@ class Samples:
                 lines.append(make_line("sample", "process memory", at, {
                     "id": process["id"], "user_seconds": used[0], "system_seconds": used[1], **memory}))
         append_text("sample", at, "".join(lines))
+        return max(LOOK_SECONDS, (time.thread_time() - begin) / WORK_SHARE)
 
 
 # ── The snapshots ─────────────────────────────────────────────────────────────
@@ -528,7 +550,7 @@ def run_git(store, words, checkout=None, index=None, text=None, seconds=300):
                     "GIT_COMMITTER_NAME": SERVICE, "GIT_COMMITTER_EMAIL": SERVICE}
     if checkout is not None:
         environment |= {"GIT_WORK_TREE": checkout, "GIT_INDEX_FILE": index}
-    answer = subprocess.run(["nice", "-n", "15", "git", *words], cwd=checkout, env=environment, input=text,
+    answer = subprocess.run(["git", *words], cwd=checkout, env=environment, input=text,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=seconds)
     if answer.returncode != 0:
         raise RuntimeError(f"git {words[0]}: {answer.stderr.decode('utf-8', 'replace')[-500:]}")
@@ -571,18 +593,20 @@ def read_head(checkout):
 
 class Snapshots:
     """The files of each checkout that the agents work in, in a git store of the recorder. A
-    snapshot comes after each event that can change a file and at the start of each command.
-    Each one is a commit under refs/day/DAY/CHECKOUT, so git shows and restores it."""
+    command asks at its start and at its end for a snapshot of the checkouts that it names, and
+    each other tool that can change a file asks at its end. A round takes all active checkouts.
+    Each snapshot is a commit under refs/day/DAY/CHECKOUT, so git shows and restores it."""
 
     def __init__(self):
         self.folder = os.path.join(ROOT, "snapshot")
         self.store = os.path.join(self.folder, "store.git")
-        self.sessions = {}     # session -> {checkout: the time when the session last named it}
-        self.scratches = set()
+        self.active = {}       # checkout -> the time when an event last named it
+        self.commands = {}     # a command that runs -> the checkouts that it names
+        self.scratches = set() # the scratch folders of the sessions
         self.wanted = {}       # checkout -> the time of the event that asks for a snapshot
         self.states = {}       # checkout -> what its last snapshot was
         self.path, self.offset, self.begin = None, 0, time.time()
-        self.round_at = time.monotonic()
+        self.round_at = time.monotonic() + ROUND_SECONDS
 
     # The events
 
@@ -618,28 +642,32 @@ class Snapshots:
             self.note_event(event)
 
     def note_event(self, line):
-        session = line.get("session_id") or line.get("session")
-        if session is None:
-            return
-        folder = line.get("cwd") or line.get("folder")
-        given = line.get("tool_input") if isinstance(line.get("tool_input"), dict) else {}
-        texts = [line.get("command")] + [given.get(name) for name in ("command", "file_path", "notebook_path", "path", "folder", "cwd")]
-        named = self.sessions.setdefault(session, {})
-        for path in [folder, *self.find_paths(texts, folder)]:
-            checkout = find_checkout(path) if path else None
-            if checkout is not None:
-                named[checkout] = line["time"]
+        kind, event, at = line["source"], line["event"], line["time"]
         scratch = line.get("scratchpad_dir")
         if isinstance(scratch, str) and os.path.isdir(scratch):
             self.scratches.add(scratch)
-            named[scratch] = line["time"]
-        kind, event = line["source"], line["event"]
-        can_change = (kind == "shell" and event in ("start", "end")) or (
-            kind == "hook" and event in ("PostToolUse", "PostToolUseFailure") and line.get("tool_name") not in READERS)
-        if can_change and line["time"] >= self.begin:
-            for checkout, at in named.items():
-                if line["time"] - at < ACTIVE_SECONDS:
-                    self.wanted.setdefault(checkout, line["time"])
+        if kind == "shell" and event == "end":
+            named = self.commands.pop(line["id"], set())
+        elif kind == "hook" or (kind == "shell" and event == "start"):
+            given = line.get("tool_input") if isinstance(line.get("tool_input"), dict) else {}
+            texts = [line.get("command")] + [given.get(name) for name in ("command", "file_path", "notebook_path", "path", "folder", "cwd")]
+            folder = line.get("cwd") or line.get("folder")
+            named = {self.find_active(path) for path in (folder, *self.find_paths(texts, folder)) if path} - {None}
+        else:
+            return
+        self.active.update(dict.fromkeys(named, at))
+        if kind == "shell" and event == "start":
+            self.commands[line["id"]] = named
+        # The lines of the shell stand for the tool Bash. Other tools that run a command have none.
+        can_change = kind == "shell" or (event in ("PostToolUse", "PostToolUseFailure") and line.get("tool_name") not in READERS | {"Bash"})
+        if can_change and at >= self.begin:
+            for checkout in named:
+                self.wanted.setdefault(checkout, at)
+
+    def find_active(self, path):
+        """The checkout of a path, or the scratch folder that it is in."""
+        path = os.path.normpath(path)
+        return find_checkout(path) or next((scratch for scratch in self.scratches if (path + "/").startswith(scratch + "/")), None)
 
     def find_paths(self, texts, folder):
         import re
@@ -647,10 +675,6 @@ class Snapshots:
             if isinstance(text, str):
                 for path in re.findall(r"(?:~|\.{1,2})?/[\w./@+-]+", text):
                     yield os.path.join(folder or "/", os.path.expanduser(path))
-
-    def list_active(self):
-        since = time.time() - ACTIVE_SECONDS
-        return {checkout for named in self.sessions.values() for checkout, at in named.items() if at > since}
 
     # The files
 
@@ -743,9 +767,11 @@ class Snapshots:
         """One step of the thread of the snapshots."""
         self.make_store()
         self.read_events()
-        if time.monotonic() - self.round_at > ROUND_SECONDS:
-            self.round_at = time.monotonic()
-            for checkout in self.list_active():
+        begin = time.monotonic()
+        is_round = begin >= self.round_at
+        if is_round:
+            self.active = {checkout: at for checkout, at in self.active.items() if at > time.time() - ACTIVE_SECONDS}
+            for checkout in self.active:
                 self.wanted.setdefault(checkout, time.time())
         for checkout in list(self.wanted):
             state = self.states.get(checkout, {})
@@ -753,8 +779,7 @@ class Snapshots:
                 continue
             del self.wanted[checkout]
             if not os.path.isdir(checkout):
-                for named in self.sessions.values():
-                    named.pop(checkout, None)
+                self.active.pop(checkout, None)
                 continue
             try:
                 pause = self.take_snapshot(checkout)
@@ -766,6 +791,8 @@ class Snapshots:
                 write_line("snapshot", "fault", checkout=checkout, error=repr(fault)[:1000])
             self.states.setdefault(checkout, {"tree": None, "commit": None, "day": None, "searched": 0, "left_out": []})
             self.states[checkout]["next"] = time.monotonic() + pause
+        if is_round:
+            self.round_at = time.monotonic() + max(ROUND_SECONDS, (time.monotonic() - begin) / WORK_SHARE)
 
     def make_store(self):
         if not os.path.isdir(self.store):
@@ -835,7 +862,7 @@ class House:
                 with open(path + ".gz", "rb") as old:
                     shutil.copyfileobj(old, handle)
             handle.flush()
-            subprocess.run(["nice", "-n", "15", "gzip", "-c", closing], stdout=handle, check=True)
+            subprocess.run(["gzip", "-c", closing], stdout=handle, check=True)
         os.replace(path + ".gz.new", path + ".gz")
         os.unlink(closing)
 
@@ -880,17 +907,19 @@ class House:
 # ── The service ───────────────────────────────────────────────────────────────
 
 def run_each(seconds, function, is_always=False):
-    """Call `function` again and again. A fault leaves one line in a minute and stops nothing."""
+    """Call `function` again and again, after the seconds that it answers or else after `seconds`.
+    A fault leaves one line in a minute and stops nothing."""
     next_at, fault_at = time.monotonic(), -60.0
     while True:
+        pause = None
         if is_always or not is_off():
             try:
-                function()
+                pause = function()
             except Exception as fault:
                 if time.monotonic() - fault_at >= 60:
                     fault_at = time.monotonic()
                     write_line("service", "fault", function=function.__qualname__, error=repr(fault)[:1000])
-        next_at = max(next_at + seconds, time.monotonic())
+        next_at = max(next_at + (pause or seconds), time.monotonic())
         time.sleep(max(next_at - time.monotonic(), 0.01))
 
 
@@ -929,6 +958,8 @@ def serve():
     minutes = [0.0]
 
     def work_on_files():
+        # The programs that this thread starts get its low priority.
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 15)
         snapshots.work()
         # The same thread does both, so no snapshot is in work when the store is packed.
         if time.monotonic() >= minutes[0]:
@@ -1082,7 +1113,7 @@ class Trial:
         import subprocess
         self.home, self.root = os.path.join(folder, "home"), os.path.join(folder, "root")
         self.unit = f"{SERVICE}-trial-{os.getpid()}"
-        write_copy(self.home, self.root, lambda text: text.replace("LOOK_SECONDS = 30 ", "LOOK_SECONDS = 1 ")
+        write_copy(self.home, self.root, lambda text: text.replace("LOOK_SECONDS = 30 ", "LOOK_SECONDS = 1 ").replace("WORK_SHARE = 0.005 ", "WORK_SHARE = 1.0 ")
                    .replace("DISK_LIMIT = 50_000_000_000 ", "DISK_LIMIT = 0 "))
         os.makedirs(self.root, mode=0o700)
         self.shell = os.path.join(self.home, "shell")
@@ -1165,8 +1196,8 @@ def check_files(folder, expect):
             return {entry.name: entry.linkname if entry.issym() else archive.extractfile(entry).read().decode()
                     for entry in archive if not entry.isdir()}
 
-    def take(source="shell", event="start", session="s", **fields):
-        write_line(source, event, session=session, folder="/", **fields)
+    def take(source="shell", event="start", **fields):
+        write_line(source, event, **{"id": "a", "session": "s", "folder": "/", **fields})
         for state in snapshots.states.values():
             state["next"] = 0
         snapshots.work()
@@ -1188,13 +1219,13 @@ def check_files(folder, expect):
         before = list_repository()
         snapshots = Snapshots()
         write_line("hook", "SessionStart", session_id="s", cwd="/", scratchpad_dir=scratch)
-        take(command=f"cd {project}/source && julia a.jl; echo //x/y / // ~ ../.. http://a.b/c")
+        take(command=f"cd {project}/source && julia a.jl; echo //x/y / // ~ ../.. http://a.b/c {scratch}/probe.jl")
         first = read_snapshots(project)[-1]
         expect(read_tree(first["tree"]) == expected, "a snapshot has the files of git, the new files and the ignored Manifest.toml")
         expect(first.get("left_out") == ["large.bin"], "a snapshot names a file that is too large")
         expect(first["branch"] == "trunk" and len(first["head"] or "") == 40, "a snapshot has the branch and the commit")
         expect(read_tree(read_snapshots(scratch)[-1]["tree"]) == {"probe.jl": "p"}, "the scratch folder of a session has its snapshot")
-        take(command="true")
+        take(command=f"cd {project}")
         expect(len(read_snapshots(project)) == 2 and read_snapshots(project)[-1]["tree"] == first["tree"],
                "a snapshot with no change has the same tree")
         expected.update({"source/a.jl": "a = 2\n", "Manifest.toml": "m = 2\n", "new.jl": "n\n"})
@@ -1202,7 +1233,7 @@ def check_files(folder, expect):
             write(os.path.join(project, name), expected[name])
         os.unlink(project + "/b c é.jl")
         del expected["b c é.jl"]
-        take(command="true")
+        take(command=f"cd {project}")
         expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "a snapshot has each change, also a file that is gone")
         expect(read_tree(first["tree"])["source/a.jl"] == "a = 1\n", "the snapshot before stays")
         expected["LocalPreferences.toml"] = "p\n"
@@ -1210,22 +1241,29 @@ def check_files(folder, expect):
         write(project + "/.git/info/exclude", "hidden.txt\nLocalPreferences.toml\n")
         before = list_repository()
         snapshots.states[project]["searched"] = 0
-        take(command="true")
+        take(command=f"cd {project}")
         expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "an ignored file that Julia loads is found later too")
         kept_limit, SIZE_LIMIT = SIZE_LIMIT, 10
         write(project + "/new.jl", "n = 123456789\n")
-        take(command="true")
+        take(command=f"cd {project}")
         expect(read_snapshots(project)[-1]["event"] == "too large" and read_snapshots(project)[-1]["head"] == first["head"],
                "a checkout with too many bytes has no snapshot, and a line with its commit")
         SIZE_LIMIT = kept_limit
         write(project + "/new.jl", "n\n")
-        take(command="true")
+        take(command=f"cd {project}")
         expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "its snapshots go on when it is small again")
         count = len(read_snapshots(project))
         take("hook", "PostToolUse", tool_name="Read", tool_input={"file_path": project + "/new.jl"})
-        take(command="true", session="other")
-        expect(len(read_snapshots(project)) == count, "a tool that only reads and a command of another session ask for no snapshot")
-        take("hook", "PostToolUse", session="third", tool_name="Edit", tool_input={"file_path": project + "/new.jl"})
+        take(command="true")
+        expect(len(read_snapshots(project)) == count, "a tool that only reads and a command that names no checkout ask for no snapshot")
+        snapshots.round_at = 0
+        take(command="true")
+        expect(len(read_snapshots(project)) == count + 1, "a round takes a snapshot of each active checkout")
+        for event in ("start", "end"):
+            take(event=event, id="c", **({"command": f"ls {project}/source"} if event == "start" else {}))
+        expect(len(read_snapshots(project)) == count + 3, "a command asks for a snapshot at its start and at its end")
+        count = len(read_snapshots(project))
+        take("hook", "PostToolUse", tool_name="Edit", tool_input={"file_path": project + "/new.jl"})
         expect(len(read_snapshots(project)) == count + 1, "an edit of a file asks for a snapshot of its checkout")
         expect(list_repository() == before, "a snapshot changes nothing in the repository")
         run_project_git("pack-refs", "--all")
@@ -1233,10 +1271,10 @@ def check_files(folder, expect):
         index = [entry.path for entry in os.scandir(snapshots.folder + "/index")]
         for path in index:
             write(path, "no index")
-        take(command="true")
+        take(command=f"cd {project}")
         faults = [line for line in read_day_file(os.path.basename(find_day_folder(time.time())), "activity") if b'"fault"' in line]
-        take(command="true")
-        expect(len(faults) == 2 and read_tree(read_snapshots(project)[-1]["tree"]) == expected,
+        take(command=f"cd {project}")
+        expect(len(faults) == 1 and read_tree(read_snapshots(project)[-1]["tree"]) == expected,
                "a broken index leaves a fault, and the next snapshot is whole")
 
         now = time.time()
@@ -1268,7 +1306,7 @@ def check_samples(trial, folder, expect):
     work = ("import time; kept = bytearray(b\"x\" * 200_000_000); end = time.process_time() + 1.5\n"
             "while time.process_time() < end: pass\n"
             "time.sleep(2.5)")
-    command = f"cd {project} && echo 1 > a.jl && /usr/bin/python3 -c '{work}'; exec sleep 1.4"
+    command = f"cd {project} && echo 1 > a.jl && /usr/bin/python3 -c '{work}'; exec sleep 2.6"
     subprocess.run([trial.shell, command], env={**os.environ, "CLAUDE_CODE_SESSION_ID": "t"}, check=True)
     lines = trial.find_lines(command)
     expect(trial.wait(lambda: any(line["checkout"] == project and "a.jl" in line.get("files", []) for line in trial.read_lines("snapshot")), 5),
@@ -1279,13 +1317,13 @@ def check_samples(trial, folder, expect):
     expect(len(gaps) >= 3 and sorted(gaps)[len(gaps) // 2] < 1.1, f"the machine has a line each second: {len(machine)} lines")
     group = lines["group"]["group"].removeprefix(CGROUP_ROOT + "/")
     used = [line for line in samples if line["event"] == "group" and line["group"] == group]
-    expect(max(line["anon"] for line in used) > 200e6 and max(line["cpu_seconds"] for line in used) > 1.4,
+    expect(max(line["memory_peak"] for line in used) > 200e6 and "anon" in used[0] and max(line["cpu_seconds"] for line in used) > 1.4,
            "the samples of a group have its memory and its processor time")
     starts = [line for line in samples if line["event"] == "process start" and work in line["arguments"]]
     expect(len({line["id"] for line in starts}) == 1 and starts[0]["folder"] == project and starts[0]["group"] == group,
            "a new process has a line with its command, its folder and its group")
     shells = {line["id"] for line in samples if line["event"] == "process start" and line["arguments"][1:] == ["-c", command, ""]}
-    expect(any(line["event"] == "process start" and line["arguments"] == ["sleep", "1.4", ""] and line["id"] in shells for line in samples),
+    expect(any(line["event"] == "process start" and line["arguments"] == ["sleep", "2.6", ""] and line["id"] in shells for line in samples),
            "a process that changes its program has a second line")
     key = starts[0]["id"] if starts else None
     find_ends = lambda: [line for line in trial.read_lines("sample") if line["event"] == "process end" and line["id"] == key]
