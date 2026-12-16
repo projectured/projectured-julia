@@ -86,7 +86,8 @@ FILE_LIMIT = 10_000_000      # bytes of one file in a snapshot
 SCRATCH_FILE_LIMIT = 1_000_000
 COUNT_LIMIT = 30_000         # files that change from one snapshot to the next, or that the first one has
 SIZE_LIMIT = 1_000_000_000   # bytes of these files
-SCRATCH_OUTPUT = (".log", ".out", ".jsonl")    # what programs write in a scratch folder, again and again
+# What programs write in a scratch folder: their output, and compiled files.
+SCRATCH_OUTPUT = (".log", ".out", ".jsonl", ".ji", ".so", ".o", ".a")
 KEEP_DAYS = 90
 DISK_LIMIT = 50_000_000_000  # bytes of the disk that stay free
 NOTIFIER = "notify-send"
@@ -1225,7 +1226,7 @@ def check_files(folder, expect):
         for name, text in (("build/x.o", "x"), ("hidden.txt", "x"), ("large.bin", "x" * (FILE_LIMIT + 1)), ("inner/.git/HEAD", "x")):
             write(os.path.join(project, name), text)
         write(project + "/.git/info/exclude", "hidden.txt\n")
-        for name in ("probe.jl", "run.log"):
+        for name in ("probe.jl", "run.log", "depot/compiled/a.ji"):
             write(os.path.join(scratch, name), "p")
         before = list_repository()
         snapshots = Snapshots()

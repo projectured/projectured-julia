@@ -81,7 +81,7 @@ A snapshot holds the files that git follows and the new files. It also holds the
 because Julia loads them also when git ignores them. It leaves out each file
 above 10 MB and names it in `left_out`. A checkout with more than 30,000 changed
 files, or more than 1 GB of them, has a line `too large` with its commit only.
-The scratch folder of a session has snapshots too, without its logs.
+The scratch folder of a session has snapshots too, without its logs and compiled files.
 
 The files are in a git store of the recorder, so the repository does not change.
 To get the files of a snapshot into an empty folder:
