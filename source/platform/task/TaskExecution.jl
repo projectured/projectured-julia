@@ -183,9 +183,9 @@ end
 What an execution needs while its process runs, and which no view shows: the
 lock that its writers and its readers take, the process, the task that reads
 the streams of the process, the count of the writes, the last sample of the
-processor time, and the functions that each write calls, such as the one of the
-store of a feed that keeps the executions that changed. The shadow of an
-execution does not hold it.
+processor time, the functions that each write calls, such as the one of the
+store of a feed that keeps the executions that changed, and that store, so a wait
+for the execution can drain it. The shadow of an execution does not hold it.
 """
 mutable struct TaskRuntime
     lock::ReentrantLock
@@ -199,9 +199,10 @@ mutable struct TaskRuntime
     processor_ticks::Union{Int,Nothing}
     sampled_at::Union{Float64,Nothing}
     listeners::Vector{Any}
+    feed_store::Any         # ::TaskFeedStore, or nothing when no feed watches it
 end
 
-TaskRuntime() = TaskRuntime(ReentrantLock(), nothing, nothing, 0, nothing, nothing, Any[])
+TaskRuntime() = TaskRuntime(ReentrantLock(), nothing, nothing, 0, nothing, nothing, Any[], nothing)
 
 # The runtime is no document: a walk of the documents stops here and does not
 # reach what its process, its reader task and its listeners hold.

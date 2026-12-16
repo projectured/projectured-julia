@@ -98,8 +98,7 @@ export BuildStepTask, BuildCommandTask, BuildCopyTask, BuildRemoveTask, BuildSte
        read_dependency_file, find_build_step_input_files, is_build_step_up_to_date
 export ProgramTask, ProgramResult
 export TaskFeedStore, get_session_task_feed_store, register_task_execution!,
-       record_task_execution_sync!, has_task_feed_entries, drain_task_feed!, TaskFeed,
-       make_task_feeds
+       record_task_execution_sync!, has_task_feed_entries, drain_task_feed!, TaskFeed
 export TaskDocument, is_task_search_field, find_task_document_group, get_current_task_execution,
        get_task_document_status,
        get_task_document_result, collect_task_document_lines, start_task!,

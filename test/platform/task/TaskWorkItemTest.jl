@@ -26,7 +26,7 @@ using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree
 using ProjecturedPlatform.RosterModule: Roster, RosterRow, StoreRecords,
     format_roster_value, link_roster!
 using ProjecturedPlatform.StyleModule: FixedMeasure
-using ProjecturedPlatform.TaskModule: ClosedTaskGroup, ProgramTask, TaskGroup,
+using ProjecturedPlatform.TaskModule: ClosedTaskGroup, ProgramTask, TaskFeedStore, TaskGroup,
     TaskGroupDocument, TaskGroupList, WorkStarter, close_task_group!, collect_work_items,
     describe_work_item, describe_work_item_kind, describe_work_starter,
     find_task_document_group, find_task_group, get_session_task_group_list, get_task_group,
@@ -49,7 +49,7 @@ function _work_item_editor()
     list = TaskGroupList()
     editor = Editor(PaneTree(PaneGroup(PaneTab[PaneTab("Tasks", list)])),
                     NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0)); backend = HeadlessBackend(),
-                    devices = Device[], parts = Any[list])
+                    devices = Device[], parts = Any[TaskFeedStore(), list])
     @assert get_session_task_group_list(; editor) === list
     (editor, list)
 end

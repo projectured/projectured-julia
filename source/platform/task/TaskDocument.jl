@@ -394,14 +394,16 @@ function collect_task_document_lines(document::TaskDocument, stream::Symbol = :o
 end
 
 """
-    start_task!(document; editor = find_evaluation_editor(), started_by = get_work_starter(),
+    start_task!(document; editor = find_evaluation_editor(),
+                store = get_session_task_feed_store(; editor), started_by = get_work_starter(),
                 options...) -> document
 
 Start the task of `document` and answer at once. `options` go to the
 [`start_task`](@ref) of its kind. The execution and its shadow are the current
-ones at once, and the session `TaskFeedStore` syncs the shadow: the window of
-`editor` a few times a second, and a caller with no window after
-[`wait_task_document`](@ref).
+ones at once, and a drain of `store` syncs the shadow: the window of `editor`
+drains its store a few times a second, and a caller with no window drains it with
+[`wait_task_document`](@ref). A caller with no window that reads the document while
+the task runs gives a store, and drains it with [`drain_task_feed!`](@ref).
 
 A task alone, which has an `identifier`, is a row of the task list: its first
 start records `started_by`, who started it, and each start puts the row at the
@@ -410,11 +412,12 @@ closed it. A start that throws, such as a program in a folder that does not exis
 adds no row.
 """
 function start_task!(document::TaskDocument; editor = find_evaluation_editor(),
+                     store::TaskFeedStore = get_session_task_feed_store(; editor),
                      started_by = get_work_starter(), options...)
     execution = start_task(getfield(document, :task)[]; options...)
     shadow = make_task_execution_shadow(execution)
     add_task_execution!(document, execution, shadow)
-    register_task_execution!(get_session_task_feed_store(), execution, document; shadow, editor)
+    register_task_execution!(store, execution, document; shadow)
     isempty(getfield(document, :identifier)[]) && return document
     starter = getfield(document, :started_by)
     starter[] === nothing && set_cell_value!(starter, started_by)
@@ -423,18 +426,24 @@ function start_task!(document::TaskDocument; editor = find_evaluation_editor(),
 end
 
 """
-    wait_task_document(document; editor = find_evaluation_editor()) -> document
+    wait_task_document(document) -> document
 
 Wait for the current execution of the task to end, and sync what it said into
-its shadow. For a caller with no window, on the task that reads the document;
-`editor` is the editor that started the task, if any.
+its shadow, with a drain of the store that its start registered it with. Call it on
+the task that reads the document.
 """
-function wait_task_document(document::TaskDocument; editor = find_evaluation_editor())
+function wait_task_document(document::TaskDocument)
     execution = getfield(document, :running)[]
-    execution === nothing || wait_task_execution(execution)
-    drain_task_feed!(; editor)
+    execution === nothing && return document
+    wait_task_execution(execution)
+    _drain_kept_store!(execution.runtime)
     document
 end
+
+# Drain the store that the runtime of an execution or of a group keeps from its
+# start.
+_drain_kept_store!(runtime) =
+    runtime.feed_store === nothing ? 0 : drain_task_feed!(runtime.feed_store)
 
 # Stop the current execution of the task with `SIGINT`. Nothing happens when the
 # task did not start or has ended. The verb of a group, `stop_task!(group, index)`,

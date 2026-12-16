@@ -138,8 +138,9 @@ end
     TaskGroupRuntime()
 
 What a group needs while it runs, and which no view shows: the lock of its
-tally, the task of its scheduler, `finish`, `on_start`, `on_preparation`, and
-`preparation_run`, the execution of its preparation at the last start. The
+tally, the task of its scheduler, `finish`, `on_start`, `on_preparation`,
+`preparation_run`, the execution of its preparation at the last start, and the
+store of the feed that watches its tasks, which the start of its document sets. The
 shadow of a group does not hold it.
 """
 mutable struct TaskGroupRuntime
@@ -149,9 +150,10 @@ mutable struct TaskGroupRuntime
     on_start::Union{Function,Nothing}
     on_preparation::Union{Function,Nothing}
     preparation_run::Union{TaskExecution,Nothing}
+    feed_store::Any         # ::TaskFeedStore, or nothing when no feed watches the group
 end
 
-TaskGroupRuntime() = TaskGroupRuntime(ReentrantLock(), nothing, nothing, nothing, nothing, nothing)
+TaskGroupRuntime() = TaskGroupRuntime(ReentrantLock(), nothing, nothing, nothing, nothing, nothing, nothing)
 
 # The runtime is no document: a walk of the documents, such as the search of a
 # roster, stops here and does not reach what its scheduler and its functions hold.

@@ -21,7 +21,7 @@ using ProjecturedPlatform.NavigatorModule: find_navigator_address
 using ProjecturedPlatform.StyleModule: Appearance, FixedMeasure, StyleFont, StyleText,
     color_black, get_scaled_theme!
 using ProjecturedPlatform.TaskModule: AbstractTask, BuildCommandTask, ClosedTaskGroup,
-    RUN_RESULT_CODES, TaskDocument, TaskExecution, TaskGroup, TaskGroupList,
+    RUN_RESULT_CODES, TaskDocument, TaskExecution, TaskFeedStore, TaskGroup, TaskGroupList,
     add_task_execution!, add_task_group!, append_output_line!, build_task_graphics_entry,
     collect_task_group_documents, collect_work_items, drain_task_feed!,
     get_task_group_document_counts, get_task_group_document_status,
@@ -926,11 +926,12 @@ function test_task_group_scale(; task_count::Integer = 20_000, jobs::Integer = 1
         end
         printed = @elapsed (shown, built) = draw()
         @test 0 < shown < 100 && built < 200
-        start_task_group_document!(document)
+        store = TaskFeedStore()
+        start_task_group_document!(document; store)
         drains = Float64[]
         deadline = time() + 900
         while get_task_group_document_status(document) !== :finished && time() < deadline
-            push!(drains, @elapsed drain_task_feed!())
+            push!(drains, @elapsed drain_task_feed!(store))
             sleep(0.05)
         end
         wait_task_group_document(document)

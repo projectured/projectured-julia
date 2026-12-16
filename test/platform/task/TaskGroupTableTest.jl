@@ -21,7 +21,7 @@ using ProjecturedPlatform.PaneModule: open_pane!, show_pane!
 using ProjecturedPlatform.RosterModule: RosterRowsToWidgetIoMap
 using ProjecturedPlatform.ScreenModule: show_document!
 using ProjecturedPlatform.StyleModule: FixedMeasure
-using ProjecturedPlatform.TaskModule: AbstractTask, RUN_RESULT_CODES, TaskGroup,
+using ProjecturedPlatform.TaskModule: AbstractTask, RUN_RESULT_CODES, TaskFeedStore, TaskGroup,
     TaskGroupDocument, drain_task_feed!, format_task_parameters, get_task_document_status,
     start_task_group_document!, stop_task_group_document!, wrap_task_group_document
 using ProjecturedPlatform.WidgetModule: OpenPageOperation, get_widget_table_selected_row
@@ -50,13 +50,14 @@ function test_task_group_table()
                  _TaskTableProbeTask("delta", "release", "sleep 60"),
                  _TaskTableProbeTask("epsilon", "debug", "exit 0")]
         group = wrap_task_group_document(TaskGroup(tasks; name = "table", jobs = 1); title = "table group")
-        start_task_group_document!(group)
+        store = TaskFeedStore()
+        start_task_group_document!(group; store)
         deadline = time() + 60
         while get_task_document_status(getfield(group, :tasks)[][4]) !== :running && time() < deadline
-            drain_task_feed!()
+            drain_task_feed!(store)
             sleep(0.05)
         end
-        drain_task_feed!()
+        drain_task_feed!(store)
         group
     end
     function make_editor(group; height = 900)

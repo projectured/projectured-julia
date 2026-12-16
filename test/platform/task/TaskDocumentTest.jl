@@ -23,7 +23,8 @@ using ProjecturedPlatform.TaskModule: ClosedTaskGroup, ProgramTask, TaskDocument
     add_task_group!, build_task_group_document_counts, build_task_group_summary,
     collect_task_document_lines, describe_task_execution, describe_task_group_preparation,
     drain_task_feed!, find_task_group_document, finish_task_execution!,
-    get_current_task_execution, get_earlier_task_executions, get_session_task_group_list,
+    get_current_task_execution, get_earlier_task_executions, get_session_task_feed_store,
+    get_session_task_group_list,
     get_task_document_result, get_task_document_status, get_task_group,
     get_task_group_document_counts, get_task_group_document_status,
     get_task_group_document_summary, get_task_group_preparation, has_task_feed_entries,
@@ -144,41 +145,31 @@ function test_task_document()
             @test drain_task_feed!(store) == 0
         end
 
-        @testset "a drain of an editor syncs only the executions of its editor" begin
-            store = TaskFeedStore()
-            make_editor_of(text) = Editor(PrimitiveString(text), IdentityProjection();
-                                          backend = HeadlessBackend(), devices = Device[])
-            (first_editor, second_editor) = (make_editor_of("a"), make_editor_of("b"))
-            first_owner = _TaskDocumentFeedOwner(Tuple{Symbol,Bool}[])
-            second_owner = _TaskDocumentFeedOwner(Tuple{Symbol,Bool}[])
-            register_task_execution!(store, TaskExecution(_TaskGroupProbeTask("one", "exit 0")),
-                                     first_owner; editor = first_editor)
-            register_task_execution!(store, TaskExecution(_TaskGroupProbeTask("two", "exit 0")),
-                                     second_owner; editor = second_editor)
-            # A caller with no window watches no execution of an editor.
-            @test !has_task_feed_entries(store)
-            @test drain_task_feed!(store) == 0
-            @test has_task_feed_entries(store; editor = first_editor)
-            @test drain_task_feed!(store; editor = first_editor) == 1
-            @test length(first_owner.syncs) == 1 && isempty(second_owner.syncs)
-            @test drain_task_feed!(store; editor = second_editor) == 1
-            @test length(second_owner.syncs) == 1
-            # The feed of an editor drains the executions of its editor, and an
-            # editor with no execution asks for no frame.
-            (first_feed, second_feed) = (TaskFeed(; store, flush_interval = 0.0),
-                                         TaskFeed(; store, flush_interval = 0.0))
-            third = TaskExecution(_TaskGroupProbeTask("three", "exit 0"))
-            register_task_execution!(store, third, first_owner; editor = first_editor)
-            @test _TaskDocumentFeed.compute_wake_deadline(second_feed, make_editor_of("c")) === nothing
+        @testset "each editor has a store of its own, which its feed drains" begin
+            function make_editor_of(text)
+                feed = TaskFeed(; flush_interval = 0.0)
+                (Editor(PrimitiveString(text), IdentityProjection(); backend = HeadlessBackend(),
+                        devices = Device[], feeds = Feed[feed], parts = Any[feed.store]), feed)
+            end
+            (first_editor, first_feed) = make_editor_of("a")
+            (second_editor, second_feed) = make_editor_of("b")
+            (first_store, second_store) = (get_session_task_feed_store(; editor = first_editor),
+                                           get_session_task_feed_store(; editor = second_editor))
+            @test first_store === first_feed.store && first_store !== second_store
+            execution = TaskExecution(_TaskGroupProbeTask("one", "exit 0"))
+            owner = _TaskDocumentFeedOwner(Tuple{Symbol,Bool}[])
+            register_task_execution!(first_store, execution, owner)
+            # An editor with no execution asks for no frame.
+            @test !has_task_feed_entries(second_store)
+            @test _TaskDocumentFeed.compute_wake_deadline(second_feed, second_editor) === nothing
             @test _TaskDocumentFeed.drain_changes!(second_feed, second_editor) == 0
+            @test isempty(owner.syncs)
             @test _TaskDocumentFeed.drain_changes!(first_feed, first_editor) == 1
-            # The executions of an editor whose loop ended are let go at the next
-            # drain of any editor, and nothing syncs them.
-            update_task_execution!(e -> (e.progress = 0.5), third)
-            first_editor.has_loop_ended = true
-            @test drain_task_feed!(store; editor = second_editor) == 0
-            @test !has_task_feed_entries(store; editor = first_editor)
-            @test length(first_owner.syncs) == 2
+            @test owner.syncs == [(:pending, true)]
+            # The evaluation of an editor finds the store of that editor. With no
+            # editor, each start gets a new store.
+            @test run_with_evaluation_editor(() -> get_session_task_feed_store(), first_editor) === first_store
+            @test get_session_task_feed_store() !== get_session_task_feed_store()
         end
 
         @testset "a window gets its feeds when it is made, and a group follows its tasks there" begin
@@ -217,7 +208,7 @@ function test_task_document()
             # no list.
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
                             backend = HeadlessBackend(), devices = Device[],
-                            parts = Any[TaskGroupList()])
+                            parts = Any[TaskFeedStore(), TaskGroupList()])
             earlier = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0); name = "earlier"))
             add_task_group!(get_session_task_group_list(; editor), earlier)
             run_with_evaluation_editor(() -> start_task_group_document!(document), editor)
@@ -230,12 +221,12 @@ function test_task_document()
             named = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0); name = "named"))
             start_task_group_document!(named; editor)
             @test last(get_session_task_group_list(; editor).groups) === named
-            wait_task_group_document(named; editor)
+            wait_task_group_document(named)
             # The end of a group posts its end operation to its editor.
             ended = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0); name = "ended"))
             probe = _TaskEndProbe(Int[])
             start_task_group_document!(ended; editor, end_operation = probe)
-            wait_task_group_document(ended; editor)
+            wait_task_group_document(ended)
             deadline = time() + 10
             while isempty(probe.ran) && time() < deadline
                 drain_operations!(editor)
@@ -252,8 +243,9 @@ function test_task_document()
                 @test get_session_task_group_list(; editor = window) === shown
             end
             # The group started in an evaluation of `editor`, so its tasks report
-            # through the feed of that editor.
-            wait_task_group_document(document; editor)
+            # through the store of that editor, which the wait drains.
+            @test get_task_group(document).runtime.feed_store === get_session_task_feed_store(; editor)
+            wait_task_group_document(document)
             @test get_task_group_document_status(document) === :finished
             counts = build_task_group_document_counts(document)
             @test counts[:done] == 4 && counts[:error] == 1 && counts[:total] == 5
@@ -310,9 +302,9 @@ function test_task_document()
             @test find_task_group_document(document, 3) === nothing && find_task_group_document(document, 0) === nothing
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
                             backend = HeadlessBackend(), devices = Device[],
-                            parts = Any[TaskGroupList()])
+                            parts = Any[TaskFeedStore(), TaskGroupList()])
             run_with_evaluation_editor(() -> start_task_group_document!(document), editor)
-            wait_task_group_document(document; editor)
+            wait_task_group_document(document)
             @test get_task_group_document_status(document) === :finished
             @test get_task_group_document_summary(document).total == 10
             @test get_task_group_document_counts(document).finished == 10
@@ -400,13 +392,14 @@ function test_task_document()
             # does, would reach whatever their closures hold, up to the window.
             document = wrap_task_group_document(
                 TaskGroup(_make_task_group_probe_tasks(2.0); jobs = 2))
-            start_task_group_document!(document)
+            store = TaskFeedStore()
+            start_task_group_document!(document; store)
             group = get_task_group(document)
             deadline = time() + 10
             while build_task_group_summary(group).running < 2 && time() < deadline
                 sleep(0.02)
             end
-            drain_task_feed!()
+            drain_task_feed!(store)
             @test group.runtime.scheduler isa Task
             @test isempty(search_references(document, node -> node isa Task; maxdepth = 24))
             stop_task_group_document!(document)
@@ -416,7 +409,8 @@ function test_task_document()
         @testset "a stop finishes the group" begin
             document = wrap_task_group_document(
                 TaskGroup(_make_task_group_probe_tasks(30); jobs = 5))
-            start_task_group_document!(document)
+            store = TaskFeedStore()
+            start_task_group_document!(document; store)
             group = get_task_group(document)
             deadline = time() + 10
             while build_task_group_summary(group).running < 5 && time() < deadline
@@ -424,7 +418,7 @@ function test_task_document()
             end
             # The status of a group follows its documents, so they must say that
             # the tasks run before the stop.
-            drain_task_feed!()
+            drain_task_feed!(store)
             stop_task_group_document!(document)
             @test get_task_group_document_status(document) === :stopping
             wait_task_group_document(document)
@@ -444,9 +438,9 @@ function test_task_document()
             alone = TaskDocument(program("alone", "echo alone"); title = "Alone")
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
                             backend = HeadlessBackend(), devices = Device[],
-                            parts = Any[TaskGroupList()])
+                            parts = Any[TaskFeedStore(), TaskGroupList()])
             start_task_group_document!(document; editor)
-            wait_task_group_document(document; editor)
+            wait_task_group_document(document)
             @test build_task_group_document_counts(document)[:done] == 2
             # The file holds the commands of the group, and nothing of its run.
             text = print_pred_text(ExplorerSection("Saved", Any[document, alone]))
@@ -484,7 +478,7 @@ function test_task_document()
             # The group of the file runs, and its start puts it in the task list.
             start_task_group_document!(loaded_group; editor)
             @test any(item -> item === loaded_group, get_session_task_group_list(; editor).groups)
-            wait_task_group_document(loaded_group; editor)
+            wait_task_group_document(loaded_group)
             @test build_task_group_document_counts(loaded_group)[:done] == 2
         end
     end

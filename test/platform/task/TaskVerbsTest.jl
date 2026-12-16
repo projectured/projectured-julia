@@ -18,10 +18,11 @@ using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree, get_pane_gro
 using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.TaskModule: CloseTaskGroupOperation, ClosedTaskGroup, ProgramTask,
     RerunTaskGroupOperation, StartTaskGroupOperation, StopTaskGroupOperation,
-    StopTaskOperation, TaskGroup, TaskGroupDocument, add_task_group!,
+    StopTaskOperation, TaskFeedStore, TaskGroup, TaskGroupDocument, TaskGroupList, add_task_group!,
     build_task_group_document_counts, close_task_group!, collect_work_items,
     compute_task_group_summary, describe_task, describe_task_group, drain_task_feed!,
-    find_task_group, get_session_task_group_list, get_task_document_result, get_task_group,
+    find_task_group, get_session_task_feed_store, get_session_task_group_list,
+    get_task_document_result, get_task_group,
     get_task_output, is_task_group_running, list_task_groups, rerun_tasks!, run_tasks!,
     select_task_document!, start_task_group_document!, stop_task!, stop_task_group!,
     stop_tasks!, wait_for_task_group!, wait_for_tasks!, wait_task_group,
@@ -61,7 +62,7 @@ function test_task_group_verbs()
         editor = Editor(PaneTree(PaneGroup(PaneTab[PaneTab("verbs", group)])),
                         NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0)); backend = HeadlessBackend(),
                         devices = Device[],
-                        parts = Any[TaskGroupList(), ProjecturedPlatform.DomainModule.DocumentHolders()])
+                        parts = Any[TaskFeedStore(), TaskGroupList(), ProjecturedPlatform.DomainModule.DocumentHolders()])
         run_with_evaluation_editor(() -> start_task_group_document!(group), editor)
         @test wait_for_task_group!(editor, group) === group
         identifier = getfield(group, :identifier)[]
@@ -169,7 +170,7 @@ function test_task_group_verbs()
             evaluate_operation(editor, StartTaskGroupOperation(slow))
             deadline = time() + 10
             while build_task_group_document_counts(slow)[:running] < 2 && time() < deadline
-                drain_task_feed!(; editor)
+                drain_task_feed!(get_session_task_feed_store(; editor))
                 sleep(0.02)
             end
             empty!(spy.seen)

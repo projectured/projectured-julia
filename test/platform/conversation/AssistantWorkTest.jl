@@ -143,7 +143,7 @@ function test_assistant_work()
             ended = AgentBackgroundTaskUpdate("bg1"; status = :completed,
                                               end_time = execution.start_time + 2)
             apply_agent_event!((document = a,), a, ended)
-            drain_task_feed!()
+            wait_task_document(document)
             @test format_tree_node_label(document) == "watch the build"
             @test get_document_decoration(document).detail == format_elapsed_time(2.0; precision = 1)
             @test [count.text for count in get_document_decoration(document).counts] == ["DONE"]
@@ -339,7 +339,7 @@ function test_assistant_work()
         @testset "a group that a tool call starts names the assistant and the call, and the page lists it" begin
             tasks_editor = Editor(PrimitiveString("tasks"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
                                   backend = HeadlessBackend(), devices = Device[],
-                                  parts = Any[TaskGroupList(), AssistantList(), MessageLog()])
+                                  parts = Any[TaskFeedStore(), TaskGroupList(), AssistantList(), MessageLog()])
             set = register_default_tools!(ToolSet())
             started = Ref{Any}(nothing)
             program = ProgramTask(["true"]; working_directory = tempdir(), name = "true")

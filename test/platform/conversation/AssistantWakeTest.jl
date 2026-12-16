@@ -3,7 +3,7 @@
 # reasons of a hold keep the word with the person.
 
 # The parts that the wake of an assistant reads from the editor.
-_wake_parts() = Any[TaskGroupList(), AssistantList(), MessageLog()]
+_wake_parts() = Any[TaskFeedStore(), TaskGroupList(), AssistantList(), MessageLog()]
 
 # A group of one shell command that sleeps for `seconds`.
 _make_wake_group(seconds) =

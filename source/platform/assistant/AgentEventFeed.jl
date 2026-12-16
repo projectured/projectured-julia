@@ -383,7 +383,7 @@ function _apply_agent_work_update!(editor, a::Assistant, work::AgentWork, event)
     if event isa AgentSubagentUpdate
         _apply_subagent_update!(editor, a, work, event)
     elseif event isa AgentBackgroundTaskUpdate
-        _apply_background_task_update!(a, work, event)
+        _apply_background_task_update!(editor, a, work, event)
     elseif event isa AgentNoticeUpdate
         _add_agent_notice!(work, event.severity, event.title, event.description)
     elseif event isa AgentCompactionUpdate
@@ -521,7 +521,7 @@ const _BACKGROUND_TASK_CODES =
 
 # The task of an update in the work, found by its task id or added as a
 # `TaskDocument`, with the fields that the update gives.
-function _apply_background_task_update!(a::Assistant, work::AgentWork,
+function _apply_background_task_update!(editor, a::Assistant, work::AgentWork,
                                         update::AgentBackgroundTaskUpdate)
     document = _find_background_task_document(work, update.id)
     if document === nothing
@@ -534,7 +534,7 @@ function _apply_background_task_update!(a::Assistant, work::AgentWork,
         task = _merge_background_task(document.task, update)
         isequal(task, document.task) || (document.task = task)
     end
-    _follow_background_task_status!(document, task, update)
+    _follow_background_task_status!(editor, document, task, update)
 end
 
 function _find_background_task_document(work::AgentWork, task_id::AbstractString)
@@ -560,9 +560,9 @@ end
 
 # The execution of the task follows its status. The first status starts an
 # execution that has no process, and a status that ends the task ends it, with the
-# times that the agent gives. The feed of the tasks syncs the shadow of the
-# execution, as for any execution.
-function _follow_background_task_status!(document::TaskDocument,
+# times that the agent gives. The feed of the tasks of `editor` syncs the shadow of
+# the execution, as for any execution.
+function _follow_background_task_status!(editor, document::TaskDocument,
                                          task::AgentBackgroundTask,
                                          update::AgentBackgroundTaskUpdate)
     update.status === nothing && return nothing
@@ -576,8 +576,7 @@ function _follow_background_task_status!(document::TaskDocument,
         end
         shadow = make_task_execution_shadow(execution)
         add_task_execution!(document, execution, shadow)
-        register_task_execution!(get_session_task_feed_store(), execution, document;
-                                 shadow)
+        register_task_execution!(get_session_task_feed_store(; editor), execution, document; shadow)
     end
     code = get(_BACKGROUND_TASK_CODES, update.status, nothing)
     (code === nothing || execution.result !== nothing) && return nothing

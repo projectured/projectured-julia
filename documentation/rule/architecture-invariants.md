@@ -1364,9 +1364,9 @@ no table of the process maps outside state to the parts of an editor. Such a
 table gives one part to every editor of the process (`PAR-PER-EDITOR-STATE`), and
 such a search costs a walk of the window at each read. Examples:
 
-- the task feed: `register_task_execution!` takes the execution, its shadow, its
-  owner (the document that shows the task) and the editor of the evaluation that
-  starts it, and the `TaskFeed` of that editor syncs the shadow;
+- the task feed: the start of a task gives the store of its editor the execution,
+  its shadow and its owner, the document that shows the task
+  (`register_task_execution!`), and the `TaskFeed` of that editor syncs the shadow;
 - a run of a simulation downstream: the run task writes its native state, and the
   watch of the window copies it into the shadow of the run in each image.
 

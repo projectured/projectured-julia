@@ -74,7 +74,6 @@ const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
     "ProjecturedPlatform.StyleModule._THEME_DEFAULTS_LOCK is a lock" => _END_SESSION,
     "ProjecturedPlatform.StyleModule._TTF_CACHE is a table" => _END_CACHE,
     "ProjecturedPlatform.StyleModule._UNIT_APPEARANCE is a reference cell" => _END_CACHE,
-    "ProjecturedPlatform.TaskModule.SESSION_TASK_FEED_STORE holds a lock in the field lock" => _END_SESSION,
     "ProjecturedPlatform.TaskModule._TASK_GROUP_COUNT is an atomic value" => _END_SESSION,
     "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS holds a table in the field dict" => _END_SESSION,
     "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS_LOCK is a lock" => _END_SESSION,

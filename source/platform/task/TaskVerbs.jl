@@ -396,7 +396,7 @@ function wait_for_task_group!(editor, group::TaskGroupDocument; timeout::Union{R
     if is_task_group_running(group)
         run_on_editor_task!(() -> _sync_task_group_shadow!(group), editor)
     else
-        run_on_editor_task!(() -> wait_task_group_document(group; editor), editor)
+        run_on_editor_task!(() -> wait_task_group_document(group), editor)
     end
     group
 end
@@ -582,7 +582,7 @@ function wait_for_tasks!(document::TaskDocument; timeout::Real = 30, editor = ge
         end
     end
     run_on_editor_task!(editor; description = "wait_for_tasks!") do
-        drain_task_feed!(; editor)
+        execution === nothing || _drain_kept_store!(execution.runtime)
         waited = format_elapsed_time(time() - started; precision = 0)
         result = get_task_document_result(document)
         is_running() ? string("Still running after ", waited, ": ", get_document_decoration(document).detail, ".") :
