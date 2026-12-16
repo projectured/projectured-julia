@@ -60,31 +60,56 @@ FORWARD_SECONDS = 1.0        # from a signal to the recorder until its command g
 EVENTS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
           "PermissionRequest", "PermissionDenied", "Notification", "SubagentStart", "SubagentStop", "Stop",
           "StopFailure", "PreCompact", "PostCompact")
-MESSAGES = ("prompt", "last_assistant_message")
+MESSAGES = ("prompt", "last_assistant_message", "compact_summary", "custom_instructions", "session_title")
+# The tools that change no file. Each other tool can, so a snapshot follows it.
+READERS = {"Read", "Grep", "Glob", "ToolSearch", "Skill", "WebFetch", "WebSearch", "TaskStop", "AskUserQuestion"}
+LOOK_SECONDS = 30            # between two looks at the memory of each process
+ROUND_SECONDS = 60           # between two snapshots of a checkout that no event names
+ACTIVE_SECONDS = 3600        # a checkout is active for this time after a session named it
+FILE_LIMIT = 10_000_000      # bytes of one file in a snapshot
+SCRATCH_FILE_LIMIT = 1_000_000
+COUNT_LIMIT = 30_000         # files that change from one snapshot to the next, or that the first one has
+SIZE_LIMIT = 1_000_000_000   # bytes of these files
+SCRATCH_OUTPUT = (".log", ".out", ".jsonl")    # what programs write in a scratch folder, again and again
+KEEP_DAYS = 90
+DISK_LIMIT = 50_000_000_000  # bytes of the disk that stay free
+NOTIFIER = "notify-send"
 
 
 # ── The lines ─────────────────────────────────────────────────────────────────
 
+def find_day_folder(at):
+    return os.path.join(ROOT, time.strftime("%Y-%m-%d", time.localtime(at)))
+
+
+def make_line(source, event, at, fields):
+    return json.dumps({"source": source, "event": event, "time": round(at, 6), **fields},
+                      ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+def append_text(name, at, text):
+    """Add whole lines to a file of the day of `at`. One write to a file that only grows, so
+    the lines of many processes do not mix."""
+    folder = find_day_folder(at)
+    path = os.path.join(folder, name + ".jsonl")
+    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT
+    try:
+        handle = os.open(path, flags, 0o600)
+    except FileNotFoundError:
+        os.makedirs(ROOT, mode=0o700, exist_ok=True)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        handle = os.open(path, flags, 0o600)
+    try:
+        os.write(handle, text.encode("utf-8", "replace"))
+    finally:
+        os.close(handle)
+
+
 def write_line(source, event, at=None, **fields):
-    """Add one line to the file of today. One write to a file that only grows, so the lines
-    of many processes do not mix. A fault leaves no line and stops nothing."""
+    """Add one line to the activity of today. A fault leaves no line and stops nothing."""
     try:
         at = time.time() if at is None else at
-        line = json.dumps({"source": source, "event": event, "time": round(at, 6), **fields},
-                          ensure_ascii=False, separators=(",", ":"))
-        folder = os.path.join(ROOT, time.strftime("%Y-%m-%d", time.localtime(at)))
-        path = os.path.join(folder, "activity.jsonl")
-        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT
-        try:
-            handle = os.open(path, flags, 0o600)
-        except FileNotFoundError:
-            os.makedirs(ROOT, mode=0o700, exist_ok=True)
-            os.makedirs(folder, mode=0o700, exist_ok=True)
-            handle = os.open(path, flags, 0o600)
-        try:
-            os.write(handle, (line + "\n").encode("utf-8", "replace"))
-        finally:
-            os.close(handle)
+        append_text("activity", at, make_line(source, event, at, fields))
     except Exception:
         pass
 
@@ -330,10 +355,564 @@ def record_shell(command):
     os._exit(code)
 
 
+# ── The samples ───────────────────────────────────────────────────────────────
+
+def read_text(path):
+    """The text of a file of the kernel, or an empty text when it is gone or not for us."""
+    try:
+        with open(path, "rb") as handle:
+            return handle.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def read_numbers(text, keys):
+    """The numbers of the lines `key value` or `key: value kB`, under the names in `keys`."""
+    numbers = {}
+    for line in text.splitlines():
+        words = line.replace(":", " ", 1).split()
+        if words and words[0] in keys:
+            numbers[keys[words[0]]] = int(words[1]) * (1024 if words[-1] == "kB" else 1)
+    return numbers
+
+
+class Samples:
+    """What the machine, each control group and each process of the user use, as lines of
+    sample.jsonl. A group and a process have a line only when their numbers changed."""
+
+    MACHINE_MEMORY = {"MemTotal": "memory_total", "MemFree": "memory_free", "MemAvailable": "memory_available",
+                      "Buffers": "buffers", "Cached": "cached", "AnonPages": "anon", "Shmem": "shmem", "Slab": "slab",
+                      "SwapTotal": "swap_total", "SwapFree": "swap_free"}
+    GROUP_MEMORY = {"anon": "anon", "file": "file", "shmem": "shmem", "kernel": "kernel"}
+    PROCESS_MEMORY = {"Rss": "rss", "Pss": "pss", "Private_Clean": "private_clean", "Private_Dirty": "private_dirty",
+                      "Swap": "swap"}
+
+    def __init__(self):
+        self.user = f"user.slice/user-{os.getuid()}.slice"
+        self.tick = os.sysconf("SC_CLK_TCK")
+        self.boot = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
+        self.groups = {}       # group -> its processor time and its memory in the last line
+        self.processes = {}    # process number -> what its lines say
+        self.others = set()    # the numbers of the processes of other users
+        self.programs = set()  # the files of the Julia programs that ran
+        self.looks = 0
+
+    def list_groups(self):
+        """Each group of this user, and of the rest of the machine only the highest groups."""
+        waiting = [""]
+        while waiting:
+            group = waiting.pop()
+            try:
+                with os.scandir(os.path.join(CGROUP_ROOT, group)) as entries:
+                    inner = [os.path.join(group, entry.name) for entry in entries if entry.is_dir(follow_symlinks=False)]
+            except OSError:
+                continue
+            yield from inner
+            waiting += [name for name in inner if name == "user.slice" or name.startswith(self.user)]
+
+    def sample_groups(self):
+        seen = set()
+        for group in self.list_groups():
+            seen.add(group)
+            folder = os.path.join(CGROUP_ROOT, group)
+            numbers = (read_text(folder + "/cpu.stat").partition("\n")[0], read_text(folder + "/memory.current"))
+            if self.groups.get(group) == numbers:
+                continue
+            self.groups[group] = numbers
+            kinds = read_numbers(read_text(folder + "/memory.stat"), self.GROUP_MEMORY)
+            swap = read_text(folder + "/memory.swap.current")
+            yield "group", {"group": group, **read_usage(folder), **kinds, "swap": int(swap or 0)}
+        for group in self.groups.keys() - seen:
+            del self.groups[group]
+            yield "group gone", {"group": group}
+
+    def sample_machine(self):
+        """The numbers of the whole machine. `rest` is the memory that the kernel charges to no
+        group below the root, by its kind."""
+        names = ("user", "nice", "system", "idle", "wait", "interrupt", "soft_interrupt", "steal")
+        times = [int(word) / self.tick for word in read_text("/proc/stat").partition("\n")[0].split()[1:9]]
+        pressure = {}
+        for name in ("cpu", "memory", "io"):
+            for line in read_text(f"/proc/pressure/{name}").splitlines():
+                pressure[f"{name}_{line.split()[0]}"] = int(line.rpartition("=")[2]) / 1e6
+        pages = read_numbers(read_text("/proc/vmstat"), {"pgpgin": "disk_read", "pgpgout": "disk_written"})
+        return {"processor": dict(zip(names, times)), **read_numbers(read_text("/proc/meminfo"), self.MACHINE_MEMORY),
+                "root": read_numbers(read_text(CGROUP_ROOT + "/memory.stat"), self.GROUP_MEMORY),
+                "pressure": pressure, **{name: number * 1024 for name, number in pages.items()}}
+
+    def describe_process(self, number):
+        folder = f"/proc/{number}"
+        def read_link(name):
+            try:
+                return os.readlink(f"{folder}/{name}")
+            except OSError:
+                return None
+        program = read_link("exe")
+        if program is not None and os.path.basename(program).startswith("julia"):
+            self.programs.add(program)
+        environment = dict(entry.partition("=")[::2] for entry in read_text(folder + "/environ").split("\0")
+                           if entry.startswith("JULIA_"))
+        return {"group": read_text(folder + "/cgroup").rpartition("::/")[2].strip(), "program": program,
+                "arguments": cut_texts(read_text(folder + "/cmdline").split("\0")[:100], ANSWER_LIMIT),
+                "folder": read_link("cwd"), "environment": environment}
+
+    def sample_processes(self):
+        here = {int(name) for name in os.listdir("/proc") if name.isdigit()}
+        self.others &= here
+        for number in here - self.others:
+            known = self.processes.get(number)
+            try:
+                if known is None and os.stat(f"/proc/{number}").st_uid != os.getuid():
+                    self.others.add(number)
+                    continue
+            except OSError:
+                continue
+            title, _, rest = read_text(f"/proc/{number}/stat").rpartition(") ")
+            words = rest.split()
+            if not words or words[0] == "Z":
+                here.discard(number)
+                continue
+            key = f"{number}-{words[19]}"
+            if known is not None and known["id"] != key:
+                yield "process end", self.processes.pop(number)
+                known = None
+            used = {"id": key, "user_seconds": int(words[11]) / self.tick, "system_seconds": int(words[12]) / self.tick}
+            if known is None or not known["is_settled"] or title != known["title"]:
+                # A process starts as a copy of its parent and can change its program at each
+                # time. Then its title changes, and only the second look finds an equal title.
+                name = read_text(f"/proc/{number}/cmdline")
+                if known is None or name != known["name"]:
+                    started = round(self.boot + int(words[19]) / self.tick, 2)
+                    yield "process start", {"id": key, "parent": int(words[1]), "started": started, **self.describe_process(number)}
+                self.processes[number] = {**used, "title": title, "name": name, "is_settled": known is not None, "looked": None}
+            else:
+                known.update(used)
+        for number in self.processes.keys() - here:
+            yield "process end", self.processes.pop(number)
+
+    def sample(self):
+        at = time.time()
+        lines = [make_line("sample", "machine", at, self.sample_machine())]
+        lines += [make_line("sample", event, at, fields) for event, fields in self.sample_groups()]
+        lines += [make_line("sample", event, at, {name: value for name, value in fields.items()
+                                                  if name not in ("title", "name", "is_settled", "looked")})
+                  for event, fields in self.sample_processes()]
+        append_text("sample", at, "".join(lines))
+
+    def look_at_memory(self):
+        """The shared and the own memory of each process that worked since its last look. At
+        each tenth look, of all: the share of an idle process changes with its neighbors."""
+        self.looks += 1
+        lines = []
+        at = time.time()
+        for number, process in list(self.processes.items()):
+            used = (process["user_seconds"], process["system_seconds"])
+            if process["looked"] == used and self.looks % 10 != 0:
+                continue
+            process["looked"] = used
+            memory = read_numbers(read_text(f"/proc/{number}/smaps_rollup"), self.PROCESS_MEMORY)
+            if memory:
+                lines.append(make_line("sample", "process memory", at, {
+                    "id": process["id"], "user_seconds": used[0], "system_seconds": used[1], **memory}))
+        append_text("sample", at, "".join(lines))
+
+
+# ── The snapshots ─────────────────────────────────────────────────────────────
+
+def run_git(store, words, checkout=None, index=None, text=None, seconds=300):
+    """Run git on the store of the recorder, with a checkout as its files. The repository of
+    the checkout is not used, so nothing in it changes."""
+    import subprocess
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    environment |= {"GIT_DIR": store, "GIT_AUTHOR_NAME": SERVICE, "GIT_AUTHOR_EMAIL": SERVICE,
+                    "GIT_COMMITTER_NAME": SERVICE, "GIT_COMMITTER_EMAIL": SERVICE}
+    if checkout is not None:
+        environment |= {"GIT_WORK_TREE": checkout, "GIT_INDEX_FILE": index}
+    answer = subprocess.run(["nice", "-n", "15", "git", *words], cwd=checkout, env=environment, input=text,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=seconds)
+    if answer.returncode != 0:
+        raise RuntimeError(f"git {words[0]}: {answer.stderr.decode('utf-8', 'replace')[-500:]}")
+    return answer.stdout
+
+
+def find_checkout(path):
+    """The folder at `path` or above it that has a `.git`, or None."""
+    path = os.path.normpath(path)
+    while os.path.dirname(path) != path:    # the top is `/`, or `//` for a path that starts with it
+        if os.path.lexists(os.path.join(path, ".git")):
+            return path
+        path = os.path.dirname(path)
+    return None
+
+
+def find_repository(checkout):
+    """The folder of git of a checkout, and the one that all worktrees of it share."""
+    own = os.path.join(checkout, ".git")
+    if os.path.isfile(own):
+        own = os.path.normpath(os.path.join(checkout, read_text(own).partition("gitdir:")[2].strip()))
+    shared = read_text(os.path.join(own, "commondir")).strip()
+    return own, os.path.normpath(os.path.join(own, shared)) if shared else own
+
+
+def read_head(checkout):
+    """The branch and the commit of a checkout, from the files of git."""
+    own, shared = find_repository(checkout)
+    head = read_text(os.path.join(own, "HEAD")).strip()
+    if not head.startswith("ref: "):
+        return None, head or None
+    name = head[5:]
+    commit = read_text(os.path.join(shared, name)).strip()
+    if not commit:
+        for line in read_text(os.path.join(shared, "packed-refs")).splitlines():
+            if line.endswith(" " + name):
+                commit = line.partition(" ")[0]
+    return name.removeprefix("refs/heads/"), commit or None
+
+
+class Snapshots:
+    """The files of each checkout that the agents work in, in a git store of the recorder. A
+    snapshot comes after each event that can change a file and at the start of each command.
+    Each one is a commit under refs/day/DAY/CHECKOUT, so git shows and restores it."""
+
+    def __init__(self):
+        self.folder = os.path.join(ROOT, "snapshot")
+        self.store = os.path.join(self.folder, "store.git")
+        self.sessions = {}     # session -> {checkout: the time when the session last named it}
+        self.scratches = set()
+        self.wanted = {}       # checkout -> the time of the event that asks for a snapshot
+        self.states = {}       # checkout -> what its last snapshot was
+        self.path, self.offset, self.begin = None, 0, time.time()
+        self.round_at = time.monotonic()
+
+    # The events
+
+    def read_events(self):
+        """The new lines of the activity. At the start, the last lines tell which checkouts are
+        active, and ask for no snapshot."""
+        path = os.path.join(find_day_folder(time.time()), "activity.jsonl")
+        if path != self.path:
+            if self.path is not None:
+                self.read_lines()
+            is_first = self.path is None
+            self.path, self.offset = path, 0
+            if is_first and os.path.exists(path):
+                self.offset = max(0, os.path.getsize(path) - 4_000_000)
+        self.read_lines()
+
+    def read_lines(self):
+        try:
+            if os.path.getsize(self.path) <= self.offset:
+                return
+            with open(self.path, "rb") as handle:
+                handle.seek(self.offset)
+                data = handle.read()
+        except OSError:
+            return
+        data = data[:data.rfind(b"\n") + 1]
+        self.offset += len(data)
+        for line in data.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue    # the first line after a jump into the file is no whole line
+            self.note_event(event)
+
+    def note_event(self, line):
+        session = line.get("session_id") or line.get("session")
+        if session is None:
+            return
+        folder = line.get("cwd") or line.get("folder")
+        given = line.get("tool_input") if isinstance(line.get("tool_input"), dict) else {}
+        texts = [line.get("command")] + [given.get(name) for name in ("command", "file_path", "notebook_path", "path", "folder", "cwd")]
+        named = self.sessions.setdefault(session, {})
+        for path in [folder, *self.find_paths(texts, folder)]:
+            checkout = find_checkout(path) if path else None
+            if checkout is not None:
+                named[checkout] = line["time"]
+        scratch = line.get("scratchpad_dir")
+        if isinstance(scratch, str) and os.path.isdir(scratch):
+            self.scratches.add(scratch)
+            named[scratch] = line["time"]
+        kind, event = line["source"], line["event"]
+        can_change = (kind == "shell" and event in ("start", "end")) or (
+            kind == "hook" and event in ("PostToolUse", "PostToolUseFailure") and line.get("tool_name") not in READERS)
+        if can_change and line["time"] >= self.begin:
+            for checkout, at in named.items():
+                if line["time"] - at < ACTIVE_SECONDS:
+                    self.wanted.setdefault(checkout, line["time"])
+
+    def find_paths(self, texts, folder):
+        import re
+        for text in texts:
+            if isinstance(text, str):
+                for path in re.findall(r"(?:~|\.{1,2})?/[\w./@+-]+", text):
+                    yield os.path.join(folder or "/", os.path.expanduser(path))
+
+    def list_active(self):
+        since = time.time() - ACTIVE_SECONDS
+        return {checkout for named in self.sessions.values() for checkout, at in named.items() if at > since}
+
+    # The files
+
+    def find_files(self, checkout, index, is_scratch, words):
+        exclude = os.path.join(find_repository(checkout)[1], "info", "exclude")
+        if not is_scratch and os.path.exists(exclude):
+            words = [f"--exclude-from={exclude}", *words]
+        listed = run_git(self.store, ["ls-files", "-z", "--exclude-standard", *words], checkout, index)
+        return {os.fsdecode(name) for name in listed.split(b"\0") if name}
+
+    def find_ignored(self, checkout, index, names):
+        """The files that decide what Julia loads and that git ignores: the manifests and the
+        preferences beside each Project.toml. When they are in the index, git finds a change of
+        them. A search by git would walk each ignored folder, with a million files at times."""
+        import re
+        known = names | self.find_files(checkout, index, False, ["-c", "--", "*.toml"])
+        found = set()
+        for folder in {os.path.dirname(name) for name in known if name.endswith("Project.toml")}:
+            try:
+                entries = os.listdir(os.path.join(checkout, folder))
+            except OSError:
+                continue
+            found |= {os.path.join(folder, name) for name in entries
+                      if re.fullmatch(r"(Julia)?(Manifest(-v[\d.]+)?|LocalPreferences)\.toml", name)}
+        return found - known
+
+    def choose_files(self, checkout, names, is_scratch):
+        """The files that go into the snapshot, those that are too large for it, and the bytes of
+        the first. A name with a slash at its end is another repository inside this one."""
+        limit = SCRATCH_FILE_LIMIT if is_scratch else FILE_LIMIT
+        chosen, left_out, total = [], [], 0
+        for name in sorted(names):
+            path = os.path.join(checkout, name)
+            if name.endswith("/") or (is_scratch and name.endswith(SCRATCH_OUTPUT)):
+                continue
+            try:
+                size = os.lstat(path).st_size
+            except OSError:
+                size = 0    # the file is gone, and git removes it from the index
+            if size > limit:
+                left_out.append(name)
+            elif not os.path.isfile(path) or os.access(path, os.R_OK):
+                chosen.append(name)
+                total += size
+        return chosen, left_out, total
+
+    def take_snapshot(self, checkout):
+        """Write one snapshot. Answer the seconds until the next one of this checkout can come."""
+        import hashlib
+        at = time.time()
+        day = time.strftime("%Y-%m-%d", time.localtime(at))
+        key = hashlib.sha256(os.fsencode(checkout)).hexdigest()[:16]
+        index = os.path.join(self.folder, "index", key)
+        state = self.states.setdefault(checkout, {"tree": None, "commit": None, "day": None, "searched": 0, "left_out": []})
+        is_scratch = checkout in self.scratches and find_checkout(checkout) != checkout
+        names = self.find_files(checkout, index, is_scratch, ["-m", "-o"])
+        if not is_scratch and at - state["searched"] >= ROUND_SECONDS:
+            state["searched"] = at
+            names |= self.find_ignored(checkout, index, names)
+        chosen, left_out, total = self.choose_files(checkout, names, is_scratch)
+        branch, head = (None, None) if is_scratch else read_head(checkout)
+        if len(chosen) > COUNT_LIMIT or total > SIZE_LIMIT:
+            append_text("snapshot", at, make_line("snapshot", "too large", at, {
+                "checkout": checkout, "branch": branch, "head": head, "count": len(chosen), "bytes": total}))
+            return 3600
+        if chosen:
+            text = b"\0".join(os.fsencode(name) for name in chosen) + b"\0"
+            run_git(self.store, ["update-index", "-z", "--add", "--remove", "--replace", "--stdin"], checkout, index, text)
+        fields = {}
+        if chosen or state["day"] != day:
+            tree = run_git(self.store, ["write-tree"], checkout, index).decode().strip()
+            if tree != state["tree"] or state["day"] != day:
+                # The parent comes from the store, so a new start of the service keeps the chain
+                # of the day. What no reference reaches goes when the store is packed.
+                name = f"refs/day/{day}/{key}"
+                last = run_git(self.store, ["for-each-ref", "--format=%(objectname)", name]).decode().strip()
+                parent = ["-p", last] if last else []
+                commit = run_git(self.store, ["commit-tree", tree, *parent], text=os.fsencode(checkout)).decode().strip()
+                run_git(self.store, ["update-ref", name, commit])
+                state.update(tree=tree, commit=commit, day=day)
+                fields = {"changed": len(chosen), "files": chosen[:50]}
+        if left_out != state["left_out"]:
+            state["left_out"] = fields["left_out"] = left_out
+        append_text("snapshot", at, make_line("snapshot", "snapshot", at, {
+            "end": round(time.time(), 6), "checkout": checkout, "branch": branch, "head": head, "tree": state["tree"],
+            "commit": state["commit"], **fields}))
+        return 1
+
+    def work(self):
+        """One step of the thread of the snapshots."""
+        self.make_store()
+        self.read_events()
+        if time.monotonic() - self.round_at > ROUND_SECONDS:
+            self.round_at = time.monotonic()
+            for checkout in self.list_active():
+                self.wanted.setdefault(checkout, time.time())
+        for checkout in list(self.wanted):
+            state = self.states.get(checkout, {})
+            if time.monotonic() < state.get("next", 0):
+                continue
+            del self.wanted[checkout]
+            if not os.path.isdir(checkout):
+                for named in self.sessions.values():
+                    named.pop(checkout, None)
+                continue
+            try:
+                pause = self.take_snapshot(checkout)
+            except Exception as fault:
+                # The next snapshot starts with an empty index, after a pause.
+                self.states.pop(checkout, None)
+                self.remove_index(checkout)
+                pause = 600
+                write_line("snapshot", "fault", checkout=checkout, error=repr(fault)[:1000])
+            self.states.setdefault(checkout, {"tree": None, "commit": None, "day": None, "searched": 0, "left_out": []})
+            self.states[checkout]["next"] = time.monotonic() + pause
+
+    def make_store(self):
+        if not os.path.isdir(self.store):
+            os.makedirs(os.path.join(self.folder, "index"), mode=0o700, exist_ok=True)
+            run_git(self.store, ["init", "--quiet", "--bare", self.store])
+            run_git(self.store, ["config", "gc.auto", "0"])
+
+    def remove_index(self, checkout):
+        import hashlib
+        path = os.path.join(self.folder, "index", hashlib.sha256(os.fsencode(checkout)).hexdigest()[:16])
+        for name in (path, path + ".lock"):
+            if os.path.exists(name):
+                os.unlink(name)
+
+    def remove_old(self, first_day):
+        """Remove the snapshots before `first_day`, and pack the others."""
+        if os.path.isdir(self.store):
+            for name in run_git(self.store, ["for-each-ref", "--format=%(refname)", "refs/day"]).decode().split():
+                if name.split("/")[2] < first_day:
+                    run_git(self.store, ["update-ref", "-d", name])
+            run_git(self.store, ["gc", "--quiet", "--prune=now"], seconds=3600)
+
+
+# ── The days and the machine ──────────────────────────────────────────────────
+
+class House:
+    """The work of each minute: the days that are over, the free disk, and what the machine is."""
+
+    def __init__(self, samples, snapshots):
+        self.samples, self.snapshots = samples, snapshots
+        self.closed, self.context, self.versions = None, None, {}
+
+    def work(self):
+        now = time.time()
+        today = time.strftime("%Y-%m-%d", time.localtime(now))
+        # The last lines of a day can come a moment after its end.
+        if self.closed != today and time.strftime("%H:%M", time.localtime(now)) >= "00:10":
+            self.closed = today
+            self.close_days(now, today)
+        self.check_disk()
+
+    def close_days(self, now, today):
+        import shutil
+        first = time.strftime("%Y-%m-%d", time.localtime(now - KEEP_DAYS * 86400))
+        for day in sorted(os.listdir(ROOT)):
+            folder = os.path.join(ROOT, day)
+            if len(day) != 10 or day[:2] != "20" or day >= today:
+                continue
+            if day < first:
+                shutil.rmtree(folder)
+                continue
+            for name in sorted(os.listdir(folder)):
+                if name.endswith((".jsonl", ".jsonl.closing")):
+                    self.compress_file(os.path.join(folder, name.removesuffix(".closing")))
+        self.snapshots.remove_old(first)
+
+    def compress_file(self, path):
+        """Put the lines of `path` at the end of `path`.gz, and remove `path`."""
+        import shutil
+        import subprocess
+        closing = path + ".closing"
+        if not os.path.exists(closing):
+            os.rename(path, closing)
+            time.sleep(0.5)    # a program that has the file open ends its write
+        with open(path + ".gz.new", "wb") as handle:
+            if os.path.exists(path + ".gz"):
+                with open(path + ".gz", "rb") as old:
+                    shutil.copyfileobj(old, handle)
+            handle.flush()
+            subprocess.run(["nice", "-n", "15", "gzip", "-c", closing], stdout=handle, check=True)
+        os.replace(path + ".gz.new", path + ".gz")
+        os.unlink(closing)
+
+    def check_disk(self):
+        import shutil
+        import subprocess
+        free = shutil.disk_usage(ROOT).free
+        if free < DISK_LIMIT:
+            reason = f"the disk has {free / 1e9:.0f} GB free, and {DISK_LIMIT / 1e9:.0f} GB must stay free"
+            write_line("service", "off", reason=reason)
+            with open(os.path.join(ROOT, "off"), "w") as handle:
+                handle.write(reason + "\n")
+            subprocess.run([NOTIFIER, "agent-record is off", reason], capture_output=True)
+
+    def write_context(self):
+        """What the machine is and which programs run on it: a line at each start and change. It
+        has a thread of its own, because it starts each new Julia program to read its version."""
+        now = time.time()
+        for path in sorted(self.samples.programs - self.versions.keys()):
+            self.versions[path] = self.read_version(path)
+        with open(os.path.realpath(__file__), "rb") as handle:
+            import hashlib
+            program = hashlib.sha256(handle.read()).hexdigest()
+        kernel = os.uname()
+        context = {"kernel": kernel.release, "host": kernel.nodename, "boot": read_text("/proc/sys/kernel/random/boot_id").strip(),
+                   "cores": os.cpu_count(), "recorder": program, "programs": self.versions}
+        if context != self.context:
+            append_text("context", now, make_line("service", "context", now, context))
+            self.context = {**context, "programs": dict(self.versions)}
+
+    def read_version(self, path):
+        import subprocess
+        environment = {name: value for name, value in os.environ.items() if not name.startswith("JULIA_")}
+        try:
+            answer = subprocess.run([path, "--startup-file=no", "-e", 'print(VERSION, " ", Base.GIT_VERSION_INFO.commit)'],
+                                    env=environment, capture_output=True, text=True, timeout=30)
+            return answer.stdout.strip() or None
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+
 # ── The service ───────────────────────────────────────────────────────────────
 
+def run_each(seconds, function, is_always=False):
+    """Call `function` again and again. A fault leaves one line in a minute and stops nothing."""
+    next_at, fault_at = time.monotonic(), -60.0
+    while True:
+        if is_always or not is_off():
+            try:
+                function()
+            except Exception as fault:
+                if time.monotonic() - fault_at >= 60:
+                    fault_at = time.monotonic()
+                    write_line("service", "fault", function=function.__qualname__, error=repr(fault)[:1000])
+        next_at = max(next_at + seconds, time.monotonic())
+        time.sleep(max(next_at - time.monotonic(), 0.01))
+
+
+def close_groups(groups, empty):
+    """Close each group that its recorder left. A recorder makes its group a moment before the
+    command is in it, and removes it a moment after. So a group counts as left when two looks
+    in a row see it empty. `empty` keeps the groups of the last look."""
+    here = {entry.name for entry in os.scandir(groups) if entry.is_dir() and entry.name != "main"
+            and not is_populated(entry.path)}
+    for name in here & empty:
+        group = os.path.join(groups, name)
+        usage = read_usage(group)
+        if remove_group(group) and not is_off():
+            write_line("group", "end", id=name, **usage)
+    left = here - empty
+    empty.clear()
+    empty.update(left)
+
+
 def serve():
-    """Own the folder of the groups, and close each group that its recorder left."""
+    """Own the folder of the groups, and write the samples and the snapshots."""
+    import threading
     own = CGROUP_ROOT + read_own_group()
     if not own.endswith("/main"):
         raise SystemExit("agent-record: `serve` runs as the service, in its group main")
@@ -345,19 +924,21 @@ def serve():
     with open(path + ".new", "w") as handle:
         handle.write(groups)
     os.replace(path + ".new", path)
-    empty = set()
-    while True:
-        # A recorder makes its group a moment before the command is in it, and removes it a
-        # moment after. So a group counts as left when two looks in a row see it empty.
-        here = {entry.name for entry in os.scandir(groups) if entry.is_dir() and entry.name != "main"
-                and not is_populated(entry.path)}
-        for name in here & empty:
-            group = os.path.join(groups, name)
-            usage = read_usage(group)
-            if remove_group(group):
-                write_line("group", "end", id=name, **usage)
-        empty = here - empty
-        time.sleep(1.0)
+    samples, snapshots, empty = Samples(), Snapshots(), set()
+    house = House(samples, snapshots)
+    minutes = [0.0]
+
+    def work_on_files():
+        snapshots.work()
+        # The same thread does both, so no snapshot is in work when the store is packed.
+        if time.monotonic() >= minutes[0]:
+            minutes[0] = time.monotonic() + 60
+            house.work()
+
+    for seconds, function, is_always in ((1.0, lambda: close_groups(groups, empty), True), (LOOK_SECONDS, samples.look_at_memory, False),
+                                         (0.2, work_on_files, False), (60.0, house.write_context, False)):
+        threading.Thread(target=run_each, args=(seconds, function, is_always), daemon=True).start()
+    run_each(1.0, samples.sample)
 
 
 # ── The installation ──────────────────────────────────────────────────────────
@@ -466,16 +1047,29 @@ def command_switch(is_on):
 
 def command_status():
     import subprocess
+    if is_off() and read_text(os.path.join(ROOT, "off")):
+        print(read_text(os.path.join(ROOT, "off")).strip())
     state = subprocess.run(["systemctl", "--user", "is-active", SERVICE], capture_output=True, text=True).stdout.strip()
     print(f"recorder: {'off' if is_off() else 'on'}; program {'installed' if os.path.exists(HOME + '/agent-record') else 'not installed'}; "
           f"service {state or 'unknown'}; groups of commands: {'yes' if find_groups() else 'no'}")
     days = sorted(name for name in os.listdir(ROOT) if name[:2] == "20") if os.path.isdir(ROOT) else []
     for day in days[-7:]:
-        path = os.path.join(ROOT, day, "activity.jsonl")
-        with open(path, "rb") as handle:
-            lines = [b',"event":"fault",' in line for line in handle]
-        print(f"  {day}: {len(lines)} lines, {sum(lines)} faults of the recorder, {os.path.getsize(path) / 1e6:.1f} MB")
+        size = sum(entry.stat().st_size for entry in os.scandir(os.path.join(ROOT, day)))
+        lines = [b',"event":"fault",' in line for line in read_day_file(day, "activity")]
+        print(f"  {day}: {len(lines)} lines of activity, {sum(lines)} faults of the recorder, {size / 1e6:.1f} MB in all files")
+    size = sum(os.lstat(os.path.join(folder, name)).st_blocks * 512 for folder, _, names in os.walk(os.path.join(ROOT, "snapshot")) for name in names)
+    print(f"  snapshots: {size / 1e6:.1f} MB")
     return 0
+
+
+def read_day_file(day, name):
+    """The lines of one file of a day, from its compressed part and from the part that grows."""
+    import gzip
+    path = os.path.join(ROOT, day, name + ".jsonl")
+    for part, open_part in ((path + ".gz", gzip.open), (path, open)):
+        if os.path.exists(part):
+            with open_part(part, "rb") as handle:
+                yield from handle
 
 
 # ── The checks ────────────────────────────────────────────────────────────────
@@ -488,7 +1082,8 @@ class Trial:
         import subprocess
         self.home, self.root = os.path.join(folder, "home"), os.path.join(folder, "root")
         self.unit = f"{SERVICE}-trial-{os.getpid()}"
-        write_copy(self.home, self.root)
+        write_copy(self.home, self.root, lambda text: text.replace("LOOK_SECONDS = 30 ", "LOOK_SECONDS = 1 ")
+                   .replace("DISK_LIMIT = 50_000_000_000 ", "DISK_LIMIT = 0 "))
         os.makedirs(self.root, mode=0o700)
         self.shell = os.path.join(self.home, "shell")
         answer = subprocess.run(
@@ -507,10 +1102,10 @@ class Trial:
             time.sleep(0.02)
         return condition()
 
-    def read_lines(self):
+    def read_lines(self, name="activity"):
         lines = []
         for day in sorted(os.listdir(self.root)):
-            path = os.path.join(self.root, day, "activity.jsonl")
+            path = os.path.join(self.root, day, name + ".jsonl")
             if os.path.exists(path):
                 with open(path) as handle:
                     lines += [json.loads(line) for line in handle]
@@ -535,6 +1130,172 @@ class Trial:
                 if entry.is_dir():
                     remove_group(entry.path)
             remove_group(groups)
+
+
+def check_files(folder, expect):
+    """The snapshots and the care of old days, with no service."""
+    import gzip
+    import io
+    import subprocess
+    import tarfile
+    global ROOT, DISK_LIMIT, NOTIFIER, SIZE_LIMIT
+    kept = ROOT, DISK_LIMIT, NOTIFIER, SIZE_LIMIT
+    ROOT = os.path.join(folder, "files")
+    project, scratch = os.path.join(folder, "project"), os.path.join(folder, "scratch")
+
+    def write(path, text):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as handle:
+            handle.write(text)
+
+    def run_project_git(*words):
+        environment = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a", *words], cwd=project, env=environment, check=True, capture_output=True)
+
+    def list_repository():
+        return {path: (os.lstat(path).st_mtime_ns, os.lstat(path).st_size)
+                for part, _, names in os.walk(project + "/.git") for path in (os.path.join(part, name) for name in names)}
+
+    def read_snapshots(checkout):
+        lines = [json.loads(line) for line in read_day_file(os.path.basename(find_day_folder(time.time())), "snapshot")]
+        return [line for line in lines if line["checkout"] == checkout]
+
+    def read_tree(tree):
+        with tarfile.open(fileobj=io.BytesIO(run_git(snapshots.store, ["archive", tree]))) as archive:
+            return {entry.name: entry.linkname if entry.issym() else archive.extractfile(entry).read().decode()
+                    for entry in archive if not entry.isdir()}
+
+    def take(source="shell", event="start", session="s", **fields):
+        write_line(source, event, session=session, folder="/", **fields)
+        for state in snapshots.states.values():
+            state["next"] = 0
+        snapshots.work()
+
+    try:
+        expected = {"source/a.jl": "a = 1\n", "b c é.jl": "b\n", ".gitignore": "Manifest*.toml\nbuild/\n", "Project.toml": "",
+                    "Manifest.toml": "m = 1\n", "inside/Project.toml": "", "inside/Manifest-v1.12.toml": "i\n"}
+        for name, text in expected.items():
+            write(os.path.join(project, name), text)
+        os.symlink("source/a.jl", project + "/link")
+        expected["link"] = "source/a.jl"
+        for words in (["init", "-q", "-b", "trunk"], ["add", "source"], ["commit", "-q", "-m", "a"]):
+            run_project_git(*words)
+        for name, text in (("build/x.o", "x"), ("hidden.txt", "x"), ("large.bin", "x" * (FILE_LIMIT + 1)), ("inner/.git/HEAD", "x")):
+            write(os.path.join(project, name), text)
+        write(project + "/.git/info/exclude", "hidden.txt\n")
+        for name in ("probe.jl", "run.log"):
+            write(os.path.join(scratch, name), "p")
+        before = list_repository()
+        snapshots = Snapshots()
+        write_line("hook", "SessionStart", session_id="s", cwd="/", scratchpad_dir=scratch)
+        take(command=f"cd {project}/source && julia a.jl; echo //x/y / // ~ ../.. http://a.b/c")
+        first = read_snapshots(project)[-1]
+        expect(read_tree(first["tree"]) == expected, "a snapshot has the files of git, the new files and the ignored Manifest.toml")
+        expect(first.get("left_out") == ["large.bin"], "a snapshot names a file that is too large")
+        expect(first["branch"] == "trunk" and len(first["head"] or "") == 40, "a snapshot has the branch and the commit")
+        expect(read_tree(read_snapshots(scratch)[-1]["tree"]) == {"probe.jl": "p"}, "the scratch folder of a session has its snapshot")
+        take(command="true")
+        expect(len(read_snapshots(project)) == 2 and read_snapshots(project)[-1]["tree"] == first["tree"],
+               "a snapshot with no change has the same tree")
+        expected.update({"source/a.jl": "a = 2\n", "Manifest.toml": "m = 2\n", "new.jl": "n\n"})
+        for name in ("source/a.jl", "Manifest.toml", "new.jl"):
+            write(os.path.join(project, name), expected[name])
+        os.unlink(project + "/b c é.jl")
+        del expected["b c é.jl"]
+        take(command="true")
+        expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "a snapshot has each change, also a file that is gone")
+        expect(read_tree(first["tree"])["source/a.jl"] == "a = 1\n", "the snapshot before stays")
+        expected["LocalPreferences.toml"] = "p\n"
+        write(project + "/LocalPreferences.toml", "p\n")
+        write(project + "/.git/info/exclude", "hidden.txt\nLocalPreferences.toml\n")
+        before = list_repository()
+        snapshots.states[project]["searched"] = 0
+        take(command="true")
+        expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "an ignored file that Julia loads is found later too")
+        kept_limit, SIZE_LIMIT = SIZE_LIMIT, 10
+        write(project + "/new.jl", "n = 123456789\n")
+        take(command="true")
+        expect(read_snapshots(project)[-1]["event"] == "too large" and read_snapshots(project)[-1]["head"] == first["head"],
+               "a checkout with too many bytes has no snapshot, and a line with its commit")
+        SIZE_LIMIT = kept_limit
+        write(project + "/new.jl", "n\n")
+        take(command="true")
+        expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "its snapshots go on when it is small again")
+        count = len(read_snapshots(project))
+        take("hook", "PostToolUse", tool_name="Read", tool_input={"file_path": project + "/new.jl"})
+        take(command="true", session="other")
+        expect(len(read_snapshots(project)) == count, "a tool that only reads and a command of another session ask for no snapshot")
+        take("hook", "PostToolUse", session="third", tool_name="Edit", tool_input={"file_path": project + "/new.jl"})
+        expect(len(read_snapshots(project)) == count + 1, "an edit of a file asks for a snapshot of its checkout")
+        expect(list_repository() == before, "a snapshot changes nothing in the repository")
+        run_project_git("pack-refs", "--all")
+        expect(read_head(project) == (first["branch"], first["head"]), "the commit is found in packed references too")
+        index = [entry.path for entry in os.scandir(snapshots.folder + "/index")]
+        for path in index:
+            write(path, "no index")
+        take(command="true")
+        faults = [line for line in read_day_file(os.path.basename(find_day_folder(time.time())), "activity") if b'"fault"' in line]
+        take(command="true")
+        expect(len(faults) == 2 and read_tree(read_snapshots(project)[-1]["tree"]) == expected,
+               "a broken index leaves a fault, and the next snapshot is whole")
+
+        now = time.time()
+        old, last = (os.path.join(ROOT, time.strftime("%Y-%m-%d", time.localtime(now - days * 86400))) for days in (KEEP_DAYS + 2, 1))
+        house = House(Samples(), snapshots)
+        today = os.path.basename(find_day_folder(now))
+        write(old + "/activity.jsonl", "{}\n")
+        for line in ("1\n", "2\n"):
+            write(last + "/activity.jsonl", line)
+            house.close_days(now, today)
+        expect(not os.path.exists(old), "a day that is too old goes")
+        expect(os.listdir(last) == ["activity.jsonl.gz"] and [*read_day_file(os.path.basename(last), "activity")] == [b"1\n", b"2\n"],
+               "a closed day is compressed, also the lines that come late")
+        expect(read_tree(first["tree"])["source/a.jl"] == "a = 1\n", "the snapshots of the days that stay are there after that")
+        snapshots.remove_old("9999-12-31")
+        expect(run_git(snapshots.store, ["for-each-ref"]) == b"", "the snapshots of a day that is too old go")
+        DISK_LIMIT, NOTIFIER = 10 ** 18, "true"
+        house.check_disk()
+        expect(is_off(), "the recorder is off when the disk has too little room")
+    finally:
+        ROOT, DISK_LIMIT, NOTIFIER, SIZE_LIMIT = kept
+
+
+def check_samples(trial, folder, expect):
+    """The lines that the service writes while a command works."""
+    import subprocess
+    project = os.path.join(folder, "sampled")
+    subprocess.run(["git", "init", "-q", project], check=True)
+    work = ("import time; kept = bytearray(b\"x\" * 200_000_000); end = time.process_time() + 1.5\n"
+            "while time.process_time() < end: pass\n"
+            "time.sleep(2.5)")
+    command = f"cd {project} && echo 1 > a.jl && /usr/bin/python3 -c '{work}'; exec sleep 1.4"
+    subprocess.run([trial.shell, command], env={**os.environ, "CLAUDE_CODE_SESSION_ID": "t"}, check=True)
+    lines = trial.find_lines(command)
+    expect(trial.wait(lambda: any(line["checkout"] == project and "a.jl" in line.get("files", []) for line in trial.read_lines("snapshot")), 5),
+           "the service takes a snapshot of the checkout that a command names")
+    samples = trial.read_lines("sample")
+    machine = [line for line in samples if line["event"] == "machine"]
+    gaps = [after["time"] - before["time"] for before, after in zip(machine, machine[1:])]
+    expect(len(gaps) >= 3 and sorted(gaps)[len(gaps) // 2] < 1.1, f"the machine has a line each second: {len(machine)} lines")
+    group = lines["group"]["group"].removeprefix(CGROUP_ROOT + "/")
+    used = [line for line in samples if line["event"] == "group" and line["group"] == group]
+    expect(max(line["anon"] for line in used) > 200e6 and max(line["cpu_seconds"] for line in used) > 1.4,
+           "the samples of a group have its memory and its processor time")
+    starts = [line for line in samples if line["event"] == "process start" and work in line["arguments"]]
+    expect(len({line["id"] for line in starts}) == 1 and starts[0]["folder"] == project and starts[0]["group"] == group,
+           "a new process has a line with its command, its folder and its group")
+    shells = {line["id"] for line in samples if line["event"] == "process start" and line["arguments"][1:] == ["-c", command, ""]}
+    expect(any(line["event"] == "process start" and line["arguments"] == ["sleep", "1.4", ""] and line["id"] in shells for line in samples),
+           "a process that changes its program has a second line")
+    key = starts[0]["id"] if starts else None
+    find_ends = lambda: [line for line in trial.read_lines("sample") if line["event"] == "process end" and line["id"] == key]
+    trial.wait(find_ends, 5)
+    expect([line["user_seconds"] + line["system_seconds"] > 1.4 for line in find_ends()] == [True], f"its end has its processor time: {find_ends()}")
+    expect(any(line["event"] == "process memory" and line["id"] == key and line["private_dirty"] > 200e6 for line in samples),
+           "a look at its memory has its own part")
+    expect(trial.wait(lambda: trial.read_lines("context"), 40), "the machine is described")
+    faults = [line for line in trial.read_lines() if line["source"] in ("service", "snapshot") and line["event"] == "fault"]
+    expect(not faults, f"the service has no fault {faults[:2] if faults else ''}")
 
 
 def command_selftest():
@@ -569,8 +1330,11 @@ def command_selftest():
         "a syntax error": "if then",
     }
     with tempfile.TemporaryDirectory(prefix="agent-record-selftest-") as folder:
+        check_files(os.path.realpath(folder), expect)
         trial = Trial(os.path.realpath(folder))
         try:
+            if trial.has_service:
+                check_samples(trial, os.path.realpath(folder), expect)
             for text, command in same.items():
                 alone = run([BASH, "-c", command], b"some input")
                 recorded = run([trial.shell, command], b"some input")
@@ -644,7 +1408,7 @@ def command_selftest():
             event = {"hook_event_name": "PostToolUse", "session_id": "s", "tool_name": "mcp__x__Bash", "tool_use_id": "t",
                      "tool_input": {"command": "x" * 70000}, "tool_response": {"stdout": "y" * 70000}}
             answers = [run(program, json.dumps(event).encode()),
-                       run(program, json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "secret words"}).encode()),
+                       run(program, json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "secret words", "compact_summary": "secret words"}).encode()),
                        run(program, json.dumps({"hook_event_name": "SessionStart", "source": "startup", "event": "e",
                                                 "time": 1, "at": 2}).encode()),
                        run(program, b"no json")]
@@ -653,8 +1417,8 @@ def command_selftest():
             expect(len(hooks["PostToolUse"]["tool_input"]["command"]) == 70000
                    and hooks["PostToolUse"]["tool_response"]["stdout"] == {"text": "y" * OUTPUT_LIMIT, "length": 70000},
                    "a hook line has the whole input and the first part of a long answer")
-            expect(hooks["UserPromptSubmit"]["prompt_length"] == 12 and "secret" not in json.dumps(hooks["UserPromptSubmit"]),
-                   "a message of the person leaves only its length")
+            expect(all(hooks["UserPromptSubmit"].get(name + "_length") == 12 for name in ("prompt", "compact_summary"))
+                   and "secret" not in json.dumps(hooks["UserPromptSubmit"]), "a message of the person or of the model leaves only its length")
             start = hooks.get("SessionStart", {})
             expect([start.get("hook_" + name) for name in ("source", "event", "time", "at")] == ["startup", "e", 1, 2],
                    "a field of an event with the name of a field of each line stays")
