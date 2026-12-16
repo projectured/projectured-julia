@@ -31,6 +31,8 @@ builder fills them from a theme, scaled or not.
     card::ThemeColor = ColorRole(:surface)
     "The text on a card."
     card_foreground::ThemeColor = ColorRole(:text)
+    "The surface of the chrome around the content: a band of the window and a tab strip."
+    chrome::ThemeColor = ColorRole(:surface_chrome)
     "The surface of a menu, a popup and a tooltip."
     popover::ThemeColor = ColorRole(:surface)
     "The text on a menu, a popup and a tooltip."

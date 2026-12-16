@@ -37,6 +37,8 @@ bold.
     surface::ThemeColor = PaletteColor(:neutral, 1)
     "A quiet surface: a track, a gutter, a disabled control, a sunken field."
     surface_sunken::ThemeColor = PaletteColor(:neutral, 3)
+    "The surface of the chrome around the content: the bands of a window and a tab strip. It stands further from the raised surface than any other, so a person tells the frame from what it holds."
+    surface_chrome::ThemeColor = PaletteColor(:neutral, 4)
     "A panel over the content of a window, such as the fault log: dark in the light mode, light in the dark mode."
     surface_inverse::ThemeColor = PaletteColor(:neutral, 12; alpha = 0.92)
     # ── Texts ──
@@ -213,7 +215,9 @@ get_color_variant(appearance::Appearance) =
 
 The default colour theme of `variant`, one of [`COLOR_VARIANTS`](@ref). A raised
 surface is lighter than the background: step 1 on step 2 in the light mode, and
-step 2 on step 1 in the dark mode. The selection ring differs from the focus ring
+step 2 on step 1 in the dark mode. The chrome is a step under the sunken surface in
+the light mode and a step over the raised surface in a dark theme, so the bands and
+the tab strips read against the content in both. The selection ring differs from the focus ring
 in each variant: step 9 of the accent against step 8 in the light mode, step 11
 against step 8 in the dark mode, and step 12 against step 11 in a high contrast
 theme. A dark theme has darker shadows and scrims; a
@@ -225,12 +229,14 @@ function make_color_theme(variant::Symbol)
         throw(ArgumentError("$(repr(variant)) is no colour variant; the variants are $(COLOR_VARIANTS)"))
     dark = variant in (:dark, :dark_high_contrast) ?
         (background = PaletteColor(:neutral, 1), surface = PaletteColor(:neutral, 2),
+         surface_chrome = PaletteColor(:neutral, 3),
          selection_ring = PaletteColor(:accent, 11; minimum_contrast = 3.0),
          shadow = StyleColor(0.0, 0.0, 0.0, 0.4), scrim = StyleColor(0.0, 0.0, 0.0, 0.6)) : (;)
     high = variant in (:light_high_contrast, :dark_high_contrast) ? (
         background = PaletteColor(:neutral, 1),
         surface = PaletteColor(:neutral, 1),
         surface_sunken = PaletteColor(:neutral, 2),
+        surface_chrome = PaletteColor(:neutral, 2),
         surface_inverse = PaletteColor(:neutral, 12),
         text_muted = PaletteColor(:neutral, 11; minimum_contrast = 7.0),
         text_faint = PaletteColor(:neutral, 11; minimum_contrast = 4.5),
