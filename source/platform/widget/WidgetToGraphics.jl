@@ -984,6 +984,8 @@ WidgetCompositeToGraphicsCanvas(theme; graphics_theme = nothing,
     content_color::StyleColor
     font::StyleFont             # measures the menu/toolbar band heights
     band_gap::Int               # gap below the toolbar band
+    band_item_gap::Int          # between the menu bar and the toolbar of one row
+    band_color::StyleColor      # the surface of a row that holds both bands
     band_line_stroke::StyleStroke   # the line under the menu bar and the toolbar, above the status bar
 end
 
@@ -995,9 +997,12 @@ WidgetShellToGraphicsCanvas(theme;
                             content_color = _themed(StyleColor, theme, t -> t.muted),
                             font = _themed(StyleFont, theme, t -> t.font),
                             band_gap = _themed(Int, theme, t -> t.band_gap),
+                            band_item_gap = _themed(Int, theme, t -> t.bar_gap),
+                            band_color = _themed(StyleColor, theme, t -> t.chrome),
                             band_line_stroke = _themed(StyleStroke, theme, t -> StyleStroke(t.border, t.border_width))) =
     WidgetShellToGraphicsCanvas(margin, border, padding, margin_color, border_color,
-                                padding_color, content_color, font, band_gap, band_line_stroke)
+                                padding_color, content_color, font, band_gap, band_item_gap,
+                                band_color, band_line_stroke)
 
 @projection UntrackedCell struct WidgetTitlePaneToGraphicsCanvas
     measure::TextMeasure
@@ -4632,14 +4637,28 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
     # height draws as tall as the window.
     band_ctx = with_exact_size(ctx; width = has_width ? avail_w_cell : nothing,
                                     height = nothing)
+    # **A window with both bands draws them on one row**, the menu bar at the left
+    # and the toolbar after it, so the chrome takes one band's height and not two.
+    # The menu bar is as wide as its names, and the toolbar takes the rest of the
+    # row; both paint the surface of the chrome, so the row reads as one band. A
+    # window with one band draws that band across the row, as it did.
+    merged = w.menu_bar isa WidgetDocument && w.toolbar isa WidgetDocument
+    menu_ctx = merged ? with_exact_size(ctx; width = nothing, height = nothing) : band_ctx
     # Each named slot is reconciled by its field value and forced only in the
     # branch that renders it (a nil slot never re-projects). Each slot's reference
     # is extended into its field, so a reference inside a slot names the shell's
     # field and forward-maps back through the shell.
     mb_cell = make_reconciled_child_iomap_cell(() -> w.menu_bar,
-        c -> print_child(recursion, c, make_child_context(band_ctx, FieldReferenceStep("menu_bar"))))
+        c -> print_child(recursion, c, make_child_context(menu_ctx, FieldReferenceStep("menu_bar"))))
+    # The toolbar of a merged row takes the width that the menu bar leaves. The menu
+    # bar does not read the toolbar, so this closes no cycle.
+    tool_ctx = merged && has_width ?
+        with_exact_size(ctx; width = Cell(@computation max(0, Int(avail_w_cell[]) -
+                                                              _shell_band_width(mb_cell[]) -
+                                                              p.band_item_gap)),
+                             height = nothing) : band_ctx
     tb_cell = make_reconciled_child_iomap_cell(() -> w.toolbar,
-        c -> print_child(recursion, c, make_child_context(band_ctx, FieldReferenceStep("toolbar"))))
+        c -> print_child(recursion, c, make_child_context(tool_ctx, FieldReferenceStep("toolbar"))))
     sb_cell = make_reconciled_child_iomap_cell(() -> w.status_bar,
         c -> print_child(recursion, c, make_child_context(band_ctx, FieldReferenceStep("status_bar"))))
     tt_cell = make_reconciled_child_iomap_cell(() -> w.overlay,
@@ -4651,10 +4670,17 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
     # from what it holds, never from the shell, so reading it closes no cycle.
     bands = Cell(@computation begin
         cox, coy = _get_content_offset(geometry[])
-        menu_h = w.menu_bar isa WidgetDocument ? _shell_band_height(mb_cell[]) + line : 0
-        tool_h = w.toolbar isa WidgetDocument ? _shell_band_height(tb_cell[]) + p.band_gap + line : 0
+        menu_height = w.menu_bar isa WidgetDocument ? _shell_band_height(mb_cell[]) : 0
+        tool_height = w.toolbar isa WidgetDocument ? _shell_band_height(tb_cell[]) : 0
+        # On one row the row is as tall as the taller band, and the menu bar takes no
+        # height of its own; the line under the row belongs to the toolbar.
+        row_h = merged ? max(menu_height, tool_height) : tool_height
+        menu_h = (!merged && w.menu_bar isa WidgetDocument) ? menu_height + line : 0
+        tool_h = w.toolbar isa WidgetDocument ? row_h + p.band_gap + line : 0
         status_h = w.status_bar isa WidgetDocument ? _shell_band_height(sb_cell[]) + line : 0
-        (cox=cox, coy=coy, menu_h=menu_h, tool_h=tool_h,
+        (cox=cox, coy=coy, menu_h=menu_h, tool_h=tool_h, row_h=row_h,
+         menu_height=menu_height, tool_height=tool_height,
+         menu_width = merged ? _shell_band_width(mb_cell[]) : 0,
          content_y=coy + menu_h + tool_h, status_h=status_h)
     end)
     # The room inside the shell, down, less its insets and the bands above and
@@ -4676,16 +4702,19 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
     # when it has none, so a shell that hugs its content still shows it.
     places = Cell(@computation begin
         b = bands[]
-        menu_y = b.coy
-        tool_y = menu_y + b.menu_h
-        content_y = tool_y + b.tool_h
+        # On one row each band is centred on the height of the row, so a short menu
+        # bar sits in the middle of a taller toolbar and not at its top.
+        menu_y = merged ? b.coy + (b.row_h - b.menu_height) ÷ 2 : b.coy
+        tool_y = merged ? b.coy + (b.row_h - b.tool_height) ÷ 2 : b.coy + b.menu_h
+        content_y = b.content_y
         content_bottom = content_y
         w.content !== nothing && !has_height && (content_bottom += _shell_band_height(content_cell[]))
         _, ty = _get_inset_total(geometry[])
         status_y = has_height ? b.coy + outer_height[] - ty - b.status_h : content_bottom
         (menu_bar = menu_y, toolbar = tool_y, content = content_y,
          status_bar = status_y + (w.status_bar isa WidgetDocument ? line : 0),
-         menu_line = tool_y - line, tool_line = content_y - line, status_line = status_y)
+         menu_line = merged ? content_y - line : b.coy + b.menu_h - line,
+         tool_line = content_y - line, status_line = status_y)
     end)
     # The bands the shell draws, each with the iomap it holds and the cell of its top.
     # Which bands there are depends on the fields of the shell and not on how tall
@@ -4704,7 +4733,13 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
         w.overlay isa WidgetDocument && push!(out, (:overlay, tt_cell[]))
         out
     end)
-    get_band_left(name) = name === :overlay ? 0 : _get_content_offset(geometry[])[1]
+    # The toolbar of a merged row starts where the menu bar ends; every other band
+    # starts at the content edge of the shell.
+    get_band_left(name) =
+        name === :overlay ? 0 :
+        (name === :toolbar && merged) ?
+            _get_content_offset(geometry[])[1] + bands[].menu_width + p.band_item_gap :
+        _get_content_offset(geometry[])[1]
     get_band_top(name) = name === :overlay ? 0 : getproperty(places[], name)
     build = Cell(@computation begin
         elems = Any[]
@@ -4717,7 +4752,15 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
         end
         line_width = has_width ? Int(outer_width[]) :
             maximum((Int(cim.output.w[]) for (_, cim) in slots[] if cim.output isa GraphicsCanvas); init = 0)
+        # The surface under a row that holds both bands. Each band paints its own
+        # box, and the two differ in height and leave a gap between them, so the row
+        # carries the surface and the bands draw on it.
+        merged && push!(elems, GraphicsRect(0, bands[].coy, line_width, bands[].row_h;
+                                            color = p.band_color))
         for (field, line_name) in ((:menu_bar, :menu_line), (:toolbar, :tool_line), (:status_bar, :status_line))
+            # On one row the two bands share the line under the row, which the
+            # toolbar draws.
+            field === :menu_bar && merged && continue
             getproperty(w, field) isa WidgetDocument &&
                 push!(elems, GraphicsRect(0, getproperty(places[], line_name), line_width, line;
                                           color = p.band_line_stroke.color))
@@ -4748,6 +4791,9 @@ end
 
 # How tall a band's printed output is.
 _shell_band_height(cim) = cim.output isa GraphicsCanvas ? Int(cim.output.h[]) : 0
+
+# How wide a band's printed output is.
+_shell_band_width(cim) = cim.output isa GraphicsCanvas ? Int(cim.output.w[]) : 0
 
 # A shell renders several field-addressed children (`menu_bar`, `toolbar`,
 # `status_bar`, `content`, `overlay`), each wrapped at its band offset. Descend the leading
