@@ -1,3 +1,9 @@
+# The head of a WidgetCard, and its fold state.
+#
+# The head is a band that spans the card inside its border, with a line under it,
+# so the title of a card reads as the title of a group and the body begins below
+# the band.
+#
 # A collapsible WidgetCard shows its fold state. A chevron sits before the
 # title, pointing down while the card is open and right while it is collapsed;
 # the chevron's column is the fold target, and nothing else is; and a collapsed
@@ -15,7 +21,8 @@ using ProjecturedPlatform.DomainModule: accepts_pasted_text
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
     PointReferenceStep, find_reference_box
 using ProjecturedPlatform.LayoutModule: LayoutToGraphics, VerticalLayout
-using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D, get_theme_value
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D, get_theme_value,
+    compute_theme_defaults
 using ProjecturedPlatform.TextModule: PrimitiveToText, TextToGraphics
 using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetCard,
     WidgetCardToGraphicsCanvas, WidgetCheckbox, WidgetComposite, WidgetLabel, WidgetTheme,
@@ -92,6 +99,41 @@ function _find_rects_with_color(canvas, color, found = [])
         elem isa GraphicsCanvas && _find_rects_with_color(elem, color, found)
     end
     found
+end
+
+# Every rect under a canvas, at its place in the frame of the canvas.
+function _card_rects(node, ox = 0, oy = 0, found = NamedTuple[])
+    if node isa GraphicsCanvas
+        x = ox + Int(node.x); y = oy + Int(node.y)
+        foreach(element -> _card_rects(element, x, y, found), node.elements)
+    elseif node isa GraphicsRect
+        push!(found, (x = ox + Int(node.x), y = oy + Int(node.y),
+                      w = Int(node.w), h = Int(node.h), color = node.color))
+    end
+    found
+end
+
+function test_widget_card_head()
+    @testset "the head of a card is a band inside its border, with a line under it" begin
+        theme = compute_theme_defaults(WidgetTheme)
+        card = WidgetCard(; title = "Group", content = WidgetLabel("one"))
+        proj = _fold_proj()
+        canvas = print_document(proj, proj, card, PrinterContext()).output
+        places = _fold_text_positions(canvas)
+        rects = _card_rects(canvas)
+        band = only(r for r in rects if r.color == theme.muted)
+        # The band spans the card inside its border, so it reaches past the column
+        # the title is drawn in on both sides.
+        @test band.x < places["Group"][1]
+        @test band.x + band.w > places["Group"][1] + 10 * length("Group")
+        # The title sits inside the band, and the body begins under it.
+        @test band.y <= places["Group"][2] < band.y + band.h
+        @test places["one"][2] >= band.y + band.h
+        # A line of the border runs along the bottom of the band, as wide as it.
+        rule = only(r for r in rects
+                    if r.color == theme.border && r.w == band.w && r.y == band.y + band.h - r.h)
+        @test rule.h == theme.border_width && rule.x == band.x
+    end
 end
 
 function test_widget_card_fold()
