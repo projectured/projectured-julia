@@ -14,6 +14,10 @@ The lines of activity.jsonl, by their field `source`:
     shell    each shell command of a session, at its start, at a signal and at its end: the
              whole command, the folder, the JULIA_ variables, the exit code, the processor
              time and the peak memory of the command with all its children.
+    job      each job of `bounded-run`: the ask, the wait for room, the start, each change of its
+             cap, and its end with the processor time and the peak memory.
+    test     each request to the runner of the tests, and each step of its work: the start of a
+             worker, the apply of an edit, the load of a package and the run of a part.
     group    the last numbers of a control group whose command left a child behind, or whose
              recorder was killed.
 
@@ -605,15 +609,15 @@ def read_head(checkout):
 
 class Snapshots:
     """The files of each checkout that the agents work in, in a git store of the recorder. A
-    command asks at its start and at its end for a snapshot of the checkouts that it names, and
-    each other tool that can change a file asks at its end. A round takes all active checkouts.
+    command, a job and a run of tests ask at their start and at their end for a snapshot of the
+    checkouts that they name, and each other tool that can change a file asks at its end. A round takes all active checkouts.
     Each snapshot is a commit under refs/day/DAY/CHECKOUT, so git shows and restores it."""
 
     def __init__(self):
         self.folder = os.path.join(ROOT, "snapshot")
         self.store = os.path.join(self.folder, "store.git")
         self.active = {}       # checkout -> the time when an event last named it
-        self.commands = {}     # a command that runs -> the checkouts that it names
+        self.commands = {}     # a command, a job or a run of tests that runs -> the checkouts that it names
         self.scratches = set() # the scratch folders of the sessions
         self.wanted = {}       # checkout -> the time of the event that asks for a snapshot
         self.states = {}       # checkout -> what its last snapshot was
@@ -655,23 +659,24 @@ class Snapshots:
 
     def note_event(self, line):
         kind, event, at = line["source"], line["event"], line["time"]
+        is_work = kind in ("shell", "job", "test")
         scratch = line.get("scratchpad_dir")
         if isinstance(scratch, str) and os.path.isdir(scratch):
             self.scratches.add(scratch)
-        if kind == "shell" and event == "end":
+        if is_work and event == "end":
             named = self.commands.pop(line["id"], set())
-        elif kind == "hook" or (kind == "shell" and event == "start"):
+        elif kind == "hook" or (is_work and event == "start"):
             given = line.get("tool_input") if isinstance(line.get("tool_input"), dict) else {}
             texts = [line.get("command")] + [given.get(name) for name in ("command", "file_path", "notebook_path", "path", "folder", "cwd")]
             folder = line.get("cwd") or line.get("folder")
-            named = {self.find_active(path) for path in (folder, *self.find_paths(texts, folder)) if path} - {None}
+            named = {self.find_active(path) for path in (folder, *line.get("folders", ()), *self.find_paths(texts, folder)) if path} - {None}
         else:
             return
         self.active.update(dict.fromkeys(named, at))
-        if kind == "shell" and event == "start":
+        if is_work and event == "start":
             self.commands[line["id"]] = named
         # The lines of the shell stand for the tool Bash. Other tools that run a command have none.
-        can_change = kind == "shell" or (event in ("PostToolUse", "PostToolUseFailure") and line.get("tool_name") not in READERS | {"Bash"})
+        can_change = is_work or (event in ("PostToolUse", "PostToolUseFailure") and line.get("tool_name") not in READERS | {"Bash"})
         if can_change and at >= self.begin:
             for checkout in named:
                 self.wanted.setdefault(checkout, at)
@@ -1283,6 +1288,13 @@ def check_files(folder, expect):
         for event in ("start", "end"):
             take(event=event, id="c", **({"command": f"ls {project}/source"} if event == "start" else {}))
         expect(len(read_snapshots(project)) == count + 3, "a command asks for a snapshot at its start and at its end")
+        count = len(read_snapshots(project))
+        for event in ("ask", "start", "grow", "end"):
+            take("job", event, id="j", **({"folder": project, "command": "true"} if event in ("ask", "start") else {}))
+        expect(len(read_snapshots(project)) == count + 2, "a job asks for a snapshot at its start and at its end")
+        for event in ("ask", "start", "part start", "part end", "end"):
+            take("test", event, id="t", **({"folders": ["/", project]} if event in ("ask", "start") else {}))
+        expect(len(read_snapshots(project)) == count + 4, "a run of tests asks for a snapshot at its start and at its end")
         count = len(read_snapshots(project))
         take("hook", "PostToolUse", tool_name="Edit", tool_input={"file_path": project + "/new.jl"})
         expect(len(read_snapshots(project)) == count + 1, "an edit of a file asks for a snapshot of its checkout")

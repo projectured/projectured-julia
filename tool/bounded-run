@@ -27,6 +27,11 @@ The state of a job is in $BOUNDED_RUN_ROOT/NAME (default /var/tmp/bounded-run):
 A start removes the folder of each job that ended more than 7 days ago. A
 running job stays, whatever its age.
 
+When the recorder of the agents is installed (tool/agent-record), each job leaves
+lines there with the source `job`: the ask, the wait for room, the start, each
+change of the cap, and the end. AGENT_RECORD_HOME and AGENT_RECORD_ROOT name
+another recorder and another folder for its lines.
+
 The file $BOUNDED_RUN_ROOT/ended.jsonl has one line for each job that ended: its name,
 command, folder, start and result. A removed job keeps its line, for 30 days, so a
 report on the jobs finds it.
@@ -90,12 +95,13 @@ NAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
 PASSED_NAMES = ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TERM", "DISPLAY",
                 "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
                 "SSH_AUTH_SOCK", "BOUNDED_RUN_ROOT", "BOUNDED_RUN_TOTAL",
-                "BOUNDED_RUN_CORE_POOL")
+                "BOUNDED_RUN_CORE_POOL", "AGENT_RECORD_HOME", "AGENT_RECORD_ROOT")
 PASSED_PREFIXES = ("JULIA_", "SDL_")
 ENDED_STATES = ("ended", "lost", "missing")
 OLD_JOB_DAYS = 7     # a start removes the jobs that ended this many days ago
 OLD_LINE_DAYS = 30   # a start removes the lines of ENDED of the jobs that ended this many days ago
 ENDED = ROOT / "ended.jsonl"
+RECORDER = Path(os.environ.get("AGENT_RECORD_HOME", "~/.local/share/agent-record")).expanduser()
 
 
 # ── Small helpers ─────────────────────────────────────────────────────────────
@@ -177,9 +183,24 @@ def locked():
         yield
 
 
+def write_record(event, meta, **fields):
+    """A line of the job of `meta` in the record of the agents, when the recorder is
+    installed and on. A fault leaves no line and stops nothing."""
+    try:
+        if str(RECORDER) not in sys.path:
+            sys.path.append(str(RECORDER))
+        import agent_record
+        agent_record.ROOT = os.environ.get("AGENT_RECORD_ROOT", agent_record.ROOT)
+        if not agent_record.is_off():
+            agent_record.write_line("job", event, id=meta.get("id"), name=meta["name"], **fields)
+    except Exception:
+        pass
+
+
 def write_result(folder, meta, result):
-    """The end of a job: its result, and its line in ENDED."""
+    """The end of a job: its result, its line in ENDED and its line in the record."""
     write_json(folder / "result.json", result)
+    write_record("end", meta, at=result["ended"], **result)
     line = {key: meta.get(key) for key in ("name", "command", "cwd", "created")}
     line |= {key: result[key] for key in ("ended", "reason", "exit_code")}
     with locked(), open(ENDED, "a") as handle:
@@ -207,6 +228,11 @@ def is_unit_active(name):
     answer = subprocess.run(["systemctl", "--user", "is-active", get_unit(name)],
                             capture_output=True, text=True)
     return answer.stdout.strip() in ("active", "activating", "deactivating", "reloading")
+
+
+def read_own_cgroup():
+    return next(line[3:] for line in Path("/proc/self/cgroup").read_text().splitlines()
+                if line.startswith("0::"))
 
 
 def read_cgroup(path):
@@ -459,13 +485,11 @@ def make_environment(pairs, passed_names):
     return environment
 
 
-def launch(name, command, folder, memory, bound, environment, note, cores=()):
+def launch(meta, environment, refuse):
+    name, folder, memory, bound = (meta[key] for key in ("name", "cwd", "memory", "time"))
     job_folder = ROOT / name
     job_folder.mkdir(parents=True)
-    write_json(job_folder / "meta.json",
-               {"name": name, "command": command, "cwd": folder, "memory": memory,
-                "time": bound, "created": time.time(), "note": note or "",
-                "cores": list(cores)})
+    write_json(job_folder / "meta.json", meta)
     (job_folder / "log").touch()
     runtime_max = int(bound) + SAMPLE_WAIT + TERM_GRACE + BACKSTOP
     arguments = ["systemd-run", "--user", "--quiet", "--collect",
@@ -481,7 +505,7 @@ def launch(name, command, folder, memory, bound, environment, note, cores=()):
     answer = subprocess.run(arguments, capture_output=True, text=True)
     if answer.returncode != 0:
         shutil.rmtree(job_folder, ignore_errors=True)
-        fail(f"systemd-run did not start {name}: {answer.stderr.strip()}")
+        refuse(f"systemd-run did not start {name}: {answer.stderr.strip()}")
 
 
 # ── The runner, inside the unit ───────────────────────────────────────────────
@@ -490,8 +514,7 @@ class Runner:
     def __init__(self, name):
         self.folder = ROOT / name
         self.meta = read_json(self.folder / "meta.json")
-        self.cgroup = next(line[3:] for line in Path("/proc/self/cgroup").read_text().splitlines()
-                           if line.startswith("0::"))
+        self.cgroup = read_own_cgroup()
         self.is_stop_asked = False
         self.is_output_open = True
         self.child = None
@@ -564,6 +587,9 @@ class Runner:
             write_json(self.folder / "runtime.json",
                        {"runner": os.getpid(), "pid": self.child.pid, "cgroup": self.cgroup,
                         "started": started})
+            write_record("start", meta, at=started, folder=meta["cwd"], command=shlex.join(meta["command"]),
+                         group=self.cgroup, runner=os.getpid(), child=self.child.pid,
+                         memory=meta["memory"], cores=meta.get("cores") or [])
             self.pipe = self.child.stdout.fileno()
             os.set_blocking(self.pipe, False)
             reason = None
@@ -637,23 +663,38 @@ def command_start(arguments):
         subprocess.run(["systemctl", "--user", "reset-failed", f"{UNIT_PREFIX}*"], capture_output=True)
         print(f"bounded-run: removed {len(removed)} jobs that ended more than {OLD_JOB_DAYS} days ago",
               file=sys.stderr, flush=True)
-    room_deadline = time.time() + (parse_duration(arguments.wait_for_room) if arguments.wait_for_room else 0)
+    asked = time.time()
+    room_deadline = asked + (parse_duration(arguments.wait_for_room) if arguments.wait_for_room else 0)
+    meta = {"name": name, "id": f"{name}-{int(asked * 1000)}", "command": command, "cwd": folder,
+            "memory": memory, "time": bound, "note": arguments.note or ""}
+    write_record("ask", meta, folder=folder, command=shlex.join(command), group=read_own_cgroup(),
+                 memory=memory, cores=arguments.cores, bound=bound, wait=room_deadline - asked,
+                 note=meta["note"])
+
+    def refuse(text, code=2):
+        write_record("refuse", meta, reason=text)
+        fail(text, code)
+
+    is_waiting = False
     while True:
         with locked():
             job = Job(name)
             if job.meta is not None:
                 state = job.get_state()
                 if state in ("running", "starting"):
-                    fail(f"{name} is {state}: stop it, or take another name")
+                    refuse(f"{name} is {state}: stop it, or take another name")
                 if not arguments.replace:
-                    fail(f"{name} exists ({state}): pass --replace, or run `bounded-run clean {name}`")
+                    refuse(f"{name} exists ({state}): pass --replace, or run `bounded-run clean {name}`")
                 shutil.rmtree(job.folder)
             is_room, text, chosen = check_room(memory, arguments.cores)
             if is_room:
-                launch(name, command, folder, memory, bound, environment, arguments.note, chosen)
+                launch(meta | {"created": time.time(), "cores": chosen}, environment, refuse)
                 break
         if time.time() >= room_deadline:
-            fail(f"no room for {name}: {text}\n{describe_top_processes()}", code=3)
+            refuse(f"no room for {name}: {text}\n{describe_top_processes()}", code=3)
+        if not is_waiting:
+            is_waiting = True
+            write_record("wait", meta, reason=text)
         emit(f"{name}: waiting for room: {text}")
         time.sleep(30)
     cores_text = ""
@@ -766,6 +807,7 @@ def command_grow(arguments):
             fail(f"systemctl did not raise the cap of {name}: {answer.stderr.strip()}")
         meta = dict(job.meta, memory=new)
         write_json(job.folder / "meta.json", meta)
+        write_record("grow", meta, memory=new, memory_before=old)
     print(f"{name}: cap {format_size(old)} -> {format_size(new)}", flush=True)
     return 0
 
@@ -796,6 +838,7 @@ def command_shrink(arguments):
             fail(f"systemctl did not lower the cap of {name}: {answer.stderr.strip()}")
         meta = dict(job.meta, memory=new)
         write_json(job.folder / "meta.json", meta)
+        write_record("shrink", meta, memory=new, memory_before=old)
     print(f"{name}: cap {format_size(old)} -> {format_size(new)}", flush=True)
     return 0
 
@@ -954,7 +997,11 @@ def command_check(arguments):
 
 def command_selftest(_arguments):
     root = Path(tempfile.mkdtemp(prefix="bounded-run-selftest-", dir="/var/tmp"))
-    environment = dict(os.environ, BOUNDED_RUN_ROOT=str(root), BOUNDED_RUN_TOTAL=str(read_total()))
+    # The lines of these jobs go to a record of their own, through the recorder beside this file.
+    recorder = Path(tempfile.mkdtemp(prefix="bounded-run-selftest-record-", dir="/var/tmp"))
+    shutil.copy(Path(__file__).resolve().with_name("agent-record"), recorder / "agent_record.py")
+    environment = dict(os.environ, BOUNDED_RUN_ROOT=str(root), BOUNDED_RUN_TOTAL=str(read_total()),
+                       AGENT_RECORD_HOME=str(recorder), AGENT_RECORD_ROOT=str(recorder / "root"))
     me = [sys.executable, "-I", str(Path(__file__).resolve())]
     prefix = f"selftest{os.getpid()}"
     failures = []
@@ -978,10 +1025,19 @@ def command_selftest(_arguments):
         path = root / f"{prefix}-{name}" / "log"
         return path.read_text(errors="replace") if path.exists() else ""
 
+    def read_record(name):
+        """The lines of a job in the record, by their events."""
+        lines = [json.loads(line) for path in recorder.glob("root/*/activity.jsonl")
+                 for line in path.read_text().splitlines()]
+        return {line["event"]: line for line in lines if line["name"] == f"{prefix}-{name}"}
+
     def start(name, *command, memory="64M", bound="60s"):
         run("start", f"{prefix}-{name}", "--memory", memory, "--time", bound, "--", *command, check=0)
 
     has_julia = shutil.which("julia") is not None
+    # A wait for room looks each 30 s, so this one runs beside the other checks.
+    waiting = subprocess.Popen([*me, "start", f"{prefix}-wait", "--memory", "100000G", "--wait-for-room", "1s",
+                                "--", "true"], env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         start("ok", "bash", "-c", "echo one; sleep 1; echo two")
         start("code", "bash", "-c", "exit 3")
@@ -1054,6 +1110,32 @@ def command_selftest(_arguments):
             expect(result("julia").get("reason") == "timeout" and "julia early" in log("julia").splitlines()
                    and "Information request received" in log("julia"),
                    "a julia process prints its stacks into the log at the time bound")
+        lines = read_record("code")
+        expect(list(lines) == ["ask", "start", "end"] and len({line["id"] for line in lines.values()}) == 1
+               and lines["ask"]["time"] <= lines["start"]["time"] <= lines["end"]["time"]
+               and lines["ask"]["command"] == lines["start"]["command"] == "bash -c 'exit 3'"
+               and lines["ask"]["folder"] == lines["start"]["folder"] == os.getcwd()
+               and lines["ask"]["group"] == read_own_cgroup() and get_unit(f"{prefix}-code") in lines["start"]["group"]
+               and lines["end"]["exit_code"] == 3 and lines["end"]["cpu_seconds"] > 0 and lines["end"]["peak_memory"] > 0,
+               "the record holds the ask, the start and the end of a job")
+        lines = read_record("stop")
+        expect(lines["grow"]["memory"] > lines["grow"]["memory_before"] and lines["end"]["reason"] == "stopped"
+               and lines["shrink"]["memory"] < lines["shrink"]["memory_before"],
+               "the record holds the changes of the cap and a stop")
+        expect("is running" in lines["refuse"]["reason"] and lines["refuse"]["id"] != lines["start"]["id"]
+               and "no room" in read_record("huge")["refuse"]["reason"] and "start" not in read_record("huge"),
+               "the record holds each ask that is refused, with its reason")
+        expect(waiting.wait(60) == 3 and list(read_record("wait")) == ["ask", "wait", "refuse"],
+               "the record holds the begin of a wait for room")
+        (recorder / "root" / "off").touch()
+        start("unrecorded", "true")
+        (recorder / "root" / "off").unlink()
+        expect(read_record("unrecorded") == {}, "a recorder that is off gets no line")
+        (recorder / "agent_record.py").write_text("raise OSError\n")
+        start("no-recorder", "true")
+        run("watch", f"{prefix}-no-recorder", f"{prefix}-unrecorded", "--every", "1", "--timeout", "30s", check=0)
+        expect(result("no-recorder").get("exit_code") == 0 and read_record("no-recorder") == {},
+               "a fault of the recorder stops no job")
         old_end = time.time() - (OLD_JOB_DAYS + 1) * 86400
         recent_end = time.time() - (OLD_JOB_DAYS - 1) * 86400
         for name, end in [("old", old_end), ("recent", recent_end)]:
@@ -1075,10 +1157,13 @@ def command_selftest(_arguments):
         expect(not any(root.glob(f"{prefix}-*")), "clean removes every ended job")
         expect(f"{prefix}-code" in (root / "ended.jsonl").read_text(), "a removed job keeps its line")
     finally:
-        for name in ["ok", "code", "timeout", "oom", "stop", "leftover", "live", "julia", "after", "cores-a", "cores-b"]:
+        waiting.kill()
+        for name in ["ok", "code", "timeout", "oom", "stop", "leftover", "live", "julia", "after", "cores-a", "cores-b",
+                     "unrecorded", "no-recorder"]:
             if is_unit_active(f"{prefix}-{name}"):
                 subprocess.run(["systemctl", "--user", "stop", get_unit(f"{prefix}-{name}")], capture_output=True)
         shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(recorder, ignore_errors=True)
     print(f"selftest: {'all pass' if not failures else f'{len(failures)} failures'}", flush=True)
     return 1 if failures else 0
 

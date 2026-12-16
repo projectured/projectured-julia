@@ -47,6 +47,9 @@ enters the sandbox, `run` brings the clone of the repository of tested commits o
 mounted repository up to date, at most one time in ten minutes: the runner of the
 tests of projectured-julia reads it.
 
+It also sets JULIA_WORKTREE_FOLDERS to the mounted checkouts, the worktree first, because
+a process of the sandbox sees only their neutral paths.
+
 `run` puts the folder `environment/worktree` of each mounted worktree that has one last
 on JULIA_LOAD_PATH; a main checkout gives none. In projectured-julia that environment
 gives each package the preference `precompile_calls = "none"`, so each process of a
@@ -271,6 +274,7 @@ def make_command(mounts, depots, julia, command, cwd, net=False, load_path=()):
         "JULIA_PKG_GC_AUTO": "false",
         "TMPDIR": str(depots[0] / "tmp"),
         "PATH": f"{julia.parent}:{os.environ.get('PATH', '')}",
+        "JULIA_WORKTREE_FOLDERS": ":".join(str(source) for source, _neutral in mounts),
     }
     if load_path:
         environment["JULIA_LOAD_PATH"] = ":".join([os.environ.get("JULIA_LOAD_PATH", ""),

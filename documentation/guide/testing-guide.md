@@ -322,7 +322,9 @@ for its end, prints its output, and gives its exit code. Before each request,
 each worker applies the changes of the files with Revise. When Revise can not
 apply a change, that worker stops and a new one starts, which loads the files
 again; `--restart` in a request starts new workers in any case. The output, the
-record and the exit code of a request stay in `FOLDER/results`.
+record and the exit code of a request stay in `FOLDER/results`. On a machine with
+the recorder of the agents, each step of the work also leaves a line there
+([agent-record-guide.md](agent-record-guide.md)).
 
 The session keeps a worker for each package, so the next request of the same
 package needs no load. When a new worker needs memory or a place, the worker that

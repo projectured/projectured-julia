@@ -1,3 +1,14 @@
+# The lines of the record of the agents, in the order in which they were written.
+read_activity_lines() =
+    [line for (folder, _, files) in walkdir(ENV["AGENT_RECORD_ROOT"]) for file in files
+     if file == "activity.jsonl" for line in eachline(joinpath(folder, file))]
+
+# The first value of the field `name` of a line, as text.
+function read_activity_field(line::AbstractString, name::AbstractString)
+    found = match(Regex("\"$name\":(?:\"([^\"]*)\"|([^,}]*))"), line)
+    found === nothing ? "" : String(something(found[1], found[2]))
+end
+
 """
     run_supervisor_tests()
 
@@ -8,6 +19,8 @@ workers run parts at the same time, a part alone runs beside no other part, a pa
 over the memory runs once more before it gets the result `memory`, and
 the record of a commit of main is stored and compared with a run of a branch, and
 a session keeps its worker and runs each request with the changes of the files.
+Each step of a run leaves a line in the record of the agents, which is here the
+folder `AGENT_RECORD_ROOT` that the caller gives.
 """
 function run_supervisor_tests()
     @testset "a supervised run gives each part a result, and a part that hangs stops no other" begin
@@ -117,6 +130,11 @@ function run_supervisor_tests()
         @test occursin("memory; the part runs again in a new worker", text)
         @test [(r.part, r.result) for r in read_part_records(record)] ==
               [("grows", "memory"), ("after", "done")]
+        lines = filter(line -> occursin("\"part\":\"memory/grows\"", line), read_activity_lines())
+        @test read_activity_field.(lines, "event") == ["part start", "part end", "part start", "part end"]
+        @test [occursin("\"is_retried\":true", line) for line in lines] == [false, true, false, false]
+        @test all(line -> occursin("\"result\":\"memory\"", line), lines[2:2:4])
+        @test read_activity_field(lines[1], "worker") != read_activity_field(lines[3], "worker")
     end
 
     @testset "the record of a commit of main is stored, and a branch run is compared with it" begin
@@ -210,6 +228,59 @@ function run_supervisor_tests()
         @test code == 0
         @test request("--stop") == (0, "")
         @test timedwait(() -> istaskdone(session), 60.0) == :ok && fetch(session) == 0
+        # The lines of each request, by the ids of the asks.
+        lines = read_activity_lines()
+        asks = filter(line -> read_activity_field(line, "event") == "ask" &&
+                              read_activity_field(line, "session") == joinpath(folder, "session"), lines)
+        runs = [filter(line -> read_activity_field(line, "id") == read_activity_field(ask, "id"), lines)
+                for ask in asks]
+        events = [read_activity_field.(run, "event") for run in runs]
+        load = ["load start", "load end"]
+        part = ["list start", "list end", "part start", "part end", "end"]
+        worker = ["worker start", "worker ready"]
+        @test events[1] == ["ask"; "start"; worker; load; part]
+        @test events[2] == ["ask"; "start"; "revise start"; "revise end"; part]
+        # Revise loads a file that it can not parse with no error, so the list fails.
+        has_revise && @test events[3] == ["ask"; "start"; "revise start"; "revise end"; worker; load;
+                                          "list start"; "list end"; "end"]
+        has_revise && @test occursin("\"answer\":[\"failed\",", runs[3][end - 1])
+        @test events[end - 1] == ["ask"; "start"; worker; load; part]
+        @test events[end] == ["ask"]                     # the stop runs nothing
+        codes = [read_activity_field(last(run), "exit_code") for run in runs[1:end - 1]]
+        @test codes == (has_revise ? ["0", "1", "2", "0"] : ["0", "0", "0"])
+        workers = [only(unique(read_activity_field(line, "worker") for line in run if occursin("part ", line)))
+                   for run in runs[[1, 2, end - 1]]]
+        @test workers[1] == workers[2] != workers[3]
+        @test issorted(parse.(Float64, read_activity_field.(runs[1], "time")))
+        @test occursin("\"folders\":[\"", runs[1][2]) && occursin("\"record\":{", runs[1][end - 1])
+    end
+
+    @testset "a line of the record is JSON, and no recorder gets none" begin
+        value = (; text = "a \"b\" \\ é\n\t\xff", none = nothing, list = ["x", 1, 2.5, true], far = Inf,
+                 inner = Dict("k" => 3))
+        @test sprint(_print_json, value) ==
+              "{\"text\":\"a \\\"b\\\" \\\\ é\\u000a\\u0009\ufffd\",\"none\":null," *
+              "\"list\":[\"x\",1,2.500000,true],\"far\":null,\"inner\":{\"k\":3}}"
+        folder = mktempdir()
+        withenv("AGENT_RECORD_ROOT" => folder) do
+            write_activity!("on"; id = "1")
+            write(joinpath(folder, "off"), "")
+            write_activity!("off"; id = "2")
+            rm(joinpath(folder, "off"))
+            @test read_activity_field.(read_activity_lines(), "event") == ["on"]
+            path = joinpath(only(readdir(folder; join = true)), "activity.jsonl")
+            @test stat(path).mode & 0o777 == 0o600
+            rm(path)
+            mkdir(path)                                  # a line can not be written
+            @test write_activity!("fault"; id = "3") === nothing
+        end
+        absent = joinpath(folder, "absent")
+        withenv(() -> write_activity!("on"), "AGENT_RECORD_ROOT" => absent)
+        @test !ispath(absent)
+        withenv("JULIA_WORKTREE_FOLDERS" => "/a/b:/c") do
+            @test _get_recorded_folders() == ["/a/b", "/c"]
+        end
+        withenv(() -> (@test _get_recorded_folders() == [pwd()]), "JULIA_WORKTREE_FOLDERS" => nothing)
     end
 
     @testset "a worker loads only the home of its part, and another home gets a new worker" begin

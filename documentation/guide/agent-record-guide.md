@@ -29,6 +29,8 @@ file `activity.jsonl` says what the agents did:
 | --- | --- |
 | `hook` | Each event of a session under the name that Claude Code gives it, such as `PreToolUse` and `PostToolUse`. |
 | `shell` | Each shell command: `start`, `group`, `signal` and `end`. |
+| `job` | Each job of `tool/bounded-run`: `ask`, `wait` for room, `refuse`, `start`, `grow`, `shrink` and `end`. |
+| `test` | Each request to `tool/run-tests.jl` and each step of its work (see below). |
 | `group` | The last numbers of a command that left a child behind, or whose recorder was killed. |
 
 A line with the event `fault` holds an error of the recorder itself, and
@@ -39,6 +41,25 @@ front: `SessionStart` has `hook_source`.
 A start and an end are two lines with the same `id`, so a command that the
 system kills leaves its start. The `end` of a command has the exit code, the
 processor time and the peak memory of the command and all its children.
+
+An `ask` of a job or of a test request holds the control group of its caller. The
+last word of that group is the `id` of the shell command, so the two join.
+
+A command that sends a request to an open test session does no work itself. The
+session works, so `tool/run-tests.jl` writes a line for each step. Each line has the
+`id` of its request:
+
+| Events | What they bound |
+| --- | --- |
+| `ask` | the time when a client sent the request to a session |
+| `start`, `end` | the request, or a run with no session; the start has the arguments, the checkouts and the job |
+| `worker start`, `worker ready` | the start of a worker process |
+| `revise start`, `revise end` | the apply of an edit by a worker |
+| `load start`, `load end` | the load of a test package |
+| `list start`, `list end` | the choice of the parts of a suite |
+| `part start`, `part end` | one part; the end has its counts, its times and its memory |
+
+The `worker` of a line is the id of its process, and the samples below name it too.
 
 Three facts help to read the lines:
 
@@ -71,8 +92,8 @@ numbers of the groups inside it.
 ### The snapshots
 
 The service takes a snapshot of a checkout at the start and at the end of each
-command that names it, after each edit of a file in it, and in a round of all
-checkouts that an agent used in the last hour. `snapshot.jsonl` has a line for
+command, job and test request that names it, after each edit of a file in it, and
+in a round of all checkouts that an agent used in the last hour. `snapshot.jsonl` has a line for
 each one, with the branch, the commit and the `tree`. Two lines with the same
 `tree` mean that no file changed.
 

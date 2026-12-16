@@ -11,10 +11,14 @@
 # asks the worker for its stacks (SIGUSR1), stops it, records `timeout`, and
 # starts a new worker for the next part. A worker over its memory gets the
 # result `memory`, and a worker that ends during a part the result `crash`.
+#
+# Each step of the work leaves a line in the record of the agents, when the
+# machine has one (ActivityRecord.jl).
 # ============================================================================
 
 include("GitText.jl")
 include("CoverageMap.jl")
+include("ActivityRecord.jl")
 
 const _SUPERVISOR_PREFIX = "@@test-worker@@\t"
 
@@ -179,6 +183,7 @@ _part_place(part::_QueuedPart) = part.path * "/" * part.name
 mutable struct _Worker
     number::Int
     process::Base.Process
+    process_id::Int             # kept, because an ended process gives none
     loaded::Set{String}
     part::Union{_QueuedPart, Nothing}
     started::Float64            # when the part started to run, or 0 while it loads
@@ -220,8 +225,9 @@ function _start_worker(number::Int, options::TestRunOptions, events::Channel,
                        sink::Base.RefValue{IO}, is_prefixed::Bool;
                        memory::Int = options.memory_bytes)
     process = open(_worker_command(options, memory), "r+")
-    worker = _Worker(number, process, Set{String}(), nothing, 0.0, "", 0.0, false, false, memory,
-                     time(), Set{String}())
+    worker = _Worker(number, process, process_running(process) ? getpid(process) : 0, Set{String}(), nothing,
+                     0.0, "", 0.0, false, false, memory, time(), Set{String}())
+    write_activity!("worker start"; worker = worker.process_id, number, memory, project = options.project)
     errormonitor(@async begin
         for line in eachline(process)
             if startswith(line, _SUPERVISOR_PREFIX)
@@ -294,7 +300,7 @@ function run_test_supervisor(arguments::AbstractVector{<:AbstractString}; output
     isempty(options.stay) || return run_test_session(options; output)
     isempty(options.send) || return send_test_request(options.send, arguments; output)
     isempty(options.suites) && (println(output, _RUN_TESTS_USAGE); return 2)
-    run_test_supervisor(options; output)
+    record_test_run(() -> run_test_supervisor(options; output), make_test_run_id(), arguments)
 end
 
 function run_test_supervisor(options::TestRunOptions; output::IO = stdout)
@@ -328,9 +334,13 @@ function _end_workers(workers)
 end
 
 # The answers "columns" and "ready" of a new worker; false when it ends first.
-_wait_ready(worker::_Worker, events::Channel, columns::Vector{String}) =
-    _wait_answer(f -> f[1] == "columns" && isempty(columns) && append!(columns, f[2:end]),
-                 worker, events, ("ready",)) !== nothing
+function _wait_ready(worker::_Worker, events::Channel, columns::Vector{String})
+    fields = _wait_answer(f -> f[1] == "columns" && isempty(columns) && append!(columns, f[2:end]),
+                          worker, events, ("ready",))
+    fields === nothing && return false
+    write_activity!("worker ready"; worker = worker.process_id)
+    true
+end
 
 # One run with the open `workers`: list the parts with the first, start the other
 # workers, run the parts, print the summary, store or compare the records, and
@@ -409,8 +419,9 @@ function _list_queued_parts(workers, options::TestRunOptions, events::Channel,
                 (println(output, "A worker that lists ended before it was ready."); return nothing)
         end
         if !(package in worker.loaded)
-            _send(worker, "load", package)
+            _send_load(worker, package)
             fields = _wait_answer(_ -> nothing, worker, events, ("loaded", "failed"))
+            write_activity!("load end"; worker = worker.process_id, package, answer = fields)
             if fields === nothing || fields[1] == "failed"
                 println(output, "The worker could not load $package: ", _answer_text(fields))
                 return nothing
@@ -418,6 +429,8 @@ function _list_queued_parts(workers, options::TestRunOptions, events::Channel,
             push!(worker.loaded, package)
             println(output, "Loaded $package in $(fields[3]) s.")
         end
+        write_activity!("list start"; worker = worker.process_id, package, suite)
+        listed = length(queue)
         if !isempty(options.changed) && options.coverage_map != "none"
             _send(worker, "select", package, suite, options.only, options.skip, options.changed,
                   options.level, options.coverage_map)
@@ -427,6 +440,10 @@ function _list_queued_parts(workers, options::TestRunOptions, events::Channel,
         end
         while true
             fields = _wait_answer(_ -> nothing, worker, events, ("part", "listed", "failed"))
+            if fields === nothing || fields[1] in ("listed", "failed")
+                write_activity!("list end"; worker = worker.process_id, package, suite,
+                                parts = length(queue) - listed, answer = fields)
+            end
             if fields === nothing || fields[1] == "failed"
                 println(output, "The worker could not list $package.$suite: ", _answer_text(fields))
                 return nothing
@@ -445,16 +462,33 @@ function _list_queued_parts(workers, options::TestRunOptions, events::Channel,
     queue
 end
 
+function _send_load(worker::_Worker, package::AbstractString)
+    write_activity!("load start"; worker = worker.process_id, package)
+    _send(worker, "load", package)
+end
+
+# The part of `worker` runs from now on.
+function _start_part!(worker::_Worker)
+    worker.started = time()
+    write_activity!("part start"; worker = worker.process_id, part = _part_place(worker.part),
+                    package = worker.part.package)
+end
+
+# The part of `worker` ended with the record `values`.
+_write_part_end!(worker::_Worker, values::Dict; is_retried::Bool = false) =
+    write_activity!("part end"; worker = worker.process_id, part = _part_place(worker.part),
+                    is_retried, record = values)
+
 function _give_part!(worker::_Worker, part::_QueuedPart)
     worker.part = part
     push!(worker.ran, _part_key(part))
     worker.stop = ""
     package = isempty(part.locator) ? part.package : part.home
     if package in worker.loaded
-        worker.started = time()
+        _start_part!(worker)
     else
         worker.started = 0.0
-        _send(worker, "load", package)
+        _send_load(worker, package)
     end
     isempty(part.locator) ? _send(worker, "run", part.package, part.suite, part.index) :
                             _send(worker, "call", part.locator, part.path, part.name)
@@ -685,10 +719,12 @@ function _run_queued_parts!(workers, queue, options, events, columns, records, s
                                         part.name, part.limit, part.is_alone, true,
                                         part.home, part.locator)
                     pushfirst!(remaining, retry)
+                    _write_part_end!(worker, _stopped_record(worker, result, columns); is_retried = true)
                 else
                     println(output, "The worker ended during $(_part_place(part)): $result.")
-                    _keep_record!(records, _stopped_record(worker, result, columns), columns,
-                                  options)
+                    values = _stopped_record(worker, result, columns)
+                    _write_part_end!(worker, values)
+                    _keep_record!(records, values, columns, options)
                 end
             end
             worker.part = nothing
@@ -696,14 +732,19 @@ function _run_queued_parts!(workers, queue, options, events, columns, records, s
             continue                                     # the answer of a stopped worker
         elseif kind == "loaded"
             push!(worker.loaded, fields[2])
-            worker.part === nothing || (worker.started = time())
+            write_activity!("load end"; worker = worker.process_id, package = fields[2], answer = fields)
+            worker.part === nothing || _start_part!(worker)
         elseif kind == "record" && worker.part !== nothing
-            _keep_record!(records, Dict(zip(columns, fields[2:end])), columns, options)
+            values = Dict(zip(columns, fields[2:end]))
+            _write_part_end!(worker, values)
+            _keep_record!(records, values, columns, options)
             worker.part = nothing
             worker.used = time()
         elseif kind == "failed" && worker.part !== nothing
             println(output, "The part $(_part_place(worker.part)) did not run: ",
                     join(fields[2:end], " "))
+            worker.started == 0.0 &&
+                write_activity!("load end"; worker = worker.process_id, package = worker.part.home, answer = fields)
             worker.stop = "crash"
             _stop_worker!(worker)
         end
@@ -944,7 +985,9 @@ function run_test_session(options::TestRunOptions; output::IO = stdout)
             code = open(joinpath(results, stem * ".log"), "w") do log
                 sink[] = log
                 try
-                    _run_session_request!(workers, request, events, columns, sink, log)
+                    record_test_run(stem, arguments; session = options.stay) do
+                        _run_session_request!(workers, request, events, columns, sink, log)
+                    end
                 catch error
                     println(log, "The request failed: ", sprint(showerror, error))
                     2
@@ -976,8 +1019,10 @@ function _run_session_request!(workers, request, events, columns, sink, log)
             _stop_and_wait!(worker, events)
             continue
         end
+        write_activity!("revise start"; worker = worker.process_id)
         _send(worker, "revise")
         fields = _wait_answer(_ -> nothing, worker, events, ("revised", "failed"))
+        write_activity!("revise end"; worker = worker.process_id, answer = fields)
         if fields === nothing
             worker.is_ended = true
         elseif fields[1] == "failed"
@@ -1017,11 +1062,13 @@ function send_test_request(folder::AbstractString, arguments::AbstractVector{<:A
     k === nothing || deleteat!(words, k:k + 1)
     requests = joinpath(folder, "requests")
     mkpath(requests)
-    stem = string(round(Int, time() * 1000), "-", getpid())
+    stem = make_test_run_id()
     # A file with another name first, then the request whole, so the session never
     # reads half of it.
     hidden = joinpath(requests, "." * stem)
     write(hidden, join(words, '\n') * "\n")
+    write_activity!("ask"; id = stem, folders = _get_recorded_folders(), arguments = words,
+                    session = abspath(folder), group = _read_control_group())
     mv(hidden, joinpath(requests, stem * ".request"))
     done = joinpath(folder, "results", stem * ".done")
     if timedwait(() -> isfile(done), Float64(wait_seconds); pollint = 0.5) != :ok

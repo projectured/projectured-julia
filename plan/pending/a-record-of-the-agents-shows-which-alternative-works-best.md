@@ -1,8 +1,8 @@
 # A record of the agents shows which alternative works best
 
 > **Status (2026-12-16): approved by the owner ("yes, commit the plan and start with step 1", "yes,
-> start step 2"). Steps 1 to 3 are done on the branch `agent-record`, and
-> one bar of step 3 waits for the word of the owner (see its results). The recorder records all sessions
+> start step 2"). Steps 1 to 3 are done on the branch `agent-record`, and step 4 is in work ("yes,
+> accept the new wording and start step 4"). The recorder records all sessions
 > of the account `projectured` since 2026-12-16 10:45, on the word of the owner ("yes, skip the trial and
 > record all sessions"), and it samples the machine and takes snapshots since 12:52 on that day ("yes,
 > start step 3").** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
@@ -279,8 +279,9 @@ Each step has a bar. Each step is a commit in a worktree.
    for a command, in the median of 100. (Done 2026-12-16, the results are below. The owner
    skipped the trial in one session, and the settings are in `~/.claude/settings.json`.)
 3. [x] **The sampler and the snapshots,** as a service of the user. *Bar:* at most 2 % of one core over
-   an hour, and the sum of the groups agrees with the memory of the machine within 5 %. (Done
-   2026-12-16, the results are below. The first bar holds. The second does not hold as it is worded.)
+   an hour, and the sum of the groups agrees within 5 % with what the kernel counts for all processes.
+   (Done 2026-12-16, the results are below. The owner accepted this wording of the second bar on that
+   day. The first wording compared with the memory of the machine, and it did not hold.)
 4. [ ] **The lines of `bounded-run` and of the test supervisor,** and the prefix for the terminals of the
    editor. *Bar:* the self test of `bounded-run` and the tests of the supervisor pass.
 5. [ ] **The baseline: 7 days of normal use** with the way of today. `agent-record check` runs each day.
@@ -396,18 +397,18 @@ shell commands ran.
 | --- | --- |
 | Processor time of the service | 54.2 s in the hour = **1.51 % of one core** (bar: 2 %), with the start of the service inside it; 1.19 to 1.52 % in each ten minutes after the first |
 | Lines of the machine | 3,593 in 3,600 s, the longest gap 3.7 s |
-| Memory of the machine that no group has | median 4.27 GB = **7.4 % of the used memory** (bar: 5 %), 3.10 to 6.54 GB |
-| Memory of the groups against what the kernel counts for all processes | median difference 0.25 % |
+| Memory of the groups against what the kernel counts for all processes | median difference **0.25 %** (bar: 5 %) |
+| Memory of the machine that no group has | median 4.27 GB = 7.4 % of the used memory, 3.10 to 6.54 GB |
 | Snapshots | 748 of 29 checkouts, median 19 ms, longest 2.75 s; 77 had a change |
 | The files of the snapshots against their checkouts, after the last change | 24 checkouts: no file missing, no content different; 9 files of `omnet-julia` are above 10 MB and left out |
 | Disk | 62.5 MB of samples in the hour, about 8 % of that after compression; 7.5 MB of snapshots after the first 380 MB |
 | The time that the recorder adds to a command | 13.1 ms (median of 100, load 12); 25 to 29 ms at a load of 30 |
 
-**The bar of the memory does not hold as it is worded.** The memory that no group has belongs to the
-kernel and not to a process: the groups have all anonymous memory and 99.7 % of the file memory. It
-does not follow the used memory (correlation 0.13). Each line of the machine has the numbers of both
-sides, so a report can show that rest. Proposed wording: the sum of the groups agrees within 5 % with
-what the kernel counts for all processes. The owner decides.
+**The first wording of the bar of the memory did not hold:** the sum of the groups against the memory of
+the machine. The memory that no group has belongs to the kernel and not to a process: the groups have all
+anonymous memory and 99.7 % of the file memory. It does not follow the used memory (correlation 0.13).
+Each line of the machine has the numbers of both sides, so a report can show that rest. The owner
+accepted the new wording on 2026-12-16: "yes, accept the new wording and start step 4".
 
 What step 3 found:
 
