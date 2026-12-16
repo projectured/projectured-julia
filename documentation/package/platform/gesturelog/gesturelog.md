@@ -32,7 +32,7 @@ An entry holds text: the gesture, the operation and the name of the operation ty
 
 ### The panel
 
-`GestureLogOverlayProjection(; inner, log, anchor = :top_right, margin, padding, background)` prints `inner`, and prints the log through `make_gesture_log_content_projection()`. The log chain gets a new `PrinterContext`, so the panel takes the space it needs and not the layout space of the content. The output is one canvas: the inner output at the origin, and the panel at the corner.
+`GestureLogOverlayProjection(; inner, log, content, anchor = :top_right, margin, padding, background)` prints `inner`, and prints the log through `content`, which `make_gesture_log_content_projection(; measure)` makes. The log chain gets a new `PrinterContext`, so the panel takes the space it needs and not the layout space of the content. The output is one canvas: the inner output at the origin, and the panel at the corner.
 
 The panel reads the maximum width and height of the range in the printer context. They are cells, so the panel follows a resize of the window. With no maximum, the panel stays at the top left. The panel is there also for an empty log, which shows `no gesture yet`.
 
@@ -66,7 +66,8 @@ Its `__init__` registers the natural row `:gesturelog`. `get_insertion_aliases` 
 
 ```julia
 log = GestureLog(; capacity = 20)
-window = GestureLogOverlayProjection(inner = window_projection, log = log)  # for each window
+content = make_gesture_log_content_projection(; measure = FontFileMeasure())
+window = GestureLogOverlayProjection(; inner = window_projection, log, content)  # for each window
 root = GestureLogRecordingProjection(inner = composed, log = log)           # once, at the root
 run_example("json"; gesture_log = true, gesture_log_capacity = 40)
 ```

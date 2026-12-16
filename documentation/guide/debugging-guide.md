@@ -143,7 +143,8 @@ Wrap your own pipeline the same way the gallery does:
 
 ```julia
 log = GestureLog(; capacity = 20)
-overlay = GestureLogOverlayProjection(inner = my_projection, log = log)
+content = make_gesture_log_content_projection(; measure)
+overlay = GestureLogOverlayProjection(; inner = my_projection, log, content)
 root = GestureLogRecordingProjection(inner = my_screen_projection, log = log)
 ```
 

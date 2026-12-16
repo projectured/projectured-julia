@@ -20,7 +20,7 @@ The backend holds one connection. A second WebSocket gets the message `{"type":"
 
 A projection of the server measures text with a `FontFileMeasure()` of the style slice, so the backend needs no SDL; see [style.md](../../platform/style/style.md#measurement-without-a-display). The layout measures text while it prints, before the browser gets anything, so the server must measure. It serves the same font files, and the client loads them with the `FontFace` API, so the browser draws with the metrics that the layout used. `FontFileMeasure` measures at `font.size`: a font already scaled for its appearance, so a change of the font scale needs a new print from the server, not a relayout the measure discovers on its own. The pixel density of the display belongs to the browser, and the zoom of the editor goes to the browser in each update, so the server stays in logical pixels.
 
-Each drawn text sends the ascent of its box (`b`), the pen offset of each character (`o`) from `compute_caret_offsets`, and its font and its fallback fonts as a CSS font family stack (`f`). The client sets `textBaseline = "alphabetic"` and draws each character alone at its own offset from the pen position, on the baseline `y + b`, so the browser's own kerning and ligatures never move a glyph.
+Each drawn text sends the ascent of its box (`b`), the pen offset of each character (`o`) from `compute_caret_offsets` with the measure of the text, and its font and its fallback fonts as a CSS font family stack (`f`). The client sets `textBaseline = "alphabetic"` and draws each character alone at its own offset from the pen position, on the baseline `y + b`, so the browser's own kerning and ligatures never move a glyph.
 
 ### Draw
 
