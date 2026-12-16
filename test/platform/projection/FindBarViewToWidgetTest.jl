@@ -151,8 +151,11 @@ end # @testset
     (left, _) = _fb_place(backend, "Regular expression")
     (_, top) = last((x, y) for (t, x, y) in _fb_frame(backend) if t == "Find")
     (_, line) = _fb_place(backend, "beta gamma")
-    @test line <= top + 4 < line + 20
-    push_event!(backend, MouseClick(:left, left + 35, top + 4, 1, ModifierKeys(); time = 0.0))
+    # A point inside the bar that is over the second line of the text: the press
+    # would move the caret there if the bar did not take it.
+    y = max(top, line) + 1
+    @test top <= y && line <= y < line + 20
+    push_event!(backend, MouseClick(:left, left + 35, y, 1, ModifierKeys(); time = 0.0))
     run_frame!(editor)
     @test _fb_selection(view) == in_text
 
