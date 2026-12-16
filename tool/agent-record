@@ -698,12 +698,15 @@ class Snapshots:
         return {os.fsdecode(name) for name in listed.split(b"\0") if name}
 
     def find_ignored(self, checkout, index, names):
-        """The files that decide what Julia loads and that git ignores: the manifests and the
-        preferences beside each Project.toml. When they are in the index, git finds a change of
-        them. A search by git would walk each ignored folder, with a million files at times."""
+        """The ignored files that belong in a snapshot. When they are in the index, git finds a
+        change of them. They are the files that the repository follows all the same, and those
+        that decide what Julia loads: the manifests and the preferences beside each Project.toml.
+        A search by git would walk each ignored folder, with a million files at times."""
         import re
-        known = names | self.find_files(checkout, index, False, ["-c", "--", "*.toml"])
-        found = set()
+        known = names | self.find_files(checkout, index, False, ["-c"])
+        own = find_repository(checkout)[0]
+        followed = run_git(own, ["ls-files", "-z", "-c", "-i", "--exclude-standard"], checkout, os.path.join(own, "index"))
+        found = {os.fsdecode(name) for name in followed.split(b"\0") if name}
         for folder in {os.path.dirname(name) for name in known if name.endswith("Project.toml")}:
             try:
                 entries = os.listdir(os.path.join(checkout, folder))
@@ -1224,8 +1227,9 @@ def check_files(folder, expect):
         for name, text in expected.items():
             write(os.path.join(project, name), text)
         os.symlink("source/a.jl", project + "/link")
-        expected["link"] = "source/a.jl"
-        for words in (["init", "-q", "-b", "trunk"], ["add", "source"], ["commit", "-q", "-m", "a"]):
+        expected.update({"link": "source/a.jl", "build/followed.txt": "f\n"})
+        write(project + "/build/followed.txt", "f\n")
+        for words in (["init", "-q", "-b", "trunk"], ["add", "source"], ["add", "-f", "build/followed.txt"], ["commit", "-q", "-m", "a"]):
             run_project_git(*words)
         for name, text in (("build/x.o", "x"), ("hidden.txt", "x"), ("large.bin", "x" * (FILE_LIMIT + 1)), ("inner/.git/HEAD", "x")):
             write(os.path.join(project, name), text)
@@ -1237,7 +1241,7 @@ def check_files(folder, expect):
         write_line("hook", "SessionStart", session_id="s", cwd="/", scratchpad_dir=scratch)
         take(command=f"cd {project}/source && julia a.jl; echo //x/y / // ~ ../.. http://a.b/c {scratch}/probe.jl")
         first = read_snapshots(project)[-1]
-        expect(read_tree(first["tree"]) == expected, "a snapshot has the files of git, the new files and the ignored Manifest.toml")
+        expect(read_tree(first["tree"]) == expected, "a snapshot has the files of git, also the ignored ones, the new files and the ignored Manifest.toml")
         expect(first.get("left_out") == ["large.bin"], "a snapshot names a file that is too large")
         expect(first["branch"] == "trunk" and len(first["head"] or "") == 40, "a snapshot has the branch and the commit")
         expect(read_tree(read_snapshots(scratch)[-1]["tree"]) == {"probe.jl": "p"}, "the scratch folder of a session has its snapshot")
