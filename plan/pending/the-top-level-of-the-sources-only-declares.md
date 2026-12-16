@@ -932,9 +932,28 @@ patterns of examples, and 3 tables with a write.
          the load of the run.
        - The omnet suites `test_ide` and `test_legacy` (2026-12-16, fresh workers): 165 parts,
          each `done`; 6432 pass, 0 fail, 0 error.
-     - [ ] 6.2 The stores and the counters of a session: the store of the task feed, the folder
+     - [x] 6.2 The stores and the counters of a session: the store of the task feed, the folder
        and the count of the output files, the store of the MCP log, the counters of the names of
        the assistants and the task groups, and `_TURN_WORKS`.
+       *Done on the branch `top-level-stores` of both repositories (2026-12-16), with D17 to D22.*
+       The list of the known values lost 8 lines. Found in the work:
+       - The check of `test_assistant_work` compared the identifier of an assistant with the form
+         `A` and a number. It now checks that two assistants differ (D20).
+       - A start had a keyword for a store at first. `drain_task_feed!(document)` made it
+         needless, so the starts have no such keyword (D21). The verb `wait_for_run_card!` of
+         omnet uses the same form, so it names no editor for the drain.
+       - A test editor that starts tasks gives `TaskFeedStore()` as a part, beside
+         `TaskGroupList()`. An editor with no store answers with the error of `get_editor_part`.
+       - **What a person sees:** a group that did not start shows no identifier, and the MCP log
+         shows only the calls that its editor answered.
+       - The suites of the changed packages and test files (2026-12-16, fresh workers):
+         `test_platform`, `test_mcp`, `test_kernel`, `test_integration` and `test_repository`, 525
+         parts, each `done`, 0 fail, 0 error. The omnet suites `test_ide` and `test_legacy`: 165
+         parts, each `done`, 6429 pass, 0 fail, 0 error.
+       - The CI run of the push of 6.1 is red in one job: the self test of `tool/agent-record`
+         reads the group of a command, and a runner of GitHub starts no command in a group of the
+         service. The self test now leaves out those checks there. The fault came here with a copy
+         of the tool whose start in a group fails, and the corrected self test passes in both forms.
      - [ ] 6.3 The fonts: a font store in `FontFileMeasure`, in the SDL and web backends and in
        the PDF writer; the 60 places that write `FontFileMeasure()`.
      - [ ] 6.4 The caches that an object of the builder can hold: the indexes of the tools, the
