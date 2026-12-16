@@ -882,6 +882,21 @@ patterns of examples, and 3 tables with a write.
             `test_semantic_tokens` (no answer of the language server in 30 s). The first two pass
             in one worker with no other test job. Alone, `test_semantic_tokens` failed in the
             restart of clangd, as a run of another branch did on 2026-12-05.
+       - The run of all suites but ODBC and Tulip, after the rebase on `main` 3507900bd and the
+         fix of Open 7 (2026-12-16, fresh workers, 65 minutes): 804 parts, each `done`; 9 fail
+         and 2 error in 5 parts. None comes from 6.1. Four have their cause in the test, and
+         the test is corrected:
+         1. `test_mcp_tools` is in `test_mcp` and in `test_integration`. Two workers ran it at
+            the same time, and both took port 20000. The system now chooses the port.
+         2. `test_semantic_tokens`: clangd can drop a SIGTERM that comes just after an answer,
+            while its main thread goes back to its read (1 of 12 tries of a probe; the process
+            then sleeps in the read with no pending signal). The test now sends a SIGKILL.
+         3. `test_editor_timer`: in a new process the first frame compiles, and can take longer
+            than the timer of 0.5 s. The test now runs its steps once before it measures.
+
+         After that, the four parts pass in four runs. The fifth, `test_kernel_frame_guards`
+         (a ratio of 17.6, the bound is 3.0), passes three times alone, so it fails only under
+         the load of the run.
      - [ ] 6.2 The stores and the counters of a session: the store of the task feed, the folder
        and the count of the output files, the store of the MCP log, the counters of the names of
        the assistants and the task groups, and `_TURN_WORKS`.
