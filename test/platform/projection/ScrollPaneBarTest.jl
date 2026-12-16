@@ -56,7 +56,7 @@ struct _NewCanvasTestProjection <: Projection end
 ProjecturedKernel.ProjectionModule.print_document(p::_NewCanvasTestProjection, recursion, label::WidgetLabel, ctx) =
     SimpleIoMap(p, label, Cell(@computation begin
         lines = split(string(label.content), '\n')
-        GraphicsCanvas(Any[GraphicsText(String(line), 0, 20 * (i - 1); font = StyleFont("Ubuntu Mono", 20))
+        GraphicsCanvas(Any[GraphicsText(String(line), 0, 20 * (i - 1); font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure())
                             for (i, line) in enumerate(lines)];
                        w = 180, h = 20 * length(lines))
     end))

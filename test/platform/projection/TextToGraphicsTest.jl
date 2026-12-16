@@ -754,8 +754,7 @@ end # @testset "TextToGraphics Page Up and Page Down move the caret by the heigh
     text_block = TextBlock(TextLine(TextString("hello world", StyleFont("Ubuntu Mono", 20), color_black)))
     iomap = print_document(projection, text_block)
     output = iomap.output
-    box_of(reference) = find_reference_box(output, map_reference_forward(projection, iomap, reference);
-                                           measure = measure)
+    box_of(reference) = find_reference_box(output, map_reference_forward(projection, iomap, reference))
     # The caret before `world`, a range of no width.
     caret = box_of(make_flat_caret_reference(6))
     @test (caret.x, caret.width) == (60, 0)
@@ -771,7 +770,7 @@ end # @testset "TextToGraphics Page Up and Page Down move the caret by the heigh
     two_iomap = print_document(projection, two_lines)
     both = map_reference_forward(projection, two_iomap, make_flat_range_reference(0, 11))
     @test last(collect(get_reference_steps(both))) isa RegionReferenceStep
-    box = find_reference_box(two_iomap.output, both; measure = measure)
+    box = find_reference_box(two_iomap.output, both)
     @test (box.x, box.width) == (0, 50)
     line = box_of(make_flat_range_reference(0, 5))
     @test box.height == 2 * line.height
@@ -787,7 +786,7 @@ end
         iomap = print_document(projection, document)
         image = map_reference_forward(projection, iomap, annotate_reference_types(document, reference))
         image === nothing && return nothing
-        find_reference_box(unwrap_cell(get_iomap_output(iomap)), image; measure = measure)
+        find_reference_box(unwrap_cell(get_iomap_output(iomap)), image)
     end
     primes = make_lazy_document_example()
     projection = make_lazy_projection_example(measure = measure)
@@ -825,7 +824,7 @@ end
     content(start, stop) = ConcreteReference(FieldReferenceStep("content"),
                                              ConcreteReference(RangeReferenceStep(start, stop), EmptyReference()))
     image(reference) = map_reference_forward(projection, iomap, reference)
-    box_of(reference) = find_reference_box(iomap.output, image(reference); measure = measure)
+    box_of(reference) = find_reference_box(iomap.output, image(reference))
     # `two` is the second span of the head line.
     two = box_of(range_of(0, 1, range_of(1, 2)))
     @test (two.x, two.y, two.width) == (30, 0, 30)
@@ -842,7 +841,7 @@ end
     # The head line, with its two spans, is a region of its canvas.
     both = image(range_of(0, 1))
     @test last(collect(get_reference_steps(both))) isa RegionReferenceStep
-    box = find_reference_box(iomap.output, both; measure = measure)
+    box = find_reference_box(iomap.output, both)
     @test (box.x, box.y, box.width) == (0, 0, 60)
     # From the head line to `three` is a region of the canvas of the text, two lines high.
     across = box_of(range_of(0, 2))

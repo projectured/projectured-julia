@@ -2,13 +2,12 @@
 # reference reaches in a printed graphics document.
 
 """
-    find_reference_box(document, reference; measure = FontFileMeasure()) -> NamedTuple | Nothing
+    find_reference_box(document, reference; visible = false) -> NamedTuple | Nothing
 
 The box of the node that `reference` reaches from `document`, a printed
 graphics document: `(x = …, y = …, width = …, height = …)` in the frame that the
 place of `document` is given in, or `nothing` when the reference reaches no node.
-A text (`GraphicsText`) has the box of what it draws, measured with `measure`, as
-every backend draws with the font files; a reference that goes on into its text,
+A text (`GraphicsText`) has the box of what it draws; a reference that goes on into its text,
 `text{a:b}`, has the box of those characters, and `text{a:a}` the box of a caret.
 A `RegionReferenceStep` after a node is that box in the frame of the node.
 
@@ -29,23 +28,22 @@ Use it to put a window at a part that a command names, such as a tooltip that
 opens with no pointer. A walk that boxes every node of a tree carries a
 [`BoxPlace`](@ref) down instead, so it does not step from the root for each node.
 """
-function find_reference_box(document, reference::Reference; measure::TextMeasure = FontFileMeasure(),
-                            visible::Bool = false)
+function find_reference_box(document, reference::Reference; visible::Bool = false)
     node = _box_value(document)
     place = BoxPlace()
     while reference isa ConcreteReference
         node isa GraphicsText &&
-            return _cut_to_place(_make_text_box(place.frame, node, reference, measure), place, visible)
+            return _cut_to_place(_make_text_box(place.frame, node, reference), place, visible)
         step = get_reference_head(reference)
         step isa RegionReferenceStep &&
             return _cut_to_place(_make_region_box(place.frame, node, step), place, visible)
         child = evaluate_reference_step(step, node, _NOT_REACHED)
         child === _NOT_REACHED && return nothing
-        place = compute_child_box_place(place, node, step; measure)
+        place = compute_child_box_place(place, node, step)
         node = _box_value(child)
         reference = get_reference_tail(reference)
     end
-    compute_node_box(node, place; measure, visible)
+    compute_node_box(node, place; visible)
 end
 
 # What a reference walk gives for a place that it does not reach, apart from every
@@ -77,34 +75,34 @@ end
 BoxPlace() = BoxPlace((0.0, 0.0, 1.0, 1.0), nothing)
 
 """
-    compute_child_box_place(place, node, step; measure = FontFileMeasure()) -> BoxPlace
+    compute_child_box_place(place, node, step) -> BoxPlace
 
 The place of the child of `node` that `step` reaches, where `place` is the place of
 `node`: a node that has a place moves the frame of its children by that place, and
 a viewport moves its content by its `transform` as well and cuts what the content
 shows to its own box.
 """
-function compute_child_box_place(place::BoxPlace, node, step; measure::TextMeasure = FontFileMeasure())
+function compute_child_box_place(place::BoxPlace, node, step)
     clip = place.clip
     if node isa GraphicsViewport && step isa FieldReferenceStep && step.name == "content"
-        view = _make_node_box(place.frame, node, measure)
+        view = _make_node_box(place.frame, node)
         clip === false || (clip = clip === nothing ? view : something(_cut_box(view, clip), false))
     end
     BoxPlace(_enter_box_frame(place.frame, node, step), clip)
 end
 
 """
-    compute_node_box(node, place; measure = FontFileMeasure(), visible = false) -> NamedTuple | Nothing
+    compute_node_box(node, place; visible = false) -> NamedTuple | Nothing
 
 The box of `node` at `place`, as [`find_reference_box`](@ref) gives it for a
 reference that ends at `node`: a text has the box of what it draws, and with
 `visible = true` the box is the part of it that the viewports above show, or
 `nothing` when they show none of it.
 """
-function compute_node_box(node, place::BoxPlace; measure::TextMeasure = FontFileMeasure(), visible::Bool = false)
+function compute_node_box(node, place::BoxPlace; visible::Bool = false)
     node = _box_value(node)
-    box = node isa GraphicsText ? _make_text_box(place.frame, node, EmptyReference(), measure) :
-                                  _make_node_box(place.frame, node, measure)
+    box = node isa GraphicsText ? _make_text_box(place.frame, node, EmptyReference()) :
+                                  _make_node_box(place.frame, node)
     _cut_to_place(box, place, visible)
 end
 
@@ -133,10 +131,8 @@ end
 
 # The box of a text, or of the characters `a:b` of it when `reference` is
 # `text{a:b}`; `nothing` for any other reference into a text.
-function _make_text_box(frame, node::GraphicsText, reference, measure::TextMeasure)
-    text = String(_box_value(getfield(node, :text)))
-    font = _box_value(getfield(node, :font))
-    width, ascent, descent = compute_text_extent(measure, text, font)
+function _make_text_box(frame, node::GraphicsText, reference)
+    width, ascent, descent = compute_text_extent(node)
     left, right = 0, width
     if reference isa ConcreteReference
         head = get_reference_head(reference)
@@ -145,7 +141,7 @@ function _make_text_box(frame, node::GraphicsText, reference, measure::TextMeasu
         (range isa ConcreteReference && get_reference_tail(range) isa EmptyReference) || return nothing
         step = get_reference_head(range)
         step isa RangeReferenceStep || return nothing
-        offsets = compute_caret_offsets(measure, text, font)
+        offsets = compute_caret_offsets(node.measure, node.text, node.font)
         (0 <= step.start <= step.stop < length(offsets)) || return nothing
         left, right = round(Int, offsets[step.start + 1]), round(Int, offsets[step.stop + 1])
     end
@@ -177,8 +173,8 @@ function _enter_box_frame(frame, node, step)
     (ox, oy, sx, sy)
 end
 
-function _make_node_box(frame, node, measure::TextMeasure)
-    _is_self_sized_canvas(node) && return _make_content_box(frame, node, measure)
+function _make_node_box(frame, node)
+    _is_self_sized_canvas(node) && return _make_content_box(frame, node)
     ox, oy, sx, sy = frame
     x = round(Int, ox + sx * _box_number(node, :x))
     y = round(Int, oy + sy * _box_number(node, :y))
@@ -196,9 +192,9 @@ _is_self_sized_canvas(node) =
 
 # The box of a canvas that sizes itself from its elements: on an axis where it has
 # no size of its own, the bounds of what it draws, in the frame of its children.
-function _make_content_box(frame, node::GraphicsCanvas, measure::TextMeasure)
+function _make_content_box(frame, node::GraphicsCanvas)
     ox, oy, sx, sy = _enter_box_frame(frame, node, nothing)
-    min_x, min_y, max_x, max_y = get_canvas_content_bounds(node, measure)
+    min_x, min_y, max_x, max_y = get_canvas_content_bounds(node)
     width, height = _box_number(node, :w), _box_number(node, :h)
     left, right = width > 0 ? (0.0, width) : (Float64(min_x), Float64(max_x))
     top, bottom = height > 0 ? (0.0, height) : (Float64(min_y), Float64(max_y))

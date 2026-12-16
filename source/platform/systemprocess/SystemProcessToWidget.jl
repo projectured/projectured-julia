@@ -81,5 +81,5 @@ function make_graphics_projection(::Type{SystemProcess}; measure, appearance)
             inner = WidgetToGraphics(; measure, theme,
                                      graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
                                      text_theme = get_scaled_theme!(appearance, TextTheme)),
-            substitute = FaultToGraphics())))
+            substitute = FaultToGraphics(; measure))))
 end

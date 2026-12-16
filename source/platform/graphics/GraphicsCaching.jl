@@ -66,7 +66,7 @@ function _compute_bounds(canvas::GraphicsCanvas)
     for elem in canvas.elements
         if elem isa GraphicsText
             x, y = Int(elem.x), Int(elem.y)
-            width, ascent, descent = compute_text_extent(elem.text, elem.font)
+            width, ascent, descent = compute_text_extent(elem)
             min_x = min(min_x, x)
             min_y = min(min_y, y)
             max_x = max(max_x, x + width)
@@ -153,7 +153,7 @@ function _find_element_at_point(canvas::GraphicsCanvas, x::Int, y::Int)
     for (i, elem) in enumerate(elems)
         elem isa GraphicsText || continue
         ex, ey = Int(elem.x), Int(elem.y)
-        _, ascent, descent = compute_text_extent(elem.text, elem.font)
+        _, ascent, descent = compute_text_extent(elem)
         y >= ey && y < ey + ascent + descent || continue
         ex <= x && ex > best_x || continue
         best_x = ex

@@ -1,6 +1,6 @@
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsFence, GraphicsText,
     check_list_canvas, hit_element_at, layout_horizontal, layout_none, layout_vertical
-using ProjecturedPlatform.StyleModule: StyleFont
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont
 
 function test_graphics_layout()
 @testset "GraphicsCanvas layout field" begin
@@ -11,11 +11,11 @@ canvas = GraphicsCanvas()
 @test canvas.elements isa CellVector
 
 # Vector constructor uses layout_none
-canvas2 = GraphicsCanvas([GraphicsText("a", 0, 0; font = StyleFont("Ubuntu Mono", 20))])
+canvas2 = GraphicsCanvas([GraphicsText("a", 0, 0; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure())])
 @test canvas2.layout == layout_none
 
 # Explicit layout constructor
-cv = CellVector(Cell[Cell(GraphicsText("a", 0, 0; font = StyleFont("Ubuntu Mono", 20)))])
+cv = CellVector(Cell[Cell(GraphicsText("a", 0, 0; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()))])
 canvas3 = GraphicsCanvas(cv, layout_vertical)
 @test canvas3.layout == layout_vertical
 
@@ -23,8 +23,8 @@ canvas3 = GraphicsCanvas(cv, layout_vertical)
 @test canvas3.overlapping_elements == true
 
 # ListNode-backed canvas: a list can be endless, so it needs a layout and no overlap
-node = ListNode(GraphicsText("line1", 0, 0; font = StyleFont("Ubuntu Mono", 20)))
-push!(node, GraphicsText("line2", 0, 20; font = StyleFont("Ubuntu Mono", 20)))
+node = ListNode(GraphicsText("line1", 0, 0; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()))
+push!(node, GraphicsText("line2", 0, 20; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()))
 canvas4 = GraphicsCanvas(node; layout = layout_vertical, overlapping = false)
 @test canvas4.layout == layout_vertical
 @test canvas4.elements isa ListNode
@@ -45,9 +45,9 @@ fence = GraphicsFence()
 
 # Fence is skipped in hit_element_at
 canvas = GraphicsCanvas([
-    GraphicsText("before", 0, 0; font = StyleFont("Ubuntu Mono", 20)),
+    GraphicsText("before", 0, 0; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()),
     GraphicsFence(),
-    GraphicsText("after", 0, 60; font = StyleFont("Ubuntu Mono", 20)),
+    GraphicsText("after", 0, 60; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()),
 ])
 # Hit on first text
 result = hit_element_at(canvas, 5, 10)
@@ -64,9 +64,9 @@ end # @testset
 @testset "hit_element_at with ListNode" begin
 
 # ListNode-backed canvas with vertical layout — early termination
-node = ListNode(GraphicsText("line1", 0, 0; font = StyleFont("Ubuntu Mono", 20)))
-push!(node, GraphicsText("line2", 0, 50; font = StyleFont("Ubuntu Mono", 20)))
-push!(node, GraphicsText("line3", 0, 100; font = StyleFont("Ubuntu Mono", 20)))
+node = ListNode(GraphicsText("line1", 0, 0; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()))
+push!(node, GraphicsText("line2", 0, 50; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()))
+push!(node, GraphicsText("line3", 0, 100; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()))
 canvas = GraphicsCanvas(node; layout = layout_vertical, overlapping = false)
 
 # Hit first element
@@ -79,9 +79,9 @@ canvas = GraphicsCanvas(node; layout = layout_vertical, overlapping = false)
 @test hit_element_at(canvas, 5, 200) === nothing
 
 # ListNode with fence — fence is skipped
-node2 = ListNode(GraphicsText("a", 0, 0; font = StyleFont("Ubuntu Mono", 20)))
+node2 = ListNode(GraphicsText("a", 0, 0; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()))
 push!(node2, GraphicsFence())
-push!(node2, GraphicsText("b", 0, 60; font = StyleFont("Ubuntu Mono", 20)))
+push!(node2, GraphicsText("b", 0, 60; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure()))
 canvas2 = GraphicsCanvas(node2; layout = layout_vertical, overlapping = false)
 @test hit_element_at(canvas2, 5, 10) == 0
 @test hit_element_at(canvas2, 5, 70) == 2

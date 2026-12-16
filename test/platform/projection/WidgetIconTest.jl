@@ -7,8 +7,8 @@
 
 
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
-using ProjecturedPlatform.StyleModule: StyleColor, StyleFont, compute_font_path,
-    get_glyph_id, load_truetype_font
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleColor, StyleFont,
+    compute_font_path, get_glyph_id, load_truetype_font
 using ProjecturedPlatform.WidgetModule: Action, WidgetButton, WidgetLabel, WidgetMenuItem,
     WidgetTabbedPane, WidgetToolButton, WidgetTree, WidgetTreeNode, find_icon_character,
     get_icon_renderer, make_glyph_icon
@@ -92,7 +92,7 @@ end
     end
     # The font names a size; the box decides it.
     elements = Any[]
-    make_glyph_icon(StyleFont("Ubuntu", 20), 'A')(elements, 3, 4, 37, StyleColor(0.0, 0.0, 0.0, 1.0))
+    make_glyph_icon(StyleFont("Ubuntu", 20), 'A')(elements, FontFileMeasure(), 3, 4, 37, StyleColor(0.0, 0.0, 0.0, 1.0))
     t = only(elements)
     @test (Int(_icon_value(t.x)), Int(_icon_value(t.y))) == (3, 4)
     @test _icon_value(t.font).size == 37
@@ -135,14 +135,15 @@ end
 end
 
 @testset "every built-in icon is a glyph the icon font has, drawn in its box" begin
-    font = load_truetype_font(compute_font_path(StyleFont("Lucide", 20)))
+    measure = FontFileMeasure()
+    font = load_truetype_font(measure.store, compute_font_path(StyleFont("Lucide", 20)))
     color = StyleColor(0.1, 0.2, 0.3, 1.0)
     for (name, codepoint) in ProjecturedPlatform.WidgetModule.LUCIDE_ICON_GLYPHS
         # A code point the font does not have draws nothing, or a box.
         @test get_glyph_id(font, UInt32(codepoint)) != 0
         @test find_icon_character(name) == Char(codepoint)
         elements = Any[]
-        ProjecturedPlatform.WidgetModule._find_icon_renderer(name)(elements, 5, 6, 24, color)
+        ProjecturedPlatform.WidgetModule._find_icon_renderer(name)(elements, measure, 5, 6, 24, color)
         t = only(elements)
         @test t isa GraphicsText
         @test string(_icon_value(t.text)) == string(Char(codepoint))

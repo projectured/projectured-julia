@@ -38,7 +38,7 @@ Put one at every recursion point and at every step of a chain:
         RecursiveProjection(FaultCatchingProjection(inner = SyntaxToText(),
                                                     substitute = FaultToText())),
         FaultCatchingProjection(inner = TextToGraphics(measure = measure),
-                                substitute = FaultToGraphics()))
+                                substitute = FaultToGraphics(; measure)))
 
 Each call of `print_document` is the barrier of one part: at a recursion point,
 of one node. A fault in a cell that the part built goes to the barrier of that

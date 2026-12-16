@@ -229,7 +229,7 @@ function _app_make_scene(paths, dir; assistant = nothing, files::Bool = false, f
     document, projection, parts = _app_make_window(paths; root = dir, assistant = assistant, files, focus_file)
     scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections())
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
     root = scene
     context_menu && ((root, composed) = wrap_context_menu_window(scene, composed))
     iomap = print_document(composed, root)
@@ -652,7 +652,7 @@ function test_application()
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
-                                                    make_opened_window_projections()))
+                                                    make_opened_window_projections(; measure = FontFileMeasure())))
                 @test editor.iomap !== nothing
                 focus_pane!(find_pane_reference("Explorer"; editor); editor)
                 # The screen is inside the state of the tooltip window, inside the
@@ -680,7 +680,7 @@ function test_application()
                                                 opened_window_projections = vcat(
                                                     Pair{Type,Any}[make_natural_tooltip_row(;
                                                         measure = FixedMeasure(8, 12, 4, 0))],
-                                                    make_opened_window_projections())))
+                                                    make_opened_window_projections(; measure = FontFileMeasure()))))
                 run_frame!(editor)
                 send!(event) = (push_event!(editor.backend, WindowInput(:ProjecturEd, event));
                                 run_frame!(editor))
@@ -714,7 +714,7 @@ function test_application()
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
-                                                    make_opened_window_projections()))
+                                                    make_opened_window_projections(; measure = FontFileMeasure())))
                 settings = find_editor_settings(; editor)
                 @test settings isa Settings
                 toolbar = only(search_documents(editor.document, node -> node isa WidgetToolbar))
@@ -737,8 +737,8 @@ function test_application()
                 assistant = Assistant()
                 tree = PaneTree(PaneGroup([PaneTab("Gestures", held), PaneTab("Assistants", files_list),
                                            PaneTab("Assistant", assistant)]))
-                @test make_application_wrappers(; document = tree).gesture_log == (; log = held)
-                @test make_application_wrappers(; document = PaneTree(PaneGroup(PaneTab[]))).gesture_log === true
+                @test make_application_wrappers(; measure = FontFileMeasure(), document = tree).gesture_log == (; log = held)
+                @test make_application_wrappers(; measure = FontFileMeasure(), document = PaneTree(PaneGroup(PaneTab[]))).gesture_log === true
                 editor = build_editor(tree, NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
                                       backend = HeadlessBackend(), devices = Device[], window = false,
                                       appearance = false, settings = false, assistant_list = true)
@@ -760,7 +760,7 @@ function test_application()
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
-                                                    make_opened_window_projections()))
+                                                    make_opened_window_projections(; measure = FontFileMeasure())))
                 tree = only(search_documents(editor.document, node -> node isa PaneTree;
                                              walk = DocumentWalk(; descend = is_pane_search_step)))
                 list = get_session_assistant_list(; editor)
@@ -812,7 +812,7 @@ function test_application()
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
-                                                    make_opened_window_projections()))
+                                                    make_opened_window_projections(; measure = FontFileMeasure())))
                 tree = only(search_documents(editor.document, node -> node isa PaneTree;
                                              walk = DocumentWalk(; descend = is_pane_search_step)))
                 list = get_session_assistant_list(; editor)
@@ -1172,7 +1172,7 @@ function test_application()
                 @test popup.style === :popup
                 # The item has 6 pixels of room left of its name and 4 above it, and
                 # the menu opens 2 pixels below the item, at its left edge.
-                item_height = print_document(make_window_shell_projection(IdentityProjection()),
+                item_height = print_document(make_window_shell_projection(IdentityProjection(); measure = FontFileMeasure()),
                                              make_window_file_menu()).control_height
                 @test popup.x == window.x + x - 6
                 @test popup.y == window.y + y - 4 + item_height + 2
@@ -1806,9 +1806,10 @@ function test_application()
                 document, projection, parts = _app_make_window(paths[1:1]; root = dir,
                                                                       assistant = nothing)
                 scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
+                measure = FontFileMeasure()
                 composed = make_window_scene_projection(projection;
-                    opened_window_projections = make_opened_window_projections(;
-                        content = make_application_content_projections()))
+                    opened_window_projections = make_opened_window_projections(; measure,
+                        content = make_application_content_projections(; measure)))
                 iomap = print_document(composed, scene)
                 # The pixel of the button, found the way a hand finds it: by
                 # pressing. The toolbar is a band near the top of the window.
@@ -1840,13 +1841,14 @@ function test_application()
                 document, projection = _app_make_window(paths[1:1]; root = dir,
                                                                assistant = nothing)
                 backend = HeadlessBackend()
+                measure = FontFileMeasure()
                 editor = build_editor(document, projection; backend = backend, tabs = false,
                     window = (; title = "ProjecturEd", width = 1600, height = 1000,
                               inner_wrappers = [wrap_tooltip_window,
                                                 wrap_context_menu_window],
-                              opened_window_projections = make_opened_window_projections(;
-                                  content = vcat(Pair{Type,Any}[make_natural_tooltip_row(measure = FontFileMeasure())],
-                                                 make_application_content_projections()))))
+                              opened_window_projections = make_opened_window_projections(; measure,
+                                  content = vcat(Pair{Type,Any}[make_natural_tooltip_row(; measure)],
+                                                 make_application_content_projections(; measure)))))
                 scene = get_wrapped_document(editor.document)
                 history = document
                 while !(history isa UndoBuffer) && hasproperty(history, :content)
@@ -1883,7 +1885,7 @@ function test_application()
                     assistant = nothing, files = true)
                 scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
                 composed = make_window_scene_projection(projection;
-                    opened_window_projections = make_opened_window_projections())
+                    opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
                 # One print, kept, as the editor keeps it: a divider holds its drag
                 # on the widget the print made, and a second print makes another.
                 io = print_document(composed, scene)
@@ -2318,10 +2320,11 @@ function test_application()
                 document = make_application_document(String[]; root = place, settings,
                                                      assistant = make_application_assistant(:none))
                 backend = HeadlessBackend()
-                editor = build_editor(document, make_application_projection(); backend, settings,
+                measure = FontFileMeasure()
+                editor = build_editor(document, make_application_projection(; measure); backend, settings,
                                       window = (; title = "ProjecturEd", width = 1600, height = 1000,
-                                                opened_window_projections = make_opened_window_projections()),
-                                      make_application_wrappers(; root = place, document)...)
+                                                opened_window_projections = make_opened_window_projections(; measure)),
+                                      make_application_wrappers(; measure, root = place, document)...)
                 start_application!(editor)
                 drain_operations!(editor)
                 run_frame!(editor)
@@ -2360,10 +2363,11 @@ function test_application()
                     settings = make_settings()
                     document = make_application_document(paths; root = place, settings,
                                                          assistant = make_application_assistant(:none))
-                    editor = build_editor(document, make_application_projection(); backend = HeadlessBackend(), settings,
+                    measure = FontFileMeasure()
+                    editor = build_editor(document, make_application_projection(; measure); backend = HeadlessBackend(), settings,
                                           window = (; title = "ProjecturEd", width = 1600, height = 1000,
-                                                    opened_window_projections = make_opened_window_projections()),
-                                          make_application_wrappers(; root = place, document)...)
+                                                    opened_window_projections = make_opened_window_projections(; measure)),
+                                          make_application_wrappers(; measure, root = place, document)...)
                     start_application!(editor)
                     editor
                 end

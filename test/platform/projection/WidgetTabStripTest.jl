@@ -536,7 +536,7 @@ end
     @test strip_reference_types(caret.path) ==
           concat_references(name, ConcreteReference(RangeReferenceStep(1, 1), EmptyReference()))
     # The caret maps forward to its place in the name.
-    box = find_reference_box(iomap.output, map_reference_forward(proj, iomap, caret.path); measure = _stub)
+    box = find_reference_box(iomap.output, map_reference_forward(proj, iomap, caret.path))
     @test box !== nothing && (Int(box.x), Int(box.y)) == (x + 10, y)
     # A press with Alt starts the drag of a range there, and grabs no tab.
     down = read_intent(proj, nothing, Intent(MouseDown(:left, x + 10 + 1, y + 2, alt; time = 0.0)), iomap).operation

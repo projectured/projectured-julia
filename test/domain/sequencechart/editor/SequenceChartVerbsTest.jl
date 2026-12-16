@@ -14,6 +14,7 @@ using ProjecturedPlatform.ApplicationModule: make_application_content_projection
 using ProjecturedPlatform.PaneModule: find_pane, open_pane!
 using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 using ProjecturedSequenceChart.SequenceChartModule: SequenceChart, SequenceChartArrows,
     SequenceChartAxis, SequenceChartEvents, delete_axis!, delete_events!, get_arrow_count,
     get_axis_display_order, get_event_count, insert_events!, move_axis!
@@ -23,12 +24,13 @@ function _make_sequence_chart_verbs_application(document, title)
     root = mktempdir()
     settings = make_settings()
     window = make_application_document(String[]; root, settings)
-    editor = build_editor(window, make_application_projection(); backend = HeadlessBackend(),
+    measure = FontFileMeasure()
+    editor = build_editor(window, make_application_projection(; measure); backend = HeadlessBackend(),
                           settings, tabs = false,
                           window = (; title = "ProjecturEd", width = 1280, height = 720,
-                                    opened_window_projections = make_opened_window_projections(;
-                                        content = make_application_content_projections())),
-                          make_application_wrappers(; root, document = window)...)
+                                    opened_window_projections = make_opened_window_projections(; measure,
+                                        content = make_application_content_projections(; measure))),
+                          make_application_wrappers(; measure, root, document = window)...)
     start_application!(editor)
     run_frame!(editor)
     open_pane!(document; title, editor)

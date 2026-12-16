@@ -1626,7 +1626,7 @@ _describe_closed_row(kind::AbstractString) =
 # ── Natural-projection rows ──────────────────────────────────────────────────
 
 """
-    build_task_graphics_entry(; measure = nothing, appearance = Appearance())
+    build_task_graphics_entry(; measure, appearance = Appearance())
         -> Vector{Pair{Type,Any}}
 
 The rows of the natural renderer that draw a group of tasks as its pane, the
@@ -1634,12 +1634,10 @@ groups of the session as the Tasks pane, a closed group, a task, an execution
 and a stream as their pages, and the lines of a stream alone as the page of the
 stream draws them. Each pane draws with the scaled
 `TaskTheme` of `appearance`, and its widgets draw with a widget renderer of
-their own, which also takes a click back to the button under it. `measure` is
-what the renderer gives every row; a row made by hand measures with the font
-files.
+their own, which also takes a click back to the button under it. `measure`
+measures the texts of every row.
 """
-function build_task_graphics_entry(; measure = nothing, appearance::Appearance = Appearance())
-    measured = measure === nothing ? FontFileMeasure() : measure
+function build_task_graphics_entry(; measure::TextMeasure, appearance::Appearance = Appearance())
     theme = get_scaled_theme!(appearance, TaskTheme)
     get_style(name) = get_task_style(theme, name)
     widget_theme = get_scaled_theme!(appearance, WidgetTheme)
@@ -1652,9 +1650,9 @@ function build_task_graphics_entry(; measure = nothing, appearance::Appearance =
     # A document that a kind gives for a result draws as it draws in any
     # document: by the method of `make_graphics_projection` for its type.
     documents = Pair{Type,Any}[type => Base.invokelatest(make_graphics_projection, type;
-                                                         measure = measured, appearance = appearance)
+                                                         measure, appearance)
                                for type in collect_graphics_projection_types()]
-    make_widget_rows() = WidgetToGraphics(; measure = measured, theme = widget_theme,
+    make_widget_rows() = WidgetToGraphics(; measure, theme = widget_theme,
                                           graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
                                           text_theme = get_scaled_theme!(appearance, TextTheme)).dispatch
     cells = TaskCells(; (name => unwrap_cell(getproperty(styles, name)) for name in
@@ -1671,14 +1669,14 @@ function build_task_graphics_entry(; measure = nothing, appearance::Appearance =
                                                                         GridLayoutToGraphicsCanvas())]
     # A primitive in a document of a result, such as a cell of its table, draws as
     # it draws in a tab.
-    primitives = Pair{Type,Any}[make_natural_primitive_row(; measure = measured, appearance)]
+    primitives = Pair{Type,Any}[make_natural_primitive_row(; measure, appearance)]
     widgets() = RecursiveProjection(make_arranged_dispatch(
         TypeDispatchingProjection(vcat(tables, make_widget_rows(), documents, primitives));
         bar = ArrangementBarProjection))
     # The page of a stream draws the fields of its bar and its lines too. A row of lines is a line of the font of the widgets with the padding of
     # a cell and a rule, as the table draws it.
     table = last(only(row for row in make_widget_rows() if first(row) === WidgetTable))
-    row_step = UntrackedCell{Int}(@computation ceil(Int, compute_line_box(measured, "M", widget_theme.font).height) +
+    row_step = UntrackedCell{Int}(@computation ceil(Int, compute_line_box(measure, "M", widget_theme.font).height) +
                                                2 * Int(table.cell_padding.top[]) + 1)
     lines = TaskStreamLinesToWidget(; row_step, label_gap = styles.label_gap, warning_color = styles.warning_color,
                                     error_color = styles.error_color, info_color = styles.info_color,

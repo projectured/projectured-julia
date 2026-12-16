@@ -357,9 +357,9 @@ const _font_cache = Dict{Tuple{String,Int}, Ptr{TTF_Font}}()
 # texture and draws it. When scrolling a static document the spans never change,
 # so the rasterize/upload churn is the dominant render cost. We cache the
 # uploaded texture (plus its device size, so `SDL_QueryTexture` is skipped too)
-# keyed by renderer + text + font + colour and reuse it across frames. The font
-# is in the key at its logical size, where the layout places the glyphs, and at
-# its device size, where SDL rasterizes them. Textures are renderer-specific, so
+# keyed by renderer + text + font + measure + colour and reuse it across frames. The
+# measure and the logical size of the font say where the layout places the glyphs,
+# and the device size of the font is where SDL rasterizes them. Textures are renderer-specific, so
 # entries are evicted when their renderer is destroyed (`_close_native_window!`,
 # `close_offscreen_renderer`) and all are freed by `quit_backend!`.
 struct _TextTextureKey
@@ -368,6 +368,7 @@ struct _TextTextureKey
     filename::String
     logical_size::Int
     size::Int
+    measure::TextMeasure
     color::NTuple{4,UInt8}
 end
 
@@ -1032,7 +1033,7 @@ end
 # SDL_ttf's `TTF_HINTING_LIGHT_SUBPIXEL`, which the generated binding lacks.
 const _TTF_HINTING_LIGHT_SUBPIXEL = Cint(4)
 
-# A font draws as the layout measures it (`FontFileMeasure`). Light hinting fits
+# A font draws as the layout measures it (`TextMeasure`). Light hinting fits
 # a glyph to the pixel rows only, so its ink keeps the width of the advance that
 # the layout gives it. Answers the handle.
 function _set_layout_rendering!(f::Ptr{TTF_Font})
@@ -1043,8 +1044,8 @@ end
 # ── Fallback fonts ─────────────────────────────────────────────────────
 #
 # SDL2_ttf draws a character only in the font it is given, and a font it lacks
-# draws as a `.notdef` box. So `find_glyph_font_file` says which font draws each
-# character, and `compute_placed_glyphs` asks it for each glyph of a drawn text.
+# draws as a `.notdef` box. So `compute_placed_glyphs` says which font draws each
+# character, as the measure of the text measured it.
 # The fallback fonts are monochrome, so every glyph draws through the same
 # blended path.
 
@@ -1107,18 +1108,18 @@ function _get_placed_font(placed::PlacedGlyph, font::StyleFont, primary::Ptr{TTF
 end
 
 # The surface of `text` in `font` at `ratio`, in `color`: each glyph in the font
-# file and at the pen position where the layout measures it
+# file and at the pen position where `measure` measures it
 # (`compute_placed_glyphs`), its pen origin on the device pixel nearest to that
 # position, so that no advance of SDL_ttf moves a glyph. Answers the surface, the
 # column of the pen origin of the text and the row of its baseline, or `nothing`
 # when no glyph has a pixel.
-function _render_text_surface(text::AbstractString, font::StyleFont, ratio::Float64,
-                              color::NTuple{4,UInt8})
+function _render_text_surface(measure::TextMeasure, text::AbstractString, font::StyleFont,
+                              ratio::Float64, color::NTuple{4,UInt8})
     primary = _get_font(font, ratio)
     size = font_device_size(font, ratio)
     sdl_color = SDL_Color(color...)
     glyphs = Tuple{Ptr{SDL_Surface},Int,Int}[]   # (surface, column of its left edge from the pen origin, baseline row)
-    for placed in compute_placed_glyphs(text, font)
+    for placed in compute_placed_glyphs(measure, text, font)
         handle = _get_placed_font(placed, font, primary, size)
         rendered = _render_glyph(handle, placed.character, sdl_color)
         rendered === nothing && continue
@@ -1158,16 +1159,17 @@ end
 
 # The rectangle that the texture of `text` in `font` covers when SDL draws it at
 # `ratio`, in logical pixels from the `x` and the `y` of the text, found from the
-# geometry of each glyph without a render: `(x0, y0, x1, y1)`, or `nothing` when
+# geometry of each glyph, placed by `measure`, without a render: `(x0, y0, x1, y1)`, or `nothing` when
 # no glyph has metrics. The texture can reach past the box of the text: left of
 # `x` by a negative left bearing, and above its top by a glyph that rises above
 # the ascent of its font.
-function _compute_text_texture_box(text::AbstractString, font::StyleFont, ratio::Float64)
+function _compute_text_texture_box(measure::TextMeasure, text::AbstractString, font::StyleFont,
+                                   ratio::Float64)
     primary = _get_font(font, ratio)
     size = font_device_size(font, ratio)
     x0 = y0 = typemax(Int)
     x1 = y1 = typemin(Int)
-    for placed in compute_placed_glyphs(text, font)
+    for placed in compute_placed_glyphs(measure, text, font)
         geometry = _get_glyph_geometry(_get_placed_font(placed, font, primary, size), placed.character)
         geometry === nothing && continue
         origin, baseline, width, height = geometry
@@ -1176,7 +1178,7 @@ function _compute_text_texture_box(text::AbstractString, font::StyleFont, ratio:
         y0 = min(y0, -baseline); y1 = max(y1, height - baseline)
     end
     x0 == typemax(Int) && return nothing
-    _, ascent, _ = compute_text_extent(text, font)
+    _, ascent, _ = compute_text_extent(measure, text, font)
     (floor(Int, x0 / ratio), ascent + floor(Int, y0 / ratio),
      ceil(Int, x1 / ratio), ascent + ceil(Int, y1 / ratio))
 end
@@ -1197,14 +1199,14 @@ function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::I
     color = _rgba8(elem.color)
     key = _TextTextureKey(renderer, String(text), compute_font_path(font_style),
                           font_logical_size(font_style), font_device_size(font_style, ratio),
-                          color)
+                          elem.measure, color)
 
     # Reuse the uploaded texture for an unchanged (text, font, colour) span;
     # rasterize + upload only on a cache miss. The texture is rasterized at
     # device size and freed when its renderer is torn down.
     entry = get(_text_texture_cache, key, nothing)
     if entry === nothing
-        rendered = _render_text_surface(text, font_style, ratio, color)
+        rendered = _render_text_surface(elem.measure, text, font_style, ratio, color)
         rendered === nothing && return
         surface, left, ascent = rendered
         texture = SDL_CreateTextureFromSurface(renderer, surface)
@@ -1212,7 +1214,7 @@ function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::I
         SDL_QueryTexture(texture, C_NULL, C_NULL, w_ref, h_ref)
         SDL_FreeSurface(surface)
         length(_text_texture_cache) >= _TEXT_TEXTURE_CACHE_CAP && _clear_text_texture_cache!()
-        _, box_ascent, _ = compute_text_extent(text, font_style)
+        _, box_ascent, _ = compute_text_extent(elem)
         entry = _TextTexture(texture, Int(w_ref[]), Int(h_ref[]), left, ascent, box_ascent)
         _text_texture_cache[key] = entry
     end
@@ -2512,7 +2514,7 @@ function _extend_drawn_bounds!(bounds::ContentBounds, elem, origin::NTuple{2,Int
     (ox, oy) = origin
     if elem isa GraphicsText
         extend_element_bounds!(bounds, elem, origin)
-        texture = _compute_text_texture_box(elem.text, elem.font, ratio)
+        texture = _compute_text_texture_box(elem.measure, elem.text, elem.font, ratio)
         texture === nothing && return bounds
         x, y = ox + Int(elem.x), oy + Int(elem.y)
         extend_content_bounds!(bounds, (x + texture[1], y + texture[2], x + texture[3], y + texture[4]))

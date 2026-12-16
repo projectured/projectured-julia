@@ -26,6 +26,7 @@ using ProjecturedPlatform.PaneModule: PaneTab
 using ProjecturedPlatform.PrimitiveModule: PrimitiveString
 using ProjecturedPlatform.ScreenModule: make_window_scene, make_window_scene_projection
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 using ProjecturedPlatform.UndoModule: register_undo_tools!
 
 const WIDTH, HEIGHT = 1280, 720
@@ -40,11 +41,12 @@ function make_editor(directory)
     # makes a rehearsal repeatable.
     assistant = make_application_assistant(:ollama;
                                            llm = OllamaLlm(context = 32768, seed = 1))
+    measure = FontFileMeasure()
     document, projection, parts = make_application_window([joinpath(directory, "people.json")];
-                                                          root = directory, assistant = assistant)
+                                                          root = directory, assistant, measure)
     scene = make_window_scene(document, "ProjecturEd"; width = WIDTH, height = HEIGHT)
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections())
+        opened_window_projections = make_opened_window_projections(; measure))
     editor = Editor(scene, composed; backend = ConsoleBackend(),
                     devices = Device[Display(), Keyboard(), Mouse()], parts)
     editor.iomap = print_document(composed, nothing, scene,

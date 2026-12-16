@@ -921,7 +921,7 @@ function _frame_elements!(out, g, drawn)
     isempty(g.title) || begin
         title_line = compute_line_box(g.measure, g.title, g.title_font)
         push!(out, GraphicsText(g.title, g.padding, g.padding + title_line.text_y;
-                                font = g.title_font, color = _or(style.tick_color, g.title_color)))
+                                font = g.title_font, measure = g.measure, color = _or(style.tick_color, g.title_color)))
         _record_sequence_chart_text!(drawn, out, FieldReferenceStep("title"))
     end
 
@@ -950,7 +950,7 @@ function _gutter_elements!(out, g)
     isempty(g.prefix) || begin
         prefix_line = compute_line_box(g.measure, g.prefix, g.axis_font)
         push!(out, GraphicsText(g.prefix, round(Int, g.body_x), g.padding + g.title_h + prefix_line.text_y;
-                                font = g.axis_font, color = text_color))
+                                font = g.axis_font, measure = g.measure, color = text_color))
     end
 
     # Both strips carry the labels: a reader following an arrow across the chart
@@ -965,17 +965,17 @@ function _gutter_elements!(out, g)
         if g.vertical
             y = round(Int, flow + g.body_y - line.height / 2) + line.text_y
             push!(out, GraphicsText(text, round(Int, g.body_x - line.width - g.label_gap),
-                                    y; font = g.axis_font, color = text_color))
+                                    y; font = g.axis_font, measure = g.measure, color = text_color))
             push!(out, GraphicsText(text, round(Int, g.body_x + g.body_w + g.label_gap),
-                                    y; font = g.axis_font, color = text_color))
+                                    y; font = g.axis_font, measure = g.measure, color = text_color))
         else
             x = round(Int, flow + g.body_x - line.width / 2)
             push!(out, GraphicsText(text, x,
                                     round(Int, g.body_y - height + g.gutter_padding) + line.text_y;
-                                    font = g.axis_font, color = text_color))
+                                    font = g.axis_font, measure = g.measure, color = text_color))
             push!(out, GraphicsText(text, x,
                                     round(Int, g.body_y + g.body_h + g.gutter_padding) + line.text_y;
-                                    font = g.axis_font, color = text_color))
+                                    font = g.axis_font, measure = g.measure, color = text_color))
         end
     end
     out
@@ -1006,11 +1006,11 @@ function _lane_label_elements!(out, g, drawn)
         if g.vertical
             push!(out, GraphicsText(label, round(Int, cross + g.body_x - line.width / 2),
                                     round(Int, g.body_y - g.label_h - g.label_gap) + line.text_y;
-                                    font = g.axis_font, color = text_color))
+                                    font = g.axis_font, measure = g.measure, color = text_color))
         else
             push!(out, GraphicsText(label, round(Int, g.body_x - line.width - g.label_gap),
                                     round(Int, cross + g.body_y - line.height / 2) + line.text_y;
-                                    font = g.axis_font, color = text_color))
+                                    font = g.axis_font, measure = g.measure, color = text_color))
         end
         _record_sequence_chart_text!(drawn, out, FieldReferenceStep("axes"), ElementReferenceStep(identity),
                                      FieldReferenceStep("label"))
@@ -1116,7 +1116,7 @@ function _band_elements!(out, g)
             line.width + 6 <= w || continue
             push!(out, GraphicsText(name, round(Int, x + (w - line.width) / 2),
                                     round(Int, y + (h - line.height) / 2) + line.text_y;
-                                    font = g.label_font, color = g.text_color))
+                                    font = g.label_font, measure = g.measure, color = g.text_color))
         end
     end
     out
@@ -1135,13 +1135,13 @@ end
 # The lines of the label block `block` from its top-left corner `(x, y)` in the
 # canvas, each line centred in the width of the block when `centred`, and each
 # recorded by `record(start)`, with the character where the line starts.
-function _label_line_elements!(out, block, x::Real, y::Real, font, color; centred::Bool, record)
+function _label_line_elements!(out, block, x::Real, y::Real, font, measure, color; centred::Bool, record)
     top = Float64(y)
     for (index, line) in enumerate(block.lines)
         box = block.boxes[index]
         if !isempty(line)
             left = centred ? x + (block.width - box.width) / 2 : x
-            push!(out, GraphicsText(line, round(Int, left), round(Int, top) + box.text_y; font, color))
+            push!(out, GraphicsText(line, round(Int, left), round(Int, top) + box.text_y; font, measure, color))
             record(block.starts[index])
         end
         top += block.heights[index]
@@ -1174,13 +1174,13 @@ function _frame_box_elements!(out, g, drawn, fills)
         push!(out, GraphicsPolyline(_rect_outline(x, y, w, h); color = g.frame_line, width = g.line_width))
         kind_box = box.kind_box
         push!(out, GraphicsText(box.kind, x0 + padding, round(Int, y0 + (tab_h - kind_box.height) / 2) + kind_box.text_y;
-                                font = g.frame_font, color = g.title_color))
+                                font = g.frame_font, measure = g.measure, color = g.title_color))
         _record_sequence_chart_label!(drawn, out, frames, "frames", box.index; column = "kinds")
         block = box.label_block
         if block !== nothing
             label_x, label_y = x0 + tab_w + padding, y0 + (tab_h - block.height) / 2
             push!(fills, _label_fill(g, block, label_x, label_y))
-            _label_line_elements!(out, block, label_x, label_y, g.label_font, g.text_color; centred = false,
+            _label_line_elements!(out, block, label_x, label_y, g.label_font, g.measure, g.text_color; centred = false,
                 record = start -> _record_sequence_chart_label!(drawn, out, frames, "frames", box.index; start))
         end
         for section in box.sections
@@ -1190,7 +1190,7 @@ function _frame_box_elements!(out, g, drawn, fills)
                                     color = g.frame_line, width = g.line_width, dash = g.section_dash))
             lx, ly = flow_point(g.frame, section.f + 2, box.c0 + padding)
             section.block.width > 0 && push!(fills, _label_fill(g, section.block, lx, ly))
-            _label_line_elements!(out, section.block, lx, ly, g.label_font, g.text_color; centred = false,
+            _label_line_elements!(out, section.block, lx, ly, g.label_font, g.measure, g.text_color; centred = false,
                 record = start -> _record_sequence_chart_label!(drawn, out, frames, "frames", section.index;
                                                                 column = "section_labels", start))
         end
@@ -1208,7 +1208,7 @@ function _note_elements!(out, g, drawn)
                                 color = g.note_fill, border_width = g.border_width, border_color = g.note_border))
         block = note.block
         _label_line_elements!(out, block, x + (w - block.width) / 2, y + (h - block.height) / 2,
-                              g.label_font, g.text_color; centred = true,
+                              g.label_font, g.measure, g.text_color; centred = true,
             record = start -> _record_sequence_chart_label!(drawn, out, events, "events", note.first; start))
     end
     out
@@ -1339,7 +1339,7 @@ function _arrow_label!(out, g, shape, color, drawn, fills)
     y = clamp(y, 0, max(g.body_h - block.height, 0))
     push!(fills, _label_fill(g, block, x, y))
     arrows = g.chart.arrows
-    _label_line_elements!(out, block, x, y, g.label_font, g.text_color; centred = true,
+    _label_line_elements!(out, block, x, y, g.label_font, g.measure, g.text_color; centred = true,
         record = start -> _record_sequence_chart_label!(drawn, out, arrows, "arrows", shape.index; start))
 end
 
@@ -1366,7 +1366,7 @@ function _event_elements!(out, g, drawn)
         label = get_event_label(events, i)
         (label === nothing || isempty(label)) && continue
         push!(out, GraphicsText(label, round(Int, x + radius + 2),
-                                round(Int, y + radius); font = g.label_font, color = g.text_color))
+                                round(Int, y + radius); font = g.label_font, measure = g.measure, color = g.text_color))
         _record_sequence_chart_label!(drawn, out, events, "events", i)
     end
     out
@@ -1533,12 +1533,12 @@ function _readout_elements!(out, g, plot, right)
             push!(out, GraphicsRect(round(Int, g.body_x - line.width - g.label_gap - 2), y - 1,
                                     line.width + 4, line.height + 2; color = g.selected))
             push!(out, GraphicsText(text, round(Int, g.body_x - line.width - g.label_gap),
-                                    y + line.text_y; font = g.axis_font, color = g.body_background))
+                                    y + line.text_y; font = g.axis_font, measure = g.measure, color = g.body_background))
         else
             x = round(Int, flow + g.body_x - line.width / 2)
             y = round(Int, g.body_y - g.gutter_h + g.gutter_padding)
             push!(out, GraphicsRect(x - 2, y - 1, line.width + 4, line.height + 2; color = g.selected))
-            push!(out, GraphicsText(text, x, y + line.text_y; font = g.axis_font, color = g.body_background))
+            push!(out, GraphicsText(text, x, y + line.text_y; font = g.axis_font, measure = g.measure, color = g.body_background))
         end
     end
 
@@ -1550,7 +1550,7 @@ function _readout_elements!(out, g, plot, right)
                       " … Δ", get_honest_tick_label(span, _cursor_neighbourhood(g)))
         line = compute_line_box(g.measure, text, g.axis_font)
         push!(out, GraphicsText(text, round(Int, right - line.width),
-                                g.padding + line.text_y; font = g.axis_font, color = text_color))
+                                g.padding + line.text_y; font = g.axis_font, measure = g.measure, color = text_color))
     end
     out
 end
@@ -1647,7 +1647,7 @@ function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
     # and the reader of such a text read.
     frame = Cell(@computation begin
         g = geometry[]
-        g === nothing && return (elements = _empty_elements(ctx, natural[], t), drawn = DrawnTextLine[])
+        g === nothing && return (elements = _empty_elements(p, ctx, natural[], t), drawn = DrawnTextLine[])
         out = Any[]
         drawn = DrawnTextLine[]
         _frame_elements!(out, g, drawn)
@@ -1663,7 +1663,7 @@ function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
         # and its caret on top, in the canvas that holds the line of the text: the
         # body for a label, the frame for the title and the name of a lane.
         selection = getfield(plot, :selection)[]
-        body = make_drawn_selection_elements(body, body_drawn, selection, p.measure, t.band_fill)
+        body = make_drawn_selection_elements(body, body_drawn, selection, t.band_fill)
         # The buttons keep their corner, so a second click finds them; the range
         # readout ends left of them while they show.
         parts = _find_shown_sequence_chart_parts(g, plot, toolbar[], right[], bottom[])
@@ -1692,7 +1692,7 @@ function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
         for part in reverse(parts)
             push!(out, GraphicsViewport(part.x, part.y, part.w, part.h, part.iomap.output))
         end
-        (elements = make_drawn_selection_elements(out, drawn, selection, p.measure, t.band_fill),
+        (elements = make_drawn_selection_elements(out, drawn, selection, t.band_fill),
          drawn = vcat(drawn, body_drawn))
     end)
     elements = CellVector(@computation frame[].elements)
@@ -1710,14 +1710,14 @@ end
 
 # A chart-shaped placeholder for an empty or not-yet-typed root, so it still
 # occupies its space and reads as a chart rather than vanishing.
-function _empty_elements(ctx, natural, t)
+function _empty_elements(p::SequenceChartPlotToGraphicsCanvas, ctx, natural, t)
     w, h = _canvas_size(ctx, natural)
     Any[GraphicsRect(0, 0, w, h; color = t.background),
         GraphicsRect(t.padding, t.padding, w - 2 * t.padding, h - 2 * t.padding;
                      color = t.body_background, radius = t.radius,
                      border_width=t.border_width, border_color=t.axis),
         GraphicsText("empty sequence chart", t.padding * 2, h ÷ 2;
-                     font = t.axis_font, color = t.text_color)]
+                     font = t.axis_font, measure = p.measure, color = t.text_color)]
 end
 
 """
@@ -1756,7 +1756,7 @@ function map_reference_backward(p::SequenceChartPlotToGraphicsCanvas, iomap, ref
     # part of them there.
     shown = find_drawn_child_at(_find_shown_sequence_chart_parts(iomap), x, y)
     shown === nothing || return map_drawn_child_point(plot, shown, x, y)
-    caret = find_drawn_caret(iomap.frame.drawn, iomap.output, x, y, p.measure)
+    caret = find_drawn_caret(iomap.frame.drawn, iomap.output, x, y)
     caret === nothing || return annotate_reference_types(plot, caret)
     if _in_body(g, x, y)
         part = _find_sequence_chart_part(g, plot, x, y)
@@ -2089,7 +2089,7 @@ function read_gesture(p::SequenceChartPlotToGraphicsCanvas, iomap::SequenceChart
         return event.modifiers.alt ? nothing : _drag_start(g, plot, event)
     elseif event isa Union{KeyDown, KeyPress}
         # A key moves a caret or a range in a text that a field holds, read-only.
-        text = read_drawn_text_key(iomap.frame.drawn, plot, event, p.measure)
+        text = read_drawn_text_key(iomap.frame.drawn, plot, event)
         text === nothing || return text
         key = _key_intent(g, plot, event)
         key === nothing || return key
@@ -2129,7 +2129,7 @@ function _read_click(g, plot::SequenceChartPlot, gesture::MouseClick, iomap)
     chart = plot.chart
     x, y = gesture.x, gesture.y
     selecting = is_selection_press(gesture)
-    caret = find_drawn_caret(iomap.frame.drawn, iomap.output, x, y, iomap.projection.measure)
+    caret = find_drawn_caret(iomap.frame.drawn, iomap.output, x, y)
     if caret !== nothing
         if selecting
             answer = ReplaceSelectionOperation(annotate_reference_types(plot, caret))

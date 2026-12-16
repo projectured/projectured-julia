@@ -1,3 +1,5 @@
+using ProjecturedPlatform.StyleModule: FontFileMeasure
+
 # The safe mode — the last guarantee that the editor shows something.
 #
 # The case is a printer that fails on every frame and that no repair helps. The
@@ -168,7 +170,7 @@ function test_fault_tolerant_projection()
 @testset "the root wiring" begin
 
     @testset "a program that wires it survives its own broken pipeline" begin
-        projection, log = make_fault_tolerant_projection(AlwaysFailingProjection())
+        projection, log = make_fault_tolerant_projection(AlwaysFailingProjection(); measure = FontFileMeasure())
         editor = Editor(SafeModeProbe(), projection;
                         backend = HeadlessBackend(), devices = Device[])
         editor.fault_policy = _tolerant_policy()
@@ -184,7 +186,7 @@ function test_fault_tolerant_projection()
     end
 
     @testset "the panel is not there while nothing has failed" begin
-        projection, log = make_fault_tolerant_projection(IdentityProjection())
+        projection, log = make_fault_tolerant_projection(IdentityProjection(); measure = FontFileMeasure())
         editor = Editor(SafeModeProbe(), projection;
                         backend = HeadlessBackend(), devices = Device[])
         editor.fault_policy = _tolerant_policy()

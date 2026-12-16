@@ -66,7 +66,7 @@ function _check_control_text(p, iomap, document, caret_at, whole, refused; line 
     @test moved isa ReplaceSelectionOperation && strip_reference_types(moved.path) == caret_at(3)
     set_selection!(document, nothing)
     place = map_reference_forward(p, iomap, caret_at(2))
-    @test place !== nothing && find_reference_box(iomap.output, place; measure = _label_caret_measure) !== nothing
+    @test place !== nothing && find_reference_box(iomap.output, place) !== nothing
     mark() = [e for e in iomap.output.elements if e isa GraphicsRect && Int(e.w) == 2]
     bands() = [e for e in iomap.output.elements if e isa GraphicsRect && is_color_equal(e.color, p.selected_color)]
     @test isempty(mark()) && isempty(bands())
@@ -100,7 +100,7 @@ function test_widget_label_caret()
         # place on the line, which has a box.
         @test strip_reference_types(map_reference_backward(p, iomap, PointReferenceStep(x, y))) == caret
         place = map_reference_forward(p, iomap, caret)
-        @test place !== nothing && find_reference_box(iomap.output, place; measure = _label_caret_measure) !== nothing
+        @test place !== nothing && find_reference_box(iomap.output, place) !== nothing
 
         # The label draws the caret, and no caret before.
         mark() = [e for e in iomap.output.elements if e isa GraphicsRect && Int(e.w) == 2]
@@ -362,7 +362,7 @@ function test_widget_label_caret()
         # The caret maps forward to its line, and the button draws it, and the band
         # of its label selected as a whole.
         place = map_reference_forward(p, iomap, caret)
-        @test place !== nothing && find_reference_box(iomap.output, place; measure = _label_caret_measure) !== nothing
+        @test place !== nothing && find_reference_box(iomap.output, place) !== nothing
         mark() = [e for e in iomap.output.elements if e isa GraphicsRect && Int(e.w) == 2]
         bands() = [e for e in iomap.output.elements if e isa GraphicsRect && is_color_equal(e.color, p.selected_color)]
         @test isempty(mark()) && isempty(bands())

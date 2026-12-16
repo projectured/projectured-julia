@@ -178,7 +178,7 @@ function test_assistant_composer_panel()
             # A click inside the text lands where it was aimed.
             texts = _tr_texts(_tr_window(backend))
             (x, y, _) = texts[findfirst(t -> t[3] == "hel", texts)]
-            press(MouseClick(:left, x + first(compute_text_extent("h", StyleFont("Ubuntu Mono", 20))),
+            press(MouseClick(:left, x + first(compute_text_extent(FontFileMeasure(), "h", StyleFont("Ubuntu Mono", 20))),
                              y + 8, none; time = 0.0))
             at("hel\no", (1, 1))
 

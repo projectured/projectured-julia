@@ -367,7 +367,7 @@ function test_widget_card_fold()
         @test strip_reference_types(map_reference_backward(iomap.projection, iomap,
                                                            PointReferenceStep(x0 + 32, y0 + 2))) == caret
         place = map_reference_forward(iomap.projection, iomap, caret)
-        @test place !== nothing && find_reference_box(iomap.output, place; measure = _fold_stub) !== nothing
+        @test place !== nothing && find_reference_box(iomap.output, place) !== nothing
         # The card draws the caret, and no caret before.
         mark() = [e for e in iomap.output.elements if e isa GraphicsRect && Int(e.w) == 2]
         @test isempty(mark())
