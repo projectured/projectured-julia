@@ -17,7 +17,7 @@ using ProjecturedPlatform.SystemProcessModule: SystemProcess, SystemProcessFeed,
     drain_system_process_tree!, format_memory_size, get_clock_ticks_per_second,
     interrupt_system_process!, read_system_process_usage, read_system_processes,
     stop_system_process!, sync_system_process_tree!
-using ProjecturedPlatform.TaskModule: TaskFeedStore, TaskGroup, drain_task_feed!,
+using ProjecturedPlatform.TaskModule: TaskGroup, drain_task_feed!,
     get_current_task_execution, get_task_document_status, select_task_document!,
     start_task_group_document!, stop_task_group_document!, wait_task_group_document,
     wrap_task_group_document
@@ -330,15 +330,14 @@ function test_system_process()
         group = wrap_task_group_document(
             TaskGroup([_TaskGroupProbeTask("sleeper", "sleep 120")]; name = "processes", jobs = 1))
         select_task_document!(group, 1)
-        store = TaskFeedStore()
-        start_task_group_document!(group; store)
+        start_task_group_document!(group)
         task = only(getfield(group, :tasks)[])
         try
             # The first view of a process tree compiles, which takes more than 10 s under the
             # load of a shared machine; the sleeper outlives the bound, and the stop below ends it.
             deadline = time() + 60
             while get_task_document_status(task) !== :running && time() < deadline
-                drain_task_feed!(store)
+                drain_task_feed!(group)
                 sleep(0.05)
             end
             process_id = get_current_task_execution(task).process_id
@@ -348,7 +347,7 @@ function test_system_process()
             tree = getfield(task, :process_tree)[]
             @test tree isa SystemProcessTree && collect(tree.root_process_ids) == [process_id]
             while !any(startswith(string(process_id, "  ")), texts()) && time() < deadline
-                drain_task_feed!(store)
+                drain_task_feed!(group)
                 sleep(0.1)
             end
             @test any(startswith(string(process_id, "  ")), texts())

@@ -583,7 +583,7 @@ function wait_for_tasks!(document::TaskDocument; timeout::Real = 30, editor = ge
         end
     end
     run_on_editor_task!(editor; description = "wait_for_tasks!") do
-        execution === nothing || _drain_kept_store!(execution.runtime)
+        drain_task_feed!(document)
         waited = format_elapsed_time(time() - started; precision = 0)
         result = get_task_document_result(document)
         is_running() ? string("Still running after ", waited, ": ", get_document_decoration(document).detail, ".") :

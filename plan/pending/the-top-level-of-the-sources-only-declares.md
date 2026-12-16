@@ -609,7 +609,8 @@ patterns of examples, and 3 tables with a write.
   the wrapper `task` gives it as a part. A start takes the store of its editor, and the runtime of
   the execution and of the group keeps it, so a wait needs no editor. An entry names no editor,
   because each store has one. With no editor, a start makes a store of its own, and a caller with
-  no window that drains while the task runs gives the store to the start.
+  no window that drains while the task runs calls `drain_task_feed!(document)`, which drains the
+  store that the start kept.
 - **D22. The task list gives the identifier of a row.** `T3` is the third row of tasks of its
   list, as `S1` is the first search. The list counts its rows, and a closed row keeps its place,
   so no counter exists. A group gets its identifier when it joins the list, at its first start.

@@ -377,8 +377,8 @@ preparation and each inner group, so each task registers with it at any depth. T
 runtime of the execution and of the group keeps the store, so
 `wait_task_document(document)` and `wait_task_group_document(doc)` drain it and need
 no editor. With no editor, a start makes a new store. A caller with no window that
-reads the documents while the tasks run gives a store to the start and drains it:
-`start_task_group_document!(doc; store)` and `drain_task_feed!(store)`.
+reads the documents while the tasks run drains the store that the start kept, with
+`drain_task_feed!(document)`.
 
 `TaskGroupDocument` is a group on the screen: the native `TaskGroup`, its
 shadow, one `TaskDocument` for each task, and an identifier `T1`, `T2`, …, a

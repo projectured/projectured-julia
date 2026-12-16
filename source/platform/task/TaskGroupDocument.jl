@@ -439,17 +439,16 @@ function _refresh_status!(doc::TaskGroupDocument)
 end
 
 """
-    start_task_group_document!(doc; editor = find_evaluation_editor(),
-                               store = get_session_task_feed_store(; editor),
-                               end_operation = nothing, started_by = get_work_starter()) -> doc
+    start_task_group_document!(doc; editor = find_evaluation_editor(), end_operation = nothing,
+                               started_by = get_work_starter()) -> doc
 
 Start every task of the group, `doc.jobs` at a time, and answer at once. Each
-task reports into its own document while it goes, with each drain of `store`, which
-the feed of `editor` drains. The group joins the end of the list of the session of
+task reports into its own document while it goes, with each drain of the store of
+`editor` ([`get_session_task_feed_store`](@ref)), which its feed drains. The group joins the end of the list of the session of
 `editor`, which the Tasks pane shows ([`get_session_task_group_list`](@ref)). With
 no editor, it joins no list, and the caller drains the store itself, with
-[`wait_task_group_document`](@ref), or with [`drain_task_feed!`](@ref) and a store
-that it gives here. A verb that names its editor passes it, because a call that runs
+[`wait_task_group_document`](@ref), or with [`drain_task_feed!`](@ref) and the
+document. A verb that names its editor passes it, because a call that runs
 at once binds no editor of the evaluation.
 
 The first start records `started_by`, who started the group: by default the
@@ -463,7 +462,6 @@ own waits for the group and posts the operation, so no document holds the
 editor; with no editor, nothing is posted.
 """
 function start_task_group_document!(doc::TaskGroupDocument; editor = find_evaluation_editor(),
-                                    store::TaskFeedStore = get_session_task_feed_store(; editor),
                                     end_operation = nothing, started_by = get_work_starter())
     group = get_task_group(doc)
     # A group that runs goes on as it is: its Run is off while it goes.
@@ -473,7 +471,7 @@ function start_task_group_document!(doc::TaskGroupDocument; editor = find_evalua
     group.jobs = max(1, getfield(doc, :jobs)[])
     set_cell_value!(getfield(doc, :status), :running)
     _reset_tasks!(doc, eachindex(group.tasks))
-    _watch_task_group!(doc, store)
+    _watch_task_group!(doc, get_session_task_feed_store(; editor))
     start_task_group!(group)
     _sync_task_group_shadow!(doc)
     add_task_group!(get_session_task_group_list(; editor), doc)
@@ -505,25 +503,23 @@ end
 
 # @optional: which follows the document, as what a rerun command names next.
 """
-    rerun_task_group_document!(doc, which = :failed; editor = find_evaluation_editor(),
-                               store = get_session_task_feed_store(; editor)) -> doc
+    rerun_task_group_document!(doc, which = :failed; editor = find_evaluation_editor()) -> doc
 
 Run part of the group again, in place. `which` is what
 [`compute_task_group_indices`](@ref) understands: `:all`, `:failed`,
 `:unexpected`, `:unfinished`, or the places of the tasks to repeat. A group whose
 row was closed in the Tasks pane gets its row back, in its place, in the list of
-`editor`. `store` watches the tasks, as at a start.
+`editor`. The tasks register with the store of `editor`, as at a start.
 """
-function rerun_task_group_document!(doc::TaskGroupDocument, which = :failed; editor = find_evaluation_editor(),
-                                    store::TaskFeedStore = get_session_task_feed_store(; editor))
+function rerun_task_group_document!(doc::TaskGroupDocument, which = :failed; editor = find_evaluation_editor())
     group = get_task_group(doc)
     lock(() -> group.start_time, group.runtime.lock) === nothing &&
-        return start_task_group_document!(doc; editor, store)
+        return start_task_group_document!(doc; editor)
     indices = compute_task_group_indices(group, which)
     isempty(indices) && return doc
     set_cell_value!(getfield(doc, :status), :running)
     _reset_tasks!(doc, indices)
-    _watch_task_group!(doc, store)
+    _watch_task_group!(doc, get_session_task_feed_store(; editor))
     rerun_task_group!(group, indices)
     _sync_task_group_shadow!(doc)
     add_task_group!(get_session_task_group_list(; editor), doc)
@@ -552,9 +548,14 @@ documents.
 function wait_task_group_document(doc::TaskGroupDocument)
     group = get_task_group(doc)
     wait_task_group(group)
-    _drain_kept_store!(group.runtime)
+    drain_task_feed!(doc)
     _sync_task_group_shadow!(doc)
     doc
+end
+
+function drain_task_feed!(doc::TaskGroupDocument)
+    store = get_task_group(doc).runtime.feed_store
+    store === nothing ? 0 : drain_task_feed!(store)
 end
 
 """

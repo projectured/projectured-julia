@@ -396,14 +396,13 @@ function test_task_document()
             # does, would reach whatever their closures hold, up to the window.
             document = wrap_task_group_document(
                 TaskGroup(_make_task_group_probe_tasks(2.0); jobs = 2))
-            store = TaskFeedStore()
-            start_task_group_document!(document; store)
+            start_task_group_document!(document)
             group = get_task_group(document)
             deadline = time() + 10
             while build_task_group_summary(group).running < 2 && time() < deadline
                 sleep(0.02)
             end
-            drain_task_feed!(store)
+            drain_task_feed!(document)
             @test group.runtime.scheduler isa Task
             @test isempty(search_references(document, node -> node isa Task; maxdepth = 24))
             stop_task_group_document!(document)
@@ -413,16 +412,20 @@ function test_task_document()
         @testset "a stop finishes the group" begin
             document = wrap_task_group_document(
                 TaskGroup(_make_task_group_probe_tasks(30); jobs = 5))
-            store = TaskFeedStore()
-            start_task_group_document!(document; store)
+            @test drain_task_feed!(document) == 0
+            start_task_group_document!(document)
             group = get_task_group(document)
             deadline = time() + 10
             while build_task_group_summary(group).running < 5 && time() < deadline
                 sleep(0.02)
             end
             # The status of a group follows its documents, so they must say that
-            # the tasks run before the stop.
-            drain_task_feed!(store)
+            # the tasks run before the stop. A drain of a task of the group drains the
+            # store of the group, before and after the document of the task started.
+            first_task = first(getfield(document, :tasks)[])
+            @test getfield(first_task, :running)[] === nothing
+            @test drain_task_feed!(first_task) >= 4 && get_task_document_status(first_task) === :running
+            drain_task_feed!(first_task)
             stop_task_group_document!(document)
             @test get_task_group_document_status(document) === :stopping
             wait_task_group_document(document)

@@ -15,7 +15,7 @@
 # a start of a task registers with the store of its editor. So each editor writes
 # only its own documents. A start with no editor makes a store that the runtime of
 # the execution keeps. The caller drains it itself, on the one task that reads the
-# documents: with the wait for the task, or with `drain_task_feed!` and a store
+# documents: with the wait for the task, or with `drain_task_feed!` and the document
 # that it gave to the start.
 
 # One execution, its shadow, its owner, and the count of the writes of the
