@@ -83,6 +83,9 @@ when their numbers changed:
 | `process start`, `process end` | each 2 seconds | the program, the arguments, the folder, the group and the `JULIA_` variables; at the end the processor time |
 | `process memory` | each 30 seconds or less often | the own part and the shared part of the memory of a process |
 
+At the start of a day, each group and each process that runs already has a line. So the
+file of a day needs no other day.
+
 The groups of the user are all there. The rest of the machine has only its
 highest groups. A process that lives less than two seconds can be missing, but
 its group has its processor time. The kernel charges a page to one group only,
@@ -95,7 +98,8 @@ The service takes a snapshot of a checkout at the start and at the end of each
 command, job and test request that names it, after each edit of a file in it, and
 in a round of all checkouts that an agent used in the last hour. `snapshot.jsonl`
 has a line for each one, with the branch, the commit and the `tree`. Two lines with
-the same `tree` mean that no file changed.
+the same `tree` mean that no file changed. A line with a change has `change_times`: the
+time of the first and of the last change.
 
 A snapshot holds the files that git follows and the new files. It also holds the
 `Manifest.toml` and `LocalPreferences.toml` files beside each `Project.toml`,
@@ -103,6 +107,8 @@ because Julia loads them also when git ignores them. It leaves out each file
 above 10 MB and names it in `left_out`. A checkout with more than 30,000 changed
 files, or more than 1 GB of them, has a line `too large` with its commit only.
 The scratch folder of a session has snapshots too, without its logs and compiled files.
+They leave out each folder with more than 1,000 files, such as an unpacked program,
+and name it in `left_out` with a `/` at its end.
 
 The files are in a git store of the recorder, so the repository does not change.
 To get the files of a snapshot into an empty folder:
@@ -117,6 +123,39 @@ A day that is over is compressed. A day older than 90 days goes, with its
 snapshots. When the disk has less than 50 GB free, the recorder turns itself off
 and shows a notification. `context.jsonl` describes the machine and the Julia
 programs that ran.
+
+### The check of a day
+
+The service checks each day that is over and writes the result into `check.jsonl`.
+`tool/agent-record status` shows the last seven results. To see one day, also the day of
+today:
+
+```bash
+tool/agent-record check 2026-12-17
+```
+
+The check answers three questions. Each one has a limit:
+
+| Question | Limit |
+| --- | --- |
+| Which share of the processor time of the user do the lines explain? | at least 95 % |
+| For which share of the requests are the sources sure? | at least 95 % |
+| How much disk does the day need? | at most 2 GB |
+
+**The processor time.** A line explains the time of a command, of a job and of the
+recorder by its control group. It explains other time by the processes that have lines.
+The check names the groups with the most time that no line explains.
+
+**The sources.** A request is a run of tests, or a command or a job that started Julia.
+Its sources are sure when one snapshot has the files of the moment of its start, for each
+checkout that it names. This is true in three cases:
+
+- The last snapshot before the start and the next one have the same `tree`.
+- All changes in the next snapshot came before the start. Then the next one counts.
+- All changes in the next snapshot came after the start. Then the last one counts.
+
+The check counts the other requests by their reason: `no snapshot`, `too large` or
+`changed at the start`. A request that names no checkout does not count.
 
 **The record is private.** It holds whole commands, the input of each tool and
 the sources, also from private repositories. Only you can read the folder, and the program
@@ -195,7 +234,7 @@ python3 tool/agent-record selftest
 
 The self test runs commands with and without the recorder and compares the
 output and the exit code. It also takes snapshots of a small repository and
-compares the files. It uses a folder and a service of its own. CI runs it.
+compares the files. It checks a small record whose numbers are known. It uses a folder and a service of its own. CI runs it.
 Where systemd does not run for the user, it prints a `note` line and skips the
 checks of the control groups and of the samples.
 

@@ -1,9 +1,10 @@
 # A record of the agents shows which alternative works best
 
 > **Status (2026-12-16): approved by the owner ("yes, commit the plan and start with step 1", "yes,
-> start step 2", "yes, start step 3", "yes, accept the new wording and start step 4"). Steps 1 to 4 are
-> done on the branch `agent-record`, and on the branch `shell-prefix` of `ClaudeCodeACP.jl`. Their land
-> waits for the word of the owner. The recorder records all sessions of the account `projectured` since
+> start step 2", "yes, start step 3", "yes, accept the new wording and start step 4", "yes, land both
+> and start step 5"). Steps 1 to 4 are done and on the local `main` of this repository and of
+> `ClaudeCodeACP.jl` since 2026-12-16, not pushed. Step 5 is in work: its check is done, and its 7 days
+> are 2026-12-17 to 2026-12-23. The recorder records all sessions of the account `projectured` since
 > 2026-12-16 10:45, on the word of the owner ("yes, skip the trial and record all sessions"), and it
 > samples the machine and takes snapshots since 12:52 on that day.** The owner asked for the plan on
 > 2026-12-15: "yes, write the plan for the recorder". Section 6 separates the answers of the owner from the proposals of the assistant, which are
@@ -172,8 +173,11 @@ probes are there.
   line with its commit.
 - Each snapshot is a commit under `refs/day/<date>/<checkout>` in one store. It does not use the
   objects of the repository, so it stays when the repository removes a branch.
-- The sources of a request are **sure** when the snapshot before its start and the snapshot after
-  its start have the same tree. The report counts the requests that are not sure.
+- The sources of a request are **sure** when one snapshot has the files of the moment of its start.
+  That is so when the snapshot before the start and the next one have the same tree. It is also so when
+  all changes in the next one came before the start, or all of them after it. A line of a snapshot has
+  the times of its first and its last change for this. The report counts the requests that are not sure.
+- The snapshot of a scratch folder leaves out each folder with more than 1,000 files, and names it.
 
 ### 4.5 The alternatives
 
@@ -288,10 +292,11 @@ Each step has a bar. Each step is a commit in a worktree.
    day. The first wording compared with the memory of the machine, and it did not hold.)
 4. [x] **The lines of `bounded-run` and of the test supervisor,** and the prefix for the terminals of the
    editor. *Bar:* the self test of `bounded-run` and the tests of the supervisor pass. (Done
-   2026-12-16 on the branches, the results are below. The lines of all sessions start with the land.)
+   2026-12-16, the results are below. They are on `main` since that day.)
 5. [ ] **The baseline: 7 days of normal use** with the way of today. `agent-record check` runs each day.
    *Bar:* the lines explain 95 % of the processor time of the user, 95 % of the requests have sure
-   sources, and a day needs at most 2 GB.
+   sources, and a day needs at most 2 GB. (In work: the command is done, and the days are 2026-12-17 to
+   2026-12-23.)
 6. [ ] **The report,** computed from the files only: the measures of section 4.7 for each alternative,
    in groups by the kind of edit. *Bar:* for 20 requests chosen at random, the report agrees with a
    count by hand.
@@ -472,6 +477,42 @@ What step 4 found, and the decisions in it:
    of the editor. So the memory cap of a job that runs the editor does not count these commands.
 7. A step that fails leaves its end with the answer of the worker. A start with no end means that the
    process ended.
+
+### The results of step 5
+
+**The command `check`** (2026-12-16). It reads the files of one day and answers the three questions of the
+bar. The service runs it for each day that is over, and keeps the answer in `check.jsonl`. Its self test
+uses a small record with known numbers. Of 20 faults put in on purpose, the self test finds each one.
+
+What its numbers mean:
+
+- **Explained** is the processor time of the groups of commands, jobs and the recorder, and of each
+  process that has lines. The rest is the time that the groups counted and no line has.
+- **A request** is a run of tests, or a command or a job that started Julia. A request to a session does
+  not count two times.
+
+The first look, at 2.8 hours of 2026-12-16, with the program of before. It is no day of the baseline:
+
+| Question | Result | Cause |
+| --- | --- | --- |
+| Processor time that the lines explain | 73.7 % of 153,985 s | 42,261 s in the group of the desktop session: simulations that the assistant of the editor of the owner started |
+| Requests with sure sources | 20.9 % of 43 | 17 too large and 12 with no snapshot, nearly all from one scratch folder with 75,000 unpacked files; 5 changed at the start |
+| Disk | 669 MB | 468 MB of it are the first snapshots of all checkouts |
+
+What step 5 changed, and the decisions in it:
+
+1. **A scratch folder can hold a whole unpacked Julia.** Its snapshot was then too large, so each request
+   that named the folder was not sure. Now the snapshot leaves out such a folder and keeps the scripts.
+2. **A change just before a request made it not sure,** also when nothing changed after the start. The times
+   of the changes tell the order.
+3. **The file of a day can now be read alone.** Before, a process that started on the day before had no
+   line with its command, and a counter had no first value.
+4. **The editor of the owner runs a binary from before step 4.** The commands of its assistant stay in the
+   group of the desktop until the owner builds the editor again and restarts it. Until then the first
+   bar can not hold on a day with much work in the editor.
+5. **A worktree from before the land has the old runner of the tests.** Its runs have the lines of their
+   command or job, and no `test` lines, until the worktree takes the new `main`.
+6. **The processes of a container are outside the group of their job:** 199 s of that day.
 
 Steps 1 to 4 must come first, because each day without a record is lost for the comparison.
 
