@@ -18,8 +18,10 @@
 #     worker start, worker ready
 #     revise start, revise end  a worker applies the changes of the files
 #     load start, load end      a worker loads a package
+#     tree open start, tree open end
+#                               the tree of holders gives the holder of the worktree the edits
 #     list start, list end      a worker lists the parts of a suite
-#     part start, part end      a worker runs a part; its end holds its record
+#     part start, part end      a worker, or a fork of the holder, runs a part; its end holds its record
 #
 # The `worker` of a line is the id of its process, which the samples of the recorder
 # name too.
