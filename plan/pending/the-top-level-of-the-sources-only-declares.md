@@ -624,14 +624,9 @@ patterns of examples, and 3 tables with a write.
   user of fonts has its own store: the projections of an editor share the measure of their
   builder, and a backend and a PDF writer have one of their own. Measured (2026-12-16): the parse
   of one font file takes 0.02 to 0.4 ms, and the parsed font takes 0.2 to 2 MB.
-- **D24. Code that measures a text takes the measure as an argument** (proposed). No function makes
-  a measure for itself, so `compute_text_extent(text, font)` goes, and `hit_element_at`,
-  `get_graphics_size`, the bounds and the boxes have no default measure. The layout projections
-  get the field `measure`, which the text and widget projections have already, because a layout
-  measures and hits a bare text. Set aside: a `GraphicsText` that holds the measure of its
-  producer. It changes about 50 places in place of about 200, and the hit test and the bounds then
-  need no argument. But a document would hold a part of the editor, and a person or an assistant
-  that writes a `GraphicsText` by hand would need a measure for it.
+- **D24. No code makes a measure for itself** (proposed), so `compute_text_extent(text, font)`
+  goes: each call names its measure. Where the hit test, the bounds, the layouts and the backends
+  get it from is Open 8.
 - **D25. Who makes a measure** (proposed): `run_application`, `make_application_window`, the window
   of `display`, a wrapper of `build_editor` that gets no `measure` in its argument, a backend, the
   writer of a PDF and of a picture of a part, an example and a test. All other code gets it from
@@ -984,6 +979,22 @@ patterns of examples, and 3 tables with a write.
        functions of the data frame expressions, the newest models, the checker counter.
      - [ ] 6.5 The values of the loaded code and of a type: measure the cost of each at each use;
        then a computation at each use, or a part, as the numbers show.
+     - **Open 8** (part 6.3). A projection measures a text to place it. Later code measures the
+       same text again: the hit test, the bounds of a repaint, the layouts and the window
+       placement, for its box, and the three backends, for the place of each glyph. That code
+       makes a new `FontFileMeasure()` each time, which is cheap only because the parsed fonts
+       are global. When the measure holds them, the later code must get the measure from
+       somewhere.
+       - *Way A:* as an argument. `hit_element_at(canvas, x, y, measure)`, and each layout, the
+         tables, the navigator, the screen and the passing of an event to a child
+         (`read_child_event`) get a measure. Each backend has a measure of its own. A drawn text
+         stays plain data.
+       - *Way B:* the text keeps the measure that its projection placed it with, as a field beside
+         its font: `GraphicsText(text, x, y; font, measure)`. The later code reads it from the
+         text, so the hit test, the layouts and the backends need no argument and no measure of
+         their own, and a text is hit and drawn exactly as it was placed. A text that a person or
+         an assistant writes by hand must name a measure.
+       - The assistant recommends way B: the projection knew the measure when it made the text.
      - Open 2, Open 3 and Open 4 stay open until the work reaches them.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
