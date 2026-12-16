@@ -121,7 +121,7 @@ function test_widget_card_head()
         canvas = print_document(proj, proj, card, PrinterContext()).output
         places = _fold_text_positions(canvas)
         rects = _card_rects(canvas)
-        band = only(r for r in rects if r.color == theme.muted)
+        band = only(r for r in rects if r.color == theme.background)
         # The band spans the card inside its border, so it reaches past the column
         # the title is drawn in on both sides.
         @test band.x < places["Group"][1]

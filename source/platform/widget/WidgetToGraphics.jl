@@ -9553,7 +9553,7 @@ WidgetCardToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                            description_text = _themed(StyleText, theme, _get_quiet_text),
                            body_text = _themed(StyleText, theme, t -> StyleText(t.font, t.card_foreground)),
                            footer_text = _themed(StyleText, theme, _get_quiet_text),
-                           header_color = _themed(StyleColor, theme, t -> t.muted),
+                           header_color = _themed(StyleColor, theme, t -> t.background),
                            header_line_stroke =
                                _themed(StyleStroke, theme, t -> StyleStroke(t.border, t.border_width)),
                            body_color = color_transparent,
@@ -9794,8 +9794,11 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
     # the title reads as the head of the group and not as a strip floating in it.
     if band_h > 0
         band_x, band_y, band_w, _ = _get_part_rect(box, :padding, card_width, card_height)
+        # The band lies inside the border of the card, so its corners follow the
+        # curve of that border from the inside and leave it drawn.
+        band_radius = max(0, p.corner_radius - (band_x - _get_part_rect(box, :border, card_width, card_height)[1]))
         push!(surface, GraphicsRect(band_x, band_y, band_w, band_h; color = header_fill,
-                                    radius_tl = p.corner_radius, radius_tr = p.corner_radius,
+                                    radius_tl = band_radius, radius_tr = band_radius,
                                     radius_br = 0, radius_bl = 0))
         is_color_transparent(p.header_line_stroke.color) ||
             push!(surface, GraphicsRect(band_x, band_y + band_h - header_rule, band_w, header_rule;
