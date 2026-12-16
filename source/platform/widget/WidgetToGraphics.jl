@@ -991,8 +991,8 @@ WidgetShellToGraphicsCanvas(theme;
                             margin = inset_default, border = inset_default, padding = inset_default,
                             margin_color = color_transparent,
                             border_color = color_transparent,
-                            padding_color = _themed(StyleColor, theme, t -> t.background),
-                            content_color = _themed(StyleColor, theme, t -> t.background),
+                            padding_color = _themed(StyleColor, theme, t -> t.muted),
+                            content_color = _themed(StyleColor, theme, t -> t.muted),
                             font = _themed(StyleFont, theme, t -> t.font),
                             band_gap = _themed(Int, theme, t -> t.band_gap),
                             band_line_stroke = _themed(StyleStroke, theme, t -> StyleStroke(t.border, t.border_width))) =
@@ -1066,7 +1066,7 @@ WidgetSplitPaneToGraphicsCanvas(theme;
     padding_color::StyleColor
     content_color::StyleColor
     font::StyleFont
-    tab_strip_color::StyleColor           # the tab strip's own fill
+    tab_strip_color::StyleColor           # the tab strip's own fill, the surface of the chrome
     tab_color::StyleColor                 # an unselected tab
     tab_selected_color::StyleColor        # the selected tab's raised fill
     tab_text::StyleText
@@ -1091,12 +1091,12 @@ WidgetTabbedPaneToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                                  margin_color = color_transparent, border_color = color_transparent,
                                  padding_color = color_transparent, content_color = color_transparent,
                                  font = _themed(StyleFont, theme, t -> t.font),
-                                 tab_strip_color = _themed(StyleColor, theme, t -> t.muted),
+                                 tab_strip_color = _themed(StyleColor, theme, t -> t.chrome),
                                  tab_color = color_transparent,
                                  tab_selected_color = _themed(StyleColor, theme, t -> t.background),
                                  tab_text = _themed(StyleText, theme, t -> StyleText(t.font, t.muted_foreground)),
                                  tab_selected_text = _themed(StyleText, theme, t -> StyleText(t.selected_tab_font, t.foreground)),
-                                 page_color = color_transparent,
+                                 page_color = _themed(StyleColor, theme, t -> t.muted),
                                  graphics_style = _make_graphics_style(graphics_theme),
                                  tab_padding = _themed(Inset, theme, t -> t.tab_padding),
                                  corner_radius = _themed(Int, theme, t -> t.radius),
@@ -6140,8 +6140,10 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
         result = Any[]
         tab_radius = p.corner_radius
         tab_strip_color = _get_part_color(w, :tab_strip_color, p.tab_strip_color)
-        # The tab strip's own fill behind the whole tab row.
-        _push_panel!(result, cox, coy, g.strip_w, sel_h; fill=tab_strip_color, radius=tab_radius)
+        # The tab strip's own fill behind the whole tab row, across the pane and not
+        # only behind the tabs: the strip is a band of the chrome, so it reads as one
+        # line from edge to edge. With no slot the pane is as wide as its strip.
+        _push_panel!(result, cox, coy, max(g.strip_w, g.view_w), sel_h; fill=tab_strip_color)
         # Each tab is a canvas of its own in the strip, in the order of the tabs,
         # with no size of its own: the header of the tab, the image of its
         # `selector`. No other element of the strip is a canvas.
