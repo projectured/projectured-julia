@@ -132,15 +132,15 @@ memory. It also counts the lines of each mark that the kind gives
 (`first_mark_lines`).
 
 **Every line is in a file.** The reader of a stream writes each line to the file
-of the stream, `path` of its `TaskOutput`: `<n>.stdout` and `<n>.stderr`, the
-same `n` for both streams of one execution. The file is flushed at most five
+of the stream, `path` of its `TaskOutput`: `<name>.stdout` and `<name>.stderr`, the
+same `name` for both streams of one execution. The file is flushed at most five
 times a second while lines come, and once at the end, so a view that reads it
 while the process runs is at most that far behind. The folder is the one of the
 kind (`get_task_output_folder`), or the folder of the process,
 `get_session_output_folder!()`: `projectured/task-output/<process>` under the state
 folder of the user (`XDG_STATE_HOME`, or `~/.local/state`), never the temporary
 folder, which can be a disk in memory. The process removes its folder when it
-ends, and the first use removes the folders of processes that no longer run. A
+ends, and the call that makes it removes the folders of processes that no longer run. A
 close of a group (`remove_task_group!`) removes the files of its tasks at every
 depth (`remove_task_output_files!`); a folder that can not be made leaves the
 stream with its bounded lines alone.

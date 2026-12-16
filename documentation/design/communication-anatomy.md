@@ -213,7 +213,7 @@ A post during a frame shows in the next frame. A demand that the print records s
 
 One process can run many editors (`PAR-PER-EDITOR-STATE`). Each editor has its own inbox, feeds, fault store and parts (`get_editor_part`). No document is owned, read or written by two editors. When two editors show the same data, a feed copies it into a document of each editor.
 
-Three producer stores are constants of the process: the store of the log, the store of the MCP log, and the store of the task feed. The store of the log and the store of the MCP log keep numbered entries, and each feed reads from its own cursor, so each editor gets its own copy. Each execution in the store of the task feed records the editor that started it, and the `TaskFeed` of an editor copies only the executions of its editor. The store of the MCP log takes the calls of every MCP server of the process, so the MCP log of each editor shows all of them. The list of owner tasks that the cell writer check reads holds the owner tasks of all editors.
+Two producer stores are constants of the process: the store of the log and the store of the task feed. The store of the log keeps numbered entries, and each feed reads from its own cursor, so each editor gets its own copy. Each execution in the store of the task feed records the editor that started it, and the `TaskFeed` of an editor copies only the executions of its editor. The store of the MCP log is a part of the editor, and an MCP server writes into the store of the editor that it serves, so the MCP log of an editor shows the calls that this editor answered. The list of owner tasks that the cell writer check reads holds the owner tasks of all editors.
 
 ## Choose a means for a new part
 

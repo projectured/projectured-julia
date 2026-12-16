@@ -22,6 +22,8 @@ const PROJECTURED_PROCESS_INITS = Pair{String,String}[
         "puts a hint for an error into a table of `Base`",
     "source/tool/precompile/PrecompileFailure.jl" =>
         "reports the failures of the packages that loaded, and puts a callback into a table of `Base`",
+    "source/platform/task/TaskExecution.jl" =>
+        "removes the folder of the output of the tasks when the process exits",
     "source/platform/terminal/TerminalToWidget.jl" =>
         "ends the groups of the programs that still run when the process exits",
 ]

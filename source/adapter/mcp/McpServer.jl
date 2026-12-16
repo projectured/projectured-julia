@@ -251,9 +251,9 @@ the default pool, because HTTP serves a request on the thread of the loop of the
 editor, and the server task waits for it. A tool that answers background work, as the code
 tool does with `background`, is waited for here, on the server task, so the
 editor goes on meanwhile; `running` keeps that work while it runs, so
-`stop_agent_server_work!` reaches it. Each call goes to the store of the MCP log
-of the session, with its arguments, its answer,
-the time it held the editor and whether it was a fault.
+`stop_agent_server_work!` reaches it. Each call goes into the MCP log of `editor`,
+when the editor has one, with its arguments, its answer, the time it held the
+editor and whether it was a fault.
 
 When the client names its call in the `_meta` of the request, as Claude Code does
 with `claudecode/toolUseId`, the document that an `execute_julia_code` call
@@ -354,10 +354,10 @@ function render_mcp_tools(editor, tools::AbstractVector{Tool};
                     (text = _wait_for_mcp_work(text, editor.tools, call_id, fault, running))
                 # A picture goes to the client as an image, and to the log as a line.
                 is_picture = text isa LlmImage
-                record_mcp_call!(get_session_mcp_log_store(); method = "tools/call",
-                                 name = tool.name, arguments = _format_mcp_arguments(args),
-                                 answer = is_picture ? "A picture of $(length(text.data)) bytes." : string(text),
-                                 duration = held[], fault = fault[])
+                _record_answered_call!(editor; method = "tools/call",
+                                       name = tool.name, arguments = _format_mcp_arguments(args),
+                                       answer = is_picture ? "A picture of $(length(text.data)) bytes." : string(text),
+                                       duration = held[], fault = fault[])
                 content = is_picture ? ImageContent(data = text.data, mime_type = text.media_type) :
                           TextContent(text = text)
                 # A fault answers its text marked as an error, so the client reports
@@ -437,6 +437,14 @@ function _wait_for_mcp_work(work::BackgroundWork, set, call_id, fault::Ref{Bool}
     image === nothing ? result.output : image
 end
 
+# Write a call that a server of `editor` answered into the MCP log of that editor,
+# when the editor has one.
+function _record_answered_call!(editor; keywords...)
+    store = find_editor_part(editor, McpLogStore)
+    store === nothing || record_mcp_call!(store; keywords...)
+    nothing
+end
+
 # The arguments of a call as the MCP log shows them: the code alone when the call
 # runs code, else one `name = value` to a line.
 function _format_mcp_arguments(args::AbstractDict)
@@ -445,13 +453,13 @@ function _format_mcp_arguments(args::AbstractDict)
 end
 
 """
-    render_mcp_resources(resources) -> Vector{MCPResource}
+    render_mcp_resources(editor, resources) -> Vector{MCPResource}
 
 Render the given resources as `MCPResource` objects whose data providers return
-`TextResourceContents` carrying the body. Each read goes to the store of the MCP
-log of the session.
+`TextResourceContents` carrying the body. Each read goes into the MCP log of
+`editor`, when the editor has one.
 """
-function render_mcp_resources(resources::AbstractVector{Resource})
+function render_mcp_resources(editor, resources::AbstractVector{Resource})
     out = MCPResource[]
     for r in resources
         let res = r
@@ -465,14 +473,14 @@ function render_mcp_resources(resources::AbstractVector{Resource})
                     text = try
                         _run_on_default_pool(res.provider)
                     catch exception
-                        record_mcp_call!(get_session_mcp_log_store(); method = "resources/read",
-                                         name = res.uri, answer = sprint(showerror, exception),
-                                         duration = time() - started, fault = true)
+                        _record_answered_call!(editor; method = "resources/read",
+                                               name = res.uri, answer = sprint(showerror, exception),
+                                               duration = time() - started, fault = true)
                         rethrow()
                     end
-                    record_mcp_call!(get_session_mcp_log_store(); method = "resources/read",
-                                     name = res.uri, answer = string(text),
-                                     duration = time() - started)
+                    _record_answered_call!(editor; method = "resources/read",
+                                           name = res.uri, answer = string(text),
+                                           duration = time() - started)
                     TextResourceContents(uri = res.uri, mime_type = res.mime_type, text = text)
                 end,
             ))
@@ -491,5 +499,5 @@ end
 
 function _make_resources(editor)
     register_default_tools!(editor.tools)
-    render_mcp_resources(list_resources(editor.tools))
+    render_mcp_resources(editor, list_resources(editor.tools))
 end

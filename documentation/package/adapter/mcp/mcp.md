@@ -39,7 +39,7 @@ A server with a secret also sets `allowed_origins` of the transport to its own o
 `_make_tools(editor)` and `_make_resources(editor)` call `register_default_tools!` on `editor.tools`, and then render that set:
 
 - `render_mcp_tools(editor, tools; call_starter)` makes one `MCPTool` for each `Tool`. Each call runs with a starter of its evaluation (`run_with_evaluation_starter`, [agent.md](../../kernel/agent.md)), so a row of the task list that its code starts records who asked for it: the starter that `call_starter` gives for the id of the call, or `nothing` when the client names none. With no `call_starter`, as for the server that `run_editor!` starts, the starter is `WorkStarter(:client; name = "MCP client")` with the id of the call. An assistant passes its own `call_starter` to the server of the session of its agent, so the work of the agent names the assistant. The handler of each is a closure over the editor and the tool. It answers the text of the tool as a `TextContent`, which has no media type, so the `result_mime_type` of a tool does not reach the client. A handler that answers an `LlmImage` gives the client an `ImageContent` (`data`, `mime_type`), and the MCP log records "A picture of N bytes." in place of the answer.
-- `render_mcp_resources(resources)` makes one `MCPResource` for each `Resource`. Its data provider calls the provider of the resource and returns the text as `TextResourceContents`.
+- `render_mcp_resources(editor, resources)` makes one `MCPResource` for each `Resource`. Its data provider calls the provider of the resource and returns the text as `TextResourceContents`.
 
 The assistant in the window uses the same `ToolSet`, so a tool that a program registers before the server starts reaches both. The kernel `Tool` has no wire format: this package renders it for MCP, and each `Llm` adapter renders it for its provider; see [anthropic.md](../anthropic/anthropic.md) and [ollama.md](../ollama/ollama.md).
 
@@ -57,10 +57,12 @@ When `start_mcp!` can not connect the transport, it writes a fault record and a 
 
 ### The MCP log
 
-Each handler writes the call it answered into the store of the MCP log of the
-platform, `record_mcp_call!(get_session_mcp_log_store(); …)`: the method, the
-tool or the URI, the arguments (the code alone for `execute_julia_code`), the
-answer, the seconds the call held the editor, and whether it was a fault. A call
+Each handler writes the call it answered into the store of the MCP log of its
+editor, a `McpLogStore` that the wrapper `mcp_log` gives the editor as a part:
+`record_mcp_call!(store; …)`. An editor with no such part keeps no call. A call is
+written with the method, the tool or the URI, the arguments (the code alone for
+`execute_julia_code`), the answer, the seconds the call held the editor, and whether
+it was a fault. A call
 is a fault when its tool threw, or when the code of `execute_julia_code` threw,
 which the tool answers as a message; the tool set counts such exceptions
 (`get_evaluation_exception_count`), and a call that raises the count is a fault.

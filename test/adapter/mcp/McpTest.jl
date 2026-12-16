@@ -11,7 +11,7 @@ using ProjecturedKernel.AgentModule: get_agent_server_access, make_agent_server,
     start_agent_server!, stop_agent_server!
 using ProjecturedKernel.DeviceModule: Device
 using ProjecturedKernel.DocumentModule: DocumentWalk, get_document_title
-using ProjecturedKernel.EditorModule: Editor, drain_operations!, post_operation!,
+using ProjecturedKernel.EditorModule: Editor, drain_operations!, get_editor_part, post_operation!,
     run_editor!
 using ProjecturedKernel.FaultModule: get_fault_records
 using ProjecturedKernel.FeedModule: Feed, drain_changes!
@@ -23,8 +23,7 @@ using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
     search_references, strip_reference_types
 using ProjecturedPlatform.AssistantModule: Assistant
 using ProjecturedPlatform.FileSystemModule: Workspace
-using ProjecturedPlatform.McpLogModule: McpLog, McpLogFeed, get_session_mcp_log_store,
-    take_mcp_calls!
+using ProjecturedPlatform.McpLogModule: McpLogFeed, McpLogStore, read_mcp_calls
 using ProjecturedPlatform.MessageLogModule: MessageLogLogger, MessageLogStore,
     take_message_lines!
 using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
@@ -925,16 +924,15 @@ end
 
 # The MCP log holds each call that a client makes, in order: a read of a
 # resource, a call of code that answers, and a call of code that throws, which is
-# a fault. The client posts real requests to the server of a running loop.
+# a fault. The client posts real requests to the server of a running loop. The log
+# belongs to one editor, so a call that a tool of another editor answers is not in it.
 function test_mcp_log()
     @testset "the MCP log holds the calls that a client made" begin
         port = _find_free_mcp_port()
-        log = McpLog()
-        store = get_session_mcp_log_store()
-        take_mcp_calls!(store)
-        feed = McpLogFeed(; store, log)
+        feed = McpLogFeed()
+        log = feed.log
         editor = Editor(JsonString("x"), IdentityProjection(); backend = HeadlessBackend(),
-                        devices = Device[], feeds = Feed[feed])
+                        devices = Device[], feeds = Feed[feed], parts = Any[feed.store, log])
         answers = String[]
         @async begin
             try
@@ -971,6 +969,15 @@ function test_mcp_log()
         @test !marks_error(answers[2]) && marks_error(answers[3]) && marks_error(answers[4])
         @test all(e -> e.duration >= 0, entries)
         @test log.count == 4 && log.faults == 2
+        # A tool of another editor writes into the store of that editor alone.
+        other = Editor(JsonString("x"), IdentityProjection(); backend = HeadlessBackend(),
+                       devices = Device[], parts = Any[McpLogStore()])
+        probe = Tool("probe_other"; description = "a tool of the test", parameters = NamedTuple[],
+                     handler = (_, _) -> "fine")
+        only(render_mcp_tools(other, [probe])).handler(Dict{String,Any}())
+        (calls, _) = read_mcp_calls(get_editor_part(other, McpLogStore), 1)
+        @test [call.name for call in calls] == ["probe_other"]
+        @test drain_changes!(feed, editor) == 0 && log.count == 4
     end
 end
 

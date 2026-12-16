@@ -8,9 +8,10 @@ the answer, how long the call held the editor, and whether it was a fault.
 The server task writes a [`McpLogStore`](@ref) with no cell; a
 [`McpLogFeed`](@ref) moves the calls into the [`McpLog`](@ref) document of the
 session on the editor task, as the message log is filled. The wrapper
-`mcp_log = true` of `build_editor` adds the feed, and [`make_mcp_log_tool`](@ref)
-is the button of the toolbar that opens the log. The MCP adapter writes the
-store; this slice names no part of the adapter.
+`mcp_log = true` of `build_editor` adds the feed, and gives the editor the store and
+the log as parts; [`make_mcp_log_tool`](@ref) is the button of the toolbar that
+opens the log. The MCP adapter writes the store of the editor that it serves; this
+slice names no part of the adapter.
 """
 module McpLogModule
 
@@ -49,8 +50,7 @@ import ..NaturalModule: make_natural_graphics_rows
 import ..RosterModule: describe_roster_source, make_roster_source
 
 export McpCallEntry, McpLog, record_mcp_call!, get_session_mcp_log
-export McpLogStore, read_mcp_calls, attach_mcp_log_wake!, detach_mcp_log_wake!, take_mcp_calls!,
-       get_session_mcp_log_store
+export McpLogStore, read_mcp_calls, attach_mcp_log_wake!, detach_mcp_log_wake!, take_mcp_calls!
 export McpLogFeed, make_mcp_log_tool
 export McpLogTheme, ScaledMcpLogTheme
 export McpLogToWidget, make_mcp_log_projection
