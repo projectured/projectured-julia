@@ -5756,8 +5756,9 @@ end
 # width, one tuple per tab — `(label, icon, icon_w, gap, x, rw, button_w, text_w,
 # badges, button_h)`, where `label` is the name as it is drawn, `x`/`rw` are the tab's
 # left edge and full width in strip coordinates, `button_w` and `button_h` are the
-# size of its close button (0 when the pane is not `closable`), `text_w` is the width
-# that the name takes, and `badges` holds a `(badge, box, width, height)` for each
+# size of its close button (0 when the pane is not `closable`, and 0 for the tab
+# whose name holds the caret), `text_w` is the width that the name takes, and
+# `badges` holds a `(badge, box, width, height)` for each
 # badge after the text — the new-tab button's box (`new_x`/`new_w`, `new_w` 0 when the
 # pane has no `new_tab`), the menu button's box (`menu_x`/`menu_w`, `menu_w` 0 while
 # it does not show), and `view_w`, the width of the part of the strip that scrolls.
@@ -5765,7 +5766,14 @@ end
 # The first six fields come in the order a positional destructure reads them.
 # `box` is the shape of the pane, `buttons` holds the size of the close button of
 # each tab as its IO map printed it, or `nothing` for a tab with none, and `slot_w`
-# is the width that the slot gives the strip, or `nothing` with no slot. In a slot,
+# is the width that the slot gives the strip, or `nothing` with no slot.
+#
+# **The close button takes no width of its own.** It is drawn at the right edge of
+# its tab, over the end of the name, so a tab is as wide as what it says. A tab is
+# never narrower than `_LEAST_CLOSE_NAME` buttons, so the part of it beside the
+# button still opens it.
+#
+# In a slot,
 # the names shrink so that the tabs fit, and a name that shrinks is cut with "…"
 # (`_compute_name_cap`). When the names at their least width do not fit, the menu
 # button shows at the right end of the slot, and the rest of the slot is the view of
@@ -5781,6 +5789,9 @@ function _tab_strip_geometry(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTabbe
     # starts in.
     _, em_h = _text_size(p.measure, p.font, "M")
     closable = w.closable === true
+    # The tab whose name holds the caret shows no close button, so the button never
+    # covers the text that a person is editing.
+    caret = _find_tab_name_range(get_stored_selection(w))
     # An icon and a button are a square of one line times `icon_size`, and the
     # row is as tall as the largest of them and the line.
     side = scale_length(em_h, p.icon_size)
@@ -5807,10 +5818,11 @@ function _tab_strip_geometry(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTabbe
             badges_w += p.label_gap + bw
             tab_h = max(tab_h, bh)
         end
-        button = (closable && i <= length(buttons)) ? buttons[i] : nothing
+        button = (closable && i <= length(buttons) &&
+                  !(caret !== nothing && caret.index == i)) ? buttons[i] : nothing
         button_w, button_h = button === nothing ? (0, 0) : button
-        button_gap = button_w > 0 ? p.label_gap : 0
-        rest_w = badges_w + iw + gap + button_w + button_gap + pad_left + pad_right
+        # The close button is no part of the width: it draws over the end of the name.
+        rest_w = badges_w + iw + gap + pad_left + pad_right
         push!(parts, (label, icon, iw, gap, rest_w, tw, badges, button_w, button_h))
         tab_h = max(tab_h, th, iw, button_h)
     end
@@ -5821,7 +5833,6 @@ function _tab_strip_geometry(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTabbe
     menu_w = 0
     natural_w = sum((part[5] + part[6] for part in parts); init = 0) + new_w
     if slot_w !== nothing && natural_w > slot_w && !isempty(parts)
-        caret = _find_tab_name_range(get_stored_selection(w))
         least = p.minimum_name_ems * first(_text_size(p.measure, name_fonts[2], "M"))
         # A name keeps at least the least width, or its own when that is less; the
         # name that holds the caret keeps its own.
@@ -5841,7 +5852,10 @@ function _tab_strip_geometry(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTabbe
     for (i, (label, icon, iw, gap, rest_w, tw, badges, button_w, button_h)) in enumerate(parts)
         text_w = shown[i]
         text_w < tw && (label = _cut_tab_name(p.measure, name_fonts, label, text_w))
-        rw = rest_w + text_w
+        # As wide as what the tab says. The button covers the end of the name, so a
+        # short name widens its tab to `_LEAST_CLOSE_NAME` buttons: the button then
+        # covers half of it at most, and the half beside it still opens the tab.
+        rw = rest_w + max(text_w, _LEAST_CLOSE_NAME * button_w)
         push!(tabs, (label, icon, iw, gap, x, rw, button_w, text_w, badges, button_h))
         x += rw
     end
@@ -5938,10 +5952,20 @@ function _get_tab_part(g, tab, xx::Int, yy::Int)
     (x <= xx < x + width && y <= yy < y + height) ? :close : :tab
 end
 
-# The close button of a tab: the output that its IO map printed, at its box.
-function _push_tab_close_button!(result, g, tab, close_iomap)
+# The close button of a tab: the output that its IO map printed, at its box, on
+# `fill`, the fill of the tab. The button stands over the end of the name, so it
+# draws on that fill from `gap` before it to the right edge of the tab, and covers
+# the letters under it rather than printing over them. `radius` rounds that patch
+# as the tab is rounded.
+function _push_tab_close_button!(result, g, tab, close_iomap; fill = nothing, radius = 0, gap = 0)
     box = _get_tab_button_box(g, tab)
     (box === nothing || close_iomap === nothing) && return
+    if fill !== nothing
+        # Only the letters under the button are covered: the space after it holds no
+        # text, and a patch that reached the edge of the tab would blank a part of
+        # the tab that shows something else.
+        push!(result, GraphicsRect(box[1] - gap, g.coy, box[3] + gap, g.height; color = fill))
+    end
     push!(result, _make_canvas(box[1], box[2], Any[close_iomap.output]))
 end
 
@@ -6127,8 +6151,13 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
             tab_color = _get_state_color(p, w, :tab; state)
             header = Any[]
             if i == active
-                # Active tab: a raised background pill.
-                _push_panel!(header, tx, coy, rw, sel_h; fill=tab_color, radius=tab_radius)
+                # Active tab: a raised pill, round where the tab rises out of the
+                # strip and square where it meets its page, so the tab and the page
+                # read as one surface.
+                is_color_transparent(tab_color) ||
+                    push!(header, GraphicsRect(tx, coy, rw, sel_h; color = tab_color,
+                                               radius_tl = tab_radius, radius_tr = tab_radius,
+                                               radius_br = 0, radius_bl = 0))
             end
             # A press on a tab opens it, and on a tab of a pane that drags tabs it
             # grabs it too.
@@ -6161,16 +6190,17 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
                                            _build_badge_elements(p.badge, badge, badge_box, bw, bh)))
                 badge_x += bw
             end
-            # The close button sits at the tab's right edge. The open tab always
-            # shows it. Another tab shows it only while the pointer is on its
-            # header or on the button: a cell of its own canvas reads the mouse
-            # target, so a move redraws that canvas and not the strip. The button
-            # keeps its place while it is hidden, so no tab changes its width.
+            # The close button sits at the tab's right edge, over the end of the
+            # name: a tab is as wide as what it says. Every tab shows it only while
+            # the pointer is on its header or on the button: a cell of its own
+            # canvas reads the mouse target, so a move redraws that canvas and not
+            # the strip. It draws on the fill of its tab, so it covers the letters
+            # under it. The tab whose name holds the caret has no button.
             close = Any[]
-            _push_tab_close_button!(close, g, tabs[i], i <= length(buttons) ? buttons[i] : nothing)
-            if i == active
-                append!(header, close)
-            elseif !isempty(close)
+            _push_tab_close_button!(close, g, tabs[i], i <= length(buttons) ? buttons[i] : nothing;
+                                    fill = state === :selected ? tab_color : tab_strip_color,
+                                    radius = tab_radius, gap = p.label_gap)
+            if !isempty(close)
                 n = length(tabs)
                 push!(header, GraphicsCanvas(Int32(0), Int32(0), Int32(0), Int32(0),
                                              CellVector(@computation _is_tab_header_under_pointer(w, i, n) ? close : Any[]),
@@ -6652,6 +6682,10 @@ function _tab_strip_coordinate(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTab
     (x >= g.cox && x < g.cox + g.view_w) || return nothing
     x + _tab_scroll_offset(w, g, g.view_w)
 end
+
+# How many close buttons wide a tab is at the least, so that the button, which
+# covers the end of the name, leaves a part of the tab to press.
+const _LEAST_CLOSE_NAME = 2
 
 # The width of the line that marks the place where a dragged tab would land.
 const _TAB_DROP_LINE_WIDTH = 2
