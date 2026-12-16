@@ -229,6 +229,11 @@ _field_entry(p::ObjectNodeToSyntaxNode, recursion, obj, ctx, fn::Symbol) =
                     make_child_context(ctx, FieldReferenceStep(string(fn)))) :
         nothing)
 
+# The names of the fields that a print of `obj` shows. A measure of text shows its
+# type name alone, because its fields hold the bytes of the fonts that it read.
+_get_printed_fields(obj) = try fieldnames(typeof(obj)) catch; () end
+_get_printed_fields(::TextMeasure) = ()
+
 # The (reactive) syntax output of a field entry — read inside the output cell so a
 # field change repaints; the `<undefined>` leaf for an absent field.
 _field_value(p::ObjectNodeToSyntaxNode, fim) =
@@ -310,7 +315,7 @@ function print_document(p::ObjectNodeToSyntaxNode, recursion, obj, ctx)
 
     # Struct: render as `TypeName { field … }` — the type name labels the
     # brace block (outside it), and the fields are indented one level inside.
-    fnames = try fieldnames(T) catch; () end
+    fnames = _get_printed_fields(obj)
     fnames = filter(fn -> fn != :ref && fn != :mouse_target && (fn != :selection || p.include_selection), fnames)
     if p.filter !== nothing
         fnames = filter(fn -> isdefined(obj, fn) && p.filter(_unwrap_cell(getfield(obj, fn))), fnames)

@@ -1,4 +1,6 @@
-using ProjecturedPlatform.StyleModule: Appearance, ColorRole, resolve_theme_color
+using ProjecturedPlatform.GraphicsModule: GraphicsText
+using ProjecturedPlatform.StyleModule: Appearance, ColorRole, FontFileMeasure, StyleFont,
+    compute_text_extent, resolve_theme_color
 using ProjecturedPlatform.SyntaxModule: ObjectFieldToSyntax, ObjectToSyntax, SyntaxLeaf,
     SyntaxNode, SyntaxToText, print_object
 using ProjecturedPlatform.TextModule: TextToString
@@ -124,6 +126,15 @@ end # @testset
     text = string(print_object((; keys = Memory{String}(undef, 2), name = "x")))
     @test occursin("keys", text) && occursin("\"x\"", text)
     @test occursin("\"a\"", string(print_object(Dict("a" => 1))))
+end # @testset
+
+@testset "a reflected text prints its measure as a type name, also when the measure read a font" begin
+    drawn = GraphicsText("hello", 10, 20; font = StyleFont("DejaVu Sans", 14), measure = FontFileMeasure())
+    compute_text_extent(drawn)
+    text = string(print_object(drawn))
+    @test occursin("measure FontFileMeasure\n", text)
+    @test occursin("\"hello\"", text)
+    @test length(text) < 1000
 end # @testset
 
 end # test_object_field_to_syntax

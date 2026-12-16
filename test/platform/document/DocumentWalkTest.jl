@@ -1,4 +1,6 @@
+using ProjecturedPlatform.GraphicsModule: GraphicsText
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, compute_text_extent
 
 """
 `DocumentModule`'s `walk_document` — the one reflection walk, and the two searches
@@ -219,6 +221,16 @@ end
 # ── A predicate that throws ───────────────────────────────────────────────
 # The predicate reads a field that the collection and the leaves do not have, so
 # it throws on them.
+@testset "a search of a drawn text does not go into the fonts of its measure" begin
+    drawn = GraphicsText("hello", 10, 20; font = StyleFont("DejaVu Sans", 14), measure = FontFileMeasure())
+    compute_text_extent(drawn)
+    @test !isempty(drawn.measure.store.fonts)
+    found = search_documents(drawn, "hello")
+    @test only(found) === drawn
+    @test is_search_complete(found)
+    @test isempty(search_documents(drawn, value -> value isa Dict; raw = true))
+end
+
 @testset "an exception of the predicate: on_error answers, a stop exception passes" begin
     nested = CellVector([PrimitiveString("Alice"), PrimitiveNumber(7)])
     reads_value(v) = v.value == "Alice"

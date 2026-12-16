@@ -19,6 +19,10 @@ What a layout measures text with. It answers three questions:
 """
 abstract type TextMeasure end
 
+# A drawn text keeps its measure, and a measure can hold the bytes of the fonts that
+# it read, so a walk of the documents does not go into it.
+is_walk_opaque(::TextMeasure) = true
+
 """
     FontMetrics(ascent, descent, line_gap)
 
@@ -111,6 +115,11 @@ end
 FontFileMeasure() = FontFileMeasure(FontStore())
 
 Base.show(io::IO, ::FontFileMeasure) = print(io, "FontFileMeasure()")
+
+# A file writes a measure as the call that makes one: the fonts come from the font
+# files again, so a saved drawing holds none of their bytes.
+is_pred_constructible(::Type{FontFileMeasure}) = true
+pred_arguments(::FontFileMeasure) = (), Pair{Symbol,Any}[]
 
 # The metrics of the font file at `path`, at `size` logical pixels.
 function _get_file_metrics(store::FontStore, path::AbstractString, size::Real)

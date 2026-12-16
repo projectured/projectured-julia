@@ -7,7 +7,8 @@ and read back from that text.
 
 using Test
 using ProjecturedPlatform.SerializationModule
-using ProjecturedPlatform.StyleModule: StyleFont, StyleColor
+using ProjecturedPlatform.GraphicsModule: GraphicsText
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, StyleColor, compute_text_extent
 using ProjecturedPlatform.TextModule: TextBlock, TextString
 using ProjecturedPlatform.WidgetModule: WidgetTable, WidgetLabel, WidgetScrollPane
 using ProjecturedKernel.DocumentModule: @document
@@ -196,6 +197,18 @@ function test_pred_file()
         @test string.content == "hello"
         @test string.font.family == "DejaVu Sans"
         @test string.font_color.red == 1.0
+        @test print_pred_text(loaded) == text
+    end
+
+    @testset "a drawn text reads back with a measure that measures the same, and the file holds no font" begin
+        drawn = GraphicsText("hello", 10, 20; font = StyleFont("DejaVu Sans", 14), measure = FontFileMeasure())
+        extent = compute_text_extent(drawn)
+        text = print_pred_text(drawn)
+        @test occursin("measure = FontFileMeasure(),", text)
+        @test length(text) < 1000
+        loaded = parse_pred_text(text)
+        @test (loaded.text, loaded.x, loaded.y) == ("hello", 10, 20)
+        @test compute_text_extent(loaded) == extent
         @test print_pred_text(loaded) == text
     end
 

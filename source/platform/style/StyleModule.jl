@@ -24,7 +24,7 @@ import TOML
 
 # Imported to extend: this module adds a method to each of these.
 import ..CellModule: set_cell_computation!
-import ..DocumentModule: copy_document, get_document_title, get_view_state_fields,
+import ..DocumentModule: copy_document, get_document_title, get_view_state_fields, is_walk_opaque,
                           replace_wrapped_document!
 import ..OperationModule: evaluate_operation
 import ..SerializationModule: is_pred_constructible, pred_arguments, make_pred_document,
