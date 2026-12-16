@@ -1,8 +1,8 @@
 # The editor moves to Giulia
 
-> **Status (2026-12-17):** written on the word of the owner, after a discussion on 2026-12-16 and 2026-12-17. The
-> owner decided the points of section 2. The other choices are proposals of the assistant, which the owner did not
-> approve yet. No step started.
+> **Status (2026-12-17):** approved by the owner, after a discussion on 2026-12-16 and 2026-12-17. The owner decided
+> the points of section 2. The other choices are proposals of the assistant, which the owner approved with the plan. No
+> step started.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/`:
