@@ -2,11 +2,11 @@
 """agent-record: the raw data of everything that the agents of this machine do.
 
 The record holds what happened and when, and no conclusion: a report decides later which
-command was a test. Each line is one JSON object in DAY/activity.jsonl under the folder
+command was a test. Each line is one JSON object in a file of the folder of its day under
 ~/.local/state/agent-record. The folder is private to its user, because it holds commands
 and sources.
 
-The sources of the lines (the field `source`):
+The lines of activity.jsonl, by their field `source`:
 
     hook     each event of a Claude Code session, under its own name (`PreToolUse`, ...): the
              session, the agent, the tool, its whole input and the first part of its answer.
@@ -16,6 +16,18 @@ The sources of the lines (the field `source`):
              time and the peak memory of the command with all its children.
     group    the last numbers of a control group whose command left a child behind, or whose
              recorder was killed.
+
+The service writes the other files:
+
+    sample.jsonl     each second the use of the machine and of each control group that worked,
+                     each start and end of a process, and at times the own and the shared
+                     memory of each process that worked.
+    snapshot.jsonl   the files of each checkout that the agents work in, as a commit in the git
+                     store snapshot/store.git. The repository of the checkout does not change.
+    context.jsonl    the machine, its kernel and the Julia programs that ran on it.
+
+A day that is over is compressed, and a day older than 90 days goes. When the disk has less
+than 50 GB free, the recorder turns itself off.
 
 A shell command runs in a control group of its own. The service agent-record.service owns the
 folder of these groups. A command starts inside its group, so no process has to move.
@@ -63,11 +75,12 @@ EVENTS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostT
 MESSAGES = ("prompt", "last_assistant_message", "compact_summary", "custom_instructions", "session_title")
 # The tools that change no file. Each other tool can, so a snapshot follows it.
 READERS = {"Read", "Grep", "Glob", "ToolSearch", "Skill", "WebFetch", "WebSearch", "TaskStop", "AskUserQuestion"}
-PROCESS_SECONDS = 2          # between two samples of the processes
+LIST_SECONDS = 2             # between two lists of the control groups
+PROCESS_SECONDS = 2          # at least, between two samples of the processes
 KIND_SECONDS = 5             # between two looks at the kinds of memory of a group
 LOOK_SECONDS = 30            # at least, between two looks at the memory of each process
 ROUND_SECONDS = 60           # at least, between two rounds of snapshots of all active checkouts
-WORK_SHARE = 0.005           # a look and a round wait until they are this part of the time
+WORK_SHARE = 0.003           # the processes, a look and a round wait until each is this part of the time
 ACTIVE_SECONDS = 3600        # a checkout is active for this time after a session named it
 FILE_LIMIT = 10_000_000      # bytes of one file in a snapshot
 SCRATCH_FILE_LIMIT = 1_000_000
@@ -180,27 +193,45 @@ def find_groups():
         return None
 
 
+def read_text(path):
+    """The text of a file of the kernel, or an empty text when it is gone or not for us."""
+    try:
+        handle = os.open(path, os.O_RDONLY)
+        try:
+            parts = [os.read(handle, 1 << 16)]
+            while parts[-1]:
+                parts.append(os.read(handle, 1 << 16))
+        finally:
+            os.close(handle)
+        return b"".join(parts).decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def read_numbers(text, keys):
+    """The numbers of the lines `key value` or `key: value kB`, under the names in `keys`."""
+    numbers = {}
+    for line in text.splitlines():
+        words = line.replace(":", " ", 1).split()
+        if words and words[0] in keys:
+            numbers[keys[words[0]]] = int(words[1]) * (1024 if words[-1] == "kB" else 1)
+    return numbers
+
+
+def read_processor(text):
+    """The seconds of processor time in the text of a file cpu.stat."""
+    numbers = read_numbers(text, {"usage_usec": "cpu_seconds", "user_usec": "user_seconds", "system_usec": "system_seconds"})
+    return {name: number / 1e6 for name, number in numbers.items()}
+
+
 def read_usage(group):
     """The numbers of a control group: the processor time in seconds, the memory in bytes."""
-    usage = {}
+    usage = read_processor(read_text(group + "/cpu.stat"))
     for name, key in (("memory.peak", "memory_peak"), ("memory.current", "memory_current")):
-        try:
-            with open(os.path.join(group, name)) as handle:
-                usage[key] = int(handle.read())
-        except (OSError, ValueError):
-            pass
-    for name, keys in (("cpu.stat", {"usage_usec": "cpu_seconds", "user_usec": "user_seconds",
-                                     "system_usec": "system_seconds"}),
-                       ("memory.events", {"oom_kill": "oom_kills"})):
-        try:
-            with open(os.path.join(group, name)) as handle:
-                for line in handle:
-                    key, value = line.split()
-                    if key in keys:
-                        usage[keys[key]] = int(value) / 1e6 if key.endswith("_usec") else int(value)
-        except (OSError, ValueError):
-            pass
-    return usage
+        text = read_text(os.path.join(group, name))
+        if text:
+            usage[key] = int(text)
+    return usage | read_numbers(read_text(group + "/memory.events"), {"oom_kill": "oom_kills"})
 
 
 def is_populated(group):
@@ -360,31 +391,6 @@ def record_shell(command):
 
 # ── The samples ───────────────────────────────────────────────────────────────
 
-def read_text(path):
-    """The text of a file of the kernel, or an empty text when it is gone or not for us."""
-    try:
-        handle = os.open(path, os.O_RDONLY)
-        try:
-            parts = [os.read(handle, 1 << 16)]
-            while parts[-1]:
-                parts.append(os.read(handle, 1 << 16))
-        finally:
-            os.close(handle)
-        return b"".join(parts).decode("utf-8", "replace")
-    except OSError:
-        return ""
-
-
-def read_numbers(text, keys):
-    """The numbers of the lines `key value` or `key: value kB`, under the names in `keys`."""
-    numbers = {}
-    for line in text.splitlines():
-        words = line.replace(":", " ", 1).split()
-        if words and words[0] in keys:
-            numbers[keys[words[0]]] = int(words[1]) * (1024 if words[-1] == "kB" else 1)
-    return numbers
-
-
 class Samples:
     """What the machine, each control group and each process of the user use, as lines of
     sample.jsonl. A group and a process have a line only when their numbers changed."""
@@ -405,7 +411,8 @@ class Samples:
         self.others = set()    # the numbers of the processes of other users
         self.programs = set()  # the files of the Julia programs that ran
         self.looks = 0
-        self.processes_at = self.kinds_at = 0.0
+        self.names = []        # the groups of the last list
+        self.list_at = self.processes_at = self.kinds_at = 0.0
 
     def list_groups(self):
         """Each group of this user, and of the rest of the machine only the highest groups."""
@@ -421,38 +428,41 @@ class Samples:
             waiting += [name for name in inner if name == "user.slice" or name.startswith(self.user)]
 
     def sample_groups(self):
-        seen = set()
-        has_kinds = time.monotonic() >= self.kinds_at
+        now = time.monotonic()
+        has_kinds = now >= self.kinds_at
         if has_kinds:
-            self.kinds_at = time.monotonic() + KIND_SECONDS - 0.5
-        for group in self.list_groups():
-            seen.add(group)
+            self.kinds_at = now + KIND_SECONDS - 0.5
+        if now >= self.list_at:
+            self.list_at = now + LIST_SECONDS - 0.5
+            self.names = list(self.list_groups())
+        for group in self.names:
             folder = os.path.join(CGROUP_ROOT, group)
-            numbers = (read_text(folder + "/cpu.stat").partition("\n")[0], read_text(folder + "/memory.current"))
+            processor, memory = read_text(folder + "/cpu.stat"), read_text(folder + "/memory.current")
             known = self.groups.get(group)
-            if known == numbers:
+            if known == (processor, memory) or not processor:
                 continue
-            self.groups[group] = numbers
-            fields = {"group": group, **read_usage(folder)}
+            self.groups[group] = (processor, memory)
+            fields = {"group": group, **read_processor(processor)}
+            if memory:
+                fields |= {"memory_current": int(memory), "memory_peak": int(read_text(folder + "/memory.peak") or 0)}
             if has_kinds or known is None:
                 fields |= read_numbers(read_text(folder + "/memory.stat"), self.GROUP_MEMORY)
+                fields |= read_numbers(read_text(folder + "/memory.events"), {"oom_kill": "oom_kills"})
                 fields["swap"] = int(read_text(folder + "/memory.swap.current") or 0)
             yield "group", fields
-        for group in self.groups.keys() - seen:
+        for group in self.groups.keys() - set(self.names):
             del self.groups[group]
             yield "group gone", {"group": group}
 
     def sample_machine(self):
         """The numbers of the whole machine. `rest` is the memory that the kernel charges to no
         group below the root, by its kind."""
-        names = ("user", "nice", "system", "idle", "wait", "interrupt", "soft_interrupt", "steal")
-        times = [int(word) / self.tick for word in read_text("/proc/stat").partition("\n")[0].split()[1:9]]
         pressure = {}
         for name in ("cpu", "memory", "io"):
             for line in read_text(f"/proc/pressure/{name}").splitlines():
                 pressure[f"{name}_{line.split()[0]}"] = int(line.rpartition("=")[2]) / 1e6
         pages = read_numbers(read_text("/proc/vmstat"), {"pgpgin": "disk_read", "pgpgout": "disk_written"})
-        return {"processor": dict(zip(names, times)), **read_numbers(read_text("/proc/meminfo"), self.MACHINE_MEMORY),
+        return {**read_processor(read_text(CGROUP_ROOT + "/cpu.stat")), **read_numbers(read_text("/proc/meminfo"), self.MACHINE_MEMORY),
                 "root": read_numbers(read_text(CGROUP_ROOT + "/memory.stat"), self.GROUP_MEMORY),
                 "pressure": pressure, **{name: number * 1024 for name, number in pages.items()}}
 
@@ -475,7 +485,7 @@ class Samples:
     def sample_processes(self):
         if time.monotonic() < self.processes_at:
             return
-        self.processes_at = time.monotonic() + PROCESS_SECONDS - 0.5
+        begin = time.thread_time()
         here = {int(name) for name in os.listdir("/proc") if name.isdigit()}
         self.others &= here
         for number in here - self.others:
@@ -508,6 +518,7 @@ class Samples:
                 known.update(used)
         for number in self.processes.keys() - here:
             yield "process end", self.processes.pop(number)
+        self.processes_at = time.monotonic() + max(PROCESS_SECONDS - 0.5, (time.thread_time() - begin) / WORK_SHARE)
 
     def sample(self):
         at = time.time()
@@ -1113,7 +1124,7 @@ class Trial:
         import subprocess
         self.home, self.root = os.path.join(folder, "home"), os.path.join(folder, "root")
         self.unit = f"{SERVICE}-trial-{os.getpid()}"
-        write_copy(self.home, self.root, lambda text: text.replace("LOOK_SECONDS = 30 ", "LOOK_SECONDS = 1 ").replace("WORK_SHARE = 0.005 ", "WORK_SHARE = 1.0 ")
+        write_copy(self.home, self.root, lambda text: text.replace("LOOK_SECONDS = 30 ", "LOOK_SECONDS = 1 ").replace("WORK_SHARE = 0.003 ", "WORK_SHARE = 1.0 ")
                    .replace("DISK_LIMIT = 50_000_000_000 ", "DISK_LIMIT = 0 "))
         os.makedirs(self.root, mode=0o700)
         self.shell = os.path.join(self.home, "shell")
@@ -1254,8 +1265,9 @@ def check_files(folder, expect):
         expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "its snapshots go on when it is small again")
         count = len(read_snapshots(project))
         take("hook", "PostToolUse", tool_name="Read", tool_input={"file_path": project + "/new.jl"})
+        take("hook", "PostToolUse", tool_name="Bash", tool_input={"command": f"ls {project}"})
         take(command="true")
-        expect(len(read_snapshots(project)) == count, "a tool that only reads and a command that names no checkout ask for no snapshot")
+        expect(len(read_snapshots(project)) == count, "a tool that only reads, the tool Bash and a command that names no checkout ask for no snapshot")
         snapshots.round_at = 0
         take(command="true")
         expect(len(read_snapshots(project)) == count + 1, "a round takes a snapshot of each active checkout")
@@ -1291,6 +1303,23 @@ def check_files(folder, expect):
         expect(read_tree(first["tree"])["source/a.jl"] == "a = 1\n", "the snapshots of the days that stay are there after that")
         snapshots.remove_old("9999-12-31")
         expect(run_git(snapshots.store, ["for-each-ref"]) == b"", "the snapshots of a day that is too old go")
+        times = []
+
+        def work():
+            times.append(time.monotonic())
+            if len(times) == 4:
+                raise SystemExit
+            if len(times) == 1:
+                raise ValueError("a fault of the work")
+            return 0.2
+
+        try:
+            run_each(0.01, work)
+        except SystemExit:
+            pass
+        faults = [line for line in read_day_file(os.path.basename(find_day_folder(time.time())), "activity") if b"a fault of the work" in line]
+        expect(len(faults) == 1 and times[1] - times[0] < 0.15 and times[3] - times[1] >= 0.39,
+               "the service goes on after a fault, and waits as long as its work asks")
         DISK_LIMIT, NOTIFIER = 10 ** 18, "true"
         house.check_disk()
         expect(is_off(), "the recorder is off when the disk has too little room")

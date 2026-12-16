@@ -4,9 +4,11 @@
 
 `tool/agent-record` writes a line when an agent of Claude Code starts and ends
 something: a tool call, a shell command, a wait for a permission. The lines hold
-the time, the exit code, the processor time and the memory. The program draws no
-conclusion, so a later question can use the old lines. This guide says what the
-record holds, how to install the recorder, and how to stop it.
+the time, the exit code, the processor time and the memory. Its service also
+samples the machine each second and keeps the files that each command started
+with. The program draws no conclusion, so a later question can use the old lines.
+This guide says what the record holds, how to install the recorder, and how to
+stop it.
 
 ## What you need
 
@@ -19,9 +21,9 @@ record holds, how to install the recorder, and how to stop it.
 
 ## What the record holds
 
-The folder `~/.local/state/agent-record` has one folder for each day, with the
-file `activity.jsonl`. Each line is one JSON object. Its field `source` says who
-wrote it:
+The folder `~/.local/state/agent-record` has one folder for each day. Each line
+of a file is one JSON object with its `source`, its `event` and its `time`. The
+file `activity.jsonl` says what the agents did:
 
 | Source | Lines |
 | --- | --- |
@@ -47,8 +49,56 @@ Three facts help to read the lines:
 - A command that the person cancels has no hook at its end. Its `shell` lines
   have the signal and the end.
 
-**The record is private.** It holds whole commands and the input of each tool,
-also from private repositories. Only you can read the folder, and the program
+### The samples
+
+The service writes `sample.jsonl`. A control group and a process have a line only
+when their numbers changed:
+
+| Event | When | What it holds |
+| --- | --- | --- |
+| `machine` | each second | the processor time, the memory, the disk and the pressure of the machine; `root` is what the kernel counts for all groups together |
+| `group` | each second | the processor time, the memory and the peak of one control group; each 5 seconds also the kinds of its memory |
+| `group gone` | when it goes | the name |
+| `process start`, `process end` | each 2 seconds | the program, the arguments, the folder, the group and the `JULIA_` variables; at the end the processor time |
+| `process memory` | each 30 seconds or less often | the own part and the shared part of the memory of a process |
+
+The groups of the user are all there. The rest of the machine has only its
+highest groups. A process that lives less than two seconds can be missing, but
+its group has its processor time. The kernel charges a page to one group only,
+so the memory of the groups next to each other can be added. A group contains the
+numbers of the groups inside it.
+
+### The snapshots
+
+The service takes a snapshot of a checkout at the start and at the end of each
+command that names it, after each edit of a file in it, and in a round of all
+checkouts that an agent used in the last hour. `snapshot.jsonl` has a line for
+each one, with the branch, the commit and the `tree`. Two lines with the same
+`tree` mean that no file changed.
+
+A snapshot holds the files that git follows and the new files. It also holds the
+`Manifest.toml` and `LocalPreferences.toml` files beside each `Project.toml`,
+because Julia loads them also when git ignores them. It leaves out each file
+above 10 MB and names it in `left_out`. A checkout with more than 30,000 changed
+files, or more than 1 GB of them, has a line `too large` with its commit only.
+The scratch folder of a session has snapshots too, without its logs.
+
+The files are in a git store of the recorder, so the repository does not change.
+To get the files of a snapshot into an empty folder:
+
+```bash
+git --git-dir ~/.local/state/agent-record/snapshot/store.git archive <tree> | tar x -C <folder>
+```
+
+### The days
+
+A day that is over is compressed. A day older than 90 days goes, with its
+snapshots. When the disk has less than 50 GB free, the recorder turns itself off
+and shows a notification. `context.jsonl` describes the machine and the Julia
+programs that ran.
+
+**The record is private.** It holds whole commands, the input of each tool and
+the sources, also from private repositories. Only you can read the folder, and the program
 sends nothing. The messages of the person and of the model are not in it, only
 their length.
 
@@ -66,7 +116,8 @@ their length.
 2. Add the printed lines to `~/.claude/settings.json`. The program does not write
    that file.
    The sessions that are open use the new settings at once.
-3. Run a command in a session of Claude Code. Then look at the number of lines:
+3. Run a command in a session of Claude Code. Then look at the number of lines
+   and at the size:
 
    ```bash
    tool/agent-record status
@@ -80,7 +131,8 @@ After a change of the program, run `install` again.
 tool/agent-record off
 ```
 
-This command stops all sources at once, also in the sessions that are open.
+This command stops all sources at once, also in the sessions that are open. The
+service stays and does nothing until the recorder is on.
 `tool/agent-record on` starts them again. To remove the recorder:
 
 1. Remove the lines from `~/.claude/settings.json`.
@@ -117,9 +169,10 @@ python3 tool/agent-record selftest
 ```
 
 The self test runs commands with and without the recorder and compares the
-output and the exit code. It uses a folder and a service of its own. CI runs it.
+output and the exit code. It also takes snapshots of a small repository and
+compares the files. It uses a folder and a service of its own. CI runs it.
 Where systemd does not run for the user, it prints a `note` line and skips the
-checks of the control groups.
+checks of the control groups and of the samples.
 
 ```bash
 tool/agent-record measure
