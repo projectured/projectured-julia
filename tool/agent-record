@@ -849,6 +849,7 @@ class House:
     def close_days(self, now, today):
         import shutil
         first = time.strftime("%Y-%m-%d", time.localtime(now - KEEP_DAYS * 86400))
+        has_closed = False
         for day in sorted(os.listdir(ROOT)):
             folder = os.path.join(ROOT, day)
             if len(day) != 10 or day[:2] != "20" or day >= today:
@@ -859,7 +860,10 @@ class House:
             for name in sorted(os.listdir(folder)):
                 if name.endswith((".jsonl", ".jsonl.closing")):
                     self.compress_file(os.path.join(folder, name.removesuffix(".closing")))
-        self.snapshots.remove_old(first)
+                    has_closed = True
+        # To pack the store costs much, so a new start of the service on the same day does not.
+        if has_closed:
+            self.snapshots.remove_old(first)
 
     def compress_file(self, path):
         """Put the lines of `path` at the end of `path`.gz, and remove `path`."""
@@ -1299,6 +1303,7 @@ def check_files(folder, expect):
             write(last + "/activity.jsonl", line)
             house.close_days(now, today)
         expect(not os.path.exists(old), "a day that is too old goes")
+        expect(os.listdir(snapshots.store + "/objects/pack"), "the store is packed when a day is closed")
         expect(os.listdir(last) == ["activity.jsonl.gz"] and [*read_day_file(os.path.basename(last), "activity")] == [b"1\n", b"2\n"],
                "a closed day is compressed, also the lines that come late")
         expect(read_tree(first["tree"])["source/a.jl"] == "a = 1\n", "the snapshots of the days that stay are there after that")
