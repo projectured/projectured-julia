@@ -26,8 +26,16 @@ using ProjecturedPlatform.WidgetModule: WidgetShell, WidgetTabbedPane, WidgetThe
 function test_widget_tree()
 @testset "WidgetTree hover + collapse" begin
 
-# Deterministic measure ⇒ row_height = 16 + 2*2 = 20, indent 12, chevron column 16.
+# Deterministic measure ⇒ a line of 16, indent 12, chevron column 16. The height of
+# a row is that line and the padding of a row of the theme, which `_ROW` holds, and
+# `_IN_ROW` is a point inside a row that lands on its text.
 _det = FixedMeasure(8, 12, 4, 0)
+_ROW = 16 + Int(compute_theme_defaults(WidgetTheme).tree_row_padding.top[]) +
+            Int(compute_theme_defaults(WidgetTheme).tree_row_padding.bottom[])
+_IN_ROW = _ROW ÷ 2
+# The rows that the view of `_print_tree_pane` shows, the last one in part.
+_VIEW_HEIGHT = 200
+_VIEW_ROWS = cld(_VIEW_HEIGHT, _ROW)
 _w2g = WidgetToGraphics(; measure = _det)
 _treeproj = nothing
 for (T, pr) in _w2g.dispatch
@@ -103,20 +111,20 @@ end
                                  if e isa GraphicsText && e.text == text).x) + 8 + 1
 
     # Off the label, on the chevron, the part under the pointer is the node.
-    _mtt_move!(driver, r1.chevron_x0 + 2, r1.y0 + 2, 1.0)
+    _mtt_move!(driver, r1.chevron_x0 + 2, r1.y0 + _IN_ROW, 1.0)
     @test get_mouse_target(w) == _node([1])
 
     # On the label of another row it is the character under the pointer, and the
     # row of its node lights, from the start of the path.
-    _mtt_move!(driver, on_label(2, "a.jl"), r2.y0 + 2, 1.1)
+    _mtt_move!(driver, on_label(2, "a.jl"), r2.y0 + _IN_ROW, 1.1)
     @test get_mouse_target(w) == concat_references(_node([1, 1]), ConcreteReference(RangeReferenceStep(1, 1), EmptyReference()))
     @test any(Int(r.h[]) == r2.height for r in _bands(io, 2))
     @test all(Int(r.h[]) == 0 for r in _bands(io, 1))
 
     # The reader of the tree answers a move on a label, and no other move: the
     # move names the node there.
-    @test _readop(io, MouseMove(r1.chevron_x0 + 2, r1.y0 + 5, MouseButtons(), _mods; time = 0.0)) === nothing
-    @test _readop(io, MouseMove(on_label(1, "src"), r1.y0 + 5, MouseButtons(), _mods; time = 0.0)) isa
+    @test _readop(io, MouseMove(r1.chevron_x0 + 2, r1.y0 + _IN_ROW, MouseButtons(), _mods; time = 0.0)) === nothing
+    @test _readop(io, MouseMove(on_label(1, "src"), r1.y0 + _IN_ROW, MouseButtons(), _mods; time = 0.0)) isa
           ReplaceMouseTargetOperation
 
     # The leave of the window clears it.
@@ -146,7 +154,7 @@ end
     # A click on the label (past the chevron column) selects instead of toggling.
     w2, io2 = _fresh()
     r = io2.geometry.rows[1]
-    op = _readop(io2, MouseClick(:left, r.chevron_x1 + 20, r.y0 + 2, _mods; time = 0.0))
+    op = _readop(io2, MouseClick(:left, r.chevron_x1 + 20, r.y0 + _IN_ROW, _mods; time = 0.0))
     @test op isa ReplaceSelectionOperation
 end
 
@@ -184,11 +192,11 @@ end
 @testset "a rest of the pointer on a row shows the tooltip of its node" begin
     w = WidgetTree(Any[WidgetTreeNode(:file, "notes", Any[]; tooltip = "unsaved edits"), "README"])
     io = print_document(_treeproj, w)
-    op = _readop(io, MouseDwell(30, 2, _mods; time = 0.0))
+    op = _readop(io, MouseDwell(30, _IN_ROW, _mods; time = 0.0))
     @test op isa OpenTooltipOperation
     @test op.layers[1][1] == "notes" && op.layers[1][2].text == "unsaved edits"
     # A row whose node has no tooltip says nothing.
-    @test _readop(io, MouseDwell(30, 22, _mods; time = 0.0)) === nothing
+    @test _readop(io, MouseDwell(30, _ROW + _IN_ROW, _mods; time = 0.0)) === nothing
 end
 
 @testset "each row draws its light band, its selection band and the mark of the current page" begin
@@ -198,12 +206,12 @@ end
     @test all(Int(r.h[]) == 0 for r in bands)           # none active yet
     # Row 1 the part under the pointer → one of its bands gains the row's height.
     getfield(w, :mouse_target)[] = _node([1])
-    @test any(Int(r.h[]) == 20 for r in _bands(io, 1))
+    @test any(Int(r.h[]) == _ROW for r in _bands(io, 1))
     @test all(Int(r.h[]) == 0 for r in _bands(io, 2))   # the next row stays dark
     # The row that the tree names as current gets the mark: a narrow bar as high as
     # the row, and no other row does.
     w.current = io.geometry.rows[2].path
-    marks = [r for r in _bands(io, 2) if Int(r.w[]) < 10 && Int(r.h[]) == 20]
+    marks = [r for r in _bands(io, 2) if Int(r.w[]) < 10 && Int(r.h[]) == _ROW]
     @test length(marks) == 1
     @test all(Int(r.h[]) == 0 for r in _bands(io, 3))
 end
@@ -230,7 +238,7 @@ end
     after = collect(_rows_canvas(io).elements)
     @test length(after) == 5
     @test after[1] === before[1] && after[4] === before[2] && after[5] === before[3]
-    @test Int(after[4].y) == 3 * 20
+    @test Int(after[4].y) == 3 * _ROW
     @test chevron(after[1]).text == down
     @test doc_chevron.text == right
 end
@@ -328,10 +336,10 @@ end
     # and the pane walks to the ends of the list.
     @test _rows_canvas(io).elements isa ListNode && Int(_rows_canvas(io).h) == 0
     @test WidgetModule._has_no_extent_along(io.output, :y)
-    # A walk down one viewport of 200 pixels reaches its ten rows of 20 pixels.
-    @test _walk_tree_rows(io, 200) == 10 && made[] <= 20
+    # A walk down a viewport of ten rows reaches those ten rows.
+    @test _walk_tree_rows(io, 10 * _ROW) == 10 && made[] <= 20
     # A click on the fourth row selects the second run.
-    op = _readop(io, MouseClick(:left, 100, 3 * 20 + 5, _mods; time = 0.0))
+    op = _readop(io, MouseClick(:left, 100, 3 * _ROW + _IN_ROW, _mods; time = 0.0))
     @test op isa ReplaceSelectionOperation && WidgetModule._wtree_ref_path(op.path) == [1, 1, 2]
     # An Alt+click on the label of that run, where its forward map puts it, gives
     # the caret in the label.
@@ -346,8 +354,8 @@ end
     @test WidgetModule._wtree_ref_path(_readop(io, KeyDown(:up, _mods; time = 0.0)).path) == [1, 1, 1]
     # The chevron of the open node, and a click on it, need no count of its children.
     @test _has_children(w, [1, 1])
-    chevron = WidgetModule._wtree_row_at(io.geometry, 20)
-    toggle = _readop(io, MouseClick(:left, (chevron.chevron_x0 + chevron.chevron_x1) ÷ 2, 20 + 5, _mods;
+    chevron = WidgetModule._wtree_row_at(io.geometry, _ROW)
+    toggle = _readop(io, MouseClick(:left, (chevron.chevron_x0 + chevron.chevron_x1) ÷ 2, _ROW + _IN_ROW, _mods;
                                     time = 0.0))
     # The close writes the open nodes, and the row stays where it was pressed.
     @test toggle isa CompoundOperation
@@ -379,8 +387,8 @@ end
                                           has_children = () -> true)];
                        expanded = Set([[1]]))
     short_io = _print_tree_rows(short)
-    @test _readop(short_io, MouseClick(:left, 100, 3 * 20 + 5, _mods; time = 0.0)) isa ReplaceSelectionOperation
-    @test _readop(short_io, MouseClick(:left, 100, 4 * 20 + 5, _mods; time = 0.0)) === nothing
+    @test _readop(short_io, MouseClick(:left, 100, 3 * _ROW + _IN_ROW, _mods; time = 0.0)) isa ReplaceSelectionOperation
+    @test _readop(short_io, MouseClick(:left, 100, 4 * _ROW + _IN_ROW, _mods; time = 0.0)) === nothing
 end
 
 # A tree in a slot, which prints its rows in a pane of its own.
@@ -411,7 +419,7 @@ _print_tree_pane(w; width = 300, height = 200) =
     # above the runs, so the head is run 199 or later.
     first_move = head_path()
     @test first_move[1:2] == [1, 1] && first_move[3] >= 199
-    @test 0 <= Int(w.scroll_position.y[]) < 20
+    @test 0 <= Int(w.scroll_position.y[]) < _ROW
     # The rows of the new head that a walk made are few, and the selection stays.
     @test length(rows.geometry.built) <= 3
     @test WidgetModule._wtree_ref_path(w.selection) == [1, 1, 2]
@@ -449,9 +457,9 @@ end
     end
     @test link.value.row.path == [2, 100]
     getfield(w, :anchor)[] = link.value
-    getfield(w, :scroll_position)[] = Point2D(0, -101 * 20)
+    getfield(w, :scroll_position)[] = Point2D(0, -101 * _ROW)
     @test rows.geometry.head.value.row.path == [2, 100]
-    chevron = WidgetModule._wtree_row_at(rows.geometry, -101 * 20)
+    chevron = WidgetModule._wtree_row_at(rows.geometry, -101 * _ROW)
     @test chevron.path == [1]
     open = read_intent(_treeproj, nothing, Intent(MouseClick(:left, (chevron.chevron_x0 + chevron.chevron_x1) ÷ 2, 5, _mods;
                                                  time = 0.0)), io).operation
@@ -463,7 +471,7 @@ end
     # A close of an item above the head keeps the item at its place too.
     replace_selection!(w, _node([2, 5]))
     getfield(w, :expanded)[] = Set([[1], [2], [2, 5]])
-    item = WidgetModule._find_wtree_list_row_at(rows.geometry, (50 + 1 + 4 + 1) * 20)
+    item = WidgetModule._find_wtree_list_row_at(rows.geometry, (50 + 1 + 4 + 1) * _ROW)
     @test item.row.path == [2, 5]
     getfield(w, :scroll_position)[] = Point2D(0, item.row.y0)
     close = read_intent(_treeproj, nothing, Intent(MouseClick(:left, (item.row.chevron_x0 + item.row.chevron_x1) ÷ 2, 5,
@@ -497,27 +505,27 @@ end
     rows = io.pane.content_iomap
     # A press on the chevron of Sweep opens it: the view of 200 pixels then shows
     # the project, Sweep, and the runs below Sweep down to the bottom of the view.
-    chevron = WidgetModule._wtree_row_at(rows.geometry, 20)
+    chevron = WidgetModule._wtree_row_at(rows.geometry, _ROW)
     @test chevron.path == [1, 1]
-    open = read_intent(_treeproj, nothing, Intent(MouseClick(:left, (chevron.chevron_x0 + chevron.chevron_x1) ÷ 2, 25,
-                                                 _mods; time = 0.0)), io).operation
+    open = read_intent(_treeproj, nothing, Intent(MouseClick(:left, (chevron.chevron_x0 + chevron.chevron_x1) ÷ 2,
+                                                 _ROW + _IN_ROW, _mods; time = 0.0)), io).operation
     evaluate_operation(nothing, open)
-    @test w.shown == Set([[1], [1, 1], ([1, 1, k] for k in 1:8)...])
+    @test w.shown == Set([[1], [1, 1], ([1, 1, k] for k in 1:(_VIEW_ROWS - 2))...])
     # A wheel turn down writes the rows of the view at the new offset.
     turn = read_intent(_treeproj, nothing, Intent(MouseScroll(0, -3, 20, 60; time = 1.0)), io).operation
     evaluate_operation(nothing, turn)
     top = Int(w.scroll_position.y[])
     @test top > 0
-    @test w.shown == WidgetModule._collect_wtree_view_paths(rows.geometry, top, 200)
-    @test 10 <= length(w.shown) <= 11 && !([1] in w.shown)
+    @test w.shown == WidgetModule._collect_wtree_view_paths(rows.geometry, top, _VIEW_HEIGHT)
+    @test _VIEW_ROWS <= length(w.shown) <= _VIEW_ROWS + 1 && !([1] in w.shown)
     # A plain tree, whose rows are laid out, writes the rows of its view too.
     files = WidgetTree(Any[WidgetTreeNode("", "folder", Any[WidgetTreeNode("", "f$k", Any[]) for k in 1:500])];
                        expanded = Set([[1]]))
     files_io = _print_tree_pane(files)
     evaluate_operation(nothing, read_intent(_treeproj, nothing, Intent(MouseScroll(0, -3, 20, 60; time = 2.0)), files_io).operation)
     files_top = Int(files.scroll_position.y[])
-    first_row = fld(files_top, 20) + 1
-    @test [1, first_row - 1] in files.shown && length(files.shown) in 10:11
+    first_row = fld(files_top, _ROW) + 1
+    @test [1, first_row - 1] in files.shown && length(files.shown) in _VIEW_ROWS:(_VIEW_ROWS + 1)
     # Through the fault barriers of a window, a wheel turn writes the rows of the
     # view, and a far scroll moves the head of a lazy list of rows.
     barrier = RecursiveProjection(FaultCatchingProjection(
@@ -537,7 +545,7 @@ end
         op === nothing || evaluate_operation(nothing, op)
     end
     @test deep.anchor isa WidgetModule.WTreeListRow
-    @test length(deep.shown) in 10:11 && !([1] in deep.shown)
+    @test length(deep.shown) in _VIEW_ROWS:(_VIEW_ROWS + 1) && !([1] in deep.shown)
 end
 
 @testset "a tree whose open nodes count their children lays out its rows and has their height" begin
@@ -547,7 +555,7 @@ end
     # The folder and its 5,000 files: the renderer starts at the rows in view, and
     # the pane clamps to the rows and its bar shows them.
     @test io.geometry isa WidgetModule.WTreeGeometry && length(io.geometry.rows) == 5001
-    @test Int(_rows_canvas(io).h) == 5001 * 20 && Int(io.output.h) == 5001 * 20
+    @test Int(_rows_canvas(io).h) == 5001 * _ROW && Int(io.output.h) == 5001 * _ROW
     @test !WidgetModule._has_no_extent_along(io.output, :y)
 end
 
