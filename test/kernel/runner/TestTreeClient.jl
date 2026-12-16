@@ -62,8 +62,9 @@ function _start_tree(root::AbstractString, folder::AbstractString, output::IO)
     isfile(script) || (script = replace(normpath(@__DIR__, "..", "..", "..", "tool", "test-tree.jl"), root => folder))
     tool = get(ENV, "BOUNDED_RUN_BIN", joinpath(main, "tool", "bounded-run"))
     store = test_tree_store()
+    depots = join([joinpath(store, "depot"), joinpath(homedir(), ".julia"), ""], ':')
     command = `$tool start $_TREE_JOB $_TREE_JOB_LIMITS --replace --cwd $main
-               --env JULIA_DEPOT_PATH=$(joinpath(store, "depot")): -- $julia --startup-file=no --project=$server $script $store`
+               --env JULIA_DEPOT_PATH=$depots -- $julia --startup-file=no --project=$server $script $store`
     println(output, "The tree of holders starts, as the job $_TREE_JOB.")
     read(ignorestatus(pipeline(command; stderr = devnull)), String)
     for _ in 1:600

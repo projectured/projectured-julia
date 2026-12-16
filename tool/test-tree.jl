@@ -84,9 +84,10 @@ function start_root(commit, socket, store, calls, log)
     environment = make_root_environment()
     julia(flags, code) = setenv(`$(first(Base.julia_cmd())) --startup-file=no --project=environment/all $flags -e $code`, environment; dir = NEUTRAL)
     names = join(PACKAGES, ", ")
-    open(log, "w") do io
-        run(pipeline(julia(``, "using Pkg; Pkg.precompile($(repr(PACKAGES))); using CompilerServer, $names"); stdout = io, stderr = io))
+    is_loaded = open(log, "w") do io
+        success(pipeline(julia(``, "using Pkg; Pkg.precompile($(repr(PACKAGES))); using CompilerServer, $names"); stdout = io, stderr = io))
     end
+    is_loaded || error("the packages of the root do not load: read ", log)
     # A Julia process that a part starts writes its package files into a depot of its own.
     depots = string(joinpath(STORE, "child-depot"), ':', environment["JULIA_DEPOT_PATH"])
     code = """
