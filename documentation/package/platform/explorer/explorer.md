@@ -85,6 +85,8 @@ A domain adds its own kinds the same way: the research domain a study, "New stud
 and the workflow domain a workflow, "New workflow", each of which opens with one
 quiet row where the first key makes the first item.
 
+The task list, the assistant list and the workflow list are parts of the editor, and `is_session_explorer_entry_type(::Type)` answers `true` for them. The list of `+` leaves out such a kind when the editor does not have the part, because the wrapper that makes it is off. So each kind in the list gives a document.
+
 "Other document" adds a `DocumentInsertion`, whose page takes the name of any document.
 
 ### The add of an entry

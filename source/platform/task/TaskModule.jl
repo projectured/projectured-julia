@@ -64,7 +64,8 @@ import ..ProjectionModule: print_document, map_reference_forward, map_reference_
 import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments, make_pred_document, is_pred_constructible
 import ..NavigatorModule: find_navigator_address
-import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explorer_entry_type
+import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explorer_entry_type,
+                     is_session_explorer_entry_type
 import ..NaturalModule: make_natural_graphics_rows
 
 export AbstractTask, TaskResult, ResultCodes, RUN_RESULT_CODES, TEST_RESULT_CODES,

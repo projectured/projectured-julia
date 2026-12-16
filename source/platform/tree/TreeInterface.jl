@@ -106,8 +106,9 @@ function is_explorer_entry_type end
 
 Whether the first content of the explorer of a window holds the part of `type` of
 its editor, which a wrapper of `build_editor` makes (`find_editor_part`). An
-editor with no such part shows none. The first content puts it after the lists
-of the session, such as the task list. A slice or a package that
+editor with no such part shows none, and the list of `+` of its explorer leaves
+the kind out. The first content puts it after the lists of the platform, such as
+the task list. A slice or a package that
 owns such a kind adds a method for its type that answers `true`, so the packages
 that are loaded give these entries, and no table names them. The session getter
 of the kind reads the same part, so both give one document. The default is

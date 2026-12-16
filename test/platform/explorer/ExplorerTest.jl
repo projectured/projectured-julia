@@ -132,6 +132,12 @@ _session_editor(document; keywords...) =
 TreeModule.is_session_explorer_entry_type(::Type{_SessionEntryProbe}) = _SESSION_ENTRY_PROBE_ON[]
 DocumentModule.get_document_title(::_SessionEntryProbe) = "Probe entry"
 
+# How many kinds of the loaded packages the first content of an explorer holds after
+# the lists of the platform.
+_count_package_kinds() =
+    length(setdiff(ApplicationModule._collect_session_explorer_entry_types(),
+                   [TaskGroupList, AssistantModule.AssistantList]))
+
 # A root section with a node of two children, and a section inside it with one
 # node.
 function _explorer_make()
@@ -824,8 +830,8 @@ function test_explorer()
         editor, _ = _session_editor(PrimitiveString("start"); settings = Settings(), appearance = Appearance())
         content = make_editor_explorer_content(; editor, entries = Any[Workspace([WorkspaceFolder("work", pwd())])])
         titles = [format_tree_node_label(entry) for entry in content.entries]
-        # The kinds of the loaded packages stand after the lists of the session.
-        kinds = length(ApplicationModule._collect_session_explorer_entry_types())
+        # The kinds of the loaded packages stand after the lists of the platform.
+        kinds = _count_package_kinds()
         @test titles[[1:4; (5 + kinds):end]] ==
               ["Files", "Open files", "Tasks", "Assistants", "Evaluators", "Dashboards", "Editor", "Settings",
                "Appearance", "Help"]
@@ -1017,6 +1023,22 @@ function test_explorer()
         @test run_with_evaluation_editor(() -> make_pred_document(TaskGroupList, (), Pair{Symbol,Any}[]), editor) === tasks
     end
 
+    @testset "the list of `+` leaves out a kind whose part the editor does not have" begin
+        # `_nav_editor` has a task list and no assistant list, and `_session_editor` both.
+        read_labels(editor, explorer) = run_with_evaluation_editor(editor) do
+            opened = read_gesture(explorer, KeyDown(:insert, ModifierKeys(); time = 0.0))
+            [string(item.action.label) for item in get_wrapped_operation(opened).layers[1][2].elements]
+        end
+        for (make_editor, has_assistants) in ((_nav_editor, false), (_session_editor, true))
+            explorer = Explorer(_explorer_make())
+            editor, backend = make_editor(explorer)
+            _nav_press!(editor, backend, _explorer_click(backend, "alpha"))
+            labels = read_labels(editor, explorer)
+            @test "Tasks" in labels && "Section" in labels && "Other document" in labels
+            @test ("Assistants" in labels) == has_assistants
+        end
+    end
+
     @testset "a folder with no place asks for its place on its page, and reads there" begin
         root = mktempdir()
         write(joinpath(root, "notes.md"), "# notes")
@@ -1168,8 +1190,8 @@ function test_explorer()
             first_editor, _ = _session_editor(PrimitiveString("first"))
             content = make_editor_explorer_content(; editor = first_editor,
                                                    entries = Any[Workspace([WorkspaceFolder("work", work)])])
-            # The kinds of the loaded packages stand after the lists of the session.
-            kinds = length(ApplicationModule._collect_session_explorer_entry_types())
+            # The kinds of the loaded packages stand after the lists of the platform.
+            kinds = _count_package_kinds()
             push!(content.entries[6 + kinds].entries, ExplorerSection("Queue study"))
             save_explorer_content!(content, path; folder = work, editor = first_editor)
             @test isfile(path)

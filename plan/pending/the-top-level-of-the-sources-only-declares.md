@@ -865,7 +865,12 @@ patterns of examples, and 3 tables with a write.
             table of keys of the explorer builds the menu for `Insert`. The click test builds its
             editor with the default wrappers, and `assistant_list` is off by default. A window of
             a user with that wrapper off, such as the campaign window of omnet, gives the same
-            error. Before 6.1, the build of the menu made an assistant list in the editor. Open 7.
+            error. Before 6.1, the build of the menu made an assistant list in the editor. Open
+            7, answered by the owner: way 1 (section 8). `TaskGroupList` and `AssistantList`
+            answer `true` to `is_session_explorer_entry_type`, as `WorkflowList` does, and
+            `_collect_entry_kinds` leaves out such a kind when the editor of the evaluation has
+            no part of its type. The menu and the tooltip of `+` read that function. With no
+            editor, each kind is there.
          2. `test_sdl_workload`: an Unexpected Pass of its marker. The test package of SDL starts
             SDL in its `__init__`, and a part that quits SDL before it in the same worker shuts
             the event queue down. In the land run the part ran alone in its worker, so the push
@@ -981,17 +986,11 @@ patterns of examples, and 3 tables with a write.
   `make_editor` or `Editor` makes, with no wrapper; way A: the code that calls `make_editor`
   gives the parts that it reads, and a getter throws when the editor has no part; way B:
   `make_editor` makes a default part of each kind itself): "Yes, way A".
+- 2026-12-16, on Open 7 of step 5, part 6 (the `+` menu of the explorer offers the lists
+  "Tasks" and "Assistants"; way 1: the menu leaves out a list that the editor does not have;
+  way 2: the menu offers it, and the choice gives an error): "agreed" to way 1, the
+  recommendation of the assistant.
 
 ## 9. Open points for the owner
 
-- **Open 7.** The `+` menu of the explorer offers each kind of entry, and two kinds are lists
-  of the session: "Tasks" (`TaskGroupList`) and "Assistants" (`AssistantList`). When the editor
-  has no such list because its wrapper is off, the build of the menu throws (step 5, part 6.1,
-  the land run). Two ways:
-  - Way 1 (proposed, my recommendation): the menu leaves out the kind of a list that the
-    editor does not have, as D16 does for the first content of the explorer. The two lists
-    answer `true` to `is_session_explorer_entry_type`, which `WorkflowList` already uses for
-    the same meaning, and the menu and the first content read that trait.
-  - Way 2: the menu offers each kind, and makes its document only when the person chooses the
-    item. The choice of "Assistants" in an editor with no assistant list then gives the error
-    of Open 6.
+None. The owner answered Open 7 (section 8).

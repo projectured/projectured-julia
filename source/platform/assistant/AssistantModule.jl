@@ -93,7 +93,8 @@ import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments, make_pred_document
 import ..TaskModule: get_result_codes, format_task_parameters, get_task_columns,
                      format_task_column, get_task_actions, make_task_kind_document
-import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explorer_entry_type
+import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explorer_entry_type,
+                     is_session_explorer_entry_type
 import ..ToolModule: get_model_image
 import ..NaturalModule: make_natural_graphics_rows
 

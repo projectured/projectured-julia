@@ -46,11 +46,21 @@ get_insertion_aliases(::Type{ExplorerSection}) = ["section"]
 make_insertion_document(::Type{ExplorerSection}) = ExplorerSection("New section")
 is_explorer_entry_type(::Type{ExplorerSection}) = true
 
-# The kinds that the list of `+` shows, in the order of their names.
-_collect_entry_kinds() =
+# The kinds that the list of `+` shows, in the order of their names. A kind whose
+# document is a part of the editor, such as the list of the assistants, is there when
+# the editor of the evaluation has that part. With no editor, each kind is there.
+function _collect_entry_kinds()
+    editor = find_evaluation_editor()
     sort!(Pair{String,Type}[_format_kind_name(type) => type
-                            for type in get_insertion_candidates(Document) if is_explorer_entry_type(type)];
+                            for type in get_insertion_candidates(Document)
+                            if is_explorer_entry_type(type) && _has_entry_document(editor, type)];
           by = first)
+end
+
+# Whether `editor` gives a document of the kind `type`: a wrapper that is off makes
+# no part, so an editor without it has no document of the kind.
+_has_entry_document(editor, type) =
+    editor === nothing || !is_session_explorer_entry_type(type) || find_editor_part(editor, type) !== nothing
 
 # The name of a kind that a person reads: the first insertion alias of the kind,
 # else the words of its type name.

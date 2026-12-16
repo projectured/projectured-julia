@@ -8,7 +8,7 @@
 The first content of the explorer of a window of `editor`: `entries`, which the
 host gives, such as the folder of the window or the projects of a simulator; the
 open files, the task list and the assistant list of the editor; the part of the
-editor of each kind for which `is_session_explorer_entry_type` answers `true`,
+editor of each other kind for which `is_session_explorer_entry_type` answers `true`,
 in the order of the names of their types; a section of evaluators with one
 evaluator, which has an empty form to type into; a section of dashboards with one
 empty dashboard; a section of what the editor does now,
@@ -40,8 +40,9 @@ function make_editor_explorer_content(; editor, entries::AbstractVector = Any[],
                                                    (MessageLog, GestureLog, FaultLog))
     settings = Any[document for document in (find_editor_settings(; editor), find_editor_appearance(; editor))
                    if document !== nothing]
-    lists = _collect_editor_parts(editor, (OpenFileList, TaskGroupList, AssistantList,
-                                           _collect_session_explorer_entry_types()...))
+    # The lists of the platform come first, in this order.
+    lists = _collect_editor_parts(editor, unique!(Type[OpenFileList, TaskGroupList, AssistantList,
+                                                       _collect_session_explorer_entry_types()...]))
     ExplorerSection("Explorer", Any[
         entries...,
         (list for list in lists if !any(entry -> entry === list, entries))...,

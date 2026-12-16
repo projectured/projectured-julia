@@ -116,6 +116,7 @@ end
 get_insertion_aliases(::Type{TaskGroupList}) = ["tasks"]
 make_insertion_document(::Type{TaskGroupList}) = get_session_task_group_list()
 is_explorer_entry_type(::Type{TaskGroupList}) = true
+is_session_explorer_entry_type(::Type{TaskGroupList}) = true
 
 # A file keeps that it shows the list, not the groups, which belong to a session.
 # A file that loads before its window exists gives a new list, which the window

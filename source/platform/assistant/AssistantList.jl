@@ -148,6 +148,7 @@ end
 
 make_insertion_document(::Type{AssistantList}) = get_session_assistant_list()
 is_explorer_entry_type(::Type{AssistantList}) = true
+is_session_explorer_entry_type(::Type{AssistantList}) = true
 
 # A file keeps that a tab shows the list, not the rows, which belong to a session.
 # A file that loads before its window exists gives a new list, which the window
