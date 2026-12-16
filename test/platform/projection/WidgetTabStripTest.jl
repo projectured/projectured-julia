@@ -184,7 +184,7 @@ function _strip_texts(node, ox = 0, oy = 0, found = Tuple{Int,Int,String,StyleFo
     found
 end
 
-@testset "the name of the selected tab ends before its close button" begin
+@testset "the close button of the selected tab stands over the end of its name" begin
     # The selected tab draws its name in a heavier face than the other tabs. With the
     # real faces a long heavier name is wider by more than the gap before the button,
     # so the strip must give each name the width of its heavier face. The default
@@ -200,21 +200,30 @@ end
     width = measure_string(measure, name, font).width
     @test font.weight > 400
     @test width - measure_string(measure, name, regular).width > get_theme_value(WidgetTheme, :label_gap)
+    # The sweep runs past the first tab, so it keeps the button of that tab alone.
+    closes_first(op) = op isa CloseTabOperation && op.tab_index == 1
     close = [px for py in 0:2:40, px in x:(x + ceil(Int, width) + 200)
-             if read_intent(proj, nothing, Intent(_press(px, py)), iomap).operation isa CloseTabOperation]
+             if closes_first(read_intent(proj, nothing, Intent(_press(px, py)), iomap).operation)]
     @test !isempty(close)
-    @test x + width <= minimum(close)
+    # The button takes no width of its own, so the tab ends where its name does and
+    # the button stands over the last letters of that name.
+    @test minimum(close) < x + width
+    @test maximum(close) <= x + width
 end
 
 # The text of the built-in icon `name`: each is a glyph of the icon font.
 _icon_text(name) = string(Char(Dict(WidgetModule.LUCIDE_ICON_GLYPHS)[name]))
 
-@testset "a tab draws no duplicate button" begin
+@testset "a tab under the pointer draws one close button and no new-tab glyph" begin
     pane = _pane(closable = true)
     proj = _proj()
-    iomap = print_document(proj, pane)
+    driver = MttDriver(proj, pane)
+    iomap = driver.iomap
+    x1, y1 = first((x, y) for (x, y, op) in _sweep_points(proj, iomap, _press)
+                   if _select_tab(op, 1))
+    _mtt_move!(driver, x1, y1, 1.0)
     texts = _strip_texts(iomap.output)
-    @test any(t -> t[3] == _icon_text(:close), texts)
+    @test count(t -> t[3] == _icon_text(:close), texts) == 1
     @test !any(t -> t[3] == _icon_text(:plus), texts)
 end
 
@@ -239,7 +248,7 @@ end
 _part_of(op) = op isa CloseTabOperation ? (:close, op.tab_index) :
                op isa DragTabOperation ? (:grab, op.tab_index) : (:tab, string(op.path))
 
-@testset "the open tab shows its close button, another tab only under the pointer" begin
+@testset "a tab shows its close button only under the pointer" begin
     pane = _pane(closable = true)
     proj = _proj()
     driver = MttDriver(proj, pane)
@@ -247,9 +256,8 @@ _part_of(op) = op isa CloseTabOperation ? (:close, op.tab_index) :
     presses = _sweep_points(proj, iomap, _press)
     column2 = [x for (x, _, op) in presses if op isa CloseTabOperation && op.tab_index == 2]
     x2, y2 = first((x, y) for (x, y, op) in presses if _select_tab(op, 2))
-    # At rest the open tab, the first, shows its button, and the second does not.
-    @test length(_drawn_closes(iomap)) == 1
-    @test !any(x -> minimum(column2) <= x <= maximum(column2), _drawn_closes(iomap))
+    # At rest no tab shows its button, not even the open one.
+    @test isempty(_drawn_closes(iomap))
     header = _canvas_of(iomap.output, "two")
     @test header !== nothing
     # The pointer on the name of the second tab shows its button, in its column.
@@ -258,14 +266,14 @@ _part_of(op) = op isa CloseTabOperation ? (:close, op.tab_index) :
     # The move redraws the canvas of the button, and the strip keeps the canvas of
     # the header.
     @test _canvas_of(iomap.output, "two") === header
-    @test length(closes) == 2
+    @test length(closes) == 1
     @test any(x -> minimum(column2) <= x <= maximum(column2), closes)
     # No part of the strip moves while the button shows.
     @test [(x, y, _part_of(op)) for (x, y, op) in _sweep_points(proj, iomap, _press)] ==
           [(x, y, _part_of(op)) for (x, y, op) in presses]
     # The pointer off the window hides it again.
     _mtt_leave!(driver, 2.0)
-    @test length(_drawn_closes(iomap)) == 1
+    @test isempty(_drawn_closes(iomap))
 end
 
 # The IO map of the strip among the IO maps that `node` holds: a walk of the
