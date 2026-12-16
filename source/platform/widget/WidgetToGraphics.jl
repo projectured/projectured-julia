@@ -1150,7 +1150,7 @@ WidgetScrollPaneToGraphicsCanvas(theme; measure,
                                  margin = inset_default, border = inset_default, padding = inset_default,
                                  margin_color = color_transparent, border_color = color_transparent,
                                  padding_color = color_transparent,
-                                 content_color = _themed(StyleColor, theme, t -> t.background),
+                                 content_color = color_transparent,
                                  scroll_bar_thickness = _themed(Int, theme, t -> t.scroll_bar_thickness),
                                  lines_per_notch = 3, wheel_growth = 1.25) =
     WidgetScrollPaneToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color, padding_color,
