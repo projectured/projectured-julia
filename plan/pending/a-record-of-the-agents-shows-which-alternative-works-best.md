@@ -1,9 +1,11 @@
 # A record of the agents shows which alternative works best
 
 > **Status (2026-12-16): approved by the owner ("yes, commit the plan and start with step 1", "yes,
-> start step 2"). Steps 1 and 2 are done on the branch `agent-record`. The recorder records all sessions
+> start step 2"). Steps 1 to 3 are done on the branch `agent-record`, and
+> one bar of step 3 waits for the word of the owner (see its results). The recorder records all sessions
 > of the account `projectured` since 2026-12-16 10:45, on the word of the owner ("yes, skip the trial and
-> record all sessions"). Step 3 waits for the word of the owner.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
+> record all sessions"), and it samples the machine and takes snapshots since 12:52 on that day ("yes,
+> start step 3").** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
 > Section 6 separates the answers of the owner from the proposals of the assistant, which are
 > approved with the plan.
 
@@ -107,10 +109,12 @@ line, and a program only appends to it.
   before and after. The files are in a git store beside the days. A snapshot replaces the "edit"
   file of the first idea, because agents also change files with shell commands.
 - **`sample.jsonl`**: one line each second for the machine, and one for each control group whose
-  numbers changed. Each new process gets a line with its command and its parent. Every 30 s, each
-  process of the user gets a line with its shared and its own memory.
-- **`context.jsonl`**: the machine, the kernel, the version of each Julia, the commits of the tools,
-  and the alternative of each checkout: one line at each start and at each change.
+  numbers changed. Each process has a line at its start, with its command and its parent, and one at
+  its end, with its processor time. Each process that worked gets a line with its shared and its own
+  memory, every 30 s or less often, so that this look takes at most 0.3 % of a core.
+- **`context.jsonl`**: the machine, the kernel, the version and the commit of each Julia that ran, and
+  the hash of the recorder: one line at each start and at each change. The alternative of each day is C
+  until the first adapter comes, so no line names it yet.
 
 A line of a hook keeps the name that Claude Code gives the event: `PreToolUse` is the start of a tool
 call, and `PostToolUse` or `PostToolUseFailure` is its end. The messages of the person and of the model
@@ -151,14 +155,19 @@ source `test` and the samples of the group of the session show it.
 
 ### 4.4 A snapshot for each run
 
-A replay needs the exact sources of each request. The sampler makes a snapshot of each active
-checkout after each event of a tool that can write, and at the start of each shell command. A
-checkout is active when a command named it or a file of it changed in the last hour. The scratch
-folder of a session is a checkout too, because probes are there.
+A replay needs the exact sources of each request. A command asks for a snapshot of the checkouts that
+it names, at its start and at its end. Each other tool that can write a file asks at its end. A round
+takes each checkout that an agent named in the last hour, every minute or less often, so that the
+round takes at most 0.3 % of the time. The scratch folder of a session is a checkout too, because
+probes are there.
 
 - The snapshot uses an index and a store of its own, so it changes nothing in the repository.
-- It also takes the `Manifest.toml` and `LocalPreferences.toml` files that git ignores, because they
-  decide what Julia loads. It leaves out each file above 10 MB, and names it.
+- It also takes the `Manifest.toml` and `LocalPreferences.toml` files that git ignores, beside each
+  `Project.toml`, because they decide what Julia loads. It leaves out each file above 10 MB, and names
+  it. A checkout with more than 30,000 changed files or more than 1 GB of them has no snapshot, only a
+  line with its commit.
+- Each snapshot is a commit under `refs/day/<date>/<checkout>` in one store. It does not use the
+  objects of the repository, so it stays when the repository removes a branch.
 - The sources of a request are **sure** when the snapshot before its start and the snapshot after
   its start have the same tree. The report counts the requests that are not sure.
 
@@ -269,8 +278,9 @@ Each step has a bar. Each step is a commit in a worktree.
 2. [x] **The program, the hooks and the shell commands,** with a `selftest`. *Bar:* at most 30 ms more
    for a command, in the median of 100. (Done 2026-12-16, the results are below. The owner
    skipped the trial in one session, and the settings are in `~/.claude/settings.json`.)
-3. [ ] **The sampler and the snapshots,** as a service of the user. *Bar:* at most 2 % of one core over
-   an hour, and the sum of the groups agrees with the memory of the machine within 5 %.
+3. [x] **The sampler and the snapshots,** as a service of the user. *Bar:* at most 2 % of one core over
+   an hour, and the sum of the groups agrees with the memory of the machine within 5 %. (Done
+   2026-12-16, the results are below. The first bar holds. The second does not hold as it is worded.)
 4. [ ] **The lines of `bounded-run` and of the test supervisor,** and the prefix for the terminals of the
    editor. *Bar:* the self test of `bounded-run` and the tests of the supervisor pass.
 5. [ ] **The baseline: 7 days of normal use** with the way of today. `agent-record check` runs each day.
@@ -376,6 +386,49 @@ Two differences from `bash` alone stay:
 
 Not tested before the installation: VS Code with its window. The answer to a permission came from a test program, through the
 protocol that a program outside of Claude Code uses for it.
+
+### The results of step 3 (2026-12-16)
+
+The hour from 12:52 to 13:52, with the agents at work: the machine used 18.8 cores on average, and 80
+shell commands ran.
+
+| Measure | Result |
+| --- | --- |
+| Processor time of the service | 54.2 s in the hour = **1.51 % of one core** (bar: 2 %), with the start of the service inside it; 1.19 to 1.52 % in each ten minutes after the first |
+| Lines of the machine | 3,593 in 3,600 s, the longest gap 3.7 s |
+| Memory of the machine that no group has | median 4.27 GB = **7.4 % of the used memory** (bar: 5 %), 3.10 to 6.54 GB |
+| Memory of the groups against what the kernel counts for all processes | median difference 0.25 % |
+| Snapshots | 748 of 29 checkouts, median 19 ms, longest 2.75 s; 77 had a change |
+| The files of the snapshots against their checkouts, after the last change | 24 checkouts: no file missing, no content different; 9 files of `omnet-julia` are above 10 MB and left out |
+| Disk | 62.5 MB of samples in the hour, about 8 % of that after compression; 7.5 MB of snapshots after the first 380 MB |
+| The time that the recorder adds to a command | 13.1 ms (median of 100, load 12); 25 to 29 ms at a load of 30 |
+
+**The bar of the memory does not hold as it is worded.** The memory that no group has belongs to the
+kernel and not to a process: the groups have all anonymous memory and 99.7 % of the file memory. It
+does not follow the used memory (correlation 0.13). Each line of the machine has the numbers of both
+sides, so a report can show that rest. Proposed wording: the sum of the groups agrees within 5 % with
+what the kernel counts for all processes. The owner decides.
+
+What step 3 found:
+
+1. **The kernel can not tell which files change.** The limit of the account is 65,536 watches, and
+   65,333 were in use. So git compares the times of the files, 10 to 30 ms for a checkout.
+2. **A search of git for ignored files walks each ignored folder:** 35 s in `omnet-julia`, with 1.3
+   million files. So the program looks only beside each `Project.toml`.
+3. **A look at the memory of all processes takes 0.65 to 0.78 s.** So it waits until it is a small share
+   of the time, and the round of the snapshots does the same.
+4. **A snapshot of all checkouts of a session at each command needs three times as many** as one of the
+   checkouts that the command names: 3,028 against 902 in an hour.
+5. **An ignore list can name a file that the repository follows.** The comparison of real snapshots with
+   their checkouts showed it. The snapshot now has these files.
+6. An endless loop for a path that starts with `//` used one core for 90 s, and a new start of the
+   service began a new chain, so the packing of the store removed the older snapshots of the day. The
+   self test has a check for each.
+7. The end of a compaction held the first 4,096 characters of the summary of the model, and a message
+   held the title of the session. Now a line has only their length, and the texts of before are removed.
+
+A change that a command makes and then uses itself, as in `sed -i ... && julia ...`, shows only in the
+snapshot at the end of that command.
 
 Steps 1 to 4 must come first, because each day without a record is lost for the comparison.
 
