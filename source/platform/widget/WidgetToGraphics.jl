@@ -9501,6 +9501,7 @@ end
     body_text::StyleText
     footer_text::StyleText
     header_color::StyleColor           # behind the title and the description
+    header_line_stroke::StyleStroke    # the line under the band of the header
     body_color::StyleColor             # behind the content
     footer_color::StyleColor           # behind the footer
     tinted_border_color::StyleColor
@@ -9541,7 +9542,10 @@ WidgetCardToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                            description_text = _themed(StyleText, theme, _get_quiet_text),
                            body_text = _themed(StyleText, theme, t -> StyleText(t.font, t.card_foreground)),
                            footer_text = _themed(StyleText, theme, _get_quiet_text),
-                           header_color = color_transparent, body_color = color_transparent,
+                           header_color = _themed(StyleColor, theme, t -> t.muted),
+                           header_line_stroke =
+                               _themed(StyleStroke, theme, t -> StyleStroke(t.border, t.border_width)),
+                           body_color = color_transparent,
                            footer_color = color_transparent,
                            # The tint is NEUTRAL, and it is a step of depth rather than a change
                            # of hue. Two quiet surfaces nest — a band holds a panel — so they have
@@ -9576,7 +9580,7 @@ WidgetCardToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                            chevron_nudge = _themed(Int, theme, t -> t.chevron_nudge)) =
     WidgetCardToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color, padding_color,
                                content_color, title_text, description_text, body_text, footer_text,
-                               header_color, body_color, footer_color,
+                               header_color, header_line_stroke, body_color, footer_color,
                                tinted_border_color, tinted_padding_color, tinted_content_color,
                                muted_border_color, muted_padding_color, muted_content_color,
                                plain_border_color, plain_padding_color, plain_content_color,
@@ -9638,6 +9642,9 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
     text_bound = authored_width > 0 ? max(0, authored_width + _get_space_total(box)[1] - pad_x) :
                  edge_w !== nothing ? max(0, Int(edge_w[]) - pad_x) : 0
     header_top = y
+    # The bottom of the ink of the header: the band of the head wraps the title and
+    # the description, and not the gap that follows them.
+    header_ink = y
     header_h = 0
     title_box = nothing
     title_text = _get_state_text(p, w, :title)
@@ -9648,6 +9655,7 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
         if inner isa GraphicsCanvas
             header_h = Int(inner.h[])
             max_content_width = max(max_content_width, Int(inner.w[]))
+            header_ink = y + header_h
             y += header_h + p.title_gap
         else
             y += p.title_gap
@@ -9659,6 +9667,7 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
                                                       drawn = _is_drawn_value(w.title) ? drawn : nothing)
         title_box = (padding, y, title_width, title_height)
         header_h = title_height
+        header_ink = y + title_height
         max_content_width = max(max_content_width, title_width); y += title_height + p.title_gap
     end
     if column > 0
@@ -9685,9 +9694,21 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
                               part = ConcreteReference(FieldReferenceStep("description"), EmptyReference()),
                               drawn = _is_drawn_value(w.description) ? drawn : nothing)
         max_content_width = max(max_content_width, description_width)
+        header_ink = y + description_height
         y += description_height + p.section_gap
     end
     header_bottom = y
+    # The band of the head stands the card's own padding under the title as well as
+    # over it, then its line, then the gap before the body. So the body begins under
+    # the band and nothing of it draws on the band.
+    header_fill = _get_state_color(p, w, :header)
+    header_rule = max(1, Int(p.header_line_stroke.width))
+    band_top = _get_sides_outside(box, :padding)[2]
+    band_h = 0
+    if !is_color_transparent(header_fill) && header_ink > header_top
+        band_h = (header_ink - band_top) + (header_top - band_top)
+        y = band_top + band_h + header_rule + p.title_gap
+    end
     body_top = y
     content = w.content
     # A collapsed card draws its header and nothing else. Reading `collapsed`
@@ -9758,8 +9779,17 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
     # nothing) behind the elements that fill it. They are the content, which the
     # box cuts: a title, a footer or a body larger than an authored size.
     first_content = length(surface) + 1
-    _push_panel!(surface, content_x, header_top, region_width, header_bottom - header_top;
-                fill = _get_state_color(p, w, :header))
+    # The head of a card spans it inside its border and keeps its top corners, so
+    # the title reads as the head of the group and not as a strip floating in it.
+    if band_h > 0
+        band_x, band_y, band_w, _ = _get_part_rect(box, :padding, card_width, card_height)
+        push!(surface, GraphicsRect(band_x, band_y, band_w, band_h; color = header_fill,
+                                    radius_tl = p.corner_radius, radius_tr = p.corner_radius,
+                                    radius_br = 0, radius_bl = 0))
+        is_color_transparent(p.header_line_stroke.color) ||
+            push!(surface, GraphicsRect(band_x, band_y + band_h - header_rule, band_w, header_rule;
+                                        color = p.header_line_stroke.color))
+    end
     append!(surface, header_elements)
     _push_panel!(surface, content_x, body_top, region_width, body_bottom - body_top;
                 fill = _get_state_color(p, w, :body))
