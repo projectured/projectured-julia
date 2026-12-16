@@ -11612,8 +11612,12 @@ function print_document(p::WidgetSelectToGraphicsCanvas, recursion, w::WidgetSel
                     label.color)
         _cut_elements!(elements, first_value, content_x, content_y,
                        max(0, content_width - p.gap - 2chevron_size), content_height, text_width, text_height)
+        # The box of the chevron glyph is four chevron sizes high, and a select that is
+        # lower cuts it at its own box.
+        first_mark = length(elements) + 1
         _push_chevron!(elements, p.measure, content_x + content_width - chevron_size, content_y + content_height ÷ 2, chevron_size,
                        :down, chevron_color)
+        4chevron_size > outer_height && _put_in_viewport!(elements, first_mark, 0, 0, outer_width, outer_height)
         _push_focus_ring!(elements, w, box, outer_width, outer_height, p.focus_ring_stroke, radius)
         (width=outer_width, height=outer_height, elements=elements)
     end)
