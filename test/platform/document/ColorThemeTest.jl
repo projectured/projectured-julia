@@ -102,6 +102,23 @@ end
     end
 end
 
+@testset "the chrome stands apart from the surface that it frames, in each variant" begin
+    for mode in (:light, :dark), contrast in (:normal, :high)
+        appearance = Appearance(colors = AppearanceColors(color_mode = mode, color_contrast = contrast))
+        get_lightness(role) = first(convert_color_to_oklch(resolve_theme_color(ColorRole(role), appearance)))
+        chrome = get_lightness(:surface_chrome)
+        surface = get_lightness(:surface)
+        sunken = get_lightness(:surface_sunken)
+        @test chrome != surface
+        # The chrome stands further from the raised surface than any other quiet
+        # surface, so a person tells the frame of a window from what it holds.
+        @test abs(chrome - surface) >= abs(sunken - surface)
+        # A light theme takes it a step under the sunken surface, a dark theme a step
+        # over the raised one.
+        @test mode === :light ? chrome <= sunken : chrome >= surface
+    end
+end
+
 @testset "the kinds of a value differ in each palette and each variant" begin
     # The least OKLab distance between two kinds. A string and a symbol are the
     # nearest pair: 0.037 in the light Radix palette, and 0.028 in its high
