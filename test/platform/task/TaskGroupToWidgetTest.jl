@@ -22,7 +22,7 @@ using ProjecturedPlatform.StyleModule: Appearance, FixedMeasure, StyleFont, Styl
     color_black, get_scaled_theme!
 using ProjecturedPlatform.TaskModule: AbstractTask, BuildCommandTask, ClosedTaskGroup,
     RUN_RESULT_CODES, TaskDocument, TaskExecution, TaskFeedStore, TaskGroup, TaskGroupList,
-    add_task_execution!, add_task_group!, append_output_line!, build_task_graphics_entry,
+    add_task_execution!, add_task_group!, make_task_identifier, append_output_line!, build_task_graphics_entry,
     collect_task_group_documents, collect_work_items, drain_task_feed!,
     get_task_group_document_counts, get_task_group_document_status,
     make_task_execution_shadow, make_task_group_tab_title, remove_task_group!,
@@ -715,7 +715,9 @@ function test_task_views()
             projection = TaskModule.TaskGroupDocumentToWidgetPane()
             badges(card) = [(badge.content, badge.role) for badge in search_documents(card, part -> part isa WidgetBadge)]
             summary_card(document) = first(TaskModule._build_summary_card(projection, document, nothing))
-            @test ("3 waiting", nothing) in badges(summary_card(document))
+            # A group that did not start shows no identifier.
+            @test Set(badges(summary_card(document))) == Set([("not started", nothing), ("3 waiting", nothing)])
+            @test !("Identifier" in first.(TaskModule._make_tab_note(document, group).facts))
             wait_task_group_document(start_task_group_document!(document))
             @test TaskModule._get_group_state_role(document, group) == ("ERROR", :error)
             getfield(document, :status)[] = :running
@@ -867,9 +869,12 @@ function test_task_views()
             # The page of the closed group says that it closed.
             words = _collect_task_view_words(closed)
             @test "second group" in words && "This group is closed. Its tasks and their output are gone." in words
-            # A group that runs again goes back into its place.
+            # A closed row keeps its identifier, so the next group gets the one after it.
+            @test getfield(closed, :identifier)[] == "T2" && make_task_identifier(list) == "T4"
+            # A group that runs again goes back into its place, with its identifier.
             add_task_group!(list, groups[2])
             @test collect(list.groups) == groups
+            @test [getfield(group, :identifier)[] for group in groups] == ["T1", "T2", "T3"]
         end
 
         @testset "another work item has a row in the Tasks pane, which stops and closes it" begin

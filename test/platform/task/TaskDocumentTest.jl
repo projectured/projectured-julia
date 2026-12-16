@@ -198,9 +198,7 @@ function test_task_document()
         @testset "a group document keeps its counts and its summary" begin
             document = wrap_task_group_document(
                 TaskGroup(_make_task_group_probe_tasks(0.0); name = "probe", jobs = 2))
-            other = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0)))
-            @test startswith(getfield(document, :identifier)[], "T")
-            @test getfield(document, :identifier)[] != getfield(other, :identifier)[]
+            @test getfield(document, :identifier)[] == ""
             @test get_task_group_document_status(document) === :pending
             @test build_task_group_document_counts(document)[:pending] == 5
             # A group that starts in an evaluation of an editor joins the end of the
@@ -213,6 +211,9 @@ function test_task_document()
             add_task_group!(get_session_task_group_list(; editor), earlier)
             run_with_evaluation_editor(() -> start_task_group_document!(document), editor)
             @test collect(get_session_task_group_list(; editor).groups) == [earlier, document]
+            # The list names each group when it joins.
+            @test getfield(earlier, :identifier)[] == "T1" && getfield(document, :identifier)[] == "T2"
+            other = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0)))
             start_task_group_document!(other)
             @test !any(g -> g === other, get_session_task_group_list(; editor).groups)
             wait_task_group_document(other)
@@ -291,10 +292,9 @@ function test_task_document()
             phases = [TaskGroup(_make_task_group_probe_tasks(0.0); name = "phase $i", jobs = 2)
                       for i in 1:2]
             document = wrap_task_group_document(TaskGroup(phases; name = "build", jobs = 1))
-            identifier = getfield(document, :identifier)[]
             inner = find_task_group_document(document, 1)
             @test inner isa TaskGroupDocument && get_task_group(inner) === phases[1]
-            @test getfield(inner, :identifier)[] == identifier * ".1"
+            @test getfield(inner, :identifier)[] == "" && format_tree_node_label(inner) == "phase 1"
             # The task of an inner group holds it, so it has a path under the outer
             # group.
             @test evaluate_reference(document, Reference(FieldReferenceStep("tasks"), RangeReferenceStep(0, 1),
@@ -316,6 +316,9 @@ function test_task_document()
             # Only the outer group has a row in the Tasks pane.
             groups = collect(get_session_task_group_list(; editor).groups)
             @test any(g -> g === document, groups) && !any(g -> g === inner, groups)
+            # The list names the outer group, and an inner group by its place in it.
+            @test [getfield(group, :identifier)[] for group in (document, inner, find_task_group_document(document, 2))] ==
+                  ["T1", "T1.1", "T1.2"]
             # In a tree, the group has its tasks under its node, and a task that is a
             # group the tasks of its inner group; the text of the group is its name,
             # and its decoration says what came back unexpected.
@@ -323,7 +326,7 @@ function test_task_document()
             phase = getfield(document, :tasks)[][1]
             @test get_tree_children_steps(phase) == ((FieldReferenceStep("inner_group"), FieldReferenceStep("tasks")),)
             @test get_tree_children_steps(first(getfield(inner, :tasks)[])) == ()
-            @test format_tree_node_label(inner) == identifier * ".1 phase 1"
+            @test format_tree_node_label(inner) == "T1.1 phase 1"
             # A roster of the tasks of the group finds the tasks of its inner groups,
             # and its searches read no kind document of a task.
             groups = CellVector(Any[document])
@@ -355,7 +358,8 @@ function test_task_document()
             document = wrap_task_group_document(TaskGroup(tasks; jobs = 1, preparation = build(0)))
             preparation = get_task_group_preparation(document)
             @test preparation isa TaskGroupDocument
-            @test getfield(preparation, :identifier)[] == getfield(document, :identifier)[] * ".0"
+            add_task_group!(TaskGroupList(), document)
+            @test getfield(document, :identifier)[] == "T1" && getfield(preparation, :identifier)[] == "T1.0"
             @test describe_task_group_preparation(document) == ("Before the tasks: building stub — waiting", :waiting, true)
             wait_task_group_document(start_task_group_document!(document))
             @test get_task_group_document_summary(document).total == 2
@@ -452,7 +456,7 @@ function test_task_document()
             @test loaded_group isa TaskGroupDocument
             @test getfield(loaded_group, :title)[] == "Walk log"
             @test getfield(loaded_group, :description)[] == "the log of the walk"
-            @test getfield(loaded_group, :identifier)[] != getfield(document, :identifier)[]
+            @test getfield(document, :identifier)[] == "T1" && getfield(loaded_group, :identifier)[] == ""
             @test get_task_group_document_status(loaded_group) === :pending
             native = get_task_group(loaded_group)
             @test [task.arguments for task in native.tasks] == [task.arguments for task in group.tasks]

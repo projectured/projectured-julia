@@ -51,9 +51,9 @@ See also `TaskGroupDocument`, `TaskExecution`, `find_task_group` and `list_task_
 - `inner_group` — the [`TaskGroupDocument`](@ref) of a task that is a group, or
   `nothing`. It is a field, so the inner group has a path under the outer group,
   `tasks[i].inner_group`, and the page of the task shows the page of that group.
-- `identifier` — `T1`, `T2`, … for a task alone, from the counter of the groups
-  ([`make_task_group_identifier`](@ref)), so its row and its closed row keep it;
-  an empty string for a task of a group.
+- `identifier` — `T1`, `T2`, … for a task alone, from the task list that shows its
+  row ([`make_task_identifier`](@ref)), so its row and its closed row keep it; an
+  empty string for a task of a group.
 - `title` — what the row and the page of a task alone call it, or an empty string
   for the task in one line ([`format_task_parameters`](@ref)).
 - `started_by` — who started a task alone, a [`WorkStarter`](@ref) that its first

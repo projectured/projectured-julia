@@ -112,7 +112,8 @@ get_work_item_starter(document::TaskDocument) = getfield(document, :started_by)[
 
 The identifier of the work item `item` in the task list of its session: `T3` for
 a group of tasks or a task alone, `S1` for a search. It never changes, and the
-closed row of the item keeps it.
+closed row of the item keeps it. A group of tasks gets it when it joins the list,
+at its first start, and has an empty string before.
 
 Use it to name a work item, as the rows of the Tasks pane and the verbs of tasks
 do.
@@ -188,7 +189,7 @@ describe_work_item(group::TaskGroupDocument; limit::Integer = 20) = _describe_ta
 describe_work_item(item::ReferencedDocument; keywords...) =
     describe_work_item(get_document(item); keywords...)
 
-# A task with no group is a row of its own, named `T…` from the counter of the groups.
+# A task with no group is a row of its own, named `T…` as a group is.
 get_work_item_identifier(document::TaskDocument) = getfield(document, :identifier)[]
 describe_work_item_kind(::TaskDocument, count::Integer) = count == 1 ? "task" : "tasks"
 stop_work_item!(document::TaskDocument) = (stop_task!(document); nothing)

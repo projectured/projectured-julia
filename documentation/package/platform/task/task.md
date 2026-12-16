@@ -331,8 +331,8 @@ marks work.
 current execution in `running`, and the shadow of every execution of the task in
 `executions`, the newest last, a `CellVector`, so a selection goes into the page
 of an execution. A task with no group and an `identifier` is a task alone, a row
-of the task list of its own (below): `identifier` is `T…` from the counter of the
-groups, `title` is what its row calls it, and `started_by` is who started it. It holds nothing that a kind of task knows: a view asks the task
+of the task list of its own (below): `identifier` is `T…` from the list that shows
+the row, `title` is what its row calls it, and `started_by` is who started it. It holds nothing that a kind of task knows: a view asks the task
 for its columns, its facts and its buttons. `group` holds, in a `Ref`, the group
 document of the task and its place in it, which `wrap_task_group_document` sets
 (`find_task_document_group`); a walk and a copy of the documents do not go round
@@ -381,10 +381,13 @@ reads the documents while the tasks run gives a store to the start and drains it
 `start_task_group_document!(doc; store)` and `drain_task_feed!(store)`.
 
 `TaskGroupDocument` is a group on the screen: the native `TaskGroup`, its
-shadow, one `TaskDocument` for each task, and an identifier `T1`, `T2`, … that
-never changes, a `title` that the tab shows, and a `description`, the words that
+shadow, one `TaskDocument` for each task, and an identifier `T1`, `T2`, …, a
+`title` that the tab shows, and a `description`, the words that
 chose the tasks (`wrap_task_group_document(group; description)`, an empty string
-by default). A roster reads the group and its tasks by facets. A task has the
+by default). The task list gives the identifier when the group joins it, at its
+first start (`add_task_group!`): `T3` is the third group or task alone of its list
+(`make_task_identifier`). It never changes after that, and a group that did not
+start has none, so its card, its tree label and its tab note show none. A roster reads the group and its tasks by facets. A task has the
 facets `name`, `status`, `result`, `expected` and `reason`; a group has `kind`,
 the name of its `TaskGroup`, and `state`, `counts`, `progress` and `elapsed`, which
 the Tasks pane shows; a task has `kind` too, the column `kind` of its kind of task,
@@ -392,7 +395,7 @@ or "task" for a task alone. The `:tasks` source of the roster slice lists the
 tasks of the open groups of the session, each with its group as `within`, and each
 open task alone, with no `within` ([roster.md](../roster/roster.md)). The slot of each task syncs the shadow of the group after the
 task (`get_task_group_document_summary`, `get_task_group_document_counts`). Each task that is
-a group has a `TaskGroupDocument` of its own, `T1.1`, `T1.2`, …, which its
+a group has a `TaskGroupDocument` of its own, `T1.1`, `T1.2`, … when its outer group is `T1`, which its
 `TaskDocument` holds in the field `inner_group`
 (`find_task_group_document`). So an inner group has a path under its outer group,
 `tasks[i].inner_group`. Only the outer group has a row in the Tasks pane.
@@ -425,7 +428,7 @@ answer them too.
 
 | Generic | Answers |
 | --- | --- |
-| `get_work_item_identifier(item)` | the identifier that never changes, `T3` for a group or a task alone and `S1` for a search |
+| `get_work_item_identifier(item)` | the identifier that the item keeps in its list, `T3` for a group or a task alone and `S1` for a search; a group that did not start has an empty one |
 | `describe_work_item_kind(item, count)` | the word for `count` items of the kind: "group" or "groups", "task" or "tasks", "search" or "searches" |
 | `stop_work_item!(item)` | stops the item and keeps its row: a group stops its tasks, a task alone its process, a search keeps what it found and reads nothing more |
 | `describe_work_item(item; limit = 20)` | what the item did, in at most `limit` lines |
@@ -452,8 +455,8 @@ MCP. A call that such code posts to the loop of the editor keeps its starter
 there, because the door of the editor carries it, and the loop binds none for
 the operations that it reads from the gestures of the person.
 
-**A task alone.** `run_tasks!(task)` makes a `TaskDocument` with an identifier
-and starts it with `StartTaskOperation`, which the editor evaluates: `start_task!`
+**A task alone.** `run_tasks!(task)` makes a `TaskDocument` with the next identifier
+of the list of the session and starts it with `StartTaskOperation`, which the editor evaluates: `start_task!`
 starts it, records who started it, and puts its row at the end of the list of the
 session, or back into its place when a person closed it. A group of one task is
 not a task alone: its table, its row filter, its jobs and its run again mean
@@ -498,7 +501,7 @@ instead, as the owner of a list does; the list then starts again from that task.
 
 **The card of a group** folds. The pane makes it one time, so it keeps its fold
 while the person selects rows. It reads top to bottom: the title, the name of
-the group with a capital first letter, with the identifier as an outline badge, a
+the group with a capital first letter, with the identifier of a group that started as an outline badge, a
 badge of the state (the word of the state in the accent role while the group runs
 or stops, no role before it started, the warning role after a stop, else the worst
 code in the role of the code), and a badge for each count, `2 FAIL unexpected` in
@@ -542,7 +545,7 @@ holds it, and an open that no navigator takes opens a tab.
 
 **The detail alone.** The detail of a task can have the whole place of the table and the split, as the full-size view of a chart has it. The field `is_detail_alone` of the group says so. Return, read as `KeyPress('\n')`, shows the detail alone when a task is selected, and Escape shows the table and the detail again. While the detail is alone, Up and Down select the previous or the next task in the order of the table, so the filter and the sort of the table count, and the detail follows. They stop at the first and at the last row. Return and Up and Down also put the caret in the document of the kind of the task that the detail shows, so Left and Right reach that document first, and Escape puts the caret back on the group. A task with no document of its kind keeps the caret on the group. The keys are the `@gestures` table of the group, so a document in the detail reads a key first, such as Left and Right, and the group gets only what that document leaves. The three writes are view state, so the undo does not record them. While the detail is alone the pane draws no table, and a path into the table maps to nothing. The detail is one column in a scroll area that grows down, whose parts take the height of their content. While the detail is alone and the selected task has a document of its kind, the place below the line of buttons of the group holds that document in a scroll area that grows down, and nothing else: the header, the buttons and the cards of the task are not drawn. A task with no document of its kind, and a row that is an inner group, show their detail. A path into the document is the path below its place, which is the place of the group in the alone view.
 
-In a tree, the text of a task is its name and its status with the time when it started while it runs (`running since 14:02:11`), or the code of its result and how long it ran, with an icon of its status. The text reads no clock, so it changes only when the task does. A task is a leaf, but a task that is a group has the tasks of its inner group under its node. A group has its tasks under its node, and its text says its identifier, its title, how many of its tasks finished and each code that came back unexpected (`T3 fingerprint tests · 37/40 · 2 FAIL`), with the icon of its tab. The list of groups has a node for each group, and a closed group says that it closed.
+In a tree, the text of a task is its name and its status with the time when it started while it runs (`running since 14:02:11`), or the code of its result and how long it ran, with an icon of its status. The text reads no clock, so it changes only when the task does. A task is a leaf, but a task that is a group has the tasks of its inner group under its node. A group has its tasks under its node, and its text says its identifier when it has one, its title, how many of its tasks finished and each code that came back unexpected (`T3 fingerprint tests · 37/40 · 2 FAIL`), with the icon of its tab. The list of groups has a node for each group, and a closed group says that it closed.
 
 `make_task_group_tab_title` is the title of the tab of a group, and the
 `make_pane_tab_title` of a group: an icon and badges that say how far the group

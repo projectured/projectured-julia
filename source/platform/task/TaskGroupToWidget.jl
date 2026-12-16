@@ -304,7 +304,8 @@ function _build_summary_card(p, doc::TaskGroupDocument, ctx; actions::Bool = tru
     group = get_task_group(doc)
     get_summary() = get_task_group_document_summary(doc)
     title = WidgetLabel(uppercasefirst(group.name))
-    identifier = WidgetBadge(getfield(doc, :identifier)[]; variant = :outline)
+    identifier = WidgetBadge(""; variant = :outline)
+    set_cell_computation!(getfield(identifier, :content), () -> getfield(doc, :identifier)[])
     state = WidgetBadge("")
     set_cell_computation!(getfield(state, :content), () -> _get_group_state_role(doc, group)[1])
     set_cell_computation!(getfield(state, :role), () -> _get_group_state_role(doc, group)[2])
@@ -323,7 +324,11 @@ function _build_summary_card(p, doc::TaskGroupDocument, ctx; actions::Bool = tru
         counts.pending > 0 && push!(parts, WidgetBadge(string(counts.pending, " waiting")))
         Cell[Cell(x) for x in parts]
     end)
-    heading = HorizontalLayout(Any[title, identifier, state, badges]; vertical_align = :center, gap = p.label_gap)
+    # A group that did not start has no identifier.
+    heading = HorizontalLayout(Any[]; vertical_align = :center, gap = p.label_gap)
+    set_cell_computation!(getfield(heading.children, :elements), () ->
+        Cell[Cell(x) for x in (isempty(getfield(doc, :identifier)[]) ? Any[title, state, badges] :
+                               Any[title, identifier, state, badges])])
 
     selection = _make_live_label(() -> begin
         parts = String[]
@@ -1013,8 +1018,10 @@ function _make_tab_note(doc::TaskGroupDocument, group)
     s = get_task_group_document_summary(doc)
     running = getfield(doc, :status)[] in (:running, :stopping)
     heading = running ? format_task_group_description(group) : format_task_group_close_description(group)
-    facts = Pair{String,String}["Identifier" => getfield(doc, :identifier)[],
-                                "Finished" => string(s.finished, " of ", s.total)]
+    facts = Pair{String,String}[]
+    identifier = getfield(doc, :identifier)[]
+    isempty(identifier) || push!(facts, "Identifier" => identifier)
+    push!(facts, "Finished" => string(s.finished, " of ", s.total))
     s.running > 0 && push!(facts, "Running" => string(s.running))
     push!(facts, "At a time" => string(group.jobs))
     isempty(s.summary) || push!(facts, "Result" => s.summary)
@@ -1026,11 +1033,12 @@ end
 
 # ── The node of a tree ───────────────────────────────────────────────────────
 
-# A group in a tree has its tasks under its node. Its text is its identifier and
-# its title; how far it is shows as the counts of its decoration.
+# A group in a tree has its tasks under its node. Its text is its identifier, when
+# it has one, and its title; how far it is shows as the counts of its decoration.
 get_tree_children_steps(::TaskGroupDocument) = ((FieldReferenceStep("tasks"),),)
 
-format_tree_node_label(doc::TaskGroupDocument) = getfield(doc, :identifier)[] * " " * getfield(doc, :title)[]
+format_tree_node_label(doc::TaskGroupDocument) =
+    join(filter(!isempty, [getfield(doc, :identifier)[], getfield(doc, :title)[]]), " ")
 
 # The list of the groups has a node for each group, and a closed group keeps its
 # place there and says that it closed.

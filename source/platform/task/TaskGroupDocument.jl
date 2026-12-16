@@ -43,8 +43,10 @@ See also `find_task_group`, `list_task_groups`, `TaskDocument` and `TaskGroupLis
   parts of the summary that change only when a task starts or ends
   ([`get_task_group_document_summary`](@ref),
   [`get_task_group_document_counts`](@ref)).
-- `identifier::String` — `T1`, `T2`, …: the name of the group that never
-  changes, whatever the title becomes.
+- `identifier::String` — `T1`, `T2`, …: the name of the group in its task list,
+  which the list gives when the group joins it, at the first start
+  ([`add_task_group!`](@ref)), and an empty string before. It never changes,
+  whatever the title becomes.
 - `selected::Int` — the task the detail of the pane shows, `-1` for the
   preparation of the group, or 0 for none. A press on a row of the table writes
   it, and the table marks the row of that task.
@@ -92,16 +94,6 @@ For the assistant.
     started_by::Any
 end
 
-const _TASK_GROUP_COUNT = Threads.Atomic{Int}(0)
-
-"""
-    make_task_group_identifier() -> String
-
-A new identifier for a group: `T1`, `T2`, … in the order the groups of a session
-are made.
-"""
-make_task_group_identifier() = "T" * string(Threads.atomic_add!(_TASK_GROUP_COUNT, 1) + 1)
-
 """The engine `TaskGroup` the document holds."""
 get_task_group(doc::TaskGroupDocument) = getfield(doc, :group)[]
 
@@ -135,33 +127,28 @@ get_task_group_document_summary(doc::TaskGroupDocument) = getfield(doc, :shadow)
 get_task_group_document_counts(doc::TaskGroupDocument) = getfield(doc, :shadow)[].counts
 
 """
-    wrap_task_group_document(group; title = group.name, description = "",
-                             identifier = make_task_group_identifier())
+    wrap_task_group_document(group; title = group.name, description = "")
 
 Wrap a `TaskGroup` as a document, with one [`TaskDocument`](@ref) for each of
-its tasks. `description` is the words that chose the tasks. Nothing runs yet.
+its tasks. `description` is the words that chose the tasks. Nothing runs yet, and
+the group has no identifier before it joins a task list ([`add_task_group!`](@ref)).
 """
 function wrap_task_group_document(group::TaskGroup; title::AbstractString = group.name,
-                                  description::AbstractString = "",
-                                  identifier::AbstractString = make_task_group_identifier())
+                                  description::AbstractString = "")
     documents = TaskDocument[TaskDocument(task) for task in group.tasks]
-    # An inner group is a document of its own, which its task holds, named by its
-    # place in the group.
+    # An inner group is a document of its own, which its task holds.
     for (index, task) in enumerate(group.tasks)
         task isa TaskGroup || continue
-        set_cell_value!(getfield(documents[index], :inner_group),
-                        wrap_task_group_document(task; title = task.name, identifier = string(identifier, ".", index)))
+        set_cell_value!(getfield(documents[index], :inner_group), wrap_task_group_document(task; title = task.name))
     end
-    # The preparation has the place 0, before the first task.
     preparation = group.preparation === nothing ? nothing :
                   group.preparation isa TaskGroup ?
-                      wrap_task_group_document(group.preparation; title = group.preparation.name,
-                                               identifier = string(identifier, ".0")) :
+                      wrap_task_group_document(group.preparation; title = group.preparation.name) :
                       TaskDocument(group.preparation)
     doc = TaskGroupDocument(Cell(String(title)), Cell(String(description)), Cell(group.jobs), Cell(:pending),
                             CellVector(Cell[Cell(d) for d in documents]),
                             Cell(group), Cell(make_task_group_shadow(group)),
-                            Cell(String(identifier)), Cell(0), Cell(1),
+                            Cell(""), Cell(0), Cell(1),
                             Cell(PrimitiveString("all")), Cell(preparation), Cell(nothing), Cell(nothing),
                             Cell(false), Cell(nothing))
     _make_task_group_table!(doc)
@@ -173,8 +160,8 @@ function wrap_task_group_document(group::TaskGroup; title::AbstractString = grou
 end
 
 # A file keeps the group, its title, its description and its count of jobs, and not
-# its run, its rows or its view. A load wraps the group again, not started, with a new
-# identifier, and the group joins the task list of the session at its first start.
+# its run, its rows or its view. A load wraps the group again, not started, and the
+# group joins the task list of the session at its first start, which names it.
 pred_arguments(doc::TaskGroupDocument) =
     ((get_task_group(doc),), Pair{Symbol,Any}[:title => getfield(doc, :title)[],
                                               :description => getfield(doc, :description)[],

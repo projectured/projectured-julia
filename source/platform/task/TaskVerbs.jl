@@ -346,7 +346,8 @@ function run_tasks! end
 function run_tasks!(task::AbstractTask; title::AbstractString = format_task_parameters(task),
                     editor = get_evaluation_editor())
     run_on_editor_task!(editor; description = "run_tasks!") do
-        document = TaskDocument(task; identifier = make_task_group_identifier(), title = String(title))
+        identifier = make_task_identifier(get_session_task_group_list(; editor))
+        document = TaskDocument(task; identifier, title = String(title))
         evaluate_operation(editor, StartTaskOperation(document))
         document
     end

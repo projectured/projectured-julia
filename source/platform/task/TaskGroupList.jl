@@ -329,16 +329,42 @@ end
 
 Put `group`, a group of tasks or another work item, at the end of the list,
 unless it is there already. An item whose row a person closed goes back into its
-place. A group that starts adds itself, so the caller is the task that writes the
-documents.
+place. A group of tasks that has no identifier gets one
+([`make_task_identifier`](@ref)), and the groups inside it theirs: `T3.1` is the
+first task of `T3`, and `T3.0` its preparation. A group that starts adds itself, so
+the caller is the task that writes the documents.
 """
 function add_task_group!(list::TaskGroupList, group)
     groups = collect(list.groups)
     any(g -> g === group, groups) && return list
+    group isa TaskGroupDocument && isempty(getfield(group, :identifier)[]) &&
+        _name_task_group!(group, make_task_identifier(list))
     identifier = get_work_item_identifier(group)
     place = findfirst(g -> g isa ClosedTaskGroup && getfield(g, :identifier)[] == identifier, groups)
     place === nothing ? push!(list.groups, group) : (list.groups[place] = group)
     list
+end
+
+"""
+    make_task_identifier(list) -> String
+
+The identifier of the next group of tasks or task alone of `list`: `T3` when the
+list has two of them. A closed row counts too, so no later row gets its identifier.
+"""
+make_task_identifier(list::TaskGroupList) =
+    string("T", count(item -> startswith(get_work_item_identifier(item), "T"), collect(list.groups)) + 1)
+
+# Name `group`, and each group inside it by its place. The preparation has the
+# place 0, before the first task.
+function _name_task_group!(group::TaskGroupDocument, identifier::String)
+    set_cell_value!(getfield(group, :identifier), identifier)
+    preparation = getfield(group, :preparation)[]
+    preparation isa TaskGroupDocument && _name_task_group!(preparation, identifier * ".0")
+    for (index, task) in enumerate(getfield(group, :tasks)[])
+        inner = getfield(task, :inner_group)[]
+        inner === nothing || _name_task_group!(inner, string(identifier, ".", index))
+    end
+    nothing
 end
 
 """
