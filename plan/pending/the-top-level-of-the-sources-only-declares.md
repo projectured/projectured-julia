@@ -585,6 +585,38 @@ patterns of examples, and 3 tables with a write.
   names no wrapper by its own rule (its caller decides), and a strict read of the logs gave an
   error at the start of that window. Set aside: the campaign window turns on the log wrappers
   itself, which breaks that rule.
+- **D17. The files of the output of a task need no state** (proposed, 2026-12-16, with D18 to
+  D22 for part 6.2). `get_session_output_folder!` computes the folder from the state folder of
+  the user and the identifier of the process at each use, and makes it when it does not exist. The
+  two files of an execution get a name that no other file of the folder has, in place of a count.
+  The `__init__` of the slice registers the removal of the folder at the exit (D5: work of a
+  process). A process that a fork makes then has its own folder, where a kept path names the
+  folder of its parent.
+- **D18. The store of the MCP log is a part of the editor.** `McpLogFeed` makes its own store, and
+  the wrapper `mcp_log` gives it as a part. An `McpServer` writes into the store of the editor
+  that it serves, and writes nothing when the editor has none. So the MCP log of an editor shows
+  the calls that the servers of this editor answered. Before, each log showed the calls of every
+  server of the process.
+- **D19. The control of a turn holds the work of the turn.** `AssistantTurnControl` is the runtime
+  object of the turn, as `TaskGroupRuntime` is of a group. It gets the field `work`, a walk of the
+  documents stops at it, and the end of the turn clears the field. Set aside: a part of the
+  editor with the table, which needs one more type and the same clear at the end.
+- **D20. The identifier of an assistant comes from the clock.** It tells the rows of the task list
+  that the assistant started, and no view shows it. So it only has to differ from that of each
+  other assistant, and the constructor, which has no editor, makes it from `time_ns()`. Set
+  aside: a random name, because `Random` is a new dependency of the platform.
+- **D21. The store of the task feed is a part of the editor.** `TaskFeed` makes its own store, and
+  the wrapper `task` gives it as a part. A start takes the store of its editor, and the runtime of
+  the execution and of the group keeps it, so a wait needs no editor. An entry names no editor,
+  because each store has one. With no editor, a start makes a store of its own, and a caller with
+  no window that drains while the task runs gives the store to the start.
+- **D22. The task list gives the identifier of a row.** `T3` is the third row of tasks of its
+  list, as `S1` is the first search. The list counts its rows, and a closed row keeps its place,
+  so no counter exists. A group gets its identifier when it joins the list, at its first start.
+  So a group that did not start shows no identifier, where it showed one before. Set aside: a
+  counter in the part, as the example `make_task_group_identifier(tasks)` of 2026-12-11 had it. A
+  group of a window file is made before the editor and its parts exist, so two such groups would
+  have the same identifier.
 
 **The parts of step 5:**
 
