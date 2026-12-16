@@ -1,8 +1,6 @@
-"""
-The answer of `search_api`: how a docstring is read into what a hit shows, the
-two lines of a hit, the line that says how to read one in full, and the searches
-on a tool set.
-"""
+# The answer of `search_api`: how a docstring is read into what a hit shows, the
+# two lines of a hit, the line that says how to read one in full, and the searches
+# on a tool set.
 
 using Test
 using ProjecturedKernel.ToolModule

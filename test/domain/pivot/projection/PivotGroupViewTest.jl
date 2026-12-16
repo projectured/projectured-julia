@@ -10,11 +10,9 @@ using ProjecturedPivot.PivotModule: PivotGroupView, PivotTableToWidget, make_piv
 using ProjecturedPlatform.NaturalModule: NaturalToGraphics
 using ProjecturedPlatform.StyleModule: FixedMeasure
 
-"""
-The group layout of a pivot: the rows of the source in the order of their
-groups under the columns of the source, the headers that name each group once,
-a closed group as one row, and the key that closes a group.
-"""
+# The group layout of a pivot: the rows of the source in the order of their
+# groups under the columns of the source, the headers that name each group once,
+# a closed group as one row, and the key that closes a group.
 
 function test_pivot_group_view()
 @testset "the group layout of a pivot" begin

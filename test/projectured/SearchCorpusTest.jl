@@ -1,15 +1,13 @@
 using ProjecturedKernel: ToolModule
 using ProjecturedKernelExample: make_corpus_declaration, make_corpus_tool_set
 
-"""
-The corpus of a whole application: each name is declared once, by the module
-that owns it.
-
-A package that re-exports the names of others comes first in the order of names,
-and a corpus that let it give them would show `Umbrella.open_pane!` for a verb
-that `PaneModule` defines, and would find the folder of the umbrella for its
-call sites.
-"""
+# The corpus of a whole application: each name is declared once, by the module
+# that owns it.
+#
+# A package that re-exports the names of others comes first in the order of names,
+# and a corpus that let it give them would show `Umbrella.open_pane!` for a verb
+# that `PaneModule` defines, and would find the folder of the umbrella for its
+# call sites.
 
 using Test
 

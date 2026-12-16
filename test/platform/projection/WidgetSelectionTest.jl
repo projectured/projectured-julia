@@ -21,10 +21,10 @@ using ProjecturedPlatform.WidgetModule: Action, InvokeActionOperation, WidgetBut
     WidgetMenuItem, WidgetShell, WidgetText, WidgetToGraphics, WidgetToolbar,
     WidgetToolbarItem, WidgetTransformPane
 
-_selection_measure = FixedMeasure(10, 18, 6, 0)
+const _SELECTION_MEASURE = FixedMeasure(10, 18, 6, 0)
 _selection_projection() = RecursiveProjection(TypeDispatchingProjection(vcat(
     LayoutToGraphics().dispatch,
-    WidgetToGraphics(; measure = _selection_measure).dispatch)))
+    WidgetToGraphics(; measure = _SELECTION_MEASURE).dispatch)))
 
 const _ALT = ModifierKeys(alt = true)
 

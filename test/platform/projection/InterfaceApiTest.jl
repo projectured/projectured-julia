@@ -1,9 +1,7 @@
-"""
-The interface vocabulary a window declares to a model: the names marked
-`For the assistant.` are declared without refusal beside the pane names, every
-interface name carries the docstring a search reads, and a search finds the widget
-a sentence means.
-"""
+# The interface vocabulary a window declares to a model: the names marked
+# `For the assistant.` are declared without refusal beside the pane names, every
+# interface name carries the docstring a search reads, and a search finds the widget
+# a sentence means.
 
 using Test
 using ProjecturedKernel.ToolModule

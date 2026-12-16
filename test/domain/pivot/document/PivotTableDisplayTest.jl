@@ -1,10 +1,8 @@
 using ProjecturedPivot.PivotModule: PivotMeasure, make_pivot_table
 
-"""
-The display of a pivot, which the REPL and the answer of a tool show: the line
-of its zones, the grid of its values, and a limited display that leaves out rows
-and columns and says so.
-"""
+# The display of a pivot, which the REPL and the answer of a tool show: the line
+# of its zones, the grid of its values, and a limited display that leaves out rows
+# and columns and says so.
 
 function test_pivot_table_display()
 @testset "the display of a pivot" begin

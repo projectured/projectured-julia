@@ -1,7 +1,5 @@
-"""
-The keys of a function that has a method for each part, as
-`collect_method_keys` reads them from its methods.
-"""
+# The keys of a function that has a method for each part, as
+# `collect_method_keys` reads them from its methods.
 
 using Test
 using ProjecturedKernel.ToolModule

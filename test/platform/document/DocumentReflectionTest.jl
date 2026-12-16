@@ -1,12 +1,10 @@
-"""
-`ReflectionModule` — the bounded shadow of a plain Julia object.
-
-Bounded sync needs a `Document` on both sides, and the things worth inspecting (a
-live engine, a model) are ordinary structs. This walk closes that gap, and the
-property it has to deliver is the one the whole feature exists for: **cost tracks
-what is displayed, not what exists**. A million-element field that nobody opened
-must cost the same as a thousand-element one.
-"""
+# `ReflectionModule` — the bounded shadow of a plain Julia object.
+#
+# Bounded sync needs a `Document` on both sides, and the things worth inspecting (a
+# live engine, a model) are ordinary structs. This walk closes that gap, and the
+# property it has to deliver is the one the whole feature exists for: **cost tracks
+# what is displayed, not what exists**. A million-element field that nobody opened
+# must cost the same as a thousand-element one.
 
 mutable struct ReflectLeafy
     n::Int

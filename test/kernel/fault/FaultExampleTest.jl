@@ -1,7 +1,5 @@
-"""
-The walkthrough of the fault layer: the REPL session that `print_fault_example`
-prints, line for line.
-"""
+# The walkthrough of the fault layer: the REPL session that `print_fault_example`
+# prints, line for line.
 
 using Test
 using ProjecturedKernelExample: print_fault_example

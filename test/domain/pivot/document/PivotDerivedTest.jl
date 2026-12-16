@@ -10,11 +10,9 @@ using ProjecturedPlatform.NaturalModule: NaturalToGraphics
 using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.WidgetModule: WidgetMenuItem
 
-"""
-The derived dimensions of a pivot: the bins of a number, the year, the month and
-the day of a date, the limit of a column dimension of many values, the badge
-that says how many values it has, and the menu that offers its bins.
-"""
+# The derived dimensions of a pivot: the bins of a number, the year, the month and
+# the day of a date, the limit of a column dimension of many values, the badge
+# that says how many values it has, and the menu that offers its bins.
 
 function test_pivot_derived_dimensions()
 @testset "the derived dimensions of a pivot" begin

@@ -23,12 +23,10 @@ using ProjecturedPlatform.TreeModule: format_tree_node_label
 using ProjecturedPlatform.WidgetModule: OpenPageOperation, WidgetLink,
     make_target_open_operation
 
-"""
-`Link`, the general link, and the functions of a link: its face comes from its
-target and follows a rename, a place names the node that it reaches, a search
-stops at a link, a link draws as a `WidgetLink` whose click opens its target, and a
-save keeps the target of a link.
-"""
+# `Link`, the general link, and the functions of a link: its face comes from its
+# target and follows a rename, a place names the node that it reaches, a search
+# stops at a link, a link draws as a `WidgetLink` whose click opens its target, and a
+# save keeps the target of a link.
 
 _link_entries_place(k::Integer) =
     extend_reference(EmptyReference(), FieldReferenceStep("entries"), ElementReferenceStep(k))

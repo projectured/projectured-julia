@@ -2,13 +2,11 @@ using ProjecturedKernel: ToolModule
 using ProjecturedKernelExample: CallSite, collect_call_sites, collect_definition_code,
     format_call_sites, rank_call_sites
 
-"""
-The call sites of a search corpus: which nodes of a file are calls of a name, the
-function each is in, and the order in which a search shows them.
-
-A call site is text a ranking reads, so a definition read as a call, or a field
-read as a name, puts words in front of the ranking that no caller wrote.
-"""
+# The call sites of a search corpus: which nodes of a file are calls of a name, the
+# function each is in, and the order in which a search shows them.
+#
+# A call site is text a ranking reads, so a definition read as a call, or a field
+# read as a name, puts words in front of the ranking that no caller wrote.
 
 using Test
 

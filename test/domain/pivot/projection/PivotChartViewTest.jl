@@ -16,11 +16,9 @@ using ProjecturedPlatform.NaturalModule: NaturalToGraphics
 using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.WidgetModule: WidgetMenuItem
 
-"""
-The chart views of a cell: the automatic choice of a chart, a bar chart in each
-of 3 × 4 cells with the same categories and the same range of values, a line
-chart over a dimension of numbers, and a pie chart that a person chooses.
-"""
+# The chart views of a cell: the automatic choice of a chart, a bar chart in each
+# of 3 × 4 cells with the same categories and the same range of values, a line
+# chart over a dimension of numbers, and a pie chart that a person chooses.
 
 function test_pivot_chart_views()
 @testset "the chart views of a cell" begin

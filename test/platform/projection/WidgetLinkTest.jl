@@ -11,12 +11,10 @@ using ProjecturedPlatform.WidgetModule: OpenPageOperation, WidgetButton, WidgetL
     WidgetLink, WidgetLinkToGraphicsCanvas, WidgetTheme, WidgetToGraphics,
     make_open_page_gestures
 
-"""
-`WidgetLink`: a text that opens the page of its target. A click and Return open
-the page here, and Ctrl and a click and a middle click open it in a new tab. A
-link draws its text in the link color, with no frame, as tall as a label, and a
-line under its text only while the pointer is on it.
-"""
+# `WidgetLink`: a text that opens the page of its target. A click and Return open
+# the page here, and Ctrl and a click and a middle click open it in a new tab. A
+# link draws its text in the link color, with no frame, as tall as a label, and a
+# line under its text only while the pointer is on it.
 
 """
     is_link_text_underlined(canvas, text) -> Bool

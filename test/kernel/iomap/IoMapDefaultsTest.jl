@@ -1,7 +1,5 @@
-"""
-`IoMapModule` — `@iomap`, the three accessors and the general IoMaps, over
-test-local IoMap structs.
-"""
+# `IoMapModule` — `@iomap`, the three accessors and the general IoMaps, over
+# test-local IoMap structs.
 
 using Test
 using ProjecturedKernel.CellModule: Cell, @computation, ImmutableCell, MutableCell,

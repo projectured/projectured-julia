@@ -1,7 +1,5 @@
-"""
-The walkthrough of the struct layer: the REPL session that `print_cell_struct_example`
-prints, line for line.
-"""
+# The walkthrough of the struct layer: the REPL session that `print_cell_struct_example`
+# prints, line for line.
 
 using Test
 using ProjecturedKernelExample: print_cell_struct_example

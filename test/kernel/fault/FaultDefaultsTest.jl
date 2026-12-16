@@ -1,15 +1,13 @@
-"""
-`FaultModule` — what each seam of the fault layer answers when nothing above
-the kernel answers it.
-
-Confirms:
-- a barrier lets an interrupt, a stack overflow and an out-of-memory error
-  through, and catches an ordinary exception;
-- a target of no known type keeps no fault store, and a record appended to it
-  answers `false`, which says that the target did not show it;
-- the default sound is the BEL character on the global `stderr`, so a redirect
-  of that stream takes it.
-"""
+# `FaultModule` — what each seam of the fault layer answers when nothing above
+# the kernel answers it.
+#
+# Confirms:
+# - a barrier lets an interrupt, a stack overflow and an out-of-memory error
+#   through, and catches an ordinary exception;
+# - a target of no known type keeps no fault store, and a record appended to it
+#   answers `false`, which says that the target did not show it;
+# - the default sound is the BEL character on the global `stderr`, so a redirect
+#   of that stream takes it.
 
 using Test
 using ProjecturedKernel.FaultModule

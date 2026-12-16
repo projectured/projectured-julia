@@ -1,10 +1,8 @@
-"""
-Tests for the marker **vocabulary** at domain level — the Julia
-domain's `definition(document, "name")`, the Markdown domain's
-`section(document, "Title")` — and for the property every host format owes
-a marker: a marker that names a file outside the set is a leaf, and a file
-that was loaded and saved keeps it verbatim.
-"""
+# Tests for the marker **vocabulary** at domain level — the Julia
+# domain's `definition(document, "name")`, the Markdown domain's
+# `section(document, "Title")` — and for the property every host format owes
+# a marker: a marker that names a file outside the set is a leaf, and a file
+# that was loaded and saved keeps it verbatim.
 
 using Test
 using ProjecturedPlatform.SerializationModule

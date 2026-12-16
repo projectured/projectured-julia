@@ -17,12 +17,10 @@ using ProjecturedPlatform.NaturalModule: NaturalToGraphics
 using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.WidgetModule: WidgetBadge, WidgetLabel
 
-"""
-A pivot drawn through the natural renderer: the bar of its zones, a table whose
-headers have one level for each dimension, and a cell that shows the measures
-of its part. A press selects a row and a cell of the pivot, and a selection of
-the pivot shows in the table.
-"""
+# A pivot drawn through the natural renderer: the bar of its zones, a table whose
+# headers have one level for each dimension, and a cell that shows the measures
+# of its part. A press selects a row and a cell of the pivot, and a selection of
+# the pivot shows in the table.
 
 # Every text a canvas drew, as (x, y, text), through viewports and down a list.
 function _pivot_texts(node, ox = 0, oy = 0, found = Tuple{Int,Int,String}[])

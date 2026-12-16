@@ -1,10 +1,8 @@
 using ProjecturedPlatform.FileFormatModule: get_file_icon
 
-"""
-Tests for `TextFile`, the simplest file document, saved and loaded one at a
-time: the interface (`get_filename`, `get_file_content`, the string of its
-format), the write gate, and recreation after an external deletion.
-"""
+# Tests for `TextFile`, the simplest file document, saved and loaded one at a
+# time: the interface (`get_filename`, `get_file_content`, the string of its
+# format), the write gate, and recreation after an external deletion.
 
 using Test
 using ProjecturedPlatform.SerializationModule

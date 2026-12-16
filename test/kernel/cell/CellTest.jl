@@ -1,10 +1,8 @@
-"""
-`CellModule` — the reactive engine and the two non-reactive cell kinds.
-
-The cell layer is exercised entirely from ProjecturedKernel — no domain
-vocabulary is in scope, which is exactly the pressure that keeps `cell/`
-dependency-free.
-"""
+# `CellModule` — the reactive engine and the two non-reactive cell kinds.
+#
+# The cell layer is exercised entirely from ProjecturedKernel — no domain
+# vocabulary is in scope, which is exactly the pressure that keeps `cell/`
+# dependency-free.
 
 using Test
 using ProjecturedKernel.CellModule

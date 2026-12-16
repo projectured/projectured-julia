@@ -1,16 +1,14 @@
 using ProjecturedPlatform.GraphicsModule: PointReferenceStep
 using ProjecturedPlatform.StyleModule: FixedMeasure
 
-"""
-Tests for `AnchoredLayout` — children positioned relative to something already
-placed, and composited over it.
-
-The property the type exists for is the one asserted first and hardest:
-**annotating something must not move it.** A count beside a diagram node, a
-rate along a link — none of it may enter the content's own layout, or a diagram
-whose annotations change every frame would re-lay-out every frame and its nodes
-would wander.
-"""
+# Tests for `AnchoredLayout` — children positioned relative to something already
+# placed, and composited over it.
+#
+# The property the type exists for is the one asserted first and hardest:
+# **annotating something must not move it.** A count beside a diagram node, a
+# rate along a link — none of it may enter the content's own layout, or a diagram
+# whose annotations change every frame would re-lay-out every frame and its nodes
+# would wander.
 
 using Test
 using ProjecturedKernel.CellModule: Cell, AbstractCell, set_cell_value!
@@ -32,11 +30,11 @@ using ProjecturedKernel.SelectionModule: replace_selection!
 using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
 using ProjecturedPlatform.ProjectionAlgebraModule: TypeDispatchingProjection
 
-_al_measure = FixedMeasure(10, 15, 5, 0)
+const _AL_MEASURE = FixedMeasure(10, 15, 5, 0)
 
 _al_renderer() = RecursiveProjection(TypeDispatchingProjection(vcat(
     LayoutToGraphics().dispatch,
-    WidgetToGraphics(; measure = _al_measure).dispatch)))
+    WidgetToGraphics(; measure = _AL_MEASURE).dispatch)))
 
 _al_label(text) = VerticalLayout(Any[WidgetLabel(text)]; gap = 0)
 
@@ -181,7 +179,7 @@ function test_anchored_layout()
             Pair{Type,Any}[VerticalLayout => _AlBoxes()],
             LayoutToGraphics().dispatch,
             WidgetToGraphics(;
-                             measure = _al_measure).dispatch)))
+                             measure = _AL_MEASURE).dispatch)))
         output = print_document(renderer, AnchoredLayout(content, Any[note])).output
 
         # Beside the *second* box — at the origin is what an unresolved target

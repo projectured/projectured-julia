@@ -1,23 +1,21 @@
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 
-"""
-`DocumentModule`'s `walk_document` — the one reflection walk, and the two searches
-over it: `search_documents` (locations are the matched objects) and
-`search_references` (locations are `Reference`s). The limits of a walk, and the
-answer that says which limit stopped it, are tested here too.
-
-The point of this suite is the one thing the two **deliberately disagree** about:
-the cycle policy. A shared node is *one object* but *two places*, so the value
-search must report it once and the path search must report both paths. The walk is
-a single traversal serving both — it takes the location functions and the policy as
-parameters — so nothing but a test keeps that distinction from being flattened by a
-later "simplification" that gave both the same policy and saw every other test stay
-green.
-
-The suite is in the platform test package, not in the kernel one, because a
-shared subtree needs a collection document, and `CellVector` is in the collection
-slice above the kernel.
-"""
+# `DocumentModule`'s `walk_document` — the one reflection walk, and the two searches
+# over it: `search_documents` (locations are the matched objects) and
+# `search_references` (locations are `Reference`s). The limits of a walk, and the
+# answer that says which limit stopped it, are tested here too.
+#
+# The point of this suite is the one thing the two **deliberately disagree** about:
+# the cycle policy. A shared node is *one object* but *two places*, so the value
+# search must report it once and the path search must report both paths. The walk is
+# a single traversal serving both — it takes the location functions and the policy as
+# parameters — so nothing but a test keeps that distinction from being flattened by a
+# later "simplification" that gave both the same policy and saw every other test stay
+# green.
+#
+# The suite is in the platform test package, not in the kernel one, because a
+# shared subtree needs a collection document, and `CellVector` is in the collection
+# slice above the kernel.
 
 # A document whose field holds a value that a task still computes.
 @document struct DocumentWalkTestHolder

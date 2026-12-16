@@ -6,12 +6,10 @@ using ProjecturedPlatform.AssistantModule: describe_registered_assistant_api
 using ProjecturedPlatform.PaneModule: find_pane, open_pane!
 using ProjecturedPlatform.UndoModule: describe_undo_history
 
-"""
-What the assistant of a window reaches of a pivot through `execute_julia_code`,
-with the tool set that the application declares: the pivot names, which a search
-finds and the system text names, the display and one value, and the edits of the
-verbs, each one step of undo.
-"""
+# What the assistant of a window reaches of a pivot through `execute_julia_code`,
+# with the tool set that the application declares: the pivot names, which a search
+# finds and the system text names, the display and one value, and the edits of the
+# verbs, each one step of undo.
 
 function test_pivot_assistant_api()
 @testset "the assistant reads and changes a pivot" begin

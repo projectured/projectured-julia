@@ -1,19 +1,17 @@
-"""
-`OperationModule` — the open `reroot_operation` seam. Verifies the base
-methods land here (Nothing, catch-all, ReplaceSelectionOperation,
-CompoundOperation, WrappingOperation) and that a **test-local** path-bearing
-operation registers with the pair `operation_reference` / `retarget_operation`
-alone, and the catch-all reroots it — that is exactly the seam pressure that
-keeps the generic honest. A
-test-local wrapper applies the same pressure to the `WrappingOperation`
-contract: it declares the two generics and nothing else, and the one base method
-must carry it.
-
-It also verifies `operation_reference`, `retarget_operation` and
-`is_self_contained_operation` for the kernel operations and their defaults for an
-operation that adds no method, and what the default reader of a test-local
-projection answers for them.
-"""
+# `OperationModule` — the open `reroot_operation` seam. Verifies the base
+# methods land here (Nothing, catch-all, ReplaceSelectionOperation,
+# CompoundOperation, WrappingOperation) and that a **test-local** path-bearing
+# operation registers with the pair `operation_reference` / `retarget_operation`
+# alone, and the catch-all reroots it — that is exactly the seam pressure that
+# keeps the generic honest. A
+# test-local wrapper applies the same pressure to the `WrappingOperation`
+# contract: it declares the two generics and nothing else, and the one base method
+# must carry it.
+#
+# It also verifies `operation_reference`, `retarget_operation` and
+# `is_self_contained_operation` for the kernel operations and their defaults for an
+# operation that adds no method, and what the default reader of a test-local
+# projection answers for them.
 
 using Test
 using ProjecturedKernel

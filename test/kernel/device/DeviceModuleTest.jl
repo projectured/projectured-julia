@@ -1,8 +1,6 @@
-"""
-The device layer: the defaults and the keyword constructors of the three
-devices, the limits of the density and the zoom of a display, the mutability of a
-device, and the ratio of device pixels to logical pixels of a display.
-"""
+# The device layer: the defaults and the keyword constructors of the three
+# devices, the limits of the density and the zoom of a display, the mutability of a
+# device, and the ratio of device pixels to logical pixels of a display.
 
 using Test
 using ProjecturedKernel.DeviceModule

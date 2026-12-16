@@ -1,15 +1,13 @@
-"""
-`ReferenceModule` — `@reference_rules`, the block of arms kept as a value.
-
-The bulk of this suite is a **conformance corpus**: every construct of the pattern
-grammar written twice, once as a `@reference_case` block and once as a `ReferenceRules`
-object, applied to the same corpus of paths and asserted to answer identically. The two
-matchers are one semantics implemented twice — compiled in `ReferenceCase.jl`,
-interpreted in `ReferenceRules.jl` — and this corpus is what keeps them from drifting.
-
-Kernel tests use ONLY toy documents, so the paths here are built from the step
-vocabulary directly rather than walked out of a document.
-"""
+# `ReferenceModule` — `@reference_rules`, the block of arms kept as a value.
+#
+# The bulk of this suite is a **conformance corpus**: every construct of the pattern
+# grammar written twice, once as a `@reference_case` block and once as a `ReferenceRules`
+# object, applied to the same corpus of paths and asserted to answer identically. The two
+# matchers are one semantics implemented twice — compiled in `ReferenceCase.jl`,
+# interpreted in `ReferenceRules.jl` — and this corpus is what keeps them from drifting.
+#
+# Kernel tests use ONLY toy documents, so the paths here are built from the step
+# vocabulary directly rather than walked out of a document.
 
 using Test
 using Serialization

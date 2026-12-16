@@ -15,7 +15,7 @@ using ProjecturedPlatform.StyleModule: Appearance, AppearanceColors, AppearanceS
 using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCheckbox, WidgetLabel,
     WidgetStatusBar
 
-_builder_test_measure = FixedMeasure(8, 12, 4, 0)
+const _BUILDER_TEST_MEASURE = FixedMeasure(8, 12, 4, 0)
 
 # The size and the color of the font of each text that a canvas tree draws.
 function _collect_text_styles(canvas)
@@ -53,7 +53,7 @@ end
 function test_builder_appearance()
 @testset "Builder appearance" begin
 
-measure = _builder_test_measure
+measure = _BUILDER_TEST_MEASURE
 offer = PrinterContext(EmptyReference(), Cell(800), Cell(600), Dict{Symbol,Any}())
 print_output(projection, document) = print_document(projection, nothing, document, offer).output
 widgets() = VerticalLayout(Any[WidgetLabel("Name"), WidgetButton("Save"), WidgetCheckbox(true)]; gap = 8)

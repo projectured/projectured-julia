@@ -1,11 +1,9 @@
-"""
-What `execute_julia_code!` answers: what the code printed, whole and also before
-an error, the value of the last expression shown or described, "Done." for
-nothing, and the nearest declared names for a name nobody defined. It also
-verifies that each observer hears the value of each evaluation, that an
-observer that throws stops neither the others nor the answer, and that a verb
-with no editor takes the editor of the evaluation.
-"""
+# What `execute_julia_code!` answers: what the code printed, whole and also before
+# an error, the value of the last expression shown or described, "Done." for
+# nothing, and the nearest declared names for a name nobody defined. It also
+# verifies that each observer hears the value of each evaluation, that an
+# observer that throws stops neither the others nor the answer, and that a verb
+# with no editor takes the editor of the evaluation.
 
 using Test
 using ProjecturedKernel.ToolModule

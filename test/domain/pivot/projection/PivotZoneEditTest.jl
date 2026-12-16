@@ -21,12 +21,10 @@ using ProjecturedPlatform.ShellModule: make_opened_window_projections
 using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.WidgetModule: wrap_context_menu_window
 
-"""
-The edits of the zones of a pivot: the operations of the keys and of a drop and
-their inverses, the press, the keys and the drags of the badges of the bar
-through the loop of a real editor, and the verbs of the assistant in an
-application window.
-"""
+# The edits of the zones of a pivot: the operations of the keys and of a drop and
+# their inverses, the press, the keys and the drags of the badges of the bar
+# through the loop of a real editor, and the verbs of the assistant in an
+# application window.
 
 _pz_measure() = FixedMeasure(10, 18, 6, 0)
 _pz_columns(zone) = String[item.column for item in zone]

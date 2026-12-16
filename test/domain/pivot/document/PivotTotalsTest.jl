@@ -13,11 +13,9 @@ using ProjecturedPlatform.NaturalModule: NaturalToGraphics
 using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.WidgetModule: WidgetMenuItem
 
-"""
-The totals and the order of a pivot: the subtotal rows, the total row and the
-total column and their parts, a closed run, the order by a measure, the first N
-values, the key that opens and closes a run, and the menu of a dimension.
-"""
+# The totals and the order of a pivot: the subtotal rows, the total row and the
+# total column and their parts, a closed run, the order by a measure, the first N
+# values, the key that opens and closes a run, and the menu of a dimension.
 
 function test_pivot_totals()
 @testset "the totals and the order of a pivot" begin

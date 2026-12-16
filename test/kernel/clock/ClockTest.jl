@@ -1,15 +1,13 @@
-"""
-`ClockModule` — the animation clock as a per-instance `@cell_struct`.
-
-Confirms:
-- the two reads: `get_clock_time` records no dependency, and
-  `get_reactive_clock_time` and `clock.time` record one, so a write of a new time
-  invalidates the computation that reads it, and a write of the same time does not;
-- the independence of two clocks: a write to one clock does not invalidate a
-  reader of another;
-- the write `set_clock_time!`, the conversion of a real time to `Float64`, a
-  time that is not a real number, `has_clock_readers`, and `show`.
-"""
+# `ClockModule` — the animation clock as a per-instance `@cell_struct`.
+#
+# Confirms:
+# - the two reads: `get_clock_time` records no dependency, and
+#   `get_reactive_clock_time` and `clock.time` record one, so a write of a new time
+#   invalidates the computation that reads it, and a write of the same time does not;
+# - the independence of two clocks: a write to one clock does not invalidate a
+#   reader of another;
+# - the write `set_clock_time!`, the conversion of a real time to `Float64`, a
+#   time that is not a real number, `has_clock_readers`, and `show`.
 
 using Test
 using ProjecturedKernel.ClockModule

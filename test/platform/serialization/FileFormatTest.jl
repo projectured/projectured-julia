@@ -1,8 +1,6 @@
-"""
-Tests for `FileFormat` and its seams: a format that this file declares, the
-defaults of the seams, the read and the make of a file in a format, and the
-searches over the formats of the session.
-"""
+# Tests for `FileFormat` and its seams: a format that this file declares, the
+# defaults of the seams, the read and the make of a file in a format, and the
+# searches over the formats of the session.
 
 using Test
 using ProjecturedPlatform.SerializationModule

@@ -1,15 +1,13 @@
 using ProjecturedJulia.JuliaModule: JuliaComment, JuliaEndOfLineComment,
     get_julia_definition_name
 
-"""
-What a top-level definition is called, which is how `definition(file(f), name)`
-finds one.
-
-A marker addresses a definition by the name it already carries, so that the
-embed survives editing and reordering the file around it. The name therefore
-has to be found for everything people declare with, including the macros that
-declare a type rather than decorate one.
-"""
+# What a top-level definition is called, which is how `definition(file(f), name)`
+# finds one.
+#
+# A marker addresses a definition by the name it already carries, so that the
+# embed survives editing and reordering the file around it. The name therefore
+# has to be found for everything people declare with, including the macros that
+# declare a type rather than decorate one.
 
 using Test
 using ProjecturedJulia.JuliaModule: parse_julia

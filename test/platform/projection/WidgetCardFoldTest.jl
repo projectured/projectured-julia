@@ -21,11 +21,11 @@ using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetCard,
     WidgetCardToGraphicsCanvas, WidgetCheckbox, WidgetComposite, WidgetLabel, WidgetTheme,
     WidgetToGraphics, find_icon_character
 
-_fold_stub = FixedMeasure(10, 18, 6, 0)
-# The padding of a card in the default theme: a click at `_fold_pad + 16` is on the title row.
-_fold_pad = get_theme_defaults(WidgetTheme).container_padding
+const _FOLD_MEASURE = FixedMeasure(10, 18, 6, 0)
+# The padding of a card in the default theme: a click at `_FOLD_PADDING + 16` is on the title row.
+const _FOLD_PADDING = get_theme_defaults(WidgetTheme).container_padding
 _fold_proj() = RecursiveProjection(TypeDispatchingProjection(
-    WidgetToGraphics(; measure=_fold_stub).dispatch))
+    WidgetToGraphics(; measure=_FOLD_MEASURE).dispatch))
 
 # The text of every GraphicsText under a canvas, the fold mark's glyph among them.
 function _fold_texts(canvas, texts = String[])
@@ -66,12 +66,12 @@ _fold_title_x(iomap) = getfield(iomap, :child_iomaps)[][1][1]
 # A dispatch that prints a `PrimitiveString` as the editor's does: through the text
 # domain, so a title that is a `PrimitiveString` has a printer to draw it.
 _title_proj() = RecursiveProjection(TypeDispatchingProjection(vcat(
-    WidgetToGraphics(; measure = _fold_stub).dispatch,
+    WidgetToGraphics(; measure = _FOLD_MEASURE).dispatch,
     Pair{Type,Any}[PrimitiveDocument => ChainingProjection(PrimitiveToText(),
-                                                           TextToGraphics(; measure = _fold_stub))])))
+                                                           TextToGraphics(; measure = _FOLD_MEASURE))])))
 
 # The card printer of the dispatch, whose `title_text` and `row_selected_color` a title draws with.
-_title_printer() = WidgetCardToGraphicsCanvas(WidgetTheme(); measure = _fold_stub)
+_title_printer() = WidgetCardToGraphicsCanvas(WidgetTheme(); measure = _FOLD_MEASURE)
 
 # The font of the first text `text` under a canvas, or `nothing`.
 function _find_text_font(canvas, text)
@@ -120,11 +120,11 @@ function test_widget_card_fold()
         # A click on the chevron folds, and so does one at the right edge of its
         # column. A click on the title does not.
         title_x = _fold_title_x(iomap)
-        on_chevron = read_intent(proj, nothing, Intent(MouseClick(:left, _fold_pad + 8, _fold_pad + 16, ModifierKeys(); time = 0.0)), iomap).operation
+        on_chevron = read_intent(proj, nothing, Intent(MouseClick(:left, _FOLD_PADDING + 8, _FOLD_PADDING + 16, ModifierKeys(); time = 0.0)), iomap).operation
         @test on_chevron isa ToggleCollapseOperation && on_chevron.target === card
-        on_column = read_intent(proj, nothing, Intent(MouseClick(:left, title_x - 1, _fold_pad + 16, ModifierKeys(); time = 0.0)), iomap).operation
+        on_column = read_intent(proj, nothing, Intent(MouseClick(:left, title_x - 1, _FOLD_PADDING + 16, ModifierKeys(); time = 0.0)), iomap).operation
         @test on_column isa ToggleCollapseOperation && on_column.target === card
-        on_title = read_intent(proj, nothing, Intent(MouseClick(:left, title_x + 2, _fold_pad + 16, ModifierKeys(); time = 0.0)), iomap).operation
+        on_title = read_intent(proj, nothing, Intent(MouseClick(:left, title_x + 2, _FOLD_PADDING + 16, ModifierKeys(); time = 0.0)), iomap).operation
         @test !(on_title isa ToggleCollapseOperation)
 
         # Folded: the mark points right, and the body is not drawn.
@@ -145,9 +145,9 @@ function test_widget_card_fold()
         # A click left of the title is a click on the padding, not a fold, and a
         # click on the title is not a fold either: a card that draws no chevron
         # does not fold from a click.
-        @test !(read_intent(proj, nothing, Intent(MouseClick(:left, 4, _fold_pad + 16, ModifierKeys(); time = 0.0)), iomap).operation isa ToggleCollapseOperation)
+        @test !(read_intent(proj, nothing, Intent(MouseClick(:left, 4, _FOLD_PADDING + 16, ModifierKeys(); time = 0.0)), iomap).operation isa ToggleCollapseOperation)
         title_x = _fold_title_x(iomap)
-        @test !(read_intent(proj, nothing, Intent(MouseClick(:left, title_x + 2, _fold_pad + 16, ModifierKeys(); time = 0.0)), iomap).operation isa ToggleCollapseOperation)
+        @test !(read_intent(proj, nothing, Intent(MouseClick(:left, title_x + 2, _FOLD_PADDING + 16, ModifierKeys(); time = 0.0)), iomap).operation isa ToggleCollapseOperation)
     end
 
     # A container routes a press to a card only over something the card drew. A
@@ -160,9 +160,9 @@ function test_widget_card_fold()
         title_x = _fold_title_x(print_document(proj, proj, make_card(), PrinterContext()))
         card = make_card()
         iomap = print_document(proj, proj, WidgetComposite(Any[card]), PrinterContext())
-        on_column = read_intent(proj, nothing, Intent(MouseClick(:left, title_x - 1, _fold_pad + 16, ModifierKeys(); time = 0.0)), iomap).operation
+        on_column = read_intent(proj, nothing, Intent(MouseClick(:left, title_x - 1, _FOLD_PADDING + 16, ModifierKeys(); time = 0.0)), iomap).operation
         @test on_column isa ToggleCollapseOperation && on_column.target === card
-        on_title = read_intent(proj, nothing, Intent(MouseClick(:left, title_x + 2, _fold_pad + 16, ModifierKeys(); time = 0.0)), iomap).operation
+        on_title = read_intent(proj, nothing, Intent(MouseClick(:left, title_x + 2, _FOLD_PADDING + 16, ModifierKeys(); time = 0.0)), iomap).operation
         @test !(on_title isa ToggleCollapseOperation)
     end
 
@@ -222,7 +222,7 @@ function test_widget_card_fold()
                                      ("Plain title", "the plain body")]; expanded = 1)
         proj = RecursiveProjection(TypeDispatchingProjection(vcat(
             LayoutToGraphics().dispatch,
-            WidgetToGraphics(; measure = _fold_stub).dispatch)))
+            WidgetToGraphics(; measure = _FOLD_MEASURE).dispatch)))
         iomap = print_document(proj, proj, accordion, PrinterContext())
         texts = _fold_texts(iomap.output)
         # Each document draws its own text, and no document is drawn as its string.
@@ -322,21 +322,21 @@ function test_widget_card_fold()
         press(x, y; modifiers = ModifierKeys(), button = :left, count = 1) =
             read_intent(proj, nothing, Intent(MouseClick(button, x, y, count, modifiers; time = 0.0)), iomap).operation
         title_x = iomap.header.title_box[1]
-        on_chevron = press(_fold_pad + 8, _fold_pad + 8)
+        on_chevron = press(_FOLD_PADDING + 8, _FOLD_PADDING + 8)
         @test on_chevron isa ToggleCollapseOperation && on_chevron.target === card
-        @test !(press(title_x + 2, _fold_pad + 8) isa ToggleCollapseOperation)
+        @test !(press(title_x + 2, _FOLD_PADDING + 8) isa ToggleCollapseOperation)
         @test iomap.header.height > 0
 
         # An Alt+double click on the title selects its field, a plain press puts the caret
         # in it, and a right press selects neither.
         title = ConcreteReference(FieldReferenceStep("title"), EmptyReference())
-        selected = press(title_x + 2, _fold_pad + 8; modifiers = ModifierKeys(alt = true), count = 2)
+        selected = press(title_x + 2, _FOLD_PADDING + 8; modifiers = ModifierKeys(alt = true), count = 2)
         @test selected isa ReplaceSelectionOperation && strip_reference_types(selected.path) == title
-        @test strip_reference_types(press(title_x + 2, _fold_pad + 8).path) ==
+        @test strip_reference_types(press(title_x + 2, _FOLD_PADDING + 8).path) ==
               ConcreteReference(FieldReferenceStep("title"), ConcreteReference(RangeReferenceStep(0, 0), EmptyReference()))
-        @test !(press(title_x + 2, _fold_pad + 8; button = :right,
+        @test !(press(title_x + 2, _FOLD_PADDING + 8; button = :right,
                       modifiers = ModifierKeys(alt = true), count = 2) isa ReplaceSelectionOperation &&
-                strip_reference_types(press(title_x + 2, _fold_pad + 8; button = :right,
+                strip_reference_types(press(title_x + 2, _FOLD_PADDING + 8; button = :right,
                                             modifiers = ModifierKeys(alt = true), count = 2).path) == title)
 
         # The selected title draws the band of a selected part over its box, and no band before.
@@ -367,7 +367,7 @@ function test_widget_card_fold()
         @test strip_reference_types(map_reference_backward(iomap.projection, iomap,
                                                            PointReferenceStep(x0 + 32, y0 + 2))) == caret
         place = map_reference_forward(iomap.projection, iomap, caret)
-        @test place !== nothing && find_reference_box(iomap.output, place; measure = _fold_stub) !== nothing
+        @test place !== nothing && find_reference_box(iomap.output, place; measure = _FOLD_MEASURE) !== nothing
         # The card draws the caret, and no caret before.
         mark() = [e for e in iomap.output.elements if e isa GraphicsRect && Int(e.w) == 2]
         @test isempty(mark())
@@ -410,12 +410,12 @@ function test_widget_card_fold()
         @test _find_text_font(iomap.output, "the body") != title_font
         # The card folds from the height of the canvas of the title.
         title_x = _fold_title_x(iomap)
-        folds = read_intent(proj, nothing, Intent(MouseClick(:left, _fold_pad + 8, _fold_pad + 8, ModifierKeys(); time = 0.0)), iomap).operation
+        folds = read_intent(proj, nothing, Intent(MouseClick(:left, _FOLD_PADDING + 8, _FOLD_PADDING + 8, ModifierKeys(); time = 0.0)), iomap).operation
         @test folds isa ToggleCollapseOperation
         @test iomap.header.height == Int(iomap.child_iomaps[1][3].output.h)
         # Its own printer reads a double click with Alt: the answer names the innermost
         # part, the `String` that the title holds.
-        selected = read_intent(proj, nothing, Intent(MouseClick(:left, title_x + 2, _fold_pad + 8, 2,
+        selected = read_intent(proj, nothing, Intent(MouseClick(:left, title_x + 2, _FOLD_PADDING + 8, 2,
                                                        ModifierKeys(alt = true); time = 0.0)), iomap).operation
         @test selected isa ReplaceSelectionOperation
         @test evaluate_reference(card, selected.path) === text.value
@@ -435,7 +435,7 @@ function test_widget_card_fold()
         card = WidgetCard(; title = text, content = "x")
         composite = WidgetComposite(Any[card])
         iomap = print_document(proj, proj, composite, PrinterContext())
-        answer = read_intent(proj, nothing, Intent(MouseClick(:left, _fold_pad + 8, _fold_pad + 8, 2,
+        answer = read_intent(proj, nothing, Intent(MouseClick(:left, _FOLD_PADDING + 8, _FOLD_PADDING + 8, 2,
                                                      ModifierKeys(alt = true); time = 0.0)), iomap).operation
         @test answer isa ReplaceSelectionOperation
         @test evaluate_reference(composite, answer.path) === text.value
@@ -447,7 +447,7 @@ function test_widget_card_fold()
         card = WidgetCard(; title = "Details", content = "x")
         composite = WidgetComposite(Any[card])
         iomap = print_document(proj, proj, composite, PrinterContext())
-        answer = read_intent(proj, nothing, Intent(MouseClick(:left, _fold_pad + 8, _fold_pad + 8, 2,
+        answer = read_intent(proj, nothing, Intent(MouseClick(:left, _FOLD_PADDING + 8, _FOLD_PADDING + 8, 2,
                                                      ModifierKeys(alt = true); time = 0.0)), iomap).operation
         @test answer isa ReplaceSelectionOperation
         @test strip_reference_types(answer.path) ==

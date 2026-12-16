@@ -1,10 +1,8 @@
-"""
-Tests for the **marker language** — `<<expr>>` bodies as restricted Julia
-expressions, the vocabulary of verbs, and the interpreter.
-
-Recognition is syntactic — the vocabulary is consulted only when a marker is
-evaluated, so load order between packages cannot turn a marker into text.
-"""
+# Tests for the **marker language** — `<<expr>>` bodies as restricted Julia
+# expressions, the vocabulary of verbs, and the interpreter.
+#
+# Recognition is syntactic — the vocabulary is consulted only when a marker is
+# evaluated, so load order between packages cannot turn a marker into text.
 
 using Test
 using ProjecturedPlatform.SerializationModule

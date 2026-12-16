@@ -15,7 +15,7 @@ function _range_column_child_widths(children, width)
     [Int(last(entry).output.w[]) for entry in getfield(iomap, :child_iomaps)[]]
 end
 
-_RANGE_PROSE = join(fill("word", 40), " ")    # 199 characters, 1990 px on one line
+const _RANGE_PROSE = join(fill("word", 40), " ")    # 199 characters, 1990 px on one line
 
 """
     test_size_range_cross_axis()

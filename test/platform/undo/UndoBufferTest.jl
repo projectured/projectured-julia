@@ -1,10 +1,8 @@
-"""
-`UndoModule` — the buffer, the three operations and the transparent projection.
-
-Every case is one round trip: make a change through the buffer, take it back,
-and the document is what it was. The content projection is the identity, so
-what is under test is the buffer and the operations, not a chain.
-"""
+# `UndoModule` — the buffer, the three operations and the transparent projection.
+#
+# Every case is one round trip: make a change through the buffer, take it back,
+# and the document is what it was. The content projection is the identity, so
+# what is under test is the buffer and the operations, not a chain.
 
 @document struct UndoLeaf
     value::String

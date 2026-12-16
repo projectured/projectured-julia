@@ -1625,12 +1625,13 @@ top-level form of a file that the load of a package evaluates is one of these:
   `@static if`, when each form of each branch declares;
 - a call of a macro whose expansion only declares: `@enum`, and these macros of
   this repository: `@adapt_map_protocol`, `@cell_struct`, `@command`,
-  `@compile_ahead`, `@content_view`, `@document`, `@domain`, `@forward_protocol`,
-  `@forward_vector_protocol`, `@gestures`, `@insertion`, `@iomap`,
-  `@_printer_only`, `@projection`, `@projection_template`, `@rst_flat`,
-  `@rst_indented`, `@settings` and `@theme`. `@compile_ahead` defines a constant
-  whose value compiles the recorded calls when a build loads the package
-  ([compile-ahead.md](../design/compile-ahead.md)).
+  `@compile_ahead`, `@content_view`, `@document`, `@document_preset`, `@domain`,
+  `@forward_protocol`, `@forward_vector_protocol`, `@gesture_set`, `@gestures`,
+  `@insertion`, `@iomap`, `@_printer_only`, `@projection`,
+  `@projection_template`, `@rst_flat`, `@rst_indented`, `@settings` and
+  `@theme`, and a macro that `@document_preset` defines. `@compile_ahead`
+  defines a constant whose value compiles the recorded calls when a build loads
+  the package ([compile-ahead.md](../design/compile-ahead.md)).
 
 Each other form breaks the rule: a loop, a condition, a block, a call of a
 function, an assignment, a global variable with no `const`, a call of
@@ -1649,14 +1650,12 @@ environment, an entry in a table of `Base`. The guard lists each file whose
 Machine-checked: `check_top_level` in `test/kernel/layering/CheckTopLevel.jl`
 reads each file that the load of a package evaluates, with the parser of Julia
 and with no load: the include tree of the entry file of the package inside
-`source/` and `package/`, and its package extensions. A script that a person or
-Pkg runs, such as `runtests.jl`, is not such a file. The layering test of each
-test package runs the guard over its package, its example package and itself,
-and `test_top_level` of the umbrella runs it over the whole repository. Today
-190 forms of `main` break the rule: the guard holds them on a known list, each
-with its reason, in `test/kernel/layering/ProjecturedTopLevel.jl`, and
-[the plan of the rule](../../plan/pending/the-top-level-of-the-sources-only-declares.md)
-removes them step by step.
+`source/`, `package/` and `test/`, and its package extensions. A script that a
+person or Pkg runs, such as `runtests.jl`, is not such a file. The layering test
+of each test package runs the guard over its package, its example package and
+itself, and `test_top_level` of the umbrella runs it over the whole repository.
+`test/kernel/layering/ProjecturedTopLevel.jl` holds the known list: the forms
+that break the rule, each with its reason.
 
 ## Testing and verification
 

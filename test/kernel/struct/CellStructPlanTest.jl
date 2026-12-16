@@ -1,9 +1,7 @@
-"""
-`CellStructPlan` and the builders that read it, called on expressions: the parse of
-a `struct` definition, the questions about its fields and its type parameters, and
-the positional constructors. The tests need only the cell layer and the struct
-layer.
-"""
+# `CellStructPlan` and the builders that read it, called on expressions: the parse of
+# a `struct` definition, the questions about its fields and its type parameters, and
+# the positional constructors. The tests need only the cell layer and the struct
+# layer.
 
 using Test
 using ProjecturedKernel.CellModule

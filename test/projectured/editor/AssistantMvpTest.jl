@@ -93,7 +93,7 @@ using ProjecturedPlatform.SyntaxModule: PrimitiveToSyntax, SyntaxToText
 using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextToGraphics
 using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetCard
 
-_mvp_measure = FixedMeasure(10, 15, 5, 0)
+const _MVP_MEASURE = FixedMeasure(10, 15, 5, 0)
 
 # Chain that exercises the PrimitiveString input. KeyPress events bubble
 # up the reader chain; PrimitiveStringToSyntaxLeaf catches them and emits
@@ -103,7 +103,7 @@ function _input_chain()
     ChainingProjection(
         RecursiveProjection(PrimitiveToSyntax()),
         RecursiveProjection(SyntaxToText()),
-        TextToGraphics(measure = _mvp_measure),
+        TextToGraphics(measure = _MVP_MEASURE),
     )
 end
 
@@ -490,7 +490,7 @@ ProjectionModule.print_document(::_BlankToGraphics, recursion, document, ctx) =
 function _mvp_test_card_fills_its_page()
     @testset "the assistant card fills its page" begin
         a = make_assistant_mvp_setup()
-        widgets = WidgetModule.WidgetToGraphics(; measure = _mvp_measure)
+        widgets = WidgetModule.WidgetToGraphics(; measure = _MVP_MEASURE)
         renderer = RecursiveProjection(
             ProjectionAlgebraModule.TypeDispatchingProjection(vcat(
             Pair{Type,Any}[
@@ -530,21 +530,15 @@ function _mvp_test_card_fills_its_page()
     end
 end
 
-"""
-    test_assistant_mvp()
-
-Run the Assistant MVP test suite: the four scripted scenes
-plus the reactive-thunk probe. No SDL, no network.
-"""
 # The transcript of the assistant is a pane in the output of the view, and its bar
 # is a part that the view drew. A press on the thumb starts a drag that names the
 # pane through the view, and the drag comes back along that path and scrolls the
 # transcript. The application draws the assistant inside a fault barrier, so the
 # view itself maps the part that it drew forward, and the case reads both chains.
 function _mvp_test_transcript_bar_drag()
-    application = only(row.second for row in make_application_content_projections(; measure = _mvp_measure)
+    application = only(row.second for row in make_application_content_projections(; measure = _MVP_MEASURE)
                        if row.first === Assistant)
-    chains = (("the example", make_assistant_projection_example(; measure = _mvp_measure)),
+    chains = (("the example", make_assistant_projection_example(; measure = _MVP_MEASURE)),
               ("the application", application))
     @testset "a drag of the thumb of the transcript scrolls it, in $name" for (name, chain) in chains
         turns = [ConversationTurn(:user, [ConversationPart("line $i")]) for i in 1:40]
@@ -591,6 +585,12 @@ function _mvp_test_transcript_bar_drag()
     end
 end
 
+"""
+    test_assistant_mvp()
+
+Run the Assistant MVP test suite: the four scripted scenes
+plus the reactive-thunk probe. No SDL, no network.
+"""
 function test_assistant_mvp()
     @testset "Assistant MVP" begin
         _mvp_test_card_fills_its_page()

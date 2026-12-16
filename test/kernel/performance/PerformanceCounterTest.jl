@@ -1,9 +1,7 @@
-"""
-`PerformanceModule` — conditionally-compiled reactive instrumentation.
-The active counter store is a task-local binding established by
-`run_with_performance_counters`. `@count_performance` adds to its counts, and
-`@measure_performance_time` adds to its times, which it keeps apart.
-"""
+# `PerformanceModule` — conditionally-compiled reactive instrumentation.
+# The active counter store is a task-local binding established by
+# `run_with_performance_counters`. `@count_performance` adds to its counts, and
+# `@measure_performance_time` adds to its times, which it keeps apart.
 
 using Test
 using ProjecturedKernel.PerformanceModule

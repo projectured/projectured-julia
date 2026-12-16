@@ -1,10 +1,8 @@
-"""
-`LlmModule` — the fallbacks of the provider contract, and what the layer does
-itself. Verifies the error of `make_llm` and of `get_default_llm_model` for a kind
-that no package answers, the registry that `get_llm_backend_names` reads from
-the method table, the opacity of a backend to the document walk, and the
-conversions of the `LlmMessage` and `LlmRequest` constructors.
-"""
+# `LlmModule` — the fallbacks of the provider contract, and what the layer does
+# itself. Verifies the error of `make_llm` and of `get_default_llm_model` for a kind
+# that no package answers, the registry that `get_llm_backend_names` reads from
+# the method table, the opacity of a backend to the document walk, and the
+# conversions of the `LlmMessage` and `LlmRequest` constructors.
 
 using Test
 using ProjecturedKernel.DocumentModule: is_walk_opaque

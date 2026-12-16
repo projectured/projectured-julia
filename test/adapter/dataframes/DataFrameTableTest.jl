@@ -1,9 +1,7 @@
-"""
-A data frame is a table of the table interface: its columns are the vectors of
-the frame, and a part of its rows is a `SubDataFrame`, so an edit of the part
-writes the frame. A view of a frame, and a referenced document of the view, is
-the table of the frame.
-"""
+# A data frame is a table of the table interface: its columns are the vectors of
+# the frame, and a part of its rows is a `SubDataFrame`, so an edit of the part
+# writes the frame. A view of a frame, and a referenced document of the view, is
+# the table of the frame.
 
 function test_data_frame_table()
 @testset "DataFrameTable" begin

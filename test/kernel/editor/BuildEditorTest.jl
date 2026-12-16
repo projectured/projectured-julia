@@ -58,15 +58,15 @@ get_wrapper_layers(::Val{:build_probe_excluding}) = (:document => 40,)
 get_excluded_wrappers(::Val{:build_probe_excluding}) = (:build_probe_inner,)
 is_wrapper_default(::Val{:build_probe_default}) = _IS_BUILD_PROBE_DEFAULT_ON[]
 
-for keyword in (:build_probe_inner, :build_probe_first, :build_probe_both,
-                :build_probe_default, :build_probe_excluding)
-    @eval function wrap_editor!(::Val{$(QuoteNode(keyword))}, layer::Symbol, argument,
-                                parts::EditorParts)
-        push!(_BUILD_PROBE_STEPS, ($(QuoteNode(keyword)), layer, argument))
-        push!(parts.start_steps, editor -> push!(_BUILD_PROBE_STEPS,
-                                                 (:started, $(QuoteNode(keyword)), editor)))
-        parts
-    end
+const _BuildProbeWrapper = Union{Val{:build_probe_inner}, Val{:build_probe_first},
+                                 Val{:build_probe_both}, Val{:build_probe_default},
+                                 Val{:build_probe_excluding}}
+_get_build_probe_keyword(::Val{keyword}) where {keyword} = keyword
+function wrap_editor!(wrapper::_BuildProbeWrapper, layer::Symbol, argument, parts::EditorParts)
+    keyword = _get_build_probe_keyword(wrapper)
+    push!(_BUILD_PROBE_STEPS, (keyword, layer, argument))
+    push!(parts.start_steps, editor -> push!(_BUILD_PROBE_STEPS, (:started, keyword, editor)))
+    parts
 end
 
 # A document type that has a default projection, and one that has none.

@@ -1,9 +1,7 @@
-"""
-`HeadlessBackend` — the dependency-free in-memory backend test double. Exercises
-construction, the lifecycle no-ops, the write and read paths, how far a paint reads
-into a list, and the defaults of `get_display_size`, `get_pointer_position`,
-`find_system_colors`, `configure_devices!` and `open_native_windows!`.
-"""
+# `HeadlessBackend` — the dependency-free in-memory backend test double. Exercises
+# construction, the lifecycle no-ops, the write and read paths, how far a paint reads
+# into a list, and the defaults of `get_display_size`, `get_pointer_position`,
+# `find_system_colors`, `configure_devices!` and `open_native_windows!`.
 
 using Test
 using ProjecturedKernel.BackendModule

@@ -1,23 +1,21 @@
-"""
-`ReflectionModule` — the walk that stops at a bound and leaves an
-`UnsyncedDocument` where it stopped, and the copy that builds such a shadow in
-the first place.
-
-Four properties carry this suite, and they are what the mechanism is worth:
-
-- **An unbounded policy gives the result of the unbounded sync, not an imitation
-  of it.** The bounded walk mirrors the structure of the unbounded one, so the only
-  thing that keeps the two in step is a test that syncs the same source both ways
-  and compares.
-- **Ancestors keep their identity across a bounded sync.** That is what lets
-  expansion state live in the shadow instead of a side table — a widget holding a
-  node must still be holding it after the next sync.
-- **Expansion converges.** One request buys one level, and syncing again with no
-  request changes nothing. The failure mode this guards is oscillation: a node
-  materialised past the bound being collapsed again by the next sync.
-- **Collapse is symmetric with expansion**, at any depth, including inside the
-  bound — otherwise the sync would fight the user.
-"""
+# `ReflectionModule` — the walk that stops at a bound and leaves an
+# `UnsyncedDocument` where it stopped, and the copy that builds such a shadow in
+# the first place.
+#
+# Four properties carry this suite, and they are what the mechanism is worth:
+#
+# - **An unbounded policy gives the result of the unbounded sync, not an imitation
+#   of it.** The bounded walk mirrors the structure of the unbounded one, so the only
+#   thing that keeps the two in step is a test that syncs the same source both ways
+#   and compares.
+# - **Ancestors keep their identity across a bounded sync.** That is what lets
+#   expansion state live in the shadow instead of a side table — a widget holding a
+#   node must still be holding it after the next sync.
+# - **Expansion converges.** One request buys one level, and syncing again with no
+#   request changes nothing. The failure mode this guards is oscillation: a node
+#   materialised past the bound being collapsed again by the next sync.
+# - **Collapse is symmetric with expansion**, at any depth, including inside the
+#   bound — otherwise the sync would fight the user.
 
 @document struct SyncNode
     label::Any

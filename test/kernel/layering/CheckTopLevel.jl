@@ -6,11 +6,10 @@
 # and its reason.
 #
 # The guard reads the files that the load of a package evaluates: the include
-# tree of `package/<Name>/src/<Name>.jl` inside `source/` and `package/`, and the
-# package extensions in `package/<Name>/ext/`. It parses each file with
-# `Meta.parseall` and loads no package. A script that a person or Pkg runs, such
-# as `runtests.jl`, is not a file of a load, and neither is a file under `test/`
-# that a test package includes.
+# tree of `package/<Name>/src/<Name>.jl` inside `source/`, `package/` and
+# `test/`, and the package extensions in `package/<Name>/ext/`. It parses each
+# file with `Meta.parseall` and loads no package. A script that a person or Pkg
+# runs, such as `runtests.jl`, is not a file of a load.
 #
 # A form declares when it is
 #
@@ -50,8 +49,9 @@ constant whose value compiles the recorded calls when a build loads the package
 const TOP_LEVEL_DECLARING_MACROS = Set{Symbol}(Symbol.([
     "@enum",
     "@adapt_map_protocol", "@cell_struct", "@command", "@compile_ahead", "@content_view",
-    "@document", "@domain", "@forward_protocol", "@forward_vector_protocol", "@gestures",
-    "@insertion", "@iomap", "@_printer_only", "@projection", "@projection_template",
+    "@document", "@document_preset", "@domain", "@forward_protocol",
+    "@forward_vector_protocol", "@gesture_set", "@gestures", "@insertion",
+    "@iomap", "@_printer_only", "@projection", "@projection_template",
     "@rst_flat", "@rst_indented", "@settings", "@theme"]))
 
 """
@@ -288,10 +288,12 @@ end
 """
     is_source_label(label) -> Bool
 
-Whether a path relative to the repository is in `source/` or in `package/`.
+Whether a path relative to the repository is in `source/`, in `package/` or in
+`test/`.
 """
-is_source_label(label) = startswith(label, "source" * Base.Filesystem.path_separator) ||
-                         startswith(label, "package" * Base.Filesystem.path_separator)
+is_source_label(label) =
+    any(folder -> startswith(label, folder * Base.Filesystem.path_separator),
+        ("source", "package", "test"))
 
 """
     collect_package_top_level(repository_root, package_name, declaring_macros) -> (; files, violations)

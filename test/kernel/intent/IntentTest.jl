@@ -1,9 +1,7 @@
-"""
-`IntentModule` — the carrier of the reader pipeline. Verifies the labels that
-each constructor of `Intent` keeps, the route that `follow_intent_route` gives a
-child, and the collection of intents: its reroot, its way
-back, and `merge_collected_intents`.
-"""
+# `IntentModule` — the carrier of the reader pipeline. Verifies the labels that
+# each constructor of `Intent` keeps, the route that `follow_intent_route` gives a
+# child, and the collection of intents: its reroot, its way
+# back, and `merge_collected_intents`.
 
 using Test
 using ProjecturedKernel

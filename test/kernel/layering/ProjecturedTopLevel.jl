@@ -2,14 +2,20 @@
 # layering/ProjecturedTopLevel.jl
 #
 # The lists of the guard of PAR-TOP-LEVEL-DECLARES (`CheckTopLevel.jl`) for this
-# repository: the files whose `__init__` holds only work of a process, and the
-# forms of main that break the rule, each with its reason. The steps of
-# `plan/pending/the-top-level-of-the-sources-only-declares.md` empty the second
-# list.
+# repository: the macros of one file that only declare, the files whose
+# `__init__` holds only work of a process, and the forms that break the rule,
+# each with its reason.
 # ═══════════════════════════════════════════════════════════════════════════
 
 """The folder of this repository."""
 const PROJECTURED_REPOSITORY_ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
+
+"""
+The macros that one file of this repository defines and uses, and whose call
+only declares. `@dm_cell_document` is the `@document_preset` of
+`test/kernel/document/DocumentMacroTest.jl`.
+"""
+const PROJECTURED_DECLARING_MACROS = Symbol[Symbol("@dm_cell_document")]
 
 """
 The files of this repository whose `__init__` holds only work of a process, as
@@ -24,13 +30,39 @@ const PROJECTURED_PROCESS_INITS = Pair{String,String}[
         "reports the failures of the packages that loaded, and puts a callback into a table of `Base`",
     "source/platform/terminal/TerminalToWidget.jl" =>
         "ends the groups of the programs that still run when the process exits",
+    "test/backend/sdl/SdlSuite.jl" =>
+        "starts the SDL library, which each test that draws needs",
+    "test/projectured/ProjecturedSuite.jl" =>
+        "starts the SDL library, which each test that draws needs",
 ]
 
+"""The reason of the last condition of a file of `test/suite/`."""
+const _TOP_LEVEL_SCRIPT_REASON =
+    "the file is also a script: the condition runs the guard when a person starts the file"
+
+"""The reason of the first line of a file of `test/suite/`."""
+const _TOP_LEVEL_INCLUDE_REASON =
+    "the file is also a script, so it includes `KnownViolations.jl` when its module does not have it"
+
 """
-The forms of main that break PAR-TOP-LEVEL-DECLARES, as `form => reason`. A
-form is its file and what it does, with no line (`KnownViolations.jl`).
+The forms that break PAR-TOP-LEVEL-DECLARES, as `form => reason`. A form is its
+file and what it does, with no line (`KnownViolations.jl`).
 """
 const PROJECTURED_TOP_LEVEL_KNOWN = Pair{String,String}[
+    "test/projectured/ProjecturedSuite.jl a `for` loop" =>
+        "gives the module each module of `ProjecturedAll` as a constant of its own",
+    "test/projectured/ProjecturedSuite.jl a `for` loop" =>
+        "exports each test function of the test packages below",
+    "test/suite/tree.jl a condition" => _TOP_LEVEL_SCRIPT_REASON,
+    "test/suite/naming.jl a condition" => _TOP_LEVEL_SCRIPT_REASON,
+    "test/suite/arguments.jl a condition" => _TOP_LEVEL_SCRIPT_REASON,
+    "test/suite/arguments.jl a form of the kind `||`" => _TOP_LEVEL_INCLUDE_REASON,
+    "test/suite/exports.jl a condition" => _TOP_LEVEL_SCRIPT_REASON,
+    "test/suite/exports.jl a form of the kind `||`" => _TOP_LEVEL_INCLUDE_REASON,
+    "test/suite/documentation.jl a condition" => _TOP_LEVEL_SCRIPT_REASON,
+    "test/suite/documentation.jl a form of the kind `||`" => _TOP_LEVEL_INCLUDE_REASON,
+    "test/suite/style.jl a condition" => _TOP_LEVEL_SCRIPT_REASON,
+    "test/suite/style.jl a form of the kind `||`" => _TOP_LEVEL_INCLUDE_REASON,
 ]
 
 """
@@ -46,6 +78,7 @@ function check_projectured_top_level(package_name::AbstractString; name = packag
     names = [candidate for candidate in (package_name, package_name * "Example", package_name * "Test")
              if isdir(joinpath(PROJECTURED_REPOSITORY_ROOT, "package", candidate))]
     check_top_level(PROJECTURED_REPOSITORY_ROOT, names; name,
+                    declaring_macros = PROJECTURED_DECLARING_MACROS,
                     process_inits = PROJECTURED_PROCESS_INITS,
                     known = PROJECTURED_TOP_LEVEL_KNOWN)
 end
@@ -55,6 +88,7 @@ function check_projectured_top_level(; name = "projectured")
     names = sort([candidate for candidate in readdir(folder)
                   if isfile(joinpath(folder, candidate, "src", candidate * ".jl"))])
     check_top_level(PROJECTURED_REPOSITORY_ROOT, names; name,
+                    declaring_macros = PROJECTURED_DECLARING_MACROS,
                     process_inits = PROJECTURED_PROCESS_INITS,
                     known = PROJECTURED_TOP_LEVEL_KNOWN)
 end

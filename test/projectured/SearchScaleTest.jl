@@ -3,16 +3,14 @@ using ProjecturedExample: SCALE_SEARCH_MODULE_NAMES, SCALE_SEARCH_QUESTIONS,
 using ProjecturedKernel: ToolModule
 using ProjecturedKernelExample: FakeLlm
 
-"""
-The scale corpus of this repository: the modules it declares, the questions
-asked of it, and the measurement that answers them.
-
-A question names a verb or a guide, and a name that is renamed or a guide that
-moves makes the question a lie. That is what this holds: every expected name is
-declared, every expected guide is there, and the measurement answers a row per
-question. It reads no clock and needs no server; the numbers come from
-`measure_projectured_search_scale!` on a machine that is not busy.
-"""
+# The scale corpus of this repository: the modules it declares, the questions
+# asked of it, and the measurement that answers them.
+#
+# A question names a verb or a guide, and a name that is renamed or a guide that
+# moves makes the question a lie. That is what this holds: every expected name is
+# declared, every expected guide is there, and the measurement answers a row per
+# question. It reads no clock and needs no server; the numbers come from
+# `measure_projectured_search_scale!` on a machine that is not busy.
 
 using Test
 

@@ -1,22 +1,20 @@
-"""
-`FaultModule` — the report cascade.
-
-Confirms:
-- `report_fault!` never throws, also when the store and the backend throw, and
-  a store that throws does not close the console tier;
-- with the console open, a report reaches the console and plays no sound;
-- with the console closed, a report plays the sound;
-- a fault of a device plays the sound also when the console took it, and no
-  sound when the sound is off;
-- a console that throws falls to the sound;
-- a record that a target shows goes to no console, and a fault of a device that a
-  target shows still plays the sound;
-- a report inside a report goes to the console alone, and the depth of the
-  store goes back to zero.
-
-A test that opens the console sends it to a `Test.TestLogger`, so the log of the
-suite gets no error block.
-"""
+# `FaultModule` — the report cascade.
+#
+# Confirms:
+# - `report_fault!` never throws, also when the store and the backend throw, and
+#   a store that throws does not close the console tier;
+# - with the console open, a report reaches the console and plays no sound;
+# - with the console closed, a report plays the sound;
+# - a fault of a device plays the sound also when the console took it, and no
+#   sound when the sound is off;
+# - a console that throws falls to the sound;
+# - a record that a target shows goes to no console, and a fault of a device that a
+#   target shows still plays the sound;
+# - a report inside a report goes to the console alone, and the depth of the
+#   store goes back to zero.
+#
+# A test that opens the console sends it to a `Test.TestLogger`, so the log of the
+# suite gets no error block.
 
 using Test
 using ProjecturedKernel.FaultModule

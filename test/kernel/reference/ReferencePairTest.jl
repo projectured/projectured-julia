@@ -1,10 +1,8 @@
-"""
-`ReferenceModule` — `ReferencePair`, the pairs of a map between the places of two
-documents, and the relations between the values of their two sides.
-
-Kernel tests use only toy documents, so the paths here are built from the step
-vocabulary directly.
-"""
+# `ReferenceModule` — `ReferencePair`, the pairs of a map between the places of two
+# documents, and the relations between the values of their two sides.
+#
+# Kernel tests use only toy documents, so the paths here are built from the step
+# vocabulary directly.
 
 using Test
 using ProjecturedKernel.ReferenceModule

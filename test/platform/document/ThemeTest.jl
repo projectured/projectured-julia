@@ -1,8 +1,6 @@
-"""
-`@theme`, the kinds of length, the scaled theme and `Appearance`: each kind takes
-its scale, a scaled value follows its field and its scale, and a read through an
-`UntrackedCell` records no edge.
-"""
+# `@theme`, the kinds of length, the scaled theme and `Appearance`: each kind takes
+# its scale, a scaled value follows its field and its scale, and a read through an
+# `UntrackedCell` records no edge.
 
 using Test
 using ProjecturedPlatform.StyleModule
