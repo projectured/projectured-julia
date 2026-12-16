@@ -1,9 +1,9 @@
 # A record of the agents shows which alternative works best
 
-> **Status (2026-12-15): approved by the owner ("yes, commit the plan and start with step 1", "yes,
-> start step 2"). Step 1 is done. The program of step 2 is done and tested on the branch
-> `agent-record`. The recorder is installed for a trial on the word of the owner ("yes, install it and
-> set up the trial"). The settings for all sessions wait for the result of the trial.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
+> **Status (2026-12-16): approved by the owner ("yes, commit the plan and start with step 1", "yes,
+> start step 2"). Steps 1 and 2 are done on the branch `agent-record`. The recorder records all sessions
+> of the account `projectured` since 2026-12-16 10:45, on the word of the owner ("yes, skip the trial and
+> record all sessions"). Step 3 waits for the word of the owner.** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
 > Section 6 separates the answers of the owner from the proposals of the assistant, which are
 > approved with the plan.
 
@@ -266,11 +266,9 @@ Each step has a bar. Each step is a commit in a worktree.
    way, and each one leaves a start and an end. *If the prefix changes a permission or a result:* the
    recorder uses no prefix, and the sampler finds the processes of a command by the variable
    `CLAUDE_CODE_SESSION_ID` in their environment.
-2. [ ] **The program, the hooks and the shell commands,** with a `selftest`. *Bar:* at most 30 ms more
-   for a command, in the median of 100. (The program is done and installed 2026-12-15, the results are
-   below. The trial in one session of the owner is open. Its settings are only in the worktree
-   `projectured-julia-agent-record`, in `.claude/settings.local.json`. Git tracks that file, so the lines
-   are a local change that no commit may take.)
+2. [x] **The program, the hooks and the shell commands,** with a `selftest`. *Bar:* at most 30 ms more
+   for a command, in the median of 100. (Done 2026-12-16, the results are below. The owner
+   skipped the trial in one session, and the settings are in `~/.claude/settings.json`.)
 3. [ ] **The sampler and the snapshots,** as a service of the user. *Bar:* at most 2 % of one core over
    an hour, and the sum of the groups agrees with the memory of the machine within 5 %.
 4. [ ] **The lines of `bounded-run` and of the test supervisor,** and the prefix for the terminals of the
@@ -364,6 +362,11 @@ What step 2 found:
    write failed, and the program hid the failure. The first session of the trial folder showed it. Such a
    field now keeps its value under another name, and each fault of the recorder leaves a line. The status
    counts these lines.
+4. **The sessions that are open take up the settings at once,** with the hooks and the prefix.
+5. **The event `Interrupt` is not in the settings.** The build 2.1.332 does not know it and prints a
+   warning at each start. It gave no line in any of the cancel tests, also not with 2.1.347. A cancel shows
+   in the lines of the shell.
+6. The account `levy` of this machine has its own settings, so its sessions are not in the record.
 
 Two differences from `bash` alone stay:
 
@@ -371,7 +374,7 @@ Two differences from `bash` alone stay:
 - When the caller ignores `SIGPIPE` or `SIGXFSZ`, the command does not ignore them, because Python loses
   that fact at its start. Claude Code sets the signals back before it starts a command.
 
-Not tested: VS Code with its window. The answer to a permission came from a test program, through the
+Not tested before the installation: VS Code with its window. The answer to a permission came from a test program, through the
 protocol that a program outside of Claude Code uses for it.
 
 Steps 1 to 4 must come first, because each day without a record is lost for the comparison.

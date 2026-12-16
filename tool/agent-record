@@ -59,7 +59,7 @@ ANSWER_LIMIT = 1 << 12       # characters of one text in the answer of another t
 FORWARD_SECONDS = 1.0        # from a signal to the recorder until its command gets it too
 EVENTS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
           "PermissionRequest", "PermissionDenied", "Notification", "SubagentStart", "SubagentStop", "Stop",
-          "StopFailure", "Interrupt", "PreCompact", "PostCompact")
+          "StopFailure", "PreCompact", "PostCompact")
 MESSAGES = ("prompt", "last_assistant_message")
 
 

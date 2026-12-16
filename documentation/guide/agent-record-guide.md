@@ -65,7 +65,8 @@ their length.
    the settings. An edit of the repository does not change the copy.
 2. Add the printed lines to `~/.claude/settings.json`. The program does not write
    that file.
-3. Start a new session of Claude Code. Then look at the number of lines:
+   The sessions that are open use the new settings at once.
+3. Run a command in a session of Claude Code. Then look at the number of lines:
 
    ```bash
    tool/agent-record status
