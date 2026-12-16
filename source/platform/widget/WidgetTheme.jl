@@ -145,7 +145,7 @@ builder fills them from a theme, scaled or not.
     "The space inside a tab of a tab strip."
     tab_padding::Spacing = Spacing(Inset(4, 4, 8, 8))
     "The space around the content of a row of a tree."
-    tree_row_padding::Spacing = Spacing(Inset(2, 2, 8, 8))
+    tree_row_padding::Spacing = Spacing(Inset(4, 4, 8, 8))
     "The space between the bands of the shell of a window, under the toolbar."
     band_gap::Spacing = Spacing(0)
     "The space inside a dropdown, around its commands."
