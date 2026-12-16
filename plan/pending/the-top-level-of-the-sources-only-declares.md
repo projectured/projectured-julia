@@ -761,7 +761,7 @@ patterns of examples, and 3 tables with a write.
        Kinds 3 and 4 do not get the editor as an argument. They find it through the scoped
        value of the evaluation (`find_evaluation_editor()`).
    - *The work of part 6, in this order (2026-12-11), each with its own commit and its tests:*
-     - [ ] 6.1 The parts of the editor (D15): the field `parts`, `get_editor_part`, the kernel
+     - [x] 6.1 The parts of the editor (D15): the field `parts`, `get_editor_part`, the kernel
        types as fields of the editor, and the new wrappers. Each of the 29 calls of
        `get_session_document!` moves: to a capture where an object of the builder is in reach,
        or to `get_editor_part` for the four kinds. A test that gives a fake editor gives its
@@ -897,6 +897,8 @@ patterns of examples, and 3 tables with a write.
          After that, the four parts pass in four runs. The fifth, `test_kernel_frame_guards`
          (a ratio of 17.6, the bound is 3.0), passes three times alone, so it fails only under
          the load of the run.
+       - The omnet suites `test_ide` and `test_legacy` (2026-12-16, fresh workers): 165 parts,
+         each `done`; 6432 pass, 0 fail, 0 error.
      - [ ] 6.2 The stores and the counters of a session: the store of the task feed, the folder
        and the count of the output files, the store of the MCP log, the counters of the names of
        the assistants and the task groups, and `_TURN_WORKS`.
