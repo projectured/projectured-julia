@@ -93,9 +93,9 @@ numbers of the groups inside it.
 
 The service takes a snapshot of a checkout at the start and at the end of each
 command, job and test request that names it, after each edit of a file in it, and
-in a round of all checkouts that an agent used in the last hour. `snapshot.jsonl` has a line for
-each one, with the branch, the commit and the `tree`. Two lines with the same
-`tree` mean that no file changed.
+in a round of all checkouts that an agent used in the last hour. `snapshot.jsonl`
+has a line for each one, with the branch, the commit and the `tree`. Two lines with
+the same `tree` mean that no file changed.
 
 A snapshot holds the files that git follows and the new files. It also holds the
 `Manifest.toml` and `LocalPreferences.toml` files beside each `Project.toml`,
@@ -175,6 +175,10 @@ The recorder writes the start, and starts the command in a control group of its
 own. The service `agent-record` owns the folder of these groups. When a step
 before the start of the command fails, the recorder runs the command with `bash`
 in the same way. A stop of the service stops no command.
+
+The assistant of the editor runs its commands in terminals of the editor. Its agent,
+`ClaudeCodeACP.jl`, reads the same setting from `~/.claude/settings.json`, so these
+commands go through the recorder too.
 
 The recorder gives a signal to the command one second after it got the signal.
 Claude Code sends a signal to the whole process group, so the command has it

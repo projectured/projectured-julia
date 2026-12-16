@@ -300,7 +300,7 @@ function run_test_supervisor(arguments::AbstractVector{<:AbstractString}; output
     isempty(options.stay) || return run_test_session(options; output)
     isempty(options.send) || return send_test_request(options.send, arguments; output)
     isempty(options.suites) && (println(output, _RUN_TESTS_USAGE); return 2)
-    record_test_run(() -> run_test_supervisor(options; output), make_test_run_id(), arguments)
+    record_test_run!(() -> run_test_supervisor(options; output), make_test_run_id(), arguments)
 end
 
 function run_test_supervisor(options::TestRunOptions; output::IO = stdout)
@@ -985,7 +985,7 @@ function run_test_session(options::TestRunOptions; output::IO = stdout)
             code = open(joinpath(results, stem * ".log"), "w") do log
                 sink[] = log
                 try
-                    record_test_run(stem, arguments; session = options.stay) do
+                    record_test_run!(stem, arguments; session = options.stay) do
                         _run_session_request!(workers, request, events, columns, sink, log)
                     end
                 catch error

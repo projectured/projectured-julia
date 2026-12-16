@@ -1,12 +1,12 @@
 # A record of the agents shows which alternative works best
 
 > **Status (2026-12-16): approved by the owner ("yes, commit the plan and start with step 1", "yes,
-> start step 2"). Steps 1 to 3 are done on the branch `agent-record`, and step 4 is in work ("yes,
-> accept the new wording and start step 4"). The recorder records all sessions
-> of the account `projectured` since 2026-12-16 10:45, on the word of the owner ("yes, skip the trial and
-> record all sessions"), and it samples the machine and takes snapshots since 12:52 on that day ("yes,
-> start step 3").** The owner asked for the plan on 2026-12-15: "yes, write the plan for the recorder".
-> Section 6 separates the answers of the owner from the proposals of the assistant, which are
+> start step 2", "yes, start step 3", "yes, accept the new wording and start step 4"). Steps 1 to 4 are
+> done on the branch `agent-record`, and on the branch `shell-prefix` of `ClaudeCodeACP.jl`. Their land
+> waits for the word of the owner. The recorder records all sessions of the account `projectured` since
+> 2026-12-16 10:45, on the word of the owner ("yes, skip the trial and record all sessions"), and it
+> samples the machine and takes snapshots since 12:52 on that day.** The owner asked for the plan on
+> 2026-12-15: "yes, write the plan for the recorder". Section 6 separates the answers of the owner from the proposals of the assistant, which are
 > approved with the plan.
 
 ## 1. The ask
@@ -126,9 +126,13 @@ An example of one test request. The numbers are invented:
 {"source":"hook","event":"PreToolUse","time":1000.00,"session_id":"16c7","tool_use_id":"toolu_41","tool_name":"Bash","tool_input":{"command":"... run-tests.jl --send ..."}}
 {"source":"shell","event":"start","time":1000.02,"id":"s-881","session":"16c7","folder":"...","command":"..."}
 {"source":"shell","event":"group","time":1000.03,"id":"s-881","group":".../agent-record.service/s-881"}
-{"event":"start","source":"test","id":"r-12","request":"1000-77","package":"ProjecturedKernelTest","suite":"test_kernel","only":"cell","time":1000.10}
-{"event":"end","source":"test","id":"r-12.revise","time":1003.40}
-{"event":"end","source":"test","id":"r-12","time":1009.80,"parts":4,"fail":0,"compile_seconds":5.1}
+{"source":"test","event":"ask","time":1000.09,"id":"1000-77","folders":["..."],"arguments":["--only","cell","ProjecturedKernelTest","test_kernel"],"session":"...","group":".../agent-record.service/s-881"}
+{"source":"test","event":"start","time":1000.10,"id":"1000-77","folders":["..."],"job":"topic-session","process":700}
+{"source":"test","event":"revise start","time":1000.11,"id":"1000-77","worker":710}
+{"source":"test","event":"revise end","time":1003.40,"id":"1000-77","worker":710,"answer":["revised","yes"]}
+{"source":"test","event":"part start","time":1003.50,"id":"1000-77","worker":710,"part":"ProjecturedKernel/test_cell","package":"ProjecturedKernelTest"}
+{"source":"test","event":"part end","time":1009.75,"id":"1000-77","worker":710,"part":"ProjecturedKernel/test_cell","is_retried":false,"record":{"result":"done","pass":"334","compile_seconds":"5.1"}}
+{"source":"test","event":"end","time":1009.80,"id":"1000-77","exit_code":0}
 {"source":"shell","event":"end","time":1009.95,"id":"s-881","exit_code":0,"cpu_seconds":0.4,"memory_peak":71000000,"children_left":false}
 {"source":"hook","event":"PostToolUse","time":1009.97,"session_id":"16c7","tool_use_id":"toolu_41","duration_ms":9950}
 ```
@@ -282,8 +286,9 @@ Each step has a bar. Each step is a commit in a worktree.
    an hour, and the sum of the groups agrees within 5 % with what the kernel counts for all processes.
    (Done 2026-12-16, the results are below. The owner accepted this wording of the second bar on that
    day. The first wording compared with the memory of the machine, and it did not hold.)
-4. [ ] **The lines of `bounded-run` and of the test supervisor,** and the prefix for the terminals of the
-   editor. *Bar:* the self test of `bounded-run` and the tests of the supervisor pass.
+4. [x] **The lines of `bounded-run` and of the test supervisor,** and the prefix for the terminals of the
+   editor. *Bar:* the self test of `bounded-run` and the tests of the supervisor pass. (Done
+   2026-12-16 on the branches, the results are below. The lines of all sessions start with the land.)
 5. [ ] **The baseline: 7 days of normal use** with the way of today. `agent-record check` runs each day.
    *Bar:* the lines explain 95 % of the processor time of the user, 95 % of the requests have sure
    sources, and a day needs at most 2 GB.
@@ -430,6 +435,43 @@ What step 3 found:
 
 A change that a command makes and then uses itself, as in `sed -i ... && julia ...`, shows only in the
 snapshot at the end of that command.
+
+### The results of step 4 (2026-12-16)
+
+**The bar holds.** The self test of `bounded-run` passes with 6 new checks, and the one of `agent-record`
+with 2 new checks. The tests of the supervisor pass with 85 checks. The whole suite of the kernel has 90
+parts, 0 fail and 0 error. The 517 tests of `ClaudeCodeACP.jl` pass. Of 11 faults put in on purpose in
+the two tools, the self tests find 10. The other one writes a `wait` line at each look, not only at the
+first, and a check of it would take a minute.
+
+| Source | Lines | Where |
+| --- | --- | --- |
+| `job` | `ask`, `wait`, `refuse`, `start`, `grow`, `shrink`, `end` with the whole result | `tool/bounded-run`, through the installed recorder |
+| `test` | the ask of a client; start and end of the request, of a worker, of the apply of an edit, of a load, of a list and of a part with its record | `test/kernel/runner/ActivityRecord.jl`, with Base only |
+| `shell` | the commands of the assistant of the editor | `ClaudeCodeACP.jl`, branch `shell-prefix` |
+
+A trial in the worktree: the second request to an open session took 10.8 s. The apply of an edit took
+1.4 s in each of two workers, one after the other, and the parts took the rest. No command shows this.
+
+What step 4 found, and the decisions in it:
+
+1. **A process in the sandbox of `julia-worktree` sees only the neutral path of its worktree.** So
+   `julia-worktree` names the mounted checkouts in `JULIA_WORKTREE_FOLDERS`, and a line of a test
+   request has them. The snapshots take a checkout at the start of a job and of a test request too. In
+   the trial the snapshot came 0.2 to 0.9 s after the start.
+2. **An ask names the control group of its caller,** whose last word is the `id` of the shell command.
+   So a job and a test request join their command and their session with no new variable.
+3. **`AGENT_RECORD_ROOT` and `AGENT_RECORD_HOME`** give the tests a record of their own.
+4. **The first line of a Julia process takes 15 ms,** because its code compiles, and each next one 0.1 ms.
+5. **The editor gives its commands no prefix by itself.** The prefix is a setting of Claude Code, and the
+   agent of the editor replaces the Bash tool of Claude Code. So `ClaudeCodeACP.jl` reads the setting, from
+   the settings of the person only, because a person did not write each project that they open. It also
+   gives a command `CLAUDE_CODE_SESSION_ID`, as Claude Code does. So `julia-worktree` also links the
+   sessions of the editor to their worktrees. The binary of the editor must be built again to use it.
+6. With the prefix, a command of the assistant runs in a control group of the recorder and not in the one
+   of the editor. So the memory cap of a job that runs the editor does not count these commands.
+7. A step that fails leaves its end with the answer of the worker. A start with no end means that the
+   process ended.
 
 Steps 1 to 4 must come first, because each day without a record is lost for the comparison.
 

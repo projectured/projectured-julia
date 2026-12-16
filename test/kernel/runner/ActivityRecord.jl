@@ -118,13 +118,13 @@ function _read_control_group()
 end
 
 """
-    record_test_run(work, id, arguments; session = "") -> Int
+    record_test_run!(work, id, arguments; session = "") -> Int
 
 Run `work`, which gives the exit code of the request or of the run `id`, between the
 lines of its start and of its end. `session` is the folder of the session that runs a
 request.
 """
-function record_test_run(work, id::AbstractString, arguments::AbstractVector{<:AbstractString};
+function record_test_run!(work, id::AbstractString, arguments::AbstractVector{<:AbstractString};
                          session::AbstractString = "")
     _RECORDED_RUN[] = id
     write_activity!("start"; folders = _get_recorded_folders(), arguments, session,
