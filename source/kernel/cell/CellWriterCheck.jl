@@ -108,6 +108,18 @@ get_cell_writer_check(check::CellWriterCheck) = check
 
 # ── The check at a write ──────────────────────────────────────────────────────
 
+# Whether a write checks its task: the preference `cell_writer_check` of
+# `ProjecturedKernel` when the kernel was compiled, `true` by default. A build of a
+# binary writes `false`, and then no write does any work for the check, and an editor
+# finds no foreign write.
+const _CELL_WRITER_CHECK_ENABLED = let
+    value = @load_preference("cell_writer_check", true)
+    value isa Bool || throw(ArgumentError(
+        "the preference cell_writer_check of ProjecturedKernel is true or false, " *
+        "not $(repr(value))"))
+    value
+end
+
 # How many readers a write asks, when the direct readers have no scope, such as the
 # computed cell of a document that no print made. The walk goes on to their readers.
 const _WRITER_CHECK_READER_LIMIT = 64
@@ -116,6 +128,7 @@ const _WRITER_CHECK_READER_LIMIT = 64
 # cell that no computation reads is not checked, such as a cell of a document that a
 # task builds before it posts it.
 @inline function _check_cell_writer(c::ReactiveCell)
+    _CELL_WRITER_CHECK_ENABLED || return nothing
     dependents = c.dependents
     (dependents === nothing || isempty(dependents)) && return nothing
     _check_read_cell_writer(c)

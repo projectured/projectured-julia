@@ -32,6 +32,9 @@ end
 
 function test_cell_writer_check()
 @testset "the check of the writer of a cell" begin
+    # A kernel that the preference `cell_writer_check = false` compiled finds nothing.
+    @test CellModule._CELL_WRITER_CHECK_ENABLED
+
     @testset "with no owner, nothing is checked" begin
         check = CellWriterCheck()
         source, _ = _make_read_cell(check)

@@ -36,6 +36,7 @@ The module lives in nine fragments that share this namespace:
 module CellModule
 
 using Base.ScopedValues: ScopedValue, with
+using Preferences: @load_preference
 using ..FaultModule
 using ..PerformanceModule
 

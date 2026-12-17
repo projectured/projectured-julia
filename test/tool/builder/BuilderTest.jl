@@ -750,6 +750,37 @@ function test_build_executable()
             @test occursin("PROJECTURED_PERFORMANCE_COUNTERS=true", format_build_usage(; fixed = ""))
         end
 
+        @testset "a binary has no check of the writers of its cells, a run from source has it" begin
+            TOML = ProjecturedBuilder.BuilderModule.TOML
+            # The value that the written package gives the kernel, `nothing` when it
+            # gives none and the check stays.
+            read_check(project) =
+                get(get(TOML.parsefile(joinpath(project, "LocalPreferences.toml")),
+                        "ProjecturedKernel", Dict()), "cell_writer_check", nothing)
+            build(packages; keywords...) =
+                build_executable(_test_context(); name = "writer_check", packages,
+                                 main = :(begin
+                                     0
+                                 end), keywords...)
+            # What a build that compiles wrote. The compile step keeps it and stops
+            # the build, because nothing here compiles.
+            function read_compiled_check(packages; keywords...)
+                value = Ref{Any}(missing)
+                compile_app(project, output, name; options...) =
+                    (value[] = read_check(project); error("stopped before the compile"))
+                @test_throws "stopped before the compile" build(packages; compile_app,
+                    compiler_server = false, resolve = false, keywords...)
+                value[]
+            end
+            @test read_check(build(["ProjecturedKernel"]; compile = false)) === nothing
+            @test read_check(build(["ProjecturedKernel"]; compile = false,
+                                   cell_writer_check = false)) === false
+            @test read_compiled_check(["ProjecturedKernel"]) === false
+            @test read_compiled_check(["ProjecturedKernel"]; cell_writer_check = true) === nothing
+            # A binary that does not hold the kernel gets no switch.
+            @test read_compiled_check([A_PACKAGE]) === nothing
+        end
+
         @testset "a build writes the preferences of the last build no more" begin
             project = mktempdir()
             write_preferences([make_baked_preference("ProjecturedKernel",

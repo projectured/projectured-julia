@@ -200,6 +200,13 @@ a cell, the owner of either can write it.
 The check does not find a write to a cell that no print reads: a document that a task
 builds before it posts it, or a part that no window shows.
 
+The check is in the kernel unless the preference `cell_writer_check` of
+`ProjecturedKernel` was `false` when the kernel was compiled. A build of a binary
+writes `false`, so the binary has no check and a write costs nothing for it. The REPL,
+the tests and a run from source have the check. To turn it off there, put the
+preference in the `LocalPreferences.toml` of the environment, as
+[performance.md](performance.md) says for the counters.
+
 ## A computation that throws
 
 A computation that throws makes its cell *failed*. The next read runs it again,
