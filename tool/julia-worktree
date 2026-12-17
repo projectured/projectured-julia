@@ -39,7 +39,9 @@ Commands:
 REPOSITORY is the folder of a main checkout in the workspace: the folder that holds
 the main checkout of the repository of this tool, or JULIA_WORKTREE_WORKSPACE.
 `seed` compiles the repository of this tool and each repository that the seed holds;
-`--repositories` names others, such as the first time that one is compiled.
+`--repositories` names others, such as the first time that one is compiled. In each
+repository it compiles `environment/default` when the main checkout has one, and
+`environment/all` when it does not; `new` prints the same environment in its command.
 
 `run` puts the Julia of the tool first in PATH and sets JULIA_DEPOT_PATH to the
 depot of the worktree. With no `--net`, the command has no network. So before it
@@ -126,6 +128,9 @@ FETCH_SECONDS = 600
 WORKTREE_ENVIRONMENT = Path("environment") / "worktree"
 # The layer of the seed that holds the files that the processes of a worktree compile.
 WORKTREE_LAYER = "worktree"
+# The environment that `seed` compiles in a repository that has it, and the one in each other.
+DEFAULT_ENVIRONMENT = Path("environment") / "default"
+ALL_ENVIRONMENT = Path("environment") / "all"
 # The layer of the depot of a worktree that holds the copy of the files of the main checkouts.
 MAIN_LAYER = "main"
 # The siblings that the environments name by a relative path, as links.
@@ -386,9 +391,15 @@ def command_new(arguments):
             shutil.copy2(manifest, copy)
     depot = make_depot(worktree, get_julia())
     record_session(worktree)
-    print(f"worktree {worktree}\n  run: julia-worktree run {worktree} -- julia --project=environment/all\n"
+    print(f"worktree {worktree}\n  run: julia-worktree run {worktree} -- julia --project={get_environment(worktree)}\n"
           f"  depot: {depot}", flush=True)
     return 0
+
+
+def get_environment(checkout):
+    """The environment of the processes of a checkout: `environment/default` when the checkout
+    has one, and `environment/all` in each other."""
+    return DEFAULT_ENVIRONMENT if (checkout / DEFAULT_ENVIRONMENT / "Project.toml").is_file() else ALL_ENVIRONMENT
 
 
 def command_depot(arguments):
@@ -450,7 +461,8 @@ def command_seed(arguments):
             for key, depots, load_path in passes:
                 started = time.time()
                 words = make_command(mounts, depots, julia,
-                                     [str(julia), "--startup-file=no", "--project=environment/all", "-e", script],
+                                     [str(julia), "--startup-file=no", f"--project={get_environment(WORKSPACE / name)}",
+                                      "-e", script],
                                      NEUTRAL / name, net=True, load_path=load_path)
                 answer = subprocess.run(words, env=environment)
                 status[key] = {"commit": git_text(WORKSPACE / name, "rev-parse", "HEAD"),
