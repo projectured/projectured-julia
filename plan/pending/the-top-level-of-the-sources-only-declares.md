@@ -699,6 +699,37 @@ patterns of examples, and 3 tables with a write.
   kernel reads when it compiles. `build_executable` writes `false` when it compiles a binary
   (proposed: the keyword `cell_writer_check` says another, and a package that runs from source with
   `compile = false` keeps the check).
+- **D38. The editor of the REPL is a fact of the process.** The owner: "yes, keep the REPL editor
+  as a documented global value" (2026-12-17). `display_in_editor(value)` finds the window of the
+  call before it in `DisplayModule._SESSION`, under the lock `_SESSION_LOCK`. A process has one
+  REPL, and the value only says where the REPL shows its values, so no other editor depends on it.
+  Both values go to `PROJECTURED_PROCESS_STATE`, and the `__init__` of the display sets the session
+  to `nothing`.
+- **D39. Each message log has a store of its own, and one logger fills the stores of all editors**
+  (proposed). The wrapper `message_log` makes the store with the feed. The global logger of Julia is
+  the place that the process has for a logger, so the `MessageLogLogger` that stands there holds the
+  stores that it fills. An editor that starts adds its store, and an editor that stops takes its
+  store out; the last one puts the logger back that the capture replaced.
+  `get_session_message_log_store` goes.
+- **D40. The system clipboard is a part of the editor** (proposed), an `OsClipboard`, which holds the
+  function that reads, the function that writes and the last write that it started. The wrapper
+  `os_clipboard`, on by default, makes it, and `os_clipboard = clipboard` gives another one, such as
+  a clipboard in memory of a test. `read_os_clipboard` and `write_os_clipboard!` take the keyword
+  `editor`, as the getters of the logs do; with no editor they use a new `OsClipboard`.
+  `set_os_clipboard_backend!` and `reset_os_clipboard_backend!` go. The order of the writes is the
+  order of one editor: between two editors it is as between two programs.
+- **D41. The programs that run in the terminals of an editor are a part of the editor** (proposed), a
+  `TerminalPrograms`, which the wrapper `terminal_programs` makes, on by default. The end of the loop
+  ends the programs, as the end of a tab does, as `language_server` does for its servers. The exit of
+  the process can come with no end of the loop, so the part registers its own function with `atexit`
+  when its first program starts.
+- **D42. The SDL values belong to what draws with them** (proposed).
+  - A renderer of SDL goes with the textures of the texts that it drew and with the open fonts that
+    it draws them with, in one object. A window and an offscreen renderer each have one.
+  - A backend has one set of open fonts, for all its windows. An offscreen renderer has its own.
+    Who has a set of fonts has one start of SDL_ttf, which counts them, and ends it with the set.
+  - The pixels in one window unit of the last window that opened, and the held frames, are fields of
+    the backend. The size of a display is asked for a backend.
 
 **The parts of step 5:**
 
@@ -1157,7 +1188,17 @@ patterns of examples, and 3 tables with a write.
          an assistant writes by hand must name a measure.
        - The assistant recommended way B: the projection knew the measure when it made the text.
          The owner chose way B (2026-12-16, section 8).
-     - Open 2 and Open 3 stay open until the work reaches them. Open 4 is in part 7.
+     - [ ] 6.6 The last 13 values (Open 2 and Open 3), by D38 to D42, after part 7: the editor of
+       the REPL, the message log, the system clipboard, the programs of the terminals, and the four
+       values of SDL.
+       *Found before the work (2026-12-17),* from a read of each reader and writer:
+       - Two editors share one capture of the logger: the second one installs nothing, because the
+         logger is a capture already. When the first editor stops, the second one gets no more
+         messages, and when both stopped, the capture stays. A small script with the code of
+         `MessageLogStore.jl` and `MessageLogCapture.jl` shows both.
+       - No step ends the programs of the terminals when the loop of an editor ends and the process
+         goes on, as in a REPL. They run until the process ends.
+     - Open 2 and Open 3 are answered by D38 to D42. Open 4 is in part 7.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
    - The check of a declared type fits D12: only a person or a tool sets its mode, and the
@@ -1301,6 +1342,11 @@ patterns of examples, and 3 tables with a write.
   `source/kernel/cell/CellModule.jl` may export the two names: "yes, BTW in release mode we could
   omit this check, so it wouldn't even slow down there". To the question whether the same file may
   import `@load_preference` for that: "Yes".
+- 2026-12-17, on Open 2 of step 5, part 6.6 (how a second call of `display_in_editor` finds the
+  window of the first; way A: the package keeps the editor of the REPL in a global value, as a
+  documented fact of the process; way B: the person keeps the window and names it in each call):
+  "yes, keep the REPL editor as a documented global value", so way A, the recommendation of the
+  assistant.
 
 ## 9. Open points for the owner
 
