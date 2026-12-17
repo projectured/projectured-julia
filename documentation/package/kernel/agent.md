@@ -28,13 +28,14 @@ on both.
 
 ```
 Tool.jl           Tool (an action), Resource (a read-only datum), ApiEntry, MeaningModel,
-                  RelevanceModel, ToolSet, observe_evaluations!
-ToolSet.jl        register / list / find / call — all on a ToolSet
+                  RelevanceModel
+SearchIndex.jl    what the searches of one tool set look in: guides, API entries, meaning vectors
+ToolSet.jl        ToolSet, observe_evaluations!, and register / list / find / call — all on a ToolSet
 CodeExecution.jl  execute_julia_code! and execute_julia_expression!, their persistent scratch namespace,
                   and get_evaluation_editor, the editor of the evaluation
 SearchQuery.jl    what a search query says: keywords with classes, a pattern, a description
 Documentation.jl  guide / module / type / function docs, and search over them
-MeaningSearch.jl  the rank of a description by its meaning, and the stores of vectors
+MeaningSearch.jl  the rank of a description by its meaning, and the build and the files of the vectors
 RelevanceSearch.jl the rank of a description by a classifier that reads it with each hit
 DefaultTools.jl   register_default_tools!, which puts the above into a ToolSet
 ```

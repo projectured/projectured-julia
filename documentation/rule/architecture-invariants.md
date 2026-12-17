@@ -1269,15 +1269,12 @@ qualifies:
 
 - **Read-only data derived from process-invariant sources.** A cache built once
   from inputs that do not change while the process runs and are the same for
-  every editor — for example the documentation and API indexes behind
-  `search_guides` / `search_api` (`tool/Documentation.jl`), built by
-  reflection over the loaded code and the guide files on disk. Lazily populated,
-  read-only thereafter, and identical for all editors, so it introduces no
-  cross-editor write conflict; giving each editor its own copy
-  would only duplicate identical work. The stores of meaning vectors behind a
-  search by description (`tool/MeaningSearch.jl`) are the same kind: a vector is
-  derived from such a text and from the model its store is named for, so every
-  editor that names that model reads the same vectors.
+  every editor — for example the names of the types that a `.pred` file can
+  build (`serialization/FileProject.jl`), read from the loaded code. Lazily
+  populated, read-only thereafter, and identical for all editors, so it
+  introduces no cross-editor write conflict. When an object of the editor can
+  hold such a cache, it holds it: the `ToolSet` of an editor holds the indexes
+  that its searches read.
 
 A shared read of one such value does not reintroduce the cross-editor *write*
 conflict PAR-PER-EDITOR-STATE targets.
