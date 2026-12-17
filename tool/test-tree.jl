@@ -138,4 +138,4 @@ const HOST = CompilerServer.TreeHost(; start_root, open_sandbox, open_base, clos
                                      take_memory = () -> set_memory_cap("grow", WORK_CAP),
                                      give_memory = () -> set_memory_cap("shrink", REST_CAP))
 CompilerServer.serve_tree(HOST, STORE; version = compute_version(),
-                          limits = CompilerServer.TreeLimits(GIBIBYTE_KB, 6 * GIBIBYTE_KB, 2500, 900))
+                          limits = CompilerServer.TreeLimits(GIBIBYTE_KB, 6 * GIBIBYTE_KB, 2500, 300))
