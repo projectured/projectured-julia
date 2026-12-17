@@ -73,7 +73,7 @@ import ProjecturedPlatformTest: test_projection_template_hygiene,
                               _find_text_iomap, _find_cursor_rect, _pipeline_measure,
                               _segment_x_at, _path_contains_projection_reference
 import ProjecturedKernelTest: test_kernel
-import ProjecturedPlatformTest: test_platform
+import ProjecturedPlatformTest: test_platform, test_theme_defaults
 import ProjecturedKernelTest: test_printer, test_reader, test_repl,
                               explore_selections, test_navigation,
                               walk_printer_output, walk_reader_events, walk_repl_loop,
@@ -476,6 +476,7 @@ Umbrella-only document suites — the per-layer document tests now run inside
 """
 const test_documents = TestSuite("Documents", [
     test_constraint_solver,      # Tulip-backed LP constraint layout
+    test_theme_defaults,         # each default of each theme, with every domain loaded
     test_serialization,          # round-trips the ProjecturedExample fixtures
     test_file_project,           # a set of files: the cut, the splice and the types that a file names
     test_marker_vocabulary,      # the verbs of the marker language
