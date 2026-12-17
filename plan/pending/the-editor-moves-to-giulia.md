@@ -34,6 +34,7 @@ commits, and 259 of them changed `source/`.
 | 3 | The program is data in a database. Git holds a text form of it. | the owner, 2026-12-16; the plan of the bound database |
 | 4 | Background tasks run as in Julia: tasks and threads in one process, with shared memory. | the owner, 2026-12-17 |
 | 5 | The update of a live program is explicit work of the agent. Section 6 has the rule. | the owner, 2026-12-17 |
+| 6 | Each test is deterministic by itself. The tests change in Julia before the port. | the owner, 2026-12-17; [a test gives the same result each time](a-test-gives-the-same-result-each-time.md) |
 
 **Rejected:**
 
@@ -116,9 +117,9 @@ Giulia gets the tasks of Julia, with the same syntax and the same meaning. The e
 
 - **The rule of one owner stays.** Only the task that owns the documents writes a cell, and each other task brings it
   values (`PAR-SINGLE-WRITER`). Code of the assistant that edits the documents owns them while it runs, as today.
-- **A test that starts a second thread** can depend on the order of the threads. So the store does not keep its result,
-  unless an agent declares that the order changes nothing. Tests that call C have the same rule in the plan of the
-  compiler.
+- **A test with many tasks is deterministic in Giulia.** All its tasks run one at a time in a fixed order, and it has a
+  clock of its own. So the store keeps its result. A test that reaches a program, the network or an environment variable
+  fails if it has no declaration. Plan E has the rules: [a program has tasks, files and processes](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-has-tasks-files-and-processes.md).
 
 ## 6. The update of a running editor
 
@@ -231,5 +232,6 @@ A difference stops the work on new code until its cause is known.
   feature of Julia shows in the report of the next day.
 - **The replacements grow.** Each one is code that exists two times. The report counts them, and step 4 looks at the
   list.
-- **The order of threads.** A test that depends on it can differ between the languages. Such a difference needs a reason
-  and not only a second run.
+- **The order of threads.** Julia has no fixed order, and a test in Giulia has one. A test that depends on the order can
+  differ between the languages. Such a difference needs a reason and not only a second run. [The plan of the
+  tests](a-test-gives-the-same-result-each-time.md) removes such tests before step 5.
