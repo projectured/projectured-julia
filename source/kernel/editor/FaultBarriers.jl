@@ -40,7 +40,7 @@ which a computation must not do, and this is the one point of a frame that runs
 outside every computation.
 """
 function report_frame_faults!(editor::Editor)
-    for write in take_foreign_cell_writes!()
+    for write in take_foreign_cell_writes!(editor.cell_writer_check)
         record_fault!(editor.faults, :evaluate; origin = :cell_writer, exception = write)
     end
     records = drain_faults!(editor.faults; policy = editor.fault_policy,

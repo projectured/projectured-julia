@@ -93,6 +93,7 @@ FaultCatchingProjection(; inner, substitute = nothing) =
 # `context` are those of the print, because a retry prints again. `enclosing` is
 # the scope that held when the barrier printed, the barrier of the part around
 # this one, or `nothing`: a fault that this barrier can not show goes there.
+# `writer_check` is the check of the writers of the cells that `enclosing` leads to.
 #
 # `inner_iomap` is the IoMap of the part, as a transparent wrapper keeps the IoMap
 # that it wraps, and `nothing` after a fault in the print. `computation` computes
@@ -122,6 +123,7 @@ mutable struct FaultCatchingIoMap <: IoMap
     const recursion::Any
     const context::Any
     const enclosing::Any
+    const writer_check::Union{CellWriterCheck, Nothing}
     inner_iomap::Any
     computation::Any
     fault::Any
@@ -157,6 +159,8 @@ _is_fault_caught(policy::FaultPolicy, exception) =
 
 _get_inner_iomap(barrier::FaultCatchingIoMap) = getfield(barrier, :inner_iomap)
 
+get_cell_writer_check(barrier::FaultCatchingIoMap) = getfield(barrier, :writer_check)
+
 # The mark of this part as a document, or `nothing` while the part prints.
 _get_mark_report(barrier::FaultCatchingIoMap) = getfield(barrier, :report)
 
@@ -174,11 +178,12 @@ end
 # The output cell is new and nothing reads it yet, so the print writes it with no
 # reader to invalidate, as the template engine writes the cell of its IoMap.
 function print_document(p::FaultCatchingProjection, recursion, input, ctx)
+    enclosing = find_cell_fault_scope()
     barrier = FaultCatchingIoMap(p, input, Cell(nothing),
                                  get_property(ctx, :fault_store, nothing),
                                  get_property(ctx, :fault_policy, make_strict_fault_policy()),
                                  get_property(ctx, :noted_barriers, nothing),
-                                 recursion, ctx, find_cell_fault_scope(),
+                                 recursion, ctx, enclosing, get_cell_writer_check(enclosing),
                                  nothing, nothing, nothing, nothing, nothing, false, false, true)
     if barrier.policy.is_barrier_enabled
         printed = try

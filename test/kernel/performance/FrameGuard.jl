@@ -155,7 +155,7 @@ function _measure_frame_work_at(scene::FrameScene, size::Int, warm_frames, frame
     editor = scene.make_editor(size)
     previous_loop_task = editor.loop_task
     editor.loop_task = current_task()
-    add_cell_writer!(current_task())
+    add_cell_writer!(editor.cell_writer_check, current_task())
     started = time_ns()
     try
         run_frame = () -> _run_scene_frame!(scene, editor, started)
@@ -181,7 +181,7 @@ function _measure_frame_work_at(scene::FrameScene, size::Int, warm_frames, frame
             _make_frame_work(size, rows, isempty(counts) ? nothing : _median(counts), length(rows), true)
         end
     finally
-        remove_cell_writer!(current_task())
+        remove_cell_writer!(editor.cell_writer_check, current_task())
         editor.loop_task = previous_loop_task
         scene.release_editor(editor)
     end
