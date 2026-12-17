@@ -1155,6 +1155,25 @@ patterns of examples, and 3 tables with a write.
      each frame and records each one as a fault (`FaultBarriers.jl`). A scoped value that the
      loop binds checks only the tasks that start inside the loop, and the check at each write
      of a reactive cell reads it.
+     *The trial (2026-12-17), on the yes of the owner to build it on a branch.* The readers of a
+     cell lead to the editor, so no list is global. Each editor owns a `CellWriterCheck` with its
+     tasks and with the writes that it found. The editor prints inside the fault scope of that
+     check, and a fault barrier of the print answers the same check. A write asks the readers of
+     its cell, and behind a reader that no print made, its readers, at most 64 in all.
+     - The example of the REPL is found: a task that is older than the loop writes the document.
+       A test runs it with a loop on a task of its own.
+     - A probe ran the list of `main` beside the new check. In the kernel and platform suites,
+       476,571 of 479,713 writes and computations of an owner led to its editor, and the rest are
+       cells that no print reads. In `test_ide` of omnet, 635,788 of 724,020 did; 2 more had a
+       print behind more than 64 readers.
+     - In `test_ide`, the list reports 628 writes of tasks that are no owner, and each is a false
+       alarm: the task printed a private text, which no window reads. The new check reports none.
+     - The cost, on an owner: a write takes 73 ns in place of 45 ns, and a computation 113 ns in
+       place of 112 ns (minimum of 300 rounds, 3 processes each). The frames of a JSON and of a
+       Markdown window at 300 entries have the same minimum times: a key that types a character
+       5.67 ms against 5.66 ms, and 1 % more allocated bytes.
+     - What it does not find: a write of a cell that no print reads, such as a part that the
+       window does not show. The list found it when any computation read the cell.
 8. **Omnet:** step 5 of the plan of omnet.
 
 ### Step 6. The list of the guard is empty
