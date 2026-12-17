@@ -1221,6 +1221,14 @@ patterns of examples, and 3 tables with a write.
          itself now.
        - A button of omnet that copies a text gives its editor to `write_os_clipboard!`. With no
          editor, the text goes to the system clipboard and not to the clipboard of a test.
+       - A terminal needs an editor with the part `TerminalPrograms`. The test of the sign-in of an
+         agent gave it a tuple in place of an editor. It makes an editor now.
+       - The tests: the kernel, platform, SDL, video, integration and repository suites of projectured:
+         558 parts, 3,586,513 pass, 0 fail, 1 error, 3,742 broken. The error was the test of the
+         sign-in, and the part passes after the correction. The builder suite: 665 pass, 0 fail,
+         0 error, 2 broken. The legacy and IDE suites of omnet: 166 parts, 6,525 pass, 0 fail,
+         15 errors, 189 broken. The errors had one cause, a wrong name in a helper of the tests, and
+         the parts pass after the correction: 318 pass, 0 fail, 0 error.
      - Open 2 and Open 3 are answered by D38 to D42. Open 4 is answered in part 7.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
