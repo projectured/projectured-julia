@@ -669,6 +669,24 @@ patterns of examples, and 3 tables with a write.
   duplicate do not keep the backend. Two assistants ask two times, each at its first turn.
 - **D32. The projection of the cached images counts its images itself** (proposed), so the color of
   the next checker comes from the count of that projection.
+- **D33. A default value of a theme is computed where it is read** (proposed). `@theme` writes a
+  method of `make_theme_field_default(T, name)` from the declaration, so one default needs no theme.
+  `get_theme_value`, `get_theme_values` and `compute_theme_defaults` take a theme type.
+  `get_theme_defaults` is gone. No appearance (`nothing`) means no scale, the default colors and the
+  default font roles, so no appearance at no scale exists. A default must read no other field of its
+  theme, and none does. A constant is no home for the defaults: an `Inset`, a `Point2D` and a color
+  theme hold cells, so a constant could change, and each reader would add an edge to a cell that all
+  editors share.
+- **D34. The field that offers the kinds keeps them** (proposed), in an `InsertionCandidates`. It
+  computes them again when the loaded code changed, as the global table did. The holders are the
+  insertion leaf, the form of the conversation that takes a document, the JSON insertion and the list
+  of the elements. Each other caller asks one time and computes: the help, the add of an explorer
+  entry, the Tab key. The tooltip of the button "+" of the explorer finds its kinds when the pointer
+  rests on it, so a print of the explorer walks no module.
+- **D35. One read of a `.pred` text holds the types that it found by their names** (proposed). The
+  load of a set of files (`FileProject`) holds them for all its files, and one print holds them too.
+  The read asks each loaded module for the one name, and builds no table of all names. It finds a
+  function that a file may name from the methods of `is_pred_constructible`.
 
 **The parts of step 5:**
 
@@ -1061,8 +1079,55 @@ patterns of examples, and 3 tables with a write.
          of this machine holds 65,306 of its 65,536 file watches. The suite `integration` and the
          suite `repository`: 123 parts done, 3,342,345 pass, 0 fail, 0 error, 3,688 broken.
          omnet, `test_ide`: 51 parts done, 2,788 pass, 0 fail, 0 error, 46 broken.
-     - [ ] 6.5 The values of the loaded code and of a type: measure the cost of each at each use;
+     - [x] 6.5 The values of the loaded code and of a type: measure the cost of each at each use;
        then a computation at each use, or a part, as the numbers show.
+       *Measured (2026-12-17), with all packages loaded and after the first call compiled the code:*
+
+       | What | Time of one use with no table |
+       | --- | --- |
+       | one default of a theme | a few µs |
+       | all defaults of one theme, with a theme and an appearance made | 30 to 790 µs |
+       | `Appearance()` | 28 µs |
+       | the candidates of `Document` | 24 ms |
+       | the concrete subtypes of `Projection` | 13 ms |
+       | the table of all names that a file may use (2,163 names) | 49 ms |
+       | the list of the loaded modules (301) | 11 ms |
+       | one name in each loaded module | 8 to 13 µs |
+
+       A whole theme, or a whole color theme, made at each read was too slow: the projection of a
+       window took 785 ms in place of 168 ms, because it has about 7,700 style fields. So `@theme`
+       writes the default of each field (D33). The projection of a window then took 96 ms at least
+       (median 109 ms), and with the old table 126 ms (median 142 ms), under equal conditions.
+
+       So the defaults of a theme are a computation at each read (D33). The candidates are asked at
+       each key, so the field keeps them (D34). The names are asked at each call in a file, and a load
+       of a study can read 40 files, so one load keeps them (D35).
+
+       *Done on the branch (2026-12-17), D33 to D35.* The 7 values of the list are gone. Found in
+       the work:
+       - The marker `section(…)` on a Markdown page always gave an error, because the list of its
+         blocks had a wrong element type. No suite ran its test. It works now, with a check.
+       - Two tests were in no suite, `test_file_project` and `test_marker_vocabulary`. They run in
+         `test_documents` now.
+       - A print of an empty insertion walked all modules. It now takes no candidates for an empty
+         text, and a test checks this.
+       - The list of the loaded modules held `Main` two times.
+       - The rule PAR-PER-EDITOR-STATE allowed a cache for the process. It now says that a cache
+         belongs to the object that uses it, and that a fact of the process stays in the process.
+       - A new test, `test_theme_defaults`, compares each default of each loaded theme with the value
+         of a theme that is made.
+       - A style field with a theme at no scale gives the inset of that theme, and no copy of it. So
+         the walk of `test_printers` counts 68 fewer cells in each example with a widget: 17 insets
+         that were copies, with 4 cells each. No drawn value changed.
+       - The tests: projectured (kernel, platform, JSON, Julia, SQL, Markdown, chart, sequence chart,
+         research, data frames): 505 parts done. Two JSON parts failed, because the JSON view called
+         two old signatures. The JSON suite passes after the correction: 23 parts, 1,447 pass. Only
+         `test_supervised_runs` fails, with 10 fails and 1 error, because of the file watches of this
+         machine (part 6.4). The suites `integration` and `repository`: 126 parts done, 3,338,327 pass,
+         0 fail, 0 error, 3,690 broken. The four suites of omnet (presentation,
+         qtenv, IDE, legacy): 252 parts done, 879,811 pass, 0 fail, 0 error, 302 broken. One of these
+         parts, `test_parallel_sim_dashboard_panel`, passes only with 4 threads for each worker: with
+         2 threads the two workers of the parallel engine can hold both, and the test waits forever.
      - **Open 8** (part 6.3). A projection measures a text to place it. Later code measures the
        same text again: the hit test, the bounds of a repaint, the layouts and the window
        placement, for its box, and the three backends, for the place of each glyph. That code
