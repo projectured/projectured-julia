@@ -1,6 +1,6 @@
 # A false tree of holders: it serves the socket of `test_tree_store()` in tasks of this process, and answers as the true
 # one does. A fork is here a call of `run_test_worker` with the files of the request, or, for the part `hanging`, a process
-# that sleeps.
+# that sleeps. The first `kills` forks of a part end with SIGKILL, as when the kernel ends them.
 struct FalseTestTree
     server::Sockets.PipeServer
     holder::Sockets.PipeServer
@@ -8,7 +8,7 @@ struct FalseTestTree
     calls::Vector{String}               # the lists that the client gave
 end
 
-function start_false_test_tree(opened::String; hanging::String = "")
+function start_false_test_tree(opened::String; hanging::String = "", kills::Int = 0)
     store = mkpath(test_tree_store())
     foreach(name -> rm(joinpath(store, name); force = true), ("tree.socket", "holder.socket"))
     tree = FalseTestTree(Sockets.listen(joinpath(store, "tree.socket")), Sockets.listen(joinpath(store, "holder.socket")), Vector{String}[], String[])
@@ -28,19 +28,24 @@ function start_false_test_tree(opened::String; hanging::String = "")
             println(connection, words[1] == "open" ? opened : "status=ok")
         end
     end
-    serve(connection -> answer_false_fork(connection, String.(split(readline(connection), '\t')), hanging), tree.holder)
+    left = Ref(kills)
+    serve(connection -> answer_false_fork(connection, String.(split(readline(connection), '\t')), hanging, left), tree.holder)
     tree
 end
 
 stop_false_test_tree(tree::FalseTestTree) = (close(tree.server); close(tree.holder))
 
-function answer_false_fork(connection, words, hanging)
+function answer_false_fork(connection, words, hanging, kills)
     kind, calls, log, place, name = words
     @assert kind == "trace" && name == "ProjecturedKernelTest.run_test_worker"
     client = readlines(split(place, ':'; limit = 2)[2])
     input = only(split(line, '\t')[2] for line in client if startswith(line, "input\t"))
     write(calls, "precompile(Tuple{typeof(sin), Float64})\n")
-    if !isempty(hanging) && occursin("run\t", read(input, String))
+    is_run = occursin("run\t", read(input, String))
+    if is_run && kills[] > 0
+        kills[] -= 1
+        println(connection, "status=started\tpid=0\nstatus=ended\texit=-1\tsignal=9")
+    elseif is_run && !isempty(hanging)
         process = run(`sleep 60`; wait = false)
         println(connection, "status=started\tpid=$(getpid(process))")
         wait(process)
@@ -87,6 +92,17 @@ function run_tree_client_tests()
         @test code == 1
         @test occursin("The part test_changed_parts/test_changed_parts takes more than 1 s", text)
         @test occursin("Summary: 1 parts (1 timeout)", text)
+    end
+
+    @testset "a part that the kernel ended runs one more time" begin
+        for (kills, code_then, summary) in ((1, 0, "Summary: 1 parts (1 done)"), (2, 1, "Summary: 1 parts (1 memory)"))
+            tree = start_false_test_tree(holder; kills)
+            code, text = run_client("--tree")
+            stop_false_test_tree(tree)
+            @test code == code_then
+            @test occursin("memory; the part runs again after the others.", text)
+            @test occursin(summary, text)
+        end
     end
 
     @testset "workers run what the tree does not take" begin

@@ -357,10 +357,11 @@ hold for them. The tree compiles the calls that the parts made for the first tim
 nobody waits, with the lowest priority. Its job has 8 GB, and 14 GB during such a compile,
 when the machine has the room.
 
-- **The first run on a machine is slow:** the tree loads the packages, and then compiles
-  the recorded calls of both suites. This also happens after a change of a
-  `Project.toml`, of the manifest or of the Julia on `main`. A run in this time works,
-  and compiles more itself.
+- **The first run on a machine is slow:** the tree loads the packages, and each part
+  compiles what it calls. The tree takes the calls from each run, and compiles them when
+  nobody waits. After a change of a `Project.toml`, of the manifest or of the Julia on
+  `main`, the tree compiles all these calls again. A run in this time works, and compiles
+  more itself.
 - **Workers run the parts when the tree can not take the edits,** and the output gives
   the reason. Some changes always need it: a changed manifest, the type of a global, and
   a constant that uses a method which the load defines later.

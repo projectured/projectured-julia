@@ -176,8 +176,9 @@ end
 
 _signal_process(pid::Integer, signal::Integer) = ccall(:kill, Cint, (Cint, Cint), pid, signal)
 
-# Run one part in a fork, and give its record.
-function _run_tree_part(run::_TreeRun, part::_QueuedPart)
+# Run one part in a fork, and give its record. The forks share the memory of the job, so a part that the
+# kernel ended is not always the cause: without `is_last`, the answer is then `nothing`.
+function _run_tree_part(run::_TreeRun, part::_QueuedPart; is_last::Bool)
     place = _part_place(part)
     started = time()
     stop, stop_time, process = "", 0.0, 0
@@ -202,10 +203,16 @@ function _run_tree_part(run::_TreeRun, part::_QueuedPart)
     answer = _ask_tree_fork(run, name, join(["run", part.package, part.suite, part.index], '\t'); watch)
     print(run.output, sprint(io -> foreach(line -> println(io, line), answer.text)))
     found = findlast(fields -> fields[1] == "record", answer.answers)
-    values = if found !== nothing && isempty(stop)
+    result = !isempty(stop) ? stop : found !== nothing ? "done" : get(answer.ending, "signal", "") == "9" ? "memory" : "crash"
+    if result == "memory" && isempty(stop) && !is_last
+        println(run.output, "The fork ended during $place: memory; the part runs again after the others.")
+        write_activity!("part end"; worker = process, part = place, is_retried = true,
+                        record = _make_stopped_record(part, result, time() - started, run.columns))
+        return nothing
+    end
+    values = if result == "done"
         Dict(zip(run.columns, answer.answers[found][2:end]))
     else
-        result = !isempty(stop) ? stop : get(answer.ending, "signal", "") == "9" ? "memory" : "crash"
         failed = findlast(fields -> fields[1] == "failed", answer.answers)
         println(run.output, "The fork ended during $place: $result",
                 failed === nothing ? "." : ": " * join(answer.answers[failed][2:end], " "))
@@ -272,9 +279,15 @@ function _run_tree_parts(run::_TreeRun, root::AbstractString)
     # A fork that waits uses no memory of its own, so one part runs for each processor.
     count = options.workers == 0 ? _usable_cpus() : min(options.workers, _usable_cpus())
     records = Dict{String, String}[]
-    keep(part) = _keep_record!(records, _run_tree_part(run, part), run.columns, options)
+    ended = _QueuedPart[]
+    function keep(part; is_last = false)
+        values = _run_tree_part(run, part; is_last)
+        values === nothing ? push!(ended, part) : _keep_record!(records, values, run.columns, options)
+        nothing
+    end
     asyncmap(keep, filter(part -> !part.is_alone, queue); ntasks = count)
     foreach(keep, filter(part -> part.is_alone, queue))
+    foreach(part -> keep(part; is_last = true), copy(ended))
     _print_summary(run.output, records)
     isempty(root) || store_and_compare_records(records, run.columns, root; output = run.output)
     _is_passed(records) ? 0 : 1
