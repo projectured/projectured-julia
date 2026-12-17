@@ -4656,8 +4656,13 @@ so output stays crisp on HiDPI displays independent of the generating machine.
 The content draws at a zoom of 1; [`with_offscreen_zoom`](@ref) gives another.
 Pass the handle to [`close_offscreen_renderer`](@ref) at the end.
 """
-function open_offscreen_renderer(width::Integer, height::Integer;
-                                  supersample::Integer = 2, density::Real = 1)
+open_offscreen_renderer(width::Integer, height::Integer;
+                        supersample::Integer = 2, density::Real = 1) =
+    _open_offscreen_renderer(width, height, SdlFonts(); supersample, density)
+
+# The same renderer with `fonts`, which it draws with and which its close ends.
+function _open_offscreen_renderer(width::Integer, height::Integer, fonts::SdlFonts;
+                                  supersample::Integer, density::Real)
     # A software renderer on a surface needs no video of SDL, so an offscreen render
     # runs on any thread, such as the thread of a code unit, and with no display.
     S  = max(1, Int(supersample))
@@ -4668,7 +4673,7 @@ function open_offscreen_renderer(width::Integer, height::Integer;
                                    UInt32(0x00FF0000), UInt32(0x0000FF00),
                                    UInt32(0x000000FF), UInt32(0xFF000000))
     @assert surface != C_NULL "SDL surface creation failed: $(unsafe_string(SDL_GetError()))"
-    renderer = _open_surface_renderer(surface, SdlFonts())
+    renderer = _open_surface_renderer(surface, fonts)
     SDL_RenderSetScale(renderer, Float32(sc * S), Float32(sc * S))
     (surface = surface, renderer = renderer, S = S, sc = sc, out_w = out_w, out_h = out_h,
      width = Int(width), height = Int(height), zoom = 1.0)
@@ -4754,13 +4759,17 @@ Supported extensions (case-insensitive): `.bmp` (via `SDL_SaveBMP_RW`) and
 
 Most callers should use `write_image(document, projection, filename)` instead.
 """
-function BackendModule.write_image(canvas::GraphicsCanvas, filename::AbstractString;
-                     width::Integer = 800,
-                     height::Integer = 600,
-                     background::NTuple{4,UInt8} = (0xf9, 0xf9, 0xfb, 0xff),
-                     supersample::Integer = 2,
-                     density::Real = 1)
-    off = open_offscreen_renderer(width, height; supersample=supersample, density=density)
+BackendModule.write_image(canvas::GraphicsCanvas, filename::AbstractString;
+                          width::Integer = 800, height::Integer = 600,
+                          background::NTuple{4,UInt8} = (0xf9, 0xf9, 0xfb, 0xff),
+                          supersample::Integer = 2, density::Real = 1) =
+    _write_canvas_image(canvas, filename, SdlFonts(); width, height, background, supersample, density)
+
+# Draw `canvas` with `fonts` and save it, and close the fonts.
+function _write_canvas_image(canvas::GraphicsCanvas, filename::AbstractString, fonts::SdlFonts;
+                             width::Integer, height::Integer, background::NTuple{4,UInt8},
+                             supersample::Integer, density::Real)
+    off = _open_offscreen_renderer(width, height, fonts; supersample, density)
     try
         _render_canvas_offscreen!(off, canvas, width, height, background)
         out_surface = _offscreen_output_surface(off)
@@ -4789,16 +4798,11 @@ end
 # `write_image` sizes an image to the bounds of what SDL draws
 # (`_bounds_of_canvas`), at the density that the glyphs rasterize at.
 
-# The bounds of what SDL draws for `canvas` at `ratio`, from the origin of the
-# canvas: `(minx, miny, maxx, maxy)`, all 0 for an empty canvas.
-function _get_drawn_content_bounds(canvas::GraphicsCanvas, ratio::Float64)
-    fonts = SdlFonts()
-    try
-        bounds = _bounds_of_canvas(fonts, canvas, 0, 0, ratio)
-        bounds === nothing ? (0, 0, 0, 0) : bounds
-    finally
-        _close_fonts!(fonts)
-    end
+# The bounds of what SDL draws for `canvas` in `fonts` at `ratio`, from the origin
+# of the canvas: `(minx, miny, maxx, maxy)`, all 0 for an empty canvas.
+function _get_drawn_content_bounds(fonts::SdlFonts, canvas::GraphicsCanvas, ratio::Float64)
+    bounds = _bounds_of_canvas(fonts, canvas, 0, 0, ratio)
+    bounds === nothing ? (0, 0, 0, 0) : bounds
 end
 
 """
@@ -4843,6 +4847,22 @@ function BackendModule.write_image(document, projection, filename::AbstractStrin
                      background::NTuple{4,UInt8} = (0xf9, 0xf9, 0xfb, 0xff),
                      supersample::Integer = 2,
                      density::Real = 1)
+    # One set of fonts measures the size of the image and draws it.
+    fonts = SdlFonts()
+    try
+        canvas, image_width, image_height =
+            _print_image_canvas(document, projection, fonts; width, height, max_width, max_height, density)
+        _write_canvas_image(canvas, filename, fonts; width = image_width, height = image_height,
+                            background, supersample, density)
+    finally
+        _close_fonts!(fonts)
+    end
+end
+
+# The canvas of `document` for an image, with its content at the origin, and the
+# width and the height of the image.
+function _print_image_canvas(document, projection, fonts::SdlFonts;
+                             width, height, max_width, max_height, density)
     print_canvas = (aw, ah) -> begin
         ctx = PrinterContext(EmptyReference(), aw, ah, Dict{Symbol,Any}())
         iomap = print_document(projection, nothing, document, ctx)
@@ -4860,7 +4880,7 @@ function BackendModule.write_image(document, projection, filename::AbstractStrin
     # `_get_drawn_content_bounds` returns (minx, miny, maxx, maxy). The natural size
     # must span the full extent — including any content at negative coordinates —
     # so subtract a negative min rather than dropping it.
-    minx, miny, maxx, maxy = _get_drawn_content_bounds(canvas, Float64(density))
+    minx, miny, maxx, maxy = _get_drawn_content_bounds(fonts, canvas, Float64(density))
     nw = maxx - min(minx, 0)
     nh = maxy - min(miny, 0)
 
@@ -4872,7 +4892,7 @@ function BackendModule.write_image(document, projection, filename::AbstractStrin
         aw2 = cap_w ? Cell(Int(max_width))  : aw
         ah2 = cap_h ? Cell(Int(max_height)) : ah
         canvas = print_canvas(aw2, ah2)
-        minx, miny, maxx, maxy = _get_drawn_content_bounds(canvas, Float64(density))
+        minx, miny, maxx, maxy = _get_drawn_content_bounds(fonts, canvas, Float64(density))
         nw = maxx - min(minx, 0)
         nh = maxy - min(miny, 0)
     end
@@ -4891,8 +4911,7 @@ function BackendModule.write_image(document, projection, filename::AbstractStrin
         canvas = GraphicsCanvas(CellVector(Cell[Cell(shifted)]), layout_none)
     end
 
-    write_image(canvas, filename; width=out_w, height=out_h,
-                background=background, supersample=supersample, density=density)
+    (canvas, out_w, out_h)
 end
 
 """
