@@ -9,12 +9,17 @@
 # ═══════════════════════════════════════════════════════════════════════════
 
 """
-The global values of this repository that stay: each is a fact of a process, and
-the `__init__` of its file sets it, as `entry => what it holds`.
+The global values of this repository that stay: each is a fact of a process, as
+`entry => what it holds`. The `__init__` of its file sets each one that a package
+image can hold from the build.
 """
 const PROJECTURED_PROCESS_STATE = Pair{String,String}[
     "ProjecturedAdaptagrams.AdaptagramsModule._WARNED_UNAVAILABLE is a reference cell" =>
         "whether the warning that the native shim is not built was said; `__init__` resets it",
+    "ProjecturedPlatform.DisplayModule._SESSION is a reference cell" =>
+        "the editor that `display_in_editor` shows its values in: a process has one REPL; `__init__` empties it",
+    "ProjecturedPlatform.DisplayModule._SESSION_LOCK is a lock" =>
+        "the lock of the editor of the REPL",
     "ProjecturedSDL.SdlModule._DISPLAY_DENSITY_DETECTED is a reference cell" =>
         "whether the probe found the density of the display; `__init__` resets it",
     "ProjecturedSDL.SdlModule._DISPLAY_DENSITY_PROBED is a reference cell" =>
@@ -40,8 +45,6 @@ const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
     "ProjecturedPlatform.ClipboardModule._LAST_CLIPBOARD_WRITE is a reference cell" => _END_SESSION,
     "ProjecturedPlatform.ClipboardModule._READER is a reference cell" => _END_SESSION,
     "ProjecturedPlatform.ClipboardModule._WRITER is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.DisplayModule._SESSION is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.DisplayModule._SESSION_LOCK is a lock" => _END_SESSION,
     "ProjecturedPlatform.MessageLogModule._SESSION_MESSAGE_LOG_STORE is a value of type `MessageLogStore`" => _END_SESSION,
     "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS holds a table in the field dict" => _END_SESSION,
     "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS_LOCK is a lock" => _END_SESSION,
