@@ -1268,7 +1268,7 @@ and with `--compare 10000 --commit 87867bd46` for the kernel commit.
 The first hard fact of 12.6 is a fact of the language: a top-level form can run any code. It
 is not a need of our programs. On 2026-12-10 the owner asked what the sources of projectured
 and of omnet must change so that the incremental compile gets much simpler and always
-succeeds. The plans are `plan/pending/the-top-level-of-the-sources-only-declares.md` here and
+succeeds. The plans are `plan/done/the-top-level-of-the-sources-only-declares.md` here and
 in omnet-julia, and the sections 3.13 and 3.14 of
 `plan/pending/the-compiler-server-meets-its-requirements.md` in CompilerServer.jl.
 

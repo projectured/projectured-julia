@@ -42,7 +42,7 @@ The rule is a plan, and its steps are not started. Today 578 of the 26,557 top-l
 
 ## Where each part is decided
 
-- The rule for the sources and its six steps: [the-top-level-of-the-sources-only-declares.md](../../plan/pending/the-top-level-of-the-sources-only-declares.md).
+- The rule for the sources and its six steps: [the-top-level-of-the-sources-only-declares.md](../../plan/done/the-top-level-of-the-sources-only-declares.md).
 - The twelve decisions of the system, its proofs, and the linked document: sections 12 and 13 of [an-agent-gets-a-cheap-cycle-and-a-user-gets-a-fast-application.md](../../plan/pending/an-agent-gets-a-cheap-cycle-and-a-user-gets-a-fast-application.md).
 - Bound code, in which each name is stored once: [bound-julia-code-stores-each-name-once.md](../../plan/pending/bound-julia-code-stores-each-name-once.md).
 - The compile ahead of the packages and of their binaries: [compile-ahead.md](compile-ahead.md).

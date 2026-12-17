@@ -1,13 +1,13 @@
 # The top level of the sources only declares
 
-> **Status (2026-12-10): approved; steps 1 to 4 are done (`main` f732e9f8a, 9dae231ed,
+> **Status (2026-12-17): done. Steps 1 to 4 are done (`main` f732e9f8a, 9dae231ed,
 > 1c7442b4c, 8982cf753; step 4 with part 5 in omnet-julia, `main` ed16e29ce). Step 5 is
 > done (2026-12-17, `main` f3a8d01dd; its part 8, which is step 5 of the plan of omnet, is
-> omnet-julia `main` c4e22a12c). Step 6 is open.** The owner
+> omnet-julia `main` c4e22a12c). Step 6 is done (2026-12-17).** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
-> `plan/pending/the-top-level-of-the-sources-only-declares.md` in omnet-julia. The part of the
+> `plan/done/the-top-level-of-the-sources-only-declares.md` in omnet-julia. The part of the
 > compiler is section 3.13 of `plan/pending/the-compiler-server-meets-its-requirements.md` in
 > CompilerServer.jl.
 
@@ -1281,7 +1281,7 @@ patterns of examples, and 3 tables with a write.
 - The forms that stay are those of D1 and the `__init__` functions of D5.
 - The documents of `documentation/` say the rule and the form of a table (D3).
 
-*Done on the branch `top-level-no-exception` (2026-12-17).* The sources had no form on the list
+*Done (2026-12-17).* The sources had no form on the list
 any more. The list held 12 forms of test files, which the guard reads since `main` 74cd6ad58. The
 decisions here are proposals of the assistant:
 
@@ -1303,6 +1303,10 @@ decisions here are proposals of the assistant:
 - The release of `ProjecturedTest` copies the folder `test/projectured`, so it needs no entry for
   `test/suite` any more.
 - The rule PAR-TOP-LEVEL-DECLARES says the form of a table, with the keys and an example.
+- The tests: the seven guard parts, 18 pass, 0 fail, 52 broken. The kernel suite, the builder
+  suite, and the repository suite and the integration suite of the umbrella: 222 parts done,
+  3,344,735 pass, 0 fail, 0 error, 3,697 broken. Each script of `test/suite/` prints the same text
+  as on `main` before the step.
 
 ## 6. What this plan does not do
 
