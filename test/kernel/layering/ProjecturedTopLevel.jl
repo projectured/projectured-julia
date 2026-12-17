@@ -28,8 +28,6 @@ const PROJECTURED_PROCESS_INITS = Pair{String,String}[
         "empties the place of the editor of the REPL, which a package image can hold from the build",
     "source/platform/task/TaskExecution.jl" =>
         "removes the folder of the output of the tasks when the process exits",
-    "source/platform/terminal/TerminalToWidget.jl" =>
-        "ends the groups of the programs that still run when the process exits",
 ]
 
 """
