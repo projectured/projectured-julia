@@ -21,7 +21,7 @@ const _TREE_PACKAGES = ("ProjecturedKernelTest", "ProjecturedPlatformTest")
 # The job of bounded-run that serves the tree, with its memory and its time. At its end, the
 # next run starts it again, and the holders load the files that the tree kept.
 const _TREE_JOB = "projectured-test-tree"
-const _TREE_JOB_LIMITS = ("--memory", "14G", "--time", "168h")
+const _TREE_JOB_LIMITS = ("--memory", "8G", "--time", "168h")
 # The memory that the collector of a fork aims at.
 const _TREE_HEAP_BYTES = 3 * 2^30
 
@@ -65,8 +65,12 @@ function _start_tree(root::AbstractString, folder::AbstractString, output::IO)
     depots = join([joinpath(store, "depot"), joinpath(homedir(), ".julia"), ""], ':')
     command = `$tool start $_TREE_JOB $_TREE_JOB_LIMITS --replace --cwd $main
                --env JULIA_DEPOT_PATH=$depots -- $julia --startup-file=no --project=$server $script $store`
+    answer = IOBuffer()
+    if !success(pipeline(command; stdout = answer, stderr = answer))
+        println(output, "The tree of holders can not start: ", first(split(String(take!(answer)), '\n')))
+        return nothing
+    end
     println(output, "The tree of holders starts, as the job $_TREE_JOB.")
-    read(ignorestatus(pipeline(command; stderr = devnull)), String)
     for _ in 1:600
         connection = _connect_to_tree()
         connection === nothing || return connection

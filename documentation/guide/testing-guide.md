@@ -353,8 +353,9 @@ starts it (`tool/test-tree.jl`), and it stays. It has a process, a holder, for e
 commit that worktrees start from, and one for each worktree. A run gives the holder of
 its worktree the edits: a process compiles only the code that the edit ended. This
 process and the parts belong to the job of the run, so its memory and its processors
-hold for them. Between the runs, the tree compiles the calls that the parts made for the
-first time, with the lowest priority.
+hold for them. The tree compiles the calls that the parts made for the first time when
+nobody waits, with the lowest priority. Its job has 8 GB, and 14 GB during such a compile,
+when the machine has the room.
 
 - **The first run on a machine is slow:** the tree loads the packages, and then compiles
   the recorded calls of both suites. This also happens after a change of a

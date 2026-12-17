@@ -31,6 +31,9 @@ const NEUTRAL_MARK = ".test-tree"
 const PACKAGES = ["ProjecturedKernelTest", "ProjecturedPlatformTest"]
 const THREADS = min(8, Sys.CPU_THREADS)
 const GIBIBYTE_KB = 2^20
+# The memory cap of the job: at rest, as `TestTreeClient.jl` starts it, and during a compiler child
+# that no client waits for.
+const REST_CAP, WORK_CAP = "8G", "14G"
 
 # Write the sources of `commit` into the empty folder `folder`.
 write_sources(commit::AbstractString, folder::AbstractString) =
@@ -123,7 +126,16 @@ function compute_version()
     return bytes2hex(sha256(text))[1:16]
 end
 
+# Give the job of `bounded-run` that runs this process the memory cap `cap` (`action` is `grow` or
+# `shrink`), and answer whether the machine has the room. A process with no job has no cap.
+function set_memory_cap(action::AbstractString, cap::AbstractString)
+    haskey(ENV, "BOUNDED_RUN_JOB") || return true
+    return success(`$(ENV["BOUNDED_RUN_BIN"]) $action $(ENV["BOUNDED_RUN_JOB"]) $cap`)
+end
+
 mkpath(STORE)
-const HOST = CompilerServer.TreeHost(; start_root, open_sandbox, open_base, close_base, is_newer, read_inputs)
+const HOST = CompilerServer.TreeHost(; start_root, open_sandbox, open_base, close_base, is_newer, read_inputs,
+                                     take_memory = () -> set_memory_cap("grow", WORK_CAP),
+                                     give_memory = () -> set_memory_cap("shrink", REST_CAP))
 CompilerServer.serve_tree(HOST, STORE; version = compute_version(),
-                          limits = CompilerServer.TreeLimits(GIBIBYTE_KB, 8 * GIBIBYTE_KB, 2500, 900))
+                          limits = CompilerServer.TreeLimits(GIBIBYTE_KB, 6 * GIBIBYTE_KB, 2500, 900))

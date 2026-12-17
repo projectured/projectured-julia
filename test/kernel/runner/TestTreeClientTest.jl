@@ -98,5 +98,12 @@ function run_tree_client_tests()
         output = IOBuffer()
         @test run_in_test_tree(read_test_run_options(["--tree", "ProjecturedJSONTest", "test_json"]); output) === nothing
         @test occursin("The tree has no package ProjecturedJSONTest", String(take!(output)))
+        # The machine has no room for the job of a new tree.
+        tool = joinpath(mktempdir(), "bounded-run")
+        write(tool, "#!/bin/sh\necho 'no room for the job'\nexit 3\n")
+        chmod(tool, 0o755)
+        code, text = withenv(() -> run_client("--tree"), "BOUNDED_RUN_BIN" => tool)
+        @test code === nothing
+        @test occursin("The tree of holders can not start: no room for the job", text)
     end
 end
