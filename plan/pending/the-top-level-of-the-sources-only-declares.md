@@ -1,9 +1,9 @@
 # The top level of the sources only declares
 
 > **Status (2026-12-10): approved; steps 1 to 4 are done (`main` f732e9f8a, 9dae231ed,
-> 1c7442b4c, 8982cf753; step 4 with part 5 in omnet-julia, `main` ed16e29ce). Parts 1 to 7 of
-> step 5 are done (2026-12-17), the last one, part 6.6, on the branch `last-global-values`. Part 8 of
-> step 5, which is step 5 of the plan of omnet, and step 6 are open.** The owner
+> 1c7442b4c, 8982cf753; step 4 with part 5 in omnet-julia, `main` ed16e29ce). Step 5 is
+> done (2026-12-17, `main` f3a8d01dd; its part 8, which is step 5 of the plan of omnet, is
+> omnet-julia `main` c4e22a12c). Step 6 is open.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
@@ -1274,7 +1274,7 @@ patterns of examples, and 3 tables with a write.
      0 error, 61 broken. The presentation and legacy suites of omnet: 200 parts done, 876,985
      pass, 0 fail, 0 error, 256 broken. The build test of omnet: 91 pass, 1 broken. `test_ide` of
      omnet ran with the trial: no part failed.
-8. **Omnet:** step 5 of the plan of omnet.
+8. **Omnet** — *done* (2026-12-17, omnet-julia `main` c4e22a12c): step 5 of the plan of omnet.
 
 ### Step 6. The list of the guard is empty
 
