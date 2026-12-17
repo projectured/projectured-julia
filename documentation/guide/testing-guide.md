@@ -62,9 +62,9 @@ tests:    ProjecturedKernelTest ← ProjecturedPlatformTest ← the 18 domain te
   `PrinterLocality`, `test_domain_examples()`), and every suite whose **fixture
   names several domains** — `ConstructTest` (JSON, YAML and XML), the table,
   dragging, insertion, gesture, serializer and MCP suites, and the Console and
-  Pdf backend tests. It `using`s every test package so `test_all()` still
-  orchestrates the whole suite, and re-exports their entry points so
-  `using ProjecturedTest` alone gives you `test_json()` as well as `test_all()`.
+  Pdf backend tests. It loads every test package, so `test_all()` runs
+  the whole suite. It exports only its own tests: `use_every_module!()` gives a
+  session the tests of each package (see below).
 
 The examples follow the same split (`package/kernel/example` — the `Example`
 harness core; `package/platform/example` / `package/domain/example` — the
@@ -1016,8 +1016,10 @@ its rows by the same rules, and only that suite edits a data frame in its view.
 
 ## The static guards
 
-`test/suite/*.jl` holds the guards of the rules that a program can check. Each
-reads the repository as text, loads no package, and runs in about a second:
+`test/projectured/guard/` holds the guards of the rules that a program can check.
+Each reads the repository as text, loads no package, and runs in about a second.
+`test/suite/` holds one script for each, which a person and CI start with no
+environment:
 
 | Function | What it guards |
 |---|---|
@@ -1027,7 +1029,7 @@ reads the repository as text, loads no package, and runs in about a second:
 | `test_exports()` | the rule of the export block of [code-quality-rules.md](../rule/code-quality-rules.md) §1: one `export` statement per fragment, in the order of the includes. |
 | `test_documentation()` | the part of [writing-rules.md](../rule/writing-rules.md) that a program can check: a dead link, an unknown `resource://guide/…`, a document with no header or no summary, and a forbidden phrase. |
 | `test_style()` | every font, color and length comes from a theme; see below. |
-| `test_top_level()` | [PAR-TOP-LEVEL-DECLARES](../rule/architecture-invariants.md#par-top-level-declares): each top-level form of a file that the load of a package evaluates declares, over the whole repository. The layering test of each test package runs the same guard over its own packages. The forms of `main` that break the rule are on a known list with their reasons. |
+| `test_top_level()` | [PAR-TOP-LEVEL-DECLARES](../rule/architecture-invariants.md#par-top-level-declares): each top-level form of a file that the load of a package evaluates declares, over the whole repository. The layering test of each test package runs the same guard over its own packages. |
 | `test_kernel_layering()`, `test_platform_layering()`, … | the layering guard of each package; see [Per-package tests](#per-package-tests) below. |
 
 Each is callable alone from the REPL, and `test_all()` runs them first, before
@@ -1063,7 +1065,7 @@ that its author set, a mark that is not the look of the editor, or a value
 that waits for a decision of the owner. A marker on a line of its own covers
 every line below it, up to the next blank line, so a table of several values
 needs one marker and not one for each line. `STYLE_EXEMPT_FILES` in
-`test/suite/style.jl` lists a whole file that is exempt by name, with its
+`test/projectured/guard/StyleGuard.jl` lists a whole file that is exempt by name, with its
 reason — for example, a file whose colors wait on an open question.
 
 ## CI

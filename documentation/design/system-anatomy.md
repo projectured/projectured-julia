@@ -168,7 +168,7 @@ aggregator's namespace) let a module split across files with zero API cost.
 
 **A module is declared in the file that names it.** `JsonModule` lives in
 `JsonModule.jl` and `CellModule` in `CellModule.jl`, without exception, and
-`module_violations` in [test/suite/naming.jl](../../test/suite/naming.jl)
+`module_violations` in [NamingGuard.jl](../../test/projectured/guard/NamingGuard.jl)
 reports any file that breaks it. A module file holds the head alone — the
 docstring, the header, the ordered includes and `__init__` — whatever the count of
 its fragments.

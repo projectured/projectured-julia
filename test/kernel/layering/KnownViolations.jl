@@ -9,10 +9,10 @@
 # excuses nothing, so the list can not go stale. The test of a guard counts each
 # excused violation as broken.
 #
-# Each guard includes this file when its module does not have it yet, so a guard
-# runs on its own and the guards share one module in ProjecturedTest.
-# ProjecturedKernelTest includes it for the layering checks. On its own, this file
-# checks nothing.
+# ProjecturedKernelTest includes this file for the layering checks, and the guards
+# of `test/projectured/guard/` get the functions from it. A script of `test/suite/`
+# includes this file before its guard, because it loads no package. On its own, this
+# file checks nothing.
 # ============================================================================
 
 """

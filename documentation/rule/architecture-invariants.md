@@ -1546,8 +1546,8 @@ definition is qualified.
 
 Three guards hold the rule up:
 
-- `shadowed_extension_violations` (`test/suite/naming.jl`) reports a definition
-  of a name that a module this one names exports, written neither imported nor
+- `shadowed_extension_violations` (`test/projectured/guard/NamingGuard.jl`) reports
+  a definition of a name that a module this one names exports, written neither imported nor
   qualified. This is the one that catches the silent case, and it runs over the
   whole tree on every suite.
 - `relative_import_errors` (the layering guard) keeps an import list meaning
@@ -1631,11 +1631,28 @@ top-level form of a file that the load of a package evaluates is one of these:
 Each other form breaks the rule: a loop, a condition, a block, a call of a
 function, an assignment, a global variable with no `const`, a call of
 `Core.eval` or of `@eval`, and a docstring that a comment separates from its
-definition. A table that parts fill is a function with a method for each part,
-not a call that adds an entry when the package loads. A name that passes from
+definition. A name that passes from
 one module to another is a written `using`, `export` or `const` line, not a loop
 over `names(…)`. A new macro that declares goes on the list above and on the
 list of the guard.
+
+**A table that parts fill is a function with a method for each part**, and not a
+call that adds an entry when the package loads. The key of a part is a type in
+the signature of its method: the type itself when the entry belongs to one, else
+`Val{:key}`. `collect_method_keys` gives the keys of such a function, sorted by
+their text, so the order of the entries does not depend on the order in which the
+packages load:
+
+```julia
+# The part, in a file of the package that owns the entry.
+get_palette(::Val{:oklch}) = OKLCH_PALETTE
+
+# The reader of the table, in the package that declares the function.
+get_palette_names() = String[String(key) for key in collect_method_keys(get_palette)]
+```
+
+A table whose content changes while a program runs is no such table. It belongs to
+the editor or to the object that uses it (PAR-PER-EDITOR-STATE).
 
 An `__init__` function runs at each start of a process, so it holds only work
 of a process: a handle of a library, a fact of the machine, a variable of the
@@ -1646,11 +1663,14 @@ Machine-checked: `check_top_level` in `test/kernel/layering/CheckTopLevel.jl`
 reads each file that the load of a package evaluates, with the parser of Julia
 and with no load: the include tree of the entry file of the package inside
 `source/`, `package/` and `test/`, and its package extensions. A script that a
-person or Pkg runs, such as `runtests.jl`, is not such a file. The layering test
+person or Pkg runs, such as `runtests.jl` or a file of `test/suite/`, is not such
+a file. Such a script includes the files that declare, and the package includes
+the same files. The layering test
 of each test package runs the guard over its package, its example package and
 itself, and `test_top_level` of the umbrella runs it over the whole repository.
-`test/kernel/layering/ProjecturedTopLevel.jl` holds the known list: the forms
-that break the rule, each with its reason.
+`test/kernel/layering/ProjecturedTopLevel.jl` holds the lists of this repository:
+the macros of one file that only declare, and the files with an `__init__`. No
+form breaks the rule, so there is no list of known forms.
 
 ## Testing and verification
 

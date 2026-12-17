@@ -478,8 +478,7 @@ const PROJECTURED_PACKAGE_ASSETS = (
                                      "asset/image/projectured.png" => "asset/image/projectured.png"),
     "ProjecturedMarkdownTest" => ("asset/image/file.png" => "asset/image/file.png",),
     "ProjecturedSDLTest" => ("example/projectured/ExampleWorkload.jl" =>
-                             "example/projectured/ExampleWorkload.jl",),
-    "ProjecturedTest" => ("test/suite" => "test/suite",))
+                             "example/projectured/ExampleWorkload.jl",))
 
 """
     PROJECTURED_JULIA_COMPAT

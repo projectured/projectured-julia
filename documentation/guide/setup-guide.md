@@ -109,7 +109,7 @@ lines, and it is the tool for a projection that draws the wrong thing.
 ## Run the tests
 
 ```julia
-using ProjecturedTest
+using ProjecturedREPL; use_every_module!()
 test_json()          # one domain
 test_kernel()        # the kernel
 test_all()           # everything, about 47 minutes

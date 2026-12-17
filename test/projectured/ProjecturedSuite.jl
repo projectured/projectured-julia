@@ -1,12 +1,5 @@
 using ProjecturedKernel.BackendModule: initialize_backend!
 
-for _n in names(ProjecturedAll; all = true)
-    isdefined(ProjecturedAll, _n) || continue
-    _m = getfield(ProjecturedAll, _n)
-    (_m isa Module && _m !== ProjecturedAll && parentmodule(_m) !== Main) || continue
-    Core.eval(@__MODULE__, Expr(:const, Expr(:(=), _n, _m)))
-end
-
 using ProjecturedExample
 import TOML
 # The transcript test names the factories of the conversation example by package.
@@ -42,15 +35,6 @@ using ProjecturedGitTest
 using ProjecturedPivotTest
 using ProjecturedMermaidTest
 
-# Re-export every lower tier's test functions, so `using ProjecturedTest` alone
-# gives a REPL `test_json()` and `test_platform()` as well as `test_all()`.
-for _src in (ProjecturedBookTest, ProjecturedWorkflowTest, ProjecturedResearchTest, ProjecturedChartTest, ProjecturedPlatformTest, ProjecturedDatabaseTest, ProjecturedDBCatalogTest, ProjecturedFormulaTest, ProjecturedFSMTest, ProjecturedGraphTest, ProjecturedJSONTest, ProjecturedJuliaTest, ProjecturedKernelTest, ProjecturedMarkdownTest, ProjecturedMathTest, ProjecturedProcessTest, ProjecturedGitTest, ProjecturedPivotTest, ProjecturedMermaidTest, ProjecturedRSTTest, ProjecturedSequenceChartTest, ProjecturedSQLTest, ProjecturedXMLTest, ProjecturedYAMLTest)
-    for _n in names(_src)
-        _n === nameof(_src) && continue
-        isdefined(_src, _n) || continue
-        Core.eval(@__MODULE__, Expr(:export, _n))
-    end
-end
 import ProjecturedPlatformTest: test_collection, test_copying_projection
 import ProjecturedPlatformTest: test_projection_template_hygiene,
                               test_syntax, test_text, test_graphics, test_affine_transform,
@@ -156,15 +140,15 @@ include("WorktreeEnvironmentTest.jl")
 include("FirstWindowTest.jl")
 include("GestureCompileTest.jl")
 include("IntegrationLoadingTest.jl")
-# The tree guard, which lives at the repository root rather than in a package:
-# it reads directories and project files, and it has to run before the packages
-# it describes exist. See `plan/done/repository-tree.md` §3.
-include("../suite/tree.jl")
-include("../suite/naming.jl")
-include("../suite/arguments.jl")
-include("../suite/exports.jl")
-include("../suite/documentation.jl")
-include("../suite/style.jl")
+# The guards of the rules that a program can check. Each one reads the repository as
+# text and loads nothing, and `test/suite/` holds a script that runs it alone.
+using ProjecturedKernelTest: split_known_violations
+include("guard/TreeGuard.jl")
+include("guard/NamingGuard.jl")
+include("guard/ArgumentGuard.jl")
+include("guard/ExportGuard.jl")
+include("guard/DocumentationGuard.jl")
+include("guard/StyleGuard.jl")
 # Suites that rose from the domain test package when it dissolved: each
 # fixture names several domains, so none of them belongs to one.
 include("backend/AssistantConversationVideoTest.jl")
@@ -261,7 +245,7 @@ end
     test_tree()
 
 The repository tree guard: every top-level folder holds one kind of thing.
-`plan/done/repository-tree.md` §3 states the rules and `test/suite/tree.jl`
+`plan/done/repository-tree.md` §3 states the rules and `guard/TreeGuard.jl`
 is them. It loads nothing and reads directory entries, so it runs in well under
 a second.
 """
@@ -318,7 +302,7 @@ function test_arguments()
             @test violation == ""
         end
         for violation in found.listed
-            # @broken: a violation of main on ARGUMENT_KNOWN in test/suite/arguments.jl, with its reason there
+            # @broken: a violation of main on ARGUMENT_KNOWN in test/projectured/guard/ArgumentGuard.jl, with its reason there
             @test_broken violation == ""
         end
         @test isempty(found.new) && isempty(found.stale)
@@ -373,7 +357,7 @@ The export guard: the rule of the export block of
 `documentation/rule/code-quality-rules.md` §1. Each `*Module.jl` file under
 `source/` has one `export` statement for each fragment, in the order of the
 includes, with the names in the order that the fragment defines them, and no
-comment inside the block. A module on the list in `test/suite/exports.jl` is
+comment inside the block. A module on the list in `guard/ExportGuard.jl` is
 not migrated yet, and it fails when it follows the rule, so that the list stays
 true. It loads nothing and runs in about a second.
 """
@@ -385,7 +369,7 @@ function test_exports()
             @test violation == ""
         end
         for violation in found.listed
-            # @broken: a violation of main on EXPORT_KNOWN in test/suite/exports.jl, with its reason there
+            # @broken: a violation of main on EXPORT_KNOWN in test/projectured/guard/ExportGuard.jl, with its reason there
             @test_broken violation == ""
         end
         @test isempty(found.new) && isempty(found.stale)
@@ -409,7 +393,7 @@ function test_style()
             @test violation == ""
         end
         for violation in found.listed
-            # @broken: a violation of main on STYLE_KNOWN in test/suite/style.jl, with its reason there
+            # @broken: a violation of main on STYLE_KNOWN in test/projectured/guard/StyleGuard.jl, with its reason there
             @test_broken violation == ""
         end
         @test isempty(found.new) && isempty(found.stale)
@@ -455,7 +439,7 @@ function test_documentation()
             @test violation == ""
         end
         for violation in found.listed
-            # @broken: a violation of main on DOCUMENTATION_KNOWN in test/suite/documentation.jl, with its reason there
+            # @broken: a violation of main on DOCUMENTATION_KNOWN in test/projectured/guard/DocumentationGuard.jl, with its reason there
             @test_broken violation == ""
         end
         @test isempty(found.new) && isempty(found.stale)

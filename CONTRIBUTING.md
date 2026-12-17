@@ -78,7 +78,7 @@ There is no `Project.toml` at the root. The whole suite runs in
 
 ```julia
 julia --project=environment/all
-using ProjecturedTest
+using ProjecturedREPL; use_every_module!()
 test_all()          # the full suite, about 47 minutes
 
 # Or the narrowest scope that covers your change (preferred):

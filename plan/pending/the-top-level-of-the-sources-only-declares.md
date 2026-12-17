@@ -1281,6 +1281,29 @@ patterns of examples, and 3 tables with a write.
 - The forms that stay are those of D1 and the `__init__` functions of D5.
 - The documents of `documentation/` say the rule and the form of a table (D3).
 
+*Done on the branch `top-level-no-exception` (2026-12-17).* The sources had no form on the list
+any more. The list held 12 forms of test files, which the guard reads since `main` 74cd6ad58. The
+decisions here are proposals of the assistant:
+
+- **D43. A guard and its script are two files** (proposed). Each of the six files of `test/suite/`
+  was a file of a package and a script, so it ended with a condition on `PROGRAM_FILE`, and four
+  began with a condition on `KnownViolations.jl`: 10 forms. The functions are now in
+  `test/projectured/guard/`, and `test/suite/` holds the scripts, which no package loads. The
+  command `julia test/suite/naming.jl` and the job of CI stay as they are. The alternative was one
+  function for each guard and a longer command. With it, the old command would do nothing and end
+  with no error, so a person would read a check that did not run as a pass.
+- **D44. The umbrella test package exports only its own tests** (proposed). One loop gave it a
+  constant for each of the 106 modules of `ProjecturedAll`. The test files use 19 of them, and a
+  written line gives each one, so the loop left with no new line. A second loop exported the 2,349
+  names of 24 lower test packages again. D8 removed such a namespace from the sources, and
+  `use_every_module!()` gives a session these names, so the loop left. `CONTRIBUTING.md` and the
+  setup guide start a session with `using ProjecturedREPL; use_every_module!()`.
+- The four guards that have a list of known violations read `split_known_violations` of
+  `ProjecturedKernelTest`. Before, `ProjecturedTest` held a second copy of it.
+- The release of `ProjecturedTest` copies the folder `test/projectured`, so it needs no entry for
+  `test/suite` any more.
+- The rule PAR-TOP-LEVEL-DECLARES says the form of a table, with the keys and an example.
+
 ## 6. What this plan does not do
 
 - **The program as a linked document, and the operations of an assistant on it.** This comes

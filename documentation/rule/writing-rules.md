@@ -69,7 +69,7 @@ name of the C++ class it came from, because that name carries the algorithm.
 
 A plan, a commit message, a test and an example may keep a private name. The
 guard reads none of those, and `private_name_violations` in
-`test/suite/documentation.jl` checks every document.
+`test/projectured/guard/DocumentationGuard.jl` checks every document.
 
 ## Honest status
 

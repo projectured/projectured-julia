@@ -134,8 +134,8 @@ query rather than a file, and are named for what they query, such as
   `ProjectionAlgebraModule`, not `ProjectionModule`, because the kernel's
   projection layer already declares that name and the kernel does not change.
   The slice holds the domain-free projection algebra, so the module says so.
-  This is the only exception, and `test/suite/naming.jl` holds it in a list of
-  one.
+  This is the only exception, and `test/projectured/guard/NamingGuard.jl` holds it
+  in a list of one.
 - **A module that owns a folder of fragments is `<Concept>Module.jl` itself.**
   A layer's primary module carries only its docstring, its export list, and its
   ordered `include`s (`DocumentModule.jl`, `BackendModule.jl`, `DeviceModule.jl`),
