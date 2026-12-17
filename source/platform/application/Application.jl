@@ -323,7 +323,8 @@ end
     make_application_window(paths; root = pwd(), assistant = nothing,
                             status_bar = true,
                             measure = FontFileMeasure(),
-                            appearance::Appearance = Appearance())
+                            appearance::Appearance = Appearance(),
+                            os_clipboard = true)
         -> (document, projection, parts)
 
 The content of the application window with its wrappers, for a caller that
@@ -332,19 +333,21 @@ projection of [`make_application_projection`](@ref), wrapped by
 `make_editor_parts` with the keywords of [`make_application_wrappers`](@ref),
 with no backend and so no window, and `parts`, the parts of the editor that the
 wrappers made. A caller that makes an editor over the window gives it `parts`
-(`Editor(…; parts)`). Nothing runs the start steps of the wrappers, so no log
-capture is installed.
+(`Editor(…; parts)`). `os_clipboard` is the argument of that wrapper, such as a
+clipboard in memory for a test. Nothing runs the start steps of the wrappers, so no
+log capture is installed.
 """
 function make_application_window(paths::AbstractVector;
                                  root::AbstractString = pwd(), assistant = nothing,
                                  status_bar::Bool = true,
                                  measure::TextMeasure = FontFileMeasure(),
                                  appearance::Appearance = Appearance(),
-                                 settings::Settings = make_settings())
+                                 settings::Settings = make_settings(),
+                                 os_clipboard = true)
     # The caller's `build_editor` adds the appearance and the settings wrappers.
     document = make_application_document(paths; root, assistant, settings)
     parts = make_editor_parts(document, make_application_projection(; measure, appearance, settings);
-                              appearance = false, settings = false,
+                              appearance = false, settings = false, os_clipboard,
                               make_application_wrappers(; root, assistant, status_bar, measure,
                                                           appearance, document)...)
     (parts.document, parts.projection, parts.editor_parts)

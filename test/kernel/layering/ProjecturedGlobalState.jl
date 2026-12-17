@@ -41,10 +41,6 @@ The global values of main that can change in place, as `entry => end`. An entry
 is the text of `collect_global_state` (`CheckGlobalState.jl`).
 """
 const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
-    "ProjecturedPlatform.ClipboardModule._CLIPBOARD_WRITES_LOCK is a lock" => _END_SESSION,
-    "ProjecturedPlatform.ClipboardModule._LAST_CLIPBOARD_WRITE is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.ClipboardModule._READER is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.ClipboardModule._WRITER is a reference cell" => _END_SESSION,
     "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS holds a table in the field dict" => _END_SESSION,
     "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS_LOCK is a lock" => _END_SESSION,
     "ProjecturedSDL.SdlModule._HELD_FRAMES is a table" => _END_SESSION,

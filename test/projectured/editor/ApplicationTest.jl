@@ -53,7 +53,7 @@ using ProjecturedPlatform.AssistantModule: Assistant, AssistantList, DEFAULT_AGE
     ExternalAgentSession, SubmitDraftTurnOperation, get_session_assistant_list,
     link_assistant_list!, unlink_assistant_list!
 using ProjecturedPlatform.ClipboardModule: ClipboardSlice, CopyReferenceOperation,
-    read_os_clipboard, reset_os_clipboard_backend!, set_os_clipboard_backend!
+    OsClipboard, read_os_clipboard
 using ProjecturedPlatform.CollectionModule: CellVector, ListNode
 using ProjecturedPlatform.ConversationModule: ComposerInsertPartOperation,
     ComposerRevertOperation, EvaluateSelectedFormOperation, EvaluatorToplevel,
@@ -225,8 +225,8 @@ end
 # of the application is, so a menu of the bar opens in that window, and the root is
 # the state of the window; else the root is the scene.
 function _app_make_scene(paths, dir; assistant = nothing, files::Bool = false, focus_file::Bool = false,
-                         context_menu::Bool = false)
-    document, projection, parts = _app_make_window(paths; root = dir, assistant = assistant, files, focus_file)
+                         context_menu::Bool = false, os_clipboard = true)
+    document, projection, parts = _app_make_window(paths; root = dir, assistant, files, focus_file, os_clipboard)
     scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
     composed = make_window_scene_projection(projection;
         opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
@@ -1559,61 +1559,58 @@ function test_application()
             @testset "Copy reference pastes code into a form that gives the selected object" begin
                 # The system clipboard of the machine is left alone.
                 buffer = Ref("")
-                set_os_clipboard_backend!(read = () -> buffer[], write = text -> (buffer[] = text; true))
-                try
-                    document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir; focus_file = true)
-                    editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                    devices = Device[Display(), Keyboard(), Mouse()], parts)
-                    editor.iomap = iomap
-                    press!(event) = begin
-                        operation = _app_fire(composed, editor.iomap, event)
-                        operation isa Operation && evaluate_operation(editor, operation)
-                        operation
-                    end
-                    drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
-                    selected() = evaluate_reference(scene, find_content_path(scene, getfield(scene, :selection)[]), missing)
-                    copy_reference!() = _app_plain(press!(KeyDown(:c, ModifierKeys(ctrl = true, shift = true); time = 0.0)))
-                    (ax, ay) = first((x, y) for (text, x, y) in drawn() if occursin("Alice", text))
-                    # Alt+double click selects the text under the pointer, Alt+Up widens it to
-                    # the JSON string and walks out
-                    # to the file, and Ctrl+Shift+C copies its reference as code.
-                    press!(MouseClick(:left, ax + 5, ay + 5, 2, ModifierKeys(alt = true); time = 0.0))
-                    press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
-                    @test selected() isa JsonString
-                    for _ in 1:8
-                        selected() isa JsonFile && break
-                        press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
-                    end
-                    file = selected()
-                    @test file isa JsonFile
-                    @test copy_reference!() isa CopyReferenceOperation
-                    code = read_os_clipboard()
-                    @test startswith(code, "evaluate_reference(editor.document, @reference(editor.document, ")
-                    # Ctrl+V at the caret of a form types the code, and Enter gives the
-                    # file itself.
-                    toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
-                    button = only(item for item in toolbar.elements
-                                  if string(item.action.label) == "Evaluator")
-                    _app_apply!(editor, RunCommandOperation(button.command))
-                    (group, index) = get_pane_focus(_app_window(document))
-                    evaluator = get_wrapped_document(group.tabs[index].content)
-                    # A tool that the toolbar opens leaves the complete selection
-                    # unwritten from the root, and the clipboard reads that selection.
-                    # A click on typed text writes it: type a character, click after
-                    # it, and delete it again.
-                    press!(KeyPress('q'; time = 0.0))
-                    (qx, qy) = only((x, y) for (text, x, y) in drawn() if text == "q")
-                    press!(MouseClick(:left, qx + 8, qy + 5, 1, ModifierKeys(); time = 0.0))
-                    press!(KeyDown(:backspace, ModifierKeys(); time = 0.0))
-                    @test evaluator.elements[1].form.value == ""
-                    press!(KeyDown(:v, ModifierKeys(ctrl = true); time = 0.0))
-                    @test evaluator.elements[1].form.value == code
-                    press!(KeyPress('\n'; time = 0.0))
-                    @test !evaluator.elements[1].is_error
-                    @test evaluator.elements[1].result === file
-                finally
-                    reset_os_clipboard_backend!()
+                system = OsClipboard(read = () -> buffer[], write = text -> (buffer[] = text; true))
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir; focus_file = true,
+                                                                              os_clipboard = system)
+                editor = Editor(scene, composed; backend = ConsoleBackend(),
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
+                editor.iomap = iomap
+                press!(event) = begin
+                    operation = _app_fire(composed, editor.iomap, event)
+                    operation isa Operation && evaluate_operation(editor, operation)
+                    operation
                 end
+                drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
+                selected() = evaluate_reference(scene, find_content_path(scene, getfield(scene, :selection)[]), missing)
+                copy_reference!() = _app_plain(press!(KeyDown(:c, ModifierKeys(ctrl = true, shift = true); time = 0.0)))
+                (ax, ay) = first((x, y) for (text, x, y) in drawn() if occursin("Alice", text))
+                # Alt+double click selects the text under the pointer, Alt+Up widens it to
+                # the JSON string and walks out
+                # to the file, and Ctrl+Shift+C copies its reference as code.
+                press!(MouseClick(:left, ax + 5, ay + 5, 2, ModifierKeys(alt = true); time = 0.0))
+                press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
+                @test selected() isa JsonString
+                for _ in 1:8
+                    selected() isa JsonFile && break
+                    press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
+                end
+                file = selected()
+                @test file isa JsonFile
+                @test copy_reference!() isa CopyReferenceOperation
+                code = read_os_clipboard(system)
+                @test startswith(code, "evaluate_reference(editor.document, @reference(editor.document, ")
+                # Ctrl+V at the caret of a form types the code, and Enter gives the
+                # file itself.
+                toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
+                button = only(item for item in toolbar.elements
+                              if string(item.action.label) == "Evaluator")
+                _app_apply!(editor, RunCommandOperation(button.command))
+                (group, index) = get_pane_focus(_app_window(document))
+                evaluator = get_wrapped_document(group.tabs[index].content)
+                # A tool that the toolbar opens leaves the complete selection
+                # unwritten from the root, and the clipboard reads that selection.
+                # A click on typed text writes it: type a character, click after
+                # it, and delete it again.
+                press!(KeyPress('q'; time = 0.0))
+                (qx, qy) = only((x, y) for (text, x, y) in drawn() if text == "q")
+                press!(MouseClick(:left, qx + 8, qy + 5, 1, ModifierKeys(); time = 0.0))
+                press!(KeyDown(:backspace, ModifierKeys(); time = 0.0))
+                @test evaluator.elements[1].form.value == ""
+                press!(KeyDown(:v, ModifierKeys(ctrl = true); time = 0.0))
+                @test evaluator.elements[1].form.value == code
+                press!(KeyPress('\n'; time = 0.0))
+                @test !evaluator.elements[1].is_error
+                @test evaluator.elements[1].result === file
             end
 
             @testset "a noted circle, pasted into code, draws the change the code makes" begin
@@ -2145,10 +2142,10 @@ function test_application()
         # live selection is one path from the root, with no live selection off it,
         # and how many carets the window draws.
         @testset "after each gesture, the live selection is one path from the root" begin
-            window() = begin
+            window(; os_clipboard = true) = begin
                 assistant = Assistant(; llm = FakeLlm("ok"))
                 document, scene, composed, iomap, _, parts =
-                    _app_make_scene(paths[1:1], dir; assistant = assistant, focus_file = true)
+                    _app_make_scene(paths[1:1], dir; assistant = assistant, focus_file = true, os_clipboard)
                 editor = _app_make_editor(scene, composed, iomap, parts)
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
@@ -2242,7 +2239,7 @@ function test_application()
             end
 
             @testset "the evaluator" begin
-                w = window()
+                w = window(; os_clipboard = OsClipboard(read = () -> "1 + 41", write = text -> true))
                 toolbar = only(search_documents(w.document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
@@ -2253,12 +2250,7 @@ function test_application()
                 @test holds_one_path(w)
                 evaluator = only(search_documents(w.document, node -> node isa EvaluatorToplevel;
                                                   walk = DocumentWalk(; descend = _app_is_content_search_step)))
-                set_os_clipboard_backend!(read = () -> "1 + 41", write = text -> true)
-                try
-                    w.press!(KeyDown(:v, ModifierKeys(ctrl = true); time = 0.0))
-                finally
-                    reset_os_clipboard_backend!()
-                end
+                w.press!(KeyDown(:v, ModifierKeys(ctrl = true); time = 0.0))
                 @test evaluator.elements[1].form.value == "1 + 41"
                 w.press!(KeyPress('\n'; time = 0.0))
                 @test length(evaluator.elements) == 2

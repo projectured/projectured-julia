@@ -32,11 +32,11 @@ using ProjecturedPlatform.TextModule: PrimitiveStringToTextBlock, TextRangeRefer
 const _TR_SHIFT = ModifierKeys(shift = true)
 const _TR_NONE = ModifierKeys()
 
-function _tr_editor(document, projection)
+function _tr_editor(document, projection; parts = Any[])
     backend = HeadlessBackend()
     scene = make_window_scene(document, "W"; width = 1200, height = 800)
     editor = Editor(scene, make_window_scene_projection(projection);
-                    backend = backend, devices = Device[Keyboard(), Mouse()])
+                    backend = backend, devices = Device[Keyboard(), Mouse()], parts)
     run_frame!(editor)
     (editor, backend)
 end
