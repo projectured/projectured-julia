@@ -88,8 +88,10 @@ summary of the docstring of each kind as its note. A choice adds the document
 that `make_insertion_document` makes of the kind.
 """
 function make_element_choice_list(holder; place::Type = Any)
+    kept = InsertionCandidates()
     find = query -> WidgetChoice[make_insertion_choice(T)
-                                 for T in find_insertion_choices(Document, query; place, include = is_element_type)]
+                                 for T in find_insertion_choices(Document, query; place, include = is_element_type,
+                                                                 candidates = get_insertion_candidates(kept, Document))]
     WidgetChoiceList(; prompt = "Add", placeholder = "type a kind", empty = "No kind matches", find,
                      choose = T -> make_add_element_operation(holder, make_insertion_document(T)))
 end

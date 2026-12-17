@@ -36,9 +36,10 @@ in a print.
 function update_help_groups!(list::_HelpList)
     old_groups, old_entries = _index_help_nodes(list)
     typed = list isa DocumentTypeList
-    creatable = typed ? Set{Any}(get_insertion_candidates(Document)) : Set{Any}()
+    types = _collect_help_types(list)
+    creatable = typed ? Set{Any}(compute_insertion_candidates(Document; types)) : Set{Any}()
     packages = Dict{Module, Dict{Module, Vector{Any}}}()
-    for T in _collect_help_types(list)
+    for T in types
         defining = parentmodule(T)
         modules = get!(() -> Dict{Module, Vector{Any}}(), packages, Base.moduleroot(defining))
         push!(get!(() -> Any[], modules, defining), T)

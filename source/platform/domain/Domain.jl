@@ -10,9 +10,10 @@
 #    insertion *traits* that anchor everything below.
 #
 # 2. **Reflection-based completion** — the candidate list for an insertion is
-#    *computed* from the document type tree (`get_insertion_candidates`, memoized on
-#    the world counter so a newly defined `@document` type is completable the
-#    moment its `struct` is evaluated), the accepted names are *derived* from the
+#    *computed* from the document type tree (`compute_insertion_candidates`), and a
+#    field that a person types a name into keeps it until the loaded code changes
+#    (`InsertionCandidates`), so a newly defined `@document` type is completable the
+#    moment its `struct` is evaluated. The accepted names are *derived* from the
 #    type name (`get_insertion_names`: the capitalized type name `JsonString` and the
 #    lowercase human-readable form `json string`; prefix-free inside a domain
 #    scope), and construction goes through *dispatch* (`make_insertion_document`,
@@ -282,8 +283,8 @@ const _MAKE_FALLBACK_SIGNATURE = Tuple{typeof(make_insertion_document), Type{T}}
 # `hasmethod(T, Tuple{})` cannot see *required keyword arguments* — a
 # `@document` type with a non-defaulted field still has a zero-positional-arg
 # keyword constructor that throws `UndefKeywordError` (`JsonString()`). So
-# probe the constructor once; the probe only runs from the world-age-memoized
-# candidate enumeration. One method body serves every type, as for `insertable`.
+# probe the constructor once; only the enumeration of the candidates runs the probe.
+# One method body serves every type, as for `insertable`.
 function _zero_arg_constructible(@nospecialize(T::Type))
     hasmethod(T, Tuple{}) || return false
     try
@@ -309,9 +310,7 @@ insertable(@nospecialize(T::Type)) =
     which(make_insertion_document, Tuple{Type{T}}).sig != _MAKE_FALLBACK_SIGNATURE ||
     _zero_arg_constructible(T)
 
-# ── Candidate enumeration (reflection, world-age memoized) ────────────────────
-
-const _CANDIDATE_CACHE = Dict{Type, Tuple{UInt, Vector{Type}}}()
+# ── Candidate enumeration (reflection) ────────────────────────────────────────
 
 # Every concrete type under `root`, depth first, each level in the order of
 # `subtypes`. `named` is the table of `_collect_named_types`, made once for the
@@ -328,8 +327,6 @@ function _collect_concrete!(out::Vector{Type}, root::Type,
     out
 end
 
-const _CONCRETE_CACHE = Dict{Type, Tuple{UInt, Vector{Type}}}()
-
 """
     compute_concrete_subtypes(root::Type) -> Vector{Type}
 
@@ -337,18 +334,12 @@ Every concrete type under `root` in the loaded modules and their submodules,
 depth first, each level in the order of its names. A type counts when it is
 bound under its own name in its own module.
 
-The walk reads every name of every loaded module, so the answer is memoized on
-`Base.get_world_counter()`: a new type or method makes the next call walk again.
-The answer is shared by every caller, so copy it before a change.
+Each call reads every name of every loaded module, which takes about 20 ms with all
+packages loaded. So call it where a person waits for one answer, and keep the answer
+where a frame or a key needs it.
 """
-function compute_concrete_subtypes(root::Type)
-    world = Base.get_world_counter()
-    cached = get(_CONCRETE_CACHE, root, nothing)
-    cached !== nothing && cached[1] == world && return cached[2]
-    result = _collect_concrete!(Type[], root, _collect_named_types(world))
-    _CONCRETE_CACHE[root] = (world, result)
-    result
-end
+compute_concrete_subtypes(root::Type) =
+    _collect_concrete!(Type[], root, _collect_named_types(Base.get_world_counter()))
 
 # A type that *looks like* an insertion cursor (its name ends in "Insertion")
 # is only a candidate when it really is a domain's entry point — its
@@ -378,31 +369,60 @@ Every document type under `root` in the loaded modules, one for each schema: the
 types of [`compute_concrete_subtypes`](@ref) without a layout variant that
 `@document` makes of another schema, such as `MFoo` of `Foo`. A type that an
 empty tab can create with no argument is also one of
-[`get_insertion_candidates`](@ref).
+[`compute_insertion_candidates`](@ref). Each call walks the loaded modules.
 """
 compute_document_types(root::Type) = filter(T -> !_is_layout_variant(T), compute_concrete_subtypes(root))
 
 """
-    get_insertion_candidates(root::Type) -> Vector{Type}
+    compute_insertion_candidates(root::Type; types = compute_document_types(root)) -> Vector{Type}
 
 Every insertable concrete document type under `root`, computed by reflection
 over the type tree — never listed or registered, so a newly defined
-`@document` type appears automatically. Memoized on `Base.get_world_counter()`
-(any new type/method definition invalidates the cache; otherwise it is one
-dictionary lookup). The scope's own insertion (`get_domain_insertion(root)`) is
-excluded — you are already in one — as are insertion cursors that are not
-their domain's entry point.
+`@document` type appears automatically. The scope's own insertion
+(`get_domain_insertion(root)`) is excluded — you are already in one — as are
+insertion cursors that are not their domain's entry point.
+
+`types` are the document types under `root`, for a caller that has them. Each call
+walks the loaded modules and makes a document of each type, which takes about 25 ms
+with all packages loaded. A field that asks at each key keeps the answer in
+[`InsertionCandidates`](@ref).
 """
-function get_insertion_candidates(root::Type)
-    world = Base.get_world_counter()
-    cached = get(_CANDIDATE_CACHE, root, nothing)
-    cached !== nothing && cached[1] == world && return cached[2]
+function compute_insertion_candidates(root::Type; types = compute_document_types(root))
     own = Base.invokelatest(get_domain_insertion, root)
     # `insertable` goes last: it probes the constructor and compiles a method for
     # each type, and a stray insertion cursor needs none.
-    result = filter(T -> T !== own && _is_domain_entry(T) && insertable(T), compute_document_types(root))
-    _CANDIDATE_CACHE[root] = (world, result)
-    result
+    filter(T -> T !== own && _is_domain_entry(T) && insertable(T), types)
+end
+
+"""
+    InsertionCandidates()
+
+The candidates that one field offers while a person types the name of a new document,
+by the root of their types. A projection of an insertion and a list of kinds each
+hold one. [`get_insertion_candidates`](@ref) reads it.
+"""
+mutable struct InsertionCandidates
+    world::UInt                           # the state of the loaded code that `types` is for
+    types::Dict{Type, Vector{Type}}       # the candidates of each root that was asked
+end
+
+InsertionCandidates() = InsertionCandidates(UInt(0), Dict{Type, Vector{Type}}())
+
+"""
+    get_insertion_candidates(kept::InsertionCandidates, root::Type) -> Vector{Type}
+
+The candidates of `root` that `kept` holds. The first call for `root`, and the first
+call after a type or a method is defined, compute them
+([`compute_insertion_candidates`](@ref)); every other call is one lookup. The vector
+stays in `kept`, so copy it before a change.
+"""
+function get_insertion_candidates(kept::InsertionCandidates, root::Type)
+    world = Base.get_world_counter()
+    if kept.world != world
+        empty!(kept.types)
+        kept.world = world
+    end
+    get!(() -> compute_insertion_candidates(root), kept.types, root)
 end
 
 # ── Name derivation ───────────────────────────────────────────────────────────
@@ -440,9 +460,9 @@ end
 # "JsonString"). Where no whole name starts so, a name of which a word starts with
 # the typed text matches, as "chart" matches "sequence chart"; the second answer
 # says which of the two the matches are.
-function _matching(root::Type, typed::AbstractString; place::Type = Any)
+function _matching(candidates, root::Type, typed::AbstractString; place::Type = Any)
     key = lowercase(typed)
-    candidates = Type[T for T in get_insertion_candidates(root) if T <: place]
+    candidates = Type[T for T in candidates if T <: place]
     matches = _matching_names(candidates, root, name -> startswith(lowercase(name), key))
     isempty(matches) || return (matches, :whole)
     (_matching_names(candidates, root, name -> _has_word_prefix(name, key)), :word)
@@ -481,10 +501,11 @@ function _common_continuation(names::Vector{String}, k::Int)
 end
 
 """
-    complete_insertion(root, typed; place = Any) -> (; state, continuation, matches)
+    complete_insertion(root, typed; place = Any, candidates = nothing) -> (; state, continuation, matches)
 
 Classify the typed buffer against `root`'s candidates that the place of the
-insertion admits, `place` being its declared type:
+insertion admits, `place` being its declared type. A caller that keeps the
+candidates gives them in `candidates`; with `nothing` the call computes them:
 
 - `:empty` — blank buffer; neutral.
 - `:invalid` — no candidate name starts with `typed`; render the buffer red.
@@ -497,9 +518,9 @@ insertion admits, `place` being its declared type:
 `matches` is the candidate types (deduped — one candidate may match through
 several of its names).
 """
-function complete_insertion(root::Type, typed::AbstractString; place::Type = Any)
+function complete_insertion(root::Type, typed::AbstractString; place::Type = Any, candidates = nothing)
     isempty(strip(typed)) && return (state = :empty, continuation = "", matches = Type[])
-    ms, kind = _matching(root, typed; place)
+    ms, kind = _matching(@something(candidates, compute_insertion_candidates(root)), root, typed; place)
     isempty(ms) && return (state = :invalid, continuation = "", matches = Type[])
     allnames = String[n for (_, ns) in ms for n in ns]
     # A match by a word has no continuation: its name does not start with the text.
@@ -514,7 +535,9 @@ end
 
 The default completion policy for an insertion buffer: name completion over the
 reflected candidates of the insertion's own domain that its place admits,
-`place` being the declared type of the place.
+`place` being the declared type of the place. Each call computes the candidates.
+A field that asks at each key takes the policy that [`make_name_completion`](@ref)
+makes, which keeps them.
 
 - `state` — `:empty` / `:invalid` / `:ambiguous` / `:unambiguous`, which a
   projection paints the buffer with.
@@ -527,47 +550,65 @@ It is the reading of [`complete_insertion`](@ref) that a projection wants, and i
 belongs beside it: nothing in it is about syntax, and a composer that draws its
 own chooser needs it without needing a syntax tree.
 """
-function name_completion(insertion, place::Type = Any)
-    c = complete_insertion(get_insertion_root(typeof(insertion)),
-                           something(insertion.value, ""); place)
+name_completion(insertion, place::Type = Any) = _complete_name(InsertionCandidates(), insertion, place)
+
+function _complete_name(candidates::InsertionCandidates, insertion, place::Type)
+    root = get_insertion_root(typeof(insertion))
+    typed = something(insertion.value, "")
+    # An empty text needs no candidate, so a print of an empty buffer walks no module.
+    types = isempty(strip(typed)) ? nothing : get_insertion_candidates(candidates, root)
+    c = complete_insertion(root, typed; place, candidates = types)
     (state = c.state,
      hint = c.state === :unambiguous ? c.continuation : "",
      extension = c.continuation)
 end
 
 """
-    resolve_insertion(root, typed; place = Any) -> Type | Nothing
+    make_name_completion(candidates::InsertionCandidates) -> (insertion, place = Any) -> (; state, hint, extension)
 
-The committable candidate for the typed buffer, among the candidates that the
-place admits, `place` being its declared type: an **exact** name/alias match
+The policy [`name_completion`](@ref) of a field that keeps its candidates in
+`candidates`.
+"""
+make_name_completion(candidates::InsertionCandidates) =
+    (insertion, place::Type = Any) -> _complete_name(candidates, insertion, place)
+
+"""
+    resolve_insertion(root, typed; place = Any, candidates = nothing) -> Type | Nothing
+
+The committable candidate for the typed buffer, among the candidates of `root` that
+the place admits, `place` being its declared type. A caller that keeps the
+candidates gives them in `candidates`. An **exact** name/alias match
 wins (so the alias `"julia"` commits `JuliaInsertion` even while it is also a
 prefix of other names); otherwise the single candidate of an `:unambiguous`
 prefix; otherwise `nothing`.
 """
-function resolve_insertion(root::Type, typed::AbstractString; place::Type = Any)
+function resolve_insertion(root::Type, typed::AbstractString; place::Type = Any, candidates = nothing)
     key = lowercase(strip(typed))
     isempty(key) && return nothing
-    for T in get_insertion_candidates(root)
+    candidates = @something(candidates, compute_insertion_candidates(root))
+    for T in candidates
         T <: place || continue
         any(lowercase(n) == key for n in get_insertion_names(T; root)) && return T
     end
-    c = complete_insertion(root, typed; place)
+    c = complete_insertion(root, typed; place, candidates)
     c.state === :unambiguous ? c.matches[1] : nothing
 end
 
 """
-    find_insertion_choices(root, typed; place = Any, include = T -> true) -> Vector{Type}
+    find_insertion_choices(root, typed; place = Any, include = T -> true,
+                           candidates = compute_insertion_candidates(root)) -> Vector{Type}
 
-The candidates of `root` that `typed` names, for a list that a person picks from
+The `candidates` of `root` that `typed` names, for a list that a person picks from
 while typing: first those of which a whole name starts with `typed`, then those
 of which a word of a name does, as "chart" finds "Chart" before "Sequence chart",
 each part in the order of the candidates. `place` is the declared type of the
 place, and `include` keeps a type, such as `is_element_type`. An empty `typed`
 gives every candidate that `include` keeps.
 """
-function find_insertion_choices(root::Type, typed::AbstractString; place::Type = Any, include = T -> true)
+function find_insertion_choices(root::Type, typed::AbstractString; place::Type = Any, include = T -> true,
+                                candidates = compute_insertion_candidates(root))
     key = lowercase(strip(typed))
-    candidates = Type[T for T in get_insertion_candidates(root) if T <: place && include(T)]
+    candidates = Type[T for T in candidates if T <: place && include(T)]
     isempty(key) && return candidates
     names(T) = get_insertion_names(T; root)
     whole = Type[T for T in candidates if any(n -> startswith(lowercase(n), key), names(T))]

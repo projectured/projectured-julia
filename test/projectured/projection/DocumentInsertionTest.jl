@@ -124,7 +124,7 @@ function test_document_insertion()
             # opt-out it would be a candidate — one that makes `text` ambiguous,
             # and that commits a lone line as a *root* document.
             @test !DS.insertable(TextLine)
-            @test !(TextLine in DS.get_insertion_candidates(TextDocument))
+            @test !(TextLine in DS.compute_insertion_candidates(TextDocument))
             @test DS.resolve_insertion(TextDocument, "text") === TextBlock
             @test DS.get_domain_prefix(JsonDocument) == "Json"
             @test DS.get_domain_prefix(TextDocument) == "Text"
@@ -172,7 +172,7 @@ function test_document_insertion()
             DS = DomainModule
             # InsertionReflectionProbe is defined only in this test file — no
             # registration anywhere — yet it is a candidate with derived names.
-            @test InsertionReflectionProbe in DS.get_insertion_candidates(Document)
+            @test InsertionReflectionProbe in DS.compute_insertion_candidates(Document)
             @test DS.resolve_insertion(Document, "insertion reflection probe") ===
                   InsertionReflectionProbe
             @test DS.make_insertion_document(InsertionReflectionProbe) isa
@@ -219,10 +219,9 @@ function test_document_insertion()
             end
             @test DS._collect_concrete!(Type[], JsonDocument, named) ==
                   collect_concrete_by_subtypes!(Type[], JsonDocument)
-            # The public walker gives the same answer, the same vector while no
-            # type or method is defined, and walks any root, not only a document.
+            # The public walker gives the same answer, and walks any root, not only a
+            # document.
             @test DS.compute_concrete_subtypes(Document) == searched
-            @test DS.compute_concrete_subtypes(Document) === DS.compute_concrete_subtypes(Document)
             @test ChainingProjection in DS.compute_concrete_subtypes(Projection)
             @test !any(isabstracttype, DS.compute_concrete_subtypes(Projection))
         end
@@ -234,7 +233,7 @@ function test_document_insertion()
                   YamlNothing <: YamlDocument && SqlNothing <: SqlDocument &&
                   TextNothing <: TextDocument
             @test !DS.insertable(JsonNothing)
-            @test !(JsonNothing in DS.get_insertion_candidates(JsonDocument))
+            @test !(JsonNothing in DS.compute_insertion_candidates(JsonDocument))
             # Traits pair each placeholder with its insertion, both ways.
             @test DS.get_insertion_document(JsonNothing) === JsonInsertion
             @test DS.get_nothing_document(JsonInsertion) === JsonNothing

@@ -357,7 +357,7 @@ JuliaInsertion`, because `JuliaNothing` doubles as the parsed `nothing`
 literal.
 
 What the completion machinery then gives the domain for free: the reflected
-candidate list (`get_insertion_candidates(JsonDocument)`: every insertable
+candidate list (`compute_insertion_candidates(JsonDocument)`: every insertable
 concrete subtype, either zero-arg constructible or with an `@insertion`
 method), derived names (`JsonString` / `json string`, prefix-free inside the
 domain), live completion + commitability colouring in the shared insertion

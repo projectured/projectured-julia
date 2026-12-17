@@ -70,16 +70,20 @@ _make_kinds_note(filter::ExplorerFilter) =
     TooltipNote(; title = "Kinds", text = "Show only the rows of the kinds that you choose.",
                 facts = ["Shown" => isempty(filter.kinds) ? "every kind" : join(_format_kind_name.(filter.kinds), ", ")])
 
+# What the button "+" says when the pointer rests on it: its keys, and the kinds that
+# its list shows.
+_make_add_note() =
+    TooltipNote(; title = "Add an entry", keys = collect_command_keys(Explorer, AddExplorerEntryCommand()),
+                text = "Add an entry after the selected one.",
+                facts = ["Kinds" => join(first.(_collect_entry_kinds()), ", ")])
+
 function print_document(p::ExplorerToWidget, recursion, explorer::Explorer, context)
     filter = getfield(explorer, :filter)[]
     field = WidgetText(""; width = _FILTER_FIELD_WIDTH, placeholder = "Filter", tooltip = _make_filter_field_note())
     set_cell_computation!(getfield(field, :content), () -> String(filter.text))
     add = Action("Add an entry"; icon = :plus)
     kinds = Action("Keep the rows of some kinds"; icon = :funnel)
-    add_note = TooltipNote(; title = "Add an entry", keys = collect_command_keys(Explorer, AddExplorerEntryCommand()),
-                           text = "Add an entry after the selected one.",
-                           facts = ["Kinds" => join(first.(_collect_entry_kinds()), ", ")])
-    bar = GridLayout(Any[field, WidgetToolbarItem(add; tooltip = add_note),
+    bar = GridLayout(Any[field, WidgetToolbarItem(add; tooltip = _make_add_note),
                          WidgetToolbarItem(kinds; tooltip = () -> _make_kinds_note(filter))], 3;
                      horizontal_gap = p.gap, vertical_align = :center, column_policies = Any[Fill, Content, Content])
     # The tree, or the tree of the matches while the filter keeps rows out: the one

@@ -5,8 +5,9 @@ using ProjecturedKernel.EventModule: KeyPress
 using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation
 using ProjecturedKernel.SelectionModule: get_selection
 using ProjecturedPlatform.DomainModule: DOCUMENT_INSERTION_PLACEHOLDER, DocumentInsertion,
-    complete_insertion, find_insertion_choices, get_insertion_icon, get_insertion_names,
-    is_element_type
+    InsertionCandidates, complete_insertion, compute_insertion_candidates, find_insertion_choices,
+    get_insertion_candidates, get_insertion_icon, get_insertion_names, is_element_type,
+    make_name_completion, name_completion
 using ProjecturedPlatform.SyntaxModule: DocumentInsertionToSyntaxLeaf,
     DomainInsertionToSyntaxLeaf
 using ProjecturedPlatform.TextModule: TextBlock, TextDocument, TextInsertion
@@ -31,6 +32,30 @@ function test_insertion_choices()
         @test isempty(find_insertion_choices(Document, "zzzzz"))
         kept = find_insertion_choices(Document, ""; include = T -> T === TextBlock)
         @test kept == Type[TextBlock]
+    end
+
+    @testset "a field keeps the kinds that it offers until the loaded code changes" begin
+        kept = InsertionCandidates()
+        world = Base.get_world_counter()
+        first_read = get_insertion_candidates(kept, Document)
+        @test first_read == compute_insertion_candidates(Document)
+        # Another root has its own kinds in the same field.
+        @test get_insertion_candidates(kept, TextDocument) == compute_insertion_candidates(TextDocument)
+        second_read = get_insertion_candidates(kept, Document)
+        @test second_read === first_read || Base.get_world_counter() != world
+        # A new method is a change of the loaded code, so the next read walks the types again.
+        Core.eval(Module(:InsertionCandidatesProbe), :(probe() = 1))
+        third_read = get_insertion_candidates(kept, Document)
+        @test third_read !== second_read && third_read == second_read
+        # A field that is empty needs no kind, so a print of it walks no module.
+        unread = InsertionCandidates()
+        @test make_name_completion(unread)(DocumentInsertion("")).state === :empty && isempty(unread.types)
+        # The completion with the kept kinds gives what the completion with no kept kinds gives.
+        complete = make_name_completion(kept)
+        for typed in ("", "text", "block", "zzzzz")
+            insertion = DocumentInsertion(typed)
+            @test complete(insertion) == name_completion(insertion)
+        end
     end
 
     @testset "a kind has no icon and stands as no element unless its domain says so" begin
