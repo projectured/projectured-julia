@@ -3,52 +3,46 @@
 #
 # The lists of the check of PAR-PER-EDITOR-STATE at a load (`CheckGlobalState.jl`)
 # for this repository: the facts of a process that stay, and the global values of
-# main that can change in place, each with its end. Step 5 of
-# `plan/pending/the-top-level-of-the-sources-only-declares.md` empties the second
-# list.
+# main that can change in place, each with its end. The second list is empty: a
+# value of an editor belongs to a part of the editor.
 # ═══════════════════════════════════════════════════════════════════════════
 
 """
-The global values of this repository that stay: each is a fact of a process, and
-the `__init__` of its file sets it, as `entry => what it holds`.
+The global values of this repository that stay: each is a fact of a process, as
+`entry => what it holds`. The `__init__` of its file sets each one that a package
+image can hold from the build.
 """
 const PROJECTURED_PROCESS_STATE = Pair{String,String}[
     "ProjecturedAdaptagrams.AdaptagramsModule._WARNED_UNAVAILABLE is a reference cell" =>
         "whether the warning that the native shim is not built was said; `__init__` resets it",
+    "ProjecturedPlatform.DisplayModule._SESSION is a reference cell" =>
+        "the editor that `display_in_editor` shows its values in: a process has one REPL; `__init__` empties it",
+    "ProjecturedPlatform.DisplayModule._SESSION_LOCK is a lock" =>
+        "the lock of the editor of the REPL",
     "ProjecturedSDL.SdlModule._DISPLAY_DENSITY_DETECTED is a reference cell" =>
         "whether the probe found the density of the display; `__init__` resets it",
     "ProjecturedSDL.SdlModule._DISPLAY_DENSITY_PROBED is a reference cell" =>
         "whether the probe of the density of the display ran; `__init__` resets it",
     "ProjecturedSDL.SdlModule._EGL_AVAILABLE is a reference cell" =>
         "whether EGL answers on this machine; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._FONT_LIBRARY_LOCK is a lock" =>
+        "the lock of the one font library that SDL_ttf has in a process",
     "ProjecturedSDL.SdlModule._GLX_AVAILABLE is a reference cell" =>
         "whether GLX answers on this machine; `__init__` resets it",
     "ProjecturedSDL.SdlModule._PROBED_DISPLAY_DENSITY is a reference cell" =>
         "the density of the display that the probe found; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._PROBED_PIXELS_PER_WINDOW_UNIT is a reference cell" =>
+        "the pixels in a window unit that the first window of the process measured; `__init__` resets it",
     "ProjecturedSDL.SdlModule._REPLACED_KEY_WINDOW_METHODS is a table" =>
         "the methods of AppKit that the backend replaces in this process; `__init__` empties it",
 ]
 
-const _END_SESSION = "state of a session: it moves to the editor (step 5, part 6)"
-
 """
-The global values of main that can change in place, as `entry => end`. An entry
-is the text of `collect_global_state` (`CheckGlobalState.jl`).
+The global values of main that can change in place and that do not stay, as
+`entry => end`. An entry is the text of `collect_global_state`
+(`CheckGlobalState.jl`).
 """
 const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
-    "ProjecturedPlatform.ClipboardModule._CLIPBOARD_WRITES_LOCK is a lock" => _END_SESSION,
-    "ProjecturedPlatform.ClipboardModule._LAST_CLIPBOARD_WRITE is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.ClipboardModule._READER is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.ClipboardModule._WRITER is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.DisplayModule._SESSION is a reference cell" => _END_SESSION,
-    "ProjecturedPlatform.DisplayModule._SESSION_LOCK is a lock" => _END_SESSION,
-    "ProjecturedPlatform.MessageLogModule._SESSION_MESSAGE_LOG_STORE is a value of type `MessageLogStore`" => _END_SESSION,
-    "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS holds a table in the field dict" => _END_SESSION,
-    "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS_LOCK is a lock" => _END_SESSION,
-    "ProjecturedSDL.SdlModule._HELD_FRAMES is a table" => _END_SESSION,
-    "ProjecturedSDL.SdlModule._LAST_PIXELS_PER_WINDOW_UNIT is a reference cell" => _END_SESSION,
-    "ProjecturedSDL.SdlModule._font_cache is a table" => _END_SESSION,
-    "ProjecturedSDL.SdlModule._text_texture_cache is a table" => _END_SESSION,
 ]
 
 """

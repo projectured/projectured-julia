@@ -8,11 +8,10 @@ using ProjecturedKernelExample: HeadlessBackend
 using ProjecturedPlatform: DomainModule
 using ProjecturedPlatform.ClipboardModule: CLIPBOARD_GESTURES, CLIPBOARD_TOOL_SECONDS,
     ClipboardCollection, ClipboardCollectionToAnyProjection, ClipboardSlice,
-    ClipboardSliceToAnyProjection, CopyReferenceOperation, PasteOsClipboardOperation,
+    ClipboardSliceToAnyProjection, CopyReferenceOperation, OsClipboard, PasteOsClipboardOperation,
     ToggleClipboardCollectionOperation, ToggleClipboardSliceOperation,
     WriteOsClipboardOperation, make_clipboard_document, make_clipboard_projection,
-    make_pasted_document, read_os_clipboard, reset_os_clipboard_backend!,
-    set_os_clipboard_backend!
+    make_pasted_document, read_os_clipboard
 using ProjecturedPlatform.DomainModule: accepts_pasted_replacement, accepts_pasted_text
 using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveNumber
 using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString
@@ -77,12 +76,19 @@ cpath(steps...) = foldr((s, acc) -> ConcreteReference(s, acc), steps; init=Empty
 _rd_ref(rd) = rd.operations[1].reference
 _rd_val(rd) = rd.operations[1].value
 
+# A system clipboard that gives nothing and takes nothing.
+_make_empty_os_clipboard() = OsClipboard(read = () -> nothing, write = text -> false)
+
+# An editor on `document` whose copies write `system`.
+_make_clipboard_editor(document, system) =
+    Editor(document, IdentityProjection(); backend = HeadlessBackend(), devices = Device[], parts = Any[system])
+
 # A paste as the editor makes it. A paste that needs the text of the system
 # clipboard answers a `PasteOsClipboardOperation`, because a reader reads nothing
 # outside the document; its evaluation makes the edit with the text it reads,
-# which this makes here with the text of the fake clipboard, and sends the edit
-# down to its place, as the evaluation does.
-function _paste(p, iomap, event)
+# which this makes here with the text of `system`, and sends the edit down to its
+# place, as the evaluation does.
+function _paste(p, iomap, event, system = _make_empty_os_clipboard())
     op = read_intent(p, nothing, Intent(event), iomap).operation
     clipboard = ProjecturedPlatform.ClipboardModule
     (op isa ProjecturedKernel.OperationModule.ReplaceViewStateOperation &&
@@ -90,7 +96,7 @@ function _paste(p, iomap, event)
     paste = op.operation
     make = paste.copy ? clipboard._clipboard_paste_copy : clipboard._clipboard_paste
     edit = make(paste.projection, ProjecturedKernel.IoMapModule.get_iomap_input(iomap);
-                os = clipboard.read_os_clipboard())
+                os = read_os_clipboard(system))
     clipboard._read_paste(paste.projection, iomap, edit)
 end
 
@@ -301,295 +307,280 @@ end
 end
 
 @testset "slice OS clipboard bridge" begin
-    # An in-memory fake OS clipboard (CI has no xclip/xsel/wl-*). The try/finally
-    # restores the real shell-out backend afterwards.
+    # A system clipboard in memory (CI has no xclip/xsel/wl-*).
     buf = Ref("")
-    set_os_clipboard_backend!(read = () -> buf[], write = t -> (buf[] = String(t); true))
-    try
-        to_text   = d -> d isa PrimitiveString ? d.value : nothing
-        from_text = t -> PrimitiveString(String(t))
+    system = OsClipboard(read = () -> buf[], write = t -> (buf[] = String(t); true))
+    to_text   = d -> d isa PrimitiveString ? d.value : nothing
+    from_text = t -> PrimitiveString(String(t))
 
-        # Copy mirrors the selected object's text out to the OS clipboard via a
-        # trailing WriteOsClipboardOperation; evaluating it performs the write.
-        content = PrimitiveString("hello")
-        slice = ClipboardSlice(content)
-        slice.selection = cpath(FieldReferenceStep("content"))
-        p = ClipboardSliceToAnyProjection(to_text=to_text, from_text=from_text)
-        iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
+    # Copy mirrors the selected object's text out to the OS clipboard via a
+    # trailing WriteOsClipboardOperation; evaluating it performs the write.
+    content = PrimitiveString("hello")
+    slice = ClipboardSlice(content)
+    slice.selection = cpath(FieldReferenceStep("content"))
+    p = ClipboardSliceToAnyProjection(to_text=to_text, from_text=from_text)
+    iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
 
-        op = read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation
-        @test op isa CompoundOperation
-        @test op.operations[end] isa WriteOsClipboardOperation
-        @test op.operations[end].text == "hello"
-        evaluate_operation(nothing, op.operations[end])
-        @test read_os_clipboard() == "hello"                   # mirrored to OS
+    op = read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation
+    @test op isa CompoundOperation
+    @test op.operations[end] isa WriteOsClipboardOperation
+    @test op.operations[end].text == "hello"
+    evaluate_operation(_make_clipboard_editor(slice, system), op.operations[end])
+    @test read_os_clipboard(system) == "hello"                   # mirrored to OS
 
-        # Cut also mirrors out what it stores, before the delete.
-        buf[] = ""
-        op = read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iomap).operation
-        stored = op.operations[1]
-        @test stored.operations[end] isa WriteOsClipboardOperation
-        evaluate_operation(nothing, stored.operations[end])
-        @test read_os_clipboard() == "hello"
+    # Cut also mirrors out what it stores, before the delete.
+    buf[] = ""
+    op = read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iomap).operation
+    stored = op.operations[1]
+    @test stored.operations[end] isa WriteOsClipboardOperation
+    evaluate_operation(_make_clipboard_editor(slice, system), stored.operations[end])
+    @test read_os_clipboard(system) == "hello"
 
-        # Paste with an EMPTY internal slice falls back to the OS clipboard,
-        # converting its text via from_text.
-        buf[] = "from-os"
-        empty = ClipboardSlice(PrimitiveString("x"))
-        empty.selection = cpath(FieldReferenceStep("content"))
-        iomap_e = print_document(p, IdentityProjection(), empty, PrinterContext())
-        op = _paste(p, iomap_e, KeyDown(:v, ctrl; time = 0.0))
-        @test op isa CompoundOperation
-        @test _rd_val(op.operations[1]) isa PrimitiveString
-        @test _rd_val(op.operations[1]).value == "from-os"
-        @test op.operations[2] isa ReplaceSelectionOperation
+    # Paste with an EMPTY internal slice falls back to the OS clipboard,
+    # converting its text via from_text.
+    buf[] = "from-os"
+    empty = ClipboardSlice(PrimitiveString("x"))
+    empty.selection = cpath(FieldReferenceStep("content"))
+    iomap_e = print_document(p, IdentityProjection(), empty, PrinterContext())
+    op = _paste(p, iomap_e, KeyDown(:v, ctrl; time = 0.0), system)
+    @test op isa CompoundOperation
+    @test _rd_val(op.operations[1]) isa PrimitiveString
+    @test _rd_val(op.operations[1]).value == "from-os"
+    @test op.operations[2] isa ReplaceSelectionOperation
 
-        # Without a from_text converter, an empty slice pastes the text of the
-        # system clipboard over the value of the whole selected document.
-        pn = ClipboardSliceToAnyProjection()                     # converters nothing
-        iomap_n = print_document(pn, IdentityProjection(), empty, PrinterContext())
-        op = _paste(pn, iomap_n, KeyDown(:v, ctrl; time = 0.0))
-        @test op isa ReplaceStringRangeOperation
-        @test op.replacement == "from-os"
+    # Without a from_text converter, an empty slice pastes the text of the
+    # system clipboard over the value of the whole selected document.
+    pn = ClipboardSliceToAnyProjection()                     # converters nothing
+    iomap_n = print_document(pn, IdentityProjection(), empty, PrinterContext())
+    op = _paste(pn, iomap_n, KeyDown(:v, ctrl; time = 0.0), system)
+    @test op isa ReplaceStringRangeOperation
+    @test op.replacement == "from-os"
 
-        # A failed/empty OS read (nothing) declines gracefully rather than erroring.
-        set_os_clipboard_backend!(read = () -> nothing, write = t -> false)
-        @test !(_paste(p, iomap_e, KeyDown(:v, ctrl; time = 0.0)) isa CompoundOperation)
+    # A failed/empty OS read (nothing) declines gracefully rather than erroring.
+    @test !(_paste(p, iomap_e, KeyDown(:v, ctrl; time = 0.0)) isa CompoundOperation)
 
-        # Copy with no to_text converter emits no WriteOsClipboardOperation.
-        p2 = ClipboardSliceToAnyProjection()
-        iomap2 = print_document(p2, IdentityProjection(), slice, PrinterContext())
-        op = read_intent(p2, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap2).operation
-        @test op isa CompoundOperation
-        @test !any(o -> o isa WriteOsClipboardOperation, op.operations)
-    finally
-        reset_os_clipboard_backend!()
-    end
+    # Copy with no to_text converter emits no WriteOsClipboardOperation.
+    p2 = ClipboardSliceToAnyProjection()
+    iomap2 = print_document(p2, IdentityProjection(), slice, PrinterContext())
+    op = read_intent(p2, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap2).operation
+    @test op isa CompoundOperation
+    @test !any(o -> o isa WriteOsClipboardOperation, op.operations)
 end
 
 @testset "slice text clipboard" begin
     # text mode: copy/cut/paste move character ranges over a TextBlock content; the
     # slice stores a TextString and the OS clipboard mirrors/falls back.
     buf = Ref("")
-    set_os_clipboard_backend!(read = () -> buf[], write = t -> (buf[] = String(t); true))
-    try
-        # "world" = chars 6..11 (0-based boundaries) in run 1 of line 1 of "hello world".
-        trange = cpath(FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
-                       FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
-                       FieldReferenceStep("content"), RangeReferenceStep(6, 11))
-        mkslice(; stored=nothing) = begin
-            content = TextBlock(TextLine(TextString("hello world")))
-            content.selection = trange
-            s = ClipboardSlice(content, stored)
-            s.selection = ConcreteReference(FieldReferenceStep("content"), trange)
-            s
-        end
-        p = ClipboardSliceToAnyProjection(text=true)
-
-        # Copy: stores the substring as a TextString in the slice and mirrors to OS.
-        s = mkslice()
-        iom = print_document(p, IdentityProjection(), s, PrinterContext())
-        op = read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iom).operation
-        @test op isa CompoundOperation
-        @test _rd_val(op.operations[1]) isa TextString
-        @test _rd_val(op.operations[1]).content == "world"
-        @test op.operations[end] isa WriteOsClipboardOperation
-        @test op.operations[end].text == "world"
-        evaluate_operation(nothing, op.operations[end])
-        @test read_os_clipboard() == "world"
-
-        # Cut: what a copy stores, then the content's answer to Delete: the text
-        # takes the range out.
-        s = mkslice()
-        iom = print_document(p, IdentityProjection(), s, PrinterContext())
-        op = read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iom).operation
-        @test op isa CompoundOperation
-        (stored, delete) = op.operations
-        @test _rd_val(stored.operations[1]) isa TextString
-        @test _rd_val(stored.operations[1]).content == "world"
-        @test stored.operations[end] isa WriteOsClipboardOperation
-        @test delete isa ReplaceRangeOperation
-        @test delete.replacement == ""
-        @test delete.reference.head.name == "content"
-
-        # Paste from the projectured slice: a content-rooted ReplaceStringRangeOperation
-        # splicing the stored text over the selected range.
-        s = mkslice(stored = TextString("ZZZ"))
-        iom = print_document(p, IdentityProjection(), s, PrinterContext())
-        op = _paste(p, iom, KeyDown(:v, ctrl; time = 0.0))
-        @test op isa ReplaceStringRangeOperation
-        @test op.replacement == "ZZZ"
-        @test op.reference.head.name == "content"
-
-        # Paste with an empty slice falls back to the OS clipboard text.
-        buf[] = "OSPASTE"
-        s = mkslice()                                   # no stored slice
-        iom = print_document(p, IdentityProjection(), s, PrinterContext())
-        op = _paste(p, iom, KeyDown(:v, ctrl; time = 0.0))
-        @test op isa ReplaceStringRangeOperation
-        @test op.replacement == "OSPASTE"
-
-        # An empty caret (no range) declines copy.
+    system = OsClipboard(read = () -> buf[], write = t -> (buf[] = String(t); true))
+    # "world" = chars 6..11 (0-based boundaries) in run 1 of line 1 of "hello world".
+    trange = cpath(FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
+                   FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
+                   FieldReferenceStep("content"), RangeReferenceStep(6, 11))
+    mkslice(; stored=nothing) = begin
         content = TextBlock(TextLine(TextString("hello world")))
-        content.selection = cpath(FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
-                                  FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
-                                  FieldReferenceStep("content"), RangeReferenceStep(3, 3))
-        sc = ClipboardSlice(content)
-        sc.selection = ConcreteReference(FieldReferenceStep("content"),
-            cpath(FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
-                  FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
-                  FieldReferenceStep("content"), RangeReferenceStep(3, 3)))
-        iom = print_document(p, IdentityProjection(), sc, PrinterContext())
-        # Declines (no range): no copy compound is produced — it falls through to the
-        # content child, which echoes the event rather than a clipboard operation.
-        @test !(read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iom).operation isa CompoundOperation)
-    finally
-        reset_os_clipboard_backend!()
+        content.selection = trange
+        s = ClipboardSlice(content, stored)
+        s.selection = ConcreteReference(FieldReferenceStep("content"), trange)
+        s
     end
+    p = ClipboardSliceToAnyProjection(text=true)
+
+    # Copy: stores the substring as a TextString in the slice and mirrors to OS.
+    s = mkslice()
+    iom = print_document(p, IdentityProjection(), s, PrinterContext())
+    op = read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iom).operation
+    @test op isa CompoundOperation
+    @test _rd_val(op.operations[1]) isa TextString
+    @test _rd_val(op.operations[1]).content == "world"
+    @test op.operations[end] isa WriteOsClipboardOperation
+    @test op.operations[end].text == "world"
+    evaluate_operation(_make_clipboard_editor(s, system), op.operations[end])
+    @test read_os_clipboard(system) == "world"
+
+    # Cut: what a copy stores, then the content's answer to Delete: the text
+    # takes the range out.
+    s = mkslice()
+    iom = print_document(p, IdentityProjection(), s, PrinterContext())
+    op = read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iom).operation
+    @test op isa CompoundOperation
+    (stored, delete) = op.operations
+    @test _rd_val(stored.operations[1]) isa TextString
+    @test _rd_val(stored.operations[1]).content == "world"
+    @test stored.operations[end] isa WriteOsClipboardOperation
+    @test delete isa ReplaceRangeOperation
+    @test delete.replacement == ""
+    @test delete.reference.head.name == "content"
+
+    # Paste from the projectured slice: a content-rooted ReplaceStringRangeOperation
+    # splicing the stored text over the selected range.
+    s = mkslice(stored = TextString("ZZZ"))
+    iom = print_document(p, IdentityProjection(), s, PrinterContext())
+    op = _paste(p, iom, KeyDown(:v, ctrl; time = 0.0), system)
+    @test op isa ReplaceStringRangeOperation
+    @test op.replacement == "ZZZ"
+    @test op.reference.head.name == "content"
+
+    # Paste with an empty slice falls back to the OS clipboard text.
+    buf[] = "OSPASTE"
+    s = mkslice()                                   # no stored slice
+    iom = print_document(p, IdentityProjection(), s, PrinterContext())
+    op = _paste(p, iom, KeyDown(:v, ctrl; time = 0.0), system)
+    @test op isa ReplaceStringRangeOperation
+    @test op.replacement == "OSPASTE"
+
+    # An empty caret (no range) declines copy.
+    content = TextBlock(TextLine(TextString("hello world")))
+    content.selection = cpath(FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
+                              FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
+                              FieldReferenceStep("content"), RangeReferenceStep(3, 3))
+    sc = ClipboardSlice(content)
+    sc.selection = ConcreteReference(FieldReferenceStep("content"),
+        cpath(FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
+              FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
+              FieldReferenceStep("content"), RangeReferenceStep(3, 3)))
+    iom = print_document(p, IdentityProjection(), sc, PrinterContext())
+    # Declines (no range): no copy compound is produced — it falls through to the
+    # content child, which echoes the event rather than a clipboard operation.
+    @test !(read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iom).operation isa CompoundOperation)
 end
 
 @testset "a text target takes the system clipboard's text, and a range is copied as text" begin
     buf = Ref("")
-    set_os_clipboard_backend!(read = () -> buf[], write = t -> (buf[] = String(t); true))
-    try
-        content_step = FieldReferenceStep("content")
-        value_step = FieldReferenceStep("value")
-        # A slice over `document`, with the selection `content.<steps>` set the way
-        # an editor sets it, so every document on the path holds its part.
-        function text_slice(document, steps...; stored = nothing)
-            slice = stored === nothing ? ClipboardSlice(document) : ClipboardSlice(document, stored)
-            set_selection!(slice, cpath(content_step, steps...))
-            p = ClipboardSliceToAnyProjection()
-            (slice, p, print_document(p, IdentityProjection(), slice, PrinterContext()))
-        end
-        apply!(slice, op) = evaluate_operation((document = slice,), op)
-        ends(document) = (steps = get_reference_steps(strip_reference_types(getfield(document, :selection)[]));
-                          (last(steps).start, last(steps).stop))
+    system = OsClipboard(read = () -> buf[], write = t -> (buf[] = String(t); true))
+    content_step = FieldReferenceStep("content")
+    value_step = FieldReferenceStep("value")
+    # A slice over `document`, with the selection `content.<steps>` set the way
+    # an editor sets it, so every document on the path holds its part.
+    function text_slice(document, steps...; stored = nothing)
+        slice = stored === nothing ? ClipboardSlice(document) : ClipboardSlice(document, stored)
+        set_selection!(slice, cpath(content_step, steps...))
+        p = ClipboardSliceToAnyProjection()
+        (slice, p, print_document(p, IdentityProjection(), slice, PrinterContext()))
+    end
+    apply!(slice, op) = evaluate_operation(_make_clipboard_editor(slice, system), op)
+    ends(document) = (steps = get_reference_steps(strip_reference_types(getfield(document, :selection)[]));
+                      (last(steps).start, last(steps).stop))
 
-        @test accepts_pasted_text(PrimitiveString("x"))
+    @test accepts_pasted_text(PrimitiveString("x"))
 
-        # A caret takes the text, and the caret follows it.
-        buf[] = "XY"
-        text = PrimitiveString("hello")
-        (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(2, 2))
-        op = _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0))
-        @test op isa ReplaceStringRangeOperation
-        @test op.replacement == "XY"
-        apply!(slice, op)
-        @test text.value == "heXYllo"
-        @test ends(text) == (4, 4)
-        # Paste-copy is the same edit.
-        @test _paste(p, iomap, KeyDown(:v, ctrl_shift; time = 0.0)) isa ReplaceStringRangeOperation
+    # A caret takes the text, and the caret follows it.
+    buf[] = "XY"
+    text = PrimitiveString("hello")
+    (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(2, 2))
+    op = _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system)
+    @test op isa ReplaceStringRangeOperation
+    @test op.replacement == "XY"
+    apply!(slice, op)
+    @test text.value == "heXYllo"
+    @test ends(text) == (4, 4)
+    # Paste-copy is the same edit.
+    @test _paste(p, iomap, KeyDown(:v, ctrl_shift; time = 0.0), system) isa ReplaceStringRangeOperation
 
-        # A range is replaced.
-        buf[] = "Z"
-        text = PrimitiveString("hello")
-        (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(1, 4))
-        apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)))
-        @test text.value == "hZo"
+    # A range is replaced.
+    buf[] = "Z"
+    text = PrimitiveString("hello")
+    (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(1, 4))
+    apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system))
+    @test text.value == "hZo"
 
-        # A copy and a note of a range store its characters in the slice and on
-        # the system clipboard, and the selection stays.
-        for key in (:c, :n)
-            buf[] = ""
-            text = PrimitiveString("hello")
-            (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(1, 4))
-            op = read_intent(p, nothing, Intent(KeyDown(key, ctrl; time = 0.0)), iomap).operation
-            @test op isa CompoundOperation
-            apply!(slice, op)
-            @test read_os_clipboard() == "ell"
-            @test slice.slice isa PrimitiveString && slice.slice.value == "ell"
-            @test ends(text) == (1, 4)
-            @test text.value == "hello"
-        end
-
-        # A copy at a caret has nothing to take: the slice and the system
-        # clipboard stay as they are.
-        buf[] = "kept"
-        text = PrimitiveString("hello")
-        (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(2, 2);
-                                       stored = PrimitiveString("stored"))
-        op = read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation
-        op isa Operation && apply!(slice, op)
-        @test read_os_clipboard() == "kept"
-        @test slice.slice.value == "stored"
-
-        # A cut of a range is a copy and the content's delete: the range goes.
+    # A copy and a note of a range store its characters in the slice and on
+    # the system clipboard, and the selection stays.
+    for key in (:c, :n)
         buf[] = ""
         text = PrimitiveString("hello")
         (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(1, 4))
-        apply!(slice, read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iomap).operation)
-        # @broken: Ctrl+X on a range leaves the text, the clipboard and the range as they were; on main since 2026-11-12 (it passed at 3fd04ea4b), not studied
-        @test_broken text.value == "ho"
-        # @broken: the same cut that does nothing, above
-        @test_broken read_os_clipboard() == "ell"
-        # @broken: the same cut that does nothing, above
-        @test_broken ends(text) == (1, 1)
-
-        # A number takes digits and refuses letters.
-        number = PrimitiveNumber(42)
-        (slice, p, iomap) = text_slice(number, value_step, RangeReferenceStep(1, 1))
-        buf[] = "7"
-        op = _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0))
-        @test op isa ReplaceNumberRangeOperation
+        op = read_intent(p, nothing, Intent(KeyDown(key, ctrl; time = 0.0)), iomap).operation
+        @test op isa CompoundOperation
         apply!(slice, op)
-        @test number.value == 472
-        buf[] = "x"
-        @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)) isa ReplaceRangeOperation)
-        @test number.value == 472
-
-        # A string with no line break drops the ones the text ends with; a string
-        # that holds one keeps them.
-        buf[] = "X\n"
-        one_line = PrimitiveString("ab")
-        (slice, p, iomap) = text_slice(one_line, value_step, RangeReferenceStep(1, 1))
-        apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)))
-        @test one_line.value == "aXb"
-        two_lines = PrimitiveString("a\nb")
-        (slice, p, iomap) = text_slice(two_lines, value_step, RangeReferenceStep(1, 1))
-        apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)))
-        @test two_lines.value == "aX\n\nb"
-
-        # A document that refuses pasted text protects its strings from a paste,
-        # and a cut deletes only what a reader of the content deletes; a copy only
-        # reads, and takes the text.
-        record = _ClipboardRecord(PrimitiveString("kept"))
-        buf[] = "no"
-        (slice, p, iomap) = text_slice(record, FieldReferenceStep("item"), value_step,
-                                       RangeReferenceStep(1, 3))
-        @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)) isa ReplaceRangeOperation)
-        @test !(read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iomap).operation isa CompoundOperation)
-        apply!(slice, read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation)
-        @test read_os_clipboard() == "ep"
-        @test record.item.value == "kept"
-
-        # A range of the text of a label is copied as its characters; a paste and a
-        # cut leave the label as it is, because its text is read-only.
-        label = WidgetLabel("alpha beta")
-        buf[] = "no"
-        (slice, p, iomap) = text_slice(label, FieldReferenceStep("content"), RangeReferenceStep(2, 5))
-        @test !accepts_pasted_text(label)
-        @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)) isa ReplaceRangeOperation)
-        @test !(read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iomap).operation isa CompoundOperation)
-        apply!(slice, read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation)
-        @test read_os_clipboard() == "pha"
-        @test slice.slice isa PrimitiveString && slice.slice.value == "pha"
-        @test label.content == "alpha beta"
-
-        # With no system clipboard, the text the slice holds is pasted, and any
-        # other slice is refused.
-        set_os_clipboard_backend!(read = () -> nothing, write = t -> false)
-        text = PrimitiveString("ab")
-        (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(1, 1);
-                                       stored = PrimitiveString("S"))
-        apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)))
-        @test text.value == "aSb"
-        (slice, p, iomap) = text_slice(PrimitiveString("ab"), value_step, RangeReferenceStep(1, 1);
-                                       stored = _ClipboardPair(PrimitiveString("l"), PrimitiveString("r")))
-        @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)) isa ReplaceRangeOperation)
-    finally
-        reset_os_clipboard_backend!()
+        @test read_os_clipboard(system) == "ell"
+        @test slice.slice isa PrimitiveString && slice.slice.value == "ell"
+        @test ends(text) == (1, 4)
+        @test text.value == "hello"
     end
+
+    # A copy at a caret has nothing to take: the slice and the system
+    # clipboard stay as they are.
+    buf[] = "kept"
+    text = PrimitiveString("hello")
+    (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(2, 2);
+                                   stored = PrimitiveString("stored"))
+    op = read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation
+    op isa Operation && apply!(slice, op)
+    @test read_os_clipboard(system) == "kept"
+    @test slice.slice.value == "stored"
+
+    # A cut of a range is a copy and the content's delete: the range goes.
+    buf[] = ""
+    text = PrimitiveString("hello")
+    (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(1, 4))
+    apply!(slice, read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iomap).operation)
+    # @broken: Ctrl+X on a range leaves the text, the clipboard and the range as they were; on main since 2026-11-12 (it passed at 3fd04ea4b), not studied
+    @test_broken text.value == "ho"
+    # @broken: the same cut that does nothing, above
+    @test_broken read_os_clipboard(system) == "ell"
+    # @broken: the same cut that does nothing, above
+    @test_broken ends(text) == (1, 1)
+
+    # A number takes digits and refuses letters.
+    number = PrimitiveNumber(42)
+    (slice, p, iomap) = text_slice(number, value_step, RangeReferenceStep(1, 1))
+    buf[] = "7"
+    op = _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system)
+    @test op isa ReplaceNumberRangeOperation
+    apply!(slice, op)
+    @test number.value == 472
+    buf[] = "x"
+    @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system) isa ReplaceRangeOperation)
+    @test number.value == 472
+
+    # A string with no line break drops the ones the text ends with; a string
+    # that holds one keeps them.
+    buf[] = "X\n"
+    one_line = PrimitiveString("ab")
+    (slice, p, iomap) = text_slice(one_line, value_step, RangeReferenceStep(1, 1))
+    apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system))
+    @test one_line.value == "aXb"
+    two_lines = PrimitiveString("a\nb")
+    (slice, p, iomap) = text_slice(two_lines, value_step, RangeReferenceStep(1, 1))
+    apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system))
+    @test two_lines.value == "aX\n\nb"
+
+    # A document that refuses pasted text protects its strings from a paste,
+    # and a cut deletes only what a reader of the content deletes; a copy only
+    # reads, and takes the text.
+    record = _ClipboardRecord(PrimitiveString("kept"))
+    buf[] = "no"
+    (slice, p, iomap) = text_slice(record, FieldReferenceStep("item"), value_step,
+                                   RangeReferenceStep(1, 3))
+    @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system) isa ReplaceRangeOperation)
+    @test !(read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iomap).operation isa CompoundOperation)
+    apply!(slice, read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation)
+    @test read_os_clipboard(system) == "ep"
+    @test record.item.value == "kept"
+
+    # A range of the text of a label is copied as its characters; a paste and a
+    # cut leave the label as it is, because its text is read-only.
+    label = WidgetLabel("alpha beta")
+    buf[] = "no"
+    (slice, p, iomap) = text_slice(label, FieldReferenceStep("content"), RangeReferenceStep(2, 5))
+    @test !accepts_pasted_text(label)
+    @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system) isa ReplaceRangeOperation)
+    @test !(read_intent(p, nothing, Intent(KeyDown(:x, ctrl; time = 0.0)), iomap).operation isa CompoundOperation)
+    apply!(slice, read_intent(p, nothing, Intent(KeyDown(:c, ctrl; time = 0.0)), iomap).operation)
+    @test read_os_clipboard(system) == "pha"
+    @test slice.slice isa PrimitiveString && slice.slice.value == "pha"
+    @test label.content == "alpha beta"
+
+    # With no system clipboard, the text the slice holds is pasted, and any
+    # other slice is refused.
+    text = PrimitiveString("ab")
+    (slice, p, iomap) = text_slice(text, value_step, RangeReferenceStep(1, 1);
+                                   stored = PrimitiveString("S"))
+    apply!(slice, _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)))
+    @test text.value == "aSb"
+    (slice, p, iomap) = text_slice(PrimitiveString("ab"), value_step, RangeReferenceStep(1, 1);
+                                   stored = _ClipboardPair(PrimitiveString("l"), PrimitiveString("r")))
+    @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)) isa ReplaceRangeOperation)
 end
 
 @testset "a paste needs a whole document, and a caret goes on to the content" begin
@@ -753,32 +744,28 @@ end
 
 @testset "a document on the path of a text cursor takes a pasted document that is no plain text" begin
     buffer = Ref("system text")
-    set_os_clipboard_backend!(read = () -> buffer[], write = text -> (buffer[] = String(text); true))
-    try
-        cursor = cpath(FieldReferenceStep("content"), FieldReferenceStep("text"), FieldReferenceStep("value"),
-                       RangeReferenceStep(2, 2))
-        function paste(stored, modifiers)
-            holder = _ClipboardHolder(PrimitiveString("hello"))
-            slice = ClipboardSlice(holder, stored)
-            set_selection!(slice, cursor)
-            p = ClipboardSliceToAnyProjection()
-            iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
-            (holder, _paste(p, iomap, KeyDown(:v, modifiers; time = 0.0)))
-        end
-        stored = _ClipboardPair(PrimitiveString("a"), PrimitiveString("b"))
-        holder, taken = paste(stored, ctrl)
-        @test taken isa _ClipboardTakeOperation
-        @test taken.holder === holder && taken.value === stored
-        # Paste-copy gives the holder a fresh copy.
-        _, copied = paste(stored, ctrl_shift)
-        @test copied isa _ClipboardTakeOperation
-        @test copied.value isa _ClipboardPair && copied.value !== stored
-        # Plain text goes into the text, and the holder is not asked.
-        _, text = paste(PrimitiveString("x"), ctrl)
-        @test text isa ReplaceStringRangeOperation && text.replacement == "system text"
-    finally
-        reset_os_clipboard_backend!()
+    system = OsClipboard(read = () -> buffer[], write = text -> (buffer[] = String(text); true))
+    cursor = cpath(FieldReferenceStep("content"), FieldReferenceStep("text"), FieldReferenceStep("value"),
+                   RangeReferenceStep(2, 2))
+    function paste(stored, modifiers)
+        holder = _ClipboardHolder(PrimitiveString("hello"))
+        slice = ClipboardSlice(holder, stored)
+        set_selection!(slice, cursor)
+        p = ClipboardSliceToAnyProjection()
+        iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
+        (holder, _paste(p, iomap, KeyDown(:v, modifiers; time = 0.0), system))
     end
+    stored = _ClipboardPair(PrimitiveString("a"), PrimitiveString("b"))
+    holder, taken = paste(stored, ctrl)
+    @test taken isa _ClipboardTakeOperation
+    @test taken.holder === holder && taken.value === stored
+    # Paste-copy gives the holder a fresh copy.
+    _, copied = paste(stored, ctrl_shift)
+    @test copied isa _ClipboardTakeOperation
+    @test copied.value isa _ClipboardPair && copied.value !== stored
+    # Plain text goes into the text, and the holder is not asked.
+    _, text = paste(PrimitiveString("x"), ctrl)
+    @test text isa ReplaceStringRangeOperation && text.replacement == "system text"
 end
 
 @testset "a selected document takes a pasted document that is no plain text, or the paste replaces it" begin
@@ -802,35 +789,31 @@ end
 
 @testset "a text pasted on a whole document of another kind is typed over its value" begin
     buf = Ref("")
-    set_os_clipboard_backend!(read = () -> buf[], write = t -> (buf[] = String(t); true))
-    try
-        content = FieldReferenceStep("content")
-        apply!(slice, op) = evaluate_operation((document = slice,), op)
-        for (stored, value) in (("7", 7), ("x", 42))
-            number = PrimitiveNumber(42)
-            pair = _ClipboardPair(number, PrimitiveString("b"))
-            slice = ClipboardSlice(pair, PrimitiveString(stored))
-            slice.selection = cpath(content, FieldReferenceStep("left"))
-            p = ClipboardSliceToAnyProjection()
-            iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
-            buf[] = stored
-            op = _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0))
-            op isa Operation && apply!(slice, op)
-            @test pair.left === number
-            @test number.value == value
-        end
-        # A document with no value of its own refuses the text.
-        pair = _ClipboardPair(_ClipboardPair(PrimitiveString("l"), PrimitiveString("r")), PrimitiveString("b"))
-        slice = ClipboardSlice(pair, PrimitiveString("text"))
+    system = OsClipboard(read = () -> buf[], write = t -> (buf[] = String(t); true))
+    content = FieldReferenceStep("content")
+    apply!(slice, op) = evaluate_operation(_make_clipboard_editor(slice, system), op)
+    for (stored, value) in (("7", 7), ("x", 42))
+        number = PrimitiveNumber(42)
+        pair = _ClipboardPair(number, PrimitiveString("b"))
+        slice = ClipboardSlice(pair, PrimitiveString(stored))
         slice.selection = cpath(content, FieldReferenceStep("left"))
         p = ClipboardSliceToAnyProjection()
         iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
-        buf[] = "text"
-        @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0)) isa Operation)
-        @test pair.left isa _ClipboardPair
-    finally
-        reset_os_clipboard_backend!()
+        buf[] = stored
+        op = _paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system)
+        op isa Operation && apply!(slice, op)
+        @test pair.left === number
+        @test number.value == value
     end
+    # A document with no value of its own refuses the text.
+    pair = _ClipboardPair(_ClipboardPair(PrimitiveString("l"), PrimitiveString("r")), PrimitiveString("b"))
+    slice = ClipboardSlice(pair, PrimitiveString("text"))
+    slice.selection = cpath(content, FieldReferenceStep("left"))
+    p = ClipboardSliceToAnyProjection()
+    iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
+    buf[] = "text"
+    @test !(_paste(p, iomap, KeyDown(:v, ctrl; time = 0.0), system) isa Operation)
+    @test pair.left isa _ClipboardPair
 end
 
 @testset "a document can say what may take its place" begin
@@ -882,32 +865,28 @@ end
 
 @testset "Ctrl+Shift+C copies the reference of the selected object as code" begin
     buffer = Ref("")
-    set_os_clipboard_backend!(read = () -> buffer[], write = text -> (buffer[] = text; true))
-    try
-        slice = ClipboardSlice(PrimitiveString("abc"))
-        p = ClipboardSliceToAnyProjection()
-        iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
-        operation = read_intent(p, nothing, Intent(KeyDown(:c, ModifierKeys(ctrl = true, shift = true); time = 0.0)), iomap).operation
-        @test operation isa CopyReferenceOperation
-        # A caret inside the text names the document that holds the text.
-        set_selection!(slice, ConcreteReference(FieldReferenceStep("content"),
-            ConcreteReference(FieldReferenceStep("value"),
-                ConcreteReference(RangeReferenceStep(1, 1), EmptyReference()))))
-        editor = (document = slice,)
-        evaluate_operation(editor, operation)
-        @test read_os_clipboard() == "evaluate_reference(editor.document, @reference(editor.document, content))"
-        @test slice.slice isa PrimitiveString && slice.slice.value == buffer[]
-        # The code gives the object where `editor` is bound, as in an evaluator.
-        # The kernel is bound by its module, not by its name, so the test needs no
-        # environment that names the kernel.
-        scratch = Module()
-        Core.eval(scratch, :(const ProjecturedKernel = $ProjecturedKernel))
-        Core.eval(scratch, :(using .ProjecturedKernel.ReferenceModule))
-        Core.eval(scratch, :(editor = $(QuoteNode(editor))))
-        @test Core.eval(scratch, Meta.parse(buffer[])) === slice.content
-    finally
-        reset_os_clipboard_backend!()
-    end
+    system = OsClipboard(read = () -> buffer[], write = text -> (buffer[] = text; true))
+    slice = ClipboardSlice(PrimitiveString("abc"))
+    p = ClipboardSliceToAnyProjection()
+    iomap = print_document(p, IdentityProjection(), slice, PrinterContext())
+    operation = read_intent(p, nothing, Intent(KeyDown(:c, ModifierKeys(ctrl = true, shift = true); time = 0.0)), iomap).operation
+    @test operation isa CopyReferenceOperation
+    # A caret inside the text names the document that holds the text.
+    set_selection!(slice, ConcreteReference(FieldReferenceStep("content"),
+        ConcreteReference(FieldReferenceStep("value"),
+            ConcreteReference(RangeReferenceStep(1, 1), EmptyReference()))))
+    editor = _make_clipboard_editor(slice, system)
+    evaluate_operation(editor, operation)
+    @test read_os_clipboard(system) == "evaluate_reference(editor.document, @reference(editor.document, content))"
+    @test slice.slice isa PrimitiveString && slice.slice.value == buffer[]
+    # The code gives the object where `editor` is bound, as in an evaluator.
+    # The kernel is bound by its module, not by its name, so the test needs no
+    # environment that names the kernel.
+    scratch = Module()
+    Core.eval(scratch, :(const ProjecturedKernel = $ProjecturedKernel))
+    Core.eval(scratch, :(using .ProjecturedKernel.ReferenceModule))
+    Core.eval(scratch, :(editor = $(QuoteNode(editor))))
+    @test Core.eval(scratch, Meta.parse(buffer[])) === slice.content
 end
 
 @testset "an operation from the content is re-rooted under it" begin
@@ -1001,7 +980,7 @@ end
 
 # A clipboard slice over "hello world" whose selection is the range of "world",
 # in an editor, for a paste of the system clipboard as a frame makes it.
-function _os_paste_editor()
+function _os_paste_editor(system)
     range = cpath(FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
                   FieldReferenceStep("elements"), RangeReferenceStep(0, 1),
                   FieldReferenceStep("content"), RangeReferenceStep(6, 11))
@@ -1010,7 +989,7 @@ function _os_paste_editor()
     slice = ClipboardSlice(content)
     slice.selection = ConcreteReference(FieldReferenceStep("content"), range)
     projection = ClipboardSliceToAnyProjection(text = true)
-    editor = Editor(slice, projection; backend = HeadlessBackend(), devices = Device[])
+    editor = Editor(slice, projection; backend = HeadlessBackend(), devices = Device[], parts = Any[system])
     iomap = print_document(projection, IdentityProjection(), slice, PrinterContext())
     # An editor has printed before a key comes, and the paste goes down its readers.
     editor.iomap = iomap
@@ -1030,41 +1009,33 @@ end
     # The read answers only when the gate opens. An evaluation that waited for it
     # would paste before it ends.
     gate = Threads.Atomic{Bool}(false)
-    set_os_clipboard_backend!(read = () -> (timedwait(() -> gate[], 30.0); "slow"),
-                              write = text -> false)
-    try
-        (editor, paste, text) = _os_paste_editor()
-        @test paste isa ReplaceViewStateOperation
-        @test paste.operation isa PasteOsClipboardOperation
-        evaluate_operation(editor, paste)
-        @test text() == "hello world"
-        gate[] = true
-        _wait_for_post(editor)
-        drain_operations!(editor)
-        @test text() == "hello slow"
-    finally
-        reset_os_clipboard_backend!()
-    end
+    system = OsClipboard(read = () -> (timedwait(() -> gate[], 30.0); "slow"),
+                         write = text -> false)
+    (editor, paste, text) = _os_paste_editor(system)
+    @test paste isa ReplaceViewStateOperation
+    @test paste.operation isa PasteOsClipboardOperation
+    evaluate_operation(editor, paste)
+    @test text() == "hello world"
+    gate[] = true
+    _wait_for_post(editor)
+    drain_operations!(editor)
+    @test text() == "hello slow"
 end
 
 @testset "a clipboard tool that does not end is stopped, and nothing is pasted" begin
     if Sys.isunix()
         clipboard = ProjecturedPlatform.ClipboardModule
-        set_os_clipboard_backend!(read = () -> clipboard._shell_read(`sleep 30`), write = text -> false)
-        try
-            (editor, paste, text) = _os_paste_editor()
-            started = time()
-            @test_logs (:warn, r"did not end in time") begin
-                evaluate_operation(editor, paste)
-                _wait_for_post(editor)
-            end
-            @test time() - started < CLIPBOARD_TOOL_SECONDS + 3
-            drain_operations!(editor)
-            @test text() == "hello world"
-            @test_logs (:warn, r"did not end in time") @test !clipboard._shell_write(`sleep 30`, "text")
-        finally
-            reset_os_clipboard_backend!()
+        system = OsClipboard(read = () -> clipboard._shell_read(`sleep 30`), write = text -> false)
+        (editor, paste, text) = _os_paste_editor(system)
+        started = time()
+        @test_logs (:warn, r"did not end in time") begin
+            evaluate_operation(editor, paste)
+            _wait_for_post(editor)
         end
+        @test time() - started < CLIPBOARD_TOOL_SECONDS + 3
+        drain_operations!(editor)
+        @test text() == "hello world"
+        @test_logs (:warn, r"did not end in time") @test !clipboard._shell_write(`sleep 30`, "text")
     end
 end
 
@@ -1072,18 +1043,15 @@ end
     # The writes end only when the gate opens, and the read comes before that.
     buffer = Ref("before")
     gate = Threads.Atomic{Bool}(false)
-    set_os_clipboard_backend!(read = () -> buffer[],
-                              write = text -> (timedwait(() -> gate[], 30.0); buffer[] = String(text); true))
-    try
-        evaluate_operation(nothing, WriteOsClipboardOperation("first"))
-        evaluate_operation(nothing, WriteOsClipboardOperation("copied"))
-        @test buffer[] == "before"
-        reading = Threads.@spawn read_os_clipboard()
-        gate[] = true
-        @test fetch(reading) == "copied"
-    finally
-        reset_os_clipboard_backend!()
-    end
+    system = OsClipboard(read = () -> buffer[],
+                         write = text -> (timedwait(() -> gate[], 30.0); buffer[] = String(text); true))
+    editor = _make_clipboard_editor(PrimitiveString(""), system)
+    evaluate_operation(editor, WriteOsClipboardOperation("first"))
+    evaluate_operation(editor, WriteOsClipboardOperation("copied"))
+    @test buffer[] == "before"
+    reading = Threads.@spawn read_os_clipboard(system)
+    gate[] = true
+    @test fetch(reading) == "copied"
 end
 
 end # test_clipboard

@@ -1,6 +1,6 @@
 # Fragment of `ClipboardModule` — the wrapper a host puts around its content to
 # get copy, cut, note and paste: the clipboard document and the projection that
-# goes with it.
+# goes with it; and the wrapper that gives an editor the system clipboard.
 using ProjecturedPlatform.ProjectionAlgebraModule: IdentityProjection, NestingProjection,
                                                      RecursiveProjection, TypeDispatchingProjection
 
@@ -106,3 +106,21 @@ function wrap_editor!(::Val{:clipboard}, layer::Symbol, argument, parts::EditorP
 end
 
 get_wrapper_layers(::Val{:clipboard}) = (:container => 30, :window => -30)
+
+"""
+    os_clipboard = true | OsClipboard(; read, write)
+
+The wrapper of `build_editor` that gives the editor its way to the clipboard of
+the operating system, an [`OsClipboard`](@ref), which the copies and the pastes
+of its windows and the functions [`read_os_clipboard`](@ref) and
+[`write_os_clipboard!`](@ref) use. It is on by default, because an editor that
+copies nothing runs no clipboard tool. Another `OsClipboard` as its argument, such
+as one in memory, takes the place of the tools.
+"""
+function wrap_editor!(::Val{:os_clipboard}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, argument === true ? OsClipboard() : argument::OsClipboard)
+    parts
+end
+
+get_wrapper_layers(::Val{:os_clipboard}) = (:screen => 20,)
+is_wrapper_default(::Val{:os_clipboard}) = true

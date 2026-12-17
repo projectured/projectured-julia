@@ -115,8 +115,13 @@ struct _EditorSession
     refresh_timer::Base.RefValue{Union{Nothing,Timer}}   # the timer of `refresh_every`, or nothing
 end
 
+# The editor that `display_in_editor` shows its values in, a fact of the process: a
+# process has one REPL, and a call at its prompt names no window. A package image
+# keeps no session of the build.
 const _SESSION = Ref{Union{_EditorSession,Nothing}}(nothing)
 const _SESSION_LOCK = ReentrantLock()
+
+__init__() = (_SESSION[] = nothing)
 
 # A closure of this package, which is older than the loop, that calls `f` in the
 # newest world.

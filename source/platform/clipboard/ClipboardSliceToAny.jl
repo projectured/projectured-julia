@@ -236,7 +236,8 @@ _paste_os_text(p; copy::Bool = false) =
     ReplaceViewStateOperation(PasteOsClipboardOperation(EmptyReference(), p, copy))
 
 function evaluate_operation(editor, op::PasteOsClipboardOperation)
-    start_document_read!(editor, read_os_clipboard,
+    clipboard = get_session_os_clipboard(; editor)
+    start_document_read!(editor, () -> read_os_clipboard(clipboard),
                          text -> ApplyOsClipboardPasteOperation(op.place, op.projection,
                                                                 op.copy, text))
     nothing
@@ -379,7 +380,7 @@ function evaluate_operation(editor, op::CopyReferenceOperation)
     isempty(steps) && return nothing
     text = make_reference_code(_make_steps_path(steps))
     op.clipboard.slice = PrimitiveString(text)
-    start_os_clipboard_write!(text)
+    start_os_clipboard_write!(get_session_os_clipboard(; editor), text)
     nothing
 end
 

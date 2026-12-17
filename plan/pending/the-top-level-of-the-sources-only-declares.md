@@ -1,8 +1,9 @@
 # The top level of the sources only declares
 
 > **Status (2026-12-10): approved; steps 1 to 4 are done (`main` f732e9f8a, 9dae231ed,
-> 1c7442b4c, 8982cf753; step 4 with part 5 in omnet-julia, `main` ed16e29ce). Step 5 is in
-> work on the branch `top-level-state`.** The owner
+> 1c7442b4c, 8982cf753; step 4 with part 5 in omnet-julia, `main` ed16e29ce). Parts 1 to 7 of
+> step 5 are done (2026-12-17), the last one, part 6.6, on the branch `last-global-values`. Part 8 of
+> step 5, which is step 5 of the plan of omnet, and step 6 are open.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
@@ -699,6 +700,45 @@ patterns of examples, and 3 tables with a write.
   kernel reads when it compiles. `build_executable` writes `false` when it compiles a binary
   (proposed: the keyword `cell_writer_check` says another, and a package that runs from source with
   `compile = false` keeps the check).
+- **D38. The editor of the REPL is a fact of the process.** The owner: "yes, keep the REPL editor
+  as a documented global value" (2026-12-17). `display_in_editor(value)` finds the window of the
+  call before it in `DisplayModule._SESSION`, under the lock `_SESSION_LOCK`. A process has one
+  REPL, and the value only says where the REPL shows its values, so no other editor depends on it.
+  Both values go to `PROJECTURED_PROCESS_STATE`, and the `__init__` of the display sets the session
+  to `nothing`.
+- **D39. Each message log has a store of its own, and one logger fills the stores of all editors**
+  (proposed). The wrapper `message_log` makes the store with the feed. The global logger of Julia is
+  the place that the process has for a logger, so the `MessageLogLogger` that stands there holds the
+  stores that it fills. An editor that starts adds its store, and an editor that stops takes its
+  store out; the last one puts the logger back that the capture replaced.
+  `get_session_message_log_store` goes.
+- **D40. The system clipboard is a part of the editor** (proposed), an `OsClipboard`, which holds the
+  function that reads, the function that writes and the last write that it started. The wrapper
+  `os_clipboard`, on by default, makes it, and `os_clipboard = clipboard` gives another one, such as
+  a clipboard in memory of a test. `read_os_clipboard` and `write_os_clipboard!` take the keyword
+  `editor`, as the getters of the logs do; with no editor they use a new `OsClipboard`.
+  `set_os_clipboard_backend!` and `reset_os_clipboard_backend!` go. The order of the writes is the
+  order of one editor: between two editors it is as between two programs.
+- **D41. The programs that run in the terminals of an editor are a part of the editor** (proposed), a
+  `TerminalPrograms`, which the wrapper `terminal_programs` makes, on by default. The end of the loop
+  ends the programs, as the end of a tab does, as `language_server` does for its servers. The exit of
+  the process can come with no end of the loop, so the part registers its own function with `atexit`
+  when its first program starts.
+- **D42. The SDL values belong to what draws with them** (proposed).
+  - A renderer of SDL goes with the textures of the texts that it drew and with the open fonts that
+    it draws them with, in one object (`SdlRenderer`). A window and an offscreen renderer each have
+    one.
+  - A backend has one set of open fonts (`SdlFonts`), for all its windows. An offscreen renderer has
+    its own. Who has a set of fonts has one start of SDL_ttf, which counts them, and ends it with the
+    set. An image of a document measures its size and draws with one set.
+  - The pixels in one window unit of the last window that opened, and the held frames, are fields of
+    the backend. The size of a display is asked for a backend.
+  - Two values are new facts of the process, on `PROJECTURED_PROCESS_STATE` (proposed, found in the
+    work). `_FONT_LIBRARY_LOCK` guards the open and the close of a font: SDL_ttf has one font
+    library and one count of its starts in a process, with no lock of its own, and an offscreen
+    render can run on another thread. `_PROBED_PIXELS_PER_WINDOW_UNIT` is what the first window of
+    the process measured, beside the probed density: the density is probed once for a process, so
+    without the units the first window of a second editor gets half its size on a Retina screen.
 
 **The parts of step 5:**
 
@@ -1157,7 +1197,39 @@ patterns of examples, and 3 tables with a write.
          an assistant writes by hand must name a measure.
        - The assistant recommended way B: the projection knew the measure when it made the text.
          The owner chose way B (2026-12-16, section 8).
-     - Open 2 and Open 3 stay open until the work reaches them. Open 4 is in part 7.
+     - [x] 6.6 The last 13 values (Open 2 and Open 3), by D38 to D42, after part 7: the editor of
+       the REPL, the message log, the system clipboard, the programs of the terminals, and the four
+       values of SDL.
+       *Found before the work (2026-12-17),* from a read of each reader and writer:
+       - Two editors share one capture of the logger: the second one installs nothing, because the
+         logger is a capture already. When the first editor stops, the second one gets no more
+         messages, and when both stopped, the capture stays. A small script with the code of
+         `MessageLogStore.jl` and `MessageLogCapture.jl` shows both.
+       - No step ends the programs of the terminals when the loop of an editor ends and the process
+         goes on, as in a REPL. They run until the process ends.
+       *Done on the branch (2026-12-17), with D38 to D42.* `PROJECTURED_GLOBAL_STATE_KNOWN` is empty.
+       Found in the work:
+       - The file init of `AdaptagramsLayout.jl`, from part 6.1, was not on
+         `PROJECTURED_PROCESS_INITS`, so `test_top_level` of `ProjecturedTest` failed on `main`. The
+         entry is on the list now. The CI does not run this part: it runs `test_integration` and
+         `test_repository`.
+       - The fonts of a window stay open as long as its backend, and the fonts of a video as long as
+         the recording. An image opens its fonts each time, so it costs more. `write_image` of a
+         document with 4 fonts, at a width of 300 pixels: 0.39 ms on `main` and 1.47 ms on the branch
+         with 4 texts, 3.43 ms and 4.93 ms with 40 texts (the median of 200 images, in one process).
+       - The test of the joined inputs needed an SDL session that another part started. It starts SDL
+         itself now.
+       - A button of omnet that copies a text gives its editor to `write_os_clipboard!`. With no
+         editor, the text goes to the system clipboard and not to the clipboard of a test.
+       - A terminal needs an editor with the part `TerminalPrograms`. The test of the sign-in of an
+         agent gave it a tuple in place of an editor. It makes an editor now.
+       - The tests: the kernel, platform, SDL, video, integration and repository suites of projectured:
+         558 parts, 3,586,513 pass, 0 fail, 1 error, 3,742 broken. The error was the test of the
+         sign-in, and the part passes after the correction. The builder suite: 665 pass, 0 fail,
+         0 error, 2 broken. The legacy and IDE suites of omnet: 166 parts, 6,525 pass, 0 fail,
+         15 errors, 189 broken. The errors had one cause, a wrong name in a helper of the tests, and
+         the parts pass after the correction: 318 pass, 0 fail, 0 error.
+     - Open 2 and Open 3 are answered by D38 to D42. Open 4 is answered in part 7.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
    - The check of a declared type fits D12: only a person or a tool sets its mode, and the
@@ -1301,6 +1373,11 @@ patterns of examples, and 3 tables with a write.
   `source/kernel/cell/CellModule.jl` may export the two names: "yes, BTW in release mode we could
   omit this check, so it wouldn't even slow down there". To the question whether the same file may
   import `@load_preference` for that: "Yes".
+- 2026-12-17, on Open 2 of step 5, part 6.6 (how a second call of `display_in_editor` finds the
+  window of the first; way A: the package keeps the editor of the REPL in a global value, as a
+  documented fact of the process; way B: the person keeps the window and names it in each call):
+  "yes, keep the REPL editor as a documented global value", so way A, the recommendation of the
+  assistant.
 
 ## 9. Open points for the owner
 

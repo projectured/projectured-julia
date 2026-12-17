@@ -14,54 +14,8 @@
 # its size, with the busy bar from half a second on.
 #
 # The bar draws only textures that `prepare_held_frames!` made before the unit
-# started, because the unit owns the text state of the backend, its fonts and its
-# glyphs, while it runs. A held frame reads no document, and the bar reads no
-# theme for the same reason.
-
-# A texture of a word of the bar, and its size in device pixels.
-struct _HeldTexture
-    texture::Ptr{SDL_Texture}
-    width::Cint
-    height::Cint
-end
-
-# The textures of the busy bar of one window, made by its renderer: the words of
-# each part of the unit, the digits and the unit of the time, the two controls,
-# the notice that a stop has no effect, and the question whether to quit.
-struct _HeldBarTextures
-    parts::Vector{_HeldTexture}
-    digits::Vector{_HeldTexture}
-    seconds::_HeldTexture
-    stop::_HeldTexture
-    quit::_HeldTexture
-    notice::_HeldTexture
-    question::_HeldTexture
-end
-
-# The state of the held frames of one unit, which the loop reads and writes.
-mutable struct _HeldFrames
-    textures::Dict{Symbol,_HeldBarTextures}
-    window_ids::Set{UInt32}
-    wake_event_type::UInt32
-    started_ticks::UInt32
-    bar_ticks::UInt32                         # 0 before the bar shows
-    pressed_before::Set{UInt8}                # the buttons down at the start of the hold
-    kept_releases::Set{Tuple{UInt8,UInt32}}   # their releases, by button and time
-    is_stop_asked::Bool
-    is_quit_confirmed::Bool
-    is_escape_eaten::Bool
-    closes::Int
-    needs_present::Bool
-    # The Stop and the Quit control of the bar of each window, in the coordinates
-    # of its events: (x0, y0, x1, y1), or nothing where the bar shows none.
-    controls::Dict{UInt32,Tuple{Any,Any}}
-    shown::Tuple{Int,Int,Bool,Bool}           # the second, the part, the notice and the question shown last
-    vsync_off::Set{Symbol}                    # the windows whose vertical sync the hold turned off
-    events::Vector{SDL_Event}                 # the buffer that the events of the queue go through
-end
-
-# The held frames of each backend that holds them now.
-const _HELD_FRAMES = IdDict{SdlBackend,_HeldFrames}()
+# started. The unit owns the documents and the theme while it runs, so a held frame
+# reads no document, and the bar reads no theme.
 
 # The kinds of SDL events that the filter reads, and the offsets of their fields.
 const _SDL_QUIT_EVENT = 0x100
@@ -177,15 +131,15 @@ function BackendModule.prepare_held_frames!(backend::SdlBackend, devices, parts)
                        Vector{SDL_Event}(undef, 64))
     for (id, res) in backend.windows
         push!(held.window_ids, res.sdl_id)
-        (res.renderer == C_NULL || res.style in (:tooltip, :popup)) && continue
+        (res.renderer.handle == C_NULL || res.style in (:tooltip, :popup)) && continue
         held.textures[id] = _make_held_bar_textures(res, parts)
     end
-    _HELD_FRAMES[backend] = held
+    backend.held_frames = held
     nothing
 end
 
 function BackendModule.run_held_frame!(backend::SdlBackend, devices, state::HeldFrameState)
-    held = get(_HELD_FRAMES, backend, nothing)
+    held = backend.held_frames
     held === nothing && return (sleep(0.01); :none)
     # Events that the hold keeps for later end a wait of SDL at once, so with such
     # events in the queue the frame waits by the clock.
@@ -217,10 +171,11 @@ function BackendModule.run_held_frame!(backend::SdlBackend, devices, state::Held
 end
 
 function BackendModule.end_held_frames!(backend::SdlBackend, devices)
-    held = pop!(_HELD_FRAMES, backend, nothing)
+    held = backend.held_frames
     held === nothing && return nothing
+    backend.held_frames = nothing
     for (id, res) in backend.windows
-        id in held.vsync_off && res.renderer != C_NULL && SDL_RenderSetVSync(res.renderer, 1)
+        id in held.vsync_off && res.renderer.handle != C_NULL && SDL_RenderSetVSync(res.renderer, 1)
         _present_retained_picture!(res)
     end
     for textures in values(held.textures)
@@ -241,7 +196,7 @@ _count_queued_events() =
 # The retained picture of `res` at its own size at the top left, so after a resize
 # the rest shows the background, and the busy bar over it once it shows.
 function _present_held_window!(held::_HeldFrames, res::SdlWindowResources, state::HeldFrameState)
-    (res.renderer == C_NULL || res.target == C_NULL) && return nothing
+    (res.renderer.handle == C_NULL || res.target == C_NULL) && return nothing
     renderer = res.renderer
     SDL_SetRenderTarget(renderer, C_NULL)
     SDL_RenderSetScale(renderer, 1.0f0, 1.0f0)
@@ -325,7 +280,7 @@ end
 # on the buffers of the window and not into the picture, so the next frames copy
 # the whole picture too, into every buffer that the bar was on.
 function _present_retained_picture!(res::SdlWindowResources)
-    (res.renderer == C_NULL || res.target == C_NULL) && return nothing
+    (res.renderer.handle == C_NULL || res.target == C_NULL) && return nothing
     SDL_SetRenderTarget(res.renderer, C_NULL)
     SDL_RenderSetScale(res.renderer, 1.0f0, 1.0f0)
     SDL_RenderCopy(res.renderer, res.target, C_NULL, C_NULL)
@@ -356,7 +311,8 @@ function _make_held_bar_textures(res::SdlWindowResources, parts)
 end
 
 function _make_held_texture(res::SdlWindowResources, measure::TextMeasure, text::AbstractString)
-    rendered = _render_text_surface(measure, text, _HELD_BAR_FONT, res.ratio, _HELD_BAR_TEXT_COLOR)
+    rendered = _render_text_surface(res.renderer.fonts, measure, text, _HELD_BAR_FONT, res.ratio,
+                                    _HELD_BAR_TEXT_COLOR)
     rendered === nothing && return _HeldTexture(C_NULL, Cint(0), Cint(0))
     surface = first(rendered)
     texture = SDL_CreateTextureFromSurface(res.renderer, surface)

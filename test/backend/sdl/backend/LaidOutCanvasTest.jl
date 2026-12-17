@@ -28,7 +28,7 @@ function make_rows(read::Vector{Int}; y = 0)
 end
 
 make_res() = SDL.SdlWindowResources(
-    C_NULL, C_NULL, :test, UInt32(0), "t", 800, 600, 0, 0, :default,
+    C_NULL, SDL.SdlRenderer(C_NULL, SDL.SdlFonts()), :test, UInt32(0), "t", 800, 600, 0, 0, :default,
     (0x00, 0x00, 0x00, 0xff), 1, 1.0, 1.0, C_NULL, 0, 0, false,
     Dict{UInt,NTuple{4,Int}}(), SDL._PaintedGeometry(), NTuple{4,Int}[], C_NULL)
 

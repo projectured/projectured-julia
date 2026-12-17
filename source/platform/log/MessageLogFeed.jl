@@ -4,12 +4,12 @@
 # a cell of the log document.
 
 """
-    MessageLogFeed(; store = get_session_message_log_store(), log = MessageLog())
+    MessageLogFeed(; store = MessageLogStore(), log = MessageLog())
 
 Register it when the editor is created, with its log as a part of the editor —
-`Editor(...; feeds = Feed[feed], parts = Any[feed.log])` — and install the capture
-with [`install_message_log_capture!`](@ref). A log tab then shows what the
-program says, one frame after it says it.
+`Editor(...; feeds = Feed[feed], parts = Any[feed.log])` — and let the capture fill
+its store with [`install_message_log_capture!`](@ref)`(feed.store)`. A log tab then
+shows what the program says, one frame after it says it.
 
 The feed copies each line of `store` into `log`, so each editor has its own log
 ([`get_session_message_log`](@ref)), and two editors that read one store each get
@@ -24,7 +24,7 @@ mutable struct MessageLogFeed <: Feed
     next::Int
 end
 
-MessageLogFeed(; store::MessageLogStore = get_session_message_log_store(),
+MessageLogFeed(; store::MessageLogStore = MessageLogStore(),
                  log::MessageLog = MessageLog()) =
     MessageLogFeed(store, log, 1)
 
