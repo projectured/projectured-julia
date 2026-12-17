@@ -38,8 +38,6 @@ The global values of main that can change in place, as `entry => end`. An entry
 is the text of `collect_global_state` (`CheckGlobalState.jl`).
 """
 const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
-    "ProjecturedAnthropic.AnthropicModule._NEWEST_MODELS is a table" => _END_CACHE,
-    "ProjecturedAnthropic.AnthropicModule._NEWEST_MODELS_LOCK is a lock" => _END_SESSION,
     "ProjecturedKernel.CellModule._CELL_WRITERS is a value of type `_CellWriters`" => _END_CHECK,
     "ProjecturedKernel.CellModule._CELL_WRITERS_LOCK is a lock" => _END_CHECK,
     "ProjecturedKernel.CellModule._FOREIGN_WRITES is a list" => _END_CHECK,

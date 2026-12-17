@@ -37,7 +37,7 @@ Ollama sends one JSON object for each line, with no block framing. When `on_even
 
 The package depends on the kernel, `HTTP` and `JSON3`. The third-party dependencies are the reason that it is an opt-in package; see [package-rules.md](../../../rule/package-rules.md). It does not depend on `ProjecturedAnthropic`, and the assistant slice of `ProjecturedPlatform` does not depend on it.
 
-`Assistant.backend` names a backend by its key, and the assistant builds it with `make_llm` at each turn; see [assistant.md](../../platform/assistant/assistant.md). `bind_meaning_model!` gives the meaning model of the backend to a tool set, which the assistant does at each turn. The test doubles `FakeLlm` and `ScriptedLlm` are in `ProjecturedKernelExample`, and never in a package of the main stack.
+`Assistant.backend` names a backend by its key, and the assistant builds it with `make_llm` and keeps it between its turns; see [assistant.md](../../platform/assistant/assistant.md). `bind_meaning_model!` gives the meaning model of the backend to a tool set, which the assistant does at each turn. The test doubles `FakeLlm` and `ScriptedLlm` are in `ProjecturedKernelExample`, and never in a package of the main stack.
 
 ## Design decisions
 
