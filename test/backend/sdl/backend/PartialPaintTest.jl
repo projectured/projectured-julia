@@ -17,7 +17,6 @@ function test_partial_paint()
 @testset "a partial paint" begin
 
 SDL = ProjecturedSDL.SdlModule
-@assert SDL.TTF_Init() == 0   # a text measures with the fonts of SDL_ttf
 width, height = 400, 300
 background = (0xff, 0xff, 0xff, 0xff)
 black = StyleColor(0.0, 0.0, 0.0, 1.0)
@@ -25,6 +24,7 @@ translucent = StyleColor(0.0, 0.0, 1.0, 0.5)
 font = StyleFont("DejaVu Sans", 12)
 measure = FontFileMeasure()
 large = StyleFont("DejaVu Sans", 48)
+fonts = SDL.SdlFonts()
 
 # The bytes of the surface of `off`.
 function read_pixels(off)
@@ -60,8 +60,8 @@ make_writes(cell, values) = Any[() -> (cell[] = value) for value in values]
 @testset "the ink of a glyph past the box of its text" begin
     # A glyph that rises above the ascent of its font, and a glyph that reaches left
     # of the x of its text, both further than the pad of a dirty rectangle.
-    @test SDL._compute_text_texture_box(measure, "Ṏ", large, 1.0)[2] < -2
-    @test SDL._compute_text_texture_box(measure, "ƒ", large, 1.0)[1] < -2
+    @test SDL._compute_text_texture_box(fonts, measure, "Ṏ", large, 1.0)[2] < -2
+    @test SDL._compute_text_texture_box(fonts, measure, "ƒ", large, 1.0)[1] < -2
     tall = GraphicsText("Ṏ", 100, 100; font = large, measure, color = black)
     reaching = GraphicsText("ƒ", 250, 100; font = large, measure, color = black)
     # A flat bar that moves down to just above the box of the tall glyph, and a thin
@@ -486,7 +486,7 @@ end
 
 # The records of a dirty walk, with no window.
 make_resources() = SDL.SdlWindowResources(
-    C_NULL, C_NULL, :test, UInt32(0), "t", width, height, 0, 0, :default,
+    C_NULL, SDL.SdlRenderer(C_NULL, SDL.SdlFonts()), :test, UInt32(0), "t", width, height, 0, 0, :default,
     (0x00, 0x00, 0x00, 0xff), 1, 1.0, 1.0, C_NULL, 0, 0, false,
     Dict{UInt,NTuple{4,Int}}(), SDL._PaintedGeometry(), Vector{NTuple{4,Int}}[], C_NULL)
 

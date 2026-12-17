@@ -3,9 +3,8 @@
 #
 # The lists of the check of PAR-PER-EDITOR-STATE at a load (`CheckGlobalState.jl`)
 # for this repository: the facts of a process that stay, and the global values of
-# main that can change in place, each with its end. Step 5 of
-# `plan/pending/the-top-level-of-the-sources-only-declares.md` empties the second
-# list.
+# main that can change in place, each with its end. The second list is empty: a
+# value of an editor belongs to a part of the editor.
 # ═══════════════════════════════════════════════════════════════════════════
 
 """
@@ -26,25 +25,24 @@ const PROJECTURED_PROCESS_STATE = Pair{String,String}[
         "whether the probe of the density of the display ran; `__init__` resets it",
     "ProjecturedSDL.SdlModule._EGL_AVAILABLE is a reference cell" =>
         "whether EGL answers on this machine; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._FONT_LIBRARY_LOCK is a lock" =>
+        "the lock of the one font library that SDL_ttf has in a process",
     "ProjecturedSDL.SdlModule._GLX_AVAILABLE is a reference cell" =>
         "whether GLX answers on this machine; `__init__` resets it",
     "ProjecturedSDL.SdlModule._PROBED_DISPLAY_DENSITY is a reference cell" =>
         "the density of the display that the probe found; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._PROBED_PIXELS_PER_WINDOW_UNIT is a reference cell" =>
+        "the pixels in a window unit that the first window of the process measured; `__init__` resets it",
     "ProjecturedSDL.SdlModule._REPLACED_KEY_WINDOW_METHODS is a table" =>
         "the methods of AppKit that the backend replaces in this process; `__init__` empties it",
 ]
 
-const _END_SESSION = "state of a session: it moves to the editor (step 5, part 6)"
-
 """
-The global values of main that can change in place, as `entry => end`. An entry
-is the text of `collect_global_state` (`CheckGlobalState.jl`).
+The global values of main that can change in place and that do not stay, as
+`entry => end`. An entry is the text of `collect_global_state`
+(`CheckGlobalState.jl`).
 """
 const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
-    "ProjecturedSDL.SdlModule._HELD_FRAMES is a table" => _END_SESSION,
-    "ProjecturedSDL.SdlModule._LAST_PIXELS_PER_WINDOW_UNIT is a reference cell" => _END_SESSION,
-    "ProjecturedSDL.SdlModule._font_cache is a table" => _END_SESSION,
-    "ProjecturedSDL.SdlModule._text_texture_cache is a table" => _END_SESSION,
 ]
 
 """

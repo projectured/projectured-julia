@@ -55,9 +55,10 @@ exception in PAR-PER-EDITOR-STATE allows:
 
 - `_PROBED_DISPLAY_SCALE` and its two latches, `_EGL_AVAILABLE` and
   `_GLX_AVAILABLE`: facts of the machine, found once.
-- `_font_cache`: font handles keyed by file and size.
-- `_text_texture_cache`: textures keyed by renderer, text, font, size and
-  colour.
+- The table of the open fonts and the table of the text textures. Part 6.6 of
+  `the-top-level-of-the-sources-only-declares.md` moved them later (D42): the fonts
+  belong to a backend or to an offscreen renderer (`SdlFonts`), and the textures to
+  one renderer (`SdlRenderer`).
 
 The size is about 30 lines in `Sdl.jl`, `VideoBackend.jl`, `Web.jl` and two
 tests.
@@ -67,13 +68,13 @@ tests.
 ### The facts
 
 SDL and SDL_ttf are one session for each process: one initialization, one event
-queue, one set of open fonts. Each `SdlBackend` acts as if the session were its
+queue, one font library. Each `SdlBackend` acts as if the session were its
 own.
 
-- **A stop stops every editor.** `quit_backend!` closes every font in
-  `_font_cache`, frees the text textures of every window, and calls `TTF_Quit()`
-  and `SDL_Quit()`. The windows of every other editor then draw with closed
-  fonts and a stopped SDL.
+- **A stop stops every editor.** `quit_backend!` closes the fonts and the text
+  textures of its own windows only, and calls `SDL_Quit()`, which closes the
+  windows of every backend. The windows of every other editor then draw with a
+  stopped SDL.
 - **Each editor takes the input of the others.** `_poll_window_input(backend)`
   takes every event from the one SDL queue. An event for a window of another
   backend gets the window id `:none`, so the backend that polls first gets the
@@ -90,7 +91,7 @@ own.
 ### The options
 
 - **(a) One session, and a count of the backends that use it.**
-  - `initialize_backend!` starts SDL, SDL_ttf and the font cache when the count
+  - `initialize_backend!` starts SDL when the count
     goes from 0 to 1.
   - `quit_backend!` closes only the windows and textures of its own backend. It
     closes the fonts and stops SDL only when the count goes back to 0.
