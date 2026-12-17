@@ -1,8 +1,6 @@
-"""
-`AgentModule` — the fallbacks of the inbound agent-server seam and of the
-external-agent seam: the error for a kind that no package answers, and a
-factory that a `Val` method registers.
-"""
+# `AgentModule` — the fallbacks of the inbound agent-server seam and of the
+# external-agent seam: the error for a kind that no package answers, and a
+# factory that a `Val` method registers.
 
 using Test
 using ProjecturedKernel.AgentModule

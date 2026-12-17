@@ -1,11 +1,9 @@
-"""
-The declared API — what a model may write, and what it may find.
-
-A `ToolSet` that names modules gets those and nothing else, in both directions:
-`execute_julia_code!` resolves their names and no others, and the documentation
-tools offer their names and no others. The two are one list, because a model that
-finds a function it cannot call wastes a round.
-"""
+# The declared API — what a model may write, and what it may find.
+#
+# A `ToolSet` that names modules gets those and nothing else, in both directions:
+# `execute_julia_code!` resolves their names and no others, and the documentation
+# tools offer their names and no others. The two are one list, because a model that
+# finds a function it cannot call wastes a round.
 
 using Test
 using ProjecturedKernel.ToolModule

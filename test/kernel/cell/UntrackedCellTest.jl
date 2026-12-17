@@ -1,8 +1,6 @@
-"""
-`UntrackedCell` and `run_without_cell_tracking`: a cell that computes at each read and records
-no reader, and a struct of cells of that kind. The tests need only the cell layer
-and the struct layer.
-"""
+# `UntrackedCell` and `run_without_cell_tracking`: a cell that computes at each read and records
+# no reader, and a struct of cells of that kind. The tests need only the cell layer
+# and the struct layer.
 
 using Test
 using ProjecturedKernel.CellModule

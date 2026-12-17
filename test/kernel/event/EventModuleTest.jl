@@ -1,7 +1,5 @@
-"""
-The event layer: the events and their constructors, `MouseButtons`, and the
-`WindowInput`, which is generic over its input.
-"""
+# The event layer: the events and their constructors, `MouseButtons`, and the
+# `WindowInput`, which is generic over its input.
 
 using Test
 using ProjecturedKernel.EventModule

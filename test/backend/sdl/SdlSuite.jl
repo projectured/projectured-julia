@@ -47,7 +47,6 @@ function test_sdl_layering()
 end
 
 "Run the whole SDL backend suite."
-
 const test_sdl = TestSuite("ProjecturedSDL", [
     test_sdl_layering,
     test_sdl_renderer,

@@ -17,7 +17,6 @@ function test_video_layering()
 end
 
 "Run this package's whole suite: the layering guard and every video test."
-
 const test_video = TestSuite("ProjecturedVideo", [
     test_video_layering,
     test_record_video,

@@ -29,7 +29,7 @@ end
 # The width that `document` draws alone, with no edge.
 _range_natural_width(document) = only(_range_layout_child_widths(VerticalLayout(Any[document]), 100_000))
 
-_RANGE_LONG = join(fill("word", 40), " ")    # 1990 px on one line
+const _RANGE_LONG = join(fill("word", 40), " ")    # 1990 px on one line
 
 """
     test_size_range_main_axis()

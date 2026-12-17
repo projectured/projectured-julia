@@ -1,15 +1,13 @@
-"""
-`OperationModule` — the write of `ReplaceReferencedValueOperation` into a plain
-value, a value that is no document and holds its fields with no cell.
-
-The rules: a slot that a cell holds is written as it is; a carried cell with an
-empty path is written itself; a field of an immutable struct, or an element of a
-tuple, is written by a copy that goes into the slot one level up; a field of a
-mutable struct changes in place, and the nearest cell above it is written again
-so its readers read again; with no cell above, the write throws. Each case also
-takes the way back, and a reader cell proves that the readers of the cell see
-the write.
-"""
+# `OperationModule` — the write of `ReplaceReferencedValueOperation` into a plain
+# value, a value that is no document and holds its fields with no cell.
+#
+# The rules: a slot that a cell holds is written as it is; a carried cell with an
+# empty path is written itself; a field of an immutable struct, or an element of a
+# tuple, is written by a copy that goes into the slot one level up; a field of a
+# mutable struct changes in place, and the nearest cell above it is written again
+# so its readers read again; with no cell above, the write throws. Each case also
+# takes the way back, and a reader cell proves that the readers of the cell see
+# the write.
 
 using Test
 using ProjecturedKernel

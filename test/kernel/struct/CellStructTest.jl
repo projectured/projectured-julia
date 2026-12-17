@@ -1,8 +1,6 @@
-"""
-`@cell_struct`, called directly: the constructor that wraps each value in a cell,
-the property methods, the keyword constructor, the kinds and the type parameters.
-The tests need only the cell layer and the struct layer.
-"""
+# `@cell_struct`, called directly: the constructor that wraps each value in a cell,
+# the property methods, the keyword constructor, the kinds and the type parameters.
+# The tests need only the cell layer and the struct layer.
 
 using Test
 using ProjecturedKernel.CellModule

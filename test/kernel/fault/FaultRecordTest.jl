@@ -1,17 +1,15 @@
-"""
-`FaultModule` — one fault as a value.
-
-Confirms:
-- a long message is cut by characters, not by bytes, so a multi-byte character
-  at the cut does not make the formatting throw;
-- a short message is kept whole, as one line;
-- an origin that is a Union type gets a name, so the record does not throw, and
-  a type, a value and `nothing` give their names;
-- an exception whose own `showerror` throws gives its type name, and no
-  traceback;
-- a record with no backtrace has no traceback, and a long one is cut to twelve
-  lines.
-"""
+# `FaultModule` — one fault as a value.
+#
+# Confirms:
+# - a long message is cut by characters, not by bytes, so a multi-byte character
+#   at the cut does not make the formatting throw;
+# - a short message is kept whole, as one line;
+# - an origin that is a Union type gets a name, so the record does not throw, and
+#   a type, a value and `nothing` give their names;
+# - an exception whose own `showerror` throws gives its type name, and no
+#   traceback;
+# - a record with no backtrace has no traceback, and a long one is cut to twelve
+#   lines.
 
 using Test
 using ProjecturedKernel.FaultModule

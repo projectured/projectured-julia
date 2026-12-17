@@ -1,23 +1,21 @@
-"""
-`ProjectionModule` — the fallback method of each generic, for a projection with
-no method of its own.
-
-Confirms that:
-- the default backward map of a place that the projection printed answers the
-  canonical introduced caret: the caret that `make_introduced_reference` builds,
-  whose terminal records `Position`;
-- the default 4-argument reader and the reader of a template keep the
-  description and the domain of the change, and answer no operation for a change
-  whose route names a place below the input;
-- the default forward and backward maps answer the whole element, a printed
-  place, and a reference that has no image;
-- the default 3-argument reader gives a gesture to the gesture table of its
-  input, and maps each operation that names a place, each member of a compound,
-  the operation that a wrapper holds and each row of a collection;
-- the bridge reads the gesture of a change with no operation, and
-  `read_routed_intent` does not read a child that is the place;
-- `read_projection_gesture` fires the first rule that makes an operation.
-"""
+# `ProjectionModule` — the fallback method of each generic, for a projection with
+# no method of its own.
+#
+# Confirms that:
+# - the default backward map of a place that the projection printed answers the
+#   canonical introduced caret: the caret that `make_introduced_reference` builds,
+#   whose terminal records `Position`;
+# - the default 4-argument reader and the reader of a template keep the
+#   description and the domain of the change, and answer no operation for a change
+#   whose route names a place below the input;
+# - the default forward and backward maps answer the whole element, a printed
+#   place, and a reference that has no image;
+# - the default 3-argument reader gives a gesture to the gesture table of its
+#   input, and maps each operation that names a place, each member of a compound,
+#   the operation that a wrapper holds and each row of a collection;
+# - the bridge reads the gesture of a change with no operation, and
+#   `read_routed_intent` does not read a child that is the place;
+# - `read_projection_gesture` fires the first rule that makes an operation.
 
 using Test
 using ProjecturedKernel

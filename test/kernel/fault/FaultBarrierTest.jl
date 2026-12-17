@@ -1,19 +1,17 @@
-"""
-`FaultModule` — the barrier around one stage of work.
-
-Confirms:
-- a body that works answers its own value and resets its counter;
-- a body that throws answers the fallback, and the fault is in the store with
-  its count;
-- a counter that is not the site counts on its own, and a reset sets one
-  counter to zero;
-- an interrupt passes through and leaves no record, and a strict policy catches
-  nothing;
-- a barrier with no store still answers the fallback, and reports the fault for
-  itself; a barrier with a store leaves the report to the drain;
-- the defaults: the fallback `nothing`, the origin `:editor`, and the reference;
-- a message with a multi-byte character at the cut is caught like any other.
-"""
+# `FaultModule` — the barrier around one stage of work.
+#
+# Confirms:
+# - a body that works answers its own value and resets its counter;
+# - a body that throws answers the fallback, and the fault is in the store with
+#   its count;
+# - a counter that is not the site counts on its own, and a reset sets one
+#   counter to zero;
+# - an interrupt passes through and leaves no record, and a strict policy catches
+#   nothing;
+# - a barrier with no store still answers the fallback, and reports the fault for
+#   itself; a barrier with a store leaves the report to the drain;
+# - the defaults: the fallback `nothing`, the origin `:editor`, and the reference;
+# - a message with a multi-byte character at the cut is caught like any other.
 
 using Test
 using ProjecturedKernel.FaultModule

@@ -13,12 +13,10 @@ using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.SyntaxModule: SyntaxToText
 using ProjecturedPlatform.TextModule: TextToGraphics, TextToString
 
-"""
-Tests of the Julia notation, `JuliaToSyntax`, printed through the chain to a string.
-
-An edit of a printed document reaches the output of the same IoMap: a caller
-reads `.output` again and does not print again.
-"""
+# Tests of the Julia notation, `JuliaToSyntax`, printed through the chain to a string.
+#
+# An edit of a printed document reaches the output of the same IoMap: a caller
+# reads `.output` again and does not print again.
 
 using Test
 

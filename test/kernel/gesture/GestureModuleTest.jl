@@ -1,8 +1,6 @@
-"""
-The gesture layer: the gestures and their constructors, the reified patterns and
-their descriptions, the parser of the pattern syntax, and `@gesture_case` with a
-gesture type that the layer does not define.
-"""
+# The gesture layer: the gestures and their constructors, the reified patterns and
+# their descriptions, the parser of the pattern syntax, and `@gesture_case` with a
+# gesture type that the layer does not define.
 
 using Test
 using ProjecturedKernel.EventModule

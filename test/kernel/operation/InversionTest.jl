@@ -1,18 +1,16 @@
-"""
-`OperationModule` — the way back. Verifies `make_inverse_operation` for every
-operation this layer owns, the order `evaluate_invertible_operation!` keeps for a
-container, and the `get_slot_at` seam. Each case is one round trip: apply, then
-apply the inverse, and the document is what it was.
-
-A **test-local** operation with no method proves the default is `nothing`, and a
-test-local wrapper proves a wrapper's way back is the way back of what it holds.
-It also verifies the splice helpers that the text edits use. The lists are a
-test-local collection that keeps each element in a cell of its own, so a splice
-must give each item as it is and let the collection wrap it. A second test-local
-collection writes a value into the slot cell that is there, so the way back of an
-overwrite must hold the old value and not the slot. It replaces the slot for a cell,
-so the way back of a cell must hold the old slot.
-"""
+# `OperationModule` — the way back. Verifies `make_inverse_operation` for every
+# operation this layer owns, the order `evaluate_invertible_operation!` keeps for a
+# container, and the `get_slot_at` seam. Each case is one round trip: apply, then
+# apply the inverse, and the document is what it was.
+#
+# A **test-local** operation with no method proves the default is `nothing`, and a
+# test-local wrapper proves a wrapper's way back is the way back of what it holds.
+# It also verifies the splice helpers that the text edits use. The lists are a
+# test-local collection that keeps each element in a cell of its own, so a splice
+# must give each item as it is and let the collection wrap it. A second test-local
+# collection writes a value into the slot cell that is there, so the way back of an
+# overwrite must hold the old value and not the slot. It replaces the slot for a cell,
+# so the way back of a cell must hold the old slot.
 
 using Test
 using ProjecturedKernel

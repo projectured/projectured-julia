@@ -1,9 +1,7 @@
-"""
-`ReferenceModule` — the `@reference` / `@reference_step` construction DSL and the
-`@reference_case` pattern-matching DSL. The reference types and both DSLs are
-one `ReferenceModule`, so this whole suite lives on the reference layer's
-test folder.
-"""
+# `ReferenceModule` — the `@reference` / `@reference_step` construction DSL and the
+# `@reference_case` pattern-matching DSL. The reference types and both DSLs are
+# one `ReferenceModule`, so this whole suite lives on the reference layer's
+# test folder.
 
 using Test
 using ProjecturedKernel.ReferenceModule

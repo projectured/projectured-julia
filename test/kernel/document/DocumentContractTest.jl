@@ -1,19 +1,17 @@
-"""
-`DocumentModule` — the document contract, exercised through a test-local
-`ToyNode` type. Kernel tests must use ONLY toy documents/projections defined
-test-locally, so the concrete engine documents (Collection, Primitive,
-ScreenDocument) cannot leak in as fixtures — the resulting pressure is what
-keeps the interface sufficient.
-
-Covers:
-- `@document` field auto-wrapping in Cells,
-- `getproperty` unwraps stored Cells,
-- `SelectionDocument` and `unwrap_selection`: the live or dormant selection,
-- the seams of a wrapper: `get_wrapped_document`, `get_edited_field` and
-  `replace_wrapped_document!`,
-- `@forward_protocol` and `@adapt_map_protocol`,
-- `copy_document` round-trips a document tree (same kind and kind-converting).
-"""
+# `DocumentModule` — the document contract, exercised through a test-local
+# `ToyNode` type. Kernel tests must use ONLY toy documents/projections defined
+# test-locally, so the concrete engine documents (Collection, Primitive,
+# ScreenDocument) cannot leak in as fixtures — the resulting pressure is what
+# keeps the interface sufficient.
+#
+# Covers:
+# - `@document` field auto-wrapping in Cells,
+# - `getproperty` unwraps stored Cells,
+# - `SelectionDocument` and `unwrap_selection`: the live or dormant selection,
+# - the seams of a wrapper: `get_wrapped_document`, `get_edited_field` and
+#   `replace_wrapped_document!`,
+# - `@forward_protocol` and `@adapt_map_protocol`,
+# - `copy_document` round-trips a document tree (same kind and kind-converting).
 
 using Test
 using ProjecturedKernel.DocumentModule

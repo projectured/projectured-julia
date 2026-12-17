@@ -14,27 +14,25 @@ using ProjecturedPlatform.WidgetModule: Action, InvokeActionOperation, WidgetAle
     WidgetToggleGroup, WidgetToggleGroupToGraphicsCanvas, WidgetToolbarItem,
     WidgetToolbarItemToGraphicsCanvas
 
-"""
-`WidgetLabelToGraphicsCanvas` — the caret in the text of a label, from the lines
-that the label records (`DrawnTextLine`).
+# `WidgetLabelToGraphicsCanvas` — the caret in the text of a label, from the lines
+# that the label records (`DrawnTextLine`).
+#
+# Covers:
+# - a plain click on the text puts the caret at the character under the pointer,
+#   an Alt+click answers the same caret, which the container makes the text as a
+#   whole, and a right click and a double click answer nothing,
+# - a point there maps back to the same caret, and the caret maps forward to its
+#   place on the line, which has a box,
+# - the label draws the caret once its selection is that caret, and no caret before,
+#   and a band behind its text while the selection is the text as a whole,
+# - a move names the caret as the part under the pointer,
+# - a label of a number records its line too, as every value that it draws as a text,
+# - a badge takes the caret, the band and the move as a label does, and so do the
+#   initials of an avatar and the title and the description of an alert,
+# - a press that is bound to a label, as to a chip, acts before the caret.
 
-Covers:
-- a plain click on the text puts the caret at the character under the pointer,
-  an Alt+click answers the same caret, which the container makes the text as a
-  whole, and a right click and a double click answer nothing,
-- a point there maps back to the same caret, and the caret maps forward to its
-  place on the line, which has a box,
-- the label draws the caret once its selection is that caret, and no caret before,
-  and a band behind its text while the selection is the text as a whole,
-- a move names the caret as the part under the pointer,
-- a label of a number records its line too, as every value that it draws as a text,
-- a badge takes the caret, the band and the move as a label does, and so do the
-  initials of an avatar and the title and the description of an alert,
-- a press that is bound to a label, as to a chip, acts before the caret.
-"""
-
-_label_caret_measure = FixedMeasure(10, 18, 6, 0)
-_label_caret_printer() = WidgetLabelToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+const _LABEL_CARET_MEASURE = FixedMeasure(10, 18, 6, 0)
+_label_caret_printer() = WidgetLabelToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
 
 # The point on the label at `dx` from the start of its text, in the middle of the label.
 function _label_caret_point(iomap, dx::Int)
@@ -133,7 +131,7 @@ function test_widget_label_caret()
     end
 
     @testset "a badge takes the caret as a label does" begin
-        p = WidgetBadgeToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+        p = WidgetBadgeToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
         badge = WidgetBadge("running")
         iomap = print_document(p, nothing, badge, PrinterContext())
         caret = ConcreteReference(FieldReferenceStep("content"),
@@ -163,7 +161,7 @@ function test_widget_label_caret()
     end
 
     @testset "the initials of an avatar take the caret as a label does" begin
-        p = WidgetAvatarToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+        p = WidgetAvatarToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
         avatar = WidgetAvatar("Q1")
         iomap = print_document(p, nothing, avatar, PrinterContext())
         x, y = _label_caret_point(iomap, 6)
@@ -177,7 +175,7 @@ function test_widget_label_caret()
     end
 
     @testset "the title and the description of an alert take the caret" begin
-        p = WidgetAlertToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+        p = WidgetAlertToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
         alert = WidgetAlert("Saved"; description = "All files are written")
         iomap = print_document(p, nothing, alert, PrinterContext())
         @test [strip_reference_types(line.part) for line in iomap.drawn] ==
@@ -262,7 +260,7 @@ function test_widget_label_caret()
         @test press(two, lines, place(2), :up) === nothing
 
         # A badge takes the keys from the same helper.
-        badge_printer = WidgetBadgeToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+        badge_printer = WidgetBadgeToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
         badge = WidgetBadge("running")
         badge_io = print_document(badge_printer, nothing, badge, PrinterContext())
         set_selection!(badge, place(1))
@@ -331,7 +329,7 @@ function test_widget_label_caret()
     end
 
     @testset "an Alt+click puts the caret in the label of a button, and a plain click acts" begin
-        p = WidgetButtonToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+        p = WidgetButtonToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
         pressed = Ref(0)
         button = WidgetButton("Save"; action = _ -> (pressed[] += 1))
         iomap = print_document(p, nothing, button, PrinterContext())
@@ -375,7 +373,7 @@ function test_widget_label_caret()
         @test isempty(print_document(p, nothing, WidgetButton(""; icon = :plus), PrinterContext()).drawn)
     end
     @testset "an Alt+click puts the caret in the label of a toolbar item, and a plain click acts" begin
-        p = WidgetToolbarItemToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+        p = WidgetToolbarItemToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
         item = WidgetToolbarItem(Action("Refresh"; callback = () -> nothing))
         iomap = print_document(p, nothing, item, PrinterContext())
         label = ConcreteReference(FieldReferenceStep("action"), ConcreteReference(FieldReferenceStep("label"), EmptyReference()))
@@ -387,7 +385,7 @@ function test_widget_label_caret()
         @test isempty(print_document(p, nothing, WidgetToolbarItem(Action("Add"; icon = :plus)), PrinterContext()).drawn)
     end
     @testset "an Alt+click puts the caret in the text of an option of a toggle group, and a plain click picks" begin
-        p = WidgetToggleGroupToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+        p = WidgetToggleGroupToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
         group = WidgetToggleGroup(["By time", "By kind"])
         iomap = print_document(p, nothing, group, PrinterContext())
         @test length(iomap.drawn) == 2
@@ -409,7 +407,7 @@ function test_widget_label_caret()
         @test length(step_iomap.drawn) == 1 && strip_reference_types(only(step_iomap.drawn).part) == option(2)
     end
     @testset "an Alt+click puts the caret in the text of a link, and a plain click opens it" begin
-        p = WidgetLinkToGraphicsCanvas(WidgetTheme(); measure = _label_caret_measure)
+        p = WidgetLinkToGraphicsCanvas(WidgetTheme(); measure = _LABEL_CARET_MEASURE)
         link = WidgetLink("notes.txt", EmptyReference())
         iomap = print_document(p, nothing, link, PrinterContext())
         content = ConcreteReference(FieldReferenceStep("content"), EmptyReference())

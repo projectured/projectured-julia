@@ -1,9 +1,7 @@
-"""
-The font theme: the steps of the type scale, what a role of the font theme
-resolves to in an appearance, a scaled theme that follows a change of a step, the
-one rounding of the font scale, the two forms of a text role, and save and load of
-the font theme and of a role that names a step.
-"""
+# The font theme: the steps of the type scale, what a role of the font theme
+# resolves to in an appearance, a scaled theme that follows a change of a step, the
+# one rounding of the font scale, the two forms of a text role, and save and load of
+# the font theme and of a role that names a step.
 
 using Test
 using ProjecturedPlatform.StyleModule

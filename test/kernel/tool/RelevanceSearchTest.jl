@@ -1,9 +1,7 @@
-"""
-The search by relevance: a `RelevanceModel` that a `ToolSet` holds reads a
-description, its context and each thing the search could find, and ranks them.
-
-The models here answer from the words of the texts, so the test reads no server.
-"""
+# The search by relevance: a `RelevanceModel` that a `ToolSet` holds reads a
+# description, its context and each thing the search could find, and ranks them.
+#
+# The models here answer from the words of the texts, so the test reads no server.
 
 using Test
 using ProjecturedKernel.ToolModule
@@ -33,17 +31,25 @@ Give the number of packets a link carried.
 count_packets(link) = 0
 end
 
-# A declaration larger than one choice holds.
-module RelevanceBigToy
-for index in 1:320
-    name = Symbol("tool_", index)
-    text = "    tool_$(index)()\n\nDo the step number $(index)."
-    @eval begin
-        export $name
-        $name() = $index
-        @doc $text $name
+"""
+    _make_relevance_big_toy() -> Module
+
+Make a module with 320 exported functions, each with a docstring: a declaration
+larger than one choice holds. The functions are newer than the caller, so the
+caller reads the module with `Base.invokelatest`.
+"""
+function _make_relevance_big_toy()
+    toy = Module(:RelevanceBigToy)
+    for index in 1:320
+        name = Symbol("tool_", index)
+        text = "    tool_$(index)()\n\nDo the step number $(index)."
+        Core.eval(toy, quote
+            export $name
+            $name() = $index
+            @doc $text $name
+        end)
     end
-end
+    toy
 end
 
 # The first name of a list answer, or of an answer of one clear hit.
@@ -125,7 +131,7 @@ function test_relevance_search()
 
     @testset "a large declaration is chosen from in groups, and the best few are scored" begin
         big = ToolSet()
-        declare_api!(big, [RelevanceBigToy])
+        Base.invokelatest(declare_api!, big, [_make_relevance_big_toy()])
         groups = Int[]
         scored = Ref(0)
         big_choose(query, context, options) =
@@ -134,13 +140,14 @@ function test_relevance_search()
         big_score(query, context, texts) =
             (scored[] = length(texts); [occursin("tool_277", text) ? 0.9 : 0.1 for text in texts])
         set_relevance_model!(big, RelevanceModel("fake/big", big_score, big_choose))
-        answer = search_api(big, "the step two hundred and seventy-seven"; mode = "description")
+        answer = Base.invokelatest(search_api, big, "the step two hundred and seventy-seven";
+                                   mode = "description")
         @test _get_first_relevance_hit(answer) == "tool_277"
         # 321 entries: the module and its 320 names, in groups of 255.
         @test sort(groups) == [66, 255]
         @test scored[] == 6
         # A miss lists the modules of a declaration too large to list by name.
-        miss = search_api(big, "+zzqx")
+        miss = Base.invokelatest(search_api, big, "+zzqx")
         @test occursin("320 names in 1 modules, too many to list", miss)
         @test !occursin("tool_17", miss)
         small_miss = search_api(set, "+zzqx")

@@ -1,10 +1,8 @@
-"""
-`OperationModule` — how an operation is written for a human, in one line.
-Verifies `describe_operation` for each operation of this layer, the fallback for
-an operation type that the layer does not name, the form of a value, and the
-`(operation, root)` form, which writes a reference from the deepest titled
-document on it with `describe_reference`.
-"""
+# `OperationModule` — how an operation is written for a human, in one line.
+# Verifies `describe_operation` for each operation of this layer, the fallback for
+# an operation type that the layer does not name, the form of a value, and the
+# `(operation, root)` form, which writes a reference from the deepest titled
+# document on it with `describe_reference`.
 
 using Test
 using ProjecturedKernel

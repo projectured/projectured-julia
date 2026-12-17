@@ -1,7 +1,5 @@
-"""
-The playback layer: the bootstrap form of `play_live!` starts a backend with the
-calls and the order of `make_editor`, and quits the backend at the end.
-"""
+# The playback layer: the bootstrap form of `play_live!` starts a backend with the
+# calls and the order of `make_editor`, and quits the backend at the end.
 
 using Test
 using ProjecturedKernel.BackendModule

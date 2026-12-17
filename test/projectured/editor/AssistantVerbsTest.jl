@@ -622,19 +622,6 @@ function _collect_guide_names(guide::AbstractString)
     unique(names)
 end
 
-"""
-    test_assistant_documentation(api = make_editor_api())
-
-Every name of `api` from a package of the editor carries what a model reads to use
-it: a "Use it to" line, an example that parses, and a "See also" line, which names
-only what the model can write. Every name that `APPLICATION_SYSTEM` and the paragraph of
-the loaded domains write in backticks is a name that the model can write, or a tool
-or an argument of a tool, and so is every name of the orientation guide, which the
-text names. The names
-that only the person calls are not offered, and a function of `api` that takes a
-document takes a part of that document too.
-"""
-
 # The verbs of main whose documentation lacks a "Use it to" line, a "See also" line
 # or an example that parses, on main 2026-11-20, not studied yet.
 # Whether a model writes `name` after the `using` of a standard library of the
@@ -655,6 +642,18 @@ const _VERB_EXAMPLE_KNOWN_CALLS = Set{Tuple{String,String}}([
     ("TaskModule.describe_task", "get_task_document_result"),
 ])
 
+"""
+    test_assistant_documentation(api = make_editor_api())
+
+Every name of `api` from a package of the editor carries what a model reads to use
+it: a "Use it to" line, an example that parses, and a "See also" line, which names
+only what the model can write. Every name that `APPLICATION_SYSTEM` and the paragraph of
+the loaded domains write in backticks is a name that the model can write, or a tool
+or an argument of a tool, and so is every name of the orientation guide, which the
+text names. The names
+that only the person calls are not offered, and a function of `api` that takes a
+document takes a part of that document too.
+"""
 function test_assistant_documentation(api = make_editor_api())
 @testset "the names that only the person calls carry no mark and are not offered" begin
     set = declare_api!(ToolSet(), api)

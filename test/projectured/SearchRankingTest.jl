@@ -3,13 +3,11 @@ using ProjecturedKernelExample: SearchQuestion, SearchRanker, make_candidate_tex
     make_cascade_ranker, make_classifier_ranker, make_guide_units, make_tree_ranker,
     make_word_ranker, measure_search_rankings
 
-"""
-Rankings of a search compared on the same questions: the shapes that score, the
-shapes that choose before they score, and the counts the measurement prints.
-
-The classifiers are replaced here by functions that answer from the names, so
-the test reads no model and no server.
-"""
+# Rankings of a search compared on the same questions: the shapes that score, the
+# shapes that choose before they score, and the counts the measurement prints.
+#
+# The classifiers are replaced here by functions that answer from the names, so
+# the test reads no model and no server.
 
 using Test
 

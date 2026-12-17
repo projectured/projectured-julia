@@ -21,7 +21,7 @@ using ProjecturedPlatform.StyleModule: Appearance, AppearanceColors, AppearanceS
 using ProjecturedPlatform.UndoModule: UndoBuffer
 using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetTheme
 
-_aw_measure = FixedMeasure(8, 12, 4, 0)
+const _AW_MEASURE = FixedMeasure(8, 12, 4, 0)
 
 # A projection that answers one key under Ctrl with its own operation, as a view
 # that binds the key does, and passes every other input to `inner`.
@@ -39,7 +39,7 @@ function ProjecturedKernel.ProjectionModule.read_intent(p::AwKeyProjection, recu
     read_intent(p.inner, recursion, change, iomap)
 end
 
-_aw_natural(appearance) = NaturalToGraphics(; measure = _aw_measure, appearance)
+_aw_natural(appearance) = NaturalToGraphics(; measure = _AW_MEASURE, appearance)
 _aw_key(key; alt = false) = KeyDown(key, ModifierKeys(ctrl = true, alt = alt); time = 0.0)
 
 # An editor on `document` with the appearance wrapper and no window and no tabs,

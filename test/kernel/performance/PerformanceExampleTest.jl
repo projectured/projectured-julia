@@ -1,8 +1,6 @@
-"""
-The walkthrough of the performance layer: the REPL session that
-`print_performance_example` prints, line for line. The one line that shows the
-switch of the counters says what this build has, so the test passes in both builds.
-"""
+# The walkthrough of the performance layer: the REPL session that
+# `print_performance_example` prints, line for line. The one line that shows the
+# switch of the counters says what this build has, so the test passes in both builds.
 
 using Test
 using ProjecturedKernel.PerformanceModule: PERFORMANCE_COUNTERS_ENABLED

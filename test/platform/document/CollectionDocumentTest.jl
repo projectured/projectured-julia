@@ -1,12 +1,10 @@
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 
-"""
-`CollectionModule` — the reactive collection documents. Covers the `CellVector`
-container protocol and the lazy `ListNode` chain (thunks, `take_first`,
-infinite lists). The seam method `child_reference_steps(::CellVector)` that
-base registers onto the kernel's `OperationModule` generic is validated by the
-kernel operation-layer test through the default fieldnames-walk.
-"""
+# `CollectionModule` — the reactive collection documents. Covers the `CellVector`
+# container protocol and the lazy `ListNode` chain (thunks, `take_first`,
+# infinite lists). The seam method `child_reference_steps(::CellVector)` that
+# base registers onto the kernel's `OperationModule` generic is validated by the
+# kernel operation-layer test through the default fieldnames-walk.
 
 # A schema with typed list fields: the native layout holds a plain vector, and the
 # cell layout holds the list of the field. A list of a schema holds its family.

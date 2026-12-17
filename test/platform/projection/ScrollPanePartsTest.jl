@@ -1,11 +1,9 @@
 using ProjecturedPlatform.StyleModule: FixedMeasure
 
-"""
-Tests for a `WidgetScrollPane` whose content prints to a `ScrollLayout`: the pane
-takes the parts apart, puts each in a viewport of its own, moves the center on
-both axes and each edge on one, offers the content the view of the center, and
-gives the content a point in the frame in which the parts are put together.
-"""
+# Tests for a `WidgetScrollPane` whose content prints to a `ScrollLayout`: the pane
+# takes the parts apart, puts each in a viewport of its own, moves the center on
+# both axes and each edge on one, offers the content the view of the center, and
+# gives the content a point in the frame in which the parts are put together.
 
 using Test
 using ProjecturedKernel.EventModule: MouseScroll

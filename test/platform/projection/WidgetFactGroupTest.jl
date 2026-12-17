@@ -15,10 +15,10 @@ using ProjecturedPlatform.StyleModule: FixedMeasure, StyleColor, compute_line_bo
 using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetBadge, WidgetButton,
     WidgetFact, WidgetFactGroup, WidgetTheme, WidgetToGraphics
 
-_fact_stub = FixedMeasure(10, 18, 6, 0)      # every character is 10 wide, every line 18 tall
-_fact_theme = compute_theme_defaults(WidgetTheme)
-_fact_proj() = RecursiveProjection(TypeDispatchingProjection(WidgetToGraphics(; measure = _fact_stub).dispatch))
-_fact_line = compute_line_box(_fact_stub, "x", _fact_theme.font).height   # one line of the theme font
+const _FACT_MEASURE = FixedMeasure(10, 18, 6, 0)      # every character is 10 wide, every line 18 tall
+const _FACT_THEME = compute_theme_defaults(WidgetTheme)
+_fact_proj() = RecursiveProjection(TypeDispatchingProjection(WidgetToGraphics(; measure = _FACT_MEASURE).dispatch))
+const _FACT_LINE_HEIGHT = compute_line_box(_FACT_MEASURE, "x", _FACT_THEME.font).height   # one line of the theme font
 
 # Every GraphicsText under a canvas as (text, x, y, colour), in the frame of the canvas.
 function _fact_texts(canvas, ox = 0, oy = 0, found = Tuple{String,Int,Int,StyleColor}[])
@@ -52,9 +52,9 @@ end
 
 function test_widget_fact_group()
     @testset "WidgetFactGroup" begin
-        column_gap = Int(_fact_theme.form_column_gap)
-        row_gap = Int(_fact_theme.form_row_gap)
-        title_gap = Int(_fact_theme.title_gap)
+        column_gap = Int(_FACT_THEME.form_column_gap)
+        row_gap = Int(_FACT_THEME.form_row_gap)
+        title_gap = Int(_FACT_THEME.title_gap)
 
         @testset "a pair becomes a fact, and the rows draw in order" begin
             group = WidgetFactGroup(["configuration" => "Fifo1", "run" => "#0", "exit code" => 0])
@@ -77,21 +77,21 @@ function test_widget_fact_group()
             @test value_x[1] == label_x[1] + 10 * length("configuration") + column_gap
             # The rows are one line each, `row_gap` apart.
             ys = [_fact_find(texts, label)[3] for label in ("configuration", "run", "exit code")]
-            @test diff(ys) == [_fact_line + row_gap, _fact_line + row_gap]
+            @test diff(ys) == [_FACT_LINE_HEIGHT + row_gap, _FACT_LINE_HEIGHT + row_gap]
             # The title stands above the first row, `title_gap` over it, in the bold title colour.
             title = _fact_find(texts, "Run")
             @test title[2] == label_x[1]
-            @test ys[1] - title[3] == _fact_line + title_gap
-            @test is_color_equal(title[4], _fact_theme.foreground)
+            @test ys[1] - title[3] == _FACT_LINE_HEIGHT + title_gap
+            @test is_color_equal(title[4], _FACT_THEME.foreground)
         end
 
         @testset "a label is muted and a value has the text colour" begin
             group = WidgetFactGroup(["run" => "#0"])
             _, iomap = _fact_print(group)
             texts = _fact_texts(iomap.output)
-            @test is_color_equal(_fact_find(texts, "run")[4], _fact_theme.muted_foreground)
-            @test is_color_equal(_fact_find(texts, "#0")[4], _fact_theme.foreground)
-            @test !is_color_equal(_fact_theme.muted_foreground, _fact_theme.foreground)
+            @test is_color_equal(_fact_find(texts, "run")[4], _FACT_THEME.muted_foreground)
+            @test is_color_equal(_fact_find(texts, "#0")[4], _FACT_THEME.foreground)
+            @test !is_color_equal(_FACT_THEME.muted_foreground, _FACT_THEME.foreground)
         end
 
         @testset "a long string wraps in the value column of a narrow offer" begin
@@ -106,7 +106,7 @@ function test_widget_fact_group()
             @test all(entry -> length(entry[1]) <= room, lines)
             @test join((entry[1] for entry in lines), " ") == "alpha beta gamma delta"
             @test allequal(entry[2] for entry in lines)
-            @test diff([entry[3] for entry in lines]) == fill(_fact_line, length(lines) - 1)
+            @test diff([entry[3] for entry in lines]) == fill(_FACT_LINE_HEIGHT, length(lines) - 1)
             @test Int(iomap.output.w[]) <= 150
         end
 
@@ -127,7 +127,7 @@ function test_widget_fact_group()
             @test strip_reference_types(caret.path) == _fact_place(2, "label", 0)
             # The value sits in the value column, on the row of its label.
             @test go[2] > _fact_find(texts, "ok")[2]
-            @test abs(go[3] - _fact_find(texts, "action")[3]) <= 2 * _fact_line
+            @test abs(go[3] - _fact_find(texts, "action")[3]) <= 2 * _FACT_LINE_HEIGHT
         end
 
         @testset "a reference into facts[i].value maps to the document and back" begin
@@ -212,7 +212,7 @@ function test_widget_fact_group()
             # A fact selected as a whole draws the band over its row.
             evaluate_operation((document = group,), ReplaceSelectionOperation(fact))
             @test length(bands()) == 1
-            @test (Int(only(bands()).x), Int(only(bands()).h)) == (run[2], _fact_line)
+            @test (Int(only(bands()).x), Int(only(bands()).h)) == (run[2], _FACT_LINE_HEIGHT)
             set_selection!(group, nothing)
             @test isempty(_fact_carets(iomap.output))
             @test isempty(bands())

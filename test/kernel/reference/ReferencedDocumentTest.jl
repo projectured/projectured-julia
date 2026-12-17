@@ -1,9 +1,7 @@
-"""
-`ReferencedDocument` and `DocumentLocator` over a test-local tree of toy documents:
-a referenced document acts like its document, every document or collection it
-answers holds the reference to its place, and a document that is given one keeps
-its document.
-"""
+# `ReferencedDocument` and `DocumentLocator` over a test-local tree of toy documents:
+# a referenced document acts like its document, every document or collection it
+# answers holds the reference to its place, and a document that is given one keeps
+# its document.
 
 using Test
 using ProjecturedKernel.ReferenceModule

@@ -35,11 +35,20 @@ struct _TaskOperationSpy
     seen::Vector{Any}
 end
 
-for operation_type in (StartTaskGroupOperation, StopTaskGroupOperation, StopTaskOperation,
-                       RerunTaskGroupOperation, CloseTaskGroupOperation)
-    @eval ProjecturedKernel.OperationModule.evaluate_operation(spy::_TaskOperationSpy, operation::$operation_type) =
-        (push!(spy.seen, operation); evaluate_operation(spy.editor, operation))
+function _record_task_operation(spy::_TaskOperationSpy, operation)
+    push!(spy.seen, operation)
+    evaluate_operation(spy.editor, operation)
 end
+ProjecturedKernel.OperationModule.evaluate_operation(spy::_TaskOperationSpy, operation::StartTaskGroupOperation) =
+    _record_task_operation(spy, operation)
+ProjecturedKernel.OperationModule.evaluate_operation(spy::_TaskOperationSpy, operation::StopTaskGroupOperation) =
+    _record_task_operation(spy, operation)
+ProjecturedKernel.OperationModule.evaluate_operation(spy::_TaskOperationSpy, operation::StopTaskOperation) =
+    _record_task_operation(spy, operation)
+ProjecturedKernel.OperationModule.evaluate_operation(spy::_TaskOperationSpy, operation::RerunTaskGroupOperation) =
+    _record_task_operation(spy, operation)
+ProjecturedKernel.OperationModule.evaluate_operation(spy::_TaskOperationSpy, operation::CloseTaskGroupOperation) =
+    _record_task_operation(spy, operation)
 
 # Press the first button `label` of the pane of `document`, or the last when
 # `last_one`, which `spy` evaluates.

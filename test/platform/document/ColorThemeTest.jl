@@ -1,10 +1,8 @@
-"""
-The palettes, the kinds of colour of a theme and the colour theme: a step of a
-ramp and a role resolve in the colour settings of an appearance, a scaled theme
-follows a change of a setting and of a fine-tune, each palette meets the contrast
-rules in each mode and contrast, and save and load keep the settings and the
-fine-tunes.
-"""
+# The palettes, the kinds of colour of a theme and the colour theme: a step of a
+# ramp and a role resolve in the colour settings of an appearance, a scaled theme
+# follows a change of a setting and of a fine-tune, each palette meets the contrast
+# rules in each mode and contrast, and save and load keep the settings and the
+# fine-tunes.
 
 using Test
 using ProjecturedPlatform.StyleModule

@@ -16,11 +16,9 @@ using ProjecturedPlatform.NaturalModule: NaturalToGraphics
 using ProjecturedPlatform.StyleModule: FixedMeasure
 using ProjecturedPlatform.WidgetModule: WidgetLabel, WidgetMenuItem
 
-"""
-The views of a cell: the automatic choice, the rows of a part as a table, the
-menus that choose a view and an aggregate, and the version of the source that an
-edit in a cell moves.
-"""
+# The views of a cell: the automatic choice, the rows of a part as a table, the
+# menus that choose a view and an aggregate, and the version of the source that an
+# edit in a cell moves.
 
 function test_pivot_cell_views()
 @testset "the views of a cell" begin

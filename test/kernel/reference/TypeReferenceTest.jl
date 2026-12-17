@@ -1,12 +1,10 @@
-"""
-`ReferenceModule` — the node types of a path in the folded form, over test-local
-documents. A `TypeReferenceStep` is the token that `@reference` writes for a
-`::T`, and `fold_reference_types` folds it into the `type` of a path node. A path
-that is stored, walked or matched records its types on its nodes, so
-`annotate_reference_types` fills them in against a document, `strip_reference_types`
-takes them out, and `get_valid_reference_prefix` cuts a path where a type no longer
-holds.
-"""
+# `ReferenceModule` — the node types of a path in the folded form, over test-local
+# documents. A `TypeReferenceStep` is the token that `@reference` writes for a
+# `::T`, and `fold_reference_types` folds it into the `type` of a path node. A path
+# that is stored, walked or matched records its types on its nodes, so
+# `annotate_reference_types` fills them in against a document, `strip_reference_types`
+# takes them out, and `get_valid_reference_prefix` cuts a path where a type no longer
+# holds.
 
 using Test
 using ProjecturedKernel.DocumentModule: @document

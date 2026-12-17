@@ -34,7 +34,6 @@ function test_odbc_layering()
 end
 
 "Run the ODBC database + catalog suite (skips when no DB is reachable)."
-
 const test_odbc = TestSuite("ProjecturedODBC", [
     test_odbc_adapter,
     test_odbc_database_no_db,

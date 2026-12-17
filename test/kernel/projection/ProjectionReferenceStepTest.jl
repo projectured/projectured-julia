@@ -1,13 +1,11 @@
-"""
-`ProjectionReferenceStep` — the step of a caret on an element that a projection
-printed.
-
-Confirms that two carets that `make_introduced_reference` builds apart, for one
-projection and one output path, are equal, have one hash, and are one key of a
-`Set`. Also confirms when two steps are equal, the short form that a log shows,
-the `.proj` step of the reference literal and its match, and what an introduced
-caret names.
-"""
+# `ProjectionReferenceStep` — the step of a caret on an element that a projection
+# printed.
+#
+# Confirms that two carets that `make_introduced_reference` builds apart, for one
+# projection and one output path, are equal, have one hash, and are one key of a
+# `Set`. Also confirms when two steps are equal, the short form that a log shows,
+# the `.proj` step of the reference literal and its match, and what an introduced
+# caret names.
 
 using Test
 using ProjecturedKernel.DocumentModule: @document

@@ -1,8 +1,6 @@
-"""
-The fault scope of a computation: a computation made inside `run_in_cell_fault_scope`
-keeps the scope, a mutable scope weakly, and when it throws it hands the fault to
-that scope. The tests need only the cell layer.
-"""
+# The fault scope of a computation: a computation made inside `run_in_cell_fault_scope`
+# keeps the scope, a mutable scope weakly, and when it throws it hands the fault to
+# that scope. The tests need only the cell layer.
 
 using Test
 using ProjecturedKernel.CellModule

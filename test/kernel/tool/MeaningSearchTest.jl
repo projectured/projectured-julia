@@ -1,7 +1,5 @@
-"""
-The search by description: the meaning model a backend gives a `ToolSet`, and
-how the vectors it computes rank what a description finds.
-"""
+# The search by description: the meaning model a backend gives a `ToolSet`, and
+# how the vectors it computes rank what a description finds.
 
 using Test
 using ProjecturedKernel.ToolModule

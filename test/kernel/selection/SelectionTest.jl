@@ -1,20 +1,18 @@
-"""
-`SelectionModule` — the writers of the selection, over test-local documents.
-
-Covers:
-- `set_selection!` and `clear_selection!` write and clear the path in each
-  document along it, and `set_selection!` answers the document it wrote,
-- a path that does not match throws `SelectionMismatchException` and writes no cell,
-- `replace_selection!` clears the branch that the new path leaves,
-- a caret move in one leaf writes no `selection` cell of an ancestor,
-- a keeper keeps the branch that the focus leaves as dormant, and a later write
-  makes it live again,
-- a write of the stored path gives its part to a document that a write of a value
-  put on the path, and writes no cell when each document holds its part,
-- `map_selection_forward` carries the live or dormant state to the image, also
-  from a document of the native layout, whose selection is a plain value,
-- `@selected` builds a path typed against the document that it builds.
-"""
+# `SelectionModule` — the writers of the selection, over test-local documents.
+#
+# Covers:
+# - `set_selection!` and `clear_selection!` write and clear the path in each
+#   document along it, and `set_selection!` answers the document it wrote,
+# - a path that does not match throws `SelectionMismatchException` and writes no cell,
+# - `replace_selection!` clears the branch that the new path leaves,
+# - a caret move in one leaf writes no `selection` cell of an ancestor,
+# - a keeper keeps the branch that the focus leaves as dormant, and a later write
+#   makes it live again,
+# - a write of the stored path gives its part to a document that a write of a value
+#   put on the path, and writes no cell when each document holds its part,
+# - `map_selection_forward` carries the live or dormant state to the image, also
+#   from a document of the native layout, whose selection is a plain value,
+# - `@selected` builds a path typed against the document that it builds.
 
 using Test
 using ProjecturedKernel.CellModule: Cell, @computation, is_cell_valid

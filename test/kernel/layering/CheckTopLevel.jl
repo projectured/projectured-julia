@@ -6,11 +6,10 @@
 # and its reason.
 #
 # The guard reads the files that the load of a package evaluates: the include
-# tree of `package/<Name>/src/<Name>.jl` inside `source/` and `package/`, and the
-# package extensions in `package/<Name>/ext/`. It parses each file with
-# `Meta.parseall` and loads no package. A script that a person or Pkg runs, such
-# as `runtests.jl`, is not a file of a load, and neither is a file under `test/`
-# that a test package includes.
+# tree of `package/<Name>/src/<Name>.jl` inside `source/`, `package/` and
+# `test/`, and the package extensions in `package/<Name>/ext/`. It parses each
+# file with `Meta.parseall` and loads no package. A script that a person or Pkg
+# runs, such as `runtests.jl`, is not a file of a load.
 #
 # A form declares when it is
 #
@@ -50,8 +49,9 @@ constant whose value compiles the recorded calls when a build loads the package
 const TOP_LEVEL_DECLARING_MACROS = Set{Symbol}(Symbol.([
     "@enum",
     "@adapt_map_protocol", "@cell_struct", "@command", "@compile_ahead", "@content_view",
-    "@document", "@domain", "@forward_protocol", "@forward_vector_protocol", "@gestures",
-    "@insertion", "@iomap", "@_printer_only", "@projection", "@projection_template",
+    "@document", "@document_preset", "@domain", "@forward_protocol",
+    "@forward_vector_protocol", "@gesture_set", "@gestures", "@insertion",
+    "@iomap", "@_printer_only", "@projection", "@projection_template",
     "@rst_flat", "@rst_indented", "@settings", "@theme"]))
 
 """
@@ -288,10 +288,12 @@ end
 """
     is_source_label(label) -> Bool
 
-Whether a path relative to the repository is in `source/` or in `package/`.
+Whether a path relative to the repository is in `source/`, in `package/` or in
+`test/`.
 """
-is_source_label(label) = startswith(label, "source" * Base.Filesystem.path_separator) ||
-                         startswith(label, "package" * Base.Filesystem.path_separator)
+is_source_label(label) =
+    any(folder -> startswith(label, folder * Base.Filesystem.path_separator),
+        ("source", "package", "test"))
 
 """
     collect_package_top_level(repository_root, package_name, declaring_macros) -> (; files, violations)
@@ -431,7 +433,8 @@ function test_top_level_checker()
         mkpath(joinpath(root, "package", "Small", "src"))
         mkpath(joinpath(root, "package", "Small", "ext"))
         mkpath(joinpath(root, "source", "small"))
-        mkpath(joinpath(root, "test"))
+        mkpath(joinpath(root, "test", "small"))
+        mkpath(joinpath(root, "tool"))
         write(joinpath(root, "package", "Small", "src", "Small.jl"), """
             \"\"\"
                 Small
@@ -443,7 +446,8 @@ function test_top_level_checker()
             import Base: show
             export area
             include("../../../source/small/Shapes.jl")
-            include("../../../test/Script.jl")
+            include("../../../test/small/AreaTest.jl")
+            include("../../../tool/Script.jl")
             end
             """)
         write(joinpath(root, "package", "Small", "ext", "SmallExt.jl"), """
@@ -451,7 +455,8 @@ function test_top_level_checker()
             __init__() = nothing
             end
             """)
-        write(joinpath(root, "test", "Script.jl"), "for name in 1:2; end\n")
+        write(joinpath(root, "test", "small", "AreaTest.jl"), "for name in 1:2; end\n")
+        write(joinpath(root, "tool", "Script.jl"), "for name in 1:2; end\n")
         write(joinpath(root, "source", "small", "Shapes.jl"), """
             const _HERE = normpath(joinpath(@__DIR__, "."))
             include(joinpath(_HERE, "Kinds.jl"))
@@ -501,7 +506,8 @@ function test_top_level_checker()
 
         found = collect_top_level_violations(root, ["Small"])
         @test found.files == ["package/Small/src/Small.jl", "source/small/Shapes.jl",
-                              "source/small/Kinds.jl", "package/Small/ext/SmallExt.jl"]
+                              "source/small/Kinds.jl", "test/small/AreaTest.jl",
+                              "package/Small/ext/SmallExt.jl"]
         @test found.violations == ["source/small/Kinds.jl:1 a `for` loop",
                                    "source/small/Kinds.jl:4 a call of `push!`",
                                    "source/small/Kinds.jl:5 a global variable with no `const`",
@@ -509,6 +515,7 @@ function test_top_level_checker()
                                    "source/small/Kinds.jl:7 a call of the macro `@twice`",
                                    "source/small/Kinds.jl:8 a call of `push!`",
                                    "source/small/Kinds.jl:11 a docstring that documents nothing",
+                                   "test/small/AreaTest.jl:1 a `for` loop",
                                    "package/Small/ext/SmallExt.jl:2 defines `__init__`"]
 
         # A macro that the caller names as declaring, and an `__init__` of a process.
@@ -518,7 +525,7 @@ function test_top_level_checker()
                                                               "reads a fact of the machine"])
         @test !any(contains("@twice"), named.violations)
         @test !any(startswith("package/Small/ext/SmallExt.jl"), named.violations)
-        @test length(named.violations) == 6
+        @test length(named.violations) == 7
 
         # The known list excuses a form by its text without the line, and an entry
         # that excuses nothing is stale.
@@ -526,7 +533,7 @@ function test_top_level_checker()
                  "source/small/Kinds.jl a `while` loop" => "a reason"]
         split = split_known_violations(found.violations, known; list_name = "the list")
         @test split.listed == ["source/small/Kinds.jl:1 a `for` loop"]
-        @test length(split.new) == 7
+        @test length(split.new) == 8
         @test split.stale == ["source/small/Kinds.jl a `while` loop: is not a violation now; " *
                               "remove it from the list"]
 

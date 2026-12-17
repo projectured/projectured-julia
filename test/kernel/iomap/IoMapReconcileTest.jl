@@ -1,9 +1,7 @@
-"""
-`IoMapModule` — the reconcilers that keep the IoMap of a child while its element
-stays in the collection, and give each child a cell of its index that follows a
-move. The elements are `Ref`s in a cell, so each one is an object of its own, and
-the `make_iomap` of each test counts its calls.
-"""
+# `IoMapModule` — the reconcilers that keep the IoMap of a child while its element
+# stays in the collection, and give each child a cell of its index that follows a
+# move. The elements are `Ref`s in a cell, so each one is an object of its own, and
+# the `make_iomap` of each test counts its calls.
 
 using Test
 using ProjecturedKernel.CellModule: Cell, ImmutableCell

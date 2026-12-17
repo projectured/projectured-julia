@@ -1,9 +1,7 @@
-"""
-`@projection` — the codegen that declares a projection type. Verifies the default
-supertype and a supertype that the declaration gives, the fields that read and
-write through their cells and that a computation follows, the keyword constructor
-of a declaration with a default, and the export of the declared type.
-"""
+# `@projection` — the codegen that declares a projection type. Verifies the default
+# supertype and a supertype that the declaration gives, the fields that read and
+# write through their cells and that a computation follows, the keyword constructor
+# of a declaration with a default, and the export of the declared type.
 
 using Test
 using ProjecturedKernel.CellModule: Cell, @computation

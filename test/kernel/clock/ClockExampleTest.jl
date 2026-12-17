@@ -1,7 +1,5 @@
-"""
-The walkthrough of the clock layer: the REPL session that `print_clock_example`
-prints, line for line.
-"""
+# The walkthrough of the clock layer: the REPL session that `print_clock_example`
+# prints, line for line.
 
 using Test
 using ProjecturedKernelExample: print_clock_example

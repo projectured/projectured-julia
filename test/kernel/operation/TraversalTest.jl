@@ -1,12 +1,10 @@
-"""
-`OperationModule` — the open `child_reference_steps` traversal seam. Verifies
-the default fieldnames-walk enumerates a document's children and that a
-test-local override can name children differently (the seam pressure).
-
-It also verifies the "next hole" walk of `SelectNextInsertionOperation`: the
-selection goes to the next document in pre-order for which the predicate holds,
-with the cursor suffix, and stays at the last one.
-"""
+# `OperationModule` — the open `child_reference_steps` traversal seam. Verifies
+# the default fieldnames-walk enumerates a document's children and that a
+# test-local override can name children differently (the seam pressure).
+#
+# It also verifies the "next hole" walk of `SelectNextInsertionOperation`: the
+# selection goes to the next document in pre-order for which the predicate holds,
+# with the cursor suffix, and stays at the last one.
 
 using Test
 using ProjecturedKernel

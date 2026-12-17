@@ -17,7 +17,6 @@ function test_tulip_layering()
 end
 
 "Run the Tulip constraint-solver suite."
-
 const test_tulip = TestSuite("ProjecturedTulip", [
     test_constraint_solver,
 ])

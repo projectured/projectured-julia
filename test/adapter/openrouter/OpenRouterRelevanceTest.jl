@@ -1,8 +1,6 @@
-"""
-The relevance model on the Decisions API: the requests it builds, the answers it
-reads, its batches, its tries, and its memory of answers. A stand-in answers
-every request from what it asks, so nothing reaches the network.
-"""
+# The relevance model on the Decisions API: the requests it builds, the answers it
+# reads, its batches, its tries, and its memory of answers. A stand-in answers
+# every request from what it asks, so nothing reaches the network.
 
 # A stand-in for the network. It keeps every request it gets, and answers a
 # `noul` with 0.9 when the text of the entry holds `liked` and 0.1 when not, and

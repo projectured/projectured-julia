@@ -1,16 +1,14 @@
 using ProjecturedJulia.JuliaModule: JuliaAssignment, JuliaCall, JuliaFunction,
     JuliaIdentifier, JuliaInteger, JuliaLet, JuliaModuleDefinition, JuliaString
 
-"""
-Round-trip tests for the Julia domain's parser and printer: ordinary Julia
-goes in, the same Julia comes back.
-
-The domain exists so a document can *be* a program, and the tutorial's pages
-embed definitions out of real source files — which means the parser has to read
-what people actually write, not a subset. Each case below is a construct that
-appeared in a real file and stopped the whole file from parsing, since
-`definition(file(f), name)` parses `f` whole before picking a node out of it.
-"""
+# Round-trip tests for the Julia domain's parser and printer: ordinary Julia
+# goes in, the same Julia comes back.
+#
+# The domain exists so a document can *be* a program, and the tutorial's pages
+# embed definitions out of real source files — which means the parser has to read
+# what people actually write, not a subset. Each case below is a construct that
+# appeared in a real file and stopped the whole file from parsing, since
+# `definition(file(f), name)` parses `f` whole before picking a node out of it.
 
 using Test
 using ProjecturedJulia.JuliaModule: parse_julia, JuliaBlock, JuliaBegin, JuliaToplevel, JuliaDocstring,

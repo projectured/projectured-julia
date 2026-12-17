@@ -1,9 +1,7 @@
-"""
-The standard recognitions of the gesture layer, each alone: inputs in, the next
-state, the gestures, the deadline and the hold out. A recognition is pure, so a
-test reads it with no projection and no editor, and the times of the inputs make
-every case exact.
-"""
+# The standard recognitions of the gesture layer, each alone: inputs in, the next
+# state, the gestures, the deadline and the hold out. A recognition is pure, so a
+# test reads it with no projection and no editor, and the times of the inputs make
+# every case exact.
 
 using Test
 using ProjecturedKernel.EventModule

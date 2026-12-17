@@ -1,9 +1,7 @@
-"""
-The table interface of `CollectionModule`: a vector of named tuples and a named
-tuple of vectors give the same rows, the same columns and the same parts, a
-part of a part is a part of the table, and a referenced document of a table is
-the table of its document.
-"""
+# The table interface of `CollectionModule`: a vector of named tuples and a named
+# tuple of vectors give the same rows, the same columns and the same parts, a
+# part of a part is a part of the table, and a referenced document of a table is
+# the table of its document.
 
 function test_table_interface()
 @testset "TableInterface" begin

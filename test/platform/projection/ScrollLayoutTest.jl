@@ -3,11 +3,9 @@ using ProjecturedPlatform.GraphicsModule: PointReferenceStep
 using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
 using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetToGraphics
 
-"""
-Tests for `ScrollLayout` in a place that does not scroll it: the parts in three
-columns and three rows, the range that the center gets, and the references and
-the clicks that reach a part.
-"""
+# Tests for `ScrollLayout` in a place that does not scroll it: the parts in three
+# columns and three rows, the range that the center gets, and the references and
+# the clicks that reach a part.
 
 using Test
 using ProjecturedKernel.GestureModule: MouseClick

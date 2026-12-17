@@ -1,24 +1,22 @@
-"""
-`PrinterContext` — the range that a parent gives on each axis.
-
-Confirms:
-- the three states of an axis: exact (the minimum and the maximum are one
-  cell), bounded (a maximum and no minimum) and free (neither);
-- each helper changes only the axis it is given, and keeps the other;
-- `get_exact_width` / `get_exact_height` read the extent of an exact range and
-  `nothing` otherwise;
-- `with_free_axis` takes the axis `:x` or `:y`, and throws for any other;
-- a child context, a new clock and a new property keep the ranges;
-- the space of an offer is 0 at the root, a function that makes an offer states
-  it and gives 0 where it states none, and a child context, a new clock and a
-  new property keep it;
-- `with_inner_size` keeps the state of each axis and reduces each extent, and
-  `with_size_range` sets both ends of an axis;
-- `get_property` reads a property with a default, and `with_property` copies;
-- a child context of a document records the type of each node;
-- the path of a context is a cell: a fixed path is an `ImmutableCell`, and the
-  child of a path that can move follows it, as does a path derived from it.
-"""
+# `PrinterContext` — the range that a parent gives on each axis.
+#
+# Confirms:
+# - the three states of an axis: exact (the minimum and the maximum are one
+#   cell), bounded (a maximum and no minimum) and free (neither);
+# - each helper changes only the axis it is given, and keeps the other;
+# - `get_exact_width` / `get_exact_height` read the extent of an exact range and
+#   `nothing` otherwise;
+# - `with_free_axis` takes the axis `:x` or `:y`, and throws for any other;
+# - a child context, a new clock and a new property keep the ranges;
+# - the space of an offer is 0 at the root, a function that makes an offer states
+#   it and gives 0 where it states none, and a child context, a new clock and a
+#   new property keep it;
+# - `with_inner_size` keeps the state of each axis and reduces each extent, and
+#   `with_size_range` sets both ends of an axis;
+# - `get_property` reads a property with a default, and `with_property` copies;
+# - a child context of a document records the type of each node;
+# - the path of a context is a cell: a fixed path is an `ImmutableCell`, and the
+#   child of a path that can move follows it, as does a path derived from it.
 
 using Test
 using ProjecturedKernel.ProjectionModule: PrinterContext, make_child_context, with_exact_size,

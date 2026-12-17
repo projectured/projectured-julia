@@ -1,17 +1,15 @@
-"""
-`@document`'s **emitted constructor surface** — Rule Y (positional defaults) and
-Rule C (single-collection element sugar).
-
-These rules are the subtlest part of the macro. They are tested here by counting
-and calling the *methods* the macro emits, which is the macro's actual public
-contract.
-
-The Rule C cases use a **test-local collection**, `DmCollection`. Rule C finds a
-collection field through `is_collection_field_type(::Val{name})`, keyed on the
-declared type's *symbol*, and this file registers `Val{:DmCollection}` before its
-first `@document`. The real `CellVector` lives in the collection package above the
-kernel, and the kernel test package does not load it.
-"""
+# `@document`'s **emitted constructor surface** — Rule Y (positional defaults) and
+# Rule C (single-collection element sugar).
+#
+# These rules are the subtlest part of the macro. They are tested here by counting
+# and calling the *methods* the macro emits, which is the macro's actual public
+# contract.
+#
+# The Rule C cases use a **test-local collection**, `DmCollection`. Rule C finds a
+# collection field through `is_collection_field_type(::Val{name})`, keyed on the
+# declared type's *symbol*, and this file registers `Val{:DmCollection}` before its
+# first `@document`. The real `CellVector` lives in the collection package above the
+# kernel, and the kernel test package does not load it.
 
 using Test
 using ProjecturedKernel.CellModule

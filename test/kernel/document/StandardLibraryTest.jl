@@ -1,14 +1,12 @@
-"""
-`DocumentModule` — the standard libraries of Julia that the editor loads by name.
-
-Covers:
-- `LOADABLE_STANDARD_LIBRARIES` names Dates, Statistics, Printf and Random, each
-  with the package id of its own name,
-- `load_standard_library!` gives the module of a library on the list, by a
-  symbol or a string, and `nothing` for each other name,
-- the load works in a process whose load path has no `@stdlib`, where a plain
-  `using Statistics` fails.
-"""
+# `DocumentModule` — the standard libraries of Julia that the editor loads by name.
+#
+# Covers:
+# - `LOADABLE_STANDARD_LIBRARIES` names Dates, Statistics, Printf and Random, each
+#   with the package id of its own name,
+# - `load_standard_library!` gives the module of a library on the list, by a
+#   symbol or a string, and `nothing` for each other name,
+# - the load works in a process whose load path has no `@stdlib`, where a plain
+#   `using Statistics` fails.
 
 using Test
 using ProjecturedKernel.DocumentModule: LOADABLE_STANDARD_LIBRARIES, load_standard_library!

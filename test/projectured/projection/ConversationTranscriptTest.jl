@@ -42,12 +42,12 @@ using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure
 using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
 using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel
 
-_transcript_measure = FixedMeasure(10, 15, 5, 0)
+const _TRANSCRIPT_MEASURE = FixedMeasure(10, 15, 5, 0)
 
 function _transcript_render()
     doc = ProjecturedConversationExample.make_conversation_document_example()
     proj = ProjecturedConversationExample.make_conversation_widget_projection_example(
-        measure = _transcript_measure)
+        measure = _TRANSCRIPT_MEASURE)
     (doc, proj, print_document(proj, proj, doc, PrinterContext()))
 end
 
@@ -385,7 +385,7 @@ function test_conversation_transcript()
         settings = make_settings()
         group = get_settings_group!(settings, ConversationSettings)
         @test group.finished_turn === :message
-        row = make_conversation_row(; measure = _transcript_measure, settings)
+        row = make_conversation_row(; measure = _TRANSCRIPT_MEASURE, settings)
         turn = ConversationTurn(:assistant, [make_conversation_thinking_part("I read the file first."),
                                              ConversationPart("It is 2.")];
                                 start_time = 100.0, finish_time = 130.0)
@@ -497,7 +497,7 @@ function test_conversation_transcript()
     @testset "a press in a plain text names a place in it, and an Alt+double click the part" begin
         conversation = _plain_text_conversation()
         proj = ProjecturedConversationExample.make_conversation_widget_projection_example(
-            measure = _transcript_measure)
+            measure = _TRANSCRIPT_MEASURE)
         io = print_document(proj, proj, conversation, PrinterContext())
         found = _scan_selections(proj, io)
         places = filter(p -> _is_text_place(p, 1, 1), found)
@@ -632,7 +632,7 @@ function test_conversation_transcript()
         slice = ClipboardSlice(conversation, copy_document(conversation.turns[1].parts[1]))
         projection = ClipboardSliceToAnyProjection()
         inner = ProjecturedConversationExample.make_conversation_widget_projection_example(
-            measure = _transcript_measure)
+            measure = _TRANSCRIPT_MEASURE)
         io = print_document(projection, inner, slice, PrinterContext())
         ctrl = ModifierKeys(ctrl = true)
         content = FieldReferenceStep("content")
@@ -648,7 +648,7 @@ function test_conversation_transcript()
     @testset "a message alone in a tab still folds from its chevron" begin
         turn = ProjecturedConversationExample.make_conversation_document_example().turns[2]
         proj = ProjecturedConversationExample.make_conversation_widget_projection_example(
-            measure = _transcript_measure)
+            measure = _TRANSCRIPT_MEASURE)
         io = print_document(proj, proj, turn, PrinterContext())
         folds = _scan_folds(proj, io)
         @test any(op -> op isa ToggleCollapseOperation && op.target === turn, folds)
@@ -667,7 +667,7 @@ function test_conversation_transcript()
         slice.selection = ConcreteReference(FieldReferenceStep("content"), _part_path(2, 2))
         projection = ClipboardSliceToAnyProjection()
         inner = ProjecturedConversationExample.make_conversation_widget_projection_example(
-            measure = _transcript_measure)
+            measure = _TRANSCRIPT_MEASURE)
         io = print_document(projection, inner, slice, PrinterContext())
 
         op = read_intent(projection, nothing, Intent(KeyDown(:c, ModifierKeys(ctrl = true); time = 0.0)), io).operation

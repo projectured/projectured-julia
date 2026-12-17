@@ -17,7 +17,7 @@ using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetStyle,
     WidgetTabbedPane, WidgetTabbedPaneStyle, WidgetText, WidgetTheme, WidgetToGraphics,
     WidgetToggle, WidgetToggleStyle
 
-_color_test_measure = FixedMeasure(8, 12, 4, 0)
+const _COLOR_TEST_MEASURE = FixedMeasure(8, 12, 4, 0)
 
 # Every color that a canvas tree draws: the fills, the outlines, the lines and
 # the texts. A rect of no size and an arc of no sweep draw nothing, so their
@@ -165,14 +165,14 @@ function test_widget_colors()
 
 render(projection, widget) = print_document(projection, nothing, widget, PrinterContext()).output
 default_projection = RecursiveProjection(TypeDispatchingProjection(
-    WidgetToGraphics(; measure = _color_test_measure).dispatch))
+    WidgetToGraphics(; measure = _COLOR_TEST_MEASURE).dispatch))
 theme = WidgetTheme()
 red = StyleColor(1.0, 0.0, 0.0, 1.0)
 
 @testset "every color comes from the theme or from a style" begin
     probe = _make_probe_theme()
     projection = RecursiveProjection(TypeDispatchingProjection(
-        WidgetToGraphics(; measure = _color_test_measure, theme = probe).dispatch))
+        WidgetToGraphics(; measure = _COLOR_TEST_MEASURE, theme = probe).dispatch))
     allowed = _theme_colors(probe)
     for make in _PROBED_WIDGET_DOCUMENTS
         @testset "$(nameof(make))" begin

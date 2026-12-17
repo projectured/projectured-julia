@@ -1,9 +1,7 @@
-"""
-`ReferenceModule` — the `@reference` builder, `evaluate_reference` and the path
-algebra, walked over a test-local tree of `EvaluationBranch`, `EvaluationLeaf` and
-`EvaluationList`. Kernel tests use ONLY toy documents so the reference interface
-stands on its own without any concrete engine document.
-"""
+# `ReferenceModule` — the `@reference` builder, `evaluate_reference` and the path
+# algebra, walked over a test-local tree of `EvaluationBranch`, `EvaluationLeaf` and
+# `EvaluationList`. Kernel tests use ONLY toy documents so the reference interface
+# stands on its own without any concrete engine document.
 
 using Test
 using ProjecturedKernel.ReferenceModule

@@ -1,7 +1,5 @@
-"""
-The three kinds of search query — keywords with their classes, a pattern, and a
-description — as the search functions read them and as the two tools pass them.
-"""
+# The three kinds of search query — keywords with their classes, a pattern, and a
+# description — as the search functions read them and as the two tools pass them.
 
 using Test
 using ProjecturedKernel.ToolModule

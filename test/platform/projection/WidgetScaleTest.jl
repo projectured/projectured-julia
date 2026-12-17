@@ -13,13 +13,13 @@ using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure
 using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCheckbox, WidgetLabel,
     WidgetRadioGroup, WidgetTabbedPane, WidgetTheme, WidgetToGraphics
 
-_scale_test_measure = FixedMeasure(8, 12, 4, 0)
+const _SCALE_TEST_MEASURE = FixedMeasure(8, 12, 4, 0)
 
 # The widget projection that draws with the default widget theme, scaled by
 # `appearance`.
 _make_scaled_widget_projection(appearance::Appearance) =
     RecursiveProjection(TypeDispatchingProjection(vcat(LayoutToGraphics().dispatch,
-        WidgetToGraphics(; measure = _scale_test_measure,
+        WidgetToGraphics(; measure = _SCALE_TEST_MEASURE,
                          theme = make_scaled_theme(WidgetTheme(), appearance),
                          graphics_theme = make_scaled_theme(GraphicsTheme(), appearance)).dispatch)))
 

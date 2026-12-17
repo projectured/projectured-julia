@@ -3,23 +3,22 @@ using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, get_mouse_ta
 using ProjecturedPlatform: WidgetModule
 using ProjecturedPlatform.StyleModule: FixedMeasure
 
-"""
-`ReflectionToWidget` — a bounded reflected shadow rendered as a `WidgetTree`,
-where a chevron drives the sync instead of merely hiding a row.
-
-The thing under test is the *round trip*, because that is where this design
-differs from an ordinary tree. `WidgetTree` owns an `expanded` set; here that set
-is derived from the shadow on every print and never written back. A chevron click must therefore reach the shadow — setting a marker's `requested`
-so the next sync opens one more level — and must never edit the widget's own
-copy, or the widget and the shadow would hold two disagreeing versions of the
-same state.
-
-The reader is PURE (PAR-READER-IS-PURE): it returns a
-`SetReflectedDisclosureOperation` naming the nodes that toggled, in the mark of
-view state that the tree gives a fold, and evaluating that is what moves the
-shadow. `apply_chevron!` below does both, standing in for
-what the editor does with whatever a reader returns.
-"""
+# `ReflectionToWidget` — a bounded reflected shadow rendered as a `WidgetTree`,
+# where a chevron drives the sync instead of merely hiding a row.
+#
+# The thing under test is the *round trip*, because that is where this design
+# differs from an ordinary tree. `WidgetTree` owns an `expanded` set; here that
+# set is derived from the shadow on every print and never written back. A chevron
+# click must therefore reach the shadow — setting a marker's `requested` so the
+# next sync opens one more level — and must never edit the widget's own copy, or
+# the widget and the shadow would hold two disagreeing versions of the same
+# state.
+#
+# The reader is PURE (PAR-READER-IS-PURE): it returns a
+# `SetReflectedDisclosureOperation` naming the nodes that toggled, in the mark of
+# view state that the tree gives a fold, and evaluating that is what moves the
+# shadow. `apply_chevron!` below does both, standing in for
+# what the editor does with whatever a reader returns.
 
 mutable struct TreeReflectInner
     a::Int
