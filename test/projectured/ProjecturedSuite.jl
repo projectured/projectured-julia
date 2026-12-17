@@ -477,6 +477,8 @@ Umbrella-only document suites — the per-layer document tests now run inside
 const test_documents = TestSuite("Documents", [
     test_constraint_solver,      # Tulip-backed LP constraint layout
     test_serialization,          # round-trips the ProjecturedExample fixtures
+    test_file_project,           # a set of files: the cut, the splice and the types that a file names
+    test_marker_vocabulary,      # the verbs of the marker language
     test_workflow_file,          # a workflow in a .pred file, with markers into other files
     test_file_format_contract,   # each format of the session, with every domain loaded
     TestPart(test_research_combinations; level = :slow),  # the items of a study in a report, a workflow card and a window

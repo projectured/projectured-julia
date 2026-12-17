@@ -14,7 +14,7 @@ using ProjecturedKernel.ProjectionModule: read_intent
 using ProjecturedKernel.ReferenceModule: EmptyReference, evaluate_reference
 using ProjecturedKernel.ToolModule: run_with_evaluation_editor
 using ProjecturedMarkdown.MarkdownModule: MarkdownFile, MarkdownHeading, MarkdownLink,
-    compute_markdown_heading_slug, parse_markdown
+    compute_markdown_heading_slug, get_markdown_section, parse_markdown
 using ProjecturedPlatform: UndoModule
 using ProjecturedPlatform.FileFormatModule: find_open_file_document, find_shown_file_path,
     has_unsaved_edits
@@ -38,6 +38,10 @@ function test_markdown_link_target()
     root = parse_markdown(source)
     headings = [element for element in root.elements if element isa MarkdownHeading]
     @test compute_markdown_heading_slug(headings[2]) == "install-the-editor"
+    # A section is the heading with the words and the blocks below it, the page's own.
+    section = get_markdown_section(root, "Install the editor")
+    @test length(section.elements) == 2 && section.elements[1] === headings[2]
+    @test_throws ErrorException get_markdown_section(root, "Remove the editor")
     @test compute_markdown_heading_slug(headings[3]) == "use-it_now"
     found = find_navigator_target(root, "#install-the-editor")
     @test evaluate_reference(root, found) === headings[2]
