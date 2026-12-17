@@ -353,15 +353,16 @@ starts it (`tool/test-tree.jl`), and it stays. It has a process, a holder, for e
 commit that worktrees start from, and one for each worktree. A run gives the holder of
 its worktree the edits: a process compiles only the code that the edit ended. This
 process and the parts belong to the job of the run, so its memory and its processors
-hold for them. The tree compiles the calls that the parts made for the first time when
-nobody waits, with the lowest priority. Its job has 8 GB, and 14 GB during such a compile,
+hold for them. The tree compiles the calls that the parts made for the first time after
+the run, with the lowest priority. Its job has 8 GB, and 14 GB during such a compile,
 when the machine has the room.
 
 - **The first run on a machine is slow:** the tree loads the packages, and each part
-  compiles what it calls. The tree takes the calls from each run, and compiles them when
-  nobody waits. After a change of a `Project.toml`, of the manifest or of the Julia on
-  `main`, the tree compiles all these calls again. A run in this time works, and compiles
-  more itself.
+  compiles what it calls. The tree takes the calls from each run, and compiles them after
+  it. After a change of a `Project.toml`, of the manifest, of the Julia on `main` or of
+  CompilerServer.jl, the tree compiles all these calls again, beside the runs. This takes
+  about 15 minutes. A run in this time works, and compiles more itself: ten parts took 10
+  minutes.
 - **Workers run the parts when the tree can not take the edits,** and the output gives
   the reason. Some changes always need it: a changed manifest, the type of a global, and
   a constant that uses a method which the load defines later.
