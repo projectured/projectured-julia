@@ -289,6 +289,12 @@ The colour theme of the present mode and contrast of `appearance`.
 get_color_theme(appearance::Appearance) =
     appearance.color_themes[get_color_variant(appearance)]
 
+# The value that the colour theme of `appearance` gives the role `name`, or its
+# default for no appearance.
+_get_color_role_value(appearance::Appearance, name::Symbol) =
+    getproperty(get_color_theme(appearance), name)
+_get_color_role_value(::Nothing, name::Symbol) = make_theme_field_default(ColorTheme, name)
+
 """
     get_color_mode(appearance) -> Symbol
     get_color_contrast(appearance) -> Symbol
@@ -355,9 +361,12 @@ function find_nearest_accent_hue(color::StyleColor, palette::Palette, mode::Symb
     nearest
 end
 
-# The palette of `appearance`, or the default palette when the registry holds no
-# palette of its name.
-_get_appearance_palette(appearance::Appearance) = _get_appearance_palette(appearance.colors)
+# The colour settings of `appearance`, or the default ones for no appearance.
+_get_appearance_colors(appearance::Appearance) = appearance.colors
+_get_appearance_colors(::Nothing) = AppearanceColors()
+
+# The palette that the colour settings `colors` name, or the default palette when the
+# registry holds no palette of that name.
 _get_appearance_palette(colors::AppearanceColors) =
     something(find_palette(colors.color_palette), find_palette(DEFAULT_PALETTE_NAME))
 
@@ -370,20 +379,24 @@ the neutral and the accent of `appearance` (a palette that the registry does not
 hold is the default palette); a [`ColorRole`](@ref) the colour that the colour
 theme of the present mode and contrast gives the role. A computed cell that calls
 it follows a change of each of these.
+
+When `appearance` is `nothing`, the default colour settings and the default colour
+theme give the colour.
 """
-resolve_theme_color(color::StyleColor, ::Appearance) = color
-function resolve_theme_color(color::PaletteColor, appearance::Appearance)
-    compute_palette_color(_get_appearance_palette(appearance), color, get_color_mode(appearance);
-                          neutral = appearance.colors.color_neutral, accent = get_color_accent(appearance))
+resolve_theme_color(color::StyleColor, ::Union{Appearance, Nothing}) = color
+function resolve_theme_color(color::PaletteColor, appearance::Union{Appearance, Nothing})
+    colors = _get_appearance_colors(appearance)
+    compute_palette_color(_get_appearance_palette(colors), color, get_color_mode(colors);
+                          neutral = colors.color_neutral, accent = get_color_accent(colors))
 end
-function resolve_theme_color(color::ColorRole, appearance::Appearance)
+function resolve_theme_color(color::ColorRole, appearance::Union{Appearance, Nothing})
     value = color
     for _ in 1:8
         value isa ColorRole || break
         value.role in get_theme_field_names(ColorTheme) ||
             throw(ArgumentError("the colour theme has no role $(repr(value.role))"))
         alpha = value.alpha
-        value = getproperty(get_color_theme(appearance), value.role)
+        value = _get_color_role_value(appearance, value.role)
         alpha == 1 || (value = _multiply_alpha(value, alpha))
     end
     value isa ColorRole &&
@@ -401,12 +414,12 @@ _multiply_alpha(color::ColorRole, alpha::Real) = ColorRole(color.role; alpha = c
 
 # A step of a ramp and a role take the colour that they give in the appearance,
 # and a list of colours takes the colour of each.
-scale_theme_value(color::Union{PaletteColor, ColorRole}, appearance::Appearance) =
+scale_theme_value(color::Union{PaletteColor, ColorRole}, appearance::Union{Appearance, Nothing}) =
     resolve_theme_color(color, appearance)
-scale_theme_value(colors::AbstractVector{<:ThemeColor}, appearance::Appearance) =
+scale_theme_value(colors::AbstractVector{<:ThemeColor}, appearance::Union{Appearance, Nothing}) =
     StyleColor[resolve_theme_color(color, appearance) for color in colors]
 # A list document of colours, which the reactive layout holds for a field declared
 # `Vector{ThemeColor}`, takes the colour of each as a vector does.
-scale_theme_value(colors::Document, appearance::Appearance) =
+scale_theme_value(colors::Document, appearance::Union{Appearance, Nothing}) =
     is_element_collection(colors) && eltype(colors) <: ThemeColor ?
         StyleColor[resolve_theme_color(color, appearance) for color in colors] : colors

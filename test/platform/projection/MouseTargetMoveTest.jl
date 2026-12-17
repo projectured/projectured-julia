@@ -19,7 +19,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, read_child_move
 using ProjecturedPlatform.LayoutModule: Fill, LayoutDocument, LayoutToGraphics, StackLayout,
     VerticalLayout
 using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
-using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_value
 using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCard, WidgetComposite,
     WidgetDocument, WidgetList, WidgetScrollPane, WidgetShell, WidgetSplitPane,
     WidgetTabbedPane, WidgetTable, WidgetTheme, WidgetToGraphics, WidgetToolbar,
@@ -308,7 +308,7 @@ end
     children(i) = (FieldReferenceStep("children"), ElementReferenceStep(i))
     # The first button stands under the title of the card and the padding of its
     # content, and the second under it.
-    first_y = get_theme_defaults(WidgetTheme).container_padding + 28 + 15
+    first_y = get_theme_value(WidgetTheme, :container_padding) + 28 + 15
     _mtm_move!(card, iomap, 20, first_y)
     @test get_mouse_target(card) == _mtm_path(FieldReferenceStep("content"), children(1)...)
     @test get_mouse_target(layout) == _mtm_path(children(1)...)
@@ -370,7 +370,7 @@ end
     split_pane = WidgetSplitPane(:horizontal, Any[left, right]; sizes = [150, 150])
     (screen, play!) = _mtm_screen(_mtm_window(:w, 0, split_pane))
     # Each slot gives its slot padding, so the button stands that far inside it.
-    slot = get_theme_defaults(WidgetTheme).slot_padding
+    slot = get_theme_value(WidgetTheme, :slot_padding)
     play!(WindowInput(:w, MouseMove(Int(slot.left[]) + 5, Int(slot.top[]) + 5; time = 0.0)))
     @test get_mouse_target(split_pane) == _mtm_path(_mtm_elements(1)...)
     @test get_mouse_target(left) == EmptyReference()

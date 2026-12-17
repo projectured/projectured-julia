@@ -9,7 +9,7 @@ using ProjecturedKernel.ReferenceModule: FieldReferenceStep, RangeReferenceStep,
     strip_reference_types
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsViewport
 using ProjecturedPlatform.NaturalModule: NaturalToGraphics
-using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, compute_theme_defaults
 using ProjecturedPlatform.WidgetModule: WidgetCard
 using ProjecturedResearch.ResearchModule: ResearchEvidence, ResearchMap, ResearchMapToGraph,
     collect_research_links, collect_study_items, make_add_research_item_operation,
@@ -63,7 +63,7 @@ function test_research_map_to_graph()
             research_map = ResearchMap(study = study)
             projection = make_research_map_projection(; measure = FixedMeasure(10, 18, 6, 0))
             iomap = print_document(projection, nothing, research_map, PrinterContext())
-            defaults = get_theme_defaults(GraphTheme)
+            defaults = compute_theme_defaults(GraphTheme)
             # The boxes that `is_lit` takes. The map is in a scroll pane, whose
             # viewport holds the drawing.
             count_boxes(is_lit, canvas) =

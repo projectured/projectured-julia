@@ -24,19 +24,19 @@
 # that read a scaled theme at each read, as the widgets read it.
 
 @projection UntrackedCell struct HorizontalLayoutToGraphicsCanvas
-    graphics_style::NamedTuple = get_theme_defaults(GraphicsTheme)
+    graphics_style::NamedTuple = compute_theme_defaults(GraphicsTheme)
 end
 
 @projection UntrackedCell struct VerticalLayoutToGraphicsCanvas
-    graphics_style::NamedTuple = get_theme_defaults(GraphicsTheme)
+    graphics_style::NamedTuple = compute_theme_defaults(GraphicsTheme)
 end
 
 @projection UntrackedCell struct GridLayoutToGraphicsCanvas
-    graphics_style::NamedTuple = get_theme_defaults(GraphicsTheme)
+    graphics_style::NamedTuple = compute_theme_defaults(GraphicsTheme)
 end
 
 @projection UntrackedCell struct FlowLayoutToGraphicsCanvas
-    graphics_style::NamedTuple = get_theme_defaults(GraphicsTheme)
+    graphics_style::NamedTuple = compute_theme_defaults(GraphicsTheme)
 end
 
 struct StackLayoutToGraphicsCanvas      <: Projection end
@@ -53,7 +53,7 @@ for real LP-based constraint solving — same injection pattern as
 """
 @projection UntrackedCell struct ConstraintLayoutToGraphicsCanvas
     solver::ConstraintSolver = FallbackConstraintSolver()
-    graphics_style::NamedTuple = get_theme_defaults(GraphicsTheme)
+    graphics_style::NamedTuple = compute_theme_defaults(GraphicsTheme)
 end
 
 # ── GridLayout iomap (geometry-bearing) ─────────────────────────────────────
@@ -2805,7 +2805,7 @@ Project an [`AnchoredLayout`](@ref): the content, with each anchored child
 composited over it beside its target.
 """
 @projection UntrackedCell struct AnchoredLayoutToGraphicsCanvas
-    graphics_style::NamedTuple = get_theme_defaults(GraphicsTheme)
+    graphics_style::NamedTuple = compute_theme_defaults(GraphicsTheme)
 end
 
 # Where a target sits, as `(x, y, w, h)` in the content's own coordinates.

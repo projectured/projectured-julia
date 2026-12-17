@@ -8,7 +8,7 @@ using ProjecturedPlatform.AppearanceModule: LoadAppearanceOperation,
     SaveAppearanceOperation, is_appearance_change
 using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ControlSize, Inset,
     Point2D, Radius, Spacing, StyleColor, StyleFont, get_scaled_theme!, get_theme,
-    get_theme_defaults, is_color_equal, load_appearance!, save_appearance!
+    get_theme_value, is_color_equal, load_appearance!, save_appearance!
 using ProjecturedPlatform.WidgetModule: WidgetTheme
 
 function test_appearance_file()
@@ -51,7 +51,7 @@ mktempdir() do folder
     @testset "a load writes a held theme in place, so its scaled theme follows" begin
         live = Appearance()
         scaled = get_scaled_theme!(live, WidgetTheme)
-        @test scaled.item_gap == get_theme_defaults(WidgetTheme).item_gap
+        @test scaled.item_gap == get_theme_value(WidgetTheme, :item_gap)
         load_appearance!(live, path)
         @test scaled.item_gap == 7
         @test live.scale.zoom == 1.25

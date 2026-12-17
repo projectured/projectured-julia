@@ -21,7 +21,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, Graphics
     is_infinite_canvas
 using ProjecturedPlatform.LayoutModule: Content, Fill, Fixed, LayoutToGraphics, SizePolicy,
     find_grid_list_row, get_grid_list_head
-using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_value
 using ProjecturedPlatform.TooltipModule: OpenTooltipOperation, TooltipNote
 using ProjecturedPlatform.WidgetModule: CommitTableCellOperation, DropTableCellOperation,
     EditTableCellOperation, SetTableColumnWidthOperation, WidgetButton, WidgetCheckbox,
@@ -1086,9 +1086,9 @@ end
     # A failed commit marks the cell with a frame of four bars, which each region
     # of a table of a vector draws behind its pane, and a rest on it shows the
     # reason.
-    marks = rects_in(io.output, get_theme_defaults(WidgetTheme).destructive)
+    marks = rects_in(io.output, get_theme_value(WidgetTheme, :destructive))
     getfield(table, :open_cells)[] = Any[(row = 2, column = 1, reason = "not a number")]
-    added = rects_in(io.output, get_theme_defaults(WidgetTheme).destructive) - marks
+    added = rects_in(io.output, get_theme_value(WidgetTheme, :destructive)) - marks
     @test added > 0 && added % 4 == 0
     (x, y) = place(io, 2, 1)
     tooltip = read(io, MouseDwell(x + 2, y + 2; time = 0.0))
@@ -1097,7 +1097,7 @@ end
     @test any(layer -> last(layer) isa TooltipNote && last(layer).text == "not a number" &&
                            last(layer).tone === :error, layers)
     getfield(table, :open_cells)[] = Any[]
-    @test rects_in(io.output, get_theme_defaults(WidgetTheme).destructive) == marks
+    @test rects_in(io.output, get_theme_value(WidgetTheme, :destructive)) == marks
 end
 
 # A container can print each pane through a nesting with a recursion of its own, as

@@ -9,7 +9,7 @@ using ProjecturedPlatform: WidgetModule
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
     GraphicsViewport, find_reference_box
 using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, StyleFont,
-    get_theme_defaults, measure_string
+    get_theme_value, measure_string
 using ProjecturedPlatform.WidgetModule: CloseTabOperation, DragTabOperation,
     OpenContextMenuOperation, OpenTabOperation, WidgetLabel, WidgetMenuItem,
     WidgetTabbedPane, WidgetTheme, WidgetToGraphics, WidgetToolbarItem, find_menu_item_part
@@ -199,7 +199,7 @@ end
     regular = StyleFont(font.family, font.size; weight = 400)
     width = measure_string(measure, name, font).width
     @test font.weight > 400
-    @test width - measure_string(measure, name, regular).width > get_theme_defaults(WidgetTheme).label_gap
+    @test width - measure_string(measure, name, regular).width > get_theme_value(WidgetTheme, :label_gap)
     close = [px for py in 0:2:40, px in x:(x + ceil(Int, width) + 200)
              if read_intent(proj, nothing, Intent(_press(px, py)), iomap).operation isa CloseTabOperation]
     @test !isempty(close)

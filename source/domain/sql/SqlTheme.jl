@@ -47,6 +47,6 @@ end
 # The plain font of a SQL projection that holds only a `StyleFont`, not a full
 # style: the font of `plain_text` in the theme `theme`, scaled or not.
 function _get_sql_font(theme)
-    theme === nothing && return get_theme_defaults(SqlTheme).plain_text.font
+    theme === nothing && return get_theme_value(SqlTheme, :plain_text).font
     make_theme_cell(StyleFont, theme, values -> values.plain_text.font)
 end

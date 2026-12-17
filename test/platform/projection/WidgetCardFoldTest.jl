@@ -15,7 +15,7 @@ using ProjecturedPlatform.DomainModule: accepts_pasted_text
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
     PointReferenceStep, find_reference_box
 using ProjecturedPlatform.LayoutModule: LayoutToGraphics, VerticalLayout
-using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D, get_theme_value
 using ProjecturedPlatform.TextModule: PrimitiveToText, TextToGraphics
 using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetCard,
     WidgetCardToGraphicsCanvas, WidgetCheckbox, WidgetComposite, WidgetLabel, WidgetTheme,
@@ -23,7 +23,7 @@ using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetCard,
 
 _fold_stub = FixedMeasure(10, 18, 6, 0)
 # The padding of a card in the default theme: a click at `_fold_pad + 16` is on the title row.
-_fold_pad = get_theme_defaults(WidgetTheme).container_padding
+_fold_pad = get_theme_value(WidgetTheme, :container_padding)
 _fold_proj() = RecursiveProjection(TypeDispatchingProjection(
     WidgetToGraphics(; measure=_fold_stub).dispatch))
 
@@ -263,7 +263,7 @@ function test_widget_card_fold()
                                                      padding = Inset(0, 0, 0, 0)),
                               PrinterContext()).output
         # The themed padding is `container_padding` on each side; the bare card has none.
-        side = get_theme_defaults(WidgetTheme).container_padding
+        side = get_theme_value(WidgetTheme, :container_padding)
         @test Int(bare.w[]) == Int(themed.w[]) - 2side
         @test Int(bare.h[]) == Int(themed.h[]) - 2side
         # An Inset names each side: this one indents and does nothing else.

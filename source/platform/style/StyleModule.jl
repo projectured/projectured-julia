@@ -91,8 +91,8 @@ export FontRole, TextRole, ThemeText, ThemeFont
 export FontStep, FontTheme, get_font_theme, resolve_font_role
 export Theme, ScaledTheme, ThemeLength, Spacing, Radius, LineWidth, ControlSize, IconSize,
        scale_length, convert_theme_value, @theme, make_scaled_theme, get_theme_field_names,
-       get_theme_type, get_theme_presets, find_theme_field_text, get_theme_field_texts,
-       get_base_theme, get_theme_appearance, make_theme_cell, get_theme_defaults,
+       make_theme_field_default, get_theme_type, get_theme_presets, find_theme_field_text, get_theme_field_texts,
+       get_base_theme, get_theme_appearance, make_theme_cell, compute_theme_defaults,
        make_style_field, make_theme_values_field,
        get_appearance_file, save_appearance!, load_appearance!
 export COLOR_MODES, COLOR_CONTRASTS, Appearance, AppearanceScale, AppearanceColors, ThemeGroup,

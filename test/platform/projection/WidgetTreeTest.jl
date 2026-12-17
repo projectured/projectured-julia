@@ -18,7 +18,7 @@ using ProjecturedPlatform: WidgetModule
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
     find_reference_box, layout_vertical
 using ProjecturedPlatform.LayoutModule: VerticalLayout
-using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, compute_theme_defaults
 using ProjecturedPlatform.TooltipModule: OpenTooltipOperation
 using ProjecturedPlatform.WidgetModule: WidgetShell, WidgetTabbedPane, WidgetTheme,
     WidgetToGraphics, WidgetTree, WidgetTreeNode
@@ -87,7 +87,7 @@ end
     @test _has_children(w, [1]) && [1] in w.expanded
     @test !_has_children(w, [2])                       # README is a leaf
     # The content of a row stands the side padding of the rows inside the row.
-    theme = get_theme_defaults(WidgetTheme)
+    theme = compute_theme_defaults(WidgetTheme)
     left = Int(theme.tree_row_padding.left[])
     @test geom.rows[1].chevron_x0 == left && geom.rows[1].chevron_x1 == left + theme.tree_chevron_column
     @test geom.rows[2].chevron_x0 == left + theme.indent   # indented one level

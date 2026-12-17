@@ -37,7 +37,7 @@ fills them from two themes.
 @projection UntrackedCell struct ReferenceInspectorToText <: Projection
     header_font::StyleFont = get_inspector_style(nothing, :header_font)
     header_color::StyleColor = get_inspector_style(nothing, :header_color)
-    reference_style::NamedTuple = get_theme_defaults(ReferenceTheme)
+    reference_style::NamedTuple = compute_theme_defaults(ReferenceTheme)
 end
 
 """

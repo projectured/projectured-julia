@@ -40,7 +40,7 @@ using ProjecturedPlatform.NaturalModule: NaturalToGraphics, parse_natural_text,
 using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneToWidget, PaneTree
 using ProjecturedPlatform.PrimitiveModule: PrimitiveString, ReplaceStringRangeOperation
 using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
-using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, compute_theme_defaults
 using ProjecturedPlatform.SyntaxModule: render
 using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
 using ProjecturedPlatform.WidgetModule: WidgetTheme
@@ -813,7 +813,7 @@ end
     # the parse box is checked.
     (px, py) = label("Parse evaluated forms")
     (sx, sy) = label("Structured forms")
-    defaults = get_theme_defaults(WidgetTheme)
+    defaults = compute_theme_defaults(WidgetTheme)
     offset = defaults.indicator_size + defaults.label_gap
     @test checks() == [px - offset]
     @test press!(px - 17, py + 12) isa ToggleEvaluatorOptionOperation

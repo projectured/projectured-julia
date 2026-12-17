@@ -6,7 +6,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, Graphics
     PointReferenceStep, compute_part_at_point
 using ProjecturedPlatform.LayoutModule: VerticalLayout
 using ProjecturedPlatform.NaturalModule: NaturalToGraphics
-using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, compute_theme_defaults
 using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetButton, WidgetComposite,
     WidgetLabel, WidgetList, WidgetMenu, WidgetMenuItem, WidgetScrollPane, WidgetSeparator,
     WidgetSplitPane, WidgetTabbedPane, WidgetTable, WidgetText, WidgetTheme, WidgetTree,
@@ -96,7 +96,7 @@ end
                             sizes = [300, 300])
     # Each slot gives its slot padding, so what it holds stands that far inside
     # it, past the divider of the width of a border.
-    theme = get_theme_defaults(WidgetTheme)
+    theme = compute_theme_defaults(WidgetTheme)
     left, top = Int(theme.slot_padding.left[]), Int(theme.slot_padding.top[])
     # The left pane is a label, so the point is on its text: the caret there.
     @test _map(split, left + 5, top + 5) ==

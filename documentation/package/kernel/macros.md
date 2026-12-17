@@ -535,7 +535,7 @@ only job is to fill in defaults:
 ```julia
 @projection UntrackedCell struct ReferenceToHumanReadableText   # <: Projection is defaulted in
     document::Any
-    style::NamedTuple = get_theme_defaults(ReferenceTheme)          # default
+    style::NamedTuple = compute_theme_defaults(ReferenceTheme)      # default
 end
 ```
 

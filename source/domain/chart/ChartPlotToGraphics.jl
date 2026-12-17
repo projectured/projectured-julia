@@ -722,7 +722,7 @@ what the printer draws into and what the reader hit-tests against, so the two
 can never disagree about where an item is. `pad` is the legend's own padding,
 the theme's `legend_padding`.
 """
-function get_legend_item_rects(plan, pad::Integer = get_theme_defaults(ChartTheme).legend_padding)
+function get_legend_item_rects(plan, pad::Integer = get_theme_value(ChartTheme, :legend_padding))
     out = Tuple{Int,Int,Int,Int,Int}[]
     plan === nothing && return out
     box = plan.box

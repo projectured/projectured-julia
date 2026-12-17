@@ -26,7 +26,7 @@ using ProjecturedPlatform.StyleModule: @theme, Appearance, AppearanceColors,
     Spacing, StyleColor, StyleFont, TextRole, ThemeFont, ThemeText,
     convert_text_to_style_color, find_theme_field_text, format_style_color,
     format_theme_color, get_color_theme, get_font_families, get_font_theme,
-    get_scaled_theme!, get_theme, get_theme_defaults, get_theme_field_names, is_color_equal,
+    get_scaled_theme!, get_theme, get_theme_value, get_theme_field_names, is_color_equal,
     make_color_theme, resolve_theme_color
 using ProjecturedPlatform.SyntaxModule: SyntaxTheme
 using ProjecturedPlatform.TooltipModule: TooltipTheme
@@ -241,7 +241,7 @@ end
     translate(operation) = ProjecturedPlatform.AppearanceModule._translate_tab_operation(tab, operation)
     unwrap(operation) = operation isa ReplaceViewStateOperation ? get_wrapped_operation(operation) : operation
     # The spin box of the gap between items: a step to 5 writes `Spacing(5)`.
-    box = only(w for (w, _) in tab.writes if w isa WidgetSpinBox && w.value == get_theme_defaults(WidgetTheme).item_gap &&
+    box = only(w for (w, _) in tab.writes if w isa WidgetSpinBox && w.value == get_theme_value(WidgetTheme, :item_gap) &&
                translate(ReplaceReferencedValueOperation(w, "value", 5)) |> unwrap |>
                (op -> op.reference.head == FieldReferenceStep("item_gap")))
     write = unwrap(translate(ReplaceReferencedValueOperation(box, "value", 5)))
@@ -586,7 +586,7 @@ end
           ReplaceReferencedValueOperation
     inverse = make_inverse_operation(nothing, step)
     @test inverse isa ReplaceThemeValueOperation
-    @test inverse.operation.value == Spacing(get_theme_defaults(WidgetTheme).item_gap)
+    @test inverse.operation.value == Spacing(get_theme_value(WidgetTheme, :item_gap))
     @test_throws ArgumentError ReplaceThemeValueOperation(
         ReplaceReferencedValueOperation(appearance.scale, "zoom", 2.0))
 end

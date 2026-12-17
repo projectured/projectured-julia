@@ -28,7 +28,7 @@ using ProjecturedPlatform.PaneModule: ClosePaneTabCommand, DuplicatePaneTabComma
     open_pane!, show_pane!
 using ProjecturedPlatform.ScreenModule: ChangeScreenPointerShapeOperation, ScreenDocument,
     WindowDocument
-using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_value
 using ProjecturedPlatform.WidgetModule: CloseTabOperation, DragTabOperation,
     EndSplitterDragOperation, OpenContextMenuOperation, OpenTabOperation,
     ResizeSplitPaneOperation, StartSplitterDragOperation, WidgetCard, WidgetLabel,
@@ -438,8 +438,8 @@ function _page_rings(root)
     rings = Tuple{Int,Int,Int,Int}[]
     _page_walk(root) do node, x, y
         (node isa GraphicsRect && Int(node.border_width) > 0 &&
-         node.border_color.blue == get_theme_defaults(GraphicsTheme).selection_ring.blue &&
-         node.border_color.red == get_theme_defaults(GraphicsTheme).selection_ring.red) || return
+         node.border_color.blue == get_theme_value(GraphicsTheme, :selection_ring).blue &&
+         node.border_color.red == get_theme_value(GraphicsTheme, :selection_ring).red) || return
         push!(rings, (x + Int(node.x), y + Int(node.y), Int(node.w), Int(node.h)))
     end
     rings
@@ -455,7 +455,7 @@ function _is_below_content(tree, group, i)
 end
 # The drawn box of every band, a fill in the colour of the selection band.
 function _page_bands(root)
-    band = get_theme_defaults(GraphicsTheme).selection_band
+    band = get_theme_value(GraphicsTheme, :selection_band)
     bands = Tuple{Int,Int,Int,Int}[]
     _page_walk(root) do node, x, y
         (node isa GraphicsRect && Int(node.w) > 0 && Int(node.h) > 0 && node.color.alpha > 0 &&

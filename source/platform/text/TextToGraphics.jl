@@ -117,7 +117,7 @@ end
 
 # The colour of the plain text of `theme`: a cell that reads the scaled theme with
 # no edge, or the plain value of the default theme.
-_get_plain_text_color(::Nothing) = get_theme_defaults(TextTheme).plain_text.color
+_get_plain_text_color(::Nothing) = get_theme_value(TextTheme, :plain_text).color
 _get_plain_text_color(theme) = make_theme_cell(StyleColor, theme, values -> values.plain_text.color)
 
 # The projections that lay out the lines of a text, and their IO maps. The layout

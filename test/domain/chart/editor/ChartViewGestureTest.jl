@@ -22,7 +22,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsPolyline, GraphicsText, Graphi
 using ProjecturedPlatform.PaneModule: open_pane!, show_pane!
 using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
-using ProjecturedPlatform.StyleModule: FontFileMeasure, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FontFileMeasure, get_theme_value
 
 _cvg_force(value) = value isa AbstractCell ? _cvg_force(value[]) : value
 
@@ -251,7 +251,7 @@ end
     @test !chart.series[2].visible
     @test lines() == 1
     @test rects() == before
-    @test label_alpha(before[2]) ≈ shown_alpha * get_theme_defaults(ChartTheme).hidden_alpha
+    @test label_alpha(before[2]) ≈ shown_alpha * get_theme_value(ChartTheme, :hidden_alpha)
     @test label_alpha(before[1]) ≈ shown_alpha
 
     # The second click at the same pixels shows "b" again.

@@ -178,7 +178,7 @@ scaled. `@theme struct JsonTheme` writes and exports `get_json_style(theme, name
 (the name of the type without `Theme`, in snake case): with a theme of the type,
 scaled or not, a cell that reads the value of the field `name` at each read with
 no edge (`make_theme_cell`); with `nothing`, the plain value of the default theme
-(`get_theme_defaults`, made once for each theme type). A style field defaults to
+(`get_theme_value(JsonTheme, :role)`). A style field defaults to
 `get_json_style(nothing, :role)`, and a builder gives the styles:
 
 - a factory of the domain, such as `JsonToSyntax(; theme, syntax_theme)`, which
@@ -194,7 +194,18 @@ interface with no scales passes a theme as it is, and it draws at no scale:
 not, a length as its number and a role as the font or the text it gives, and
 `get_theme_values(theme)` gives them all by name. So a projection that a printer
 builds at each print makes no theme, and a view shows a change of a theme when
-the `appearance` wrapper prints it again. A plain struct holds a style in an `Any`
+the `appearance` wrapper prints it again.
+
+**A default value is computed where it is read.** `@theme` writes a method of
+`make_theme_field_default(T, name)`, which computes the default of one field from
+the declaration, so a default must read no other field of the theme. The functions
+`get_theme_value`, `get_theme_values` and `compute_theme_defaults` take a theme type
+for its defaults. Nothing keeps them: an inset, a point and a theme of colours hold
+cells, so a kept value could change, and each reader would depend on it. One default
+costs a few microseconds. With no appearance, a theme is read at no scale, with the
+default colours and the default font roles.
+
+A plain struct holds a style in an `Any`
 field and reads it with `unwrap_cell`. `make_theme_values_field(K, theme)` gives
 all the values of a theme as one `NamedTuple` field, for a printer that reads many
 of them, such as a chart.

@@ -38,7 +38,7 @@ using ProjecturedPlatform.PrimitiveModule: PrimitiveString, ReplaceNumberRangeOp
 using ProjecturedPlatform.ProjectionAlgebraModule: RecursiveProjection
 using ProjecturedPlatform.SettingsModule: get_settings_group!, make_settings
 using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
-    get_scaled_theme!, get_theme_defaults
+    get_scaled_theme!, get_theme_value
 using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
 using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel
 
@@ -152,8 +152,8 @@ function _transcript_rings(node, x = 0, y = 0, out = Tuple{Int,Int,Int,Int}[])
     elseif node isa GraphicsViewport
         _transcript_rings(node.content, x + Int(node.x), y + Int(node.y), out)
     elseif node isa GraphicsRect && Int(node.border_width) > 0 &&
-           node.border_color.blue == get_theme_defaults(GraphicsTheme).selection_ring.blue &&
-           node.border_color.red == get_theme_defaults(GraphicsTheme).selection_ring.red
+           node.border_color.blue == get_theme_value(GraphicsTheme, :selection_ring).blue &&
+           node.border_color.red == get_theme_value(GraphicsTheme, :selection_ring).red
         push!(out, (x + Int(node.x), y + Int(node.y), Int(node.w), Int(node.h)))
     end
     out

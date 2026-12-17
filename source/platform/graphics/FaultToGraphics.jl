@@ -17,8 +17,8 @@ Give it to the last barrier of a chain, the one whose step answers the backend:
 """
 @projection struct FaultToGraphics
     measure::TextMeasure
-    font::ImmutableCell{StyleFont} = get_theme_defaults(GraphicsTheme).fault_text.font
-    color::ImmutableCell{StyleColor} = get_theme_defaults(GraphicsTheme).fault_text.color
+    font::ImmutableCell{StyleFont} = get_theme_value(GraphicsTheme, :fault_text).font
+    color::ImmutableCell{StyleColor} = get_theme_value(GraphicsTheme, :fault_text).color
 end
 
 # The mark stands inside the space that its slot gives at the left and at the top.

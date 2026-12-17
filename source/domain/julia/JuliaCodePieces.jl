@@ -38,7 +38,7 @@ end
 # not be scaled.
 function compute_code_pieces(::Val{:julia}, text::AbstractString, appearance)
     theme = appearance === nothing ? nothing : get_theme(appearance, JuliaTheme)
-    theme === nothing && (theme = get_theme_defaults(JuliaTheme))
+    theme === nothing && (theme = get_theme_values(JuliaTheme))
     function get_color(token)
         role = _get_julia_code_role(token)
         role === nothing && return nothing
