@@ -1,15 +1,13 @@
-"""
-`ImmutableModule` — the table, the list and the set that can not change.
-
-Confirms:
-- each reads as the collection of Julia that it stands for, and its types of
-  keys, values and items come from the items when the call names none;
-- a constructor copies its items, so a later write of the source changes no
-  read;
-- each function that writes throws a `MethodError`;
-- a function that makes a new collection from one gives a plain collection of
-  Julia.
-"""
+# `ImmutableModule` — the table, the list and the set that can not change.
+#
+# Confirms:
+# - each reads as the collection of Julia that it stands for, and its types of
+#   keys, values and items come from the items when the call names none;
+# - a constructor copies its items, so a later write of the source changes no
+#   read;
+# - each function that writes throws a `MethodError`;
+# - a function that makes a new collection from one gives a plain collection of
+#   Julia.
 
 using Test
 using ProjecturedKernel.ImmutableModule
