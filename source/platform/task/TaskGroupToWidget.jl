@@ -304,7 +304,8 @@ function _build_summary_card(p, doc::TaskGroupDocument, ctx; actions::Bool = tru
     group = get_task_group(doc)
     get_summary() = get_task_group_document_summary(doc)
     title = WidgetLabel(uppercasefirst(group.name))
-    identifier = WidgetBadge(getfield(doc, :identifier)[]; variant = :outline)
+    identifier = WidgetBadge(""; variant = :outline)
+    set_cell_computation!(getfield(identifier, :content), () -> getfield(doc, :identifier)[])
     state = WidgetBadge("")
     set_cell_computation!(getfield(state, :content), () -> _get_group_state_role(doc, group)[1])
     set_cell_computation!(getfield(state, :role), () -> _get_group_state_role(doc, group)[2])
@@ -323,7 +324,11 @@ function _build_summary_card(p, doc::TaskGroupDocument, ctx; actions::Bool = tru
         counts.pending > 0 && push!(parts, WidgetBadge(string(counts.pending, " waiting")))
         Cell[Cell(x) for x in parts]
     end)
-    heading = HorizontalLayout(Any[title, identifier, state, badges]; vertical_align = :center, gap = p.label_gap)
+    # A group that did not start has no identifier.
+    heading = HorizontalLayout(Any[]; vertical_align = :center, gap = p.label_gap)
+    set_cell_computation!(getfield(heading.children, :elements), () ->
+        Cell[Cell(x) for x in (isempty(getfield(doc, :identifier)[]) ? Any[title, state, badges] :
+                               Any[title, identifier, state, badges])])
 
     selection = _make_live_label(() -> begin
         parts = String[]
@@ -497,13 +502,13 @@ _make_task_column_cell(cells::TaskCells, task, item::TaskDocument, key) =
                            cells.picture_height)
 
 # The path from a group to its table.
-const _TABLE_STEP = FieldReferenceStep("table")
+const _TABLE_STEP = ICFieldReferenceStep("table")
 
 # The steps from the root of the pane to the table: the split is the third child
 # of the root, in a constraint, and the table is the first pane of the split, in a
 # constraint (`_build_group_parts`).
-const _TABLE_PLACE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(2, 3), FieldReferenceStep("child"),
-                            FieldReferenceStep("elements"), RangeReferenceStep(0, 1), FieldReferenceStep("child"))
+const _TABLE_PLACE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3), ICFieldReferenceStep("child"),
+                            ICFieldReferenceStep("elements"), ICRangeReferenceStep(0, 1), ICFieldReferenceStep("child"))
 
 # ── The detail of one task ───────────────────────────────────────────────────
 
@@ -520,14 +525,14 @@ const _TABLE_PLACE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(2
 # the third child of the root, in a constraint. It holds the split, whose second
 # pane is the detail, in a constraint too, or the detail alone
 # (`_build_group_parts`).
-const _PLACE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(2, 3), FieldReferenceStep("child"))
-const _DETAIL_STEPS = (_PLACE_STEPS..., FieldReferenceStep("elements"), RangeReferenceStep(1, 2),
-                       FieldReferenceStep("child"))
+const _PLACE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3), ICFieldReferenceStep("child"))
+const _DETAIL_STEPS = (_PLACE_STEPS..., ICFieldReferenceStep("elements"), ICRangeReferenceStep(1, 2),
+                       ICFieldReferenceStep("child"))
 _get_detail_steps(doc::TaskGroupDocument) = getfield(doc, :is_detail_alone)[] ? _PLACE_STEPS : _DETAIL_STEPS
 
 # The steps from the detail to the column of its parts: the detail is a scroll
 # area, and its content a column.
-const _COLUMN_STEPS = (FieldReferenceStep("content"), FieldReferenceStep("children"))
+const _COLUMN_STEPS = (ICFieldReferenceStep("content"), ICFieldReferenceStep("children"))
 
 # The steps from the column of the detail to the place of each document of a
 # task: the slot in the column, then the place in the slot. The slot of the
@@ -535,10 +540,10 @@ const _COLUMN_STEPS = (FieldReferenceStep("content"), FieldReferenceStep("childr
 # the error line and the buttons, and it holds the one place. The tree of the
 # processes is the first part of the fifth, the slot of the parts below the
 # document (`_build_task_parts`).
-const _DOCUMENT_SLOT_STEPS = (kind_document = (RangeReferenceStep(3, 4), FieldReferenceStep("children"),
-                                               RangeReferenceStep(0, 1)),
-                              process_tree = (RangeReferenceStep(4, 5), FieldReferenceStep("children"),
-                                              RangeReferenceStep(0, 1)))
+const _DOCUMENT_SLOT_STEPS = (kind_document = (ICRangeReferenceStep(3, 4), ICFieldReferenceStep("children"),
+                                               ICRangeReferenceStep(0, 1)),
+                              process_tree = (ICRangeReferenceStep(4, 5), ICFieldReferenceStep("children"),
+                                              ICRangeReferenceStep(0, 1)))
 
 # The document of the kind that the place below the card of the group holds while
 # the detail is alone: the one of the selected task, or `nothing` for a task that
@@ -1013,8 +1018,10 @@ function _make_tab_note(doc::TaskGroupDocument, group)
     s = get_task_group_document_summary(doc)
     running = getfield(doc, :status)[] in (:running, :stopping)
     heading = running ? format_task_group_description(group) : format_task_group_close_description(group)
-    facts = Pair{String,String}["Identifier" => getfield(doc, :identifier)[],
-                                "Finished" => string(s.finished, " of ", s.total)]
+    facts = Pair{String,String}[]
+    identifier = getfield(doc, :identifier)[]
+    isempty(identifier) || push!(facts, "Identifier" => identifier)
+    push!(facts, "Finished" => string(s.finished, " of ", s.total))
     s.running > 0 && push!(facts, "Running" => string(s.running))
     push!(facts, "At a time" => string(group.jobs))
     isempty(s.summary) || push!(facts, "Result" => s.summary)
@@ -1026,11 +1033,12 @@ end
 
 # ── The node of a tree ───────────────────────────────────────────────────────
 
-# A group in a tree has its tasks under its node. Its text is its identifier and
-# its title; how far it is shows as the counts of its decoration.
+# A group in a tree has its tasks under its node. Its text is its identifier, when
+# it has one, and its title; how far it is shows as the counts of its decoration.
 get_tree_children_steps(::TaskGroupDocument) = ((FieldReferenceStep("tasks"),),)
 
-format_tree_node_label(doc::TaskGroupDocument) = getfield(doc, :identifier)[] * " " * getfield(doc, :title)[]
+format_tree_node_label(doc::TaskGroupDocument) =
+    join(filter(!isempty, [getfield(doc, :identifier)[], getfield(doc, :title)[]]), " ")
 
 # The list of the groups has a node for each group, and a closed group keeps its
 # place there and says that it closed.
@@ -1464,8 +1472,8 @@ function _format_list_heading(items)
 end
 
 # The steps from the root of the pane to the table: the third child of its grid.
-const _LIST_TABLE_STEP = FieldReferenceStep("table")
-const _LIST_GRID_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(2, 3))
+const _LIST_TABLE_STEP = ICFieldReferenceStep("table")
+const _LIST_GRID_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3))
 
 function print_document(p::TaskGroupListToWidgetPane, recursion, list::TaskGroupList, ctx)
     heading = WidgetLabel(() -> _format_list_heading(collect_work_items(list)))
@@ -1618,7 +1626,7 @@ _describe_closed_row(kind::AbstractString) =
 # ── Natural-projection rows ──────────────────────────────────────────────────
 
 """
-    build_task_graphics_entry(; measure = nothing, appearance = Appearance())
+    build_task_graphics_entry(; measure, appearance = Appearance())
         -> Vector{Pair{Type,Any}}
 
 The rows of the natural renderer that draw a group of tasks as its pane, the
@@ -1626,12 +1634,10 @@ groups of the session as the Tasks pane, a closed group, a task, an execution
 and a stream as their pages, and the lines of a stream alone as the page of the
 stream draws them. Each pane draws with the scaled
 `TaskTheme` of `appearance`, and its widgets draw with a widget renderer of
-their own, which also takes a click back to the button under it. `measure` is
-what the renderer gives every row; a row made by hand measures with the font
-files.
+their own, which also takes a click back to the button under it. `measure`
+measures the texts of every row.
 """
-function build_task_graphics_entry(; measure = nothing, appearance::Appearance = Appearance())
-    measured = measure === nothing ? FontFileMeasure() : measure
+function build_task_graphics_entry(; measure::TextMeasure, appearance::Appearance = Appearance())
     theme = get_scaled_theme!(appearance, TaskTheme)
     get_style(name) = get_task_style(theme, name)
     widget_theme = get_scaled_theme!(appearance, WidgetTheme)
@@ -1644,9 +1650,9 @@ function build_task_graphics_entry(; measure = nothing, appearance::Appearance =
     # A document that a kind gives for a result draws as it draws in any
     # document: by the method of `make_graphics_projection` for its type.
     documents = Pair{Type,Any}[type => Base.invokelatest(make_graphics_projection, type;
-                                                         measure = measured, appearance = appearance)
+                                                         measure, appearance)
                                for type in collect_graphics_projection_types()]
-    make_widget_rows() = WidgetToGraphics(; measure = measured, theme = widget_theme,
+    make_widget_rows() = WidgetToGraphics(; measure, theme = widget_theme,
                                           graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
                                           text_theme = get_scaled_theme!(appearance, TextTheme)).dispatch
     cells = TaskCells(; (name => unwrap_cell(getproperty(styles, name)) for name in
@@ -1663,14 +1669,14 @@ function build_task_graphics_entry(; measure = nothing, appearance::Appearance =
                                                                         GridLayoutToGraphicsCanvas())]
     # A primitive in a document of a result, such as a cell of its table, draws as
     # it draws in a tab.
-    primitives = Pair{Type,Any}[make_natural_primitive_row(; measure = measured, appearance)]
+    primitives = Pair{Type,Any}[make_natural_primitive_row(; measure, appearance)]
     widgets() = RecursiveProjection(make_arranged_dispatch(
         TypeDispatchingProjection(vcat(tables, make_widget_rows(), documents, primitives));
         bar = ArrangementBarProjection))
     # The page of a stream draws the fields of its bar and its lines too. A row of lines is a line of the font of the widgets with the padding of
     # a cell and a rule, as the table draws it.
     table = last(only(row for row in make_widget_rows() if first(row) === WidgetTable))
-    row_step = UntrackedCell{Int}(@computation ceil(Int, compute_line_box(measured, "M", widget_theme.font).height) +
+    row_step = UntrackedCell{Int}(@computation ceil(Int, compute_line_box(measure, "M", widget_theme.font).height) +
                                                2 * Int(table.cell_padding.top[]) + 1)
     lines = TaskStreamLinesToWidget(; row_step, label_gap = styles.label_gap, warning_color = styles.warning_color,
                                     error_color = styles.error_color, info_color = styles.info_color,

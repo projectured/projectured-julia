@@ -124,7 +124,7 @@ Two constructors cover the name insertions. `DocumentInsertionToSyntaxLeaf()` sh
 
 ### The bridges
 
-- `ObjectToSyntax()` reflects any Julia value into a tree by its runtime type. A struct becomes a node of its type name and one node for each field. A `Bool`, number, string, `Symbol`, `Char` or `nothing` becomes a leaf. A type becomes a leaf of its name, because its fields reach the whole type system.
+- `ObjectToSyntax()` reflects any Julia value into a tree by its runtime type. A struct becomes a node of its type name and one node for each field. A `Bool`, number, string, `Symbol`, `Char` or `nothing` becomes a leaf. A type becomes a leaf of its name, because its fields reach the whole type system, and so does a `TextMeasure`, because its fields hold the bytes of the fonts.
 - `ObjectFieldToSyntax()` prints one field of one object, an `ObjectField` of the primitive slice, as the name leaf and the value. `ObjectToSyntax` prints each field from its `Cell` through `CellToSyntax`, so a write to the cell repaints the field. An `ObjectField` has no cell, so it needs a separate projection. Put its row in front of the `ObjectToSyntax` table, or the `Any` row prints the whole object.
 - `CollectionToSyntax()` prints a `CellVector` as a node in brackets and keeps a `ListNode` lazy.
 - `MarkedTextToSyntaxLeaf(; theme, style, appearance)` prints a `MarkedText` as one `SyntaxLeaf` (`source/platform/syntax/MarkedTextToSyntax.jl`). The value of the leaf is the block of lines of `MarkedTextToText`, bound to the field `text`, so a key, Enter and a paste in the block edit the string. A document that holds a marked text, such as a section of C++, shows its colours among its other parts with it. See [text.md](../text/text.md).

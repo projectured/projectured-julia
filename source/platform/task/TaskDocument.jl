@@ -51,9 +51,9 @@ See also `TaskGroupDocument`, `TaskExecution`, `find_task_group` and `list_task_
 - `inner_group` — the [`TaskGroupDocument`](@ref) of a task that is a group, or
   `nothing`. It is a field, so the inner group has a path under the outer group,
   `tasks[i].inner_group`, and the page of the task shows the page of that group.
-- `identifier` — `T1`, `T2`, … for a task alone, from the counter of the groups
-  ([`make_task_group_identifier`](@ref)), so its row and its closed row keep it;
-  an empty string for a task of a group.
+- `identifier` — `T1`, `T2`, … for a task alone, from the task list that shows its
+  row ([`make_task_identifier`](@ref)), so its row and its closed row keep it; an
+  empty string for a task of a group.
 - `title` — what the row and the page of a task alone call it, or an empty string
   for the task in one line ([`format_task_parameters`](@ref)).
 - `started_by` — who started a task alone, a [`WorkStarter`](@ref) that its first
@@ -399,9 +399,11 @@ end
 
 Start the task of `document` and answer at once. `options` go to the
 [`start_task`](@ref) of its kind. The execution and its shadow are the current
-ones at once, and the session `TaskFeedStore` syncs the shadow: the window of
-`editor` a few times a second, and a caller with no window after
-[`wait_task_document`](@ref).
+ones at once. The execution registers with the store of `editor`
+([`get_session_task_feed_store`](@ref)), and a drain of the store syncs the shadow: the
+window of `editor` drains it a few times a second, and a caller with no window with
+[`wait_task_document`](@ref). A caller with no window that reads the document while
+the task runs drains it with [`drain_task_feed!`](@ref) and the document.
 
 A task alone, which has an `identifier`, is a row of the task list: its first
 start records `started_by`, who started it, and each start puts the row at the
@@ -414,7 +416,7 @@ function start_task!(document::TaskDocument; editor = find_evaluation_editor(),
     execution = start_task(getfield(document, :task)[]; options...)
     shadow = make_task_execution_shadow(execution)
     add_task_execution!(document, execution, shadow)
-    register_task_execution!(get_session_task_feed_store(), execution, document; shadow, editor)
+    register_task_execution!(get_session_task_feed_store(; editor), execution, document; shadow)
     isempty(getfield(document, :identifier)[]) && return document
     starter = getfield(document, :started_by)
     starter[] === nothing && set_cell_value!(starter, started_by)
@@ -423,17 +425,42 @@ function start_task!(document::TaskDocument; editor = find_evaluation_editor(),
 end
 
 """
-    wait_task_document(document; editor = find_evaluation_editor()) -> document
+    wait_task_document(document) -> document
 
 Wait for the current execution of the task to end, and sync what it said into
-its shadow. For a caller with no window, on the task that reads the document;
-`editor` is the editor that started the task, if any.
+its shadow, with a drain of the store that its start registered it with. Call it on
+the task that reads the document.
 """
-function wait_task_document(document::TaskDocument; editor = find_evaluation_editor())
+function wait_task_document(document::TaskDocument)
     execution = getfield(document, :running)[]
-    execution === nothing || wait_task_execution(execution)
-    drain_task_feed!(; editor)
+    execution === nothing && return document
+    wait_task_execution(execution)
+    drain_task_feed!(document)
     document
+end
+
+"""
+    drain_task_feed!(document) -> Int
+
+Drain the store that the last start of `document`, a task or a group, registered
+it with, so a caller with no window needs no store and no editor. The answer is 0
+before the first start. A task of a group whose own start did not come yet takes the
+store of its group.
+
+# Example
+
+    start_task!(document)
+    while get_task_document_status(document) === :running
+        sleep(0.1)
+        drain_task_feed!(document)
+    end
+"""
+function drain_task_feed!(document::TaskDocument)
+    execution = getfield(document, :running)[]
+    place = find_task_document_group(document)
+    runtime = execution !== nothing ? execution.runtime :
+              place !== nothing ? get_task_group(first(place)).runtime : return 0
+    runtime.feed_store === nothing ? 0 : drain_task_feed!(runtime.feed_store)
 end
 
 # Stop the current execution of the task with `SIGINT`. Nothing happens when the

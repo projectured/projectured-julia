@@ -24,7 +24,7 @@ using ProjecturedPlatform.PrimitiveModule: PrimitiveString
 using ProjecturedPlatform.ScreenModule: make_window_scene, make_window_scene_projection,
     write_part_picture, write_selection_picture, write_window_picture
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
-using ProjecturedPlatform.StyleModule: ImageFile
+using ProjecturedPlatform.StyleModule: FontFileMeasure, ImageFile
 
 function test_part_picture()
     @testset "a picture of a part, of the selection and of the window" begin
@@ -32,11 +32,11 @@ function test_part_picture()
         path = joinpath(directory, "notes.txt")
         write(path, "one\ntwo\nthree\n")
         assistant = make_application_assistant(:ollama; model = "small")
-        document, projection = make_application_window([path]; root = directory, assistant)
+        document, projection, parts = make_application_window([path]; root = directory, assistant)
         scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
         composed = make_window_scene_projection(projection;
-            opened_window_projections = make_opened_window_projections())
-        editor = Editor(scene, composed; backend = SdlBackend())
+            opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
+        editor = Editor(scene, composed; backend = SdlBackend(), parts)
         editor.iomap = print_document(composed, scene)
         window = write_window_picture(; editor, filename = joinpath(directory, "window.png"))
         @test window isa ImageFile

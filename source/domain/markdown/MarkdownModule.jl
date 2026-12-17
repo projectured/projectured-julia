@@ -33,6 +33,7 @@ using ..FaultModule
 using ..FileFormatModule
 using ..GestureBindingModule
 using ..GestureModule
+using ..ImmutableModule
 using ..IoMapModule
 using ..LayoutModule
 using ..LinkModule

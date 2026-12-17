@@ -17,9 +17,9 @@ name of a file, or a double click on its row, opens the page of the file.
     gap::Int = get_widget_style(nothing, :section_gap)
 end
 
-const _OPEN_FILE_TABLE_STEP = FieldReferenceStep("table")
+const _OPEN_FILE_TABLE_STEP = ICFieldReferenceStep("table")
 # The steps from the grid to its second child, the table.
-const _OPEN_FILE_GRID_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
+const _OPEN_FILE_GRID_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
 
 # The line above the table: the open files, and those of them with unsaved edits.
 function _format_open_file_line(list::OpenFileList)

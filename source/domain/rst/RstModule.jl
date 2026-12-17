@@ -50,6 +50,7 @@ using ..DomainModule
 using ..FileFormatModule
 using ..GestureBindingModule
 using ..GestureModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule

@@ -26,6 +26,7 @@ using ProjecturedPlatform.FocusModule: find_view_path
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 using ProjecturedPlatform.WidgetModule: OpenFileOperation
 using ProjecturedSDL: ProjecturedSDL
 using ProjecturedSDL.SdlModule: SdlBackend
@@ -127,12 +128,13 @@ function _make_window_frame_guard_editor(path::AbstractString, root::AbstractStr
     # The path through the file is a path of the content. A tab that shows its file
     # through views has the caret in the views (`find_view_path`).
     set_selection!(document, find_view_path(document, extend_reference(EmptyReference(), steps...)))
-    editor = build_editor(document, make_application_projection(); backend = SdlBackend(), settings,
+    measure = FontFileMeasure()
+    editor = build_editor(document, make_application_projection(; measure); backend = SdlBackend(), settings,
                           window = (; title = "ProjecturEd", width = _WINDOW_GUARD_WIDTH,
                                     height = _WINDOW_GUARD_HEIGHT,
-                                    opened_window_projections = make_opened_window_projections()),
+                                    opened_window_projections = make_opened_window_projections(; measure)),
                           fault_policy = FaultPolicy(is_console_enabled = false, is_sound_enabled = false),
-                          make_application_wrappers(; root, document)...)
+                          make_application_wrappers(; measure, root, document)...)
     start_application!(editor)
     drain_operations!(editor)
     run_frame!(editor)

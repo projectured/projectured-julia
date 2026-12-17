@@ -68,6 +68,12 @@ The font theme of `appearance`.
 """
 get_font_theme(appearance::Appearance) = appearance.font_theme::FontTheme
 
+# The value of the field `name` of the font theme of `appearance`, or its default for
+# no appearance.
+_get_font_theme_value(appearance::Appearance, name::Symbol) =
+    getproperty(get_font_theme(appearance), name)
+_get_font_theme_value(::Nothing, name::Symbol) = make_theme_field_default(FontTheme, name)
+
 # The font theme stands first under the heading "Editor".
 get_theme_place(::Type{FontTheme}) = (:editor, 0)
 
@@ -80,13 +86,14 @@ step, the size of the step, and the weight and the slant of `role` over those of
 the step. The size is not scaled: [`scale_theme_value`](@ref) scales it once. A
 computed cell that calls it follows a change of the font theme. A name that is no
 field of [`FontTheme`](@ref) throws an `ArgumentError`.
+
+When `appearance` is `nothing`, the default font theme gives the font.
 """
-function resolve_font_role(role::FontRole, appearance::Appearance)
+function resolve_font_role(role::FontRole, appearance::Union{Appearance, Nothing})
     name = role.role
-    theme = get_font_theme(appearance)
-    step = name in get_theme_field_names(FontTheme) ? getproperty(theme, name) : nothing
+    step = name in get_theme_field_names(FontTheme) ? _get_font_theme_value(appearance, name) : nothing
     step isa FontStep || throw(ArgumentError("the font theme has no role $(repr(name))"))
-    family = step.family === :mono ? theme.mono_family : theme.sans_family
+    family = _get_font_theme_value(appearance, step.family === :mono ? :mono_family : :sans_family)
     StyleFont(family, step.size; weight = something(role.weight, step.weight),
               italic = something(role.italic, step.italic))
 end

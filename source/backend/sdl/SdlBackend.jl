@@ -88,51 +88,6 @@ end
 # life of a backend starts video here, never with a bare `SDL_Init`.
 _start_sdl_video!() = SDL_WasInit(SDL_INIT_VIDEO) != 0 || SDL_Init(SDL_INIT_VIDEO) == 0
 
-"""
-    get_sdl_display_size(; display::Integer=0) -> (width, height)
-
-Return the usable size of the given display (default 0) in **logical** pixels —
-the coordinate space window sizes are authored in. "Usable" means with
-OS-reserved areas like the taskbar / menu bar subtracted; the right thing for
-picking a default window size. SDL gives the bounds in window units, which are
-divided by the window unit ratio of no window, and `xrandr` gives device pixels,
-which are divided by the density that the probe of the display finds. So a window
-sized to it fills exactly one monitor once the backend scales it back. Falls back
-to `(1280, 720)`
-if SDL cannot answer (no display, headless run, etc.). The video subsystem and
-the display density are initialized lazily; safe to call before `initialize_backend!`.
-
-On X11 SDL sometimes folds a multi-monitor screen into a single "display"
-whose bounds span every monitor (e.g. 7290×4032 across two), which would
-size the default window to the whole desktop. When SDL reports one display
-but xrandr sees several, the primary monitor's size from xrandr is used
-instead so the default fills one monitor, not the span.
-"""
-function get_sdl_display_size(; display::Integer=0)
-    _start_sdl_video!() || return (1280, 720)
-    # Ensure the density is known before converting device → logical, since this
-    # may run before `initialize_backend!` (early detection is window-free: env
-    # + Xft.dpi). The probe latches itself, so repeated calls cost nothing.
-    _detect_display_density!()
-
-    # Detect the SDL-collapses-multiple-monitors case and prefer the real
-    # primary-monitor size. Only when SDL reports a single display (so we do
-    # not override a setup where SDL already enumerates monitors correctly).
-    if display == 0 && SDL_GetNumVideoDisplays() <= 1
-        mon = _x11_primary_monitor_size(; require_multi=true)
-        mon === nothing || return (_to_logical(mon[1], _PROBED_DISPLAY_DENSITY[]),
-                                   _to_logical(mon[2], _PROBED_DISPLAY_DENSITY[]))
-    end
-
-    rect = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
-    rc = SDL_GetDisplayUsableBounds(Int32(display), rect)
-    if rc != 0 || rect[].w <= 0 || rect[].h <= 0
-        return (1280, 720)
-    end
-    unit_ratio = _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[])
-    (_to_logical(Int(rect[].w), unit_ratio), _to_logical(Int(rect[].h), unit_ratio))
-end
-
 # ════════════════════════════════════════════════════════════════════════
 # Backend
 # ════════════════════════════════════════════════════════════════════════
@@ -191,7 +146,7 @@ registry, keyed by `WindowDocument.id`.
 """
 mutable struct SdlWindowResources
     win::Ptr{SDL_Window}
-    renderer::Ptr{SDL_Renderer}
+    renderer::SdlRenderer
     id::Symbol           # WindowDocument.id this resource mirrors
     sdl_id::UInt32       # SDL_GetWindowID(win), cached for the reverse map
     title::String        # last applied title — used to skip redundant SDL calls
@@ -228,9 +183,8 @@ end
 """
     SdlBackend()
 
-SDL2 + SDL_ttf backend. Loaded TTF fonts are cached in the module-level
-[`_font_cache`](@ref), shared across windows, measurement, and offscreen
-image rendering.
+SDL2 + SDL_ttf backend. Every window of it draws its texts in the `fonts` of the
+backend ([`SdlFonts`](@ref)), which `quit_backend!` closes.
 
 The backend emits only raw input events; recognising composite gestures
 (e.g. synthesising a `MouseClick` click from a `MouseDown`/`MouseUp` pair) is
@@ -266,6 +220,15 @@ sizes the windows, rasterizes the text and converts the input coordinates. A new
 backend has a `Display()` of its own, and `initialize_backend!` gives it the
 density that the probe finds. `configure_devices!` replaces it with the `Display`
 of the editor, so the zoom of that `Display` is the zoom of the windows.
+
+`pixels_per_window_unit` is the number of device pixels in one window unit of the
+last window that the backend opened, and `nothing` before the first one. A
+conversion with no window uses it: the bounds of a display, the global pointer, the
+size of a new window and the size of a cursor. Before its first window the backend
+uses what the first window of the process measured.
+
+`held_frames` is the state of the frames that the loop shows while a code unit runs
+on a thread of its own, from `prepare_held_frames!` to `end_held_frames!`.
 """
 mutable struct SdlBackend <: Backend
     # Multi-window reconciliation state.
@@ -327,6 +290,11 @@ mutable struct SdlBackend <: Backend
     system_colors_change::Union{Nothing, WindowInput}
     system_colors_task::Union{Nothing, Task}
     is_system_colors_query_pending::Bool
+    # The fonts of the windows, the units of the last window that opened, and the
+    # held frames of the code unit that runs (see the docstring).
+    fonts::SdlFonts
+    pixels_per_window_unit::Union{Nothing, Float64}
+    held_frames::Union{Nothing, _HeldFrames}
 end
 
 # The keywords are the defaults of the `RenderSettings` of an editor. An editor
@@ -341,51 +309,11 @@ SdlBackend(; partial_render::Bool = true, debug_dirty::Bool = false,
                WindowInput[], nothing, 0.0, ModifierKeys(), UInt32(0), Display(), NTuple{4,Int}[],
                WindowInput[], 0.0,
                Dict{Symbol, GraphicsCanvas}(), :default, Dict{Symbol, Ptr{SDL_Cursor}}(),
-               nothing, nothing, nothing, false)
+               nothing, nothing, nothing, false, SdlFonts(), nothing, nothing)
 
 # SDL draws a screen of windows, and `--backend=sdl` names it.
 get_backend_name(::Type{SdlBackend}) = :sdl
 get_backend_output(::Type{SdlBackend}) = :windows
-
-# Module-level TTF font cache, keyed by (filename, scaled_size).
-# Shared by window rendering, offscreen image rendering, and text measurement.
-# Populated lazily by `_get_font`; freed by `quit_backend!`.
-const _font_cache = Dict{Tuple{String,Int}, Ptr{TTF_Font}}()
-
-# Module-level text-texture cache. Rendering a `GraphicsText` rasterizes each
-# glyph of the string, composes the glyphs into one surface, uploads it as a GPU
-# texture and draws it. When scrolling a static document the spans never change,
-# so the rasterize/upload churn is the dominant render cost. We cache the
-# uploaded texture (plus its device size, so `SDL_QueryTexture` is skipped too)
-# keyed by renderer + text + font + colour and reuse it across frames. The font
-# is in the key at its logical size, where the layout places the glyphs, and at
-# its device size, where SDL rasterizes them. Textures are renderer-specific, so
-# entries are evicted when their renderer is destroyed (`_close_native_window!`,
-# `close_offscreen_renderer`) and all are freed by `quit_backend!`.
-struct _TextTextureKey
-    renderer::Ptr{SDL_Renderer}
-    text::String
-    filename::String
-    logical_size::Int
-    size::Int
-    color::NTuple{4,UInt8}
-end
-
-struct _TextTexture
-    texture::Ptr{SDL_Texture}
-    dw::Int          # device px width  (the logical size follows at each draw, from the ratio)
-    dh::Int          # device px height
-    left::Int        # device px from the left of the texture to the pen origin of the text
-    ascent::Int      # device px from the top of the texture down to its baseline
-    box_ascent::Int  # logical px from the `y` of the text down to its baseline (`compute_text_extent`)
-end
-
-const _text_texture_cache = Dict{_TextTextureKey, _TextTexture}()
-
-# Soft cap: a single document's distinct spans are bounded, but rendering many
-# different documents over a session would grow this without limit. When the cap
-# is hit, drop everything and start over — far simpler than an LRU and rare.
-const _TEXT_TEXTURE_CACHE_CAP = 16384
 
 # ── Dirty-rectangle partial repaint controls ─────────────────────────────
 #
@@ -442,23 +370,6 @@ function _get_held_outline!(backend::SdlBackend, res::SdlWindowResources, rects)
     push!(recent, (now, collect(rects)))
     filter!(entry -> now - entry[1] <= backend.debug_dirty_hold, recent)
     unique!(reduce(vcat, (entry[2] for entry in recent); init = NTuple{4,Int}[]))
-end
-
-function _clear_text_texture_cache!()
-    for entry in values(_text_texture_cache)
-        SDL_DestroyTexture(entry.texture)
-    end
-    empty!(_text_texture_cache)
-end
-
-# Drop (and free) every cached texture owned by `renderer`. Must run before the
-# renderer itself is destroyed, otherwise the cached pointers dangle.
-function _evict_renderer_textures!(renderer::Ptr{SDL_Renderer})
-    for (k, entry) in _text_texture_cache
-        k.renderer == renderer || continue
-        SDL_DestroyTexture(entry.texture)
-        delete!(_text_texture_cache, k)
-    end
 end
 
 # ════════════════════════════════════════════════════════════════════════
@@ -708,8 +619,8 @@ function _open_native_window!(backend::SdlBackend, w::WindowDocument; hidden::Bo
     ratio = get_device_pixel_ratio(backend.display)
     # WindowDocument places and sizes are logical; SDL takes window units. The
     # window does not exist yet, so the ratio is that of the last window.
-    unit_ratio = _get_window_unit_ratio(ratio)
-    work_area_unit_ratio = _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[])
+    unit_ratio = _get_window_unit_ratio(backend, ratio)
+    work_area_unit_ratio = _get_window_unit_ratio(backend, _PROBED_DISPLAY_DENSITY[])
     px, py = _get_native_window_place(w, unit_ratio)
     flags = hidden ? _hidden_window_flags(w.style) : UInt32(_window_flags(w.style))
     win = SDL_CreateWindow(w.title, px, py,
@@ -720,13 +631,14 @@ function _open_native_window!(backend::SdlBackend, w::WindowDocument; hidden::Bo
 
     # Linear filtering so the supersampled target downsamples smoothly.
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1")
-    renderer = SDL_CreateRenderer(win, -1,
+    handle = SDL_CreateRenderer(win, -1,
         SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC)
     # A machine with no accelerated driver — a headless build, a virtual machine
     # without GL, the dummy video driver — has a software one, and drawing
     # slowly is better than not drawing.
-    renderer == C_NULL && (renderer = SDL_CreateRenderer(win, -1, 0))
-    @assert renderer != C_NULL "SDL renderer creation failed: $(unsafe_string(SDL_GetError()))"
+    handle == C_NULL && (handle = SDL_CreateRenderer(win, -1, 0))
+    @assert handle != C_NULL "SDL renderer creation failed: $(unsafe_string(SDL_GetError()))"
+    renderer = SdlRenderer(handle, backend.fonts)
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
 
     # Report which SDL render driver we actually got: a *software* driver
@@ -750,7 +662,9 @@ function _open_native_window!(backend::SdlBackend, w::WindowDocument; hidden::Bo
     # own: a window on a screen with another number of pixels per point, or a
     # window made after the density was known.
     pixels_per_window_unit = _measure_pixels_per_window_unit(win, renderer)
-    _LAST_PIXELS_PER_WINDOW_UNIT[] = pixels_per_window_unit
+    backend.pixels_per_window_unit = pixels_per_window_unit
+    _PROBED_PIXELS_PER_WINDOW_UNIT[] === nothing &&
+        (_PROBED_PIXELS_PER_WINDOW_UNIT[] = pixels_per_window_unit)
     own_unit_ratio = ratio / pixels_per_window_unit
     if own_unit_ratio != unit_ratio
         SDL_SetWindowSize(win, Int32(max(_to_device(w.width, own_unit_ratio), 1)),
@@ -759,7 +673,7 @@ function _open_native_window!(backend::SdlBackend, w::WindowDocument; hidden::Bo
     end
     # The work area of the display is in logical pixels through the window unit
     # ratio of no window, which this window can change.
-    if _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[]) != work_area_unit_ratio
+    if _get_window_unit_ratio(backend, _PROBED_DISPLAY_DENSITY[]) != work_area_unit_ratio
         _read_work_areas!(backend)
     end
 
@@ -837,16 +751,9 @@ end
 _to_device(px, ratio::Float64) = round(Int, px * ratio)
 _to_logical(px, ratio::Float64) = round(Int, px / ratio)
 
-# The pixels per window unit of the last window that opened, and 1 before any
-# window opened. A conversion with no window uses it: the bounds of a display,
-# the global pointer, the size of a new window and the size of a cursor. On macOS
-# the density is not known before the first window either, so the ratio there is
-# 1 / 1 until a window opens.
-const _LAST_PIXELS_PER_WINDOW_UNIT = Ref(1.0)
-
 # The device pixels in one window unit of `win`: the width of the output of its
 # renderer over the width of the window, and 1 when SDL gives no width.
-function _measure_pixels_per_window_unit(win::Ptr{SDL_Window}, renderer::Ptr{SDL_Renderer})
+function _measure_pixels_per_window_unit(win::Ptr{SDL_Window}, renderer::SdlRenderer)
     output_width, output_height = Ref{Cint}(0), Ref{Cint}(0)
     window_width, window_height = Ref{Cint}(0), Ref{Cint}(0)
     SDL_GetRendererOutputSize(renderer, output_width, output_height)
@@ -857,13 +764,63 @@ end
 
 # The number of SDL window units in one logical pixel: of the window `res`, of the
 # window of `id` in `backend`, or of no window, at the device pixel ratio `ratio`.
-# An id that names no window of the backend gets the probed value.
+# The ratio of no window, and of an id that names no window of the backend, takes
+# the units of the last window that the backend opened. Before that window it takes
+# the units that the first window of the process measured, because the density that
+# the probe found is the density of that window. Before any window both are 1 on
+# macOS, where only a window tells the density.
 _get_window_unit_ratio(res::SdlWindowResources, ratio::Float64) = ratio / res.pixels_per_window_unit
-_get_window_unit_ratio(ratio::Float64) = ratio / _LAST_PIXELS_PER_WINDOW_UNIT[]
+_get_window_unit_ratio(backend::SdlBackend, ratio::Float64) =
+    ratio / something(backend.pixels_per_window_unit, _PROBED_PIXELS_PER_WINDOW_UNIT[], 1.0)
 function _get_window_unit_ratio(backend::SdlBackend, id::Symbol)
     ratio = get_device_pixel_ratio(backend.display)
     res = get(backend.windows, id, nothing)
-    res === nothing ? _get_window_unit_ratio(ratio) : _get_window_unit_ratio(res, ratio)
+    res === nothing ? _get_window_unit_ratio(backend, ratio) : _get_window_unit_ratio(res, ratio)
+end
+
+"""
+    get_sdl_display_size(backend; display::Integer=0) -> (width, height)
+
+Return the usable size of the given display (default 0) in **logical** pixels —
+the coordinate space window sizes are authored in. "Usable" means with
+OS-reserved areas like the taskbar / menu bar subtracted; the right thing for
+picking a default window size. SDL gives the bounds in window units, which are
+divided by the window unit ratio that `backend` uses with no window, and `xrandr`
+gives device pixels, which are divided by the density that the probe of the display finds. So a window
+sized to it fills exactly one monitor once the backend scales it back. Falls back
+to `(1280, 720)`
+if SDL cannot answer (no display, headless run, etc.). The video subsystem and
+the display density are initialized lazily; safe to call before `initialize_backend!`.
+
+On X11 SDL sometimes folds a multi-monitor screen into a single "display"
+whose bounds span every monitor (e.g. 7290×4032 across two), which would
+size the default window to the whole desktop. When SDL reports one display
+but xrandr sees several, the primary monitor's size from xrandr is used
+instead so the default fills one monitor, not the span.
+"""
+function get_sdl_display_size(backend::SdlBackend; display::Integer=0)
+    _start_sdl_video!() || return (1280, 720)
+    # Ensure the density is known before converting device → logical, since this
+    # may run before `initialize_backend!` (early detection is window-free: env
+    # + Xft.dpi). The probe latches itself, so repeated calls cost nothing.
+    _detect_display_density!()
+
+    # Detect the SDL-collapses-multiple-monitors case and prefer the real
+    # primary-monitor size. Only when SDL reports a single display (so we do
+    # not override a setup where SDL already enumerates monitors correctly).
+    if display == 0 && SDL_GetNumVideoDisplays() <= 1
+        mon = _x11_primary_monitor_size(; require_multi=true)
+        mon === nothing || return (_to_logical(mon[1], _PROBED_DISPLAY_DENSITY[]),
+                                   _to_logical(mon[2], _PROBED_DISPLAY_DENSITY[]))
+    end
+
+    rect = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
+    rc = SDL_GetDisplayUsableBounds(Int32(display), rect)
+    if rc != 0 || rect[].w <= 0 || rect[].h <= 0
+        return (1280, 720)
+    end
+    unit_ratio = _get_window_unit_ratio(backend, _PROBED_DISPLAY_DENSITY[])
+    (_to_logical(Int(rect[].w), unit_ratio), _to_logical(Int(rect[].h), unit_ratio))
 end
 
 # Idle (no-button) mouse motion is forwarded for hover features (e.g. the
@@ -882,7 +839,7 @@ directly.
 function BackendModule.get_pointer_position(backend::SdlBackend)
     x_ref, y_ref = Ref{Cint}(0), Ref{Cint}(0)
     SDL_GetGlobalMouseState(x_ref, y_ref)
-    unit_ratio = _get_window_unit_ratio(get_device_pixel_ratio(backend.display))
+    unit_ratio = _get_window_unit_ratio(backend, get_device_pixel_ratio(backend.display))
     (_to_logical(Int(x_ref[]), unit_ratio), _to_logical(Int(y_ref[]), unit_ratio))
 end
 
@@ -918,6 +875,11 @@ const _DISPLAY_DENSITY_PROBED   = Ref(false)
 const _DISPLAY_DENSITY_DETECTED = Ref(false)
 const _PROBED_DISPLAY_DENSITY   = Ref(1.0)
 
+# The device pixels in one window unit that the first window of the process
+# measured, `nothing` before it: a fact of the machine, as the density is. A backend
+# uses it until it opens a window of its own.
+const _PROBED_PIXELS_PER_WINDOW_UNIT = Ref{Union{Nothing,Float64}}(nothing)
+
 # Forget what the probes of the machine found: the density of the display, the
 # pixels per window unit, and whether EGL and GLX answer. A precompile workload
 # runs the probes on the machine that builds the package image, and the image
@@ -927,7 +889,7 @@ function _reset_machine_probes!()
     _DISPLAY_DENSITY_PROBED[] = false
     _DISPLAY_DENSITY_DETECTED[] = false
     _PROBED_DISPLAY_DENSITY[] = 1.0
-    _LAST_PIXELS_PER_WINDOW_UNIT[] = 1.0
+    _PROBED_PIXELS_PER_WINDOW_UNIT[] = nothing
     _EGL_AVAILABLE[] = nothing
     _GLX_AVAILABLE[] = nothing
     nothing
@@ -973,7 +935,7 @@ function _detect_display_density!()
 end
 
 # Answers `true` when this call found the density.
-function _update_display_density!(win::Ptr{SDL_Window}, renderer::Ptr{SDL_Renderer})
+function _update_display_density!(win::Ptr{SDL_Window}, renderer::SdlRenderer)
     # Skip if a window-free phase already found the density.
     _DISPLAY_DENSITY_DETECTED[] && return false
 
@@ -1001,63 +963,16 @@ function _update_display_density!(win::Ptr{SDL_Window}, renderer::Ptr{SDL_Render
     false
 end
 
-# Destroy one native SDL window. Loaded fonts persist in the
-# module-level cache until `quit_backend!`.
+# Destroy one native SDL window. The fonts stay open for the other windows of the
+# backend, until `quit_backend!`.
 function _close_native_window!(res::SdlWindowResources)
     res.target != C_NULL && SDL_DestroyTexture(res.target)
     res.scratch != C_NULL && SDL_DestroyTexture(res.scratch)
-    _evict_renderer_textures!(res.renderer)
-    SDL_DestroyRenderer(res.renderer)
+    _close_renderer!(res.renderer)
     SDL_DestroyWindow(res.win)
 end
 
-# ── Font resolution ────────────────────────────────────────────────────
-
-# The handle of `font` at the device size for `ratio`.
-function _get_font(font::StyleFont, ratio::Float64)
-    size = font_device_size(font, ratio)
-    key = (compute_font_path(font), size)
-    get!(_font_cache, key) do
-        # `font_file` and not the path that `compute_font_path` gives: that path
-        # is where the font was when the style package was compiled, and a bundle
-        # copied to another machine has it somewhere else. The metrics reader
-        # resolves the same way, so SDL and it always open one file.
-        path = font_file(first(key))
-        f = TTF_OpenFont(path, size)
-        @assert f != C_NULL "Font load failed: $path@$(size)"
-        _set_layout_rendering!(f)
-    end
-end
-
-# SDL_ttf's `TTF_HINTING_LIGHT_SUBPIXEL`, which the generated binding lacks.
-const _TTF_HINTING_LIGHT_SUBPIXEL = Cint(4)
-
-# A font draws as the layout measures it (`FontFileMeasure`). Light hinting fits
-# a glyph to the pixel rows only, so its ink keeps the width of the advance that
-# the layout gives it. Answers the handle.
-function _set_layout_rendering!(f::Ptr{TTF_Font})
-    TTF_SetFontHinting(f, _TTF_HINTING_LIGHT_SUBPIXEL)
-    f
-end
-
-# ── Fallback fonts ─────────────────────────────────────────────────────
-#
-# SDL2_ttf draws a character only in the font it is given, and a font it lacks
-# draws as a `.notdef` box. So `find_glyph_font_file` says which font draws each
-# character, and `compute_placed_glyphs` asks it for each glyph of a drawn text.
-# The fallback fonts are monochrome, so every glyph draws through the same
-# blended path.
-
-# Open (and cache) the font file at `path` at `size` device px. C_NULL when the
-# file is absent or fails to load, so a caller draws in the primary font.
-function _get_fallback_font(path::String, size::Int)
-    key = (path, size)
-    get!(_font_cache, key) do
-        file = font_file(path)
-        f = isfile(file) ? TTF_OpenFont(file, size) : Ptr{TTF_Font}(C_NULL)
-        f == C_NULL ? f : _set_layout_rendering!(f)
-    end
-end
+# ── The glyphs of a text ───────────────────────────────────────────────
 
 # SDL_ttf, for the functions of it that the generated binding lacks. Each call
 # names `LibSDL2.libsdl2_ttf`, which the JLL sets when it loads, so the library is
@@ -1098,28 +1013,20 @@ function _render_glyph(handle::Ptr{TTF_Font}, character::Char, color::SDL_Color)
     (surface, origin, baseline)
 end
 
-# The font handle that draws `placed` in a text set in `font`, at the device size
-# `size`: the font itself, or the fallback font of the glyph when it opens.
-function _get_placed_font(placed::PlacedGlyph, font::StyleFont, primary::Ptr{TTF_Font}, size::Int)
-    placed.file == compute_font_path(font) && return primary
-    handle = _get_fallback_font(placed.file, size)
-    handle == C_NULL ? primary : handle
-end
-
 # The surface of `text` in `font` at `ratio`, in `color`: each glyph in the font
-# file and at the pen position where the layout measures it
+# file and at the pen position where `measure` measures it
 # (`compute_placed_glyphs`), its pen origin on the device pixel nearest to that
 # position, so that no advance of SDL_ttf moves a glyph. Answers the surface, the
 # column of the pen origin of the text and the row of its baseline, or `nothing`
 # when no glyph has a pixel.
-function _render_text_surface(text::AbstractString, font::StyleFont, ratio::Float64,
-                              color::NTuple{4,UInt8})
-    primary = _get_font(font, ratio)
+function _render_text_surface(fonts::SdlFonts, measure::TextMeasure, text::AbstractString,
+                              font::StyleFont, ratio::Float64, color::NTuple{4,UInt8})
+    primary = _get_font(fonts, font, ratio)
     size = font_device_size(font, ratio)
     sdl_color = SDL_Color(color...)
     glyphs = Tuple{Ptr{SDL_Surface},Int,Int}[]   # (surface, column of its left edge from the pen origin, baseline row)
-    for placed in compute_placed_glyphs(text, font)
-        handle = _get_placed_font(placed, font, primary, size)
+    for placed in compute_placed_glyphs(measure, text, font)
+        handle = _get_placed_font(fonts, placed, font, primary, size)
         rendered = _render_glyph(handle, placed.character, sdl_color)
         rendered === nothing && continue
         surface, origin, baseline = rendered
@@ -1158,17 +1065,19 @@ end
 
 # The rectangle that the texture of `text` in `font` covers when SDL draws it at
 # `ratio`, in logical pixels from the `x` and the `y` of the text, found from the
-# geometry of each glyph without a render: `(x0, y0, x1, y1)`, or `nothing` when
+# geometry of each glyph, placed by `measure`, without a render: `(x0, y0, x1, y1)`, or `nothing` when
 # no glyph has metrics. The texture can reach past the box of the text: left of
 # `x` by a negative left bearing, and above its top by a glyph that rises above
 # the ascent of its font.
-function _compute_text_texture_box(text::AbstractString, font::StyleFont, ratio::Float64)
-    primary = _get_font(font, ratio)
+function _compute_text_texture_box(fonts::SdlFonts, measure::TextMeasure, text::AbstractString,
+                                   font::StyleFont, ratio::Float64)
+    primary = _get_font(fonts, font, ratio)
     size = font_device_size(font, ratio)
     x0 = y0 = typemax(Int)
     x1 = y1 = typemin(Int)
-    for placed in compute_placed_glyphs(text, font)
-        geometry = _get_glyph_geometry(_get_placed_font(placed, font, primary, size), placed.character)
+    for placed in compute_placed_glyphs(measure, text, font)
+        handle = _get_placed_font(fonts, placed, font, primary, size)
+        geometry = _get_glyph_geometry(handle, placed.character)
         geometry === nothing && continue
         origin, baseline, width, height = geometry
         left = round(Int, placed.x * ratio) - origin
@@ -1176,7 +1085,7 @@ function _compute_text_texture_box(text::AbstractString, font::StyleFont, ratio:
         y0 = min(y0, -baseline); y1 = max(y1, height - baseline)
     end
     x0 == typemax(Int) && return nothing
-    _, ascent, _ = compute_text_extent(text, font)
+    _, ascent, _ = compute_text_extent(measure, text, font)
     (floor(Int, x0 / ratio), ascent + floor(Int, y0 / ratio),
      ceil(Int, x1 / ratio), ascent + ceil(Int, y1 / ratio))
 end
@@ -1188,33 +1097,33 @@ _rgba8(c::StyleColor) = (UInt8(round(c.red * 255)), UInt8(round(c.green * 255)),
 # ── Render a single GraphicsText element ───────────────────────────────
 
 # `ratio` is the number of device pixels in one logical pixel of the render.
-function _render_element!(renderer::Ptr{SDL_Renderer}, elem::GraphicsText, ox::Int, oy::Int,
+function _render_element!(renderer::SdlRenderer, elem::GraphicsText, ox::Int, oy::Int,
                           ratio::Float64)
     text = elem.text::AbstractString
     isempty(text) && return
 
     font_style = elem.font::StyleFont
     color = _rgba8(elem.color)
-    key = _TextTextureKey(renderer, String(text), compute_font_path(font_style),
+    key = _TextTextureKey(String(text), compute_font_path(font_style),
                           font_logical_size(font_style), font_device_size(font_style, ratio),
-                          color)
+                          elem.measure, color)
 
     # Reuse the uploaded texture for an unchanged (text, font, colour) span;
     # rasterize + upload only on a cache miss. The texture is rasterized at
-    # device size and freed when its renderer is torn down.
-    entry = get(_text_texture_cache, key, nothing)
+    # device size and freed with its renderer.
+    entry = get(renderer.textures, key, nothing)
     if entry === nothing
-        rendered = _render_text_surface(text, font_style, ratio, color)
+        rendered = _render_text_surface(renderer.fonts, elem.measure, text, font_style, ratio, color)
         rendered === nothing && return
         surface, left, ascent = rendered
         texture = SDL_CreateTextureFromSurface(renderer, surface)
         w_ref, h_ref = Ref{Cint}(0), Ref{Cint}(0)
         SDL_QueryTexture(texture, C_NULL, C_NULL, w_ref, h_ref)
         SDL_FreeSurface(surface)
-        length(_text_texture_cache) >= _TEXT_TEXTURE_CACHE_CAP && _clear_text_texture_cache!()
-        _, box_ascent, _ = compute_text_extent(text, font_style)
+        length(renderer.textures) >= _TEXT_TEXTURE_LIMIT && _free_text_textures!(renderer)
+        _, box_ascent, _ = compute_text_extent(elem)
         entry = _TextTexture(texture, Int(w_ref[]), Int(h_ref[]), left, ascent, box_ascent)
-        _text_texture_cache[key] = entry
+        renderer.textures[key] = entry
     end
 
     # The pen origin of the text is its `x`, and its baseline is where the layout
@@ -1261,7 +1170,7 @@ end
 
 # True when `renderer` is the software renderer of SDL: the renderer of each
 # offscreen render, and of a window on a machine with no accelerated driver.
-function _is_software_renderer(renderer::Ptr{SDL_Renderer})
+function _is_software_renderer(renderer::SdlRenderer)
     info = Ref{SDL_RendererInfo}()
     SDL_GetRendererInfo(renderer, info) == 0 &&
         (info[].flags & SDL_RENDERER_SOFTWARE) != 0
@@ -1317,7 +1226,7 @@ function _clip_intersect(a::SDL_Rect, b::SDL_Rect)
 end
 
 # The clip rectangle in force, or `nothing` when there is none.
-function _clip_current(renderer::Ptr{SDL_Renderer})
+function _clip_current(renderer::SdlRenderer)
     SDL_RenderIsClipEnabled(renderer) == SDL_FALSE && return nothing
     r = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
     SDL_RenderGetClipRect(renderer, r)
@@ -1325,15 +1234,15 @@ function _clip_current(renderer::Ptr{SDL_Renderer})
 end
 
 # Put back the clip that was in force, or remove clipping when there was none.
-_clip_restore!(renderer::Ptr{SDL_Renderer}, prev::Nothing) =
+_clip_restore!(renderer::SdlRenderer, prev::Nothing) =
     SDL_RenderSetClipRect(renderer, C_NULL)
-_clip_restore!(renderer::Ptr{SDL_Renderer}, prev::SDL_Rect) =
+_clip_restore!(renderer::SdlRenderer, prev::SDL_Rect) =
     SDL_RenderSetClipRect(renderer, Ref(prev))
 
 # The scale in force of `renderer`: the display density times the supersample
 # factor of a window or of an offscreen renderer, times the scale of each
 # viewport that the render is in.
-function _get_render_scale(renderer::Ptr{SDL_Renderer})
+function _get_render_scale(renderer::SdlRenderer)
     fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
     SDL_RenderGetScale(renderer, fx, fy)
     (fx[] > 0 ? Float64(fx[]) : 1.0, fy[] > 0 ? Float64(fy[]) : 1.0)
@@ -1390,7 +1299,7 @@ end
 # In a partial paint, `key` is the placement key of the viewport. Its content
 # skips what misses the rectangle in paint, except under a scale: the records
 # there are in the units of the content.
-function _render_viewport!(renderer::Ptr{SDL_Renderer}, vp::GraphicsViewport, ox::Int, oy::Int,
+function _render_viewport!(renderer::SdlRenderer, vp::GraphicsViewport, ox::Int, oy::Int,
                           outer_edges::_ClipEdges, ratio::Float64;
                           paint::Union{Nothing,_PartialPaint} = nothing, key::UInt = UInt(0))
     vx, vy, vx1, vy1 = _get_viewport_geometry(vp, ox, oy)[1]
@@ -1480,7 +1389,7 @@ _corner_inset_dev(rdev::Float64, dydev::Float64) =
 # the curve is quantized at the renderer's device resolution and the supersample
 # downsample anti-aliases it — instead of drawing a logical-resolution staircase
 # that `RenderSetScale` then magnifies. `f` = device pixels per logical pixel.
-function _fill_corner_band!(renderer::Ptr{SDL_Renderer}, x::Int, y_edge::Int, w::Int,
+function _fill_corner_band!(renderer::SdlRenderer, x::Int, y_edge::Int, w::Int,
                             r_left::Int, r_right::Int, band::Int, f::Float64, bottom::Bool)
     band <= 0 && return
     rl = r_left * f
@@ -1500,7 +1409,7 @@ end
 
 # Fill a rounded rectangle (per-corner radii) with the renderer's current draw
 # color. Shared by GraphicsRect fill and border.
-function _fill_rounded!(renderer::Ptr{SDL_Renderer}, x::Int, y::Int, w::Int, h_px::Int,
+function _fill_rounded!(renderer::SdlRenderer, x::Int, y::Int, w::Int, h_px::Int,
                         r_tl::Int, r_tr::Int, r_br::Int, r_bl::Int)
     (w <= 0 || h_px <= 0) && return
     max_r = min(w ÷ 2, h_px ÷ 2)
@@ -1530,7 +1439,7 @@ end
 # one inset by `bw` — sampling device rows exactly as `_fill_corner_band!` does.
 # A row still inside the border thickness is solid across the outer span; below
 # that the row emits two spans (left/right), leaving the interior unpainted.
-function _fill_ring_band!(renderer::Ptr{SDL_Renderer}, x::Int, y_edge::Int, w::Int,
+function _fill_ring_band!(renderer::SdlRenderer, x::Int, y_edge::Int, w::Int,
                           r_left::Int, r_right::Int, band::Int, bw::Int,
                           f::Float64, bottom::Bool)
     band <= 0 && return
@@ -1573,7 +1482,7 @@ end
 
 # Fill the border ring of a rounded rectangle (per-corner radii) of thickness
 # `bw` with the renderer's current draw color, leaving the interior untouched.
-function _stroke_rounded_ring!(renderer::Ptr{SDL_Renderer}, x::Int, y::Int, w::Int, h_px::Int,
+function _stroke_rounded_ring!(renderer::SdlRenderer, x::Int, y::Int, w::Int, h_px::Int,
                                r_tl::Int, r_tr::Int, r_br::Int, r_bl::Int, bw::Int)
     (w <= 0 || h_px <= 0 || bw <= 0) && return
     max_r = min(w ÷ 2, h_px ÷ 2)
@@ -1615,7 +1524,7 @@ function _stroke_rounded_ring!(renderer::Ptr{SDL_Renderer}, x::Int, y::Int, w::I
     _fill_ring_band!(renderer, x, y + h_px, w, r_bl, r_br, bot_band, bw, f, true)
 end
 
-function _render_rect!(renderer::Ptr{SDL_Renderer}, rect::GraphicsRect, ox::Int, oy::Int)
+function _render_rect!(renderer::SdlRenderer, rect::GraphicsRect, ox::Int, oy::Int)
     x, y = Int(rect.x) + ox, Int(rect.y) + oy
     w, h_px = Int(rect.w), Int(rect.h)
     r_tl, r_tr = Int(rect.radius_tl), Int(rect.radius_tr)
@@ -1656,7 +1565,7 @@ end
 # Draw one straight stroke span from (x1,y1) to (x2,y2) of width `wdt` using the
 # renderer's current draw color. Axis-aligned spans render as a crisp filled
 # rect; diagonals as an anti-aliased quad. Shared by solid and dashed lines.
-function _draw_line_span!(renderer::Ptr{SDL_Renderer}, x1::Int, y1::Int, x2::Int, y2::Int,
+function _draw_line_span!(renderer::SdlRenderer, x1::Int, y1::Int, x2::Int, y2::Int,
                           wdt::Int, r::UInt8, g::UInt8, b::UInt8, a::UInt8)
     if y1 == y2          # horizontal rule
         SDL_RenderFillRect(renderer, Ref(SDL_Rect(Int32(min(x1, x2)), Int32(y1 - wdt ÷ 2),
@@ -1673,7 +1582,7 @@ function _draw_line_span!(renderer::Ptr{SDL_Renderer}, x1::Int, y1::Int, x2::Int
     end
 end
 
-function _render_line!(renderer::Ptr{SDL_Renderer}, line::GraphicsLine, ox::Int, oy::Int)
+function _render_line!(renderer::SdlRenderer, line::GraphicsLine, ox::Int, oy::Int)
     lr, lg, lb, la = _rgba8(line.color)
     SDL_SetRenderDrawColor(renderer, lr, lg, lb, la)
     x1, y1 = Int(line.x1) + ox, Int(line.y1) + oy
@@ -1708,7 +1617,7 @@ end
 # Filled, square-capped thick line from (x1,y1) to (x2,y2) of width `wdt`, drawn
 # as two triangles via SDL_RenderGeometry. Square caps (endpoints extended by
 # half the width) make joined segments — chevrons, checkmarks — meet cleanly.
-function _fill_thick_line!(renderer::Ptr{SDL_Renderer}, x1::Float64, y1::Float64,
+function _fill_thick_line!(renderer::SdlRenderer, x1::Float64, y1::Float64,
                            x2::Float64, y2::Float64, wdt::Float64,
                            r::UInt8, g::UInt8, b::UInt8, a::UInt8)
     dx = x2 - x1; dy = y2 - y1
@@ -1738,7 +1647,7 @@ end
 # ── Render polyline / spline edges (+ arrowheads) ────────────────────
 
 # Fill the triangle `verts` (three (x,y) floats) with the current draw color.
-function _fill_triangle!(renderer::Ptr{SDL_Renderer}, verts3,
+function _fill_triangle!(renderer::SdlRenderer, verts3,
                          r::UInt8, g::UInt8, b::UInt8, a::UInt8)
     col = SDL_Color(r, g, b, a)
     z = SDL_FPoint(0.0f0, 0.0f0)
@@ -1759,7 +1668,7 @@ end
 # path — `remaining` carries over from one segment to the next — so a corner
 # falls wherever the cycle happens to land rather than restarting the pattern
 # at each vertex.
-function _stroke_polyline_dashed!(renderer::Ptr{SDL_Renderer}, pts, wdt::Float64,
+function _stroke_polyline_dashed!(renderer::SdlRenderer, pts, wdt::Float64,
                                   r::UInt8, g::UInt8, b::UInt8, a::UInt8,
                                   on::Int, off::Int)
     n = length(pts)
@@ -1796,7 +1705,7 @@ end
 # matching the diagonal-GraphicsLine path. Arrowheads are always solid. The
 # stroke stops inside the base of each arrowhead
 # (`compute_polyline_before_arrowheads`).
-function _stroke_polyline!(renderer::Ptr{SDL_Renderer}, pts, wdt::Int,
+function _stroke_polyline!(renderer::SdlRenderer, pts, wdt::Int,
                            r::UInt8, g::UInt8, b::UInt8, a::UInt8,
                            start_arrow::Bool, end_arrow::Bool, arrow_size::Int,
                            dash=nothing)
@@ -1825,7 +1734,7 @@ function _stroke_polyline!(renderer::Ptr{SDL_Renderer}, pts, wdt::Int,
     end
 end
 
-function _render_polyline!(renderer::Ptr{SDL_Renderer}, pl::GraphicsPolyline, ox::Int, oy::Int)
+function _render_polyline!(renderer::SdlRenderer, pl::GraphicsPolyline, ox::Int, oy::Int)
     pl.color.alpha == 0 && return
     # As in `_render_polygon!`: the points have no declared type, so the loop fills
     # a vector of a concrete type.
@@ -1912,7 +1821,7 @@ end
 
 # Fill the closed polygon `pts` ((x,y) floats) as one SDL_RenderGeometry batch
 # over its ear-clipped triangles.
-function _fill_polygon!(renderer::Ptr{SDL_Renderer}, pts,
+function _fill_polygon!(renderer::SdlRenderer, pts,
                         r::UInt8, g::UInt8, b::UInt8, a::UInt8)
     tris = _polygon_triangles(pts)
     isempty(tris) && return
@@ -1930,7 +1839,7 @@ function _fill_polygon!(renderer::Ptr{SDL_Renderer}, pts,
     end
 end
 
-function _render_polygon!(renderer::Ptr{SDL_Renderer}, pg::GraphicsPolygon, ox::Int, oy::Int)
+function _render_polygon!(renderer::SdlRenderer, pg::GraphicsPolygon, ox::Int, oy::Int)
     # The points have no declared type (`points::Any`). A collect of them compiles
     # `Int(::Integer)`, which a package loaded later can make invalid, so the loop
     # fills a vector of a concrete type.
@@ -1948,7 +1857,7 @@ function _render_polygon!(renderer::Ptr{SDL_Renderer}, pg::GraphicsPolygon, ox::
     end
 end
 
-function _render_spline!(renderer::Ptr{SDL_Renderer}, sp::GraphicsSpline, ox::Int, oy::Int)
+function _render_spline!(renderer::SdlRenderer, sp::GraphicsSpline, ox::Int, oy::Int)
     sp.color.alpha == 0 && return
     tess = tessellate_spline(sp.points, sp.kind, sp.segments)
     # As in `_render_polygon!`: the points have no declared type, so the loop fills
@@ -1968,7 +1877,7 @@ end
 # per device row) so the supersample downsample anti-aliases the circumference,
 # rather than drawing a logical-resolution staircase that RenderSetScale then
 # magnifies.
-function _fill_disc!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int)
+function _fill_disc!(renderer::SdlRenderer, cx::Int, cy::Int, rad::Int)
     rad <= 0 && return
     fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
     SDL_RenderGetScale(renderer, fx, fy)
@@ -1988,7 +1897,7 @@ end
 # color. Like `_fill_disc!` it samples one float rect per *device* row so the
 # supersample downsample anti-aliases both edges; rows that clear the inner
 # radius emit two bands (left/right) leaving the centre transparent.
-function _stroke_ring!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int, bw::Int)
+function _stroke_ring!(renderer::SdlRenderer, cx::Int, cy::Int, rad::Int, bw::Int)
     rad <= 0 && return
     bw = clamp(bw, 1, rad)
     rin = rad - bw
@@ -2017,7 +1926,7 @@ function _stroke_ring!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int, 
     end
 end
 
-function _render_circle!(renderer::Ptr{SDL_Renderer}, circ::GraphicsCircle, ox::Int, oy::Int)
+function _render_circle!(renderer::SdlRenderer, circ::GraphicsCircle, ox::Int, oy::Int)
     cx, cy = Int(circ.cx) + ox, Int(circ.cy) + oy
     rad = Int(circ.radius)
     bw = Int(circ.border_width)
@@ -2046,7 +1955,7 @@ end
 # triangles with float vertices. A segment is about two device pixels of the
 # outer edge long, so the supersample downsample smooths the curve as it smooths
 # the rows of `_stroke_ring!`.
-function _fill_arc_band!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int, bw::Int,
+function _fill_arc_band!(renderer::SdlRenderer, cx::Int, cy::Int, rad::Int, bw::Int,
                          start::Float64, sweep::Float64,
                          r::UInt8, g::UInt8, b::UInt8, a::UInt8)
     fx = Ref{Cfloat}(0); fy = Ref{Cfloat}(0)
@@ -2074,7 +1983,7 @@ function _fill_arc_band!(renderer::Ptr{SDL_Renderer}, cx::Int, cy::Int, rad::Int
     end
 end
 
-function _render_arc!(renderer::Ptr{SDL_Renderer}, arc::GraphicsArc, ox::Int, oy::Int)
+function _render_arc!(renderer::SdlRenderer, arc::GraphicsArc, ox::Int, oy::Int)
     arc.color.alpha == 0 && return
     sweep = Float64(arc.sweep_angle)
     sweep > 0 || return
@@ -2093,7 +2002,7 @@ end
 
 # ── Render a GraphicsImage element ─────────────────────────────────────
 
-function _render_image!(renderer::Ptr{SDL_Renderer}, img::GraphicsImage, ox::Int, oy::Int)
+function _render_image!(renderer::SdlRenderer, img::GraphicsImage, ox::Int, oy::Int)
     data = img.data
     data === nothing && return
     if data isa Ptr
@@ -2115,7 +2024,7 @@ end
 # Create an RGBA32 surface from `buf` (row-major, `src_w × src_h`), upload it
 # as a texture, and copy it into the destination rect `(dx, dy, dw, dh)`,
 # scaling as needed. `buf` must hold at least `src_w * src_h * 4` bytes.
-function _blit_rgba!(renderer::Ptr{SDL_Renderer}, buf::Vector{UInt8},
+function _blit_rgba!(renderer::SdlRenderer, buf::Vector{UInt8},
                      src_w::Int, src_h::Int, dx::Int, dy::Int, dw::Int, dh::Int)
     (src_w <= 0 || src_h <= 0) && return
     surface = SDL_CreateRGBSurfaceFrom(
@@ -2139,7 +2048,7 @@ end
 # In a partial paint, `paint` holds the rectangle in paint and `key` is the
 # placement key of `canvas`. The render then skips each element whose record
 # misses the rectangle, with all that it holds. A full paint passes `nothing`.
-function _render_canvas!(renderer::Ptr{SDL_Renderer}, canvas::GraphicsCanvas, ox::Int, oy::Int,
+function _render_canvas!(renderer::SdlRenderer, canvas::GraphicsCanvas, ox::Int, oy::Int,
                          edges::_ClipEdges, ratio::Float64;
                          paint::Union{Nothing,_PartialPaint} = nothing, key::UInt = UInt(0))
     layout = canvas.layout
@@ -2215,7 +2124,7 @@ _compute_first_drawn_index(canvas::GraphicsCanvas, ox::Int, oy::Int, edges::_Cli
     compute_first_visible_index(canvas,
         canvas.layout == layout_horizontal ? edges.left - ox : edges.top - oy)
 
-function _dispatch_render_elem!(renderer::Ptr{SDL_Renderer}, elem, ox::Int, oy::Int,
+function _dispatch_render_elem!(renderer::SdlRenderer, elem, ox::Int, oy::Int,
                                 edges::_ClipEdges, ratio::Float64;
                                 paint::Union{Nothing,_PartialPaint} = nothing, key::UInt = UInt(0))
     if elem isa GraphicsText
@@ -2260,7 +2169,7 @@ _render_elem_y(elem) = hasfield(typeof(elem), :y) ? Int(elem.y) : nothing
 # In a partial paint, an element placed at `key` whose record misses the
 # rectangle in paint is not drawn, nor is a graphic that draws no pixel, and each
 # leaf that is drawn counts.
-function _render_element_guarded!(renderer::Ptr{SDL_Renderer}, elem, ox::Int, oy::Int,
+function _render_element_guarded!(renderer::SdlRenderer, elem, ox::Int, oy::Int,
                                   edges::_ClipEdges, ratio::Float64;
                                   paint::Union{Nothing,_PartialPaint} = nothing, key::UInt = UInt(0))
     paint === nothing || !_is_outside_partial_paint(paint, key, ox, oy) || return nothing
@@ -2479,20 +2388,20 @@ end
 
 # Bounds of a single element / a whole canvas, returned as an absolute logical
 # `(x0,y0,x1,y1)` tuple or `nothing` if empty. A text covers its box and the
-# texture that SDL draws for it at `ratio`, the ratio it is drawn at, so its
-# bounds cover every pixel that the render gives it. Every other element takes
+# texture that SDL draws for it in `fonts` at `ratio`, the ratio it is drawn at, so
+# its bounds cover every pixel that the render gives it. Every other element takes
 # the bounds of `extend_element_bounds!` (and so recomputes the cells it reads —
 # exactly what we want, since the unit is about to be repainted).
-function _bounds_of_elem(elem, ox::Int, oy::Int, ratio::Float64)
+function _bounds_of_elem(fonts::SdlFonts, elem, ox::Int, oy::Int, ratio::Float64)
     _is_invisible_graphic(elem) && return nothing
-    get_content_box(_extend_drawn_bounds!(ContentBounds(), elem, (ox, oy), ratio))
+    get_content_box(_extend_drawn_bounds!(ContentBounds(), fonts, elem, (ox, oy), ratio))
 end
 
-function _bounds_of_canvas(canvas::GraphicsCanvas, ox::Int, oy::Int, ratio::Float64)
+function _bounds_of_canvas(fonts::SdlFonts, canvas::GraphicsCanvas, ox::Int, oy::Int, ratio::Float64)
     has_declared_extent(canvas) && return (ox, oy, ox + Int(canvas.w), oy + Int(canvas.h))
     bounds = ContentBounds()
     for elem in canvas.elements
-        _extend_drawn_bounds!(bounds, elem, (ox, oy), ratio)
+        _extend_drawn_bounds!(bounds, fonts, elem, (ox, oy), ratio)
     end
     get_content_box(bounds)
 end
@@ -2507,12 +2416,12 @@ _is_invisible_graphic(elem) =
      (Int(elem.border_width) == 0 || elem.border_color.alpha == 0))
 
 # Extend the bounds by what SDL draws for `elem` at the content origin.
-function _extend_drawn_bounds!(bounds::ContentBounds, elem, origin::NTuple{2,Int},
-                               ratio::Float64)
+function _extend_drawn_bounds!(bounds::ContentBounds, fonts::SdlFonts, elem,
+                               origin::NTuple{2,Int}, ratio::Float64)
     (ox, oy) = origin
     if elem isa GraphicsText
         extend_element_bounds!(bounds, elem, origin)
-        texture = _compute_text_texture_box(elem.text, elem.font, ratio)
+        texture = _compute_text_texture_box(fonts, elem.measure, elem.text, elem.font, ratio)
         texture === nothing && return bounds
         x, y = ox + Int(elem.x), oy + Int(elem.y)
         extend_content_bounds!(bounds, (x + texture[1], y + texture[2], x + texture[3], y + texture[4]))
@@ -2521,7 +2430,7 @@ function _extend_drawn_bounds!(bounds::ContentBounds, elem, origin::NTuple{2,Int
         has_declared_extent(elem) &&
             return extend_content_bounds!(bounds, (x, y, x + Int(elem.w), y + Int(elem.h)))
         for child in elem.elements
-            _extend_drawn_bounds!(bounds, child, (x, y), ratio)
+            _extend_drawn_bounds!(bounds, fonts, child, (x, y), ratio)
         end
     else
         extend_element_bounds!(bounds, elem, origin)
@@ -2621,7 +2530,7 @@ function _record_painted_element!(res::SdlWindowResources, elem, key::UInt, ox::
     signature = _compute_leaf_signature(elem)
     signature === nothing ? delete!(res.painted.signatures, key) :
                             (res.painted.signatures[key] = signature)
-    _record_bounds!(res, key, _bounds_of_elem(elem, ox, oy, res.ratio), ox, oy)
+    _record_bounds!(res, key, _bounds_of_elem(res.renderer.fonts, elem, ox, oy, res.ratio), ox, oy)
 end
 
 # What a leaf draws, as one number: the hash of the values of its cells, or
@@ -4356,7 +4265,7 @@ _to_sdl_rect(r::NTuple{4,Int}) = SDL_Rect(Int32(r[1]), Int32(r[2]), Int32(r[3] -
 # whose records miss it, and the answer is the `_PartialPaint`, whose `drawn`
 # counts the leaves drawn. With none, each rect draws the whole canvas, as a full
 # paint must not depend on the walk, and the answer is `nothing`.
-function _paint_dirty_rects!(renderer::Ptr{SDL_Renderer}, canvas::GraphicsCanvas,
+function _paint_dirty_rects!(renderer::SdlRenderer, canvas::GraphicsCanvas,
                              rects::Vector{NTuple{4,Int}}, bg::NTuple{4,UInt8},
                              width::Int, height::Int, ratio::Float64;
                              records::Union{Nothing,Dict{UInt,NTuple{4,Int}}} = nothing)
@@ -4476,7 +4385,7 @@ end
 
 # Outline the union of `rects` in red, `thickness` logical pixels wide, inside
 # it: rects that overlap or touch are outlined as one shape, with no line inside.
-function _outline_dirty_rects!(renderer::Ptr{SDL_Renderer}, rects, thickness::Int)
+function _outline_dirty_rects!(renderer::SdlRenderer, rects, thickness::Int)
     SDL_SetRenderDrawColor(renderer, 0xff, 0x00, 0x00, 0xff)
     for bar in _compute_union_outline(rects, thickness)
         SDL_RenderFillRect(renderer, Ref(_to_sdl_rect(bar)))
@@ -4731,8 +4640,8 @@ end
 
 # ── Reusable offscreen renderer ──────────────────────────────────────────
 #
-# Opening an SDL surface + software renderer is expensive (SDL_Init, TTF_Init,
-# allocating an S²-oversized buffer). `write_image` does it once per call, but
+# Opening an SDL surface + software renderer is expensive (the fonts, and an
+# S²-oversized buffer). `write_image` does it once per call, but
 # `record_video` renders hundreds-to-thousands of frames at a fixed size, so the
 # setup/teardown is factored out here and reused across every frame.
 
@@ -4747,11 +4656,15 @@ so output stays crisp on HiDPI displays independent of the generating machine.
 The content draws at a zoom of 1; [`with_offscreen_zoom`](@ref) gives another.
 Pass the handle to [`close_offscreen_renderer`](@ref) at the end.
 """
-function open_offscreen_renderer(width::Integer, height::Integer;
-                                  supersample::Integer = 2, density::Real = 1)
+open_offscreen_renderer(width::Integer, height::Integer;
+                        supersample::Integer = 2, density::Real = 1) =
+    _open_offscreen_renderer(width, height, SdlFonts(); supersample, density)
+
+# The same renderer with `fonts`, which it draws with and which its close ends.
+function _open_offscreen_renderer(width::Integer, height::Integer, fonts::SdlFonts;
+                                  supersample::Integer, density::Real)
     # A software renderer on a surface needs no video of SDL, so an offscreen render
     # runs on any thread, such as the thread of a code unit, and with no display.
-    TTF_Init()
     S  = max(1, Int(supersample))
     sc = Float64(density)
     out_w = max(1, round(Int, width  * sc))
@@ -4760,9 +4673,7 @@ function open_offscreen_renderer(width::Integer, height::Integer;
                                    UInt32(0x00FF0000), UInt32(0x0000FF00),
                                    UInt32(0x000000FF), UInt32(0xFF000000))
     @assert surface != C_NULL "SDL surface creation failed: $(unsafe_string(SDL_GetError()))"
-    renderer = SDL_CreateSoftwareRenderer(surface)
-    @assert renderer != C_NULL "SDL software renderer creation failed: $(unsafe_string(SDL_GetError()))"
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
+    renderer = _open_surface_renderer(surface, fonts)
     SDL_RenderSetScale(renderer, Float32(sc * S), Float32(sc * S))
     (surface = surface, renderer = renderer, S = S, sc = sc, out_w = out_w, out_h = out_h,
      width = Int(width), height = Int(height), zoom = 1.0)
@@ -4824,11 +4735,12 @@ end
 """
     close_offscreen_renderer(renderer) -> nothing
 
-Free the surface and the renderer that [`open_offscreen_renderer`](@ref) opened.
+Free the surface, the renderer and the fonts that [`open_offscreen_renderer`](@ref)
+opened.
 """
 function close_offscreen_renderer(off)
-    _evict_renderer_textures!(off.renderer)
-    SDL_DestroyRenderer(off.renderer)
+    _close_renderer!(off.renderer)
+    _close_fonts!(off.renderer.fonts)
     SDL_FreeSurface(off.surface)
     nothing
 end
@@ -4847,13 +4759,17 @@ Supported extensions (case-insensitive): `.bmp` (via `SDL_SaveBMP_RW`) and
 
 Most callers should use `write_image(document, projection, filename)` instead.
 """
-function BackendModule.write_image(canvas::GraphicsCanvas, filename::AbstractString;
-                     width::Integer = 800,
-                     height::Integer = 600,
-                     background::NTuple{4,UInt8} = (0xf9, 0xf9, 0xfb, 0xff),
-                     supersample::Integer = 2,
-                     density::Real = 1)
-    off = open_offscreen_renderer(width, height; supersample=supersample, density=density)
+BackendModule.write_image(canvas::GraphicsCanvas, filename::AbstractString;
+                          width::Integer = 800, height::Integer = 600,
+                          background::NTuple{4,UInt8} = (0xf9, 0xf9, 0xfb, 0xff),
+                          supersample::Integer = 2, density::Real = 1) =
+    _write_canvas_image(canvas, filename, SdlFonts(); width, height, background, supersample, density)
+
+# Draw `canvas` with `fonts` and save it, and close the fonts.
+function _write_canvas_image(canvas::GraphicsCanvas, filename::AbstractString, fonts::SdlFonts;
+                             width::Integer, height::Integer, background::NTuple{4,UInt8},
+                             supersample::Integer, density::Real)
+    off = _open_offscreen_renderer(width, height, fonts; supersample, density)
     try
         _render_canvas_offscreen!(off, canvas, width, height, background)
         out_surface = _offscreen_output_surface(off)
@@ -4882,10 +4798,10 @@ end
 # `write_image` sizes an image to the bounds of what SDL draws
 # (`_bounds_of_canvas`), at the density that the glyphs rasterize at.
 
-# The bounds of what SDL draws for `canvas` at `ratio`, from the origin of the
-# canvas: `(minx, miny, maxx, maxy)`, all 0 for an empty canvas.
-function _get_drawn_content_bounds(canvas::GraphicsCanvas, ratio::Float64)
-    bounds = _bounds_of_canvas(canvas, 0, 0, ratio)
+# The bounds of what SDL draws for `canvas` in `fonts` at `ratio`, from the origin
+# of the canvas: `(minx, miny, maxx, maxy)`, all 0 for an empty canvas.
+function _get_drawn_content_bounds(fonts::SdlFonts, canvas::GraphicsCanvas, ratio::Float64)
+    bounds = _bounds_of_canvas(fonts, canvas, 0, 0, ratio)
     bounds === nothing ? (0, 0, 0, 0) : bounds
 end
 
@@ -4931,10 +4847,22 @@ function BackendModule.write_image(document, projection, filename::AbstractStrin
                      background::NTuple{4,UInt8} = (0xf9, 0xf9, 0xfb, 0xff),
                      supersample::Integer = 2,
                      density::Real = 1)
-    # Initialize before printing: the projection measures text (opening fonts),
-    # which requires SDL_ttf to be up. The render needs no video of SDL.
-    TTF_Init()
+    # One set of fonts measures the size of the image and draws it.
+    fonts = SdlFonts()
+    try
+        canvas, image_width, image_height =
+            _print_image_canvas(document, projection, fonts; width, height, max_width, max_height, density)
+        _write_canvas_image(canvas, filename, fonts; width = image_width, height = image_height,
+                            background, supersample, density)
+    finally
+        _close_fonts!(fonts)
+    end
+end
 
+# The canvas of `document` for an image, with its content at the origin, and the
+# width and the height of the image.
+function _print_image_canvas(document, projection, fonts::SdlFonts;
+                             width, height, max_width, max_height, density)
     print_canvas = (aw, ah) -> begin
         ctx = PrinterContext(EmptyReference(), aw, ah, Dict{Symbol,Any}())
         iomap = print_document(projection, nothing, document, ctx)
@@ -4952,7 +4880,7 @@ function BackendModule.write_image(document, projection, filename::AbstractStrin
     # `_get_drawn_content_bounds` returns (minx, miny, maxx, maxy). The natural size
     # must span the full extent — including any content at negative coordinates —
     # so subtract a negative min rather than dropping it.
-    minx, miny, maxx, maxy = _get_drawn_content_bounds(canvas, Float64(density))
+    minx, miny, maxx, maxy = _get_drawn_content_bounds(fonts, canvas, Float64(density))
     nw = maxx - min(minx, 0)
     nh = maxy - min(miny, 0)
 
@@ -4964,7 +4892,7 @@ function BackendModule.write_image(document, projection, filename::AbstractStrin
         aw2 = cap_w ? Cell(Int(max_width))  : aw
         ah2 = cap_h ? Cell(Int(max_height)) : ah
         canvas = print_canvas(aw2, ah2)
-        minx, miny, maxx, maxy = _get_drawn_content_bounds(canvas, Float64(density))
+        minx, miny, maxx, maxy = _get_drawn_content_bounds(fonts, canvas, Float64(density))
         nw = maxx - min(minx, 0)
         nh = maxy - min(miny, 0)
     end
@@ -4983,8 +4911,7 @@ function BackendModule.write_image(document, projection, filename::AbstractStrin
         canvas = GraphicsCanvas(CellVector(Cell[Cell(shifted)]), layout_none)
     end
 
-    write_image(canvas, filename; width=out_w, height=out_h,
-                background=background, supersample=supersample, density=density)
+    (canvas, out_w, out_h)
 end
 
 """
@@ -5157,8 +5084,7 @@ function write_offscreen_frame_with_overlay!(off, overlay; outline::Vector{NTupl
                       SDL_DuplicateSurface(off.surface)
     try
         if overlay !== nothing || !isempty(outline)
-            renderer = SDL_CreateSoftwareRenderer(out)
-            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
+            renderer = _open_surface_renderer(out, off.renderer.fonts)
             SDL_RenderSetScale(renderer, Float32(off.sc), Float32(off.sc))
             overlay === nothing ||
                 _render_canvas!(renderer, overlay, 0, 0, _ClipEdges(0, 0, off.width, off.height), off.sc)
@@ -5167,8 +5093,7 @@ function write_offscreen_frame_with_overlay!(off, overlay; outline::Vector{NTupl
             zoomed = [ntuple(i -> round(Int, rect[i] * off.zoom), 4) for rect in outline]
             _outline_dirty_rects!(renderer, zoomed, 2)
             SDL_RenderFlush(renderer)
-            _evict_renderer_textures!(renderer)
-            SDL_DestroyRenderer(renderer)
+            _close_renderer!(renderer)
         end
         frame[] += 1
         fn = joinpath(folder, "frame_$(lpad(frame[], 6, '0')).png")
@@ -5194,13 +5119,11 @@ function write_offscreen_picture_with_overlay!(off, picture::AbstractString, ove
     surface == C_NULL &&
         error("write_offscreen_picture_with_overlay!: failed to load $picture: $(unsafe_string(SDL_GetError()))")
     try
-        renderer = SDL_CreateSoftwareRenderer(surface)
-        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
+        renderer = _open_surface_renderer(surface, off.renderer.fonts)
         SDL_RenderSetScale(renderer, Float32(off.sc), Float32(off.sc))
         _render_canvas!(renderer, overlay, 0, 0, _ClipEdges(0, 0, off.width, off.height), off.sc)
         SDL_RenderFlush(renderer)
-        _evict_renderer_textures!(renderer)
-        SDL_DestroyRenderer(renderer)
+        _close_renderer!(renderer)
         IMG_SavePNG(surface, filename) == 0 ||
             error("write_offscreen_picture_with_overlay!: IMG_SavePNG failed for $filename: $(unsafe_string(SDL_GetError()))")
     finally
@@ -5216,7 +5139,7 @@ end
 
 function BackendModule.initialize_backend!(backend::SdlBackend)
     @assert _start_sdl_video!() "SDL init failed: $(unsafe_string(SDL_GetError()))"
-    @assert TTF_Init() == 0 "TTF init failed: $(unsafe_string(SDL_GetError()))"
+    _start_fonts!(backend.fonts)
     SDL_StartTextInput()   # enable SDL_TEXTINPUT events (explicit for portability)
     _detect_display_density!()
     backend.display.density = _PROBED_DISPLAY_DENSITY[]
@@ -5240,17 +5163,14 @@ function BackendModule.quit_backend!(backend::SdlBackend)
     empty!(backend.pending_inputs)
     backend.pending_motion = nothing
     SDL_StopTextInput()
-    # Free cached textures while their renderers are still alive (before SDL_Quit).
-    _clear_text_texture_cache!()
+    # The end of SDL frees the windows with their renderers, so the textures of the
+    # texts go before it. A window that an end of SDL already took has none to free.
+    for res in values(backend.windows)
+        SDL_GetWindowFromID(res.sdl_id) == res.win && _free_text_textures!(res.renderer)
+    end
     _free_shape_cursors!(backend)
     empty!(backend.drawn_canvases)
-    for font in values(_font_cache)
-        # `_get_fallback_font` caches C_NULL when a fallback font is absent; skip
-        # those (TTF_CloseFont(NULL) dereferences a null pointer).
-        font != C_NULL && TTF_CloseFont(font)
-    end
-    empty!(_font_cache)
-    TTF_Quit()
+    _close_fonts!(backend.fonts)
     SDL_Quit()
     # The first SDL video init registers this process with LaunchServices as a
     # Foreground GUI app (dock icon, Force Quit entry). That registration is
@@ -6065,7 +5985,7 @@ end
 # ── The shape of the pointer ───────────────────────────────────────────
 
 # The cursor of the system for each shape that SDL has one for.
-const _SYSTEM_CURSOR_OF_SHAPE = Dict{Symbol,SDL_SystemCursor}(
+const _SYSTEM_CURSOR_OF_SHAPE = ImmutableTable{Symbol,SDL_SystemCursor}(
     :arrow                   => SDL_SYSTEM_CURSOR_ARROW,
     :ibeam                   => SDL_SYSTEM_CURSOR_IBEAM,
     :double_arrow_horizontal => SDL_SYSTEM_CURSOR_SIZEWE,
@@ -6076,7 +5996,7 @@ const _SYSTEM_CURSOR_OF_SHAPE = Dict{Symbol,SDL_SystemCursor}(
 
 # SDL has no open and no closed hand of the system, so the backend makes each from
 # the glyph of the Lucide font that shows it: `hand` and `grab`.
-const _GLYPH_OF_SHAPE = Dict{Symbol,Char}(:open_hand => Char(0xe1d7), :closed_hand => Char(0xe1e6))
+const _GLYPH_OF_SHAPE = ImmutableTable{Symbol,Char}(:open_hand => Char(0xe1d7), :closed_hand => Char(0xe1e6))
 
 # The size of the glyph of a cursor, in logical pixels. At 19 the hand is about as
 # large as the hand of a cursor theme at its usual size of 24 logical pixels.
@@ -6121,7 +6041,7 @@ _get_shape_cursor!(backend::SdlBackend, shape::Symbol) =
         glyph = get(_GLYPH_OF_SHAPE, shape, nothing)
         glyph === nothing ?
             SDL_CreateSystemCursor(get(_SYSTEM_CURSOR_OF_SHAPE, shape, SDL_SYSTEM_CURSOR_ARROW)) :
-            _make_glyph_cursor(glyph, _get_window_unit_ratio(backend.display.density))
+            _make_glyph_cursor(glyph, _get_window_unit_ratio(backend, backend.display.density))
     end
 
 # A cursor that shows the pixels of `glyph` (`make_glyph_cursor_pixels`), with its
@@ -6162,10 +6082,15 @@ pixels, row by row, each one red, green, blue and alpha.
 See also `GraphicsImage`.
 """
 function make_glyph_cursor_pixels(glyph::Char, glyph_size::Integer, ratio::Real)
-    # The glyph renders with no video of SDL, so a caller with no backend gets it too.
-    TTF_WasInit() == 0 && TTF_Init()
+    # The glyph renders with no video of SDL and in fonts of its own, so a caller
+    # with no backend gets it too.
+    fonts = SdlFonts()
     font = with_font_size(StyleFont("Lucide", 20), Int(glyph_size))  # @style: the cursor of the system, not the look of the editor
-    rendered = _render_glyph(_get_font(font, Float64(ratio)), glyph, SDL_Color(0x00, 0x00, 0x00, 0xff))
+    rendered = try
+        _render_glyph(_get_font(fonts, font, Float64(ratio)), glyph, SDL_Color(0x00, 0x00, 0x00, 0xff))
+    finally
+        _close_fonts!(fonts)
+    end
     rendered === nothing && return nothing
     ink = _read_surface_alpha(rendered[1])
     SDL_FreeSurface(rendered[1])
@@ -6337,7 +6262,7 @@ _get_display_areas(backend::SdlBackend) =
 # Read the work area that `backend.display` holds and the usable area of each
 # display. A frame places a popup and a tooltip with them, and asks SDL nothing.
 function _read_work_areas!(backend::SdlBackend)
-    backend.display.width, backend.display.height = get_sdl_display_size()
+    backend.display.width, backend.display.height = get_sdl_display_size(backend)
     backend.display_areas = _read_display_areas(backend)
     nothing
 end
@@ -6349,7 +6274,7 @@ end
 function _read_display_areas(backend::SdlBackend)
     count = SDL_GetNumVideoDisplays()
     count <= 1 && return NTuple{4,Int}[]
-    unit_ratio = _get_window_unit_ratio(_PROBED_DISPLAY_DENSITY[])
+    unit_ratio = _get_window_unit_ratio(backend, _PROBED_DISPLAY_DENSITY[])
     areas = NTuple{4,Int}[]
     for index in 0:(count - 1)
         rect = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
@@ -6515,7 +6440,7 @@ end
 BackendModule.decode_image(filename::AbstractString) = decode_sdl_image(filename)
 
 # Display size via the generic seam (delegates to the SDL-specific query).
-BackendModule.get_display_size(::SdlBackend) = get_sdl_display_size()
+BackendModule.get_display_size(backend::SdlBackend) = get_sdl_display_size(backend)
 
 # Fill the first `Display` in `devices` with the usable size and the density of the
 # real display, and draw with it from now on: its `zoom` then steps with
@@ -6526,7 +6451,7 @@ function BackendModule.configure_devices!(backend::SdlBackend, devices)
     index = findfirst(device -> device isa Display, devices)
     index === nothing && return nothing
     display = devices[index]::Display
-    display.width, display.height = get_sdl_display_size()
+    display.width, display.height = get_sdl_display_size(backend)
     display.density = _PROBED_DISPLAY_DENSITY[]
     backend.display = display
     backend.display_areas = _read_display_areas(backend)

@@ -47,25 +47,28 @@ function _shell_write(cmd::Cmd, text::AbstractString)::Bool
     end
 end
 
-# Read commands tried in order; first installed tool that yields text wins.
+# Read commands tried in order, as the words of each; first installed tool that
+# yields text wins.
 const _READ_COMMANDS = (
-    `xclip -selection clipboard -o`,
-    `xsel --clipboard --output`,
-    `wl-paste --no-newline`,
-    `pbpaste`,
+    ("xclip", "-selection", "clipboard", "-o"),
+    ("xsel", "--clipboard", "--output"),
+    ("wl-paste", "--no-newline"),
+    ("pbpaste",),
 )
 
-# Write commands tried in order; first installed tool that succeeds wins.
+# Write commands tried in order, as the words of each; first installed tool that
+# succeeds wins.
 const _WRITE_COMMANDS = (
-    `xclip -selection clipboard -i`,
-    `xsel --clipboard --input`,
-    `wl-copy`,
-    `pbcopy`,
+    ("xclip", "-selection", "clipboard", "-i"),
+    ("xsel", "--clipboard", "--input"),
+    ("wl-copy",),
+    ("pbcopy",),
 )
 
 function _default_read()::Union{String,Nothing}
-    for cmd in _READ_COMMANDS
-        Sys.which(_prog(cmd)) === nothing && continue
+    for words in _READ_COMMANDS
+        Sys.which(first(words)) === nothing && continue
+        cmd = Cmd(collect(words))
         out = _shell_read(cmd)
         out === nothing || return out
     end
@@ -73,19 +76,53 @@ function _default_read()::Union{String,Nothing}
 end
 
 function _default_write(text::AbstractString)::Bool
-    for cmd in _WRITE_COMMANDS
-        Sys.which(_prog(cmd)) === nothing && continue
-        _shell_write(cmd, text) && return true
+    for words in _WRITE_COMMANDS
+        Sys.which(first(words)) === nothing && continue
+        _shell_write(Cmd(collect(words)), text) && return true
     end
     false
 end
 
-# Indirection seam: tests swap these for an in-memory fake clipboard.
-const _READER = Ref{Function}(_default_read)
-const _WRITER = Ref{Function}(_default_write)
+"""
+    OsClipboard(; read, write)
+
+The way of one editor to the clipboard of the operating system: the function
+`read() -> Union{String,Nothing}`, the function `write(text) -> Bool`, and the
+writes that an edit started. By default they run the first clipboard tool of the
+platform that answers. The wrapper `os_clipboard` of `build_editor` makes it, and
+[`get_session_os_clipboard`](@ref) answers it.
+
+A test gives its editor a clipboard in memory:
+
+    text = Ref("")
+    clipboard = OsClipboard(read = () -> text[], write = t -> (text[] = t; true))
+    build_editor(document, projection; os_clipboard = clipboard)
+
+The writes run in order, one task after the other, and a read waits for the last
+one, so a copy and a paste at once paste what was copied.
+"""
+mutable struct OsClipboard
+    const read::Function
+    const write::Function
+    const lock::ReentrantLock
+    last_write::Union{Nothing,Task}
+end
+
+OsClipboard(; read::Function = _default_read, write::Function = _default_write) =
+    OsClipboard(read, write, ReentrantLock(), nothing)
 
 """
-    read_os_clipboard() -> Union{String,Nothing}
+    get_session_os_clipboard(; editor = find_evaluation_editor()) -> OsClipboard
+
+The way of `editor` to the clipboard of the operating system. With no editor, a
+new one, which runs the clipboard tools of the platform.
+"""
+get_session_os_clipboard(; editor = find_evaluation_editor()) =
+    editor === nothing ? OsClipboard() : get_editor_part(editor, OsClipboard)
+
+"""
+    read_os_clipboard(; editor = find_evaluation_editor()) -> Union{String,Nothing}
+    read_os_clipboard(clipboard::OsClipboard) -> Union{String,Nothing}
 
 Return the OS clipboard's text, or `nothing` when no clipboard tool is available or
 the read fails.
@@ -103,10 +140,14 @@ For the assistant.
 """
 function read_os_clipboard end
 
-read_os_clipboard()::Union{String,Nothing} = (_wait_for_os_clipboard_writes(); _READER[]())
+read_os_clipboard(; editor = find_evaluation_editor())::Union{String,Nothing} =
+    read_os_clipboard(get_session_os_clipboard(; editor))
+read_os_clipboard(clipboard::OsClipboard)::Union{String,Nothing} =
+    (_wait_for_os_clipboard_writes(clipboard); clipboard.read())
 
 """
-    write_os_clipboard!(text) -> Bool
+    write_os_clipboard!(text; editor = find_evaluation_editor()) -> Bool
+    write_os_clipboard!(clipboard::OsClipboard, text) -> Bool
 
 Write `text` to the OS clipboard, after the writes that an edit started before.
 Returns `true` on success, `false` when no clipboard tool is available or the
@@ -125,53 +166,28 @@ For the assistant.
 """
 function write_os_clipboard! end
 
-write_os_clipboard!(text::AbstractString)::Bool =
-    (_wait_for_os_clipboard_writes(); _WRITER[](text))
+write_os_clipboard!(text::AbstractString; editor = find_evaluation_editor())::Bool =
+    write_os_clipboard!(get_session_os_clipboard(; editor), text)
+write_os_clipboard!(clipboard::OsClipboard, text::AbstractString)::Bool =
+    (_wait_for_os_clipboard_writes(clipboard); clipboard.write(text))
 
 """
-    set_os_clipboard_backend!(; read=_default_read, write=_default_write)
-
-Install clipboard read/write backends. Test seam for an in-memory fake; e.g.
-
-    buf = Ref("")
-    set_os_clipboard_backend!(read = () -> buf[], write = t -> (buf[] = t; true))
-"""
-function set_os_clipboard_backend!(; read::Function=_default_read, write::Function=_default_write)
-    _READER[] = read
-    _WRITER[] = write
-    nothing
-end
-
-"Restore the default shell-out clipboard backend."
-reset_os_clipboard_backend!() = set_os_clipboard_backend!()
-
-
-# The writes that an edit started, in order: one task after the other, and a read
-# waits for the last one, so a copy and a paste at once paste what was copied. One
-# chain for the process, because the system clipboard is one.
-const _CLIPBOARD_WRITES_LOCK = ReentrantLock()
-const _LAST_CLIPBOARD_WRITE = Ref{Any}(nothing)
-
-"""
-    start_os_clipboard_write!(text) -> Task
+    start_os_clipboard_write!(clipboard, text) -> Task
 
 Write `text` to the OS clipboard on a task of its own, after the writes started
-before it, so the task that asks never waits for a clipboard tool. The write goes
-to the backend that is set when it starts.
+before it, so the task that asks never waits for a clipboard tool.
 """
-function start_os_clipboard_write!(text::AbstractString)
-    write = _WRITER[]
-    lock(_CLIPBOARD_WRITES_LOCK) do
-        before = _LAST_CLIPBOARD_WRITE[]
-        _LAST_CLIPBOARD_WRITE[] = Threads.@spawn begin
+start_os_clipboard_write!(clipboard::OsClipboard, text::AbstractString) =
+    lock(clipboard.lock) do
+        before = clipboard.last_write
+        clipboard.last_write = Threads.@spawn begin
             before === nothing || _wait_quietly(before)
-            write(text)
+            clipboard.write(text)
         end
     end
-end
 
-_wait_for_os_clipboard_writes() =
-    (last = lock(() -> _LAST_CLIPBOARD_WRITE[], _CLIPBOARD_WRITES_LOCK);
+_wait_for_os_clipboard_writes(clipboard::OsClipboard) =
+    (last = lock(() -> clipboard.last_write, clipboard.lock);
      last === nothing || _wait_quietly(last); nothing)
 
 _wait_quietly(task) = (try wait(task) catch end; nothing)
@@ -190,7 +206,8 @@ struct WriteOsClipboardOperation <: Operation
     text::String
 end
 
-evaluate_operation(editor, op::WriteOsClipboardOperation) = (start_os_clipboard_write!(op.text); nothing)
+evaluate_operation(editor, op::WriteOsClipboardOperation) =
+    (start_os_clipboard_write!(get_session_os_clipboard(; editor), op.text); nothing)
 
 # The clipboard of the operating system changes, the document does not, so the
 # way back is to do nothing. A history steps over it rather than stopping at it.

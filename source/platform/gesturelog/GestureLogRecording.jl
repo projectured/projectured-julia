@@ -81,7 +81,7 @@ end
 
 # The keys that type no character. The press of any other key comes with the
 # character that it types.
-const _NON_TYPING_KEYS = Set{Symbol}([:left, :right, :up, :down, :home, :end, :page_up, :page_down,
+const _NON_TYPING_KEYS = ImmutableSet{Symbol}([:left, :right, :up, :down, :home, :end, :page_up, :page_down,
                                       :escape, :insert, :backspace, :delete,
                                       :f1, :f2, :f3, :f4, :f5, :f6, :f7, :f8, :f9, :f10, :f11, :f12])
 
@@ -116,7 +116,8 @@ map_reference_backward(p::GestureLogRecordingProjection,
 The wrapper of `build_editor` that records each operation of a window in the
 gesture log of the session of its editor ([`get_session_gesture_log`](@ref)),
 with the key or the click that made it. That log is `log`, by default a new one,
-such as the log of a tab that a file gave before the editor existed. It records
+such as the log of a tab that a file gave before the editor existed, and the
+wrapper gives it to the editor as a part. It records
 no move of the selection, and a run of typed characters is one entry. View → Gesture log and the toolbar of the `shell`
 wrapper open the log. It is off by default. It acts outermost in the content of
 the window, so it sees every operation that the window makes.
@@ -140,7 +141,7 @@ function wrap_editor!(::Val{:gesture_log}, layer::Symbol, argument, parts::Edito
     log = get(options, :log, nothing)
     log === nothing && (log = GestureLog())
     parts.projection = GestureLogRecordingProjection(inner = inner, log = log, fold_typing = true)
-    push!(parts.start_steps, editor -> (get_session_document!(() -> log, editor, GestureLog); nothing))
+    add_editor_part!(parts, log)
     parts
 end
 
@@ -153,7 +154,7 @@ function _make_gesture_log_panel(projection, options, appearance)
     theme = appearance isa Appearance ? make_scaled_theme(make_gesture_log_panel_theme(), appearance) :
                                         make_gesture_log_panel_theme()
     widget_theme = appearance isa Appearance ? get_scaled_theme!(appearance, WidgetTheme) : nothing
-    content = make_gesture_log_content_projection(; measure = get(options, :measure, FontFileMeasure()),
+    content = make_gesture_log_content_projection(; measure = get(FontFileMeasure, options, :measure),
                                                     operation_width = get(options, :operation_width, 60),
                                                     theme)
     # A background that the options name replaces the one of the theme.

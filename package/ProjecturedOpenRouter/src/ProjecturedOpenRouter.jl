@@ -11,7 +11,7 @@ module ProjecturedOpenRouter
 
 using ProjecturedKernel
 
-using ProjecturedKernel: ToolModule
+using ProjecturedKernel: ImmutableModule, ToolModule
 
 include("../../../source/adapter/openrouter/OpenRouterModule.jl")
 

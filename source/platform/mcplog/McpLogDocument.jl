@@ -89,13 +89,15 @@ end
     get_session_mcp_log(; editor = find_evaluation_editor()) -> McpLog
 
 The MCP log of the session of `editor`: by default the editor of the evaluation,
-or of the loop that runs the calling code. Each editor has its own, which its
-[`McpLogFeed`](@ref) fills; with no editor, a new empty log, which nothing keeps
-and nothing fills. Every MCP log that a person opens in a window of the editor is
-this document.
+or of the loop that runs the calling code. Each editor has its own, a part of the
+editor that the wrapper `mcp_log` makes and its [`McpLogFeed`](@ref) fills; with
+no editor, a new empty log, which nothing keeps and nothing fills. An editor with
+no such log is an error. Every MCP log that a person opens in a window of the
+editor is this document.
 """
-get_session_mcp_log(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(McpLog, editor, McpLog) : McpLog()
+function get_session_mcp_log(; editor = find_evaluation_editor())
+    editor === nothing ? McpLog() : get_editor_part(editor, McpLog)
+end
 
 make_insertion_document(::Type{McpLog}) = get_session_mcp_log()
 make_pred_document(::Type{<:McpLog}, positional, keywords) = get_session_mcp_log()

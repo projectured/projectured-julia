@@ -265,7 +265,7 @@ end
 # `text` (ASCII where ASCII exists, a backslash name where it does not, so the
 # saved line stays unambiguous), the graphics one draws `glyph`, and both space
 # the operator by `class`.
-const _MATH_OPERATORS = Dict{Symbol, Tuple{String, String, Symbol}}(
+const _MATH_OPERATORS = ImmutableTable{Symbol, Tuple{String, String, Symbol}}(
     # symbol        text        glyph  class
     :+          => ("+",        "+",   :binary),
     :-          => ("-",        "−",   :binary),
@@ -337,7 +337,7 @@ end
 
 # ── Symbol table ──────────────────────────────────────────────────────────────
 
-const _MATH_SYMBOLS = Dict{Symbol, String}(
+const _MATH_SYMBOLS = ImmutableTable{Symbol, String}(
     :alpha => "α", :beta => "β", :gamma => "γ", :delta => "δ", :epsilon => "ε",
     :zeta => "ζ", :eta => "η", :theta => "θ", :iota => "ι", :kappa => "κ",
     :lambda => "λ", :mu => "μ", :nu => "ν", :xi => "ξ", :pi => "π",
@@ -388,11 +388,11 @@ function find_math_symbol_name(glyph::AbstractString)
 end
 
 # A symbol says its name, its glyph and how to type it when the pointer rests on it.
-const _MATH_SYMBOL_BINDINGS = GestureBinding[
+const _MATH_SYMBOL_BINDINGS = ImmutableList{GestureBinding}([
     make_tooltip_binding(symbol -> TooltipNote(; title = String(symbol.name),
                              facts = ["Glyph" => get_math_symbol_glyph(symbol.name),
                                       "Typed as" => "\\" * String(symbol.name)]);
-                         description = "Show the name of the symbol")]
+                         description = "Show the name of the symbol")])
 
 @gestures MathSymbol begin
     splice(_MATH_SYMBOL_BINDINGS)
@@ -401,7 +401,7 @@ end
 # ── Large operators ───────────────────────────────────────────────────────────
 
 # glyph, and the name the linear form writes.
-const _MATH_BIG_OPERATORS = Dict{Symbol, Tuple{String, String}}(
+const _MATH_BIG_OPERATORS = ImmutableTable{Symbol, Tuple{String, String}}(
     :sum              => ("∑", "\\sum"),
     :prod             => ("∏", "\\prod"),
     :coprod           => ("∐", "\\coprod"),
@@ -424,7 +424,7 @@ const _MATH_BIG_OPERATORS = Dict{Symbol, Tuple{String, String}}(
 
 # `lim`, `max` and their kin are set upright in the text size, not as one large
 # glyph — that is the whole difference between a word operator and a sign.
-const _MATH_TEXT_OPERATORS = Set{Symbol}(
+const _MATH_TEXT_OPERATORS = ImmutableSet{Symbol}(
     [:lim, :max, :min, :sup, :inf, :argmax, :argmin])
 
 """
@@ -452,7 +452,7 @@ is_math_big_operator_text(op::Symbol) = op in _MATH_TEXT_OPERATORS
 
 # ── Delimiters ────────────────────────────────────────────────────────────────
 
-const _MATH_DELIMITERS = Dict{Symbol, Tuple{String, String}}(
+const _MATH_DELIMITERS = ImmutableTable{Symbol, Tuple{String, String}}(
     :parenthesis => ("(", ")"),
     :bracket     => ("[", "]"),
     :brace       => ("{", "}"),
@@ -476,7 +476,7 @@ get_math_delimiter_strings(kind::Symbol) = get(_MATH_DELIMITERS, kind, ("(", ")"
 
 # A wide accent (a bar, an arrow) covers the whole base and is drawn to the
 # base's width; a narrow one (a hat, a dot) is one glyph centered above it.
-const _MATH_WIDE_ACCENTS = Set{Symbol}([:bar, :vec, :overline, :widehat, :widetilde])
+const _MATH_WIDE_ACCENTS = ImmutableSet{Symbol}([:bar, :vec, :overline, :widehat, :widetilde])
 
 """
     is_math_accent_wide(accent) -> Bool

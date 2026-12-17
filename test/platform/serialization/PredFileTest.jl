@@ -5,7 +5,9 @@ using ProjecturedPlatform.TextModule: TextLine
 
 using Test
 using ProjecturedPlatform.SerializationModule
-using ProjecturedPlatform.StyleModule: StyleFont, StyleColor
+using ProjecturedPlatform.GraphicsModule: GraphicsText
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, StyleColor, compute_text_extent
+using ProjecturedPlatform.TaskModule: is_task_search_field
 using ProjecturedPlatform.TextModule: TextBlock, TextString
 using ProjecturedPlatform.WidgetModule: WidgetTable, WidgetLabel, WidgetScrollPane
 using ProjecturedKernel.DocumentModule: @document
@@ -83,6 +85,10 @@ A document of the tests that holds a list of other documents.
     name::String = ""
     elements::Any = Any[]
 end
+
+# The value that `text`, the text of one argument of a call, reads to.
+_evaluate_pred_value(text) =
+    SerializationModule._evaluate_pred(SerializationModule._PredNames(), Meta.parse(text))
 
 function test_pred_file()
 @testset "PredFile: a document as the call that builds it" begin
@@ -168,10 +174,48 @@ function test_pred_file()
         @test print_pred_text(loaded) == text
     end
 
+    @testset "one read lists the loaded modules once, and finds a type that the read loads" begin
+        names = SerializationModule._PredNames()
+        @test SerializationModule._parse_pred_text(names, "PredFileFolds(name = \"a\")").name == "a"
+        modules = names.modules
+        @test parentmodule(PredFileFolds) in modules && allunique(modules)
+        @test collect(keys(names.found)) == [:PredFileFolds]
+        # A name that the read found needs no list, whatever changed since.
+        later = Symbol("PredFileLater", Base.get_world_counter())
+        Core.eval(@__MODULE__, quote
+            struct $later end
+            SerializationModule.is_pred_constructible(::Type{$later}) = true
+        end)
+        @test SerializationModule._find_pred_type(names, :PredFileFolds) === PredFileFolds
+        @test names.modules === modules
+        # A name that it did not find is searched in the modules that are loaded now.
+        @test nameof(SerializationModule._find_pred_type(names, later)) === later
+        @test SerializationModule._find_pred_type(names, :PredFileNever) === nothing
+    end
+
+    @testset "the files of a set share the types that the load finds" begin
+        mktempdir() do directory
+            write(joinpath(directory, "a.pred"), "PredFileFolds(name = \"a\")\n")
+            write(joinpath(directory, "b.pred"), "StyleFont(\"DejaVu Sans\", 14)\n")
+            project = load_project(directory, ["a.pred", "b.pred"])
+            @test get_file_content(project.files[1]).name == "a"
+            @test get_file_content(project.files[2]).size == 14
+            @test issetequal(keys(project.names.found), [:PredFileFolds, :StyleFont])
+        end
+    end
+
+    @testset "a file names a function that its package lets it name" begin
+        @test get_pred_type("is_task_search_field") === is_task_search_field
+        @test get_pred_type("print_pred_text") === nothing
+        text = sprint(io -> SerializationModule._print_pred_value(io, is_task_search_field, "", 0))
+        @test text == "is_task_search_field" && _evaluate_pred_value(text) === is_task_search_field
+        @test_throws FileCutException sprint(io -> SerializationModule._print_pred_value(io, print_pred_text, "", 0))
+    end
+
     @testset "a symbol reads back, an operator too, and one that can not is refused" begin
         for symbol in (:name, :+, :(=), :(==), :(::), :&&, :->)
             text = sprint(io -> SerializationModule._print_pred_value(io, symbol, "", 0))
-            @test SerializationModule._evaluate_pred(Meta.parse(text)) === symbol
+            @test _evaluate_pred_value(text) === symbol
         end
         @test_throws FileCutException sprint(io -> SerializationModule._print_pred_value(io, Symbol("a b"), "", 0))
         @test parse_pred_text(print_pred_text(PredFileOperator(:(=)))).operator === :(=)
@@ -181,7 +225,7 @@ function test_pred_file()
         mapping = (first = 1, second = "two")
         text = sprint(io -> SerializationModule._print_pred_value(io, mapping, "", 0))
         @test text == "(first = 1, second = \"two\")"
-        @test SerializationModule._evaluate_pred(Meta.parse(text)) == mapping
+        @test _evaluate_pred_value(text) == mapping
         odd = NamedTuple{(Symbol("a-b"),)}((1,))
         @test_throws FileCutException sprint(io -> SerializationModule._print_pred_value(io, odd, "", 0))
     end
@@ -194,6 +238,18 @@ function test_pred_file()
         @test string.content == "hello"
         @test string.font.family == "DejaVu Sans"
         @test string.font_color.red == 1.0
+        @test print_pred_text(loaded) == text
+    end
+
+    @testset "a drawn text reads back with a measure that measures the same, and the file holds no font" begin
+        drawn = GraphicsText("hello", 10, 20; font = StyleFont("DejaVu Sans", 14), measure = FontFileMeasure())
+        extent = compute_text_extent(drawn)
+        text = print_pred_text(drawn)
+        @test occursin("measure = FontFileMeasure(),", text)
+        @test length(text) < 1000
+        loaded = parse_pred_text(text)
+        @test (loaded.text, loaded.x, loaded.y) == ("hello", 10, 20)
+        @test compute_text_extent(loaded) == extent
         @test print_pred_text(loaded) == text
     end
 

@@ -7,7 +7,7 @@
 
 using ProjecturedKernel.CellModule: AbstractCell, is_cell_provisional
 using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
-using ProjecturedKernel.EditorModule: build_editor, get_session_document!, run_frame!
+using ProjecturedKernel.EditorModule: build_editor, get_editor_part, run_frame!
 using ProjecturedKernel.EventModule: KeyPress
 using ProjecturedKernel.OperationModule: evaluate_operation
 using ProjecturedKernel.ReferenceModule: FieldReferenceStep, RangeReferenceStep, Reference,
@@ -115,7 +115,7 @@ end
 
 # Give the editor the server of the command of `path` before the acquire takes it.
 function _sf_give_server!(editor, path, connection)
-    servers = get_session_document!(LanguageServers, editor, LanguageServers)
+    servers = get_editor_part(editor, LanguageServers)
     servers.connections[find_source_file_language(path).command] = connection
 end
 
@@ -183,8 +183,8 @@ end
     release_document!(editor, file)
     @test file.server_text.server === nothing
     @test timedwait(() -> !isempty(get_fake_messages(server, "textDocument/didClose")), 5.0) === :ok
-    @test any(step -> step === stop_language_servers!, editor.stop_steps)
-    stop_language_servers!(editor)
+    # The stop steps of the editor stop the server, as the end of its loop does.
+    foreach(step -> step(editor), editor.stop_steps)
     @test length(get_fake_messages(server, "shutdown")) == 1
     @test !is_language_server_running(connection)
 end

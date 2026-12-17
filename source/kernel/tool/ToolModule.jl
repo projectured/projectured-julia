@@ -2,13 +2,17 @@
     ToolModule
 
 The **capability surface**: what the editor can be asked to do, and what it can
-be asked to read. Twelve fragments share this namespace:
+be asked to read. Thirteen fragments share this namespace:
 
 - [`Tool.jl`](Tool.jl) — `Tool` (an action), `Resource` (a read-only datum), the
-  `ApiEntry` lines of the API that a set declares, the `MeaningModel` and the
-  `RelevanceModel` a search by description ranks with, the `ToolSet` that holds
-  them, and `observe_evaluations!`, which tells a host what each code call produced.
-- [`ToolSet.jl`](ToolSet.jl) — registering, listing, finding, and calling them.
+  `ApiEntry` lines of the API that a set declares, and the `MeaningModel` and the
+  `RelevanceModel` a search by description ranks with.
+- [`SearchIndex.jl`](SearchIndex.jl) — what the searches of one tool set look in:
+  the sections of the guides, the entries of its API, and their meaning vectors.
+- [`ToolSet.jl`](ToolSet.jl) — the `ToolSet` that holds the tools, the resources and
+  the search index of an editor; registering, listing, finding, and calling its
+  contents; and `observe_evaluations!`, which tells a host what each code call
+  produced.
 - [`CodeUnit.jl`](CodeUnit.jl) — `CodeUnit`, a piece of work that runs on a
   thread of its own and owns the documents of its editor while it runs, its stop,
   the wait that a stop ends, and `run_in_code_unit`, the seam where an editor runs
@@ -49,26 +53,13 @@ for a model, an out-of-process protocol server gives it to a client, and a perso
 calls the same functions from the REPL.
 
 **One `ToolSet` per editor**. The tool list, the resource list, the declared API,
-the code-execution scratch namespace, and its last result all live on the `ToolSet`
-instance an `Editor` owns, so two editors in one process never share a tool
-registry or evaluate into each other's namespace.
-
-A few values of the layer are process-global, each for a reason:
-
-- `_GUIDE_INDEX` and `_API_INDEX` hold the indexes of the guides and of the whole
-  surface, and `_DECLARED_INDEX` holds one index for each declared API. Each is
-  built on first use and kept, so it is the same for every editor that reads it.
-  `_API_INDEX` does not see a package that loads after it is built, and
-  `_GUIDE_INDEX` is built again when the guide roots (`get_guide_root`) change.
-- `_MEANING_STORES` holds the stores of meaning vectors, one for each model. A
-  vector comes from a text that does not change and from its model, so it is the
-  same for every editor that names that model.
-- `_MEANING_FOLDER` and `_MEANING_WAIT_SECONDS` say where the vector files go and
-  how long a search waits for a build. A test sets them.
+the code-execution scratch namespace, its last result, and the index that its
+searches read all live on the `ToolSet` instance an `Editor` owns, so two editors
+in one process never share a tool registry or evaluate into each other's namespace.
 
 `_EVALUATION_EDITOR`, `_EVALUATION_STARTER`, `_EVALUATION_OUTPUT`,
-`_CURRENT_CODE_UNIT` and `_CURRENT_STOP_SCOPE` are `ScopedValue`s, not one of
-these: each value belongs to one evaluation and to the tasks that it starts, so
+`_CURRENT_CODE_UNIT` and `_CURRENT_STOP_SCOPE` are `ScopedValue`s, and not state of
+the process: each value belongs to one evaluation and to the tasks that it starts, so
 two evaluations that run at the same time each see their own.
 """
 module ToolModule
@@ -76,6 +67,7 @@ module ToolModule
 using Base.ScopedValues: ScopedValue, with
 using ..FaultModule
 using ..DocumentModule
+using ..ImmutableModule
 
 export Tool, Resource, ToolSet, ApiEntry, MeaningModel, set_meaning_model!,
        RelevanceModel, set_relevance_model!,
@@ -110,6 +102,7 @@ export Tool, Resource, ToolSet, ApiEntry, MeaningModel, set_meaning_model!,
        collect_method_keys
 
 include("Tool.jl")
+include("SearchIndex.jl")
 include("ToolSet.jl")
 include("CodeUnit.jl")
 include("BackgroundWork.jl")

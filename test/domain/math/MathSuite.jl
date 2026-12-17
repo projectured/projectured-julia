@@ -4,13 +4,16 @@
 Static layered-architecture guard for `ProjecturedMath`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedMath`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_math_layering()
     main = get_package_source_root(ProjecturedMath)
     check_layering(main, pathof(ProjecturedMath);
                    name = "math")
     check_projectured_top_level("ProjecturedMath")
+    check_projectured_global_state("ProjecturedMath")
 end
 
 """

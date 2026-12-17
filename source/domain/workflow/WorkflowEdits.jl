@@ -8,7 +8,7 @@
 
 # ── Operations ───────────────────────────────────────────────────────────
 
-const _JOURNAL_PATH = Reference(FieldReferenceStep("journal"))
+_make_journal_path() = Reference(FieldReferenceStep("journal"))
 
 """
     make_add_workflow_entry_operation(node, entry) -> Operation
@@ -16,7 +16,7 @@ const _JOURNAL_PATH = Reference(FieldReferenceStep("journal"))
 Append `entry` to the journal of `node`.
 """
 make_add_workflow_entry_operation(node, entry::WorkflowEntry) =
-    make_insert_elements_operation(_JOURNAL_PATH, length(node.journal) + 1, Any[entry];
+    make_insert_elements_operation(_make_journal_path(), length(node.journal) + 1, Any[entry];
                                    root = node)
 
 """

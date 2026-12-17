@@ -683,7 +683,7 @@ function _write_support_package(context::BuildContext, name, destination; assets
     delete!(project, "sources")
     open(joinpath(destination, "Project.toml"), "w") do io
         TOML.print(io, project; sorted = true,
-                   by = key -> (get(_PROJECT_KEY_ORDER, key, 99), key))
+                   by = key -> (_get_project_key_rank(key), key))
     end
 end
 
@@ -756,9 +756,18 @@ function _read_path_versions(manifest::AbstractString)
     versions
 end
 
-const _PROJECT_KEY_ORDER = Dict("name" => 1, "uuid" => 2, "version" => 3, "authors" => 4,
-                                "deps" => 5, "weakdeps" => 6, "extensions" => 7,
-                                "compat" => 8)
+const _PROJECT_KEY_ORDER = ("name" => 1, "uuid" => 2, "version" => 3, "authors" => 4,
+                            "deps" => 5, "weakdeps" => 6, "extensions" => 7,
+                            "compat" => 8)
+
+# The place of `key` in a `Project.toml`: its number in `_PROJECT_KEY_ORDER`, and
+# 99 for a key that the table does not name.
+function _get_project_key_rank(key)
+    for (name, rank) in _PROJECT_KEY_ORDER
+        name == key && return rank
+    end
+    99
+end
 
 function _write_release_project(path, project, version;
                                 versions, registered, julia_compat)
@@ -777,6 +786,6 @@ function _write_release_project(path, project, version;
     released["compat"] = compat
     open(path, "w") do io
         TOML.print(io, released; sorted = true,
-                   by = key -> (get(_PROJECT_KEY_ORDER, key, 99), key))
+                   by = key -> (_get_project_key_rank(key), key))
     end
 end

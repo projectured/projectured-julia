@@ -50,6 +50,7 @@ using ..TreeModule
 using ..WidgetModule
 
 # Imported to extend: this module adds a method to each of these.
+import ..EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
 import ..DocumentModule: get_document_title, has_document_duplicate, copy_document, get_view_state_fields,
                          is_field_walked
 import ..FocusModule: get_content_path, get_view_path, get_content_field

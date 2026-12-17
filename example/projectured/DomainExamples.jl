@@ -6,6 +6,7 @@
 # global `examples` registry that interleaves every tier lives in the
 # `ProjecturedExample` umbrella.
 
+using ProjecturedKernel.ImmutableModule: ImmutableList
 using ProjecturedPlatform.NavigatorModule: Navigator
 using ProjecturedPlatformExample.FileSystemExamples: make_files_document_example,
     make_files_projection_example, make_filesystem_chooser_document_example,
@@ -198,7 +199,7 @@ const undo_example           = Example("undo",            make_undo_document_exa
 const undo_history_example   = Example("undo history",    make_undo_history_document_example,   make_undo_history_projection_example)
 
 # The domain tier's slice of the example registry, in registry order.
-const domain_examples = Example[
+const domain_examples = ImmutableList{Example}([
     json_example,
     json_sorted_example,
     json_insertion_example,
@@ -288,7 +289,7 @@ const domain_examples = Example[
     versioning_example,
     undo_example,
     undo_history_example,
-]
+])
 
 # ── The domain tier's slice of the atomic-document registry ───────────────────
 # Hand-authored leaf documents (meaningful content, not `minimal()` stand-ins);
@@ -297,7 +298,7 @@ const domain_examples = Example[
 # `domain/name/variant` names. The umbrella concatenates every tier's slice into
 # `atomic_documents`. json / yaml / xml / markdown reach text+graphics through the
 # whole-tree bridges; math currently yields only the `:syntax` variant.
-const domain_atomic_documents = AtomicDocument[
+const domain_atomic_documents = ImmutableList{AtomicDocument}([
     AtomicDocument(:json, "null",   make_json_null_document_example),
     AtomicDocument(:json, "bool",   make_json_bool_document_example),
     AtomicDocument(:json, "number", make_json_number_document_example),
@@ -590,4 +591,4 @@ const domain_atomic_documents = AtomicDocument[
     AtomicDocument(:dragging, "state", make_dragging_document_example),
     AtomicDocument(:versioning, "object", make_versioning_document_example),
     AtomicDocument(:undo, "buffer", make_undo_document_example),
-]
+])

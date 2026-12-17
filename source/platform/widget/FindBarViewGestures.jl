@@ -3,8 +3,8 @@
 # for it. Ctrl+F and Escape are `override` rules: they take their key also after
 # the part under the caret answered it, as the find bar of an editor does.
 
-const _FIND_BAR_STEP = FieldReferenceStep("bar")
-const _FIND_CONTENT_STEP = FieldReferenceStep("content")
+const _FIND_BAR_STEP = ICFieldReferenceStep("bar")
+const _FIND_CONTENT_STEP = ICFieldReferenceStep("content")
 
 """
     make_find_bar_show_operation(view::FindBarView) -> operation or nothing

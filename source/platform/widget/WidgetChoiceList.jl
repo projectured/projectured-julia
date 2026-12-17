@@ -168,9 +168,9 @@ end
 
 # The steps from the grid of the list to the field of its typed text: the column,
 # its first child, the line, and its second child, the field.
-const _CHOICE_QUERY_FIELD_STEPS = (FieldReferenceStep("children"), ElementReferenceStep(1),
-                                   FieldReferenceStep("children"), ElementReferenceStep(1),
-                                   FieldReferenceStep("children"), ElementReferenceStep(2))
+const _CHOICE_QUERY_FIELD_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1),
+                                   ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1),
+                                   ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
 
 # The range step of a place `query{s:e}` of the list, or `nothing`.
 function _find_choice_query_range(reference)

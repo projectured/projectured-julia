@@ -48,13 +48,13 @@ Each recursion point of a pipeline that a person sees has a barrier, with the ma
 ChainingProjection(
     RecursiveProjection(FaultCatchingProjection(inner = JsonToSyntax(), substitute = FaultToSyntax())),
     RecursiveProjection(FaultCatchingProjection(inner = SyntaxToText(), substitute = FaultToText())),
-    FaultCatchingProjection(inner = TextToGraphics(measure = measure), substitute = FaultToGraphics()))
+    FaultCatchingProjection(inner = TextToGraphics(measure = measure), substitute = FaultToGraphics(; measure)))
 ```
 
-`make_fault_tolerant_projection(inner)` puts one barrier around a whole root projection and the panel over it, and returns the projection and its log. The barrier is inside the panel, so a fault in the chain can not take the panel with it. Attach the log to the store of the editor, and the frame fills it:
+`make_fault_tolerant_projection(inner; measure)` puts one barrier around a whole root projection and the panel over it, and returns the projection and its log. The barrier is inside the panel, so a fault in the chain can not take the panel with it. Attach the log to the store of the editor, and the frame fills it:
 
 ```julia
-projection, log = make_fault_tolerant_projection(composed)
+projection, log = make_fault_tolerant_projection(composed; measure)
 editor = make_editor(document, projection; backend, fault_policy = FaultPolicy())
 attach_fault_target!(editor.faults, log)
 run_editor!(editor)
@@ -132,7 +132,7 @@ A store holds at most `capacity` keys, 64 by default. A new key that does not fi
 | eight device faults in a row | stops calling that half of the backend |
 | four print faults in a row | enters the safe mode |
 
-The editor layer holds one limit for each counter, and `get_consecutive_fault_limit(counter)` reads it: `:print`, `:device_read` and `:device_write`. `FaultPolicy` holds only the switches that the fault layer reads. In the safe mode the editor puts its projection aside and prints `make_safe_mode_projection(store)`, which this package answers with a `FaultSafeModeProjection`. It ignores its input, draws a new log filled from the store, and returns no operation for any gesture. While the safe mode lasts, the editor attaches the projection to the store as a target, so a new fault reaches its log. Escape leaves the safe mode, detaches the projection and puts the projection of the document back. A substitute that throws while a print fails goes on up as the fault of that print. A substitute that throws when the editor draws a mark is recorded, and the barrier around it draws the mark in its place.
+The editor layer holds one limit for each counter, and `get_consecutive_fault_limit(counter)` reads it: `:print`, `:device_read` and `:device_write`. `FaultPolicy` holds only the switches that the fault layer reads. In the safe mode the editor puts its projection aside and prints `make_safe_mode_projection(store)`, which this package answers with a `FaultSafeModeProjection`. It ignores its input, draws a new log filled from the store with a text measure of its own, and returns no operation for any gesture. While the safe mode lasts, the editor attaches the projection to the store as a target, so a new fault reaches its log. Escape leaves the safe mode, detaches the projection and puts the projection of the document back. A substitute that throws while a print fails goes on up as the fault of that print. A substitute that throws when the editor draws a mark is recorded, and the barrier around it draws the mark in its place.
 
 ### The `fault_log` wrapper of `build_editor`
 
@@ -147,7 +147,7 @@ fills them with `get_fault_style`, from a `FaultTheme` scaled or not, or the def
 
 ## How it fits
 
-The kernel layer `fault` is the lowest layer of the kernel and imports nothing. The cell layer uses it for `is_fault_exception`. The barrier is in the projection algebra and each mark in its own domain, so every slice that builds a recursion point names its barrier when it builds the pipeline. The fault slice depends on the kernel and on the collection, domain, focus, graphics, natural, projection, serialization, settings, style, syntax, text, tooltip and widget slices.
+The kernel layer `fault` imports no other layer of the kernel, and only the layer of the collections that can not change is below it. The cell layer uses it for `is_fault_exception`. The barrier is in the projection algebra and each mark in its own domain, so every slice that builds a recursion point names its barrier when it builds the pipeline. The fault slice depends on the kernel and on the collection, domain, focus, graphics, natural, projection, serialization, settings, style, syntax, text, tooltip and widget slices.
 
 The `fault_log` wrapper attaches the session's fault log when a window starts, and the shell slice's toolbar has a Fault log button that opens it only when the wrapper is on; see [shell.md](../shell/shell.md). The gallery wraps each window with `make_fault_tolerant_projection` unless `fault_tolerant = false`. A built binary takes `--strict-fault-policy`.
 

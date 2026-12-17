@@ -64,7 +64,7 @@ every token takes its `font`. It defaults to the default theme. A builder gives
 `make_theme_values_field(ReferenceTheme, theme)` to follow a theme.
 """
 @projection UntrackedCell struct ReferenceToText
-    style::NamedTuple = get_theme_defaults(ReferenceTheme)
+    style::NamedTuple = compute_theme_defaults(ReferenceTheme)
 end
 
 map_reference_forward(::ReferenceToText, ::SimpleIoMap, _) = nothing
@@ -192,7 +192,7 @@ every line takes its `font`. It defaults to the default theme.
 """
 @projection UntrackedCell struct ReferenceToHumanReadableText
     document::Any
-    style::NamedTuple = get_theme_defaults(ReferenceTheme)
+    style::NamedTuple = compute_theme_defaults(ReferenceTheme)
 end
 
 map_reference_forward(::ReferenceToHumanReadableText, ::SimpleIoMap, _) = nothing

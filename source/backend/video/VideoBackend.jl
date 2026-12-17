@@ -360,30 +360,34 @@ end
 # The arrow of the pointer with its tip at (0, 0), the outline of a common
 # desktop pointer; the ring around the tip; and how long the ring takes to fade
 # out after a release.
-const _POINTER_ARROW = [(0, 0), (0, 17), (4, 13), (7, 20), (10, 19), (7, 12), (12, 12)]
+const _POINTER_ARROW = ImmutableList{Tuple{Int,Int}}([(0, 0), (0, 17), (4, 13), (7, 20), (10, 19), (7, 12), (12, 12)])
 const _POINTER_RING_RADIUS = 11
 const _POINTER_RING_WIDTH = 3
 const _POINTER_FADE_SECONDS = 0.3
 
 # The outline of each shape of the pointer that is drawn as a polygon, around its
 # hot spot at (0, 0), in the style of the arrow: white with a black border.
-const _POINTER_OUTLINES = Dict{Symbol,Vector{Tuple{Int,Int}}}(
+const _POINTER_OUTLINES = ImmutableTable{Symbol,ImmutableList{Tuple{Int,Int}}}(
     :arrow => _POINTER_ARROW,
-    :ibeam => [(-4, -10), (4, -10), (4, -8), (1, -8), (1, 8), (4, 8), (4, 10), (-4, 10),
-               (-4, 8), (-1, 8), (-1, -8), (-4, -8)],
-    :double_arrow_horizontal => [(-11, 0), (-6, -5), (-6, -2), (6, -2), (6, -5), (11, 0),
-                                 (6, 5), (6, 2), (-6, 2), (-6, 5)],
-    :double_arrow_vertical => [(0, -11), (5, -6), (2, -6), (2, 6), (5, 6), (0, 11),
-                               (-5, 6), (-2, 6), (-2, -6), (-5, -6)],
-    :hourglass => [(-6, -10), (6, -10), (6, -8), (1, 0), (6, 8), (6, 10), (-6, 10), (-6, 8),
-                   (-1, 0), (-6, -8)],
-    :crossed_circle => [(-6, -5), (-5, -6), (6, 5), (5, 6)])
+    :ibeam => ImmutableList{Tuple{Int,Int}}(
+        [(-4, -10), (4, -10), (4, -8), (1, -8), (1, 8), (4, 8), (4, 10), (-4, 10),
+         (-4, 8), (-1, 8), (-1, -8), (-4, -8)]),
+    :double_arrow_horizontal => ImmutableList{Tuple{Int,Int}}(
+        [(-11, 0), (-6, -5), (-6, -2), (6, -2), (6, -5), (11, 0),
+         (6, 5), (6, 2), (-6, 2), (-6, 5)]),
+    :double_arrow_vertical => ImmutableList{Tuple{Int,Int}}(
+        [(0, -11), (5, -6), (2, -6), (2, 6), (5, 6), (0, 11),
+         (-5, 6), (-2, 6), (-2, -6), (-5, -6)]),
+    :hourglass => ImmutableList{Tuple{Int,Int}}(
+        [(-6, -10), (6, -10), (6, -8), (1, 0), (6, 8), (6, 10), (-6, 10), (-6, 8),
+         (-1, 0), (-6, -8)]),
+    :crossed_circle => ImmutableList{Tuple{Int,Int}}([(-6, -5), (-5, -6), (6, 5), (5, 6)]))
 
 # The shapes of the pointer that are drawn as the picture of a glyph of the Lucide
 # font (`make_glyph_cursor_pixels`): black with a white outline, and white inside.
 # Each one has the place of its hot spot in the em of the glyph, as a part of its
 # size: the tip of the finger of the pointing hand, the middle of a hand.
-const _POINTER_GLYPHS = Dict{Symbol,Tuple{Char,Float64,Float64}}(
+const _POINTER_GLYPHS = ImmutableTable{Symbol,Tuple{Char,Float64,Float64}}(
     :pointing_hand => (Char(0xe1e8), 0.34, 0.04),
     :open_hand     => (Char(0xe1d7), 0.5, 0.5),
     :closed_hand   => (Char(0xe1e6), 0.5, 0.5))
@@ -580,7 +584,8 @@ function _make_fault_line_graphics(backend::VideoBackend)
     top = backend.height - _FAULT_BAND_HEIGHT
     GraphicsCanvas(Any[GraphicsRect(0, top, backend.width, _FAULT_BAND_HEIGHT; color = color_solarized_red),
                        GraphicsText("The window can not paint: " * backend.fault_line, 8, top + 5;
-                                    font = StyleFont("DejaVu Sans Mono", 16; weight = 700), color = color_white)];
+                                    font = StyleFont("DejaVu Sans Mono", 16; weight = 700),
+                                    measure = FontFileMeasure(), color = color_white)];
                    w = backend.width, h = backend.height)
 end
 

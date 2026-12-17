@@ -34,7 +34,19 @@ end
 
 # ── GraphicsCanvasToGraphicsImage ────────────────────────────────────────────
 
-struct GraphicsCanvasToGraphicsImage <: Projection end
+"""
+    GraphicsCanvasToGraphicsImage()
+
+The projection that draws a leaf canvas over a checker of colored squares, so a
+person who debugs the paint sees which canvas is one cached image. `image_count`
+counts the canvases that it printed, and the color of a checker follows from it,
+so the images of one frame differ in color.
+"""
+mutable struct GraphicsCanvasToGraphicsImage <: Projection
+    image_count::Int
+end
+
+GraphicsCanvasToGraphicsImage() = GraphicsCanvasToGraphicsImage(0)
 
 function map_reference_forward(::GraphicsCanvasToGraphicsImage, iomap, reference)
     return nothing
@@ -51,22 +63,21 @@ end
 
 # Color palette for distinguishing cached images
 # @style: a tint of the paint flashing, a view for debugging
-const _checker_colors = [
+const _checker_colors = (
     StyleColor(255 / 255, 230 / 255, 230 / 255, 40 / 255),  # pale red
     StyleColor(230 / 255, 255 / 255, 230 / 255, 40 / 255),  # pale green
     StyleColor(230 / 255, 230 / 255, 255 / 255, 40 / 255),  # pale blue
     StyleColor(255 / 255, 255 / 255, 210 / 255, 40 / 255),  # pale yellow
     StyleColor(255 / 255, 220 / 255, 255 / 255, 40 / 255),  # pale magenta
     StyleColor(220 / 255, 255 / 255, 255 / 255, 40 / 255),  # pale cyan
-]
-const _checker_counter = Ref(0)
+)
 
 function _compute_bounds(canvas::GraphicsCanvas)
     min_x, min_y, max_x, max_y = typemax(Int), typemax(Int), 0, 0
     for elem in canvas.elements
         if elem isa GraphicsText
             x, y = Int(elem.x), Int(elem.y)
-            width, ascent, descent = compute_text_extent(elem.text, elem.font)
+            width, ascent, descent = compute_text_extent(elem)
             min_x = min(min_x, x)
             min_y = min(min_y, y)
             max_x = max(max_x, x + width)
@@ -83,9 +94,7 @@ function _compute_bounds(canvas::GraphicsCanvas)
     (min_x, min_y, max_x - min_x, max_y - min_y)
 end
 
-function _make_checker_background(canvas::GraphicsCanvas)
-    _checker_counter[] += 1
-    color = _checker_colors[mod1(_checker_counter[], length(_checker_colors))]
+function _make_checker_background(canvas::GraphicsCanvas, color)
     bx, by, bw, bh = _compute_bounds(canvas)
     step = 16
     rects = Cell[]
@@ -103,7 +112,8 @@ function _make_checker_background(canvas::GraphicsCanvas)
 end
 
 function print_document(p::GraphicsCanvasToGraphicsImage, recursion, canvas::GraphicsCanvas, ctx)
-    bg_rects = _make_checker_background(canvas)
+    p.image_count += 1
+    bg_rects = _make_checker_background(canvas, _checker_colors[mod1(p.image_count, length(_checker_colors))])
     orig_cv = canvas.elements::CellVector
     orig_elements_cell = getfield(orig_cv, :elements)
     output_cv = CellVector(Cell(Cell[]), Cell(nothing))
@@ -153,7 +163,7 @@ function _find_element_at_point(canvas::GraphicsCanvas, x::Int, y::Int)
     for (i, elem) in enumerate(elems)
         elem isa GraphicsText || continue
         ex, ey = Int(elem.x), Int(elem.y)
-        _, ascent, descent = compute_text_extent(elem.text, elem.font)
+        _, ascent, descent = compute_text_extent(elem)
         y >= ey && y < ey + ascent + descent || continue
         ex <= x && ex > best_x || continue
         best_x = ex

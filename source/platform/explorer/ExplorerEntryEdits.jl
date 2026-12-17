@@ -2,8 +2,8 @@
 # of an entry, which the editor evaluates, and the keys of an explorer that add,
 # remove and move the entry of the selected node.
 
-const _ENTRIES_STEP = FieldReferenceStep("entries")
-const _ENTRIES = extend_reference(EmptyReference(), _ENTRIES_STEP)
+const _ENTRIES_STEP = ICFieldReferenceStep("entries")
+_make_entries_path() = extend_reference(EmptyReference(), _ENTRIES_STEP)
 
 # The section that takes the entry of `operation`, and the place of the entry in it.
 function _get_added_place(editor, operation::AddExplorerEntryOperation)
@@ -18,12 +18,12 @@ end
 # exists before the add.
 function evaluate_operation(editor, operation::AddExplorerEntryOperation)
     (section, index) = _get_added_place(editor, operation)
-    evaluate_operation(editor, make_insert_elements_operation(_ENTRIES, index, Any[operation.document];
+    evaluate_operation(editor, make_insert_elements_operation(_make_entries_path(), index, Any[operation.document];
                                                               root = section))
     navigator = operation.navigator
     if navigator !== nothing
         visit = make_navigator_open_operation(navigator, section,
-                                              extend_reference(_ENTRIES, ElementReferenceStep(index)))
+                                              extend_reference(_make_entries_path(), ElementReferenceStep(index)))
         visit === nothing || evaluate_operation(editor, _get_visit_writes(visit))
     end
     selection = operation.selection
@@ -37,7 +37,7 @@ end
 # are view state, and an undo leaves them.
 function make_inverse_operation(document, operation::AddExplorerEntryOperation)
     (section, index) = _get_added_place(find_evaluation_editor(), operation)
-    make_delete_elements_operation(_ENTRIES, index; root = section)
+    make_delete_elements_operation(_make_entries_path(), index; root = section)
 end
 
 # The writes of a visit of a navigator with no selection: the page beside the
@@ -127,7 +127,7 @@ end
 function _make_remove_entry_operation(explorer::Explorer, selection; selects::Bool = true)
     place = _find_selected_place(explorer, selection)
     (place === nothing || !place.is_entry || place.index === nothing) && return nothing
-    remove = make_delete_elements_operation(_ENTRIES, place.index; root = place.section)
+    remove = make_delete_elements_operation(_make_entries_path(), place.index; root = place.section)
     selects || return remove
     CompoundOperation(Any[remove, _make_show_section_operations(explorer, place.steps)...])
 end
@@ -152,7 +152,7 @@ function _make_move_entry_operation(explorer::Explorer, selection, offset::Int; 
     1 <= target <= length(place.section.entries) || return DoNothingOperation()
     entry = place.section.entries[place.index]
     CompoundOperation(Any[
-        make_delete_elements_operation(_ENTRIES, place.index; root = place.section),
+        make_delete_elements_operation(_make_entries_path(), place.index; root = place.section),
         AddExplorerEntryOperation(entry; section = place.section, index = target,
                                   navigator = selects ? getfield(explorer, :navigator)[] : nothing,
                                   selection = selects ? _make_entry_node_path(place.steps, target) : nothing)])

@@ -17,9 +17,9 @@ at its place in `records`.
     gap::Int = get_widget_style(nothing, :section_gap)
 end
 
-const _RECORD_TABLE_STEP = FieldReferenceStep("table")
+const _RECORD_TABLE_STEP = ICFieldReferenceStep("table")
 # The steps from the grid to its second child, the table.
-const _RECORD_TABLE_GRID_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
+const _RECORD_TABLE_GRID_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
 
 # The line above the table: the count of the records.
 function _format_record_table_line(record_table::RecordTable)

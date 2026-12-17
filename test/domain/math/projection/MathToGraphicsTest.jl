@@ -27,12 +27,13 @@ using ProjecturedPlatform.StyleModule: FontFileMeasure, compute_caret_offsets,
 function test_math_to_graphics()
 @testset "MathToGraphics" begin
 
-_projection() = RecursiveProjection(MathToGraphics(measure = FontFileMeasure()))
+_measure = FontFileMeasure()
+_projection() = RecursiveProjection(MathToGraphics(measure = _measure))
 _print(doc) = print_document(_projection(), doc)
 
 # The metrics the rules are derived from, at the default face and size: the
 # `document_text` role of the font theme, upright and slanted.
-_config() = MathConfig(measure = FontFileMeasure())
+_config() = MathConfig(measure = _measure)
 _metrics(style = :display) = compute_math_metrics(_config(), style)
 
 # Element 1 of every box is the selection wash, so the content starts at 2.
@@ -56,9 +57,9 @@ end
 @testset "a leaf is one text box on its own baseline" begin
     iomap = _print(MathVariable("x"))
     m = _metrics()
-    @test Int(iomap.width[]) == first(compute_text_extent("x", m.slanted))
-    @test Int(iomap.ascent[]) == font_ascent(m.slanted)
-    @test Int(iomap.descent[]) == font_descent(m.slanted)
+    @test Int(iomap.width[]) == first(compute_text_extent(_measure, "x", m.slanted))
+    @test Int(iomap.ascent[]) == font_ascent(_measure, m.slanted)
+    @test Int(iomap.descent[]) == font_descent(_measure, m.slanted)
     @test Int(iomap.output.h[]) == Int(iomap.ascent[]) + Int(iomap.descent[])
     # A variable is slanted, a number upright.
     @test _first_text(iomap.output).font == m.slanted
@@ -68,7 +69,7 @@ end
 @testset "a row spaces its parts and shares one baseline" begin
     m = _metrics()
     row = _print(MathRow([MathVariable("k"), MathVariable("T")]))
-    first_width = first(compute_text_extent("k", m.slanted))
+    first_width = first(compute_text_extent(_measure, "k", m.slanted))
     # The second element starts after the first plus one thin space.
     @test _at(row.output, 2)[1] == first_width + m.thin
     # One baseline: both boxes have the same top, because both are leaves of
@@ -80,7 +81,7 @@ end
     m = _metrics()
     plus = _print(MathBinaryOperation(:+, MathVariable("a"), MathVariable("b")))
     equal = _print(MathAssignment(MathVariable("a"), MathVariable("b")))
-    a_width = first(compute_text_extent("a", m.slanted))
+    a_width = first(compute_text_extent(_measure, "a", m.slanted))
     # A binary operator gets the medium space, a relation the thick one.
     @test _at(plus.output, 2)[1] == a_width + m.medium
     @test _at(equal.output, 2)[1] == a_width + m.thick
@@ -99,7 +100,7 @@ end
     @test Int(rule.w[]) == Int(fraction.width[])
     # Both parts center on the rule.
     inner = compute_math_metrics(_config(), :text)
-    numerator_width = first(compute_text_extent("1", inner.upright))
+    numerator_width = first(compute_text_extent(_measure, "1", inner.upright))
     @test _at(canvas, 1)[1] == (Int(fraction.width[]) - numerator_width) ÷ 2
     # The numerator sits above the rule and the denominator below it.
     @test _at(canvas, 1)[2] < Int(rule.y[])
@@ -109,8 +110,8 @@ end
 @testset "a box inside a fault barrier keeps its place" begin
     # A page wraps each child in a barrier, which shows the box of the child while
     # it prints, so the formula sets as it sets with no barrier.
-    barrier = RecursiveProjection(FaultCatchingProjection(inner = MathToGraphics(measure = FontFileMeasure()),
-                                                          substitute = FaultToGraphics()))
+    barrier = RecursiveProjection(FaultCatchingProjection(inner = MathToGraphics(measure = _measure),
+                                                          substitute = FaultToGraphics(; measure = _measure)))
     doc = MathAssignment(MathVariable("S"),
                          MathParenthesized(MathFraction(MathVariable("T"), PrimitiveNumber(0.1))))
     plain = _print(doc)
@@ -125,22 +126,22 @@ end
 @testset "a script rises and falls by a baseline shift" begin
     m = _metrics()
     inner = compute_math_metrics(_config(), :script)
-    base_ascent = font_ascent(m.slanted)
+    base_ascent = font_ascent(_measure, m.slanted)
 
     superscript = _print(MathSuperscript(MathVariable("x"), PrimitiveNumber(2)))
     up = max(round(Int, 0.36 * m.size), base_ascent - m.x_height)
     # The script's own baseline is `up` above the base's.
     script_top = _at(superscript.output, 2)[2]
     base_top = _at(superscript.output, 1)[2]
-    @test (base_top + base_ascent) - (script_top + font_ascent(inner.upright)) == up
+    @test (base_top + base_ascent) - (script_top + font_ascent(_measure, inner.upright)) == up
 
     subscript = _print(MathSubscript(MathVariable("P"), MathVariable("t")))
-    down = max(round(Int, 0.2 * m.size), font_descent(m.slanted))
+    down = max(round(Int, 0.2 * m.size), font_descent(_measure, m.slanted))
     script_top = _at(subscript.output, 2)[2]
     base_top = _at(subscript.output, 1)[2]
-    @test (script_top + font_ascent(inner.slanted)) - (base_top + base_ascent) == down
+    @test (script_top + font_ascent(_measure, inner.slanted)) - (base_top + base_ascent) == down
     # A script starts where the base ends.
-    @test _at(subscript.output, 2)[1] == first(compute_text_extent("P", m.slanted))
+    @test _at(subscript.output, 2)[1] == first(compute_text_extent(_measure, "P", m.slanted))
 end
 
 @testset "a script is set smaller, and a script inside one smaller again" begin

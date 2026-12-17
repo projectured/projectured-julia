@@ -94,7 +94,7 @@ function test_assistant_list()
 
         @testset "the list of the session of an editor" begin
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[], parts = Any[AssistantList()])
             session = get_session_assistant_list(; editor)
             @test session isa AssistantList
             @test get_session_assistant_list(; editor) === session

@@ -74,7 +74,7 @@ function _trail_into!(current, target, pairs; subs = _NO_SUBSTITUTIONS)
     false
 end
 
-const _NO_SUBSTITUTIONS = Pair{Any,Any}[]
+const _NO_SUBSTITUTIONS = ImmutableList{Pair{Any,Any}}()
 
 # The pairs from `tree` down to `node`, or `nothing` when the node is not in it.
 function _pairs_to(tree::PaneTree, node; from = nothing, to = nothing,

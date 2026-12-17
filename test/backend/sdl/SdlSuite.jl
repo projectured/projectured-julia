@@ -4,6 +4,7 @@ function __init__()
     initialize_backend!(SdlBackend())
 end
 
+include("backend/SdlRendererTest.jl")
 include("backend/DirtyRectTest.jl")
 include("backend/LaidOutCanvasTest.jl")
 include("backend/PartialPaintTest.jl")
@@ -33,18 +34,22 @@ include("projection/FileRewriteReadTest.jl")
 Static layered-architecture guard for `ProjecturedSDL`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedSDL`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_sdl_layering()
     main = get_package_source_root(ProjecturedSDL)
     check_layering(main, pathof(ProjecturedSDL);
                    name = "sdl")
     check_projectured_top_level("ProjecturedSDL")
+    check_projectured_global_state("ProjecturedSDL")
 end
 
 "Run the whole SDL backend suite."
 const test_sdl = TestSuite("ProjecturedSDL", [
     test_sdl_layering,
+    test_sdl_renderer,
     test_dirty_rect,
     test_laid_out_canvas,
     test_partial_paint,
@@ -70,7 +75,7 @@ const test_sdl = TestSuite("ProjecturedSDL", [
     test_file_rewrite_read,
 ])
 
-export test_sdl, test_sdl_layering, test_dirty_rect, test_laid_out_canvas, test_partial_paint, test_paint_fault, test_sdl_keysym, test_device_config, test_sdl_font_metrics_agree, test_sdl_text_baseline_ink,
+export test_sdl, test_sdl_layering, test_sdl_renderer, test_dirty_rect, test_laid_out_canvas, test_partial_paint, test_paint_fault, test_sdl_keysym, test_device_config, test_sdl_font_metrics_agree, test_sdl_text_baseline_ink,
        test_sdl_text_pen_positions,
        test_input_coalescing, test_sdl_pointer_shape, test_sdl_wait_wake, test_sdl_system_colors, test_native_window, test_sdl_held_frames, test_sdl_workload, test_write_image, test_tree_render, test_dashboard_render, test_layout_render, test_part_picture, test_image_file_read,
        test_file_rewrite_read

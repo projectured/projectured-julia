@@ -14,7 +14,7 @@ using ProjecturedKernel.BackendModule: get_display_size, record_video, write_to_
 using ProjecturedKernel.CellModule: Cell
 using ProjecturedKernel.DeviceModule: Device, Keyboard
 using ProjecturedKernel.DocumentModule: Document
-using ProjecturedKernel.EditorModule: make_editor, post_operation!, run_editor!
+using ProjecturedKernel.EditorModule: build_editor, make_editor, post_operation!, run_editor!
 using ProjecturedKernel.EventModule: KeyPress, ModifierKeys
 using ProjecturedKernel.FaultModule: FaultPolicy, attach_fault_target!
 using ProjecturedKernel.FeedModule: Feed
@@ -23,7 +23,7 @@ using ProjecturedKernel.ReferenceModule: @reference, EmptyReference, is_referenc
     is_reference_prefix, strip_reference_types
 using ProjecturedKernel.SelectionModule: set_selection!
 using ProjecturedPlatform.ApplicationModule: default_backend
-using ProjecturedPlatform.AssistantModule: AgentEventFeed, Assistant
+using ProjecturedPlatform.AssistantModule: Assistant
 using ProjecturedPlatform.ClipboardModule: make_clipboard_document,
     make_clipboard_projection
 using ProjecturedPlatform.CollectionModule: CellVector
@@ -34,7 +34,7 @@ using ProjecturedPlatform.FocusModule: FocusCyclingProjection
 using ProjecturedPlatform.GestureHelpModule: GestureHelpDecoratorProjection,
     GestureHelpState, GestureMap, make_gesture_map_projection
 using ProjecturedPlatform.GestureLogModule: GestureLog, GestureLogOverlayProjection,
-    GestureLogRecordingProjection, default_gesture_log_filter
+    GestureLogRecordingProjection, default_gesture_log_filter, make_gesture_log_content_projection
 using ProjecturedPlatform.NaturalModule: make_natural_tooltip_row
 using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, CopyingProjection,
     IdentityProjection, NestingProjection, RecursiveProjection,
@@ -43,8 +43,6 @@ using ProjecturedPlatform.ScreenModule: EscapeQuittingProjection, ScreenDocument
     ScreenToScreen, WindowDocument, WindowManagingProjection, make_tracking_screen
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
 using ProjecturedPlatform.StyleModule: FontFileMeasure
-using ProjecturedPlatform.SystemProcessModule: SystemProcessFeed
-using ProjecturedPlatform.TaskModule: TaskFeed
 using ProjecturedPlatform.TextModule: ReferenceToHumanReadableText, ReferenceToText,
     TextBlock, TextDocument, TextLine, TextString, TextToGraphics, WordWrapping
 using ProjecturedPlatform.TooltipModule: TooltipDecoratorProjection, TooltipSource,
@@ -56,7 +54,7 @@ function run_example(example::Example; kwargs...)
 end
 
 """
-    run_example(examples::Vector{Example}; width, height,
+    run_example(examples::AbstractVector{Example}; width, height,
                 caching=false, scrolling=false, reset=false,
                 tooltip=false, introspection=false, selection=nothing,
                 shell=false, dragging=false, gesture_help=false,
@@ -161,13 +159,12 @@ When `profile=true`, the read-eval-print loop runs under `Profile.@profile`.
 The profile buffer is cleared first; once the editor window is closed (the
 loop exits) a sampled backtrace report is printed via `Profile.print`.
 """
-function run_example(examples::Vector{Example}; reset=false, kwargs...)
+function run_example(examples::AbstractVector{Example}; kwargs...)
     isempty(examples) && error("run_example: empty examples vector")
-    # Resolve each example to a bare (document, projection) pair — a fresh one
-    # from the factories when reset=true, otherwise the example's cached
-    # instance — then hand off to the Example-free core, which applies the flags.
-    documents   = Any[reset ? ex.make_document()   : ex.document   for ex in examples]
-    projections = Any[reset ? ex.make_projection() : ex.projection for ex in examples]
+    # Resolve each example to a fresh (document, projection) pair, then hand off
+    # to the Example-free core, which applies the flags.
+    documents   = Any[ex.document   for ex in examples]
+    projections = Any[ex.projection for ex in examples]
     names       = String[ex.name for ex in examples]
     run_example(documents, projections, names; kwargs...)
 end
@@ -268,6 +265,9 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
     # altitude for either.
     fault_log = fault_tolerant ? FaultLog() : nothing
 
+    # Every text of the screen takes one measure, which holds the fonts that it parsed.
+    measure = FontFileMeasure()
+
     # Apply the flags to each (document, projection) pair.
     docs  = Any[]
     projs = Any[]
@@ -285,10 +285,10 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
         end
         if scrolling
             document   = make_scrolling_document(document; width=width, height=height)
-            projection = make_scrolling_projection(projection)
+            projection = make_scrolling_projection(projection; measure)
         elseif introspection
             document   = make_introspection_document(document, projection; title=names[i])
-            projection = make_introspection_projection(projection)
+            projection = make_introspection_projection(projection; measure)
         elseif clipboard
             # Wrap the document in a ClipboardSlice (or ClipboardCollection) and stack
             # the clipboard projection on top of the pair's own pipeline. The
@@ -316,7 +316,7 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
         end
         if shell
             document   = make_shell_document(document; title=names[i], width=width, height=height)
-            projection = make_shell_projection(projection)
+            projection = make_shell_projection(projection; measure)
         end
         if caching
             projection = make_graphics_caching(projection)
@@ -333,13 +333,14 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
         # transparent to the reader; the recorder below, at the root, is what
         # fills the log.
         if gesture_log
-            projection = GestureLogOverlayProjection(inner = projection, log = log_document)
+            projection = GestureLogOverlayProjection(inner = projection, log = log_document,
+                                                     content = make_gesture_log_content_projection(; measure))
         end
         # The fault barrier and its panel wrap everything, so a fault in any
         # wrapper above still shows. The panel draws no pixel while the log
         # is empty, which is why this one is on by default.
         if fault_tolerant
-            projection, _ = make_fault_tolerant_projection(projection; log = fault_log)
+            projection, _ = make_fault_tolerant_projection(projection; measure, log = fault_log)
         end
         push!(docs, document)
         push!(projs, projection)
@@ -364,8 +365,8 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
     dragging  && push!(content_unwrap, :content)
     clipboard && push!(content_unwrap, :content)
     (text_highlighting || text_filtering) && push!(content_unwrap, :content, :text)
-    compose = tooltip ? (p, b) -> _multi_window_projection_tooltipped(p) :
-                         (p, b) -> _multi_window_projection(p)
+    compose = tooltip ? (p, b) -> _multi_window_projection_tooltipped(p; measure) :
+                         (p, b) -> _multi_window_projection(p; measure)
     # The recorder sits at the root of whichever composer runs, because the root
     # is the seam every operation passes through.
     if gesture_log
@@ -474,9 +475,10 @@ end
 # put the gesture tracker around both, and make the editor on `backend`, printed
 # once. The shared start of `make_example_editor` and `run_file_editor`. A bare
 # Escape that nothing took quits an example window, so the projection is an
-# `EscapeQuittingProjection` around everything. The editor gets the feeds that the
-# default wrappers of `build_editor` give a window: the events of the agents, the
-# trees of processes and the tasks, before the feeds of the caller.
+# `EscapeQuittingProjection` around everything. The editor gets the parts, the
+# feeds and the steps of the default wrappers of `build_editor`, such as the
+# evaluator, the formulas and the tasks. The wrappers that make a window scene are
+# off, because the scene above is the window scene.
 function _make_window_scene_editor(docs, projs, names; width, height, backend, compose,
                                    content_unwrap::Vector{Symbol}=Symbol[],
                                    feeds::Vector{Feed}=Feed[])
@@ -484,10 +486,15 @@ function _make_window_scene_editor(docs, projs, names; width, height, backend, c
         _build_window_scene(docs, names; width=width, height=height, content_unwrap=content_unwrap),
         compose(projs, backend);
         inner_wrappers = [wrap_tooltip_window, wrap_context_menu_window])
-    make_editor(screen, EscapeQuittingProjection(inner = composed); backend = backend,
-                feeds = Feed[AgentEventFeed(), SystemProcessFeed(), TaskFeed(), feeds...],
-                fault_policy = FaultPolicy())
+    build_editor(screen, EscapeQuittingProjection(inner = composed); backend, feeds,
+                 fault_policy = FaultPolicy(), _WINDOW_SCENE_WRAPPERS_OFF...)
 end
+
+# The default wrappers of `build_editor` that make the window scene or wrap its
+# projection, which `_make_window_scene_editor` builds itself.
+const _WINDOW_SCENE_WRAPPERS_OFF = (window = false, tooltip = false, context_menu = false,
+                                    tabs = false, focus_cycling = false, appearance = false,
+                                    settings = false)
 
 # Run the loop of `editor`, under the profiler when `profile` is set.
 function _run_editor_profiled(editor; profile::Bool=false,

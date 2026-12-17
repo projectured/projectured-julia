@@ -93,8 +93,8 @@ _push_yaml_size_fact!(facts, sequence::YamlSequence) = push!(facts, "Elements" =
 _push_yaml_size_fact!(facts, document) = facts
 
 # The table of the file: a dwell answers the note of the part under the pointer.
-const _YAML_FILE_BINDINGS = GestureBinding[
-    make_tooltip_binding(_make_yaml_part_note; description = "Show the path of the part")]
+const _YAML_FILE_BINDINGS = ImmutableList{GestureBinding}([
+    make_tooltip_binding(_make_yaml_part_note; description = "Show the path of the part")])
 
 @gestures YamlFile begin
     splice(_YAML_FILE_BINDINGS)

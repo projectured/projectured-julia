@@ -470,7 +470,7 @@ const _MEANING_BATCH_SIZE = 64
 # The words a model wants in front of a text, by what the text is for. Each was
 # trained with them, and its vectors are worse without them. A model that is not
 # listed gets the text as it is.
-const _MEANING_PREFIXES = Dict(
+const _MEANING_PREFIXES = ImmutableTable(
     "nomic-embed-text" => (query = "search_query: ", document = "search_document: "),
     "mxbai-embed-large" =>
         (query = "Represent this sentence for searching relevant passages: ", document = ""),

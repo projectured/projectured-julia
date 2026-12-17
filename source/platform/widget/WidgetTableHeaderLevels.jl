@@ -35,11 +35,18 @@
 # levels has 0 levels.
 struct _TableHeaderLevels
     column_levels::Int
-    column_runs::Vector{Vector{UnitRange{Int}}}
-    first_children::Vector{Int}
-    column_shared::Vector{Int}
+    column_runs::ImmutableList{ImmutableList{UnitRange{Int}}}
+    first_children::ImmutableList{Int}
+    column_shared::ImmutableList{Int}
     row_levels::Int
 end
+
+_TableHeaderLevels(column_levels::Integer, column_runs::AbstractVector, first_children::AbstractVector,
+                   column_shared::AbstractVector, row_levels::Integer) =
+    _TableHeaderLevels(column_levels,
+                       ImmutableList{ImmutableList{UnitRange{Int}}}([ImmutableList{UnitRange{Int}}(runs)
+                                                                    for runs in column_runs]),
+                       ImmutableList{Int}(first_children), ImmutableList{Int}(column_shared), row_levels)
 
 const _NO_TABLE_HEADER_LEVELS = _TableHeaderLevels(0, Vector{UnitRange{Int}}[], Int[], Int[], 0)
 

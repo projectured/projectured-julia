@@ -26,6 +26,7 @@ using ProjecturedPlatform.FileFormatModule: compute_file_text, compute_file_text
 using ProjecturedPlatform.SerializationModule: get_file_content, get_file_disk_state
 using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 
 # The window of `run_application` over `paths`, on a headless backend, with the
 # first file in front, as a press on its tab puts it.
@@ -33,10 +34,11 @@ function _fw_make_window(paths, root)
     settings = make_settings()
     document = _app_focus_first_file!(make_application_document(paths; root, settings))
     backend = HeadlessBackend()
-    editor = build_editor(document, make_application_projection(); backend, settings,
+    measure = FontFileMeasure()
+    editor = build_editor(document, make_application_projection(; measure); backend, settings,
                           window = (; title = "ProjecturEd", width = 1600, height = 1000,
-                                    opened_window_projections = make_opened_window_projections()),
-                          make_application_wrappers(; root, document)...)
+                                    opened_window_projections = make_opened_window_projections(; measure)),
+                          make_application_wrappers(; measure, root, document)...)
     # The tabs enter the window at the first drain, as in `run_application`. The
     # loop does not run, so the test drains what the start posted.
     start_application!(editor)

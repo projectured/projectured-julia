@@ -10,7 +10,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsText, PointReferenceStep
 using ProjecturedPlatform.LayoutModule: FlowLayout, GridLayout, HorizontalLayout,
     LayoutConstraint, LayoutToGraphics, StackLayout, VerticalLayout
 using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, StyleFont, color_default,
-    color_solarized_blue, get_theme_defaults
+    color_solarized_blue, get_theme_value
 using ProjecturedPlatform.TextModule: TextBlock, TextLine, TextString, TextToGraphics,
     TextView
 using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetAlert, WidgetAvatar,
@@ -43,7 +43,7 @@ _ss_space(iomap) = WidgetModule._get_box_geometry(iomap).space
 
 # The slot padding of the default theme, `(left, top, right, bottom)`.
 function _ss_slot_padding()
-    inset = get_theme_defaults(WidgetTheme).slot_padding
+    inset = get_theme_value(WidgetTheme, :slot_padding)
     (Int(inset.left[]), Int(inset.top[]), Int(inset.right[]), Int(inset.bottom[]))
 end
 

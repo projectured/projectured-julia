@@ -217,7 +217,7 @@ no cached value can see it. `PAR-NO-WRITE-IN-THUNK` carries the same carve-out a
 names the cases: the fault store and the counter store of a performance scope. A counter or a log that a cell or a computation
 reads does not qualify, and a write to it stays forbidden.
 
-The record of a demand of a background cell is a case of the carve-out: the editor holds the demands in a session document that no cell depends on and no computation reads. The read of the state that guards the record, which tells whether a demand for the same inputs waits or runs, is a case too. It decides whether the record is made, and it never decides the value that the computation gives.
+The record of a demand of a background cell is a case of the carve-out: the editor holds the demands in a field of the editor that no cell depends on and no computation reads. The read of the state that guards the record, which tells whether a demand for the same inputs waits or runs, is a case too. It decides whether the record is made, and it never decides the value that the computation gives.
 
 ### PAR-NO-WRITE-IN-THUNK
 
@@ -1249,38 +1249,33 @@ when none is bound; `find_evaluation_editor()` answers `nothing` then. Only a
 verb reads it, and only as the default of its `editor` keyword,
 `focus_pane!(reference; editor = get_evaluation_editor())`, so the code of a
 person or a model names no editor. A document of the session of an editor, such
-as the message log, the gesture log or the assistant list, is kept on the editor
-(`get_session_document!`), and its reader takes `editor =
+as the message log, the gesture log or the assistant list, is a part of the editor
+(`get_editor_part`), and its reader takes `editor =
 find_evaluation_editor()`: with no editor it answers a new document that nothing
-keeps. The loop and a frame bind their editor because an insertion or a source of
+keeps, and for an editor with no such part it is an error. The loop and a frame bind their editor because an insertion or a source of
 a roster calls such a reader in a frame, with no editor to pass. Every other code
 passes the editor it has: an operation gets it from `evaluate_operation(editor,
 operation)`, and a projection and a call from a package never read the scope.
 The argument guard, `test/suite/arguments.jl`, fails on a call of
 `get_evaluation_editor` anywhere else.
 
-**Accepted carve-out — state that is identical for every editor.** Process-global
-state is permitted precisely when its value is the same for every editor in the
-process: no editor can observe another's writes through it, so there is no
-cross-editor divergence to create. This is the escape valve the rule's rationale
-leaves open — what PAR-PER-EDITOR-STATE forbids is one editor's state *conflicting
-with or leaking into* another's, which a genuine singleton cannot do. One kind
-qualifies:
+**A cache belongs to the object that uses it**, also when its value would be the
+same for every editor. A value that the code reads from the loaded code or from a
+file is stale when the code or the file changes, and a global table then keeps the
+old value for every editor. So the object that asks holds what it found: the `ToolSet` of an
+editor holds the indexes that its searches read, a font measure holds the fonts
+that it parsed, an insertion field holds the kinds that it offers
+(`InsertionCandidates`), and one load of a set of files holds the types that the
+files name (`FileProject`). Measure first whether a cache is needed: a value that
+costs some microseconds, such as one default of a theme, is computed where it is
+read.
 
-- **Read-only data derived from process-invariant sources.** A cache built once
-  from inputs that do not change while the process runs and are the same for
-  every editor — for example the documentation and API indexes behind
-  `search_guides` / `search_api` (`tool/Documentation.jl`), built by
-  reflection over the loaded code and the guide files on disk. Lazily populated,
-  read-only thereafter, and identical for all editors, so it introduces no
-  cross-editor write conflict; giving each editor its own copy
-  would only duplicate identical work. The stores of meaning vectors behind a
-  search by description (`tool/MeaningSearch.jl`) are the same kind: a vector is
-  derived from such a text and from the model its store is named for, so every
-  editor that names that model reads the same vectors.
-
-A shared read of one such value does not reintroduce the cross-editor *write*
-conflict PAR-PER-EDITOR-STATE targets.
+**A fact of the process stays in the process**: what this machine and this process
+are, such as the density of the display. The `__init__` of the file that holds it
+sets it, because a load of a precompiled image keeps the value of the build. Each
+one stands with its reason in the list `PROJECTURED_PROCESS_STATE` of
+`test/kernel/layering/ProjecturedGlobalState.jl`, whose check fails on a global
+value that no list names.
 
 ### PAR-LOOP-RUNS-NO-USER-CODE
 
@@ -1316,7 +1311,7 @@ for the owner and posts for any other task (a); a call with `wait = true` from
 work that the running unit started throws at once, because the two would wait for
 each other (b); the description of the code tool says that a task that model code
 starts uses the verbs (c); and the cell engine records a fault for a write, from a
-task that does not own the cells, to a cell that a computation reads (d,
+task that does not own the cells, to a cell that the print of the editor reads (d,
 `cell/CellWriterCheck.jl`).
 
 The guarantee, in the words that the owner agreed: **the editor stays responsive
@@ -1364,9 +1359,9 @@ no table of the process maps outside state to the parts of an editor. Such a
 table gives one part to every editor of the process (`PAR-PER-EDITOR-STATE`), and
 such a search costs a walk of the window at each read. Examples:
 
-- the task feed: `register_task_execution!` takes the execution, its shadow, its
-  owner (the document that shows the task) and the editor of the evaluation that
-  starts it, and the `TaskFeed` of that editor syncs the shadow;
+- the task feed: the start of a task gives the store of its editor the execution,
+  its shadow and its owner, the document that shows the task
+  (`register_task_execution!`), and the `TaskFeed` of that editor syncs the shadow;
 - a run of a simulation downstream: the run task writes its native state, and the
   watch of the window copies it into the shadow of the run in each image.
 
@@ -1704,7 +1699,7 @@ side table needs a dedicated test.
 **Verify a change by driving the behaviour, not only by reading code.** Use the
 walker helpers (`walk_printer_output`, `walk_repl_loop`,
 `explore_position_selections`) and the REPL reproducers (`run_example`,
-`print_example`; `reset=true` for a fresh instance) to exercise the affected
+`print_example`) to exercise the affected
 pipeline headlessly. The console backend and offscreen renderers
 (`write_image`, `write_pdf`) make this possible without a display, and
 development must not depend on a graphical display.

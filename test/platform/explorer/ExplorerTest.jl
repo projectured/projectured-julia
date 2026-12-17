@@ -9,8 +9,9 @@
 # editor is the one of `NavigatorToWidgetTest.jl`.
 
 using ProjecturedKernel.DeviceModule: Device, Display, Keyboard, Mouse
-using ProjecturedKernel.EditorModule: build_editor, delete_elements!, drain_operations!,
-    get_background_work_store, get_session_document!, insert_elements!, run_frame!
+using ProjecturedKernel.EditorModule: EditorParts, add_editor_part!, build_editor, delete_elements!,
+    drain_operations!, get_background_work_store, get_editor_part, insert_elements!, run_frame!
+using ProjecturedKernel: EditorModule
 using ProjecturedKernel.EventModule: KeyPress, MouseButtons, MouseDown, MouseMove, MouseUp,
     WindowInput, WindowResize
 using ProjecturedKernel.GestureBindingModule: collect_command_keys, describe_command,
@@ -69,7 +70,7 @@ using ProjecturedPlatform.SettingsManagingModule: find_editor_settings
 using ProjecturedPlatform.SettingsModule: Settings, find_settings_group,
     get_settings_group_type, get_settings_groups, get_settings_name, make_settings
 using ProjecturedPlatform.StyleModule: Appearance, Point2D, StyleFont, StyleText, color_red,
-    format_theme_color, get_color_theme, get_scaled_theme!, get_theme, get_theme_defaults,
+    format_theme_color, get_color_theme, get_scaled_theme!, get_theme, compute_theme_defaults,
     is_color_transparent
 using ProjecturedPlatform.SystemProcessModule: SystemProcessTree
 using ProjecturedPlatform.TaskModule: TaskGroup, TaskGroupList, add_task_group!,
@@ -97,16 +98,45 @@ DocumentModule.get_document_title(node::_ExplorerNode) = node.name
 
 _explorer_node(name, children...) = _ExplorerNode(name, CellVector(Any[children...]))
 
-# A kind whose session document the first content of an explorer holds while
-# `_SESSION_ENTRY_PROBE_ON` holds `true`. It keeps the editor of the evaluation that
-# made it. Its type is parametric, as the type of a `@document` is.
+# A kind whose part the first content of an explorer holds while
+# `_SESSION_ENTRY_PROBE_ON` holds `true`. The wrapper `session_entry_probe` of
+# this test gives it to an editor. Its type is parametric, as the type of a
+# `@document` is.
 mutable struct _SessionEntryProbe{T}
-    editor::T
+    value::T
 end
-_SessionEntryProbe() = _SessionEntryProbe{Any}(find_evaluation_editor())
+_SessionEntryProbe() = _SessionEntryProbe{Nothing}(nothing)
+function EditorModule.wrap_editor!(::Val{:session_entry_probe}, layer::Symbol, argument,
+                                   parts::EditorParts)
+    add_editor_part!(parts, _SessionEntryProbe())
+    parts
+end
+EditorModule.get_wrapper_layers(::Val{:session_entry_probe}) = (:screen => 20,)
 const _SESSION_ENTRY_PROBE_ON = Ref(false)
+
+# A part of the editor that a window with a pane tree gives it: the list of the
+# assistants of the session.
+function EditorModule.wrap_editor!(::Val{:session_assistant_list}, layer::Symbol, argument,
+                                   parts::EditorParts)
+    add_editor_part!(parts, AssistantModule.AssistantList())
+    parts
+end
+EditorModule.get_wrapper_layers(::Val{:session_assistant_list}) = (:screen => 20,)
+
+# An editor of `_nav_editor` with the parts that the first content of an explorer
+# reads: the logs, the statistics, the background work and the list of the assistants.
+_session_editor(document; keywords...) =
+    _nav_editor(document; message_log = true, gesture_log = true, fault_log = true,
+                frame_statistics = true, background_work = true, session_assistant_list = true,
+                keywords...)
 TreeModule.is_session_explorer_entry_type(::Type{_SessionEntryProbe}) = _SESSION_ENTRY_PROBE_ON[]
 DocumentModule.get_document_title(::_SessionEntryProbe) = "Probe entry"
+
+# How many kinds of the loaded packages the first content of an explorer holds after
+# the lists of the platform.
+_count_package_kinds() =
+    length(setdiff(ApplicationModule._collect_session_explorer_entry_types(),
+                   [TaskGroupList, AssistantModule.AssistantList]))
 
 # A root section with a node of two children, and a section inside it with one
 # node.
@@ -344,7 +374,7 @@ function test_explorer()
         before = back_x()
         # The page starts past the 1 px divider, the space that its slot gives and
         # the padding of the item of the back button.
-        theme = get_theme_defaults(WidgetTheme)
+        theme = compute_theme_defaults(WidgetTheme)
         @test before == divider + 1 + Int(theme.slot_padding.left[]) + Int(theme.toolbar_item_padding.left[])
         send!(MouseDown(:left, divider, y, ModifierKeys(); time = 1.0))
         send!(MouseMove(divider + 100, y, MouseButtons(:left), ModifierKeys(); time = 1.1))
@@ -797,11 +827,11 @@ function test_explorer()
     end
 
     @testset "the first content of a window holds the work of the session and the tools of the editor" begin
-        editor, _ = _nav_editor(PrimitiveString("start"); settings = Settings(), appearance = Appearance())
+        editor, _ = _session_editor(PrimitiveString("start"); settings = Settings(), appearance = Appearance())
         content = make_editor_explorer_content(; editor, entries = Any[Workspace([WorkspaceFolder("work", pwd())])])
         titles = [format_tree_node_label(entry) for entry in content.entries]
-        # The kinds of the loaded packages stand after the lists of the session.
-        kinds = length(ApplicationModule._collect_session_explorer_entry_types())
+        # The kinds of the loaded packages stand after the lists of the platform.
+        kinds = _count_package_kinds()
         @test titles[[1:4; (5 + kinds):end]] ==
               ["Files", "Open files", "Tasks", "Assistants", "Evaluators", "Dashboards", "Editor", "Settings",
                "Appearance", "Help"]
@@ -819,6 +849,18 @@ function test_explorer()
         @test content.entries[8 + kinds] === find_editor_settings(; editor)
         @test content.entries[9 + kinds] === find_editor_appearance(; editor)
         @test length(content.entries[10 + kinds].entries) == 3
+    end
+
+    @testset "the first content leaves out a document of the session that the editor does not have" begin
+        # The wrappers of the logs, the statistics and the assistant list are off by default.
+        editor, _ = _nav_editor(PrimitiveString("start"))
+        content = make_editor_explorer_content(; editor)
+        titles = [format_tree_node_label(entry) for entry in content.entries]
+        @test titles[1:2] == ["Open files", "Tasks"] && !("Assistants" in titles)
+        editor_section = only(entry for entry in content.entries
+                              if entry isa ExplorerSection && format_tree_node_label(entry) == "Editor")
+        # The selection and the processes of the system, which no wrapper makes.
+        @test length(editor_section.entries) == 2
     end
 
     @testset "the settings have a node for each group, in the order of the tab" begin
@@ -932,25 +974,28 @@ function test_explorer()
         @test !accepts_pasted_document(Appearance())
     end
 
-    @testset "the first content holds the session document of each kind that a loaded package marks" begin
+    @testset "the first content holds the part of each kind that a loaded package marks" begin
         @test !is_session_explorer_entry_type(Int)
-        editor, _ = _nav_editor(PrimitiveString("start"))
+        editor, _ = _session_editor(PrimitiveString("start"); session_entry_probe = true)
         @test !any(entry -> entry isa _SessionEntryProbe, make_editor_explorer_content(; editor).entries)
         _SESSION_ENTRY_PROBE_ON[] = true
         try
             content = make_editor_explorer_content(; editor)
-            probe = get_session_document!(_SessionEntryProbe, editor, _SessionEntryProbe)
+            probe = get_editor_part(editor, _SessionEntryProbe)
             @test count(entry -> entry === probe, content.entries) == 1
-            @test probe.editor === editor
             titles =[format_tree_node_label(entry) for entry in content.entries]
             place = findfirst(==("Probe entry"), titles)
             @test findfirst(==("Assistants"), titles) < place < findfirst(==("Evaluators"), titles)
             # The same editor gives the same document again, and another editor its own.
             @test any(entry -> entry === probe, make_editor_explorer_content(; editor).entries)
-            other, _ = _nav_editor(PrimitiveString("other"))
+            other, _ = _session_editor(PrimitiveString("other"); session_entry_probe = true)
             other_entries = make_editor_explorer_content(; editor = other).entries
             @test count(entry -> entry isa _SessionEntryProbe, other_entries) == 1
             @test !any(entry -> entry === probe, other_entries)
+            # An editor that has no such part shows none.
+            plain, _ = _session_editor(PrimitiveString("plain"))
+            @test !any(entry -> entry isa _SessionEntryProbe,
+                       make_editor_explorer_content(; editor = plain).entries)
             # A host that gives the document already gets it once.
             given = make_editor_explorer_content(; editor, entries = Any[probe]).entries
             @test count(entry -> entry === probe, given) == 1
@@ -976,6 +1021,22 @@ function test_explorer()
         # A file keeps that an entry is the task list of the session, and no group.
         @test pred_arguments(tasks) == ((), Pair{Symbol,Any}[])
         @test run_with_evaluation_editor(() -> make_pred_document(TaskGroupList, (), Pair{Symbol,Any}[]), editor) === tasks
+    end
+
+    @testset "the list of `+` leaves out a kind whose part the editor does not have" begin
+        # `_nav_editor` has a task list and no assistant list, and `_session_editor` both.
+        read_labels(editor, explorer) = run_with_evaluation_editor(editor) do
+            opened = read_gesture(explorer, KeyDown(:insert, ModifierKeys(); time = 0.0))
+            [string(item.action.label) for item in get_wrapped_operation(opened).layers[1][2].elements]
+        end
+        for (make_editor, has_assistants) in ((_nav_editor, false), (_session_editor, true))
+            explorer = Explorer(_explorer_make())
+            editor, backend = make_editor(explorer)
+            _nav_press!(editor, backend, _explorer_click(backend, "alpha"))
+            labels = read_labels(editor, explorer)
+            @test "Tasks" in labels && "Section" in labels && "Other document" in labels
+            @test ("Assistants" in labels) == has_assistants
+        end
     end
 
     @testset "a folder with no place asks for its place on its page, and reads there" begin
@@ -1126,17 +1187,17 @@ function test_explorer()
             @test startswith(path, joinpath(state, "projectured", "explorer", "work-")) && endswith(path, ".pred")
             @test get_explorer_content_file(work * "/") == path && get_explorer_content_file(other) != path
             @test load_explorer_content(path; folder = work) === nothing
-            first_editor, _ = _nav_editor(PrimitiveString("first"))
+            first_editor, _ = _session_editor(PrimitiveString("first"))
             content = make_editor_explorer_content(; editor = first_editor,
                                                    entries = Any[Workspace([WorkspaceFolder("work", work)])])
-            # The kinds of the loaded packages stand after the lists of the session.
-            kinds = length(ApplicationModule._collect_session_explorer_entry_types())
+            # The kinds of the loaded packages stand after the lists of the platform.
+            kinds = _count_package_kinds()
             push!(content.entries[6 + kinds].entries, ExplorerSection("Queue study"))
             save_explorer_content!(content, path; folder = work, editor = first_editor)
             @test isfile(path)
             # The next editor reads the same entries: its own lists of the session,
             # the folder at its place, and the sections with their titles.
-            next_editor, _ = _nav_editor(PrimitiveString("next"))
+            next_editor, _ = _session_editor(PrimitiveString("next"))
             loaded = load_explorer_content(path; folder = work, editor = next_editor)
             @test loaded isa ExplorerSection
             @test [format_tree_node_label(entry) for entry in loaded.entries] ==
@@ -1309,7 +1370,7 @@ function test_explorer()
         long = _explorer_node("long", (_explorer_node("item $k") for k in 1:60)...)
         push!(content.entries, long)
         explorer = Explorer(content)
-        editor, backend = _nav_editor(explorer)
+        editor, backend = _session_editor(explorer)
         row_menu(label) = begin
             opened = _explorer_right_click(editor, backend, label)
             layer = only(filter(layer -> layer[1] == label, opened.layers))
@@ -1775,7 +1836,7 @@ function test_explorer()
     end
 
     @testset "the task list says where its groups and tasks are, so the explorer finds them" begin
-        editor, _ = _nav_editor(PrimitiveString("start"))
+        editor, _ = _session_editor(PrimitiveString("start"))
         tasks = get_session_task_group_list(; editor)
         group = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0); name = "probe"))
         add_task_group!(tasks, group)

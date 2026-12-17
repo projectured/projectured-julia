@@ -17,6 +17,7 @@
 
 using ProjecturedJSON.JsonModule: JsonInsertion
 using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys
+using ProjecturedKernel.ImmutableModule: ImmutableList
 using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
 using ProjecturedKernel.PlaybackModule: play_live!
 using ProjecturedKernel.ReferenceModule: @reference, EmptyReference
@@ -30,20 +31,21 @@ using ProjecturedPlatform.ScreenModule: ScreenDocument, WindowDocument
 Bundle an existing `Example` with a timed `timeline` (see file header for the
 entry format). `initial_selection` seeds the caret (needed for keyboard typein);
 it is either a `Reference` or a `doc -> path` thunk evaluated against the
-fresh document. `width`/`height`/`fps` are the presentation defaults for both
+fresh document. A constant example gives the thunk, so it keeps no path, whose
+cells would be shared by every editor that plays it. `width`/`height`/`fps` are the presentation defaults for both
 recording and live playback.
 """
 struct LiveExample
     name::String
     example::Example
-    timeline::Vector
+    timeline::ImmutableList
     initial_selection
     width::Int
     height::Int
     fps::Int
     LiveExample(name, example, timeline; initial_selection=nothing,
                 width=900, height=600, fps=30) =
-        new(String(name), example, collect(timeline), initial_selection,
+        new(String(name), example, ImmutableList(timeline), initial_selection,
             Int(width), Int(height), Int(fps))
 end
 
@@ -172,16 +174,22 @@ const json_typein_live = LiveExample("json_typein", json_example,
         [timed_event(KeyDown(:left, ModifierKeys(); time = time()); hold=0.4),
          timed_event(KeyDown(:left, ModifierKeys(); time = time()); hold=0.6)],
     );
-    initial_selection = @reference(make_json_document_example(), entries[1].value.value{5}))
+    initial_selection = document -> @reference(document, entries[1].value.value{5}))
+
+# The selection jump of `json_select_and_edit_live`. A window playback gives the
+# screen document, so the path is typed against a fresh example document, and
+# the playback reroots the operation to the content of the window.
+_make_select_and_edit_operation(_document) =
+    ReplaceSelectionOperation(@reference(make_json_document_example(), entries[4].value.entries[1].value.value{11}))
 
 # Jump the selection with a timed *operation* (no single event triggers it), then
 # type at the new caret. Demonstrates timed operations and events together.
 const json_select_and_edit_live = LiveExample("json_select_and_edit", json_example,
     vcat(
-        [timed_operation(ReplaceSelectionOperation(@reference(make_json_document_example(), entries[4].value.entries[1].value.value{11})); hold=0.6)],
+        [timed_operation(_make_select_and_edit_operation; hold=0.6)],
         make_typein_gestures("!"),
     );
-    initial_selection = @reference(make_json_document_example(), entries[1].value.value{5}))
+    initial_selection = document -> @reference(document, entries[1].value.value{5}))
 
 # Insert a brand-new `"role": "admin"` entry into the object. Starting from the
 # whole "name" value, `,` appends an empty entry (cursor on its key), type the
@@ -197,7 +205,7 @@ const json_insert_live = LiveExample("json_insert", json_example,
                               time = time()); hold=0.5)],                # start a string value
         make_typein_gestures("admin"),                         # type the value
     );
-    initial_selection = @reference(make_json_document_example(), entries[1].value))
+    initial_selection = document -> @reference(document, entries[1].value))
 
 # Type the entire nested `json_example` from an empty document, using only typing
 # and cursor navigation. Each value is built by type-to-replace (`"` string, digit
@@ -269,12 +277,12 @@ const json_build_live = LiveExample("json_build", json_build_example,
         [_jb_down(), _jb_comma()],                                   # after the `}` of the next line
         _jb_key("placeholder"), [_jb_tab()],                         # leave value as the insertion
     );
-    initial_selection = EmptyReference(),
+    initial_selection = document -> EmptyReference(),
     width = 760, height = 1000)
 
-const live_examples = LiveExample[
+const live_examples = ImmutableList{LiveExample}([
     json_typein_live,
     json_select_and_edit_live,
     json_insert_live,
     json_build_live,
-]
+])

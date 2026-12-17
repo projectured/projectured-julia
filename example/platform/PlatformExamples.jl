@@ -46,11 +46,11 @@ const text_spacing_at_least_example = Example("text_spacing_at_least",
     () -> make_text_spacing_document_example("At least 30 pixels",
         "Each line is 30 pixels from the next one, because its natural distance is less."),
     () -> make_text_layout_projection_example(spacing = AtLeastSpacing(30)))
-const text_layout_examples = Example[text_baseline_example, text_line_height_example,
-                                     text_kerning_example, text_selection_example]
-const text_spacing_examples = Example[text_spacing_single_example, text_spacing_one_and_a_half_example,
+const text_layout_examples = ImmutableList{Example}([text_baseline_example, text_line_height_example,
+                                     text_kerning_example, text_selection_example])
+const text_spacing_examples = ImmutableList{Example}([text_spacing_single_example, text_spacing_one_and_a_half_example,
                                       text_spacing_double_example, text_spacing_exactly_example,
-                                      text_spacing_at_least_example]
+                                      text_spacing_at_least_example])
 const object_example         = Example("object",         make_object_document_example,         make_object_projection_example)
 const object_to_widget_example = Example("object_to_widget", make_object_to_widget_document_example, make_object_to_widget_projection_example)
 const nested_object_to_widget_example = Example("nested_object_to_widget", make_nested_object_to_widget_document_example, make_object_to_widget_projection_example)
@@ -147,7 +147,7 @@ const work_plan_example      = Example("work_plan",      make_work_plan_document
 const system_process_tree_example = Example("system_process_tree", make_system_process_tree_document_example, make_natural_projection_example)
 
 # The visual tier's slice of the example registry, in registry order.
-const platform_examples = Example[
+const platform_examples = ImmutableList{Example}([
     syntax_example,
     text_example,
     plain_text_example,
@@ -248,7 +248,7 @@ const platform_examples = Example[
     document_tree_example,
     work_plan_example,
     system_process_tree_example,
-]
+])
 
 # ── The visual tier's slice of the atomic-document registry ───────────────────
 # Hand-authored leaf documents whose (auto-derived) projections the discovered
@@ -256,7 +256,7 @@ const platform_examples = Example[
 # directly to text (a single-step `Primitive*ToText*`), so they exercise the
 # catalog's "direct single-step to text" path; the umbrella concatenates every
 # tier's slice into `atomic_documents`.
-const platform_atomic_documents = AtomicDocument[
+const platform_atomic_documents = ImmutableList{AtomicDocument}([
     AtomicDocument(:appearance, "appearance", make_appearance_document_example),
     AtomicDocument(:primitive, "string", make_primitive_string_document_example),
     AtomicDocument(:primitive, "number", make_primitive_number_document_example),
@@ -431,4 +431,4 @@ const platform_atomic_documents = AtomicDocument[
     AtomicDocument(:inspector, "selection",       make_selection_inspector_document_example),
     AtomicDocument(:arrangement, "document",      make_arrangement_document_example),
     AtomicDocument(:arrangement, "chips",         make_arrangement_chips_document_example),
-]
+])

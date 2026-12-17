@@ -4,11 +4,12 @@
 # the log.
 
 """
-    BackgroundWorkFeed(; log = nothing, flush_interval = 0.25, now = time)
+    BackgroundWorkFeed(; log, flush_interval = 0.25, now = time)
 
-The feed that fills the log of the background work: with no `log`, the log of the
-session of its editor ([`get_session_background_work_log`](@ref)). The wrapper
-`background_work = true` of `build_editor` gives it to an editor.
+The feed that fills `log`, the log of the background work of its editor
+([`get_session_background_work_log`](@ref)). With no `log`, the feed makes a new
+log with its table. The wrapper `background_work = true` of `build_editor` gives
+the feed to an editor, and its log as a part of the editor.
 
 The log is due when the count of changes of the store differs from the count that
 the log showed, and something shows the log: a view that reads its rows, such as
@@ -19,23 +20,21 @@ editor otherwise: a record changes only in a frame. An editor whose log no view
 shows keeps its records in the store and copies nothing.
 """
 mutable struct BackgroundWorkFeed <: Feed
-    log::Union{Nothing,BackgroundWorkLog}
+    log::BackgroundWorkLog
     flush_interval::Float64
     now::Function
     flushed_at::Float64
 end
 
-BackgroundWorkFeed(; log::Union{Nothing,BackgroundWorkLog} = nothing, flush_interval::Real = 0.25,
+BackgroundWorkFeed(; log::BackgroundWorkLog = _make_background_work_log(), flush_interval::Real = 0.25,
                      now::Function = time) =
     BackgroundWorkFeed(log, Float64(flush_interval), now, -Inf)
-
-_get_feed_log(feed::BackgroundWorkFeed, editor) = something(feed.log, get_session_background_work_log(; editor))
 
 _is_background_work_log_due(log::BackgroundWorkLog, store::BackgroundWorkStore) =
     log.change_count != store.change_count && has_dependent_cells(getfield(log, :rows))
 
 function drain_changes!(feed::BackgroundWorkFeed, editor)
-    log = _get_feed_log(feed, editor)
+    log = feed.log
     store = get_background_work_store(editor)
     (_is_background_work_log_due(log, store) && feed.now() - feed.flushed_at >= feed.flush_interval) || return 0
     feed.flushed_at = feed.now()
@@ -43,18 +42,20 @@ function drain_changes!(feed::BackgroundWorkFeed, editor)
 end
 
 compute_wake_deadline(feed::BackgroundWorkFeed, editor) =
-    _is_background_work_log_due(_get_feed_log(feed, editor), get_background_work_store(editor)) ?
+    _is_background_work_log_due(feed.log, get_background_work_store(editor)) ?
         feed.flush_interval : nothing
 
 """
     background_work = true
 
 The wrapper of `build_editor` that gives the editor a
-[`BackgroundWorkFeed`](@ref), so the log of the background work of the session
-follows the works of the editor. It is off by default.
+[`BackgroundWorkFeed`](@ref) and its log as a part, so the log of the background
+work of the session follows the works of the editor. It is off by default.
 """
 function wrap_editor!(::Val{:background_work}, layer::Symbol, argument, parts::EditorParts)
-    push!(parts.feeds, BackgroundWorkFeed())
+    feed = BackgroundWorkFeed()
+    push!(parts.feeds, feed)
+    add_editor_part!(parts, feed.log)
     parts
 end
 

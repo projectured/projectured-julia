@@ -51,7 +51,7 @@ end
 
 One type in a tree of the help: `name` is its name, `type` the type.
 `creatable` says whether an empty tab can create a document of the type without
-arguments (`get_insertion_candidates`), and is `false` for a projection. `typed`
+arguments (`compute_insertion_candidates`), and is `false` for a projection. `typed`
 holds the names that a person types into an empty tab to create one, joined by
 ", ", and is empty for a type that is not `creatable`. `description` is the first
 paragraph of its docstring, and `text` the whole docstring, or `""` for a type

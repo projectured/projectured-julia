@@ -1,10 +1,10 @@
 # Fragment of `WorkflowModule` — the workflows of the open files of an editor: a
-# session document that the explorer holds from the start, whose tree children are
+# part of the editor that the explorer shows from the start, whose tree children are
 # the open files that hold a workflow, and whose page is a roster of those
 # workflows. The facets of a workflow give the columns of the roster.
 
 """
-    WorkflowList()
+    WorkflowList(file_list = get_session_open_file_list())
 
 The workflows of the files that an editor holds open, as one document.
 `file_list` is the [`OpenFileList`](@ref) of the editor, and `files` computes from
@@ -38,13 +38,12 @@ For the assistant.
     table::Any
 end
 
-const _WORKFLOW_LIST_COLUMNS = ["goal", "state", "active", "last_entry", "open_decisions", "within.name"]
+const _WORKFLOW_LIST_COLUMNS = ("goal", "state", "active", "last_entry", "open_decisions", "within.name")
 
-# The list over the open file list of the editor of the evaluation, with the files
-# that hold a workflow and the table of their workflows. The first content of an
-# explorer makes it with its editor as the editor of the evaluation.
-function WorkflowList()
-    list = WorkflowList(Cell(get_session_open_file_list()), Cell(CellVector(Any[])), Cell(nothing))
+# The list over `file_list`, by default the open file list of the editor of the
+# evaluation, with the files that hold a workflow and the table of their workflows.
+function WorkflowList(file_list = get_session_open_file_list())
+    list = WorkflowList(Cell(file_list), Cell(CellVector(Any[])), Cell(nothing))
     set_cell_computation!(getfield(list, :files), () ->
         CellVector(Any[file for file in list.file_list.files if _find_file_workflow(file) !== nothing]))
     roster = Roster(_OpenWorkflows(list); columns = _WORKFLOW_LIST_COLUMNS, title = "Workflows")
@@ -69,8 +68,9 @@ _collect_list_workflows(list::WorkflowList) =
 
 The workflows of the open files of the session of `editor`: by default the editor
 of the evaluation, or of the loop that runs the calling code. Each editor has its
-own, made at the first call. With no editor, a new list over an empty file list,
-which nothing fills.
+own, a part of the editor that the wrapper `workflows` makes over the open file
+list of the editor. With no editor, a new list over an empty file list, which
+nothing fills. An editor with no such list is an error.
 
 Use it to read which workflows the person has open, and how far each one is.
 
@@ -85,10 +85,28 @@ For the assistant.
 """
 function get_session_workflow_list end
 
-get_session_workflow_list(; editor = find_evaluation_editor()) =
-    editor isa Editor ?
-        get_session_document!(() -> run_with_evaluation_editor(WorkflowList, editor), editor, WorkflowList) :
-        WorkflowList()
+function get_session_workflow_list(; editor = find_evaluation_editor())
+    editor === nothing ? WorkflowList() : get_editor_part(editor, WorkflowList)
+end
+
+"""
+    workflows = true
+
+The wrapper of `build_editor` that gives the editor its [`WorkflowList`](@ref) as a
+part, over the open file list that the wrapper `open_files` gives. It needs that
+wrapper, and it is on by default.
+"""
+function wrap_editor!(::Val{:workflows}, layer::Symbol, argument, parts::EditorParts)
+    file_list = find_editor_part(parts, OpenFileList)
+    file_list === nothing &&
+        error("The wrapper `workflows` needs the open file list of the wrapper `open_files`, ",
+              "which is off.")
+    add_editor_part!(parts, WorkflowList(file_list))
+    parts
+end
+
+get_wrapper_layers(::Val{:workflows}) = (:screen => 30,)
+is_wrapper_default(::Val{:workflows}) = true
 
 get_document_title(::WorkflowList) = "Workflows"
 get_insertion_aliases(::Type{WorkflowList}) = ["workflows"]

@@ -4,7 +4,7 @@
 
 This guide says what a fault is, how a barrier catches one, how the store keeps it, and how the drain reports it. It describes each fragment of the fault layer, `source/kernel/fault/`, and the main uses of its public names. The [fault guide of the platform](../platform/fault/fault.md) describes the views of a fault: the log, the marks and the safe mode.
 
-The fault layer is the lowest layer of the kernel, and it imports nothing. So every layer above can catch a fault and record it. The layer names no document and no projection: it says what a fault is, and code above it says what a fault looks like.
+The fault layer imports no other layer of the kernel, and only the layer of the collections that can not change is below it. So every layer above can catch a fault and record it. The layer names no document and no projection: it says what a fault is, and code above it says what a fault looks like.
 
 ## A fault
 

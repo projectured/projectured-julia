@@ -21,7 +21,7 @@ The kernel declares the seam in `source/kernel/llm/LlmInterface.jl`, and [agent.
 
 **The registration is a method.** The package adds `make_llm(::Val{:anthropic}; …)` and `get_default_llm_model` for the same key. It has no `__init__`. `get_llm_backend_names()` reads the loaded backends from the method table of `make_llm`, so the backend exists exactly while its package is loaded.
 
-`AnthropicLlm` holds `api_key`, `model`, `base_url` and `max_tokens`. An empty `model` calls `get_newest_anthropic_model(api_key)`. It reads `/v1/models` once in a process for each key and models URL, and keeps the first model, newest first, whose capabilities say that it takes adaptive thinking. With no key, or when the request fails, the answer is `"claude-opus-5"`. That name is an alias, not a dated identifier, so it names a model that exists after a new one comes out.
+`AnthropicLlm` holds `api_key`, `model`, `base_url` and `max_tokens`. An empty `model` calls `get_newest_anthropic_model(api_key)`. It reads `/v1/models` and gives the first model, newest first, whose capabilities say that it takes adaptive thinking. With no key, or when the request fails, the answer is `"claude-opus-5"`. That name is an alias, not a dated identifier, so it names a model that exists after a new one comes out.
 
 `stream_turn` posts a request with `stream = true` and reads the server-sent events in chunks with `readavailable`. A buffer holds an incomplete event until the next chunk. When `on_event` throws, as the assistant does after a stop, the adapter closes the connection before it passes the exception on. The close of an HTTP stream reads the rest of the answer first, so without that the model would write, and bill, all of it. `_translate_sse!` turns each named event into an `LlmEvent`:
 
@@ -36,7 +36,7 @@ When a request sets `thinking`, the adapter sends `{"type": "adaptive", "display
 
 The package depends on the kernel, `HTTP`, `JSON3` and `Base64` (a standard library). The third-party dependencies are the reason that it is an opt-in package; see [package-rules.md](../../../rule/package-rules.md). It does not depend on `ProjecturedOllama`, and the assistant slice of `ProjecturedPlatform` does not depend on it.
 
-`Assistant.backend` names a backend by its key, and the assistant builds it with `make_llm` at each turn; see [assistant.md](../../platform/assistant/assistant.md). The test doubles `FakeLlm` and `ScriptedLlm` are in `ProjecturedKernelExample`, and never in a package of the main stack.
+`Assistant.backend` names a backend by its key, and the assistant builds it with `make_llm` and keeps it between its turns; see [assistant.md](../../platform/assistant/assistant.md). The test doubles `FakeLlm` and `ScriptedLlm` are in `ProjecturedKernelExample`, and never in a package of the main stack.
 
 ## Design decisions
 
@@ -44,7 +44,7 @@ The package depends on the kernel, `HTTP`, `JSON3` and `Base64` (a standard libr
 - **The provider name marks the adapter.** The kernel keeps the neutral names `Llm` and `LlmModule`, and the adapter package carries the name of its provider. See [plan/done/ollama-backend.md](../../../../plan/done/ollama-backend.md).
 - **The backend takes the three keywords and uses the ones that apply to it.** A caller can then build a backend with no provider in mind. The comment on its `make_llm` method says that it ignores `context`, because the context window comes with the model.
 - **The adapter chooses the thinking parameter from the model name.** The Ollama adapter asks its server instead, because there a wrong request stops the turn; see [ollama.md](../ollama/ollama.md).
-- **The default model is read once in a process for each key and models URL.** The list changes when Anthropic releases a model, not during a session, so a request for each turn gives nothing.
+- **The default model is read when a backend is made.** The backend holds its answer as its model, and an assistant keeps its backend between its turns. So each assistant asks once, and no cache of the package holds an answer. The list changes when Anthropic releases a model, not during a session, so a request for each turn gives nothing.
 
 ## Usage
 

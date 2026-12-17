@@ -65,7 +65,7 @@ function test_sdl_held_frames()
     id = backend.windows[:held_frames_test].sdl_id
     run(seconds; is_quit_asked = false) =
         run_held_frame!(backend, Device[], HeldFrameState(seconds, 1, false, is_quit_asked))
-    controls() = SDL._HELD_FRAMES[backend].controls[id]
+    controls() = backend.held_frames.controls[id]
 
     @testset "the keys stay for after the hold, and its pointer input goes" begin
         _drain_sdl_queue!()
@@ -121,7 +121,7 @@ function test_sdl_held_frames()
         _push_held_button!(id, _SDL_MOUSEBUTTONDOWN, x, y)
         @test run(3.6; is_quit_asked = true) === :quit
         end_held_frames!(backend, Device[])
-        @test !haskey(SDL._HELD_FRAMES, backend)
+        @test backend.held_frames === nothing
         @test isempty(_take_held_inputs!(backend))
     end
 

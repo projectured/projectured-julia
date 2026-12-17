@@ -473,6 +473,7 @@ using ..GraphicsModule
 using ..IntentModule
 using ..IoMapModule
 using ..LlmModule
+using ..MessageLogModule
 using ..NaturalModule
 using ..NavigatorModule
 using ..OperationModule
@@ -506,6 +507,7 @@ include("../../../test/platform/conversation/AssistantWorkTest.jl")
 include("../../../test/platform/conversation/AgentTerminalTest.jl")
 include("../../../test/platform/conversation/AssistantRoundsTest.jl")
 include("../../../test/platform/conversation/AssistantWakeTest.jl")
+include("../../../test/platform/conversation/AssistantKeptLlmTest.jl")
 include("../../../test/platform/conversation/AssistantPictureTest.jl")
 include("../../../test/platform/conversation/ConversationTreeTest.jl")
 include("../../../test/platform/conversation/ConversationEditorTest.jl")

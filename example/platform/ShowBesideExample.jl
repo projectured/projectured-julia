@@ -1,3 +1,5 @@
+using ProjecturedKernel.EditorModule: EditorParts, add_editor_part!, get_editor_part
+import ProjecturedKernel.EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
 using ProjecturedPlatform.PaneModule: PaneSplit, find_pane, focus_pane!, get_pane_groups,
     get_pane_parent, get_pane_tab_title_string, get_window_tree, open_pane!
 
@@ -16,8 +18,8 @@ group of the one before it, so it has the same place.
 """
 function show_beside!(editor, document, title::AbstractString; side::Symbol = :right,
                       share::Real = 0.6)
-    shown = filter(t -> find_pane(t; editor) !== nothing,
-                   get!(() -> String[], _BESIDE_TITLES, editor.tools))
+    titles = get_editor_part(editor, BesideTitles).titles
+    shown = filter(t -> find_pane(t; editor) !== nothing, titles)
     pane = if isempty(shown)
         opened = open_pane!(document; title = title,
                             target = find_pane("Evaluator"; editor), side = side, editor)
@@ -26,7 +28,7 @@ function show_beside!(editor, document, title::AbstractString; side::Symbol = :r
     else
         open_pane!(document; title = title, target = find_pane(shown[end]; editor), editor)
     end
-    _BESIDE_TITLES[editor.tools] = push!(shown, title)
+    copy!(titles, push!(shown, title))
     # The new split moved the evaluator, so it is found again by its title.
     evaluator = find_pane("Evaluator"; editor)
     evaluator === nothing || focus_pane!(evaluator; editor)
@@ -45,7 +47,21 @@ function _give_share!(editor, title::AbstractString, share::Real)
     nothing
 end
 
-# The titles of the documents that `show_beside!` opened, for each editor, in the
-# order that they were opened. The table is weak, so an editor that is gone takes
-# its list with it.
-const _BESIDE_TITLES = WeakKeyDict{Any,Vector{String}}()
+# The titles of the documents that `show_beside!` opened in an editor, in the order
+# that they were opened: a part of the editor, which the wrapper `show_beside`
+# makes. `show_beside!` is code that a person types, so it has only the editor.
+struct BesideTitles
+    titles::Vector{String}
+end
+
+BesideTitles() = BesideTitles(String[])
+
+# The wrapper of `build_editor` that gives the editor the titles of `show_beside!`.
+# It is on by default while this package is loaded.
+function wrap_editor!(::Val{:show_beside}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, BesideTitles())
+    parts
+end
+
+get_wrapper_layers(::Val{:show_beside}) = (:screen => 20,)
+is_wrapper_default(::Val{:show_beside}) = true

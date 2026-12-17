@@ -143,12 +143,16 @@ pred_arguments(::FaultLog) = (), Pair{Symbol,Any}[]
     get_session_fault_log(; editor = find_evaluation_editor()) -> FaultLog
 
 The fault log of the session of `editor`: by default the editor of the
-evaluation, or of the loop that runs the calling code. Each editor has its own.
-With no editor, a new empty log, which nothing keeps and nothing fills.
+evaluation, or of the loop that runs the calling code. Each editor has its own, a
+part of the editor that the wrapper `fault_log` makes and attaches to the fault
+store of the editor. With no editor, a new empty log, which nothing keeps and
+nothing fills. An editor with no fault log is an error.
 
-A window fills it once it is attached to the store of its editor:
+A caller that makes the editor itself gives the log as a part, and attaches it:
 
-    attach_fault_target!(editor.faults, get_session_fault_log(; editor))
+    log = FaultLog()
+    editor = make_editor(document, projection; backend, parts = Any[log])
+    attach_fault_target!(editor.faults, log)
 
 Every fault log that a person opens in a window of the editor is this document,
 so two of them show the same faults rather than two halves of them.
@@ -166,8 +170,9 @@ For the assistant.
 """
 function get_session_fault_log end
 
-get_session_fault_log(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(FaultLog, editor, FaultLog) : FaultLog()
+function get_session_fault_log(; editor = find_evaluation_editor())
+    editor === nothing ? FaultLog() : get_editor_part(editor, FaultLog)
+end
 
 # A person who types `faults` into an empty tab gets the log of the editor, not a
 # fresh empty one. A fresh one would never fill: what fills a log is the drain
@@ -180,13 +185,14 @@ make_pred_document(::Type{<:FaultLog}, positional, keywords) = get_session_fault
 """
     fault_log = true
 
-The wrapper of `build_editor` that attaches the fault log of the session
-([`get_session_fault_log`](@ref)) to the fault store of the editor in a start
-step, so the log holds every fault that the editor catches. It is off by default.
+The wrapper of `build_editor` that gives the editor its fault log as a part
+([`get_session_fault_log`](@ref)), and attaches it to the fault store of the
+editor in a start step, so the log holds every fault that the editor catches. It
+is off by default.
 """
 function wrap_editor!(::Val{:fault_log}, layer::Symbol, argument, parts::EditorParts)
-    push!(parts.start_steps, editor -> (attach_fault_target!(editor.faults, get_session_fault_log(; editor));
-                                        nothing))
+    log = add_editor_part!(parts, FaultLog())
+    push!(parts.start_steps, editor -> (attach_fault_target!(editor.faults, log); nothing))
     parts
 end
 

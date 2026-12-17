@@ -12,7 +12,7 @@ An `ExplorerSection(title, entries)` is a list of entries with a title. An entry
 
 `find_navigator_address(::ExplorerSection, document)` asks each entry for the document and puts the place of the entry before the answer. So a document with a root of its own, such as a task group that a Run starts, opens at its full address in the explorer.
 
-Each editor has one root section, `get_session_explorer_content(; editor)`: the section that an explorer in a tab of its window shows, else a new empty one. The application makes the first content with `make_editor_explorer_content(; editor, entries)` once the editor exists. After the lists of the session, the first content holds the session document of each kind for which `is_session_explorer_entry_type(::Type)` of the tree slice answers `true`, in the order of the names of the types. The method table of the trait is the list, so a package that loads and marks a kind puts its document there, and no table names the kinds. Then come a section of evaluators with one evaluator, whose empty form has the caret, and a section of dashboards with one empty dashboard, so a person can type a form or paste a card without adding either first. After the section of what the editor does now come the settings and the appearance of the editor, each a node of its own at the top level, and last the section of the help.
+Each editor has one root section, `get_session_explorer_content(; editor)`: the section that an explorer in a tab of its window shows when the editor is built, else a new empty one. The wrapper `explorer` of `build_editor` adds it as a part of the editor. The application makes the first content with `make_editor_explorer_content(; editor, entries)` once the editor exists. After the lists of the session, the first content holds the part of the editor of each kind for which `is_session_explorer_entry_type(::Type)` of the tree slice answers `true`, in the order of the names of the types. An editor that has no part of a kind shows none, for these kinds and for the lists, the logs and the statistics of the session: the wrapper that makes the part is off. The method table of the trait is the list, so a package that loads and marks a kind puts its document there, and no table names the kinds. Then come a section of evaluators with one evaluator, whose empty form has the caret, and a section of dashboards with one empty dashboard, so a person can type a form or paste a card without adding either first. After the section of what the editor does now come the settings and the appearance of the editor, each a node of its own at the top level, and last the section of the help.
 
 ### An explorer is a tree beside a navigator
 
@@ -85,6 +85,8 @@ A domain adds its own kinds the same way: the research domain a study, "New stud
 and the workflow domain a workflow, "New workflow", each of which opens with one
 quiet row where the first key makes the first item.
 
+The task list, the assistant list and the workflow list are parts of the editor, and `is_session_explorer_entry_type(::Type)` answers `true` for them. The list of `+` leaves out such a kind when the editor does not have the part, because the wrapper that makes it is off. So each kind in the list gives a document.
+
 "Other document" adds a `DocumentInsertion`, whose page takes the name of any document.
 
 ### The add of an entry
@@ -136,7 +138,7 @@ A dashboard holds what its cards show, as a tree holds its open nodes. A card ke
 
 ### The file of the content
 
-`get_explorer_content_file(folder)` is `projectured/explorer/<name>-<hash>.pred` in the state folder of the user, with a 32-bit FNV-1a hash of the absolute path. `save_explorer_content!(content, path; folder, editor)` saves the section as a `.pred` file saved alone (`save_file_text!`), each entry as its kind writes itself, with `folder`, the work folder of the window, as the base of its names: a file document that a card holds is written as `file("notes.txt")` (`file("../other/notes.txt")` outside the folder), and the save writes nothing of that file. `load_explorer_content(path; folder, editor)` reads it with the file itself spliced, so a dashboard at two places is one object, and then gives each `file("…")` the file document that `editor` holds for that file (`open_file_document!`): the file document of a tab, else one that is not read yet. It answers `nothing` when the file is missing or does not read. A session document writes a mark that a load gives back as the session document of the editor that loads it. A file of an explorer, as the window file writes it, keeps the section only.
+`get_explorer_content_file(folder)` is `projectured/explorer/<name>-<hash>.pred` in the state folder of the user, with a 32-bit FNV-1a hash of the absolute path. `save_explorer_content!(content, path; folder, editor)` saves the section as a `.pred` file saved alone (`save_file_text!`), each entry as its kind writes itself, with `folder`, the work folder of the window, as the base of its names: a file document that a card holds is written as `file("notes.txt")` (`file("../other/notes.txt")` outside the folder), and the save writes nothing of that file. `load_explorer_content(path; folder, editor)` reads it with the file itself spliced, so a dashboard at two places is one object, and then gives each `file("…")` the file document that `editor` holds for that file (`open_file_document!`): the file document of a tab, else one that is not read yet. It answers `nothing` when the file is missing or does not read. A part of the editor writes a mark that a load gives back as the part of the editor that loads it. A file of an explorer, as the window file writes it, keeps the section only.
 
 ### What a row and a control say
 
@@ -178,7 +180,7 @@ The slice uses the collection, domain, file format, focus, gesture help, layout,
 - **A search does not watch the folders that it reads.** A later change on disk reaches its result only through a holder of the folder, such as an open node of the tree.
 - **The tree holds a removed document until its next toggle or scroll.**
 - **A card has no key that removes it.**
-- **A kind of a package enters only a new first content.** A window that restores a content file saved before the package loaded, and a window that started before the package loaded, do not hold the session document of its kind. A person adds it with `+` when the kind is also an entry kind.
+- **A kind of a package enters only a new first content.** A window that restores a content file saved before the package loaded, and a window that started before the package loaded, do not hold the part of its kind. A person adds it with `+` when the kind is also an entry kind.
 
 ## Layer structure
 

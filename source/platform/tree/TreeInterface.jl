@@ -104,15 +104,14 @@ function is_explorer_entry_type end
 """
     is_session_explorer_entry_type(type) -> Bool
 
-Whether the first content of the explorer of a window holds the session document
-of `type`: the document that `type()` makes, once for each editor, as
-`get_session_document!(type, editor, type)` gives it. `type()` runs with the
-editor as the editor of the evaluation (`run_with_evaluation_editor`), so it can
-hold the other session documents of that editor. The first content puts it
-after the lists of the session, such as the task list. A slice or a package that
+Whether the first content of the explorer of a window holds the part of `type` of
+its editor, which a wrapper of `build_editor` makes (`find_editor_part`). An
+editor with no such part shows none, and the list of `+` of its explorer leaves
+the kind out. The first content puts it after the lists of the platform, such as
+the task list. A slice or a package that
 owns such a kind adds a method for its type that answers `true`, so the packages
 that are loaded give these entries, and no table names them. The session getter
-of the kind makes the same call, so both give one document. The default is
+of the kind reads the same part, so both give one document. The default is
 `false`.
 """
 function is_session_explorer_entry_type end

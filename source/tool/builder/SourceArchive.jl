@@ -26,13 +26,14 @@ struct SourceOffer
     url::String
     sha256::String
     recipe::String
-    patches::Vector{String}
+    patches::Tuple{Vararg{String}}
     notes::String
 end
 
 SourceOffer(name, version; jll, jll_version, url, sha256,
-            recipe = "", patches = String[], notes = "") =
-    SourceOffer(name, version, jll, jll_version, url, sha256, recipe, patches, notes)
+            recipe = "", patches = (), notes = "") =
+    SourceOffer(name, version, jll, jll_version, url, sha256, recipe,
+                Tuple(String(patch) for patch in patches), notes)
 
 """
     build_source_archive(context; name, version, offers, output, cache, project,

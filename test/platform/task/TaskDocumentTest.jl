@@ -23,7 +23,8 @@ using ProjecturedPlatform.TaskModule: ClosedTaskGroup, ProgramTask, TaskDocument
     add_task_group!, build_task_group_document_counts, build_task_group_summary,
     collect_task_document_lines, describe_task_execution, describe_task_group_preparation,
     drain_task_feed!, find_task_group_document, finish_task_execution!,
-    get_current_task_execution, get_earlier_task_executions, get_session_task_group_list,
+    get_current_task_execution, get_earlier_task_executions, get_session_task_feed_store,
+    get_session_task_group_list,
     get_task_document_result, get_task_document_status, get_task_group,
     get_task_group_document_counts, get_task_group_document_status,
     get_task_group_document_summary, get_task_group_preparation, has_task_feed_entries,
@@ -144,41 +145,31 @@ function test_task_document()
             @test drain_task_feed!(store) == 0
         end
 
-        @testset "a drain of an editor syncs only the executions of its editor" begin
-            store = TaskFeedStore()
-            make_editor_of(text) = Editor(PrimitiveString(text), IdentityProjection();
-                                          backend = HeadlessBackend(), devices = Device[])
-            (first_editor, second_editor) = (make_editor_of("a"), make_editor_of("b"))
-            first_owner = _TaskDocumentFeedOwner(Tuple{Symbol,Bool}[])
-            second_owner = _TaskDocumentFeedOwner(Tuple{Symbol,Bool}[])
-            register_task_execution!(store, TaskExecution(_TaskGroupProbeTask("one", "exit 0")),
-                                     first_owner; editor = first_editor)
-            register_task_execution!(store, TaskExecution(_TaskGroupProbeTask("two", "exit 0")),
-                                     second_owner; editor = second_editor)
-            # A caller with no window watches no execution of an editor.
-            @test !has_task_feed_entries(store)
-            @test drain_task_feed!(store) == 0
-            @test has_task_feed_entries(store; editor = first_editor)
-            @test drain_task_feed!(store; editor = first_editor) == 1
-            @test length(first_owner.syncs) == 1 && isempty(second_owner.syncs)
-            @test drain_task_feed!(store; editor = second_editor) == 1
-            @test length(second_owner.syncs) == 1
-            # The feed of an editor drains the executions of its editor, and an
-            # editor with no execution asks for no frame.
-            (first_feed, second_feed) = (TaskFeed(; store, flush_interval = 0.0),
-                                         TaskFeed(; store, flush_interval = 0.0))
-            third = TaskExecution(_TaskGroupProbeTask("three", "exit 0"))
-            register_task_execution!(store, third, first_owner; editor = first_editor)
-            @test _TaskDocumentFeed.compute_wake_deadline(second_feed, make_editor_of("c")) === nothing
+        @testset "each editor has a store of its own, which its feed drains" begin
+            function make_editor_of(text)
+                feed = TaskFeed(; flush_interval = 0.0)
+                (Editor(PrimitiveString(text), IdentityProjection(); backend = HeadlessBackend(),
+                        devices = Device[], feeds = Feed[feed], parts = Any[feed.store]), feed)
+            end
+            (first_editor, first_feed) = make_editor_of("a")
+            (second_editor, second_feed) = make_editor_of("b")
+            (first_store, second_store) = (get_session_task_feed_store(; editor = first_editor),
+                                           get_session_task_feed_store(; editor = second_editor))
+            @test first_store === first_feed.store && first_store !== second_store
+            execution = TaskExecution(_TaskGroupProbeTask("one", "exit 0"))
+            owner = _TaskDocumentFeedOwner(Tuple{Symbol,Bool}[])
+            register_task_execution!(first_store, execution, owner)
+            # An editor with no execution asks for no frame.
+            @test !has_task_feed_entries(second_store)
+            @test _TaskDocumentFeed.compute_wake_deadline(second_feed, second_editor) === nothing
             @test _TaskDocumentFeed.drain_changes!(second_feed, second_editor) == 0
+            @test isempty(owner.syncs)
             @test _TaskDocumentFeed.drain_changes!(first_feed, first_editor) == 1
-            # The executions of an editor whose loop ended are let go at the next
-            # drain of any editor, and nothing syncs them.
-            update_task_execution!(e -> (e.progress = 0.5), third)
-            first_editor.has_loop_ended = true
-            @test drain_task_feed!(store; editor = second_editor) == 0
-            @test !has_task_feed_entries(store; editor = first_editor)
-            @test length(first_owner.syncs) == 2
+            @test owner.syncs == [(:pending, true)]
+            # The evaluation of an editor finds the store of that editor. With no
+            # editor, each start gets a new store.
+            @test run_with_evaluation_editor(() -> get_session_task_feed_store(), first_editor) === first_store
+            @test get_session_task_feed_store() !== get_session_task_feed_store()
         end
 
         @testset "a window gets its feeds when it is made, and a group follows its tasks there" begin
@@ -207,20 +198,22 @@ function test_task_document()
         @testset "a group document keeps its counts and its summary" begin
             document = wrap_task_group_document(
                 TaskGroup(_make_task_group_probe_tasks(0.0); name = "probe", jobs = 2))
-            other = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0)))
-            @test startswith(getfield(document, :identifier)[], "T")
-            @test getfield(document, :identifier)[] != getfield(other, :identifier)[]
+            @test getfield(document, :identifier)[] == ""
             @test get_task_group_document_status(document) === :pending
             @test build_task_group_document_counts(document)[:pending] == 5
             # A group that starts in an evaluation of an editor joins the end of the
             # list of its session; a group that starts outside every editor joins
             # no list.
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[],
+                            parts = Any[TaskFeedStore(), TaskGroupList()])
             earlier = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0); name = "earlier"))
             add_task_group!(get_session_task_group_list(; editor), earlier)
             run_with_evaluation_editor(() -> start_task_group_document!(document), editor)
             @test collect(get_session_task_group_list(; editor).groups) == [earlier, document]
+            # The list names each group when it joins.
+            @test getfield(earlier, :identifier)[] == "T1" && getfield(document, :identifier)[] == "T2"
+            other = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0)))
             start_task_group_document!(other)
             @test !any(g -> g === other, get_session_task_group_list(; editor).groups)
             wait_task_group_document(other)
@@ -229,12 +222,12 @@ function test_task_document()
             named = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0); name = "named"))
             start_task_group_document!(named; editor)
             @test last(get_session_task_group_list(; editor).groups) === named
-            wait_task_group_document(named; editor)
+            wait_task_group_document(named)
             # The end of a group posts its end operation to its editor.
             ended = wrap_task_group_document(TaskGroup(_make_task_group_probe_tasks(0.0); name = "ended"))
             probe = _TaskEndProbe(Int[])
             start_task_group_document!(ended; editor, end_operation = probe)
-            wait_task_group_document(ended; editor)
+            wait_task_group_document(ended)
             deadline = time() + 10
             while isempty(probe.ran) && time() < deadline
                 drain_operations!(editor)
@@ -251,8 +244,9 @@ function test_task_document()
                 @test get_session_task_group_list(; editor = window) === shown
             end
             # The group started in an evaluation of `editor`, so its tasks report
-            # through the feed of that editor.
-            wait_task_group_document(document; editor)
+            # through the store of that editor, which the wait drains.
+            @test get_task_group(document).runtime.feed_store === get_session_task_feed_store(; editor)
+            wait_task_group_document(document)
             @test get_task_group_document_status(document) === :finished
             counts = build_task_group_document_counts(document)
             @test counts[:done] == 4 && counts[:error] == 1 && counts[:total] == 5
@@ -298,19 +292,19 @@ function test_task_document()
             phases = [TaskGroup(_make_task_group_probe_tasks(0.0); name = "phase $i", jobs = 2)
                       for i in 1:2]
             document = wrap_task_group_document(TaskGroup(phases; name = "build", jobs = 1))
-            identifier = getfield(document, :identifier)[]
             inner = find_task_group_document(document, 1)
             @test inner isa TaskGroupDocument && get_task_group(inner) === phases[1]
-            @test getfield(inner, :identifier)[] == identifier * ".1"
+            @test getfield(inner, :identifier)[] == "" && format_tree_node_label(inner) == "phase 1"
             # The task of an inner group holds it, so it has a path under the outer
             # group.
             @test evaluate_reference(document, Reference(FieldReferenceStep("tasks"), RangeReferenceStep(0, 1),
                                                          FieldReferenceStep("inner_group"))) === inner
             @test find_task_group_document(document, 3) === nothing && find_task_group_document(document, 0) === nothing
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[],
+                            parts = Any[TaskFeedStore(), TaskGroupList()])
             run_with_evaluation_editor(() -> start_task_group_document!(document), editor)
-            wait_task_group_document(document; editor)
+            wait_task_group_document(document)
             @test get_task_group_document_status(document) === :finished
             @test get_task_group_document_summary(document).total == 10
             @test get_task_group_document_counts(document).finished == 10
@@ -322,6 +316,9 @@ function test_task_document()
             # Only the outer group has a row in the Tasks pane.
             groups = collect(get_session_task_group_list(; editor).groups)
             @test any(g -> g === document, groups) && !any(g -> g === inner, groups)
+            # The list names the outer group, and an inner group by its place in it.
+            @test [getfield(group, :identifier)[] for group in (document, inner, find_task_group_document(document, 2))] ==
+                  ["T1", "T1.1", "T1.2"]
             # In a tree, the group has its tasks under its node, and a task that is a
             # group the tasks of its inner group; the text of the group is its name,
             # and its decoration says what came back unexpected.
@@ -329,7 +326,7 @@ function test_task_document()
             phase = getfield(document, :tasks)[][1]
             @test get_tree_children_steps(phase) == ((FieldReferenceStep("inner_group"), FieldReferenceStep("tasks")),)
             @test get_tree_children_steps(first(getfield(inner, :tasks)[])) == ()
-            @test format_tree_node_label(inner) == identifier * ".1 phase 1"
+            @test format_tree_node_label(inner) == "T1.1 phase 1"
             # A roster of the tasks of the group finds the tasks of its inner groups,
             # and its searches read no kind document of a task.
             groups = CellVector(Any[document])
@@ -361,7 +358,8 @@ function test_task_document()
             document = wrap_task_group_document(TaskGroup(tasks; jobs = 1, preparation = build(0)))
             preparation = get_task_group_preparation(document)
             @test preparation isa TaskGroupDocument
-            @test getfield(preparation, :identifier)[] == getfield(document, :identifier)[] * ".0"
+            add_task_group!(TaskGroupList(), document)
+            @test getfield(document, :identifier)[] == "T1" && getfield(preparation, :identifier)[] == "T1.0"
             @test describe_task_group_preparation(document) == ("Before the tasks: building stub — waiting", :waiting, true)
             wait_task_group_document(start_task_group_document!(document))
             @test get_task_group_document_summary(document).total == 2
@@ -404,7 +402,7 @@ function test_task_document()
             while build_task_group_summary(group).running < 2 && time() < deadline
                 sleep(0.02)
             end
-            drain_task_feed!()
+            drain_task_feed!(document)
             @test group.runtime.scheduler isa Task
             @test isempty(search_references(document, node -> node isa Task; maxdepth = 24))
             stop_task_group_document!(document)
@@ -414,6 +412,7 @@ function test_task_document()
         @testset "a stop finishes the group" begin
             document = wrap_task_group_document(
                 TaskGroup(_make_task_group_probe_tasks(30); jobs = 5))
+            @test drain_task_feed!(document) == 0
             start_task_group_document!(document)
             group = get_task_group(document)
             deadline = time() + 10
@@ -421,8 +420,12 @@ function test_task_document()
                 sleep(0.02)
             end
             # The status of a group follows its documents, so they must say that
-            # the tasks run before the stop.
-            drain_task_feed!()
+            # the tasks run before the stop. A drain of a task of the group drains the
+            # store of the group, before and after the document of the task started.
+            first_task = first(getfield(document, :tasks)[])
+            @test getfield(first_task, :running)[] === nothing
+            @test drain_task_feed!(first_task) >= 4 && get_task_document_status(first_task) === :running
+            drain_task_feed!(first_task)
             stop_task_group_document!(document)
             @test get_task_group_document_status(document) === :stopping
             wait_task_group_document(document)
@@ -441,9 +444,10 @@ function test_task_document()
             document = wrap_task_group_document(group; title = "Walk log", description = "the log of the walk")
             alone = TaskDocument(program("alone", "echo alone"); title = "Alone")
             editor = Editor(PrimitiveString("x"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                            backend = HeadlessBackend(), devices = Device[])
+                            backend = HeadlessBackend(), devices = Device[],
+                            parts = Any[TaskFeedStore(), TaskGroupList()])
             start_task_group_document!(document; editor)
-            wait_task_group_document(document; editor)
+            wait_task_group_document(document)
             @test build_task_group_document_counts(document)[:done] == 2
             # The file holds the commands of the group, and nothing of its run.
             text = print_pred_text(ExplorerSection("Saved", Any[document, alone]))
@@ -455,7 +459,7 @@ function test_task_document()
             @test loaded_group isa TaskGroupDocument
             @test getfield(loaded_group, :title)[] == "Walk log"
             @test getfield(loaded_group, :description)[] == "the log of the walk"
-            @test getfield(loaded_group, :identifier)[] != getfield(document, :identifier)[]
+            @test getfield(document, :identifier)[] == "T1" && getfield(loaded_group, :identifier)[] == ""
             @test get_task_group_document_status(loaded_group) === :pending
             native = get_task_group(loaded_group)
             @test [task.arguments for task in native.tasks] == [task.arguments for task in group.tasks]
@@ -481,7 +485,7 @@ function test_task_document()
             # The group of the file runs, and its start puts it in the task list.
             start_task_group_document!(loaded_group; editor)
             @test any(item -> item === loaded_group, get_session_task_group_list(; editor).groups)
-            wait_task_group_document(loaded_group; editor)
+            wait_task_group_document(loaded_group)
             @test build_task_group_document_counts(loaded_group)[:done] == 2
         end
     end

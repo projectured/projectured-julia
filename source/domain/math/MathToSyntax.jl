@@ -384,7 +384,7 @@ end
 
 # `\\,`, `\\:`, `\\;` and `\\quad`, so that an explicit space and the gap between
 # the elements of a row do not print alike.
-const _MATH_SPACE_TEXTS = Dict{Symbol,String}(:thin => "\\,", :medium => "\\:", :thick => "\\;", :quad => "\\quad")
+const _MATH_SPACE_TEXTS = ImmutableTable{Symbol,String}(:thin => "\\,", :medium => "\\:", :thick => "\\;", :quad => "\\quad")
 
 @projection_template MathSpaceToSyntaxLeaf MathSpace (p, doc) ->
     SyntaxLeaf(TextString(() -> get(_MATH_SPACE_TEXTS, doc.kind, "\\,"), p.style))

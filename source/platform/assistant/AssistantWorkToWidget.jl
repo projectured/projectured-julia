@@ -38,8 +38,8 @@ AssistantWorkToWidget(theme::Union{ConversationTheme,ScaledConversationTheme}; w
 
 # The steps from the root of a page to its column of cards: the scroll pane stands
 # in a constraint, and the column is its content.
-const _PAGE_COLUMN_STEPS = (FieldReferenceStep("children"), ElementReferenceStep(1),
-                            FieldReferenceStep("child"), FieldReferenceStep("content"))
+const _PAGE_COLUMN_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1),
+                            ICFieldReferenceStep("child"), ICFieldReferenceStep("content"))
 
 function print_document(p::AssistantWorkToWidget, recursion, work::AssistantWork, context)
     clock = context === nothing ? nothing : context.clock
@@ -130,7 +130,7 @@ end
 
 # The title of each card of the page that holds no document.
 const _WORK_CARD_TITLES =
-    Dict(:job => "The job", :now => "Now", :notices => "Notices",
+    ImmutableTable(:job => "The job", :now => "Now", :notices => "Notices",
          :no_processes => "Processes")
 
 # The title of the card of a plan: the plan of the plan mode, or the title of the

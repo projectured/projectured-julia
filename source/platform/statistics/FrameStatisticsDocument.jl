@@ -117,14 +117,16 @@ _write_changed_field!(document, field::Symbol, value) =
     get_session_frame_statistics(; editor = find_evaluation_editor()) -> FrameStatistics
 
 The statistics table of the session of `editor`: by default the editor of the
-evaluation, or of the loop that runs the calling code. Each editor has its own,
-which its statistics feed fills from the frames of that editor; with no editor,
-a new empty table, which nothing keeps and nothing fills. Every statistics view that a person opens in a
-window of the editor is this document, so two of them show the same numbers.
+evaluation, or of the loop that runs the calling code. Each editor has its own, a
+part of the editor that the wrapper `frame_statistics` makes and its statistics
+feed fills from the frames of that editor; with no editor, a new empty table,
+which nothing keeps and nothing fills. An editor with no such table is an error. Every
+statistics view that a person opens in a window of the editor is this document,
+so two of them show the same numbers.
 """
-get_session_frame_statistics(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(FrameStatistics, editor, FrameStatistics) :
-                        FrameStatistics()
+function get_session_frame_statistics(; editor = find_evaluation_editor())
+    editor === nothing ? FrameStatistics() : get_editor_part(editor, FrameStatistics)
+end
 
 # A person who types `statistics` into an empty tab gets the table of the editor:
 # a fresh one would never fill, because the feed flushes into the table of the
@@ -193,13 +195,14 @@ end
     get_session_frame_time_series(; editor = find_evaluation_editor()) -> FrameTimeSeries
 
 The frame time series of the session of `editor`, as
-[`get_session_frame_statistics`](@ref) answers its table: one for each editor,
-and a new empty one that nothing keeps with no editor. Every view of it that a person opens
+[`get_session_frame_statistics`](@ref) answers its table: a part of the editor that
+the wrapper `frame_statistics` makes, a new empty one that nothing keeps with no
+editor, and an error for an editor with no such part. Every view of it that a person opens
 in a window of the editor is this document, so two of them show the same frames.
 """
-get_session_frame_time_series(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(FrameTimeSeries, editor, FrameTimeSeries) :
-                        FrameTimeSeries()
+function get_session_frame_time_series(; editor = find_evaluation_editor())
+    editor === nothing ? FrameTimeSeries() : get_editor_part(editor, FrameTimeSeries)
+end
 
 # A person who types `frame times` into an empty tab gets the session's series,
 # for the same reason as the table.

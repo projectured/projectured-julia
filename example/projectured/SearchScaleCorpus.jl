@@ -7,6 +7,8 @@
 # what a person says, not what a docstring says, so a name that is found only by
 # its own words is found here only by luck.
 
+using ProjecturedKernel.ImmutableModule: ImmutableList
+
 """
     SCALE_SEARCH_MODULE_NAMES
 
@@ -36,7 +38,7 @@ What a person asks of the scale corpus, each with the name or the guide it
 means. A sentence says what the thing does and avoids the words of its name
 where a person would, so the table shows what the search adds to the spelling.
 """
-const SCALE_SEARCH_QUESTIONS = ScaleQuestion[
+const SCALE_SEARCH_QUESTIONS = ImmutableList{ScaleQuestion}([
     # What is drawn, and how it is placed.
     (sentence = "put widgets beside each other in one row",
      expected = "HorizontalLayout", kind = :api),
@@ -106,18 +108,19 @@ const SCALE_SEARCH_QUESTIONS = ScaleQuestion[
      expected = "kernel/editor", kind = :guide),
     (sentence = "how to add support for a new file format as a domain",
      expected = "guide/new-domain-guide", kind = :guide),
-]
+])
 
 """
-    measure_projectured_search_scale!(; backend = nothing, io = stdout) -> Vector
+    measure_projectured_search_scale!(; backend = nothing, io = stdout, meaning_folder = "") -> Vector
 
 Ask [`SCALE_SEARCH_QUESTIONS`](@ref) of the corpus
 [`SCALE_SEARCH_MODULE_NAMES`](@ref) declares, and print what the search cost and
 answered. `backend` is a language model with a meaning model; a local one is
-`make_llm(:ollama)`, which needs `ProjecturedOllama` loaded.
+`make_llm(:ollama)`, which needs `ProjecturedOllama` loaded. The vectors go into
+`meaning_folder`, or into the folder of this checkout when it is empty.
 
 It reads a clock, so it wants a machine that is not busy.
 """
-measure_projectured_search_scale!(; backend = nothing, io::IO = stdout) =
+measure_projectured_search_scale!(; backend = nothing, io::IO = stdout, meaning_folder::AbstractString = "") =
     measure_search_scale!(; modules = get_scale_search_modules(),
-                          questions = SCALE_SEARCH_QUESTIONS, backend = backend, io = io)
+                          questions = SCALE_SEARCH_QUESTIONS, backend = backend, io = io, meaning_folder)

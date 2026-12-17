@@ -10,7 +10,7 @@ The graphics slice of `ProjecturedPlatform` holds the drawing primitives that ev
 
 | Document | What it draws |
 | --- | --- |
-| `GraphicsText` | `text` at `x`, `y` in a `font` and a `color` |
+| `GraphicsText` | `text` at `x`, `y` in a `font` and a `color`, with the `measure` that placed it |
 | `GraphicsRect` | a box `x`, `y`, `w`, `h` with a `color`, a radius for each corner and an optional border |
 | `GraphicsLine` | a line between two points, solid or dashed |
 | `GraphicsCircle` | a filled circle with an optional border |
@@ -28,7 +28,7 @@ Every field is a reactive cell, so a change of one coordinate repaints only what
 
 An arc covers the same ring as a `GraphicsCircle` with the same radius and a border of the same width, and its bounds are the bounds of that ring whatever its angles. So an arc on its track repaints the box of the track, and an arc that turns keeps one box. A sweep of 360 degrees or more is the whole ring, and a sweep of 0 or less draws nothing.
 
-`y` of a `GraphicsText` is the top of its box, and the baseline is `y` plus the ascent that [`compute_text_extent`](../style/style.md) gives for `text` and `font`. The box is the ascent plus the descent high. Every backend draws the baseline there, and a layout that puts texts of different fonts on one baseline sets each `y` to the baseline minus that text's own ascent.
+`y` of a `GraphicsText` is the top of its box, and the baseline is `y` plus the ascent that [`compute_text_extent`](../style/style.md) gives for the text. The box is the ascent plus the descent high. Every backend draws the baseline there, and a layout that puts texts of different fonts on one baseline sets each `y` to the baseline minus that text's own ascent.
 
 An image draws only inside its `x`, `y`, `w`, `h` box. A backend that clips can therefore read the place and the size of an image whose box misses the clip and no other cell: the SDL backend does, so the `data` of such an image, which on a picture is the demand of its pixels, is read in the frame in which the box meets the clip ([sdl.md](../../backend/sdl/sdl.md)).
 
@@ -129,9 +129,9 @@ A point in the answer moves back into the frame of each container on the way out
 
 ### The box of a part
 
-`find_reference_box(document, reference; measure, visible)` reads the box `(x, y, width, height)` of the node that a reference reaches in a printed document, in the frame of the document's place. Each node on the way moves the frame by its place, and a viewport moves its content by its transform too. A text has the box of what it draws, measured with `measure`, and `text{a:b}` the box of those characters. A `RegionReferenceStep` is its box. A canvas with no size of its own on an axis has the bounds of what it draws there (`get_canvas_content_bounds`), except over a lazy list, which can have no end. With `visible = true`, each viewport on the way cuts the box to its own, and a box that no viewport shows is `nothing`.
+`find_reference_box(document, reference; visible)` reads the box `(x, y, width, height)` of the node that a reference reaches in a printed document, in the frame of the document's place. Each node on the way moves the frame by its place, and a viewport moves its content by its transform too. A text has the box of what it draws, and `text{a:b}` the box of those characters. A `RegionReferenceStep` is its box. A canvas with no size of its own on an axis has the bounds of what it draws there (`get_canvas_content_bounds`), except over a lazy list, which can have no end. With `visible = true`, each viewport on the way cuts the box to its own, and a box that no viewport shows is `nothing`.
 
-What `find_reference_box` carries from the root to the node is a `BoxPlace`: the frame that the place of a node is given in, and the box that the viewports above it show. `BoxPlace()` is the place of the root, `compute_child_box_place(place, node, step; measure)` is the place of the child of `node` that `step` reaches, and `compute_node_box(node, place; measure, visible)` is the box of `node` at `place`. A walk that boxes every node of a printed tree, such as the click test, which presses each drawn element, carries the place from each node to its children. So it boxes n nodes in n steps, where a call of `find_reference_box` for each node takes as many steps as the node is deep, and each box is the one that `find_reference_box` gives for the reference of the node.
+What `find_reference_box` carries from the root to the node is a `BoxPlace`: the frame that the place of a node is given in, and the box that the viewports above it show. `BoxPlace()` is the place of the root, `compute_child_box_place(place, node, step)` is the place of the child of `node` that `step` reaches, and `compute_node_box(node, place; visible)` is the box of `node` at `place`. A walk that boxes every node of a printed tree, such as the click test, which presses each drawn element, carries the place from each node to its children. So it boxes n nodes in n steps, where a call of `find_reference_box` for each node takes as many steps as the node is deep, and each box is the one that `find_reference_box` gives for the reference of the node.
 
 `find_node_reference(document, node; depth)` finds a printed node by identity, level by level through the elements of canvases and the contents of viewports, and answers the reference to it. A container that puts parts of its own before its children uses it in its forward map.
 
@@ -147,7 +147,7 @@ What `find_reference_box` carries from the root to the node is a `BoxPlace`: the
 
 ### Measuring
 
-This package calls no font backend. A function that needs the box of a text takes a `TextMeasure`, from [style.md](../style/style.md), as an argument, `FontFileMeasure()` by default. `get_canvas_content_bounds(canvas, measure)` returns the box of everything that a canvas draws. `get_graphics_size(document, measure)` returns the size of one primitive; a bare `GraphicsText` outside a canvas has its width there. Both read a `ContentBounds`, the box that grows as it is extended: `extend_element_bounds!(bounds, element, origin; measure)` adds what an element draws, `extend_canvas_bounds!` what the elements of a canvas draw, `extend_content_bounds!` a box, and `get_content_box` reads it. A backend that repaints what changed, such as SDL and the web, passes one through its walk. The measure of `extend_element_bounds!` is the same, so the bounds of a canvas cover the box of each text it holds.
+This package calls no font backend. **A `GraphicsText` keeps the `TextMeasure` that its projection placed it with**, from [style.md](../style/style.md), in the field `measure`. A hit test, a layout and a backend read the measure from the text, so a text is hit and drawn exactly where it was placed, and no caller of them names a measure. A text that a person writes by hand takes a `FontFileMeasure()`. A walk of the documents and a print of an object do not go into the measure, and a `.pred` file writes it as `FontFileMeasure()`, so each text that a file gives back has a measure of its own. `get_canvas_content_bounds(canvas)` returns the box of everything that a canvas draws. `get_graphics_size(document)` returns the size of one primitive; a bare `GraphicsText` outside a canvas has its width there. Both read a `ContentBounds`, the box that grows as it is extended: `extend_element_bounds!(bounds, element, origin)` adds what an element draws, `extend_canvas_bounds!` what the elements of a canvas draw, `extend_content_bounds!` a box, and `get_content_box` reads it. A backend that repaints what changed, such as SDL and the web, passes one through its walk.
 
 ### Saving to a file
 
@@ -185,7 +185,8 @@ It registers nothing and has no `__init__`.
 ## Usage
 
 ```julia
-label  = GraphicsText("Hello", 10, 20; font = StyleFont("Ubuntu Mono", 24), color = color_white)
+label  = GraphicsText("Hello", 10, 20; font = StyleFont("Ubuntu Mono", 24), measure = FontFileMeasure(),
+                      color = color_white)
 caret  = GraphicsRect(100, 50, 2, 20; color = color_red)
 card   = GraphicsRect(0, 0, 120, 24; color = color_white, radius = 4, border_width = 1, border_color = color_black)
 edge   = GraphicsLine(0, 0, 100, 40; color = color_black, width = 2, dash = (4, 2))

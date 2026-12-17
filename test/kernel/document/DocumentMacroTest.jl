@@ -469,6 +469,46 @@ end
     @test endswith(text, ": a $(DmUnshowable)")
 end
 
+@testset "an inventory records each kind of mismatch of one call" begin
+    document = DmRuleY(1, 2)
+    @test_throws DeclaredTypeMismatchException document.a = "one"
+    document.a = 3.0
+    @test document.a === 3                      # a value with no loss is converted
+
+    outside = Channel{Nothing}(1)
+    written = Channel{Any}(1)
+    task = @async begin
+        take!(outside)
+        put!(written, try
+            DmRuleY("one", 2)
+        catch exception
+            exception
+        end)
+    end
+    records = collect_declared_type_mismatches() do
+        document.b = 4.0
+        for _ in 1:2
+            document.a = "two"
+        end
+        wait(@async DmRuleY("three", 2))        # a task of the call is inside
+        put!(outside, nothing)
+        # A task that is older than the call is outside: its write throws.
+        @test take!(written) isa DeclaredTypeMismatchException
+    end
+    wait(task)
+    @test document.a == "two"                   # the write goes on with the value
+    @test document.b === 4.0                    # and converts nothing
+    @test [(record.owner, record.name, record.declared_type, record.value_type, record.count,
+            record.is_convertible) for record in records] ==
+        [(typeof(document), :a, Int, String, 3, false),
+         (typeof(document), :b, Int, Float64, 1, true)]
+    @test sum(values(records[1].callers)) == 3
+    @test all(caller -> occursin("DocumentMacroTest.jl", caller), keys(records[1].callers))
+
+    @test isempty(collect_declared_type_mismatches(() -> DmRuleY(1, 2)))
+    @test_throws DeclaredTypeMismatchException document.a = "one"
+end
+
 @testset "a docstring reaches the struct that the bare name names" begin
     # A lookup of the bare name reaches the binding of the type it names. When
     # that is the native struct, the native struct must carry the docstring, and

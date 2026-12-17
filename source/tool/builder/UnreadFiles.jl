@@ -9,19 +9,19 @@ The libraries in `lib/` of a bundle that no binary on Linux uses, as
 `"<name>" => "<reason>"`. [`remove_unread_files!`](@ref) removes each file and
 each link whose name starts with `<name>.so`, so no link points to nothing.
 """
-const UNUSED_RUNTIME_LIBRARIES = [
+const UNUSED_RUNTIME_LIBRARIES = (
     "libunwind-coredump" => "Julia unwinds only its own process, and this part unwinds a core file",
     "libunwind-ptrace" => "Julia unwinds only its own process, and this part unwinds another process",
     "libunwind-setjmp" => "no library of a bundle links it",
     "libunwind-x86_64" => "only the three parts above link it",
     "libunwind-generic" => "it is a link to libunwind-x86_64",
-    "libuv" => "the runtime holds its own copy of libuv, and only LibUV_jll names this file"]
+    "libuv" => "the runtime holds its own copy of libuv, and only LibUV_jll names this file")
 
 # The folders of an artifact that no run reads: headers, build data, manuals,
 # documents and the logs of the build of the artifact.
-const _UNREAD_ARTIFACT_FOLDERS = ["include", "lib/pkgconfig", "lib/cmake", "share/pkgconfig",
+const _UNREAD_ARTIFACT_FOLDERS = ("include", "lib/pkgconfig", "lib/cmake", "share/pkgconfig",
                                   "share/aclocal", "share/man", "man", "share/doc",
-                                  "share/gtk-doc", "share/info", "logs"]
+                                  "share/gtk-doc", "share/info", "logs")
 
 # A product of a JLL, as its wrapper declares it: the path of a library, a
 # program or a file in the artifact folder.

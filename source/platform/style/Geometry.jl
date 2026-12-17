@@ -12,7 +12,8 @@ Four spacings: top, bottom, left and right.
 
 Use it to give a widget a margin, a border width or a padding, one number per
 side. `Inset(0, 0, 12, 0)` indents by 12 pixels on the left and nothing else.
-Each side is a `Cell` that holds a number.
+Each side is a cell that holds a number: a `Cell` in an inset that this constructor
+makes, and an `ImmutableCell` in `inset_default`, which many widgets share.
 
 # Example
 
@@ -24,10 +25,10 @@ See also `Point2D` for a position or a size.
 For the assistant.
 """
 struct Inset
-    top::Cell     # Number
-    bottom::Cell  # Number
-    left::Cell    # Number
-    right::Cell   # Number
+    top::AbstractCell     # Number
+    bottom::AbstractCell  # Number
+    left::AbstractCell    # Number
+    right::AbstractCell   # Number
 end
 
 Inset(top::Real, bottom::Real, left::Real, right::Real) =
@@ -38,8 +39,8 @@ function Base.show(io::IO, ins::Inset)
           ", left=", ins.left[], ", right=", ins.right[], ")")
 end
 
-# Shared zero-inset singleton.
-const inset_default = Inset(0, 0, 0, 0)
+# The zero inset that many widgets share: its cells can not change.
+const inset_default = Inset(ImmutableCell(0), ImmutableCell(0), ImmutableCell(0), ImmutableCell(0))
 
 # ── Point2D ────────────────────────────────────────────────────────────────
 

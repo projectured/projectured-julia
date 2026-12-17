@@ -42,7 +42,7 @@ function test_text_ink_inside_viewports()
             text = String(node.text)
             isempty(text) && return found
             push!(found.seen, text)
-            _, ascent, descent = compute_text_extent(text, node.font)
+            _, ascent, descent = compute_text_extent(node)
             top = y0 + Int(node.y)
             (top < room[1] || top + ascent + descent > room[2]) &&
                 push!(found.cut, (text, top, top + ascent + descent, room...))
@@ -60,7 +60,7 @@ function test_text_ink_inside_viewports()
     @testset "the walk finds a text that a viewport cuts" begin
         # A viewport as high as the em size of Ubuntu 20 cuts its descenders: the
         # box of a text in it is 19 + 4 high.
-        text = GraphicsText("gypsy", 0, 0; font = StyleFont("Ubuntu", 20), color = color_black)
+        text = GraphicsText("gypsy", 0, 0; font = StyleFont("Ubuntu", 20), measure = FontFileMeasure(), color = color_black)
         viewport = GraphicsViewport(0, 10, 200, 20, GraphicsCanvas(Any[text]))
         found = find_cut_texts(GraphicsCanvas(Any[viewport]))
         @test found.seen == ["gypsy"]

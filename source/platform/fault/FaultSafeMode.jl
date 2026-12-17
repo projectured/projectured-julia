@@ -10,9 +10,9 @@
 # this is what the count is counting towards.
 
 """
-    FaultSafeModeProjection(; log, content = …)
+    FaultSafeModeProjection(; log, content)
 
-Shows `log` whatever it is given.
+Shows `log`, drawn by `content`, whatever it is given.
 
 It ignores its input rather than projecting it, because its input is the
 document whose projection just failed. The reader declines every gesture and the
@@ -25,9 +25,7 @@ struct FaultSafeModeProjection <: Projection
     content::Any
 end
 
-FaultSafeModeProjection(; log::FaultLog,
-                          content = make_fault_log_content_projection()) =
-    FaultSafeModeProjection(log, content)
+FaultSafeModeProjection(; log::FaultLog, content) = FaultSafeModeProjection(log, content)
 
 @iomap struct FaultSafeModeIoMap
     projection::Any
@@ -59,14 +57,15 @@ The safe-mode seam of the editor, answered.
 The log starts with every record the store already holds. The editor attaches
 the projection to the store while the safe mode lasts, and the projection puts
 each record that it takes in its log, so a fault raised while the safe mode runs
-appears in it too.
+appears in it too. It draws with a measure of its own, so it needs no part of the
+projection that failed.
 """
 function make_safe_mode_projection(store::FaultStore)
     log = FaultLog()
     for record in get_fault_records(store)
         append_fault!(log, record)
     end
-    FaultSafeModeProjection(log = log)
+    FaultSafeModeProjection(; log, content = make_fault_log_content_projection(; measure = FontFileMeasure()))
 end
 
 append_fault!(p::FaultSafeModeProjection, record::FaultRecord) =

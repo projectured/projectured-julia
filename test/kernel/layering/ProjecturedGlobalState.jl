@@ -1,0 +1,78 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# layering/ProjecturedGlobalState.jl
+#
+# The lists of the check of PAR-PER-EDITOR-STATE at a load (`CheckGlobalState.jl`)
+# for this repository: the facts of a process that stay, and the global values of
+# main that can change in place, each with its end. The second list is empty: a
+# value of an editor belongs to a part of the editor.
+# ═══════════════════════════════════════════════════════════════════════════
+
+"""
+The global values of this repository that stay: each is a fact of a process, as
+`entry => what it holds`. The `__init__` of its file sets each one that a package
+image can hold from the build.
+"""
+const PROJECTURED_PROCESS_STATE = Pair{String,String}[
+    "ProjecturedAdaptagrams.AdaptagramsModule._WARNED_UNAVAILABLE is a reference cell" =>
+        "whether the warning that the native shim is not built was said; `__init__` resets it",
+    "ProjecturedPlatform.DisplayModule._SESSION is a reference cell" =>
+        "the editor that `display_in_editor` shows its values in: a process has one REPL; `__init__` empties it",
+    "ProjecturedPlatform.DisplayModule._SESSION_LOCK is a lock" =>
+        "the lock of the editor of the REPL",
+    "ProjecturedSDL.SdlModule._DISPLAY_DENSITY_DETECTED is a reference cell" =>
+        "whether the probe found the density of the display; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._DISPLAY_DENSITY_PROBED is a reference cell" =>
+        "whether the probe of the density of the display ran; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._EGL_AVAILABLE is a reference cell" =>
+        "whether EGL answers on this machine; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._FONT_LIBRARY_LOCK is a lock" =>
+        "the lock of the one font library that SDL_ttf has in a process",
+    "ProjecturedSDL.SdlModule._GLX_AVAILABLE is a reference cell" =>
+        "whether GLX answers on this machine; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._PROBED_DISPLAY_DENSITY is a reference cell" =>
+        "the density of the display that the probe found; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._PROBED_PIXELS_PER_WINDOW_UNIT is a reference cell" =>
+        "the pixels in a window unit that the first window of the process measured; `__init__` resets it",
+    "ProjecturedSDL.SdlModule._REPLACED_KEY_WINDOW_METHODS is a table" =>
+        "the methods of AppKit that the backend replaces in this process; `__init__` empties it",
+]
+
+"""
+The global values of main that can change in place and that do not stay, as
+`entry => end`. An entry is the text of `collect_global_state`
+(`CheckGlobalState.jl`).
+"""
+const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
+]
+
+"""
+    check_projectured_global_state(package_name; name)
+    check_projectured_global_state(; name = "projectured")
+
+The check of PAR-PER-EDITOR-STATE for the loaded package `package_name` of this
+repository and for its example package when it is loaded: the packages whose
+suite is the suite of the test package. With no package, the check reads each
+loaded package of projectured that is not a test package; the outside packages
+that `package/` holds are not read.
+"""
+function check_projectured_global_state(package_name::AbstractString; name = package_name)
+    packages = Module[]
+    for (id, m) in Base.loaded_modules
+        id.name in (package_name, package_name * "Example") && push!(packages, m)
+    end
+    @assert any(m -> nameof(m) === Symbol(package_name), packages) "$package_name is not loaded"
+    check_global_state(sort!(packages; by = nameof); name,
+                       process_state = PROJECTURED_PROCESS_STATE,
+                       known = PROJECTURED_GLOBAL_STATE_KNOWN)
+end
+
+function check_projectured_global_state(; name = "projectured")
+    folder = joinpath(PROJECTURED_REPOSITORY_ROOT, "package")
+    names = Set(candidate for candidate in readdir(folder)
+                if startswith(candidate, "Projectured") && !endswith(candidate, "Test") &&
+                   isfile(joinpath(folder, candidate, "src", candidate * ".jl")))
+    packages = Module[m for (id, m) in Base.loaded_modules if id.name in names]
+    check_global_state(sort!(packages; by = nameof); name,
+                       process_state = PROJECTURED_PROCESS_STATE,
+                       known = PROJECTURED_GLOBAL_STATE_KNOWN)
+end

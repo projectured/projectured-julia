@@ -12,6 +12,8 @@ using ProjecturedJulia.JuliaModule: JuliaAssignment, JuliaBinaryOperation, Julia
     JuliaObject, JuliaToplevel
 using ProjecturedKernel.CellModule: Cell
 using ProjecturedKernel.DocumentModule: Document, get_document_title
+using ProjecturedKernel: EditorModule
+using ProjecturedPlatform: ConversationModule
 using ProjecturedKernel.EventModule: KeyDown, KeyPress, ModifierKeys, MouseDown,
     MouseScroll, MouseUp, find_typed_character
 using ProjecturedKernel.GestureBindingModule: collect_document_gesture_bindings,
@@ -38,13 +40,30 @@ using ProjecturedPlatform.NaturalModule: NaturalToGraphics, parse_natural_text,
 using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneToWidget, PaneTree
 using ProjecturedPlatform.PrimitiveModule: PrimitiveString, ReplaceStringRangeOperation
 using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, RecursiveProjection
-using ProjecturedPlatform.StyleModule: FixedMeasure, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, compute_theme_defaults
 using ProjecturedPlatform.SyntaxModule: render
 using ProjecturedPlatform.TextModule: TextBlock, get_flat_string
 using ProjecturedPlatform.WidgetModule: WidgetTheme
 
-# `execute_julia_code!` reads the `tools` field of an editor.
-mutable struct _EvaluatorToplevelMockEditor; document::Any; tools::ToolSet; end
+# `execute_julia_code!` reads the `tools` field of an editor, and the evaluator
+# reads its session as a part of the editor. The session shares the observers of
+# the tools, as the start step of the wrapper `evaluator` makes it do.
+mutable struct _EvaluatorToplevelMockEditor
+    document::Any
+    tools::ToolSet
+    session::Any
+end
+
+function _EvaluatorToplevelMockEditor(document, tools::ToolSet)
+    set = ToolSet()
+    set.observers = tools.observers
+    _EvaluatorToplevelMockEditor(document, tools, ConversationModule._EvaluatorSession(set))
+end
+
+function EditorModule.get_editor_part(editor::_EvaluatorToplevelMockEditor, type::Type)
+    editor.session isa type || error("The mock editor has no part of type $(type).")
+    editor.session
+end
 
 # Flatten a result document (a `TextBlock`, or another document's own printed
 # text) to a plain string.
@@ -794,7 +813,7 @@ end
     # the parse box is checked.
     (px, py) = label("Parse evaluated forms")
     (sx, sy) = label("Structured forms")
-    defaults = get_theme_defaults(WidgetTheme)
+    defaults = compute_theme_defaults(WidgetTheme)
     offset = defaults.indicator_size + defaults.label_gap
     @test checks() == [px - offset]
     @test press!(px - 17, py + 12) isa ToggleEvaluatorOptionOperation

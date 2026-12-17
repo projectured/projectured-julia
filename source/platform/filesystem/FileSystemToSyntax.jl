@@ -236,7 +236,7 @@ make_natural_graphics_rows(::Val{:workspace}; measure, appearance) = Pair{Type,A
                                      theme = get_scaled_theme!(appearance, WidgetTheme),
                                      graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
                                      text_theme = get_scaled_theme!(appearance, TextTheme)),
-            substitute = FaultToGraphics()))),
+            substitute = FaultToGraphics(; measure)))),
     WorkspaceDocument => ChainingProjection(
         RecursiveProjection(WorkspaceToFileSystem()),
         RecursiveProjection(FaultCatchingProjection(inner = FileSystemToWidget(),
@@ -246,5 +246,5 @@ make_natural_graphics_rows(::Val{:workspace}; measure, appearance) = Pair{Type,A
                                      theme = get_scaled_theme!(appearance, WidgetTheme),
                                      graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
                                      text_theme = get_scaled_theme!(appearance, TextTheme)),
-            substitute = FaultToGraphics()))),
+            substitute = FaultToGraphics(; measure)))),
 ]

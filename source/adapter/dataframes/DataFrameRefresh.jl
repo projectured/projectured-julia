@@ -39,8 +39,8 @@ function _find_query_columns(view)
     read = Set{String}(filter.column for filter in query.column_filters if !isempty(strip(filter.text)))
     union!(read, (key.column for key in query.sort_keys))
     if !isempty(strip(query.expression))
-        compiled = _compile_expression(query.expression, names(view.frame))
-        compiled isa String || union!(read, last(compiled))
+        parsed = _parse_expression(query.expression, names(view.frame))
+        parsed isa String || union!(read, parsed.columns)
     end
     sort!([name for name in read if name in names(view.frame)])
 end

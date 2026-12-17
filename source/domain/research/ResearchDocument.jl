@@ -575,7 +575,7 @@ collect_study_items(study::ReferencedDocument) = collect_study_items(get_documen
 
 # ── The time ─────────────────────────────────────────────────────────────
 
-const _RESEARCH_TIME_FORMAT = Dates.DateFormat("yyyy-mm-ddTHH:MM:SS")
+const _RESEARCH_TIME_FORMAT = "yyyy-mm-ddTHH:MM:SS"
 
 """
     format_research_time(time::DateTime) -> String

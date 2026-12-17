@@ -19,6 +19,7 @@ module OpenRouterModule
 using HTTP
 using JSON3
 
+using ..ImmutableModule
 using ..ToolModule
 
 export make_openrouter_relevance_model

@@ -187,7 +187,7 @@ left of the canvas:
 ```julia
 sketch_1 = GraphicsCanvas([
     GraphicsRect(10, 10, 160, 50; color = StyleColor(0.85, 0.9, 1.0, 1.0)),
-    GraphicsText("the queue", 20, 40; font = StyleFont("DejaVu Sans", 14)),
+    GraphicsText("the queue", 20, 40; font = StyleFont("DejaVu Sans", 14), measure = FontFileMeasure()),
     GraphicsLine(170, 35, 230, 35; color = StyleColor(0.0, 0.0, 0.0, 1.0), width = 2),
     GraphicsCircle(250, 35, 15; color = StyleColor(0.85, 0.2, 0.2, 1.0))]; w = 280, h = 70)
 sketch_tab_1 = open_pane!(sketch_1; title = "Sketch")

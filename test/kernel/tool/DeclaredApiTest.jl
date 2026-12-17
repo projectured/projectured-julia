@@ -343,7 +343,7 @@ function test_declared_api()
         doc = ToolModule._binding_doc(ToyAliased, :ToyAliasedBox)
         @test !isempty(doc)
         set = ToolSet(; api = Module[ToyAliased])
-        entry = only(filter(entry -> entry.kind == "type", ToolModule._api_index(set.api)))
+        entry = only(filter(entry -> entry.kind == "type", ToolModule._get_api_entries(set.search_index, set.api)))
         @test entry.qualname == "ToyAliased.ToyAliasedBox"
         @test entry.signature == "ToyAliasedBox(; lid)"
         @test entry.summary == "A box that a document holds under an alias."
@@ -581,7 +581,7 @@ function test_declared_api()
 
     @testset "a generated schema variant is not a hit" begin
         set = register_default_tools!(ToolSet(; api = Module[ToyStorage]))
-        entries = ProjecturedKernel.ToolModule._api_index(set.api)
+        entries = ProjecturedKernel.ToolModule._get_api_entries(set.search_index, set.api)
         types = [entry.qualname for entry in entries if entry.kind == "type"]
         # The schema is a hit; the six names the macro writes beside it are not.
         @test "ToyStorage.ToyBox" in types
@@ -609,7 +609,7 @@ function test_declared_api()
     @testset "a name two modules re-export is one hit, and one binding" begin
         set = register_default_tools!(ToolSet())
         declare_api!(set, [ToyApi, ToyEcho])
-        entries = ProjecturedKernel.ToolModule._api_index(set.api)
+        entries = ProjecturedKernel.ToolModule._get_api_entries(set.search_index, set.api)
         # One binding is one hit, although two modules give the word.
         @test count(entry -> endswith(entry.qualname, ".toy_verb"), entries) == 1
         @test count(entry -> endswith(entry.qualname, ".toy_echo"), entries) == 1

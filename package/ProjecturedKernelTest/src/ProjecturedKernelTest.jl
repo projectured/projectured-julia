@@ -38,6 +38,7 @@ import ProjecturedKernel
 # The `Example` harness struct — the tier-typed driver overloads below
 # dispatch on it; the concrete example sets live in the example packages.
 using ProjecturedKernelExample: Example
+using ProjecturedKernel.ImmutableModule: ImmutableTable, ImmutableList, ImmutableSet
 using ProjecturedKernel.CellModule
 using ProjecturedKernel.DocumentModule
 using ProjecturedKernel.ReferenceModule
@@ -56,6 +57,8 @@ include("../../../test/kernel/layering/KnownViolations.jl")
 include("../../../test/kernel/layering/CheckLayering.jl")
 include("../../../test/kernel/layering/CheckTopLevel.jl")
 include("../../../test/kernel/layering/ProjecturedTopLevel.jl")
+include("../../../test/kernel/layering/CheckGlobalState.jl")
+include("../../../test/kernel/layering/ProjecturedGlobalState.jl")
 
 # ── the runner of a suite: a suite is a table of its parts ──────────────────
 # The supervisor of `tool/run-tests.jl` (`TestSupervisor.jl`) is not part of the package:
@@ -92,6 +95,7 @@ include("../../../test/kernel/performance/PerformanceExampleTest.jl")
 include("../../../test/kernel/performance/FrameGuard.jl")
 include("../../../test/kernel/performance/FrameGuardTest.jl")
 include("../../../test/kernel/clock/ClockTest.jl")
+include("../../../test/kernel/immutable/ImmutableTest.jl")
 include("../../../test/kernel/projection/PrinterContextTest.jl")
 include("../../../test/kernel/projection/RoutedChangeTest.jl")
 include("../../../test/kernel/projection/ReaderJobsTest.jl")

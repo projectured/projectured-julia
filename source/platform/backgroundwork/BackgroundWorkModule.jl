@@ -20,6 +20,7 @@ using ..DocumentModule
 using ..DomainModule
 using ..EditorModule
 using ..FeedModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule

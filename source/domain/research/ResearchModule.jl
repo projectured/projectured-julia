@@ -23,6 +23,7 @@ import Dates
 
 using ..FormulaModule
 using ..GraphModule
+using ..ImmutableModule
 using ..MarkdownModule
 using ..MathModule
 

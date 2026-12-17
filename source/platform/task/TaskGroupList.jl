@@ -47,8 +47,8 @@ function TaskGroupList(; groups::CellVector = CellVector())
 end
 
 # The columns of the table of the Tasks pane, and their shares of its width.
-const _TASK_LIST_COLUMNS = ["title", "identifier", "kind", "started_by", "state", "counts", "progress", "elapsed"]
-const _TASK_LIST_SHARES = [4, 1, 2, 2, 1, 3, 1, 1]
+const _TASK_LIST_COLUMNS = ("title", "identifier", "kind", "started_by", "state", "counts", "progress", "elapsed")
+const _TASK_LIST_SHARES = ImmutableList{Int}([4, 1, 2, 2, 1, 3, 1, 1])
 
 # The open row of `list` that the buttons of the Tasks pane act on: the item whose
 # identifier `selected` names, or `nothing` when no open row has it.
@@ -88,11 +88,12 @@ is_field_walked(::TaskGroupList, name::Symbol) = name === :groups
     get_session_task_group_list(; editor = find_evaluation_editor()) -> TaskGroupList
 
 The list of the groups of the session of `editor`: by default the editor of the
-evaluation, or of the loop that runs the calling code. Each editor has its own,
-made at the first call: the list that a tab of its window shows or holds in its
-content, which a window made before its editor existed, or else a new list. With no editor, such as a
-script that runs outside every window, a new list, which nothing keeps; so a
-group that starts there joins no list.
+evaluation, or of the loop that runs the calling code. Each editor has its own, a
+part of the editor that the wrapper `task` gives when the editor is built: the
+list that a tab of its window shows or holds in its content, which a window made
+before its editor existed, or else a new list. With no editor, such as a script
+that runs outside every window, a new list, which nothing keeps; so a group that
+starts there joins no list. An editor with no such list is an error.
 
 Use it to read the groups of tasks and the other work items of the session.
 
@@ -106,17 +107,16 @@ For the assistant.
 """
 function get_session_task_group_list end
 
-get_session_task_group_list(; editor = find_evaluation_editor()) =
-    editor isa Editor ?
-        get_session_document!(() -> something(_find_window_task_group_list(editor), TaskGroupList()), editor,
-                              TaskGroupList) :
-        TaskGroupList()
+function get_session_task_group_list(; editor = find_evaluation_editor())
+    editor === nothing ? TaskGroupList() : get_editor_part(editor, TaskGroupList)
+end
 
 # The list of the session is what a person adds by name, to a tab or to an
 # explorer, and the kind is in the list of `+` of an explorer.
 get_insertion_aliases(::Type{TaskGroupList}) = ["tasks"]
 make_insertion_document(::Type{TaskGroupList}) = get_session_task_group_list()
 is_explorer_entry_type(::Type{TaskGroupList}) = true
+is_session_explorer_entry_type(::Type{TaskGroupList}) = true
 
 # A file keeps that it shows the list, not the groups, which belong to a session.
 # A file that loads before its window exists gives a new list, which the window
@@ -124,13 +124,13 @@ is_explorer_entry_type(::Type{TaskGroupList}) = true
 pred_arguments(::TaskGroupList) = (), Pair{Symbol,Any}[]
 make_pred_document(::Type{<:TaskGroupList}, positional, keywords) = get_session_task_group_list()
 
-# The list that a tab of the window of `editor` shows, or that the content of a tab
-# holds a few documents down, such as the workspace of a navigator; `nothing` when
-# no tab has one. A document that holds no pane tree, such as one page in an editor
-# of its own, shows none.
-function _find_window_task_group_list(editor::Editor)
+# The list that a tab of the window of `document` shows, or that the content of a
+# tab holds a few documents down, such as the workspace of a navigator; `nothing`
+# when no tab has one. A document that holds no pane tree, such as one page in an
+# editor of its own, shows none.
+function _find_window_task_group_list(document::Document)
     tree = try
-        get_window_tree(getfield(editor, :document))
+        get_window_tree(document)
     catch
         nothing
     end
@@ -329,16 +329,42 @@ end
 
 Put `group`, a group of tasks or another work item, at the end of the list,
 unless it is there already. An item whose row a person closed goes back into its
-place. A group that starts adds itself, so the caller is the task that writes the
-documents.
+place. A group of tasks that has no identifier gets one
+([`make_task_identifier`](@ref)), and the groups inside it theirs: `T3.1` is the
+first task of `T3`, and `T3.0` its preparation. A group that starts adds itself, so
+the caller is the task that writes the documents.
 """
 function add_task_group!(list::TaskGroupList, group)
     groups = collect(list.groups)
     any(g -> g === group, groups) && return list
+    group isa TaskGroupDocument && isempty(getfield(group, :identifier)[]) &&
+        _name_task_group!(group, make_task_identifier(list))
     identifier = get_work_item_identifier(group)
     place = findfirst(g -> g isa ClosedTaskGroup && getfield(g, :identifier)[] == identifier, groups)
     place === nothing ? push!(list.groups, group) : (list.groups[place] = group)
     list
+end
+
+"""
+    make_task_identifier(list) -> String
+
+The identifier of the next group of tasks or task alone of `list`: `T3` when the
+list has two of them. A closed row counts too, so no later row gets its identifier.
+"""
+make_task_identifier(list::TaskGroupList) =
+    string("T", count(item -> startswith(get_work_item_identifier(item), "T"), collect(list.groups)) + 1)
+
+# Name `group`, and each group inside it by its place. The preparation has the
+# place 0, before the first task.
+function _name_task_group!(group::TaskGroupDocument, identifier::String)
+    set_cell_value!(getfield(group, :identifier), identifier)
+    preparation = getfield(group, :preparation)[]
+    preparation isa TaskGroupDocument && _name_task_group!(preparation, identifier * ".0")
+    for (index, task) in enumerate(getfield(group, :tasks)[])
+        inner = getfield(task, :inner_group)[]
+        inner === nothing || _name_task_group!(inner, string(identifier, ".", index))
+    end
+    nothing
 end
 
 """

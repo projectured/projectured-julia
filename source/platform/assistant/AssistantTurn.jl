@@ -115,29 +115,29 @@ is_assistant_turn_running(a::Assistant) = a.status === :streaming
 
 The live control of the turn of an assistant that runs: a stop sets
 `is_cancelled`; a message that the agent took into the turn sets
-`is_split_asked`, so the answer goes on in a new turn below the message; and
+`is_split_asked`, so the answer goes on in a new turn below the message;
 `seen_turn_count` counts the turns of the conversation that the turn read, so a
-user turn after them is a message that waits. The assistant holds it in
-`turn_control` while the turn runs.
+user turn after them is a message that waits; and `work` is the background work of
+the turn while it runs, so a stop of the turn reaches the work of its tool calls.
+The assistant holds it in `turn_control` while the turn runs.
 """
 mutable struct AssistantTurnControl
     is_cancelled::Bool
     is_split_asked::Bool
     seen_turn_count::Int
+    # The task of the turn clears it, and the task of the editor reads it.
+    @atomic work::Union{BackgroundWork,Nothing}
 end
 
-AssistantTurnControl() = AssistantTurnControl(false, false, 0)
+AssistantTurnControl() = AssistantTurnControl(false, false, 0, nothing)
 
-# The background work of each turn that runs, under the control of the turn, so a
-# stop of the turn reaches the work of its tool calls. The table is here and not
-# in the assistant, because the work holds the editor, and no document holds an
-# editor.
-const _TURN_WORKS = IdDict{AssistantTurnControl, BackgroundWork}()
-const _TURN_WORKS_LOCK = ReentrantLock()
+# The control is no document: a walk of the documents stops here and does not
+# reach what the work of the turn holds, such as the editor.
+is_walk_opaque(::AssistantTurnControl) = true
 
 # Stop the work of the turn of `control`, which stops the work of its tool call.
 function _stop_turn_work!(control::AssistantTurnControl)
-    work = lock(() -> get(_TURN_WORKS, control, nothing), _TURN_WORKS_LOCK)
+    work = @atomic control.work
     work === nothing || stop_background_work!(work)
     nothing
 end
@@ -325,7 +325,7 @@ function _launch_agent_turn!(editor, a::Assistant)
     a.turn_control = control
     is_external = a.backend === :acp
     is_sticky = !is_editor_loop_running(editor)
-    # The turn starts once the table holds its work, so its end finds it there.
+    # The turn starts once its control holds its work, so its end clears it there.
     is_kept = Base.Event()
     work = start_background_work(; description = "the turn of the assistant", editor,
                                  parent = nothing, is_sticky) do
@@ -353,7 +353,7 @@ function _launch_agent_turn!(editor, a::Assistant)
                       _make_instant_turn(:assistant, [ConversationPart("Error: " * err)]))
             end
         finally
-            lock(() -> delete!(_TURN_WORKS, control), _TURN_WORKS_LOCK)
+            @atomic control.work = nothing
             run_on_editor_task!(editor; wait = false) do
                 a.status === :streaming && (a.status = :idle)
                 a.turn_control === control && (a.turn_control = nothing)
@@ -364,7 +364,7 @@ function _launch_agent_turn!(editor, a::Assistant)
             end
         end
     end
-    lock(() -> (_TURN_WORKS[control] = work), _TURN_WORKS_LOCK)
+    @atomic control.work = work
     notify(is_kept)
     nothing
 end
@@ -671,8 +671,8 @@ function _make_user_turn_content(t::ConversationTurn)
 end
 
 # The types of a picture that a model reads, by the extension of its file.
-const _PICTURE_TYPES = Dict(".png" => "image/png", ".jpg" => "image/jpeg", ".jpeg" => "image/jpeg",
-                            ".gif" => "image/gif", ".webp" => "image/webp")
+const _PICTURE_TYPES = ImmutableTable(".png" => "image/png", ".jpg" => "image/jpeg", ".jpeg" => "image/jpeg",
+                                      ".gif" => "image/gif", ".webp" => "image/webp")
 
 # The bytes of the file of a picture, or `nothing` when the file is gone or is of
 # a type that a model does not read.
@@ -828,11 +828,9 @@ end
 # `make_llm(:ollama; …)` is how one is asked for, and the method that answers it
 # exists exactly while its package is loaded.
 #
-# The backend is built per turn rather than cached on the document, because the
-# key and the model are the backend's own configuration: caching it would freeze
-# whatever model was selected the first time, and editing `assistant.model` would
-# stop taking effect. `invokelatest` because the package can be loaded after this
-# code was compiled.
+# The key and the model are the backend's own configuration, so a backend serves
+# the settings that it was made from and no others. `invokelatest` because the
+# package can be loaded after this code was compiled.
 #
 # An empty `model` means "the backend's own default", which is the only sound
 # answer: a model name belongs to a provider, and a Claude id means nothing to a
@@ -844,6 +842,22 @@ function _build_llm(backend::Symbol, api_key::AbstractString, model::AbstractStr
                     context::Integer)
     Base.invokelatest(make_llm, backend;
                       api_key = api_key, model = model, context = context)
+end
+
+# The backend of a turn of `a` with these settings: `kept`, the one that the
+# assistant keeps, when it was made from the same settings, else a new one, which
+# the assistant then keeps. A backend can ask its provider for the model while it
+# is made, so it is made on the task of the turn and not on that of the editor.
+function _get_turn_llm!(editor, a::Assistant, kept::Union{Nothing,KeptLlm}, backend::Symbol,
+                        api_key::AbstractString, model::AbstractString, context::Integer)
+    kept !== nothing && kept.backend === backend && kept.api_key == api_key &&
+        kept.model == model && kept.context == context && return kept.llm
+    llm = _build_llm(backend, api_key, model, context)
+    run_on_editor_task!(editor) do
+        a.kept_llm = KeptLlm(llm, backend, api_key, model, context)
+        nothing
+    end
+    llm
 end
 
 # The backends whose packages are loaded, for an error message. "none" is the
@@ -881,9 +895,9 @@ function _run_agent_loop!(editor, a::Assistant; observe::Union{Nothing,Function}
     # `ProjecturedKernelExample`), and production never fabricates one.
     # The turn runs off the editor, so it reads the settings of the assistant
     # through its door.
-    key, llm, backend, model, context, system = run_on_editor_task!(editor) do
+    key, llm, kept, backend, model, context, system = run_on_editor_task!(editor) do
         (isempty(a.api_key) ? get(ENV, "ANTHROPIC_API_KEY", "") : a.api_key,
-         a.llm, a.backend, a.model, a.context, a.system)
+         a.llm, a.kept_llm, a.backend, a.model, a.context, a.system)
     end
     if llm === nothing
         backend === :none && error(
@@ -891,7 +905,7 @@ function _run_agent_loop!(editor, a::Assistant; observe::Union{Nothing,Function}
             "of " * _backend_list() * ", or construct the assistant with an " *
             "explicit `llm` (e.g. a FakeLlm from ProjecturedKernelExample in " *
             "tests/examples).")
-        llm = _build_llm(backend, key, model, context)
+        llm = _get_turn_llm!(editor, a, kept, backend, key, model, context)
     end
     # A backend that has a meaning model ranks the searches of this turn by the
     # meaning of a description. One that has none leaves the tool set as it is.
@@ -1122,7 +1136,7 @@ end
 
 # The natural format of the media type of a result, the extension that the
 # parsers of the session are keyed by, or `nothing` for a text that is only text.
-const _RESULT_FORMATS = Dict(
+const _RESULT_FORMATS = ImmutableTable(
     "text/markdown" => :md, "text/x-julia" => :jl, "application/json" => :json,
     "application/xml" => :xml, "text/xml" => :xml, "application/yaml" => :yaml, "text/yaml" => :yaml)
 

@@ -58,8 +58,8 @@ function _make_row_page(p::DataFrameViewRowToWidget, row::DataFrameViewRow)
     GridLayout(Any[WidgetScrollPane(form)], 1; column_policy = Fill, row_policies = Any[Fill])
 end
 
-const _ROW_FORM_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(0, 1),
-                         FieldReferenceStep("content"), FieldReferenceStep("children"))
+const _ROW_FORM_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1),
+                         ICFieldReferenceStep("content"), ICFieldReferenceStep("children"))
 
 # `[c].<rest>` ↔ the value of column c. The form shows no part of a value, so the
 # rest has no image. Every node of an image has its type, as a tab that splices it

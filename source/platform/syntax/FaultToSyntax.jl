@@ -21,7 +21,7 @@ Give it to a syntax-domain barrier as its substitute:
 See also `FaultCatchingProjection`, which says why a substitute is not optional.
 """
 @projection struct FaultToSyntax
-    style::ImmutableCell{StyleText} = get_theme_defaults(SyntaxTheme).fault_text
+    style::ImmutableCell{StyleText} = get_theme_value(SyntaxTheme, :fault_text)
 end
 
 function print_document(p::FaultToSyntax, recursion, report::FaultReport,

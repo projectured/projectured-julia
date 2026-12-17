@@ -37,6 +37,7 @@ using ProjecturedKernel.FaultModule
 using ProjecturedKernel.PerformanceModule
 using ProjecturedKernel.EventModule
 using ProjecturedKernel.BackendModule
+using ProjecturedKernel.ImmutableModule: ImmutableList
 import ProjecturedKernel.ToolModule
 import ProjecturedKernel.ToolModule: ToolSet, declare_api!, search_api, search_guides
 import ProjecturedKernel.LlmModule: bind_meaning_model!

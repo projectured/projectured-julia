@@ -51,7 +51,8 @@ function test_roster_sources()
     @testset "the records of a store" begin
         @test issubset([:faults, :frames, :log, :mcp_log, :tasks], get_roster_source_names())
         natural = NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0))
-        editor = Editor(PrimitiveString("x"), natural; backend = HeadlessBackend(), devices = Device[])
+        editor = Editor(PrimitiveString("x"), natural; backend = HeadlessBackend(), devices = Device[],
+                        parts = Any[MessageLog(), FaultLog(), McpLog(), TaskGroupList()])
         log = get_session_message_log(; editor)
         # A store is one of the session of the editor of the evaluation, as in a
         # frame of that editor.
@@ -79,12 +80,14 @@ function test_roster_sources()
 
     @testset "the frames of the session flush while a roster shows them" begin
         natural = NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0))
-        editor = Editor(PrimitiveString("x"), natural; backend = HeadlessBackend(), devices = Device[])
+        plot = FrameTimeSeries()
+        editor = Editor(PrimitiveString("x"), natural; backend = HeadlessBackend(), devices = Device[],
+                        parts = Any[plot])
         store = editor.frame_measurements
         record_frame_measurements!(store; times = [:frame_time => 0.016, :read_time => 0.001], end_time = 1.0)
         record_frame_measurements!(store; times = [:frame_time => 0.020, :read_time => 0.002], end_time = 2.0)
         series = get_session_frame_time_series(; editor)
-        feed = FrameStatisticsFeed(; now = () -> 100.0)
+        feed = FrameStatisticsFeed(; plot, now = () -> 100.0)
         GC.gc()
         # No roster shows the frames, so the feed asks for no frame for them.
         @test !has_dependent_cells(getfield(series, :names))

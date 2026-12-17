@@ -41,7 +41,8 @@ function test_search_corpus()
     @test dropped == 1
 
     set, _ = make_corpus_tool_set(modules)
-    names = [entry.qualname for entry in ToolModule._api_index(set.api) if entry.kind != "module"]
+    entries = ToolModule._get_api_entries(set.search_index, set.api)
+    names = [entry.qualname for entry in entries if entry.kind != "module"]
     @test "Owner.make_widget" in names
     @test !("AUmbrella.make_widget" in names)
 end

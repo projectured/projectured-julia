@@ -78,12 +78,12 @@ end
     address_iomap::Any
 end
 
-const _BAR_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(0, 1))
-const _PAGE_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2),
-                     FieldReferenceStep("children"), RangeReferenceStep(0, 1))
+const _BAR_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _PAGE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2),
+                     ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 # The path view while a person edits the address: after the six buttons and the
 # control of the views.
-const _ADDRESS_PART_STEPS = (_BAR_STEPS..., FieldReferenceStep("children"), RangeReferenceStep(7, 8))
+const _ADDRESS_PART_STEPS = (_BAR_STEPS..., ICFieldReferenceStep("children"), ICRangeReferenceStep(7, 8))
 
 function print_document(p::NavigatorToWidget, recursion, navigator::Navigator, ctx)
     actions = (back = _make_action("Back", :arrow_left, () -> !isempty(navigator.back)),
@@ -175,7 +175,7 @@ end
 # the names of the documents on it, the path, or the path with the type of each
 # node. One control steps through them.
 
-const _ADDRESS_VIEWS = [:titles, :path, :types]
+const _ADDRESS_VIEWS = ImmutableList([:titles, :path, :types])
 
 # The control that steps through the views: it shows the current one, and a press
 # writes the next into the address copy, which the reader marks as view state.

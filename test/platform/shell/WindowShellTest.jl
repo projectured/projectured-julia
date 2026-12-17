@@ -1,6 +1,22 @@
 # The chrome a window is drawn in, and the rule that keeps it honest.
 
-mutable struct _ShellFakeEditor; document::Any; end
+# A fake editor that holds its parts in a list, as an `Editor` does. It has the
+# parts that the tools of the window read: the explorer section, the logs and the
+# statistics of the frames.
+mutable struct _ShellFakeEditor
+    document::Any
+    parts::Vector{Any}
+end
+_ShellFakeEditor(document) =
+    _ShellFakeEditor(document, Any[ProjecturedPlatform.ExplorerModule.ExplorerSection("Explorer"),
+                                   MessageLog(), GestureLog(), FaultLog(), FrameStatistics(),
+                                   FrameTimeSeries()])
+
+function ProjecturedKernel.EditorModule.get_editor_part(editor::_ShellFakeEditor, type::Type)
+    index = findfirst(part -> part isa type, editor.parts)
+    index === nothing && error("The fake editor has no part of type $(type).")
+    editor.parts[index]
+end
 
 # Whether the tab at `index` of `group` has the focus. The group is compared by
 # identity, because two groups can hold equal tabs.
@@ -162,7 +178,7 @@ end
         IdentityProjection()
     end)
     shell = WidgetShell(PrimitiveString("x"); size = Point2D(200, 100))
-    iomap = print_document(make_window_shell_projection(recording), shell)
+    iomap = print_document(make_window_shell_projection(recording; measure = FontFileMeasure()), shell)
     collect(iomap.output.elements)     # the shell prints its bands when it draws
     @test seen == [".content"]
 end
@@ -344,12 +360,12 @@ end
     command = make_window_command("Run", editor -> nothing)
     parts = make_editor_parts(make_window_shell_document(VerticalLayout(Any[press]);
                                                          toolbar = WidgetToolbar(Any[command])),
-                              make_window_shell_projection(make_layout_projection_example());
+                              make_window_shell_projection(make_layout_projection_example(); measure = FontFileMeasure());
                               tabs = false, appearance = false, gesture_log = true)
     document, projection = parts.document, parts.projection
     scene = make_window_scene(document, "shell"; width = 400, height = 300)
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections())
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
     tracked, tracking = make_tracking_screen(scene, composed;
                                              inner_wrappers = [wrap_tooltip_window])
     backend = HeadlessBackend()

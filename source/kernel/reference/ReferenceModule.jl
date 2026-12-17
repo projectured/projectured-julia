@@ -96,6 +96,7 @@ using ..CellModule
 using ..CellStructModule
 using ..DocumentModule
 using ..FaultModule
+using ..ImmutableModule
 
 # Imported to extend: a referenced document is read by these as its document.
 import ..DocumentModule: get_wrapped_document, get_document

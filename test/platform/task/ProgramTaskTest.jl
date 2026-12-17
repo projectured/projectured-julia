@@ -3,8 +3,7 @@
 # stop, the time limit, the marks of its lines, and the refusals of its
 # constructor. Each program runs in a group of one task, as a group starts it.
 
-using ProjecturedPlatform: SerializationModule
-using ProjecturedPlatform.SerializationModule: FileCutException
+using ProjecturedPlatform.SerializationModule: FileCutException, parse_pred_text, print_pred_text
 using ProjecturedPlatform.TaskModule: ProgramResult, ProgramTask, TaskGroup,
     TaskStartFailure, collect_output_lines, find_task_output_mark, format_task_column,
     format_task_parameters, get_task_columns, is_expected, is_task_running,
@@ -101,27 +100,25 @@ function test_program_task()
         end
 
         @testset "a file keeps what a program runs" begin
-            write_value = value -> sprint(io -> SerializationModule._print_pred_value(io, value, "", 0))
-            read_value = text -> SerializationModule._evaluate_pred(Meta.parse(text))
             task = ProgramTask(["sh", "-c", "echo one"]; working_directory = "/work", name = "one",
                                environment = Dict("WORD" => "one", "A_FIRST" => "two"), time_limit = 2.5)
-            text = write_value(task)
+            text = print_pred_text(task)
             @test text == "ProgramTask([\"sh\", \"-c\", \"echo one\"], working_directory = \"/work\", " *
                           "environment = (A_FIRST = \"two\", WORD = \"one\"), time_limit = 2.5, name = \"one\")"
-            read = read_value(text)
+            read = parse_pred_text(text)
             @test read isa ProgramTask
             @test (read.arguments, read.working_directory, read.environment, read.time_limit, read.name) ==
                   (task.arguments, task.working_directory, task.environment, task.time_limit, task.name)
             # A task with no environment and no time limit writes neither.
             plain = ProgramTask(["true"]; working_directory = "/work")
-            @test write_value(plain) == "ProgramTask([\"true\"], working_directory = \"/work\", name = \"true\")"
-            read = read_value(write_value(plain))
+            @test print_pred_text(plain) == "ProgramTask([\"true\"], working_directory = \"/work\", name = \"true\")"
+            read = parse_pred_text(print_pred_text(plain))
             @test isempty(read.environment) && read.time_limit === nothing
             # A name of the environment that is no Julia name does not read back, so the
             # save refuses it and says where it is.
             odd = ProgramTask(["true"]; working_directory = "/work", environment = Dict("MY-VAR" => "1"))
             message = try
-                write_value(odd)
+                print_pred_text(odd)
                 ""
             catch exception
                 exception isa FileCutException || rethrow()

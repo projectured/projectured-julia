@@ -53,7 +53,7 @@ SettingsGroupToWidget(; theme = nothing, name_text = _make_text_style(theme, _co
 # the label font and the text color, as the name of a field of a form. The summary
 # and a description take the quiet font and the muted color, as the description
 # of a card.
-_make_text_style(::Nothing, compute) = compute(get_theme_defaults(WidgetTheme))
+_make_text_style(::Nothing, compute) = compute(get_theme_values(WidgetTheme))
 _make_text_style(theme, compute) = make_theme_cell(StyleText, theme, compute)
 _compute_name_style(values) = StyleText(values.label_font, values.foreground)
 _compute_caption_style(values) = StyleText(values.quiet_font, values.muted_foreground)

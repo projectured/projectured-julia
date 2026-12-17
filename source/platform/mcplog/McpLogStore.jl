@@ -6,13 +6,14 @@
 
 Where a call goes the moment the server has answered it. Any task may write it:
 the write takes a lock for one push, touches no cell, and never waits for the
-editor. The [`McpLogFeed`](@ref) of each editor copies it into the
-[`McpLog`](@ref) of the session of that editor once per frame, on the editor
-task.
+editor. A [`McpLogFeed`](@ref) copies it into the [`McpLog`](@ref) of the session
+of its editor once per frame, on the editor task. The wrapper `mcp_log` gives the
+editor the store of its feed as a part, and an MCP server writes into the store
+of the editor that it serves.
 
 The store keeps the last `capacity` calls, each with its number since the start
 of the store, and a feed reads from the number that it reached
-([`read_mcp_calls`](@ref)), so each editor gets every call. At the bound the
+([`read_mcp_calls`](@ref)), so each reader gets every call. At the bound the
 oldest call falls off and is counted in `dropped`.
 """
 mutable struct McpLogStore
@@ -110,13 +111,3 @@ function take_mcp_calls!(store::McpLogStore)
         (calls, dropped)
     end
 end
-
-const _SESSION_MCP_LOG_STORE = McpLogStore()
-
-"""
-    get_session_mcp_log_store() -> McpLogStore
-
-The one store of the session, paired with [`get_session_mcp_log`](@ref). The MCP
-adapter writes every call it answers here.
-"""
-get_session_mcp_log_store() = _SESSION_MCP_LOG_STORE

@@ -253,7 +253,7 @@ function _run_editor_loop!(editor::Editor; mcp::Union{Bool,NamedTuple}, fault_po
         # `run_on_editor_task!` runs in a frame of this task, and this task owns
         # the cells: a write from another task is recorded.
         editor.loop_task = current_task()
-        add_cell_writer!(current_task())
+        add_cell_writer!(editor.cell_writer_check, current_task())
         # The server renders the tool set when it starts, so it starts here:
         # a tool that the caller declares between `make_editor` and this call
         # reaches a client too.
@@ -303,7 +303,7 @@ function _run_editor_loop!(editor::Editor; mcp::Union{Bool,NamedTuple}, fault_po
         has_quit = true
     finally
         editor.loop_task = nothing
-        remove_cell_writer!(current_task())
+        remove_cell_writer!(editor.cell_writer_check, current_task())
         editor.has_loop_ended = true
         exception = _end_editor_loop!(editor, server, server_start)
         # An exception of the loop goes on, so the exception of a step goes on
@@ -382,6 +382,11 @@ backend that drives another channel passes its own set (e.g. `Device[Keyboard()]
 document that animates with a clock of its own shows its motion only in an editor
 that has the same clock.
 
+`parts` are the parts of the editor, such as the log that a feed of the editor
+fills: code that has only the editor reads one with [`get_editor_part`](@ref).
+The first print sees them. [`build_editor`](@ref) gives the parts that its
+wrappers make.
+
 `fault_policy` is strict by default: the editor stops at its first fault, so a
 test that forgets the keyword fails loudly. A program that a person starts passes
 `FaultPolicy()` on purpose, and then the loop survives a fault; the one print
@@ -392,7 +397,7 @@ function make_editor(document::Document, projection; backend::Backend,
                      devices::Vector{Device}=_make_default_devices(),
                      feeds::Vector{Feed}=Feed[],
                      fault_policy::FaultPolicy=make_strict_fault_policy(),
-                     clock::Clock=Clock())
+                     clock::Clock=Clock(), parts::AbstractVector=Any[])
     # Through `invokelatest`, as every call of the backend protocol: a
     # backend package adds methods, which would invalidate a resolved call.
     Base.invokelatest(initialize_backend!, backend)
@@ -402,7 +407,7 @@ function make_editor(document::Document, projection; backend::Backend,
         # drawn: the backend opens the windows of the screen inside it.
         Base.invokelatest(open_native_windows!, backend, get_wrapped_document(document))
         editor = Editor(document, projection; backend = backend, devices = devices,
-                        feeds = feeds, fault_policy = fault_policy, clock = clock)
+                        feeds = feeds, fault_policy = fault_policy, clock = clock, parts = parts)
         # The first print runs as a frame does, with its editor as the editor of the
         # evaluation, so a value that it reads asks this editor.
         run_with_evaluation_editor(editor) do

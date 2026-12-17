@@ -30,6 +30,10 @@ mutable struct Editor
     loop_task::Union{Task, Nothing}
     timers::Dict{Symbol, Float64}
     stop_steps::Vector{Any}
+    parts::Vector{Any}
+    background_demands::BackgroundDemands
+    background_work_store::BackgroundWorkStore
+    window_layers::WindowLayers
 end
 ```
 
@@ -519,7 +523,7 @@ Four functions make an editor, and they differ in what they decide for the
 caller:
 
 - `make_editor(document, projection; backend, devices, feeds, fault_policy,
-  clock)` decides nothing. The caller names the backend, and no wrapper is applied. A
+  clock, parts = Any[])` decides nothing. The caller names the backend and the parts, and no wrapper is applied. A
   test and a program that wants exact control call it.
 - `make_editor_parts(document, projection; backend = nothing, feeds = Feed[],
   wrappers...)` applies the wrappers and makes no editor: it is steps 2 and 3
@@ -549,7 +553,7 @@ caller:
 
 The raw constructor has the same shape:
 `Editor(document, projection; backend, devices, clock, tools, faults,
-fault_policy, feeds)`. It builds the state and does nothing else: it starts no
+fault_policy, feeds, parts)`. It builds the state and does nothing else: it starts no
 backend and prints nothing, and its fault policy is strict.
 
 ```julia
@@ -598,8 +602,10 @@ defaults, a `NamedTuple` of options, or `false` to turn off a wrapper that is on
 default. A keyword that no loaded package declares is an error when it is on,
 and is ignored when it is off.
 
+**Parts of the editor.** The field `parts` holds the parts of an editor: at most one of each type. `make_editor` and `Editor(...; parts = Any[...])` take them. A wrapper adds its part with `add_editor_part!(parts::EditorParts, part)` in `wrap_editor!`, and uses the same object in its feeds, its start steps and its stop steps. `find_editor_part(parts::EditorParts, T)` lets a wrapper read the part of a wrapper that ran before it. `get_editor_part(editor, T)` finds the part that `isa T` and throws when there is none. `find_editor_part(editor, T)` answers `nothing` when there is none, and for an object that is no editor. Code that has only the editor reads its part with `get_editor_part` in four cases: an operation that a key binding of a document type makes (`@gestures`), `acquire_document!` and `release_document!` that a pane calls, a document made from its type (`make_insertion_document(::Type{T})`) or from a saved file (`make_pred_document`), and code that a person types in the evaluator or the REPL. Other code gets its part from the object that the builder gave it: a feed, a projection or a step. The session getters, such as `get_session_message_log(; editor)`, answer the part of the editor, and throw for an editor that has no such part. With no editor at all, such as a script that runs outside every window, they answer a new document that nothing keeps. So code that makes an editor with `make_editor` or `Editor` gives the parts that its code reads, and an editor that `build_editor` makes gets them from its wrappers.
+
 **The layers of a window that opens later.** `build_editor` keeps the arguments
-of its wrappers and its backend as a document of the session of the editor,
+of its wrappers and its backend in the field `window_layers` of the editor, a
 `WindowLayers`. `make_window_content(editor, content)` puts around `content` the
 layers that the first window has around its root: the `wrap_window_content` of each
 wrapper of the layer `:container` that is on, from the inside out. So a second window
@@ -825,7 +831,7 @@ A document that stores what a task read, such as a folder, uses these two keywor
 
 A read answers the answer that belongs to the inputs now. Else it answers the last answer, or the default, and the cell is provisional (see [A provisional value](cell.md#a-provisional-value)). It also records a **demand**: the cell and its inputs. A cell whose inputs are provisional records no demand, so a work never runs on values that are still to come. A cell whose demand the editor keeps answers the same at each further read, until the answer comes. A cell that computed where no editor keeps its demand, such as inside a walk that starts no background work, asks again: each read by a computation computes it again, until a read records the demand.
 
-The demands of an editor are a session document, `BackgroundDemands`. A computation adds to it as to a collector outside the graph, and the record wakes the editor. After the print of a frame, `start_background_cell_work!` takes the demands and starts the work of each source on one task. The loop calls it after its first print too. The work posts one `WriteBackgroundAnswersOperation` to the inbox. The operation writes each answer into its cell in a write phase, so only the editor task writes cells. An answer to a demand older than the answer in the cell is dropped. A work that throws is the answer of each cell of its batch, and a read of such a cell throws that exception. `make_editor` prints with its editor in scope, so the first print records its demands.
+The demands of an editor are a field of the editor, `background_demands::BackgroundDemands`. A computation adds to it as to a collector outside the graph, and the record wakes the editor. After the print of a frame, `start_background_cell_work!` takes the demands and starts the work of each source on one task. The loop calls it after its first print too. The work posts one `WriteBackgroundAnswersOperation` to the inbox. The operation writes each answer into its cell in a write phase, so only the editor task writes cells. An answer to a demand older than the answer in the cell is dropped. A work that throws is the answer of each cell of its batch, and a read of such a cell throws that exception. `make_editor` prints with its editor in scope, so the first print records its demands.
 
 An example: a folder of a simulation has 2,000 result files, and each file entry has a record that a background cell holds. One source of the folder reads the heads of the demanded files.
 
@@ -844,7 +850,7 @@ An example: a folder of a simulation has 2,000 result files, and each file entry
 
 The editor keeps one `BackgroundWorkRecord` for each work of a background cell. A record holds the number of the work in the order of the works of the editor, the description of the source, the count of its values, its first three inputs as text of at most 80 characters, the time of its start, the time of its end, the count of failed values, and the message of the first failure. The time of the end is `nothing` while the work runs. A longer text of an input loses its middle, so a path keeps the name of its file, and a tuple, such as the inputs of the read of a file, gives each of its parts a share of the 80 characters, so a long part does not push the others out.
 
-`BackgroundWorkStore(; capacity = 100)` holds the records, oldest first: the last `capacity` records of works that ended, and every record of a work that runs. Its `change_count` grows at each change. `get_background_work_store(editor)` returns the store of an editor, which `get_session_document!` keeps for each editor, as it keeps `BackgroundDemands`.
+`BackgroundWorkStore(; capacity = 100)` holds the records, oldest first: the last `capacity` records of works that ended, and every record of a work that runs. Its `change_count` grows at each change. `get_background_work_store(editor)` returns the field `background_work_store` of the editor.
 
 `start_background_cell_work!` adds the record. The record ends when the editor evaluates `WriteBackgroundAnswersOperation`, which carries the number of its record. The work that `wait_for_cell!` runs on the task that owns the documents also gets a record, when it is given an editor.
 

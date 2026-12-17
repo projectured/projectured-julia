@@ -11,7 +11,7 @@ module ProjecturedMCP
 
 using ProjecturedKernel
 
-using ProjecturedKernel: AgentModule, DocumentModule, FaultModule, LlmModule, ToolModule
+using ProjecturedKernel: AgentModule, DocumentModule, EditorModule, FaultModule, LlmModule, ToolModule
 
 # The two slices of the platform that the adapter uses: the store of the MCP log,
 # which it writes with each call that it answers, and the tasks, whose rows record

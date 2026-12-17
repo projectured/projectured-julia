@@ -23,21 +23,21 @@ _make_reference_binding(modifiers::Vector{Symbol}, place::Symbol, description::S
                                                                      target = _get_reference_target(reference));
                    description, domain = "rst", override = is_selection_change)
 
-const _RST_REFERENCE_BINDINGS = GestureBinding[
+const _RST_REFERENCE_BINDINGS = ImmutableList{GestureBinding}([
     _make_reference_binding([:ctrl], :here, "Follow the reference"),
     _make_reference_binding([:ctrl, :shift], :new_tab, "Open the reference in a new tab"),
     make_tooltip_binding(reference -> isempty(_get_reference_target(reference)) ? nothing :
                                       TooltipNote(; title = "Reference",
-                                                  facts = ["Target" => _get_reference_target(reference)]);
-                         description = "Show the target of the reference")]
+                                                                  facts = ["Target" => _get_reference_target(reference)]);
+                         description = "Show the target of the reference")])
 
 @gestures RstReference begin
     splice(_RST_REFERENCE_BINDINGS)
 end
 
-const _RENDERED_REFERENCE_BINDINGS = GestureBinding[
+const _RENDERED_REFERENCE_BINDINGS = ImmutableList{GestureBinding}([
     _make_reference_binding(Symbol[], :here, "Follow the reference"),
-    _make_reference_binding([:ctrl], :new_tab, "Open the reference in a new tab")]
+    _make_reference_binding([:ctrl], :new_tab, "Open the reference in a new tab")])
 
 get_projection_gesture_bindings(p::RstReferenceToSyntaxNode, iomap) =
     p.show_markers ? GestureBinding[] : _RENDERED_REFERENCE_BINDINGS

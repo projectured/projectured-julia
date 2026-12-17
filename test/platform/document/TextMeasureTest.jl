@@ -1,5 +1,6 @@
 using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, FontMetrics,
-    StyleFont, compute_caret_offsets, get_font_metrics, measure_string
+    FontStore, PlacedGlyph, StyleFont, compute_caret_offsets, compute_font_path,
+    compute_placed_glyphs, find_truetype_font, get_font_metrics, load_truetype_font, measure_string
 
 # The measure a layout asks: the box of a string, the metrics of a font, and the
 # x of each character boundary. The numbers of Ubuntu are its table values:
@@ -75,6 +76,23 @@ function test_text_measure()
         @test compute_caret_offsets(fixed, "abc", ubuntu) == [0.0, 8.0, 16.0, 24.0]
         # A font built again with the same face and size is the same font.
         @test get_font_metrics(fixed, StyleFont(mono.family, mono.size)).ascent == 10.0
+        # A backend draws each character where the measure put it.
+        @test compute_placed_glyphs(fixed, "ab", mono) ==
+              [PlacedGlyph('a', compute_font_path(mono), 0.0), PlacedGlyph('b', compute_font_path(mono), 8.0)]
+    end
+
+    @testset "a measure holds the fonts that it parsed, and another measure holds its own" begin
+        one, other = FontFileMeasure(), FontFileMeasure()
+        measure_string(one, "a", ubuntu)
+        @test collect(keys(one.store.fonts)) == [compute_font_path(ubuntu)]
+        @test isempty(other.store.fonts)
+        path = compute_font_path(ubuntu)
+        @test load_truetype_font(one.store, path) === load_truetype_font(one.store, path)
+        # A file that is not installed is kept as such, and a load of it says so.
+        missing_path = joinpath(dirname(path), "no-such-font.ttf")
+        @test find_truetype_font(one.store, missing_path) === nothing
+        @test haskey(one.store.fonts, missing_path)
+        @test_throws ArgumentError load_truetype_font(one.store, missing_path)
     end
 
 end

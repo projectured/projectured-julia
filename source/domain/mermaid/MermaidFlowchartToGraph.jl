@@ -50,11 +50,11 @@ vertex, and the steps to each group and its title.
 end
 
 # The shape of the vertex of a node, by the shape of the node.
-const _MERMAID_NODE_SHAPES = Dict(:none => :rectangle, :rectangle => :rectangle, :round => :rounded,
-                                  :diamond => :diamond)
+const _MERMAID_NODE_SHAPES = ImmutableTable(:none => :rectangle, :rectangle => :rectangle, :round => :rounded,
+                                            :diamond => :diamond)
 
 # The line style of the edge of a link, by the line of the link.
-const _MERMAID_LINK_LINE_STYLES = Dict(:solid => :solid, :dotted => :dotted, :thick => :thick)
+const _MERMAID_LINK_LINE_STYLES = ImmutableTable(:solid => :solid, :dotted => :dotted, :thick => :thick)
 
 # The vertices, the edges and the groups of `chart`, with the path of the statement
 # of each, and the title of each group.

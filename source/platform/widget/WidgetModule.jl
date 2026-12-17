@@ -20,6 +20,7 @@ using ..FocusModule
 using ..GestureBindingModule
 using ..GestureModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule

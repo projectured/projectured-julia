@@ -45,8 +45,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, Graphics
 using ProjecturedPlatform.InspectorModule: ReferenceInspector, ReferenceInspectorToText,
     SelectionInspector, SelectionInspectorToText
 using ProjecturedPlatform.MessageLogModule: MessageLog, MessageLogFeed, clear_message_log!,
-    get_session_message_log, get_session_message_log_store, install_message_log_capture!,
-    remove_message_log_capture!, take_message_lines!
+    get_session_message_log, install_message_log_capture!, remove_message_log_capture!
 using ProjecturedPlatform.NaturalModule: NaturalToGraphics
 using ProjecturedPlatform.PaneModule: PaneGroup, PaneTab, PaneTree,
     get_pane_tab_title_string
@@ -260,7 +259,7 @@ function test_gesture_log_in_tab()
 _stub = FixedMeasure(10, 18, 6, 0)
 
 session_editor = Editor(PrimitiveString("x"), NaturalToGraphics(measure = _stub);
-                        backend = HeadlessBackend(), devices = Device[])
+                        backend = HeadlessBackend(), devices = Device[], parts = Any[GestureLog()])
 log = get_session_gesture_log(; editor = session_editor)
 
 @testset "opening a log by name gives the log of the editor" begin
@@ -319,15 +318,10 @@ function drawn(node, depth = 0)
 end
 
 session_editor = Editor(PrimitiveString("x"), NaturalToGraphics(measure = _stub);
-                        backend = HeadlessBackend(), devices = Device[])
+                        backend = HeadlessBackend(), devices = Device[], parts = Any[MessageLog()])
 log = get_session_message_log(; editor = session_editor)
-feed = MessageLogFeed(store = get_session_message_log_store(), log = log)
-# The store can hold lines that another test of the session logged, and lines
-# that a take of another test moved past: the feed reads past both, and the log
-# starts empty.
-drain_changes!(feed, nothing)
-clear_message_log!(log)
-previous = install_message_log_capture!()
+feed = MessageLogFeed(log = log)
+capture = install_message_log_capture!(feed.store)
 try
     @testset "the capture records and forwards" begin
         @info "a message the log view keeps"
@@ -341,10 +335,7 @@ try
     end
 
     @testset "a second install does not double every message" begin
-        # Each install wraps the current logger, so two of them would record
-        # every message twice and the view would read as if the program said
-        # everything twice.
-        install_message_log_capture!()
+        @test install_message_log_capture!(feed.store) === capture
         before = length(log.entries)
         @info "once"
         @test drain_changes!(feed, nothing) == 1
@@ -360,8 +351,7 @@ try
         @test occursin("a message the log view keeps", text)
     end
 finally
-    remove_message_log_capture!(previous)
-    take_message_lines!(get_session_message_log_store())
+    remove_message_log_capture!(capture, feed.store)
     clear_message_log!(log)
 end
 

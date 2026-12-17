@@ -15,7 +15,7 @@ using ProjecturedPlatform.DomainModule: accepts_pasted_text
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
     PointReferenceStep, find_reference_box
 using ProjecturedPlatform.LayoutModule: LayoutToGraphics, VerticalLayout
-using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, Point2D, get_theme_value
 using ProjecturedPlatform.TextModule: PrimitiveToText, TextToGraphics
 using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetCard,
     WidgetCardToGraphicsCanvas, WidgetCheckbox, WidgetComposite, WidgetLabel, WidgetTheme,
@@ -23,7 +23,7 @@ using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetCard,
 
 const _FOLD_MEASURE = FixedMeasure(10, 18, 6, 0)
 # The padding of a card in the default theme: a click at `_FOLD_PADDING + 16` is on the title row.
-const _FOLD_PADDING = get_theme_defaults(WidgetTheme).container_padding
+const _FOLD_PADDING = get_theme_value(WidgetTheme, :container_padding)
 _fold_proj() = RecursiveProjection(TypeDispatchingProjection(
     WidgetToGraphics(; measure=_FOLD_MEASURE).dispatch))
 
@@ -263,7 +263,7 @@ function test_widget_card_fold()
                                                      padding = Inset(0, 0, 0, 0)),
                               PrinterContext()).output
         # The themed padding is `container_padding` on each side; the bare card has none.
-        side = get_theme_defaults(WidgetTheme).container_padding
+        side = get_theme_value(WidgetTheme, :container_padding)
         @test Int(bare.w[]) == Int(themed.w[]) - 2side
         @test Int(bare.h[]) == Int(themed.h[]) - 2side
         # An Inset names each side: this one indents and does nothing else.
@@ -367,7 +367,7 @@ function test_widget_card_fold()
         @test strip_reference_types(map_reference_backward(iomap.projection, iomap,
                                                            PointReferenceStep(x0 + 32, y0 + 2))) == caret
         place = map_reference_forward(iomap.projection, iomap, caret)
-        @test place !== nothing && find_reference_box(iomap.output, place; measure = _FOLD_MEASURE) !== nothing
+        @test place !== nothing && find_reference_box(iomap.output, place) !== nothing
         # The card draws the caret, and no caret before.
         mark() = [e for e in iomap.output.elements if e isa GraphicsRect && Int(e.w) == 2]
         @test isempty(mark())

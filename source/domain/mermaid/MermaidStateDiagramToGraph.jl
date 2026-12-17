@@ -35,7 +35,7 @@ struct MermaidStateDiagramToGraph <: Projection end
 const _MERMAID_TERMINAL_STATE = "[*]"
 
 # The shape of a vertex of a state, of the start, of the end and of a note.
-const _MERMAID_STATE_SHAPES = Dict(:state => :rounded, :start => :start, :end => :end, :note => :note)
+const _MERMAID_STATE_SHAPES = ImmutableTable(:state => :rounded, :start => :start, :end => :end, :note => :note)
 
 # The selection and the part under the pointer of `state`, a state that this stage
 # made, are those of the field `field` of `statement`, the statement that names it,

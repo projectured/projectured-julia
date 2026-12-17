@@ -186,7 +186,7 @@ end
 # the place of the node of the view; `nothing` when the text names none.
 function _commit_through_view(view::JsonInsertionView)
     insertion = view.viewed
-    document = _commit_json_insertion(insertion, something(insertion.value, ""))
+    document = _commit_json_insertion(InsertionCandidates(), something(insertion.value, ""), Any)
     document === nothing ? nothing : _replace_node(document)
 end
 
@@ -194,7 +194,8 @@ end
     KeyPress('\n')   => "Commit insertion" => _commit_through_view(doc)
     KeyDown(:escape) => "Cancel insertion" => _replace_node(get_nothing_document(JsonInsertion)())
     KeyPress('\t')   => "Accept completion" =>
-        make_completion_operation(doc.viewed, get_selection(doc); completion = _complete_json_insertion)
+        make_completion_operation(doc.viewed, get_selection(doc);
+                                  completion = (insertion, place) -> _complete_json_insertion(name_completion, insertion, place))
     # Each place of JSON takes a document of any domain, so the place of JSON can
     # become the place of every domain.
     KeyDown(:insert) => "Widen the insertion to every domain" => make_insertion_widen_operation(doc.viewed)

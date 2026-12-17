@@ -28,34 +28,35 @@ the dependency-free in-memory `HeadlessBackend` test double lives in
 ## Layered structure
 
 The package is organized around a strict layered architecture with per-layer
-guards, docs, and tests. [system-anatomy.md](../../design/system-anatomy.md#the-23-kernel-layers)
-carries the same 23 layers as a repository-wide table; this list adds the
+guards, docs, and tests. [system-anatomy.md](../../design/system-anatomy.md#the-24-kernel-layers)
+carries the same 24 layers as a repository-wide table; this list adds the
 per-layer key types and files a kernel contributor needs:
 
 ```
-Layer 1  — fault/       the fault record, the store, the barrier and the report — what lets the editor survive a failure; it names no document and no projection
-Layer 2  — performance/ the performance counters and the frame measurements of an editor
-Layer 3  — cell/        the Cell kinds — ReactiveCell/MutableCell/ImmutableCell, Computation and @computation
-Layer 4  — struct/      @cell_struct and the builders of a struct of cells (CellStructPlan)
-Layer 5  — clock/       the animation clock — Clock (a @cell_struct), get_reactive_clock_time/get_clock_time, set_clock_time!
-Layer 6  — event/       the input events (Event, ModifierKeys, KeyDown/KeyPress/Mouse*/Window*) + WindowInput
-Layer 7  — device/      Device abstract + the Keyboard/Mouse/Display devices (physical properties)
-Layer 8  — gesture/     the gestures (Gesture, MouseClick/MouseDwell/KeyChord), the pattern language (GesturePattern, @gesture_case) and the recognitions (GestureRecognition, ChordRecognition/ClickRecognition/DwellRecognition)
-Layer 9  — backend/     Backend + the device I/O, display-size, and device-config seams
-Layer 10 — document/    the Document contract + @document
-Layer 11 — reference/   reference paths + @reference / @reference_case DSLs
-Layer 12 — selection/   the selection primitives (get/clear/set/replace_selection!) — a document's current-focus state, a reference stored on a document
-Layer 13 — operation/   Operation + evaluate_operation + the traversal and reroot seams
-Layer 14 — intent/      Intent, the unit that flows back through the readers, and CollectIntents
-Layer 15 — binding/     gesture → operation bindings, @gestures/@gesture_set, read_gesture
-Layer 16 — iomap/       the IoMap contract (IoMap + accessors) + the concrete IO maps (SimpleIoMap/ChildrenIoMap/ContentIoMap, @iomap) + the child reconcilers (make_reconciled_child_iomaps_cell/make_reconciled_child_iomap_cell)
-Layer 17 — projection/  ProjectionInterface/PrinterContext + @projection macro + ProjectionTemplate + the projection-typed gesture-binding seam (the concrete combinators live in the platform's projection slice)
-Layer 18 — tool/        the editor's capability surface — Tool/Resource/ToolSet, execute_julia_code!, doc/API search, register_default_tools! (side-stack)
-Layer 19 — llm/         the LLM provider abstraction — Llm, stream_turn/render_tool_schema, LlmMessage/LlmRequest, LlmEvent (side-stack)
-Layer 20 — agent/       the AI control surface — AgentModule, with the inbound MCP seam and the outbound Agent and run_turn! loop (side-stack)
-Layer 21 — feed/        the feed contract — a registered inflow that the editor moves into a target document once per frame
-Layer 22 — editor/      the run_editor! loop — run_read_stage!, run_evaluate_stage!, run_print_stage! and the frame
-Layer 23 — playback/    scripted live playback — a timeline that fires in the editor loop on a wall-clock schedule
+Layer 1  — immutable/   the collections that can not change — ImmutableTable, ImmutableList and ImmutableSet; a global constant of data holds one; it uses no other layer
+Layer 2  — fault/       the fault record, the store, the barrier and the report — what lets the editor survive a failure; it names no document and no projection
+Layer 3  — performance/ the performance counters and the frame measurements of an editor
+Layer 4  — cell/        the Cell kinds — ReactiveCell/MutableCell/ImmutableCell, Computation and @computation
+Layer 5  — struct/      @cell_struct and the builders of a struct of cells (CellStructPlan)
+Layer 6  — clock/       the animation clock — Clock (a @cell_struct), get_reactive_clock_time/get_clock_time, set_clock_time!
+Layer 7  — event/       the input events (Event, ModifierKeys, KeyDown/KeyPress/Mouse*/Window*) + WindowInput
+Layer 8  — device/      Device abstract + the Keyboard/Mouse/Display devices (physical properties)
+Layer 9  — gesture/     the gestures (Gesture, MouseClick/MouseDwell/KeyChord), the pattern language (GesturePattern, @gesture_case) and the recognitions (GestureRecognition, ChordRecognition/ClickRecognition/DwellRecognition)
+Layer 10 — backend/     Backend + the device I/O, display-size, and device-config seams
+Layer 11 — document/    the Document contract + @document
+Layer 12 — reference/   reference paths + @reference / @reference_case DSLs
+Layer 13 — selection/   the selection primitives (get/clear/set/replace_selection!) — a document's current-focus state, a reference stored on a document
+Layer 14 — operation/   Operation + evaluate_operation + the traversal and reroot seams
+Layer 15 — intent/      Intent, the unit that flows back through the readers, and CollectIntents
+Layer 16 — binding/     gesture → operation bindings, @gestures/@gesture_set, read_gesture
+Layer 17 — iomap/       the IoMap contract (IoMap + accessors) + the concrete IO maps (SimpleIoMap/ChildrenIoMap/ContentIoMap, @iomap) + the child reconcilers (make_reconciled_child_iomaps_cell/make_reconciled_child_iomap_cell)
+Layer 18 — projection/  ProjectionInterface/PrinterContext + @projection macro + ProjectionTemplate + the projection-typed gesture-binding seam (the concrete combinators live in the platform's projection slice)
+Layer 19 — tool/        the editor's capability surface — Tool/Resource/ToolSet, execute_julia_code!, doc/API search, register_default_tools! (side-stack)
+Layer 20 — llm/         the LLM provider abstraction — Llm, stream_turn/render_tool_schema, LlmMessage/LlmRequest, LlmEvent (side-stack)
+Layer 21 — agent/       the AI control surface — AgentModule, with the inbound MCP seam and the outbound Agent and run_turn! loop (side-stack)
+Layer 22 — feed/        the feed contract — a registered inflow that the editor moves into a target document once per frame
+Layer 23 — editor/      the run_editor! loop — run_read_stage!, run_evaluate_stage!, run_print_stage! and the frame
+Layer 24 — playback/    scripted live playback — a timeline that fires in the editor loop on a wall-clock schedule
 ```
 
 Every kernel file lives under a declared layer folder. The **layered guard** in
@@ -74,7 +75,7 @@ include-order guard (see below).
 
 ## Dependency diagram — what depends on what
 
-**The twenty-three layers *are* the dependency diagram.** A layer imports only layers below
+**The twenty-four layers *are* the dependency diagram.** A layer imports only layers below
 it. That is the whole rule, and the static guard enforces it exactly, so there is
 no second grouping to learn. What the plain stack does not show is the two places
 the shape is more interesting than "N depends on N−1":
@@ -87,12 +88,12 @@ the shape is more interesting than "N depends on N−1":
 generic *declarations* (`function f end`) and nothing else. A higher layer, or a
 higher *package*, extends them by adding methods at its own definition site, so a
 lower layer never names its implementors and no cycle is needed. `ReferenceStep` is
-the clearest case: `ProjectionReferenceStep` (layer 17), `PointReferenceStep`, and the
+the clearest case: `ProjectionReferenceStep` (layer 18), `PointReferenceStep`, and the
 text-selection siblings `TextRangeReferenceStep`/`TextColumnReferenceStep`/`TextSpanReferenceStep`
 (all in the platform) subtype it and register
-their navigation through `evaluate_reference_step`, with no edit to layer 11.
+their navigation through `evaluate_reference_step`, with no edit to layer 12.
 
-**The agent stack is a side-stack.** The editor (layer 22) reaches it only through
+**The agent stack is a side-stack.** The editor (layer 23) reaches it only through
 the factory seam `make_agent_server(:mcp, editor)` declared in
 `agent/AgentInterface.jl` (`AgentModule`), so the editor does **not** depend on
 `ProjecturedMCP`, `ProjecturedAnthropic` or `ProjecturedOllama`. These opt-in
@@ -161,6 +162,7 @@ Each layer lives in its own folder under [source/kernel/](../../../source/kernel
 
 | Folder | Holds |
 | --- | --- |
+| `immutable/` | `ImmutableModule` — the collections that can not change, `ImmutableTable`, `ImmutableList` and `ImmutableSet` (see [immutable.md](immutable.md)) |
 | `fault/` | `FaultModule` — the fault record, the store, the policy, the barrier and the report (see [fault.md](fault.md)) |
 | `performance/` | `PerformanceModule` — the per-frame performance counters and the frame measurement store of an editor, `FrameMeasurementStore` (see [performance.md](performance.md)) |
 | `cell/` | the reactive engine — `AbstractCell` and the `ReactiveCell` / `MutableCell` / `ImmutableCell` kinds (see [cell.md](cell.md)) |

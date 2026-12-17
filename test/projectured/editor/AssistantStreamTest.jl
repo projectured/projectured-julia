@@ -22,6 +22,7 @@ using ProjecturedPlatform.AssistantModule: ASSISTANT_ANSWER_INSTRUCTIONS, AgentE
 using ProjecturedPlatform.ConversationModule: ConversationConversation, ConversationPart,
     ConversationTurn, EvaluatorForm
 using ProjecturedPlatform.PrimitiveModule: PrimitiveString
+using ProjecturedPlatform.TaskModule: TaskGroupList
 using ProjecturedPlatform.TextModule: PrimitiveStringToTextBlock
 
 # A backend that shows held frames and counts the code units that prepare them, and
@@ -75,7 +76,7 @@ end
 _stream_make_editor(a::Assistant, backend; fault_policy = make_strict_fault_policy()) =
     Editor(a, make_assistant_projection_example(); backend, devices = Device[],
            tools = register_default_tools!(ToolSet()), fault_policy,
-           feeds = Feed[AgentEventFeed()])
+           feeds = Feed[AgentEventFeed()], parts = Any[TaskGroupList()])
 
 # The queues of turns that the feeds of `editor` still hold.
 _stream_count_turn_sources(editor) =

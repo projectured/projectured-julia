@@ -34,6 +34,7 @@ module MermaidModule
 
 using ..ChartModule
 using ..GraphModule
+using ..ImmutableModule
 using ..SequenceChartModule
 
 # Imported to extend: this module adds a method to each of these.

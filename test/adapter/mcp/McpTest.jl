@@ -11,7 +11,7 @@ using ProjecturedKernel.AgentModule: get_agent_server_access, make_agent_server,
     start_agent_server!, stop_agent_server!
 using ProjecturedKernel.DeviceModule: Device
 using ProjecturedKernel.DocumentModule: DocumentWalk, get_document_title
-using ProjecturedKernel.EditorModule: Editor, drain_operations!, post_operation!,
+using ProjecturedKernel.EditorModule: Editor, drain_operations!, get_editor_part, post_operation!,
     run_editor!
 using ProjecturedKernel.FaultModule: get_fault_records
 using ProjecturedKernel.FeedModule: Feed, drain_changes!
@@ -23,8 +23,7 @@ using ProjecturedKernel.ReferenceModule: ConcreteReference, EmptyReference,
     search_references, strip_reference_types
 using ProjecturedPlatform.AssistantModule: Assistant
 using ProjecturedPlatform.FileSystemModule: Workspace
-using ProjecturedPlatform.McpLogModule: McpLog, McpLogFeed, get_session_mcp_log_store,
-    take_mcp_calls!
+using ProjecturedPlatform.McpLogModule: McpLogFeed, McpLogStore, read_mcp_calls
 using ProjecturedPlatform.MessageLogModule: MessageLogLogger, MessageLogStore,
     take_message_lines!
 using ProjecturedPlatform.PaneModule: PaneGroup, PaneSplit, PaneTab, PaneTree,
@@ -151,31 +150,33 @@ end
 
 function test_search_guides()
     @testset "search_guides" begin
+        set = ToolSet()
         # A term that should appear in the guides
-        result = search_guides("selection")
+        result = search_guides(set, "selection")
         @test isa(result, String)
         @test occursin("resource://guide/", result)
 
         # Limit is honoured (count the per-hit "resource://guide/" headers)
-        result_one = search_guides("selection"; limit=1)
+        result_one = search_guides(set, "selection"; limit=1)
         @test count("resource://guide/", result_one) <= 1
 
         # No match
-        result_none = search_guides("zzzznotarealword")
+        result_none = search_guides(set, "zzzznotarealword")
         @test occursin("No documentation matches", result_none)
 
         # Empty / too-short query
-        @test occursin("Provide a search query", search_guides("a"))
+        @test occursin("Provide a search query", search_guides(set, "a"))
 
         # Regex dispatch
-        @test occursin("resource://guide/", search_guides(r"selection"))
+        @test occursin("resource://guide/", search_guides(set, r"selection"))
     end
 end
 
 function test_search_api()
     @testset "search_api" begin
+        set = ToolSet()
         # A function that definitely exists
-        result = search_api("replace_selection")
+        result = search_api(set, "replace_selection")
         @test isa(result, String)
         @test occursin("replace_selection", result)
 
@@ -183,22 +184,22 @@ function test_search_api()
         @test occursin("read_function_documentation", result) || occursin("resource://", result)
 
         # kind filter restricts results to classes (structs)
-        result_class = search_api("conversation"; kind="class")
+        result_class = search_api(set, "conversation"; kind="class")
         @test isa(result_class, String)
         @test !occursin("— function", result_class)
 
         # No match
-        @test occursin("No API matches", search_api("zzzznotarealword"))
+        @test occursin("No API matches", search_api(set, "zzzznotarealword"))
 
         # Too-short query
-        @test occursin("Provide a search query", search_api("a"))
+        @test occursin("Provide a search query", search_api(set, "a"))
 
         # Regex dispatch: a Regex query searches by pattern
-        @test occursin("replace_selection", search_api(r"replace_selection"))
+        @test occursin("replace_selection", search_api(set, r"replace_selection"))
         # regex is case-sensitive by default (matched against original-case text)
-        @test occursin("No API matches", search_api(r"REPLACE_SELECTION"))
+        @test occursin("No API matches", search_api(set, r"REPLACE_SELECTION"))
         # ... the i flag restores case-insensitivity
-        @test occursin("replace_selection", search_api(r"REPLACE_SELECTION"i))
+        @test occursin("replace_selection", search_api(set, r"REPLACE_SELECTION"i))
     end
 end
 
@@ -507,25 +508,21 @@ end
 # one leaves the tools as they are.
 function test_assistant_turn_binds_meaning_model()
     @testset "an assistant turn binds its meaning model" begin
-        ToolModule._MEANING_FOLDER[] = mktempdir()
-        try
-            tools = register_default_tools!(ToolSet())
-            a = Assistant(; llm = FakeLlm("ok"; meaning_model = "assistant-turn"))
-            a.input.value = "hello"
-            evaluate_operation((document = a, tools = tools), SubmitProseOperation(a))
-            @test _wait_for_turn_end(a) === :idle
-            @test tools.meaning_model isa MeaningModel
-            @test tools.meaning_model.name == "fake/assistant-turn"
+        folder = mktempdir()
+        tools = register_default_tools!(ToolSet(; meaning_folder = folder))
+        a = Assistant(; llm = FakeLlm("ok"; meaning_model = "assistant-turn"))
+        a.input.value = "hello"
+        evaluate_operation((document = a, tools = tools), SubmitProseOperation(a))
+        @test _wait_for_turn_end(a) === :idle
+        @test tools.meaning_model isa MeaningModel
+        @test tools.meaning_model.name == "fake/assistant-turn"
 
-            plain_tools = register_default_tools!(ToolSet())
-            plain = Assistant(; llm = FakeLlm("ok"))
-            plain.input.value = "hello"
-            evaluate_operation((document = plain, tools = plain_tools), SubmitProseOperation(plain))
-            @test _wait_for_turn_end(plain) === :idle
-            @test plain_tools.meaning_model === nothing
-        finally
-            ToolModule._MEANING_FOLDER[] = ""
-        end
+        plain_tools = register_default_tools!(ToolSet(; meaning_folder = folder))
+        plain = Assistant(; llm = FakeLlm("ok"))
+        plain.input.value = "hello"
+        evaluate_operation((document = plain, tools = plain_tools), SubmitProseOperation(plain))
+        @test _wait_for_turn_end(plain) === :idle
+        @test plain_tools.meaning_model === nothing
     end
 end
 
@@ -620,8 +617,10 @@ end
 # logger that was there before back, and a test puts the logger it found back
 # too, so a server that fails to start leaves no foreign logger behind.
 
+# The system chooses the port, so two test processes that look for one at the same
+# time get two ports.
 function _find_free_mcp_port()
-    port, listener = listenany(ip"127.0.0.1", 20000)
+    port, listener = listenany(ip"127.0.0.1", 0)
     close(listener)
     Int(port)
 end
@@ -923,16 +922,15 @@ end
 
 # The MCP log holds each call that a client makes, in order: a read of a
 # resource, a call of code that answers, and a call of code that throws, which is
-# a fault. The client posts real requests to the server of a running loop.
+# a fault. The client posts real requests to the server of a running loop. The log
+# belongs to one editor, so a call that a tool of another editor answers is not in it.
 function test_mcp_log()
     @testset "the MCP log holds the calls that a client made" begin
         port = _find_free_mcp_port()
-        log = McpLog()
-        store = get_session_mcp_log_store()
-        take_mcp_calls!(store)
-        feed = McpLogFeed(; store, log)
+        feed = McpLogFeed()
+        log = feed.log
         editor = Editor(JsonString("x"), IdentityProjection(); backend = HeadlessBackend(),
-                        devices = Device[], feeds = Feed[feed])
+                        devices = Device[], feeds = Feed[feed], parts = Any[feed.store, log])
         answers = String[]
         @async begin
             try
@@ -969,6 +967,15 @@ function test_mcp_log()
         @test !marks_error(answers[2]) && marks_error(answers[3]) && marks_error(answers[4])
         @test all(e -> e.duration >= 0, entries)
         @test log.count == 4 && log.faults == 2
+        # A tool of another editor writes into the store of that editor alone.
+        other = Editor(JsonString("x"), IdentityProjection(); backend = HeadlessBackend(),
+                       devices = Device[], parts = Any[McpLogStore()])
+        probe = Tool("probe_other"; description = "a tool of the test", parameters = NamedTuple[],
+                     handler = (_, _) -> "fine")
+        only(render_mcp_tools(other, [probe])).handler(Dict{String,Any}())
+        (calls, _) = read_mcp_calls(get_editor_part(other, McpLogStore), 1)
+        @test [call.name for call in calls] == ["probe_other"]
+        @test drain_changes!(feed, editor) == 0 && log.count == 4
     end
 end
 

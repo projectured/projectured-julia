@@ -21,11 +21,18 @@ isavailable() =
     isfile(libadaptagrams_shim) &&
     Libdl.dlopen(libadaptagrams_shim; throw_error = false) !== nothing
 
-# Said once per session, not once per layout. A fresh checkout has no shim, and an
-# error on every layout would stop whatever is drawing rather than draw it. Warning once and drawing with a pure-Julia engine
-# is the useful answer, and the layout records which engine really ran, so
-# nothing is silent about it.
+# Said once in each process, not once for each layout. A fresh checkout has no
+# shim, and an error on every layout would stop whatever is drawing rather than
+# draw it. Warning once and drawing with a pure-Julia engine is the useful answer,
+# and the layout records which engine really ran, so nothing is silent about it.
 const _WARNED_UNAVAILABLE = Ref(false)
+
+# A load starts with no warning said, so a warning of the precompile workload does
+# not hide the warning of the process.
+function __init__()
+    _WARNED_UNAVAILABLE[] = false
+    nothing
+end
 
 function _warn_unavailable_once()
     _WARNED_UNAVAILABLE[] && return nothing

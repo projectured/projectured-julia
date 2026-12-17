@@ -43,11 +43,10 @@ few keyword arguments worth knowing:
 | `scrolling=true` | Wraps the document/projection in the scrolling wrapper so you can drive layout that exceeds the viewport. |
 | `shell=true` | Embeds the example inside a `WidgetShell` (a menu bar, a toolbar, and a status bar that names the example). |
 | `tooltip=true` | Opens a sibling window showing the *current selection*'s reference (compact + human-readable) while a selection is set. |
-| `reset=true` | Rebuilds a fresh `document`/`projection` from the example's factories. Use this after an interactive session has mutated the cached instance. |
 | `gesture_log=true` | Shows a panel in the top-right corner with the last gestures and the operation each one made. See [The gesture log overlay](#the-gesture-log-overlay). |
 
-If you get a stale-state bug, try `run_example("foo"; reset=true)` first,
-since the `Example` struct caches one shared instance per example.
+Each run starts from a fresh document and projection: the `Example` struct keeps
+no built instance, so an edit in one run does not reach the next.
 
 To drive the same example from a browser instead of an SDL window, pass a
 [web backend](../package/kernel/devices-and-backends.md#webbackend) to
@@ -144,7 +143,8 @@ Wrap your own pipeline the same way the gallery does:
 
 ```julia
 log = GestureLog(; capacity = 20)
-overlay = GestureLogOverlayProjection(inner = my_projection, log = log)
+content = make_gesture_log_content_projection(; measure)
+overlay = GestureLogOverlayProjection(; inner = my_projection, log, content)
 root = GestureLogRecordingProjection(inner = my_screen_projection, log = log)
 ```
 
@@ -462,7 +462,7 @@ julia> before = held(compute_held_memory(editor; small...));   # after cycle 130
 
 julia> after = held(compute_held_memory(editor; small...));    # after cycle 230
 
-julia> path = ".session_documents[DocumentHolders].counts[#b261e0 Navigator].key.back.elements";
+julia> path = only(p for p in keys(before) if endswith(p, ".key.back.elements"));   # the Back list of a navigator
 
 julia> before[path], after[path]
 (1027639, 1824291)
@@ -584,7 +584,7 @@ you need an on-disk fixture.
 
 1. `using Revise, ProjecturedREPL; use_every_module!()` to pull in everything.
 2. `print_example("name")` to confirm the printer doesn't blow up.
-3. `run_example("name"; reset=true)` to see it on screen.
+3. `run_example("name")` to see it on screen.
 4. If something is wrong, grab `ex = some_example; ex.document, ex.projection`
    and step through `print_document` / `read_intent` /
    `evaluate_operation` by hand.

@@ -103,7 +103,7 @@ end
 # `content` in front. When the content does not answer, the file's own gestures
 # answer: Ctrl+S and F5. A collection takes both, merged, and an operation
 # with a route follows it through `content`.
-const _CONTENT_STEPS = (FieldReferenceStep("content"),)
+const _CONTENT_STEPS = (ICFieldReferenceStep("content"),)
 
 # The card of a repeat reads the gesture itself, by its coordinates, so a click on its
 # chevron folds it.

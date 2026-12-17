@@ -28,6 +28,7 @@ using ..FocusModule
 using ..GestureBindingModule
 using ..GestureModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule
@@ -63,7 +64,8 @@ import ..ProjectionModule: print_document, map_reference_forward, map_reference_
 import ..GestureBindingModule: read_gesture
 import ..SerializationModule: pred_arguments, make_pred_document, is_pred_constructible
 import ..NavigatorModule: find_navigator_address
-import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explorer_entry_type
+import ..TreeModule: get_tree_children_steps, format_tree_node_label, is_explorer_entry_type,
+                     is_session_explorer_entry_type
 import ..NaturalModule: make_natural_graphics_rows
 
 export AbstractTask, TaskResult, ResultCodes, RUN_RESULT_CODES, TEST_RESULT_CODES,
@@ -96,14 +98,13 @@ export BuildStepTask, BuildCommandTask, BuildCopyTask, BuildRemoveTask, BuildSte
        read_dependency_file, find_build_step_input_files, is_build_step_up_to_date
 export ProgramTask, ProgramResult
 export TaskFeedStore, get_session_task_feed_store, register_task_execution!,
-       record_task_execution_sync!, has_task_feed_entries, drain_task_feed!, TaskFeed,
-       make_task_feeds
+       record_task_execution_sync!, has_task_feed_entries, drain_task_feed!, TaskFeed
 export TaskDocument, is_task_search_field, find_task_document_group, get_current_task_execution,
        get_task_document_status,
        get_task_document_result, collect_task_document_lines, start_task!,
        wait_task_document, stop_task!, reset_task_document!, add_task_execution!,
        get_earlier_task_executions
-export TaskGroupDocument, make_task_group_identifier, get_task_group,
+export TaskGroupDocument, get_task_group,
        get_task_group_document_summary, get_task_group_document_counts,
        wrap_task_group_document, find_task_group_document, get_task_group_preparation,
        describe_task_group_preparation, start_task_group_document!,
@@ -116,7 +117,7 @@ export WorkStarter, WORK_STARTER_KINDS, get_work_starter, describe_work_starter,
        get_work_item_identifier, describe_work_item_kind, stop_work_item!, describe_work_item,
        StartTaskOperation
 export TaskGroupList, get_session_task_group_list, ClosedTaskGroup, collect_task_group_documents,
-       collect_work_items, add_task_group!, remove_task_group!
+       collect_work_items, add_task_group!, make_task_identifier, remove_task_group!
 export TaskTheme, ScaledTaskTheme
 export TaskGroupDocumentToWidgetPane, make_task_progress_bar, make_task_state_badge, make_task_error_line,
        make_task_group_tab_title, TaskGroupListToWidgetPane,

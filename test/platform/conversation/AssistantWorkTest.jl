@@ -74,7 +74,7 @@ function test_assistant_work()
             a, connection = _make_worked_assistant()
             work = AssistantWork(a)
             navigator = Navigator(work)
-            editor, backend = _work_page_editor(navigator)
+            editor, backend = _work_page_editor(navigator; tabs = true, assistant_list = true)
             child = only(collect(a.agent_work.subagents))
             _work_page_double_click!(editor, backend, "Explore"; exact = true)
             @test get_navigator_page(navigator) === child
@@ -143,7 +143,7 @@ function test_assistant_work()
             ended = AgentBackgroundTaskUpdate("bg1"; status = :completed,
                                               end_time = execution.start_time + 2)
             apply_agent_event!((document = a,), a, ended)
-            drain_task_feed!()
+            wait_task_document(document)
             @test format_tree_node_label(document) == "watch the build"
             @test get_document_decoration(document).detail == format_elapsed_time(2.0; precision = 1)
             @test [count.text for count in get_document_decoration(document).counts] == ["DONE"]
@@ -338,7 +338,8 @@ function test_assistant_work()
 
         @testset "a group that a tool call starts names the assistant and the call, and the page lists it" begin
             tasks_editor = Editor(PrimitiveString("tasks"), NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
-                                  backend = HeadlessBackend(), devices = Device[])
+                                  backend = HeadlessBackend(), devices = Device[],
+                                  parts = Any[TaskFeedStore(), TaskGroupList(), AssistantList(), MessageLog()])
             set = register_default_tools!(ToolSet())
             started = Ref{Any}(nothing)
             program = ProgramTask(["true"]; working_directory = tempdir(), name = "true")
@@ -352,7 +353,7 @@ function test_assistant_work()
                                                   stop_reason = "tool_use"),
                                make_scripted_turn(make_scripted_say("Done."; delay = 0); stop_reason = "end_turn")])
             a = Assistant(; llm)
-            @test occursin(r"^A\d+$", a.identifier)
+            @test startswith(a.identifier, "A") && Assistant(; llm).identifier != a.identifier
             @test make_document_duplicate(a).identifier != a.identifier
             a.input.value = "Start it."
             evaluate_operation((document = a, tools = set), SubmitProseOperation(a))
@@ -401,13 +402,14 @@ end
 
 # An editor whose document is `document`, drawn by the natural renderer with the
 # rows `extra` in front of its own, after its first frame.
-function _work_page_editor(document; tabs::Bool = false, extra = Pair{Type,Any}[])
+function _work_page_editor(document; tabs::Bool = false, assistant_list::Bool = false,
+                           extra = Pair{Type,Any}[])
     backend = HeadlessBackend()
     natural = NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0), extra)
     editor = EditorModule.build_editor(document, natural; backend,
                                        devices = Device[Keyboard(), Mouse(), Display()],
                                        window = false, tabs, appearance = false,
-                                       settings = false)
+                                       settings = false, assistant_list)
     EditorModule.run_frame!(editor)
     (editor, backend)
 end

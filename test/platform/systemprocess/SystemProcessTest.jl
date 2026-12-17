@@ -337,7 +337,7 @@ function test_system_process()
             # load of a shared machine; the sleeper outlives the bound, and the stop below ends it.
             deadline = time() + 60
             while get_task_document_status(task) !== :running && time() < deadline
-                drain_task_feed!()
+                drain_task_feed!(group)
                 sleep(0.05)
             end
             process_id = get_current_task_execution(task).process_id
@@ -347,7 +347,7 @@ function test_system_process()
             tree = getfield(task, :process_tree)[]
             @test tree isa SystemProcessTree && collect(tree.root_process_ids) == [process_id]
             while !any(startswith(string(process_id, "  ")), texts()) && time() < deadline
-                drain_task_feed!()
+                drain_task_feed!(group)
                 sleep(0.1)
             end
             @test any(startswith(string(process_id, "  ")), texts())

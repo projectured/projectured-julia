@@ -45,7 +45,7 @@
 _format_mermaid_text(text::AbstractString) = replace(text, '\n' => "<br/>")
 
 # The words of a direction, `TD` for `:tb`.
-const _MERMAID_DIRECTION_WORDS = Dict(:tb => "TD", :bt => "BT", :lr => "LR", :rl => "RL")
+const _MERMAID_DIRECTION_WORDS = ImmutableTable(:tb => "TD", :bt => "BT", :lr => "LR", :rl => "RL")
 
 _format_mermaid_direction(direction::Symbol) = get(_MERMAID_DIRECTION_WORDS, direction, "TD")
 
@@ -65,8 +65,8 @@ end
 _is_mermaid_link_text_quoted(text::AbstractString) = occursin(r"[\"\[\](){}|]", text)
 
 # The brackets of a node of `shape`, with the quotes of its text.
-const _MERMAID_SHAPE_BRACKETS = Dict(:rectangle => ("[\"", "\"]"), :round => ("(\"", "\")"),
-                                     :diamond => ("{\"", "\"}"))
+const _MERMAID_SHAPE_BRACKETS = ImmutableTable(:rectangle => ("[\"", "\"]"), :round => ("(\"", "\")"),
+                                               :diamond => ("{\"", "\"}"))
 
 # The words of a placement of a note of a sequence diagram.
 _format_mermaid_note_placement(placement::Symbol) =

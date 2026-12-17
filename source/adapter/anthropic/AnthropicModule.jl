@@ -21,6 +21,7 @@ using JSON3
 # Imported to extend: this module adds a method to each of these.
 import ..LlmModule: stream_turn, render_tool_schema, make_llm, get_default_llm_model
 
+using ..ImmutableModule
 using ..LlmModule
 using ..ToolModule
 

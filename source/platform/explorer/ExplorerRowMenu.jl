@@ -156,7 +156,7 @@ function _make_command_items(document)
 end
 
 # A right click on a row opens its menu, wherever the selection is.
-const _EXPLORER_POINTER_BINDINGS = GestureBinding[
+const _EXPLORER_POINTER_BINDINGS = ImmutableList{GestureBinding}([
     GestureBinding(MouseClickPattern(:right), (explorer, gesture, _) -> _make_row_menu_operation(explorer, gesture);
                    description = "Show the menu of the row", domain = "context menu",
-                   name = "Show the menu of the row")]
+                   name = "Show the menu of the row")])

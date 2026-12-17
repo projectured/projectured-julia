@@ -291,7 +291,8 @@ function test_reactive_surface()
     # 1. No edit, no invalidation. If this fails, every projection looks
     #    reactive and the harness proves nothing.
     example = examples[findfirst(e -> e.name == "json", examples)]
-    root = print_document(example.projection, example.document)
+    document = example.document
+    root = print_document(example.projection, document)
     nodes = iomap_nodes(root)
     surface = reactive_surface(nodes[1])
     moved = invalidated(surface)
@@ -306,7 +307,7 @@ function test_reactive_surface()
     #    output cell has none. The property is that the input moves the output,
     #    so the write goes where the property says it goes.
     input_cells = LocalityCell[]
-    _collect_locality!(example.document, nothing, :_, Set{UInt64}(), input_cells,
+    _collect_locality!(document, nothing, :_, Set{UInt64}(), input_cells,
                        Set{UInt64}(), String[], 0)
     writable = nothing
     for lc in input_cells

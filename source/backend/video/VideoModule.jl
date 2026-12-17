@@ -27,6 +27,7 @@ using ..DeviceModule
 using ..EventModule
 using ..GestureModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..IntentModule
 using ..OperationModule
 using ..ProjectionModule

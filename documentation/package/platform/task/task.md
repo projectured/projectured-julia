@@ -132,15 +132,15 @@ memory. It also counts the lines of each mark that the kind gives
 (`first_mark_lines`).
 
 **Every line is in a file.** The reader of a stream writes each line to the file
-of the stream, `path` of its `TaskOutput`: `<n>.stdout` and `<n>.stderr`, the
-same `n` for both streams of one execution. The file is flushed at most five
+of the stream, `path` of its `TaskOutput`: `<name>.stdout` and `<name>.stderr`, the
+same `name` for both streams of one execution. The file is flushed at most five
 times a second while lines come, and once at the end, so a view that reads it
 while the process runs is at most that far behind. The folder is the one of the
 kind (`get_task_output_folder`), or the folder of the process,
 `get_session_output_folder!()`: `projectured/task-output/<process>` under the state
 folder of the user (`XDG_STATE_HOME`, or `~/.local/state`), never the temporary
 folder, which can be a disk in memory. The process removes its folder when it
-ends, and the first use removes the folders of processes that no longer run. A
+ends, and the call that makes it removes the folders of processes that no longer run. A
 close of a group (`remove_task_group!`) removes the files of its tasks at every
 depth (`remove_task_output_files!`); a folder that can not be made leaves the
 stream with its bounded lines alone.
@@ -331,8 +331,8 @@ marks work.
 current execution in `running`, and the shadow of every execution of the task in
 `executions`, the newest last, a `CellVector`, so a selection goes into the page
 of an execution. A task with no group and an `identifier` is a task alone, a row
-of the task list of its own (below): `identifier` is `T…` from the counter of the
-groups, `title` is what its row calls it, and `started_by` is who started it. It holds nothing that a kind of task knows: a view asks the task
+of the task list of its own (below): `identifier` is `T…` from the list that shows
+the row, `title` is what its row calls it, and `started_by` is who started it. It holds nothing that a kind of task knows: a view asks the task
 for its columns, its facts and its buttons. `group` holds, in a `Ref`, the group
 document of the task and its place in it, which `wrap_task_group_document` sets
 (`find_task_document_group`); a walk and a copy of the documents do not go round
@@ -358,31 +358,36 @@ adds at most those lines for each task that ran again, until the group is
 closed.
 
 No reader of a process writes a cell. A `TaskFeedStore` holds each execution
-that runs with its shadow, its owner, the document that shows it, and its
-editor. `drain_task_feed!(store; editor)` syncs each shadow of `editor` whose
-execution changed, on the task that reads the documents of that editor. After a
-sync it calls `record_task_execution_sync!` with the owner: a group counts the
-change of the state there, and a document adds a shadow that the drain made.
+that runs with its shadow and its owner, the document that shows it.
+`drain_task_feed!(store)` syncs each shadow whose execution changed, on the task
+that reads the documents. After a sync it calls `record_task_execution_sync!` with
+the owner: a group counts the change of the state there, and a document adds a
+shadow that the drain made.
 
-The editor of an execution is the editor of the evaluation that starts it. A
-start of a group runs its start as an evaluation of its editor, so the scheduler
-of the group and each task that it starts, at any depth, inherit the editor and
-register with it. The store is one for the process, and each editor copies only
-its own executions into its own documents. A drain also lets go the executions
-of an editor whose loop ended.
+Each editor has a store of its own, so it writes only its own documents. The
+wrapper `task` of `build_editor` gives the editor a `TaskFeed` and the store of that
+feed as a part, and is on by default. The feed drains at most once in its interval,
+and asks for a frame only while its store watches an execution. An editor that is
+made with no wrappers gives both: `feeds = Feed[tasks]` and `parts =
+Any[tasks.store, TaskGroupList()]` for a `tasks = TaskFeed()`.
 
-The wrapper `task` of `build_editor` gives the editor a `TaskFeed`, and is on by
-default. The feed drains at most once in its interval, and asks for a frame only
-while an execution of its editor runs. A caller with no window drains the
-executions of no editor itself: `wait_task_document` and
-`wait_task_group_document` do. A caller that waits for a group that an editor
-started names that editor: `wait_task_group_document(doc; editor)`.
+A start of a task or of a group takes the store of its editor
+(`get_session_task_feed_store(; editor)`), and gives it to the group, its
+preparation and each inner group, so each task registers with it at any depth. The
+runtime of the execution and of the group keeps the store, so
+`wait_task_document(document)` and `wait_task_group_document(doc)` drain it and need
+no editor. With no editor, a start makes a new store. A caller with no window that
+reads the documents while the tasks run drains the store that the start kept, with
+`drain_task_feed!(document)`.
 
 `TaskGroupDocument` is a group on the screen: the native `TaskGroup`, its
-shadow, one `TaskDocument` for each task, and an identifier `T1`, `T2`, … that
-never changes, a `title` that the tab shows, and a `description`, the words that
+shadow, one `TaskDocument` for each task, and an identifier `T1`, `T2`, …, a
+`title` that the tab shows, and a `description`, the words that
 chose the tasks (`wrap_task_group_document(group; description)`, an empty string
-by default). A roster reads the group and its tasks by facets. A task has the
+by default). The task list gives the identifier when the group joins it, at its
+first start (`add_task_group!`): `T3` is the third group or task alone of its list
+(`make_task_identifier`). It never changes after that, and a group that did not
+start has none, so its card, its tree label and its tab note show none. A roster reads the group and its tasks by facets. A task has the
 facets `name`, `status`, `result`, `expected` and `reason`; a group has `kind`,
 the name of its `TaskGroup`, and `state`, `counts`, `progress` and `elapsed`, which
 the Tasks pane shows; a task has `kind` too, the column `kind` of its kind of task,
@@ -390,7 +395,7 @@ or "task" for a task alone. The `:tasks` source of the roster slice lists the
 tasks of the open groups of the session, each with its group as `within`, and each
 open task alone, with no `within` ([roster.md](../roster/roster.md)). The slot of each task syncs the shadow of the group after the
 task (`get_task_group_document_summary`, `get_task_group_document_counts`). Each task that is
-a group has a `TaskGroupDocument` of its own, `T1.1`, `T1.2`, …, which its
+a group has a `TaskGroupDocument` of its own, `T1.1`, `T1.2`, … when its outer group is `T1`, which its
 `TaskDocument` holds in the field `inner_group`
 (`find_task_group_document`). So an inner group has a path under its outer group,
 `tasks[i].inner_group`. Only the outer group has a row in the Tasks pane.
@@ -408,12 +413,12 @@ change as a group of five.
 `TaskGroupList` is the work items of the session of an editor, in the order of
 their starts, which the Tasks pane shows newest first. It holds groups, tasks
 alone, closed rows, and any other work item, such as a search below a node of an
-explorer ([explorer.md](../explorer/explorer.md)). It is a session document of the
+explorer ([explorer.md](../explorer/explorer.md)). It is a part of the
 editor (`get_session_task_group_list(; editor = find_evaluation_editor())`), and
-no module constant holds it. The first call with an editor takes the list that a
+no module constant holds it. The wrapper `task` of `build_editor` adds the part: the list that a
 tab of its window shows, or that the content of a tab holds a few documents down,
 such as the content of a navigator, because a window can make its Tasks tab before
-its editor exists; else it makes a new list. The search enters no collection, so
+its editor exists; else a new list. The search enters no collection, so
 it reads no lazy part of a content. A group adds itself at the end of the
 list of the editor of the evaluation when it starts. A group that starts outside
 every editor, such as from a script, joins no list.
@@ -423,7 +428,7 @@ answer them too.
 
 | Generic | Answers |
 | --- | --- |
-| `get_work_item_identifier(item)` | the identifier that never changes, `T3` for a group or a task alone and `S1` for a search |
+| `get_work_item_identifier(item)` | the identifier that the item keeps in its list, `T3` for a group or a task alone and `S1` for a search; a group that did not start has an empty one |
 | `describe_work_item_kind(item, count)` | the word for `count` items of the kind: "group" or "groups", "task" or "tasks", "search" or "searches" |
 | `stop_work_item!(item)` | stops the item and keeps its row: a group stops its tasks, a task alone its process, a search keeps what it found and reads nothing more |
 | `describe_work_item(item; limit = 20)` | what the item did, in at most `limit` lines |
@@ -450,8 +455,8 @@ MCP. A call that such code posts to the loop of the editor keeps its starter
 there, because the door of the editor carries it, and the loop binds none for
 the operations that it reads from the gestures of the person.
 
-**A task alone.** `run_tasks!(task)` makes a `TaskDocument` with an identifier
-and starts it with `StartTaskOperation`, which the editor evaluates: `start_task!`
+**A task alone.** `run_tasks!(task)` makes a `TaskDocument` with the next identifier
+of the list of the session and starts it with `StartTaskOperation`, which the editor evaluates: `start_task!`
 starts it, records who started it, and puts its row at the end of the list of the
 session, or back into its place when a person closed it. A group of one task is
 not a task alone: its table, its row filter, its jobs and its run again mean
@@ -496,7 +501,7 @@ instead, as the owner of a list does; the list then starts again from that task.
 
 **The card of a group** folds. The pane makes it one time, so it keeps its fold
 while the person selects rows. It reads top to bottom: the title, the name of
-the group with a capital first letter, with the identifier as an outline badge, a
+the group with a capital first letter, with the identifier of a group that started as an outline badge, a
 badge of the state (the word of the state in the accent role while the group runs
 or stops, no role before it started, the warning role after a stop, else the worst
 code in the role of the code), and a badge for each count, `2 FAIL unexpected` in
@@ -540,7 +545,7 @@ holds it, and an open that no navigator takes opens a tab.
 
 **The detail alone.** The detail of a task can have the whole place of the table and the split, as the full-size view of a chart has it. The field `is_detail_alone` of the group says so. Return, read as `KeyPress('\n')`, shows the detail alone when a task is selected, and Escape shows the table and the detail again. While the detail is alone, Up and Down select the previous or the next task in the order of the table, so the filter and the sort of the table count, and the detail follows. They stop at the first and at the last row. Return and Up and Down also put the caret in the document of the kind of the task that the detail shows, so Left and Right reach that document first, and Escape puts the caret back on the group. A task with no document of its kind keeps the caret on the group. The keys are the `@gestures` table of the group, so a document in the detail reads a key first, such as Left and Right, and the group gets only what that document leaves. The three writes are view state, so the undo does not record them. While the detail is alone the pane draws no table, and a path into the table maps to nothing. The detail is one column in a scroll area that grows down, whose parts take the height of their content. While the detail is alone and the selected task has a document of its kind, the place below the line of buttons of the group holds that document in a scroll area that grows down, and nothing else: the header, the buttons and the cards of the task are not drawn. A task with no document of its kind, and a row that is an inner group, show their detail. A path into the document is the path below its place, which is the place of the group in the alone view.
 
-In a tree, the text of a task is its name and its status with the time when it started while it runs (`running since 14:02:11`), or the code of its result and how long it ran, with an icon of its status. The text reads no clock, so it changes only when the task does. A task is a leaf, but a task that is a group has the tasks of its inner group under its node. A group has its tasks under its node, and its text says its identifier, its title, how many of its tasks finished and each code that came back unexpected (`T3 fingerprint tests · 37/40 · 2 FAIL`), with the icon of its tab. The list of groups has a node for each group, and a closed group says that it closed.
+In a tree, the text of a task is its name and its status with the time when it started while it runs (`running since 14:02:11`), or the code of its result and how long it ran, with an icon of its status. The text reads no clock, so it changes only when the task does. A task is a leaf, but a task that is a group has the tasks of its inner group under its node. A group has its tasks under its node, and its text says its identifier when it has one, its title, how many of its tasks finished and each code that came back unexpected (`T3 fingerprint tests · 37/40 · 2 FAIL`), with the icon of its tab. The list of groups has a node for each group, and a closed group says that it closed.
 
 `make_task_group_tab_title` is the title of the tab of a group, and the
 `make_pane_tab_title` of a group: an icon and badges that say how far the group

@@ -175,7 +175,7 @@ function wrap_editor!(::Val{:gesture_help}, layer::Symbol, argument, parts::Edit
     # First: the screen takes the first row whose type the content has, and a wrapper
     # of a lower layer, such as the shell, ends its rows with one for any `Document`.
     pushfirst!(parts.opened_window_projections,
-               GestureMap => make_gesture_map_projection(get(options, :measure, FontFileMeasure());
+               GestureMap => make_gesture_map_projection(get(FontFileMeasure, options, :measure);
                                                          _get_gesture_help_themes(parts)...))
     parts
 end

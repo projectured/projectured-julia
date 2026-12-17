@@ -106,30 +106,36 @@ Base.copy(lines::TaskOutput) =
 
 # ── The files of the streams ─────────────────────────────────────────────────
 
-const _SESSION_OUTPUT_FOLDER = Ref{Union{String,Nothing}}(nothing)
-const _OUTPUT_FILE_COUNT = Threads.Atomic{Int}(0)
-
 """
     get_session_output_folder!() -> String
 
 The folder of this process where the streams of the executions are written: a
 folder for each process under the state folder of the user
-(`XDG_STATE_HOME`, or `~/.local/state`), at `projectured/task-output/<process>`. It
-is made at the first call, which also removes the folders of processes that no
-longer run, and it goes when the process ends. It is never in the temporary
-folder, which can be a disk in memory.
+(`XDG_STATE_HOME`, or `~/.local/state`), at `projectured/task-output/<process>`. A
+call makes it when it does not exist, and then also removes the folders of
+processes that no longer run. It goes when the process ends. It is never in the
+temporary folder, which can be a disk in memory.
 """
 function get_session_output_folder!()
-    folder = _SESSION_OUTPUT_FOLDER[]
-    folder === nothing || return folder
-    state = get(ENV, "XDG_STATE_HOME", joinpath(homedir(), ".local", "state"))
-    root = joinpath(state, "projectured", "task-output")
-    mkpath(root)
-    _remove_ended_output_folders!(root)
-    folder = joinpath(root, string(getpid()))
+    folder = _compute_session_output_folder()
+    isdir(folder) && return folder
     mkpath(folder)
-    atexit(() -> rm(folder; force = true, recursive = true))
-    _SESSION_OUTPUT_FOLDER[] = folder
+    _remove_ended_output_folders!(dirname(folder))
+    folder
+end
+
+# The path of the folder, which the process that calls names: a process that a
+# fork makes has a folder of its own.
+function _compute_session_output_folder()
+    state = get(ENV, "XDG_STATE_HOME", joinpath(homedir(), ".local", "state"))
+    joinpath(state, "projectured", "task-output", string(getpid()))
+end
+
+# The exit of the process removes its folder.
+_remove_session_output_folder!() = rm(_compute_session_output_folder(); force = true, recursive = true)
+
+function __init__()
+    atexit(_remove_session_output_folder!)
 end
 
 # The folders of processes that no longer run, which ended before they could
@@ -143,18 +149,19 @@ function _remove_ended_output_folders!(root::AbstractString)
     end
 end
 
-# The file of one stream of a new execution of `task`: `<n>.stdout` or
-# `<n>.stderr`, with the same `n` for both streams of one execution; `nothing`
+# The files of the streams of a new execution of `task`, `<name>.stdout` and
+# `<name>.stderr`, with a name that no file of the folder has; `nothing` for each
 # when the folder can not be made, and the stream then keeps its bounded lines
 # alone.
-function _make_output_path!(task, number::Int, field::Symbol)
+function _make_output_paths!(task)
     try
         folder = something(get_task_output_folder(task), get_session_output_folder!())
         mkpath(folder)
-        joinpath(folder, string(number, field === :output ? ".stdout" : ".stderr"))
+        path = tempname(folder; cleanup = false)
+        (output = path * ".stdout", error_output = path * ".stderr")
     catch exception
         @warn "the folder of the output of a task could not be made" exception
-        nothing
+        (output = nothing, error_output = nothing)
     end
 end
 
@@ -176,9 +183,9 @@ end
 What an execution needs while its process runs, and which no view shows: the
 lock that its writers and its readers take, the process, the task that reads
 the streams of the process, the count of the writes, the last sample of the
-processor time, and the functions that each write calls, such as the one of the
-store of a feed that keeps the executions that changed. The shadow of an
-execution does not hold it.
+processor time, the functions that each write calls, such as the one of the
+store of a feed that keeps the executions that changed, and that store, so a wait
+for the execution can drain it. The shadow of an execution does not hold it.
 """
 mutable struct TaskRuntime
     lock::ReentrantLock
@@ -192,9 +199,10 @@ mutable struct TaskRuntime
     processor_ticks::Union{Int,Nothing}
     sampled_at::Union{Float64,Nothing}
     listeners::Vector{Any}
+    feed_store::Any         # ::TaskFeedStore, or nothing when no feed watches it
 end
 
-TaskRuntime() = TaskRuntime(ReentrantLock(), nothing, nothing, 0, nothing, nothing, Any[])
+TaskRuntime() = TaskRuntime(ReentrantLock(), nothing, nothing, 0, nothing, nothing, Any[], nothing)
 
 # The runtime is no document: a walk of the documents stops here and does not
 # reach what its process, its reader task and its listeners hold.
@@ -518,9 +526,7 @@ function start_process_task!(execution::TaskExecution, command::Base.AbstractCmd
         nothing
     end
     # Each stream keeps every line in a file of its own, beside the bounded lines.
-    number = Threads.atomic_add!(_OUTPUT_FILE_COUNT, 1) + 1
-    paths = (output = _make_output_path!(execution.task, number, :output),
-             error_output = _make_output_path!(execution.task, number, :error_output))
+    paths = _make_output_paths!(execution.task)
     update_task_execution!(execution) do e
         e.runtime.process = process
         e.process_id = process_id

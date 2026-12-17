@@ -195,6 +195,32 @@ end
     @test Base.CoreLogging.global_logger() === replaced
 end
 
+@testset "message_log: each of two editors gets each message while its loop runs" begin
+    stop!(editor) = foreach(step -> step(editor), editor.stop_steps)
+    # The log also holds the lines of the frames.
+    said = ("one editor", "two editors", "the first editor ended", "no editor")
+    messages(editor) = (drain_feeds!(editor);
+                        [entry.message for entry in get_session_message_log(; editor).entries
+                         if entry.message in said])
+    quiet = Base.CoreLogging.SimpleLogger(devnull)
+    replaced = Base.CoreLogging.global_logger(quiet)
+    try
+        first_editor, _ = _ww_editor(PrimitiveString("x"); message_log = true)
+        @info "one editor"
+        second_editor, _ = _ww_editor(PrimitiveString("y"); message_log = true)
+        @info "two editors"
+        stop!(first_editor)
+        @info "the first editor ended"
+        stop!(second_editor)
+        @test Base.CoreLogging.global_logger() === quiet
+        @info "no editor"
+        @test messages(first_editor) == ["one editor", "two editors"]
+        @test messages(second_editor) == ["two editors", "the first editor ended"]
+    finally
+        Base.CoreLogging.global_logger(replaced)
+    end
+end
+
 @testset "frame_statistics: a feed of the frames" begin
     editor, _ = _ww_editor(PrimitiveString("x"); frame_statistics = true)
     @test any(feed -> feed isa FrameStatisticsFeed, editor.feeds)

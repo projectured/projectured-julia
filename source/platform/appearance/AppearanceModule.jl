@@ -39,6 +39,7 @@ using ..EditorModule
 using ..EventModule
 using ..GestureBindingModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule

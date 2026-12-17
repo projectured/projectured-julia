@@ -182,9 +182,9 @@ end
 # ── Marks and menus ──────────────────────────────────────────────────────
 
 # The glyph of each state of a step and of an option.
-const _WORKFLOW_STATE_ICONS = Dict(:open => :circle, :active => :circle_dot, :done => :circle_check,
-                                   :dropped => :circle_slash, :chosen => :circle_check,
-                                   :rejected => :circle_x, :parked => :circle_pause)
+const _WORKFLOW_STATE_ICONS = ImmutableTable(:open => :circle, :active => :circle_dot, :done => :circle_check,
+                                             :dropped => :circle_slash, :chosen => :circle_check,
+                                             :rejected => :circle_x, :parked => :circle_pause)
 
 # Whether one of the options of `decision` is chosen.
 _is_decided(decision::WorkflowDecision) = any(option -> option.state === :chosen, decision.options)

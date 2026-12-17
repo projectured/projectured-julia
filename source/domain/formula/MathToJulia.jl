@@ -56,7 +56,7 @@ end
 
 # The Julia operator a math operator reads as. A relation reads as the
 # comparison; the operators of sets and of approximation have no reading.
-const _JULIA_OPERATORS = Dict{Symbol,Symbol}(
+const _JULIA_OPERATORS = ImmutableTable{Symbol,Symbol}(
     :+ => :+, :- => :-, :* => :*, :/ => :/, :times => :*, :cdot => :*, :divide => :/,
     :(=) => :(==), :ne => :(!=), :lt => :<, :gt => :>, :le => :<=, :ge => :>=,
 )
@@ -111,7 +111,7 @@ end
 
 # The functions of the notation: a name before `(` that no formula of the sheet
 # takes is a call when it is one of these, and a product otherwise.
-const _NOTATION_FUNCTIONS = Set{String}([
+const _NOTATION_FUNCTIONS = ImmutableSet{String}([
     "exp", "log", "log2", "log10", "sqrt", "cbrt", "sin", "cos", "tan", "asin", "acos", "atan",
     "sinh", "cosh", "tanh", "abs", "sign", "floor", "ceil", "round", "factorial", "min", "max"])
 

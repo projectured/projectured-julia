@@ -126,7 +126,7 @@ ObjectToWidget(; fields=nothing, make_widget=make_object_field_widget, is_record
 # (the editor would otherwise hang printing it).
 const _MAX_DEPTH = 16
 
-const _FORM_GRID_STEPS = (FieldReferenceStep("elements"), RangeReferenceStep(0, 1))
+const _FORM_GRID_STEPS = (ICFieldReferenceStep("elements"), ICRangeReferenceStep(0, 1))
 
 # ── print_document ──────────────────────────────────────────────────────
 

@@ -80,18 +80,36 @@ describe_operation(operation::ReleaseDocumentOperation) =
 # ── The holders ──────────────────────────────────────────────────────────────
 
 # The holders of the documents of the window of an editor: how many holders each
-# document has, and what each holder holds. A session document of the editor.
+# document has, and what each holder holds. A part of the editor, which the
+# wrapper `document_release` makes.
 struct DocumentHolders
     counts::IdDict{Any,Int}
     held::IdDict{Any,IdDict{Any,Nothing}}
 end
 
-# The holders of `editor`; `nothing` for an editor that is not an `Editor`, such
-# as the stand-in of a test, which counts nothing.
-_find_document_holders(editor::Editor) =
-    get_session_document!(() -> DocumentHolders(IdDict{Any,Int}(), IdDict{Any,IdDict{Any,Nothing}}()),
-                          editor, DocumentHolders)
+DocumentHolders() = DocumentHolders(IdDict{Any,Int}(), IdDict{Any,IdDict{Any,Nothing}}())
+
+# The holders of `editor`, an error for an `Editor` with no such part; `nothing`
+# for the stand-in of a test that is no `Editor`, which counts nothing. The acquire
+# and the release of a document have only the editor.
+_find_document_holders(editor::Editor) = get_editor_part(editor, DocumentHolders)
 _find_document_holders(editor) = nothing
+
+"""
+    document_release = true
+
+The wrapper of `build_editor` that gives the editor the count of the holders of
+each document of its window, so a document that two holders show starts what it
+needs once, and stops it when its last holder lets it go
+([`add_document_holder!`](@ref)). It is on by default.
+"""
+function wrap_editor!(::Val{:document_release}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, DocumentHolders())
+    parts
+end
+
+get_wrapper_layers(::Val{:document_release}) = (:screen => 20,)
+is_wrapper_default(::Val{:document_release}) = true
 
 """
     add_document_holder!(editor, document) -> nothing

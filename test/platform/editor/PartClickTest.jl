@@ -44,7 +44,7 @@ using ProjecturedPlatform.GraphicsModule: BoxPlace, GraphicsCanvas, GraphicsDocu
     GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsTheme, GraphicsViewport,
     RegionReferenceStep, compute_child_box_place, compute_node_box, find_reference_box
 using ProjecturedPlatform.NaturalModule: NaturalToGraphics
-using ProjecturedPlatform.StyleModule: FontFileMeasure, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FontFileMeasure, compute_theme_defaults, get_theme_value
 using ProjecturedPlatform.SyntaxModule: SyntaxConcatenation, SyntaxDocument, SyntaxLeaf,
     SyntaxNode, SyntaxToText
 using ProjecturedPlatform.TextModule: TextToGraphics
@@ -124,8 +124,8 @@ end
 # or a band, a fill in the colour of the selection band.
 function _pc_is_selection_mark(node)
     node isa GraphicsRect || return false
-    theme = get_theme_defaults(GraphicsTheme)
-    focus = get_theme_defaults(WidgetTheme).ring
+    theme = compute_theme_defaults(GraphicsTheme)
+    focus = get_theme_value(WidgetTheme, :ring)
     is_same(a, b) = a.red == b.red && a.green == b.green && a.blue == b.blue
     fill = _pc_read_value(node.color)
     border = _pc_read_value(node.border_color)

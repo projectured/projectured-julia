@@ -86,23 +86,50 @@ _find_formula_dependents(env::FormulaEnvironment, formula::FormulaFormula) =
 # ── The formula task of an editor ────────────────────────────────────────────
 
 # The formulas that wait for the formula task of an editor, the task, and the
-# scratch module in which it runs their code.
+# scratch module in which it runs their code, which the first job makes. A part of
+# the editor, which the wrapper `formulas` makes.
 mutable struct _FormulaComputer
     lock::ReentrantLock
     queue::Vector{Tuple{FormulaEnvironment,FormulaFormula}}
     task::Union{BackgroundWork,Nothing}
-    scratch::Module
+    scratch::Union{Module,Nothing}
 end
 
 _FormulaComputer() = _FormulaComputer(ReentrantLock(), Tuple{FormulaEnvironment,FormulaFormula}[], nothing,
-                                      _make_formula_scratch_module())
+                                      nothing)
+
+# The scratch module of `computer`, made at the first job. A build of an editor
+# makes none: an evaluation into a new module is a side effect that the precompile
+# of a package rejects, and a workload of a package builds editors.
+function _get_formula_scratch!(computer::_FormulaComputer)
+    lock(computer.lock) do
+        computer.scratch === nothing && (computer.scratch = _make_formula_scratch_module())
+        computer.scratch
+    end
+end
+
+"""
+    formulas = true
+
+The wrapper of `build_editor` that gives the editor its formula task: the queue of
+the formulas that wait, and the module in which their code runs. It is on by
+default; the task starts at the first formula that the editor computes.
+"""
+function wrap_editor!(::Val{:formulas}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, _FormulaComputer())
+    parts
+end
+
+get_wrapper_layers(::Val{:formulas}) = (:screen => 20,)
+is_wrapper_default(::Val{:formulas}) = true
 
 # Queue `formulas` for the formula task of `editor`, and start the task when none
 # runs. A formula that waits already keeps its place. The task is background work
 # of the editor that no code unit waits for, so it can wait for the editor while
-# the unit that queued the formulas still runs.
+# the unit that queued the formulas still runs. An operation and the acquire of a
+# document have only the editor, so the computer is a part of the editor.
 function _queue_formulas!(editor, env::FormulaEnvironment, formulas)
-    computer = get_session_document!(_FormulaComputer, editor, _FormulaComputer)
+    computer = get_editor_part(editor, _FormulaComputer)
     lock(computer.lock) do
         for formula in formulas
             any(((_, queued),) -> queued === formula, computer.queue) || push!(computer.queue, (env, formula))
@@ -136,7 +163,7 @@ function _run_formula_task!(editor, computer::_FormulaComputer)
                 job
             end
             job === nothing && continue
-            value = _run_formula_job(computer.scratch, job)
+            value = _run_formula_job(_get_formula_scratch!(computer), job)
             run_on_editor_task!(editor; description = "store the value of a formula", timeout = Inf) do
                 evaluate_operation(editor, ReplaceFormulaResultOperation(formula, env, value, job.key))
             end

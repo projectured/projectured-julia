@@ -51,7 +51,7 @@ function make_window_shell_document(document; menu_bar = nothing, toolbar = noth
 end
 
 """
-    make_window_shell_projection(projection; measure::TextMeasure = FontFileMeasure(),
+    make_window_shell_projection(projection; measure::TextMeasure,
                                  appearance::Appearance = Appearance()) -> Projection
 
 How a window inside its chrome is drawn: the shell's own bands are widgets,
@@ -61,7 +61,7 @@ shell.
 
 Pairs with [`make_window_shell_document`](@ref).
 """
-make_window_shell_projection(projection; measure::TextMeasure = FontFileMeasure(),
+make_window_shell_projection(projection; measure::TextMeasure,
                              appearance::Appearance = Appearance()) =
     RecursiveProjection(TypeDispatchingProjection(vcat(
         WidgetToGraphics(; measure = measure,

@@ -10,10 +10,10 @@ format_tree_node_label(item::ResearchItem) =
     item.id * " " * _format_plain_text(get_research_item_text(item))
 
 # The glyph of each kind of item, from the table of the icons.
-const _RESEARCH_ICONS = Dict(:questions => :circle_help, :sources => :scroll_text,
-                             :hypotheses => :diamond, :experiments => :circle_play,
-                             :analyses => :sigma, :results => :chart, :evidence => :crosshair,
-                             :decisions => :check, :answers => :circle_check)
+const _RESEARCH_ICONS = ImmutableTable(:questions => :circle_help, :sources => :scroll_text,
+                                       :hypotheses => :diamond, :experiments => :circle_play,
+                                       :analyses => :sigma, :results => :chart, :evidence => :crosshair,
+                                       :decisions => :check, :answers => :circle_check)
 
 get_document_decoration(study::ResearchStudy) =
     DocumentDecoration(; icon = :layers,

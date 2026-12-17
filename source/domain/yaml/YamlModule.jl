@@ -21,6 +21,7 @@ using ..DocumentModule
 using ..DomainModule
 using ..EventModule
 using ..GestureBindingModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..PrimitiveModule

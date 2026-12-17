@@ -8,6 +8,7 @@ refers to another by its name.
 """
 module FormulaModule
 
+using ..ImmutableModule
 using ..JuliaModule
 using ..MathModule
 import ..SerializationModule: pred_arguments, make_pred_document
@@ -18,6 +19,7 @@ import ..ProjectionModule: print_document, read_intent, map_reference_forward,
 import ..OperationModule: evaluate_operation, make_inverse_operation, describe_operation,
                           is_self_contained_operation
 import ..DomainModule: acquire_document!
+import ..EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
 import ..AssistantModule: get_assistant_api_description
 import ..NaturalModule: make_natural_graphics_rows
 

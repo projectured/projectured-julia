@@ -21,7 +21,7 @@ end
 # each are the ones that the file declares in its OS/2 table, which
 # `test_font_face` checks. The family is the name that the file declares, except
 # Lucide, which the file names in lower case.
-const _FONT_FACES = FontFace[
+const _FONT_FACES = ImmutableList{FontFace}([
     FontFace("DejaVu Sans", 400, false, "DejaVuSans.ttf"),
     FontFace("DejaVu Sans", 400, true, "DejaVuSans-Oblique.ttf"),
     FontFace("DejaVu Sans", 700, false, "DejaVuSans-Bold.ttf"),
@@ -56,7 +56,7 @@ const _FONT_FACES = FontFace[
     FontFace("Ubuntu Mono", 400, true, "UbuntuMono-RI.ttf"),
     FontFace("Ubuntu Mono", 700, false, "UbuntuMono-B.ttf"),
     FontFace("Ubuntu Mono", 700, true, "UbuntuMono-BI.ttf"),
-]
+])
 
 """
     find_font_face(family, weight, italic) -> FontFace or nothing
@@ -155,7 +155,7 @@ const _DEFAULT_FONT_FAMILY = "DejaVu Sans"
 
 # The path of the file of each face, in the order of `_FONT_FACES`, as the
 # package was built. `font_file` resolves it where the file is opened.
-const _FONT_FACE_PATHS = [joinpath(_FONT_DIR, face.file) for face in _FONT_FACES]
+const _FONT_FACE_PATHS = ImmutableList{String}([joinpath(_FONT_DIR, face.file) for face in _FONT_FACES])
 
 """
     compute_font_path(font) -> String
@@ -206,33 +206,31 @@ function get_fallback_font_files(font::StyleFont)
     files
 end
 
-const _FONT_AVAILABLE = Dict{String,Bool}()
-
-_is_font_available(path::AbstractString) =
-    get!(() -> isfile(font_file(path)), _FONT_AVAILABLE, String(path))
-
 """
-    find_glyph_font_file(font, character) -> String or nothing
+    find_glyph_font_file(store::FontStore, font, character) -> String or nothing
 
 The file of the face that draws `character` in a text set in `font`: the file
 that [`compute_font_path`](@ref) gives when its face carries the character, else
 the first file of [`get_fallback_font_files`](@ref) that does. `nothing` when no
 face carries it, and the caller then draws the character in its own font, which
 draws the missing-glyph box. A fallback file that is not installed is skipped.
+`store` holds the fonts that the search parses.
 
 A character outside the basic plane is nearly always a pictograph, and Noto
 Emoji draws it even when the font carries one: DejaVu Sans does, in a style of
 its own.
 """
-function find_glyph_font_file(font::StyleFont, character::UInt32)
-    character > 0xFFFF && _has_file_glyph(_EMOJI_FONT_PATH, character) && return _EMOJI_FONT_PATH
+function find_glyph_font_file(store::FontStore, font::StyleFont, character::UInt32)
+    character > 0xFFFF && _has_file_glyph(store, _EMOJI_FONT_PATH, character) && return _EMOJI_FONT_PATH
     path = compute_font_path(font)
-    has_font_glyph(load_truetype_font(path), character) && return path
+    has_font_glyph(load_truetype_font(store, path), character) && return path
     for fallback in get_fallback_font_files(font)
-        _has_file_glyph(fallback, character) && return fallback
+        _has_file_glyph(store, fallback, character) && return fallback
     end
     nothing
 end
 
-_has_file_glyph(path::AbstractString, character::UInt32) =
-    _is_font_available(path) && has_font_glyph(load_truetype_font(path), character)
+function _has_file_glyph(store::FontStore, path::AbstractString, character::UInt32)
+    font = find_truetype_font(store, path)
+    font !== nothing && has_font_glyph(font, character)
+end

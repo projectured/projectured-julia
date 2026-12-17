@@ -140,6 +140,16 @@ values that a person edits and that a file saves. `@theme` adds the method.
 function get_theme_field_names end
 
 """
+    make_theme_field_default(T, name) -> value
+
+The default value of the field `name` of the theme type `T`, as the declaration of
+`T` writes it: a color role, a font role or a length with its kind. It makes no
+theme. `@theme` adds the method. [`get_theme_value`](@ref)`(T, name)` gives the
+value that a projection draws with.
+"""
+function make_theme_field_default end
+
+"""
     get_theme_type(theme) -> Type
 
 The type that the declaration of the theme `theme` names. `@document` gives a
@@ -223,25 +233,17 @@ function make_theme_cell(::Type{T}, theme, f) where {T <: Union{Inset, Point2D}}
 end
 
 """
-    get_theme_defaults(T) -> NamedTuple
+    compute_theme_defaults(T) -> NamedTuple
 
 The values of the default theme `T()` at no scale, one for each field, as plain
-values: a length is a number of pixels. A projection built with no theme holds
-them, so it reads no cell and makes no theme. They are made once for each theme
-type, and no one edits them.
+values: a length is a number of pixels. A projection that is built with no theme
+and draws with many values of `T` holds them, so its print reads no cell. Each call
+computes every value. For one value, call [`get_theme_value`](@ref)`(T, name)`.
 """
-function get_theme_defaults(T::Type)
-    lock(_THEME_DEFAULTS_LOCK) do
-        get!(_THEME_DEFAULTS, T) do
-            scaled = make_scaled_theme(T())
-            names = get_theme_field_names(T)
-            NamedTuple{names}(Tuple(getproperty(scaled, name) for name in names))
-        end
-    end
+function compute_theme_defaults(T::Type)
+    names = get_theme_field_names(T)
+    NamedTuple{names}(Tuple(get_theme_value(T, name) for name in names))
 end
-
-const _THEME_DEFAULTS = IdDict{Type,Any}()
-const _THEME_DEFAULTS_LOCK = ReentrantLock()
 
 """
     make_style_field(K, theme, T; name) -> T or UntrackedCell{T}
@@ -250,11 +252,11 @@ The style field of type `T` of a projection that holds the field `name` of the
 theme type `K`. With a theme of `K`, scaled or not, it is a cell that reads the
 value of `theme` at each read, with no edge ([`make_theme_cell`](@ref)). With
 `nothing`, it is the plain value of the default theme
-([`get_theme_defaults`](@ref)), and the projection reads no cell. `@theme` writes
+([`get_theme_value`](@ref)), and the projection reads no cell. `@theme` writes
 a function for each theme type that calls it, such as `get_json_style`.
 """
 make_style_field(::Type{K}, ::Nothing, ::Type{T}; name::Symbol) where {K,T} =
-    convert(T, getproperty(get_theme_defaults(K), name))
+    convert(T, get_theme_value(K, name))
 make_style_field(::Type{K}, theme, ::Type{T}; name::Symbol) where {K,T} =
     make_theme_cell(T, theme, values -> getproperty(values, name))
 
@@ -265,10 +267,13 @@ make_style_field(::Type{K}, theme, ::Type{T}; name::Symbol) where {K,T} =
 of `K`, or of `Any` when that default is `nothing`.
 """
 function make_style_field(::Type{K}, theme; name::Symbol) where {K}
-    default = getproperty(get_theme_defaults(K), name)
+    default = get_theme_value(K, name)
     theme === nothing && return default
     make_style_field(K, theme, default === nothing ? Any : typeof(default); name)
 end
+
+# The default value `value` of a field of the declared type `T`, in that type.
+_convert_theme_default(::Type{T}, value) where {T} = value isa T ? value : convert(T, value)
 
 # The name of the function that `@theme` writes for the theme type `type_name`:
 # `get_json_style` for `JsonTheme`, `get_db_catalog_style` for `DbCatalogTheme`.
@@ -288,7 +293,7 @@ it is the plain values of the default theme. A printer with many helpers reads
 the field once at each print, with `unwrap_cell`, and gives the tuple to them.
 """
 function make_theme_values_field(::Type{K}, theme) where {K}
-    theme === nothing && return get_theme_defaults(K)
+    theme === nothing && return compute_theme_defaults(K)
     names = get_theme_field_names(K)
     make_theme_cell(NamedTuple, theme,
                     values -> NamedTuple{names}(Tuple(getproperty(values, name) for name in names)))
@@ -300,7 +305,8 @@ end
 Declare the theme `T` of a domain, and its scaled theme `ScaledT`.
 
 - `T` is a document whose fields are cells; a person edits them, and Save and
-  Load keep them. Each field needs a default, so `T()` is the default theme.
+  Load keep them. Each field needs a default, so `T()` is the default theme. A
+  default reads no other field of `T`.
 - `ScaledT` holds, for each field, a computed cell: the value of the field times
   the scale of its kind. The type of the field names the kind: `StyleFont`,
   `StyleText`, `FontRole`, `TextRole`, `StyleStroke`, `Spacing`, `Radius`,
@@ -310,7 +316,8 @@ Declare the theme `T` of a domain, and its scaled theme `ScaledT`.
   that its role gives in the font theme of the appearance, so its cell follows the
   font theme too.
 - `make_scaled_theme(theme::T, appearance)` makes a `ScaledT`,
-  `get_theme_field_names(T)` answers the names of the fields, and
+  `get_theme_field_names(T)` answers the names of the fields,
+  `make_theme_field_default(T, name)` the default of one field, and
   `get_theme_type(theme)` answers `T`.
 - A string before a field is the docstring of the field, as in a plain struct.
   `get_theme_field_texts(T)` holds them by name, so a type with no docstring of
@@ -349,6 +356,7 @@ macro theme(definition)
     definition.args[2] = Expr(:(<:), name, GlobalRef(StyleModule, :Theme))
     fields = Symbol[]
     types = Any[]
+    defaults = Any[]
     texts = Pair{Symbol,String}[]
     text = nothing
     for line in definition.args[3].args
@@ -368,6 +376,7 @@ macro theme(definition)
                                 "a document keeps its own `$(declaration.args[1])` under that name"))
         push!(fields, declaration.args[1])
         push!(types, declaration.args[2])
+        push!(defaults, line.args[2])
         text === nothing || push!(texts, declaration.args[1] => text)
         text = nothing
     end
@@ -386,6 +395,13 @@ macro theme(definition)
                  $convert_theme_value($type, $theme.$f), $theme, $appearance))))
              for (f, type) in zip(fields, types)]
     scaled_fields = [:($f::$Cell) for f in fields]
+    # The default of the field that `name` names, in the declared type of the field.
+    default_name = gensym(:name)
+    default = :(throw(ArgumentError(string($(string(name)), " has no field ", $default_name))))
+    for (f, type, value) in Iterators.reverse(zip(fields, types, defaults))
+        default = :($default_name === $(QuoteNode(f)) ?
+                    $_convert_theme_default($type, $(deepcopy(value))) : $default)
+    end
     document = Expr(:macrocall, GlobalRef(DocumentModule, Symbol("@document")),
                     __source__, definition)
     # Each method that the macro writes names the line of the declaration, as each
@@ -403,6 +419,7 @@ macro theme(definition)
             $scaled_name($theme, $appearance, $(cells...))
         $StyleModule.get_theme_field_names(::Type{$name}) = $(Tuple(fields))
         $StyleModule.get_theme_field_texts(::Type{$name}) = $(NamedTuple(texts))
+        $StyleModule.make_theme_field_default(::Type{$name}, $default_name::Symbol) = $default
         $StyleModule.get_theme_type(::$name) = $name
         $(Expr(:macrocall, GlobalRef(Core, Symbol("@doc")), __source__, style_doc,
                :($style_name(theme, field::Symbol) =

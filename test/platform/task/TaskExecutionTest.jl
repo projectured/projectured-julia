@@ -112,6 +112,11 @@ function test_task_execution()
             @test countlines(path) == 1500
             @test readline(path) == "line 1"
             @test readlines(execution.error_output.path) == ["oops"]
+            # Another execution writes into files of its own.
+            other = _start_probe_process("echo other")
+            wait_task_execution(other)
+            @test dirname(other.output.path) == dirname(path) && other.output.path != path
+            @test readlines(other.output.path) == ["other"] && readline(path) == "line 1"
             @test copy(lines).path == path
             # A task keeps the files of its executions until they are removed.
             document = TaskDocument(_TaskExecutionProbeTask())

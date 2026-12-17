@@ -44,6 +44,8 @@ jobs:
           exit $status
       - name: Run the self test of the report on the development cycle
         run: python3 tool/development-cycle selftest
+      - name: Run the self test of the record of the agents
+        run: python3 tool/agent-record selftest
 
   test:
     name: ${{ matrix.name || matrix.package }}

@@ -82,11 +82,13 @@ function test_evaluator_duplicate()
 
     @testset "the duplicate evaluates alone, in the namespace of its window" begin
         tools = ToolSet()
-        toplevel, _ = make_session(tools)
+        toplevel, editor = make_session(tools)
         duplicate = make_document_duplicate(toplevel)
         form_count = length(toplevel.elements)
 
-        evaluate_code!(_EvaluatorToplevelMockEditor(duplicate, tools), duplicate, "x + 10")
+        # The duplicate is a document of the same window.
+        editor.document = duplicate
+        evaluate_code!(editor, duplicate, "x + 10")
         @test length(duplicate.elements) == form_count + 1
         @test _et_flatten(duplicate.elements[form_count].result) == "12"
         @test length(toplevel.elements) == form_count

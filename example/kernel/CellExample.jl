@@ -1,6 +1,6 @@
 # The walkthrough of the cell layer.
 
-const _CELL_WALKTHROUGH = [
+const _CELL_WALKTHROUGH = ImmutableList{String}([
     "# A cell holds a value. `c[]` reads it.",
     "price = Cell(10); quantity = Cell(3); price[]",
     "# A computation reads other cells. It runs at its first read, not before.",
@@ -47,7 +47,7 @@ const _CELL_WALKTHROUGH = [
     "scope = PartScope([]); part = run_in_cell_fault_scope(() -> Cell(@computation error(\"no value\")), scope); get_cell_fault_scope(part) === scope",
     "try part[] catch exception; typeof(exception) end",
     "scope.faults",
-]
+])
 
 """
     print_cell_example(io::IO = stdout)

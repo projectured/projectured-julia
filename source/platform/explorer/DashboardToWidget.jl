@@ -51,8 +51,8 @@ reader adds the change of what it holds to an edit of `cards`.
     title_style::Any = nothing
 end
 
-const _DASHBOARD_SCROLL_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2), FieldReferenceStep("child"))
-const _DASHBOARD_GRID_STEPS = (_DASHBOARD_SCROLL_STEPS..., FieldReferenceStep("content"))
+const _DASHBOARD_SCROLL_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2), ICFieldReferenceStep("child"))
+const _DASHBOARD_GRID_STEPS = (_DASHBOARD_SCROLL_STEPS..., ICFieldReferenceStep("content"))
 
 function print_document(p::DashboardToWidget, recursion, dashboard::Dashboard, context)
     width = _get_page_width(context)
@@ -149,8 +149,8 @@ _get_card_span(card::DashboardCard, columns::Int) =
 
 # The scroll pane of the body of a card, and the part of the card that the body
 # of a card draws in: a pane in a layout, bounded by the height of the card.
-const _CARD_BODY_STEPS = (FieldReferenceStep("content"), FieldReferenceStep("children"), RangeReferenceStep(0, 1),
-                          FieldReferenceStep("child"), FieldReferenceStep("content"))
+const _CARD_BODY_STEPS = (ICFieldReferenceStep("content"), ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1),
+                          ICFieldReferenceStep("child"), ICFieldReferenceStep("content"))
 
 # The widget of `card`, which `steps` name below the page, with the body that its
 # height bounds: the content, or its view, in a scroll pane. A card of `:content`
@@ -396,7 +396,7 @@ end
 # default reader of a stage does not follow such a route into a field that no part of
 # the page draws, so the reader takes the edit here. A gesture builds its edit with the
 # change already (`_add_card_holds`).
-const _CARDS_STEP = FieldReferenceStep("cards")
+const _CARDS_STEP = ICFieldReferenceStep("cards")
 
 function read_intent(p::DashboardToWidget, recursion, change::Intent, iomap)
     route = change.route isa ConcreteReference ? Tuple(get_reference_steps(strip_reference_types(change.route))) : ()

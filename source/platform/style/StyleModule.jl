@@ -12,6 +12,7 @@ using ..CellStructModule
 using ..CollectionModule
 using ..DocumentModule
 using ..EditorModule
+using ..ImmutableModule
 using ..OperationModule
 using ..ReferenceModule
 using ..SettingsModule
@@ -23,7 +24,7 @@ import TOML
 
 # Imported to extend: this module adds a method to each of these.
 import ..CellModule: set_cell_computation!
-import ..DocumentModule: copy_document, get_document_title, get_view_state_fields,
+import ..DocumentModule: copy_document, get_document_title, get_view_state_fields, is_walk_opaque,
                           replace_wrapped_document!
 import ..OperationModule: evaluate_operation
 import ..SerializationModule: is_pred_constructible, pred_arguments, make_pred_document,
@@ -90,8 +91,8 @@ export FontRole, TextRole, ThemeText, ThemeFont
 export FontStep, FontTheme, get_font_theme, resolve_font_role
 export Theme, ScaledTheme, ThemeLength, Spacing, Radius, LineWidth, ControlSize, IconSize,
        scale_length, convert_theme_value, @theme, make_scaled_theme, get_theme_field_names,
-       get_theme_type, get_theme_presets, find_theme_field_text, get_theme_field_texts,
-       get_base_theme, get_theme_appearance, make_theme_cell, get_theme_defaults,
+       make_theme_field_default, get_theme_type, get_theme_presets, find_theme_field_text, get_theme_field_texts,
+       get_base_theme, get_theme_appearance, make_theme_cell, compute_theme_defaults,
        make_style_field, make_theme_values_field,
        get_appearance_file, save_appearance!, load_appearance!
 export COLOR_MODES, COLOR_CONTRASTS, Appearance, AppearanceScale, AppearanceColors, ThemeGroup,
@@ -106,7 +107,7 @@ export TextMeasure, FontMetrics, StringBox, measure_string, get_font_metrics,
 export LineSpacing, SingleSpacing, MultipleSpacing, ExactSpacing, AtLeastSpacing,
        compute_line_distance, compute_baseline_offset, compute_line_metrics,
        compute_line_baseline, LineBox, compute_line_box
-export TrueTypeFont, load_truetype_font, get_glyph_id, get_glyph_advance_1000,
+export TrueTypeFont, FontStore, find_truetype_font, load_truetype_font, get_glyph_id, get_glyph_advance_1000,
        get_ascent_pixels, measure_text_width, get_kerning, get_vertical_metrics
 
 

@@ -96,8 +96,8 @@ function is_navigator_address_selected(navigator::Navigator)
     selection isa ConcreteReference && get_reference_head(selection) == _DRAFT_STEP
 end
 
-const _DRAFT_STEP = FieldReferenceStep("address_draft")
-const _STEPS_STEP = FieldReferenceStep("steps")
+const _DRAFT_STEP = ICFieldReferenceStep("address_draft")
+const _STEPS_STEP = ICFieldReferenceStep("steps")
 
 # The path from `navigator` to `rest`, a typed path in the steps of its address
 # copy.

@@ -4,13 +4,16 @@
 Static layered-architecture guard for `ProjecturedWorkflow`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedWorkflow`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_workflow_layering()
     main = get_package_source_root(ProjecturedWorkflow)
     check_layering(main, pathof(ProjecturedWorkflow);
                    name = "workflow")
     check_projectured_top_level("ProjecturedWorkflow")
+    check_projectured_global_state("ProjecturedWorkflow")
 end
 
 """

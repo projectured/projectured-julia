@@ -191,7 +191,7 @@ function test_agent_work()
                                               output_uri = "file:///tmp/output.txt")
             put_agent_event!(queue, ended)
             drain_feeds!(editor)
-            drain_task_feed!()
+            wait_task_document(document)
             @test get_task_document_status(document) === :done
             result = get_task_document_result(document)
             @test result isa AgentBackgroundTaskResult
@@ -339,8 +339,9 @@ function test_agent_work()
             connection = ScriptedAgentConnection([Any[LlmTextStart(), LlmTextDelta("One."), LlmTextStop()]])
             a = _make_agent_assistant(connection)
             backend = _SleepingWorkBackend()
+            tasks = TaskFeed()
             editor = Editor(a, IdentityProjection(); backend, devices = Device[],
-                            feeds = Feed[AgentEventFeed(), TaskFeed()])
+                            feeds = Feed[AgentEventFeed(), tasks], parts = _work_parts(tasks))
             loop = @async run_editor!(editor)
             @test timedwait(() -> editor.loop_task !== nothing, 5.0; pollint = 0.01) === :ok
             a.input.value = "First"
@@ -445,7 +446,7 @@ function test_agent_work()
             @test compute_wake_deadline(feed, editor) == 0.25
             stop_external_agent!(a)
             # The background task joined the feed in a drain of the window.
-            drain_task_feed!(; editor)
+            drain_task_feed!(get_session_task_feed_store(; editor))
             document = only(collect(a.agent_work.background_tasks))
             result = get_task_document_result(document)
             @test (result.result, result.reason) == ("CANCEL", "The agent ended.")
@@ -467,8 +468,8 @@ function test_agent_work()
             b = _make_agent_assistant(failing)
             _submit_to_agent!(b, "Build")
             @test b.status === :error
-            drain_task_feed!()
             build = only(collect(b.agent_work.background_tasks))
+            wait_task_document(build)
             @test get_task_document_result(build).reason == "The agent ended."
             @test only(collect(b.agent_work.subagents)).stop_reason === :cancelled
         end
@@ -513,12 +514,12 @@ function test_agent_work()
             @test compute_item_facet(work, Val(:tokens)) == 300
             @test compute_item_facet(AgentWork("x"), Val(:tokens)) == 0
             @test [first(pair) for pair in get_item_facets(AgentWork)] == ["tokens"]
-            # The task ends, so the feed of the tasks of the session lets it go. A
+            # The task ends, so the store that watches it lets it go. A
             # stop ends a task on purpose, so CANCEL is the code that it expects.
             stopped = AgentBackgroundTaskUpdate("b1"; status = :stopped)
             apply_agent_event!(editor, a, stopped)
-            drain_task_feed!()
             watch = only(collect(a.agent_work.background_tasks))
+            wait_task_document(watch)
             result = get_task_document_result(watch)
             @test (result.result, result.expected_result) == ("CANCEL", "CANCEL")
             @test is_expected(result)
@@ -529,8 +530,8 @@ function test_agent_work()
                 update = AgentBackgroundTaskUpdate("b2"; title = "build", status)
                 apply_agent_event!(editor, a, update)
             end
-            drain_task_feed!()
             build = last(collect(a.agent_work.background_tasks))
+            wait_task_document(build)
             result = get_task_document_result(build)
             @test (result.result, is_expected(result)) == ("ERROR", false)
             @test occursin("(unexpected)", format_task_result(result))
@@ -540,9 +541,15 @@ end
 
 # An editor with no loop, on the assistant, whose feeds a test drains. It has the
 # feeds that the wrappers of `build_editor` give a window.
-_work_editor(a::Assistant) =
+function _work_editor(a::Assistant)
+    tasks = TaskFeed()
     Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
-           feeds = Feed[AgentEventFeed(), TaskFeed()])
+           feeds = Feed[AgentEventFeed(), tasks], parts = _work_parts(tasks))
+end
+
+# The parts that the assistant, its tasks and its messages read from the editor whose
+# feed of the tasks is `tasks`.
+_work_parts(tasks::TaskFeed) = Any[tasks.store, TaskGroupList(), AssistantList(), MessageLog()]
 
 # A backend whose wait ends only at its timeout or at a wake, as the wait of a
 # window on SDL does. `is_sleeping` says whether the loop waits with no timeout

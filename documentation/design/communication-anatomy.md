@@ -22,7 +22,7 @@ A part here is code that runs on a task of its own, or a process outside Julia. 
 
 ## One owner task for each editor
 
-The documents of an editor, and the cells that its projections derive from them, have one owner task (`PAR-SINGLE-WRITER`). The owner is the loop task. While a code unit runs, the owner is the task of the unit, and the loop runs held frames that read no cell. The engine takes no lock on a cell. Instead, `cell/CellWriterCheck.jl` records a `ForeignCellWriteException` fault when another task writes a cell that a computation reads.
+The documents of an editor, and the cells that its projections derive from them, have one owner task (`PAR-SINGLE-WRITER`). The owner is the loop task. While a code unit runs, the owner is the task of the unit, and the loop runs held frames that read no cell. The engine takes no lock on a cell. Instead, `cell/CellWriterCheck.jl` records a `ForeignCellWriteException` fault when another task writes a cell that the print of the editor reads.
 
 So a cell is not a means of communication between tasks. A write of a cell, and the recompute of its readers, are calls on the owner task. Every means below moves data from another task to the owner task, or from the owner task to the outside.
 
@@ -211,9 +211,9 @@ A post during a frame shows in the next frame. A demand that the print records s
 
 ## Two editors in one process
 
-One process can run many editors (`PAR-PER-EDITOR-STATE`). Each editor has its own inbox, feeds, fault store and session documents (`get_session_document!`). No document is owned, read or written by two editors. When two editors show the same data, a feed copies it into a document of each editor.
+One process can run many editors (`PAR-PER-EDITOR-STATE`). Each editor has its own inbox, feeds, fault store and parts (`get_editor_part`). No document is owned, read or written by two editors. When two editors show the same data, a feed copies it into a document of each editor.
 
-Three producer stores are constants of the process: the store of the log, the store of the MCP log, and the store of the task feed. The store of the log and the store of the MCP log keep numbered entries, and each feed reads from its own cursor, so each editor gets its own copy. Each execution in the store of the task feed records the editor that started it, and the `TaskFeed` of an editor copies only the executions of its editor. The store of the MCP log takes the calls of every MCP server of the process, so the MCP log of each editor shows all of them. The list of owner tasks that the cell writer check reads holds the owner tasks of all editors.
+One producer store is a constant of the process: the store of the log. It keeps numbered entries, and each feed reads from its own cursor, so each editor gets its own copy. The store of the task feed and the store of the MCP log are parts of the editor. The start of a task registers its execution with the store of its editor, and an MCP server writes into the store of the editor that it serves, so each editor shows its own tasks and the calls that it answered. The list of owner tasks that the cell writer check reads holds the owner tasks of all editors.
 
 ## Choose a means for a new part
 

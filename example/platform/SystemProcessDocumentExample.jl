@@ -14,28 +14,28 @@ const _EXAMPLE_BOOT_TIME = 1_760_000_000
 # two reads, and `start_ticks` the start after the boot, in clock ticks. The
 # process ids are above 4194304, the limit of the process ids of Linux, so
 # Interrupt and Stop on the page of one of them reach no process of the machine.
-const _EXAMPLE_PROCESSES = [
+const _EXAMPLE_PROCESSES = (
     (process_id = 5_100_000, parent = 1, name = "claude",
-     arguments = ["claude", "--output-format", "stream-json"], state = 'S',
+     arguments = ("claude", "--output-format", "stream-json"), state = 'S',
      threads = 14, start_ticks = 360_000, resident_pages = 76_800,
-     ticks = (2_000, 2_005), children = [5_100_100, 5_100_300]),
+     ticks = (2_000, 2_005), children = (5_100_100, 5_100_300)),
     (process_id = 5_100_100, parent = 5_100_000, name = "bash",
-     arguments = ["/bin/bash", "-c", "make test"], state = 'S',
+     arguments = ("/bin/bash", "-c", "make test"), state = 'S',
      threads = 1, start_ticks = 450_000, resident_pages = 900,
-     ticks = (3, 3), children = [5_100_200]),
+     ticks = (3, 3), children = (5_100_200,)),
     (process_id = 5_100_200, parent = 5_100_100, name = "make",
-     arguments = ["make", "test"], state = 'S',
+     arguments = ("make", "test"), state = 'S',
      threads = 1, start_ticks = 450_010, resident_pages = 600,
-     ticks = (2, 2), children = [5_100_210]),
+     ticks = (2, 2), children = (5_100_210,)),
     (process_id = 5_100_210, parent = 5_100_200, name = "julia",
-     arguments = ["julia", "--project", "test/runtests.jl"], state = 'R',
+     arguments = ("julia", "--project", "test/runtests.jl"), state = 'R',
      threads = 4, start_ticks = 450_050, resident_pages = 131_072,
-     ticks = (1_000, 1_090), children = Int[]),
+     ticks = (1_000, 1_090), children = ()),
     (process_id = 5_100_300, parent = 5_100_000, name = "node",
-     arguments = ["node", "mcp-server.js"], state = 'S',
+     arguments = ("node", "mcp-server.js"), state = 'S',
      threads = 7, start_ticks = 360_500, resident_pages = 20_000,
-     ticks = (300, 302), children = Int[]),
-]
+     ticks = (300, 302), children = ()),
+)
 
 # Write the processes into `root` with the processor ticks of the read `read`.
 function _write_example_process_folder!(root::AbstractString, read::Int)

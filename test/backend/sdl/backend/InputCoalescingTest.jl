@@ -3,7 +3,7 @@
 # The events are pushed onto the real SDL queue, so what is tested is the path
 # the editor actually runs, not a stand-in for it.
 
-using ProjecturedKernel.BackendModule: take_from_devices!
+using ProjecturedKernel.BackendModule: initialize_backend!, take_from_devices!
 using ProjecturedKernel.DeviceModule: Device
 using ProjecturedKernel.EventModule: KeyDown, KeyPress, KeyUp, MouseButtons, MouseDown,
     MouseMove, MouseScroll, MouseUp, WindowDefocus, WindowInput, WindowLeave, get_event_time
@@ -97,6 +97,8 @@ end
 _logical(v) = ProjecturedSDL.SdlModule._to_logical(Int(v), 2.0)
 
 function test_input_coalescing()
+# SDL has one session in a process, and the end of a backend of another part stops it.
+initialize_backend!(SdlBackend())
 @testset "pointer motion is coalesced" begin
 
     backend = SdlBackend()

@@ -27,6 +27,7 @@ using ..EventModule
 using ..EventModule
 using ..GestureModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..NaturalModule

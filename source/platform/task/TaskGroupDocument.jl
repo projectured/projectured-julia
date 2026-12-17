@@ -43,8 +43,10 @@ See also `find_task_group`, `list_task_groups`, `TaskDocument` and `TaskGroupLis
   parts of the summary that change only when a task starts or ends
   ([`get_task_group_document_summary`](@ref),
   [`get_task_group_document_counts`](@ref)).
-- `identifier::String` — `T1`, `T2`, …: the name of the group that never
-  changes, whatever the title becomes.
+- `identifier::String` — `T1`, `T2`, …: the name of the group in its task list,
+  which the list gives when the group joins it, at the first start
+  ([`add_task_group!`](@ref)), and an empty string before. It never changes,
+  whatever the title becomes.
 - `selected::Int` — the task the detail of the pane shows, `-1` for the
   preparation of the group, or 0 for none. A press on a row of the table writes
   it, and the table marks the row of that task.
@@ -92,16 +94,6 @@ For the assistant.
     started_by::Any
 end
 
-const _TASK_GROUP_COUNT = Threads.Atomic{Int}(0)
-
-"""
-    make_task_group_identifier() -> String
-
-A new identifier for a group: `T1`, `T2`, … in the order the groups of a session
-are made.
-"""
-make_task_group_identifier() = "T" * string(Threads.atomic_add!(_TASK_GROUP_COUNT, 1) + 1)
-
 """The engine `TaskGroup` the document holds."""
 get_task_group(doc::TaskGroupDocument) = getfield(doc, :group)[]
 
@@ -135,49 +127,41 @@ get_task_group_document_summary(doc::TaskGroupDocument) = getfield(doc, :shadow)
 get_task_group_document_counts(doc::TaskGroupDocument) = getfield(doc, :shadow)[].counts
 
 """
-    wrap_task_group_document(group; title = group.name, description = "",
-                             identifier = make_task_group_identifier())
+    wrap_task_group_document(group; title = group.name, description = "")
 
 Wrap a `TaskGroup` as a document, with one [`TaskDocument`](@ref) for each of
-its tasks. `description` is the words that chose the tasks. Nothing runs yet.
+its tasks. `description` is the words that chose the tasks. Nothing runs yet, and
+the group has no identifier before it joins a task list ([`add_task_group!`](@ref)).
 """
 function wrap_task_group_document(group::TaskGroup; title::AbstractString = group.name,
-                                  description::AbstractString = "",
-                                  identifier::AbstractString = make_task_group_identifier())
+                                  description::AbstractString = "")
     documents = TaskDocument[TaskDocument(task) for task in group.tasks]
-    # An inner group is a document of its own, which its task holds, named by its
-    # place in the group.
+    # An inner group is a document of its own, which its task holds.
     for (index, task) in enumerate(group.tasks)
         task isa TaskGroup || continue
-        set_cell_value!(getfield(documents[index], :inner_group),
-                        wrap_task_group_document(task; title = task.name, identifier = string(identifier, ".", index)))
+        set_cell_value!(getfield(documents[index], :inner_group), wrap_task_group_document(task; title = task.name))
     end
-    # The preparation has the place 0, before the first task.
     preparation = group.preparation === nothing ? nothing :
                   group.preparation isa TaskGroup ?
-                      wrap_task_group_document(group.preparation; title = group.preparation.name,
-                                               identifier = string(identifier, ".0")) :
+                      wrap_task_group_document(group.preparation; title = group.preparation.name) :
                       TaskDocument(group.preparation)
     doc = TaskGroupDocument(Cell(String(title)), Cell(String(description)), Cell(group.jobs), Cell(:pending),
                             CellVector(Cell[Cell(d) for d in documents]),
                             Cell(group), Cell(make_task_group_shadow(group)),
-                            Cell(String(identifier)), Cell(0), Cell(1),
+                            Cell(""), Cell(0), Cell(1),
                             Cell(PrimitiveString("all")), Cell(preparation), Cell(nothing), Cell(nothing),
                             Cell(false), Cell(nothing))
     _make_task_group_table!(doc)
-    group.runtime.on_start = _make_task_group_wiring(doc)
     # Each task knows its group and its place, so its page acts through the group.
     for (index, document) in enumerate(documents)
         getfield(document, :group)[][] = (doc, index)
     end
-    preparation === nothing ||
-        (group.runtime.on_preparation = _make_preparation_wiring(preparation))
     doc
 end
 
 # A file keeps the group, its title, its description and its count of jobs, and not
-# its run, its rows or its view. A load wraps the group again, not started, with a new
-# identifier, and the group joins the task list of the session at its first start.
+# its run, its rows or its view. A load wraps the group again, not started, and the
+# group joins the task list of the session at its first start, which names it.
 pred_arguments(doc::TaskGroupDocument) =
     ((get_task_group(doc),), Pair{Symbol,Any}[:title => getfield(doc, :title)[],
                                               :description => getfield(doc, :description)[],
@@ -207,9 +191,9 @@ end
 # weights that divide the width: the prose most, a number least. The columns of
 # the kind of the tasks (`get_task_columns`) stand between the state and the
 # progress, and are those of the first task.
-const _LEADING_COLUMNS = ["state" => 1]
-const _TRAILING_COLUMNS = ["progress" => 2, "elapsed" => 1, "process" => 1, "processor" => 1,
-                           "memory" => 1, "result" => 1, "expected" => 1, "reason" => 4]
+const _LEADING_COLUMNS = ImmutableList{Pair{String,Int}}(["state" => 1])
+const _TRAILING_COLUMNS = ImmutableList{Pair{String,Int}}(["progress" => 2, "elapsed" => 1, "process" => 1, "processor" => 1,
+                                                           "memory" => 1, "result" => 1, "expected" => 1, "reason" => 4])
 
 _get_table_columns(group) = vcat(_LEADING_COLUMNS,
     isempty(group.tasks) ? Pair{String,Int}[] : get_task_columns(first(group.tasks)), _TRAILING_COLUMNS)
@@ -289,15 +273,30 @@ function remove_task_output_files!(doc::TaskGroupDocument)
     doc
 end
 
-# Each task of the group is watched from the moment it starts: the session
-# `TaskFeedStore` syncs the shadow of its execution, and tells the slot of the
-# task in the group, on the task that reads the documents. The pool names the
-# task by its place, and the place is the same in both lists for the whole life
-# of the group. The group calls this at each start of a task, whoever started the
-# group, so the tasks of an inner group reach their documents too.
-_make_task_group_wiring(doc::TaskGroupDocument) =
-    (index, execution) -> register_task_execution!(get_session_task_feed_store(), execution,
-                                                   _TaskGroupSlot(doc, index))
+# Watch each task of the group with `store` from the moment it starts, and keep the
+# store for the wait: a drain of the store syncs the shadow of its execution, and
+# tells the slot of the task in the group, on the task that reads the documents. The
+# pool names the task by its place, and the place is the same in both lists for the
+# whole life of the group. A start of the document calls this before the pool
+# starts, for the group, its preparation and each inner group, so the tasks of an
+# inner group reach their documents too.
+function _watch_task_group!(doc::TaskGroupDocument, store::TaskFeedStore)
+    runtime = get_task_group(doc).runtime
+    runtime.feed_store = store
+    runtime.on_start = (index, execution) ->
+        register_task_execution!(store, execution, _TaskGroupSlot(doc, index))
+    preparation = getfield(doc, :preparation)[]
+    if preparation !== nothing
+        owner = preparation isa TaskGroupDocument ? _TaskGroupPreparation(preparation) : preparation
+        runtime.on_preparation = execution -> register_task_execution!(store, execution, owner)
+        preparation isa TaskGroupDocument && _watch_task_group!(preparation, store)
+    end
+    for document in getfield(doc, :tasks)[]
+        inner = getfield(document, :inner_group)[]
+        inner === nothing || _watch_task_group!(inner, store)
+    end
+    nothing
+end
 
 # The owner of the execution of task `index` of a group.
 struct _TaskGroupSlot
@@ -337,13 +336,7 @@ end
 # each run again. A preparation that is one task is owned by its document, which
 # starts afresh with each execution. A preparation that is a group writes its own
 # tasks; the first sync of its execution puts them back to waiting, as for an
-# inner group.
-function _make_preparation_wiring(document)
-    owner = document isa TaskGroupDocument ? _TaskGroupPreparation(document) : document
-    execution -> register_task_execution!(get_session_task_feed_store(), execution, owner)
-end
-
-# The owner of the execution of a preparation that is a group.
+# inner group. This is the owner of the execution of such a preparation.
 struct _TaskGroupPreparation
     group::TaskGroupDocument
 end
@@ -450,12 +443,13 @@ end
                                started_by = get_work_starter()) -> doc
 
 Start every task of the group, `doc.jobs` at a time, and answer at once. Each
-task reports into its own document while it goes, through the feed of `editor`.
-The group joins the end of the list of the session of `editor`, which the Tasks
-pane shows ([`get_session_task_group_list`](@ref)); with no editor, it joins no
-list, and a caller with no window drains the feed itself
-([`wait_task_group_document`](@ref)). A verb that names its editor passes it,
-because a call that runs at once binds no editor of the evaluation.
+task reports into its own document while it goes, with each drain of the store of
+`editor` ([`get_session_task_feed_store`](@ref)), which its feed drains. The group joins the end of the list of the session of
+`editor`, which the Tasks pane shows ([`get_session_task_group_list`](@ref)). With
+no editor, it joins no list, and the caller drains the store itself, with
+[`wait_task_group_document`](@ref), or with [`drain_task_feed!`](@ref) and the
+document. A verb that names its editor passes it, because a call that runs
+at once binds no editor of the evaluation.
 
 The first start records `started_by`, who started the group: by default the
 starter of the evaluation, the person for a press of a button, an assistant and
@@ -477,18 +471,13 @@ function start_task_group_document!(doc::TaskGroupDocument; editor = find_evalua
     group.jobs = max(1, getfield(doc, :jobs)[])
     set_cell_value!(getfield(doc, :status), :running)
     _reset_tasks!(doc, eachindex(group.tasks))
-    _run_with_task_group_editor(() -> start_task_group!(group), editor)
+    _watch_task_group!(doc, get_session_task_feed_store(; editor))
+    start_task_group!(group)
     _sync_task_group_shadow!(doc)
     add_task_group!(get_session_task_group_list(; editor), doc)
     _post_at_group_end!(editor, group, end_operation)
     doc
 end
-
-# Run `f`, which starts tasks of a group, as an evaluation of `editor`. The
-# scheduler of the group and each task that it starts inherit the editor, so each
-# execution registers for the feed of `editor`, at any depth of the group.
-_run_with_task_group_editor(f, editor) =
-    editor === nothing ? f() : run_with_evaluation_editor(f, editor)
 
 # Post `operation` to `editor` when the scheduler of `group` ends: its tasks
 # ended, or it stopped. A waiter task waits for the scheduler, so nothing stores
@@ -520,16 +509,18 @@ Run part of the group again, in place. `which` is what
 [`compute_task_group_indices`](@ref) understands: `:all`, `:failed`,
 `:unexpected`, `:unfinished`, or the places of the tasks to repeat. A group whose
 row was closed in the Tasks pane gets its row back, in its place, in the list of
-`editor`.
+`editor`. The tasks register with the store of `editor`, as at a start.
 """
 function rerun_task_group_document!(doc::TaskGroupDocument, which = :failed; editor = find_evaluation_editor())
     group = get_task_group(doc)
-    lock(() -> group.start_time, group.runtime.lock) === nothing && return start_task_group_document!(doc; editor)
+    lock(() -> group.start_time, group.runtime.lock) === nothing &&
+        return start_task_group_document!(doc; editor)
     indices = compute_task_group_indices(group, which)
     isempty(indices) && return doc
     set_cell_value!(getfield(doc, :status), :running)
     _reset_tasks!(doc, indices)
-    _run_with_task_group_editor(() -> rerun_task_group!(group, indices), editor)
+    _watch_task_group!(doc, get_session_task_feed_store(; editor))
+    rerun_task_group!(group, indices)
     _sync_task_group_shadow!(doc)
     add_task_group!(get_session_task_group_list(; editor), doc)
     doc
@@ -548,17 +539,23 @@ function stop_task_group_document!(doc::TaskGroupDocument)
 end
 
 """
-    wait_task_group_document(doc; editor = find_evaluation_editor()) -> doc
+    wait_task_group_document(doc) -> doc
 
-Wait for the group to end, and copy what its tasks said into their documents.
-For a caller with no window, on the task that reads the documents; `editor` is
-the editor that started the group, if any.
+Wait for the group to end, and copy what its tasks said into their documents, with
+a drain of the store that its start gave. Call it on the task that reads the
+documents.
 """
-function wait_task_group_document(doc::TaskGroupDocument; editor = find_evaluation_editor())
-    wait_task_group(get_task_group(doc))
-    drain_task_feed!(; editor)
+function wait_task_group_document(doc::TaskGroupDocument)
+    group = get_task_group(doc)
+    wait_task_group(group)
+    drain_task_feed!(doc)
     _sync_task_group_shadow!(doc)
     doc
+end
+
+function drain_task_feed!(doc::TaskGroupDocument)
+    store = get_task_group(doc).runtime.feed_store
+    store === nothing ? 0 : drain_task_feed!(store)
 end
 
 """

@@ -4,7 +4,8 @@ using ProjecturedKernel.EditorModule: Editor, drain_operations!, run_frame!, wai
 using ProjecturedKernel.FeedModule: Feed
 using ProjecturedKernel.OperationModule: evaluate_operation
 using ProjecturedKernel.ToolModule: run_with_evaluation_editor
-using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, ReleaseDocumentOperation
+using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, DocumentHolders,
+    ReleaseDocumentOperation
 using ProjecturedPlatform.FileChangeModule: FileChangeFeed, close_file_change_store!,
     drain_file_changes!, get_session_file_change_store, is_folder_watched
 using ProjecturedPlatform.PrimitiveModule: PrimitiveString
@@ -71,7 +72,8 @@ function test_git_range()
 
             @testset "a held range reads again when a ref moves" begin
                 editor = Editor(PrimitiveString("x"), IdentityProjection(); backend = HeadlessBackend(),
-                                devices = Device[], feeds = Feed[FileChangeFeed()])
+                                devices = Device[], feeds = Feed[FileChangeFeed()],
+                                parts = Any[DocumentHolders()])
                 try
                     store = get_session_file_change_store(; editor)
                     remote_folder = joinpath(repository, ".git", "refs", "remotes", "origin")

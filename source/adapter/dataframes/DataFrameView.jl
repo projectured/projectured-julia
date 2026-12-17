@@ -13,7 +13,9 @@ says what the view keeps of the frame: the columns that it shows, and the rows
 that pass its filters. `expression_result` holds the rows that the expression of
 the query passes, or the reason why it does not run, and `kept_rows` the rows
 that pass every filter, by their number in the frame and in its order; both
-follow the frame and the query. A path in the view names a row and a
+follow the frame and the query. `expression_function` keeps the function that the
+expression compiled into, which a change of the frame or of another filter runs
+again. A path in the view names a row and a
 column of the frame by their numbers: `rows[r]` is a row, `columns[c]` a
 column and `rows[r][c]` a cell, through the fields `rows`
 and `columns`, which hold a [`DataFrameViewRows`](@ref) and a
@@ -45,6 +47,7 @@ the data of the frame reads `frame_version` too.
 @document struct DataFrameView <: Document
     frame::Any
     query::DataFrameQuery
+    expression_function::Any
     expression_result::Any
     kept_rows::Vector{Int}
     anchor::Int
@@ -86,7 +89,8 @@ function _find_cell_edit(view::DataFrameView, row::Int, name::String)
 end
 
 function DataFrameView(frame::AbstractDataFrame; anchor::Integer = 1, column_anchor::Integer = 1)
-    view = DataFrameView(Cell(frame), Cell(_make_frame_query(frame)), Cell((nothing, nothing)), Int[],
+    view = DataFrameView(Cell(frame), Cell(_make_frame_query(frame)), Cell(_ExpressionFunction()),
+                         Cell((nothing, nothing)), Int[],
                          Cell(Int(anchor)), Cell(Int(column_anchor)), Cell(Point2D(0, 0)), Cell(1),
                          Cell(Dict{String,Int}()), Cell(0), Cell(nothing), Cell(nothing), Cell(nothing),
                          Any[], Cell(""), Cell(nothing), Cell(nothing))
@@ -230,7 +234,9 @@ end
 # loaded later prints in the newest world.
 function _set_kept_row_computations!(view::DataFrameView)
     set_cell_computation!(getfield(view, :expression_result),
-                          () -> (view.frame_version; _evaluate_expression(view.frame, view.query.expression)))
+                          () -> (view.frame_version;
+                                 _evaluate_expression(view.frame, view.query.expression,
+                                                      view.expression_function)))
     set_cell_computation!(getfield(view, :kept_rows),
                           () -> (view.frame_version;
                                  Base.invokelatest(_compute_kept_rows, view.frame, view.query,
@@ -249,8 +255,9 @@ has_document_duplicate(::Union{DataFrameView,DataFrameQuery,DataFrameColumnFilte
 
 copy_document(policy::DuplicatePolicy, view::DataFrameView) =
     _set_path_fields!(_set_kept_row_computations!(
-        copy_document_fields(policy, view; frame = view.frame, expression_result = (nothing, nothing),
-                             kept_rows = Int[], frame_version = 0, frame_snapshot = nothing,
+        copy_document_fields(policy, view; frame = view.frame, expression_function = _ExpressionFunction(),
+                             expression_result = (nothing, nothing), kept_rows = Int[],
+                             frame_version = 0, frame_snapshot = nothing,
                              rows = nothing, columns = nothing, edits = Any[])))
 
 """
@@ -315,8 +322,8 @@ make_change(::typeof(jump_to_row!), view::ReferencedDocument, row::Integer; edit
 # A right click on the corner of the table opens the menu of the view
 # (`compute_context_menu`), which shows the hidden columns again.
 const _DATA_FRAME_VIEW_MENU =
-    GestureBinding[make_context_menu_binding(compute_context_menu;
-                                             description = "Show the menu of the view")]
+    ImmutableList{GestureBinding}([make_context_menu_binding(compute_context_menu;
+                                                             description = "Show the menu of the view")])
 
 @gestures DataFrameView begin
     KeyDown(:home; ctrl) => "Jump to the first row" => jump_to_row(doc, 1)

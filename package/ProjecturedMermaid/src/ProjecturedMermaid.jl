@@ -23,7 +23,7 @@ using ProjecturedSequenceChart
 
 using ProjecturedChart: ChartModule
 using ProjecturedGraph: GraphModule
-using ProjecturedKernel: CellModule, DocumentModule, IoMapModule, ProjectionModule,
+using ProjecturedKernel: CellModule, DocumentModule, ImmutableModule, IoMapModule, ProjectionModule,
     ReferenceModule
 using ProjecturedPlatform: CollectionModule, DisplayModule, NaturalModule,
     ProjectionAlgebraModule, SerializationModule, StyleModule, SyntaxModule, TextModule,

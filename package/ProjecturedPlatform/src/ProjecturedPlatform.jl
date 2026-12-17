@@ -20,7 +20,7 @@ using ProjecturedKernel
 
 using ProjecturedKernel: AgentModule, BackendModule, CellModule, CellStructModule,
     ClockModule, DeviceModule, DocumentModule, EditorModule, EventModule, FaultModule,
-    FeedModule, GestureBindingModule, GestureModule, IntentModule, IoMapModule, LlmModule,
+    FeedModule, GestureBindingModule, GestureModule, ImmutableModule, IntentModule, IoMapModule, LlmModule,
     OperationModule, PerformanceModule, ProjectionModule, ReferenceModule, SelectionModule,
     ToolModule
 

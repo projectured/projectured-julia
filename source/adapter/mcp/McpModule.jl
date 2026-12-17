@@ -27,7 +27,8 @@ using ModelContextProtocol: CallToolResult, HttpTransport, ImageContent, MCPReso
                             ServerConfig, TextContent, TextResourceContents, ToolParameter, mcp_server,
                             register!, start!, stop!
 
-# The store of the MCP log, which this module writes with each call it answers.
+# The store of the MCP log, a part of the editor, which this module writes with
+# each call it answers.
 using ..McpLogModule
 # Who started the work of a call: a client over MCP, or the assistant that serves
 # the server to its agent.
@@ -42,6 +43,7 @@ using Sockets: getaddrinfo, listenany
 
 using ..AgentModule
 using ..DocumentModule
+using ..EditorModule
 using ..FaultModule
 using ..LlmModule
 using ..ToolModule

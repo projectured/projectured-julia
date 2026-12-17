@@ -6,7 +6,7 @@ type `Intent`, the `CollectIntents` payload, and the
 `CollectedIntentsOperation` that carries a collection home. They are concrete data
 vehicles, not interfaces to implement; readers import them from here directly.
 
-They sit in layer 14, above the operation layer, because an `Intent`'s second
+They sit in layer 15, above the operation layer, because an `Intent`'s second
 half *is* an operation.
 """
 module IntentModule

@@ -238,7 +238,7 @@ function NaturalToGraphics(; measure::TextMeasure,
     # place, so a fault of a filter costs that place too.
     RecursiveProjection(FaultCatchingProjection(inner = make_arranged_dispatch(TypeDispatchingProjection(table);
                                                                                bar = ArrangementBarProjection),
-                                                substitute = FaultToGraphics()))
+                                                substitute = FaultToGraphics(; measure)))
 end
 
 # The projection of an editor on a document when the caller names none: the

@@ -112,7 +112,9 @@ end
         connection = LanguageServerConnection(["clangd", "--log=error"]; directory)
         try
             @test length(compute_semantic_text_marks(connection, path, "c", _ST_SOURCE)) == 3
-            kill(connection.process)
+            # clangd drops a SIGTERM that comes just after an answer, while its main
+            # thread goes back to its read. A SIGKILL ends it at each moment.
+            kill(connection.process, Base.SIGKILL)
             @test timedwait(() -> !is_language_server_running(connection), 10.0) === :ok
             @test length(compute_semantic_text_marks(connection, path, "c", _ST_SOURCE)) == 3
             @test connection.documents[make_file_uri(path)] == 1

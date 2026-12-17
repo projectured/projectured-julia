@@ -55,8 +55,8 @@ end
 
 # Where the input line sits in the output: the content of the third child of the
 # column.
-const _TERMINAL_INPUT_PREFIX = Any[FieldReferenceStep("children"), RangeReferenceStep(2, 3),
-                                   FieldReferenceStep("content")]
+const _TERMINAL_INPUT_PREFIX = ImmutableList{Any}([ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3),
+                                                   ICFieldReferenceStep("content")])
 
 function print_document(p::TerminalToWidget, recursion, terminal::TerminalDocument, ctx)
     status = WidgetLabel(() -> _format_terminal_status(terminal.status); text_style = p.status_text)
@@ -202,8 +202,3 @@ make_natural_graphics_rows(::Val{:terminal}; measure, appearance) = Pair{Type,An
     TerminalDocument => ChainingProjection(make_terminal_projection(; theme = get_scaled_theme!(appearance, TerminalTheme),
                                                              widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
                                            VerticalLayoutToGraphicsCanvas())]
-
-# The exit of the process ends the groups of the programs that still run.
-function __init__()
-    atexit(_end_running_groups!)
-end

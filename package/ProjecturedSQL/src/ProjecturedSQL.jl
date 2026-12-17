@@ -15,7 +15,7 @@ module ProjecturedSQL
 using ProjecturedKernel
 using ProjecturedPlatform
 
-using ProjecturedKernel: CellModule, DocumentModule, GestureBindingModule, IoMapModule,
+using ProjecturedKernel: CellModule, DocumentModule, GestureBindingModule, ImmutableModule, IoMapModule,
     OperationModule, ProjectionModule, ReferenceModule
 using ProjecturedPlatform: CollectionModule, DisplayModule, DomainModule, NaturalModule,
     ProjectionAlgebraModule, SerializationModule, StyleModule, SyntaxModule, TextModule

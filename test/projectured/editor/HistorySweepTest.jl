@@ -30,8 +30,6 @@ using ProjecturedPlatform.UndoModule: UndoBuffer, is_undo_step
 # `example` and a wheel turned in two places: one line for each recorded answer.
 # The answers are read and not applied, so each one answers the printed state.
 function _history_recorded_answers(example)
-    # A fresh document, not the shared `example.document`, which the REPL sweep
-    # changes in place when it runs before this one in the same process.
     projection = example.make_projection()
     iomap = print_document(projection, example.make_document())
     output = iomap.output
@@ -62,10 +60,10 @@ function test_history_sweep(; only = nothing, skip = nothing)
                 end
                 json = joinpath(dir, "a.json")
                 write_document_file!(parse_natural_text(:json, "{\"name\": \"Alice\", \"age\": 30}"), json)
-                document, scene, composed, iomap =
+                document, scene, composed, iomap, _, parts =
                     _app_make_scene([json], dir; assistant = Assistant(; llm = FakeLlm("ok")),
                                     files = true, focus_file = true)
-                editor = _app_make_editor(scene, composed, iomap)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 buffers = search_documents(scene, node -> node isa UndoBuffer)
                 window = Base.only(buffer for buffer in buffers if buffer.content isa PaneTree)
                 file = Base.only(buffer for buffer in buffers if buffer !== window)
@@ -145,10 +143,10 @@ function test_history_sweep(; only = nothing, skip = nothing)
             mktempdir() do dir
                 json = joinpath(dir, "a.json")
                 write_document_file!(parse_natural_text(:json, "{\"name\": \"Alice\"}"), json)
-                document, scene, composed, iomap =
+                document, scene, composed, iomap, _, parts =
                     _app_make_scene([json], dir; assistant = Assistant(; llm = FakeLlm("ok")),
                                     files = true, focus_file = true)
-                editor = _app_make_editor(scene, composed, iomap)
+                editor = _app_make_editor(scene, composed, iomap, parts)
                 buffers = search_documents(scene, node -> node isa UndoBuffer)
                 window = Base.only(buffer for buffer in buffers if buffer.content isa PaneTree)
                 file = Base.only(buffer for buffer in buffers if buffer !== window)

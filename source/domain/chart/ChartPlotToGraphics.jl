@@ -722,7 +722,7 @@ what the printer draws into and what the reader hit-tests against, so the two
 can never disagree about where an item is. `pad` is the legend's own padding,
 the theme's `legend_padding`.
 """
-function get_legend_item_rects(plan, pad::Integer = get_theme_defaults(ChartTheme).legend_padding)
+function get_legend_item_rects(plan, pad::Integer = get_theme_value(ChartTheme, :legend_padding))
     out = Tuple{Int,Int,Int,Int,Int}[]
     plan === nothing && return out
     box = plan.box
@@ -776,7 +776,7 @@ function _legend_elements!(out, g, drawn)
         line = g.measure_legend_label(label)
         th = line.height
         push!(out, GraphicsText(label, x + t.swatch + t.legend_gap, cy - th ÷ 2 + line.text_y;
-                                font = plan.font, color = _faded(label_color, faded, t.hidden_alpha)))
+                                font = plan.font, measure = g.measure, color = _faded(label_color, faded, t.hidden_alpha)))
         # The label of a series is its field `label`; the slices of a pie, the
         # states of a strip and the reason of a function series are other texts.
         if index != 0
@@ -796,7 +796,7 @@ function _legend_elements!(out, g, drawn)
         y = plan.y + t.legend_padding + row * box.row_h
         line = g.measure_legend_label("… and $hidden more")
         push!(out, GraphicsText("… and $hidden more", x, y + line.text_y;
-                                font = plan.font, color = text_color))
+                                font = plan.font, measure = g.measure, color = text_color))
     end
     out
 end
@@ -953,7 +953,7 @@ function _layout(p::ChartPlotToGraphicsCanvas, plot::ChartPlot, w::Int, h::Int, 
 
     (; w, h, chart, style, theme_values = t, view, series, legend, x_time_form,
        selected_index, selected_part, whole_selected,
-       measure_label, measure_legend_label,
+       measure = p.measure, measure_label, measure_legend_label,
        plot_x, plot_y, plot_w, plot_h, xs, ys,
        point_cache, function_samples, strip_spans, strip_rows, strip_count, strip_only, pie,
        matrix, matrix_only, matrix_shape,
@@ -1041,7 +1041,7 @@ function _frame_elements!(out, g, drawn)
         line = g.ysizes[i]
         tw, th = line.width, line.height
         push!(out, GraphicsText(g.ylabels[i], px - t.tick_length - t.label_gap - tw, y - th ÷ 2 + line.text_y;
-                                font = g.axis_font, color = text_color))
+                                font = g.axis_font, measure = g.measure, color = text_color))
         # A chart of strips names each strip by the label of its series.
         g.strip_only && _record_chart_text!(drawn, out, FieldReferenceStep("series"),
                                             ElementReferenceStep(g.series[i][1]), FieldReferenceStep("label"))
@@ -1052,7 +1052,7 @@ function _frame_elements!(out, g, drawn)
         push!(out, GraphicsLine(x, py + ph, x, py + ph + t.tick_length; color = t.axis))
         line = g.xsizes[i]
         push!(out, GraphicsText(g.xlabels[i], x - line.width ÷ 2, py + ph + t.tick_length + t.label_gap + line.text_y;
-                                font = g.axis_font, color = text_color))
+                                font = g.axis_font, measure = g.measure, color = text_color))
         # On a category axis a tick is the number of its category.
         chart.x_axis isa ChartCategoryAxis &&
             _record_chart_text!(drawn, out, FieldReferenceStep("x_axis"), FieldReferenceStep("categories"),
@@ -1062,7 +1062,7 @@ function _frame_elements!(out, g, drawn)
     _selection_elements!(out, g)
 
     if !isempty(g.title)
-        push!(out, GraphicsText(g.title, px, t.padding + g.title_text_y; font = g.title_font,
+        push!(out, GraphicsText(g.title, px, t.padding + g.title_text_y; font = g.title_font, measure = g.measure,
                                 color = _or(style.title_color, t.title_color)))
         _record_chart_text!(drawn, out, FieldReferenceStep("title"))
     end
@@ -1071,12 +1071,12 @@ function _frame_elements!(out, g, drawn)
     # running up its side.
     if !isempty(g.y_title)
         push!(out, GraphicsText(g.y_title, px, t.padding + g.title_h + g.y_title_text_y;
-                                font = g.axis_title_font, color = text_color))
+                                font = g.axis_title_font, measure = g.measure, color = text_color))
         _record_chart_text!(drawn, out, FieldReferenceStep("y_axis"), FieldReferenceStep("title"))
     end
     if !isempty(g.x_title)
         push!(out, GraphicsText(g.x_title, px + pw ÷ 2, g.h - t.padding - g.x_title_h + 2 + g.x_title_text_y;
-                                font = g.axis_title_font, color = text_color))
+                                font = g.axis_title_font, measure = g.measure, color = text_color))
         _record_chart_text!(drawn, out, FieldReferenceStep("x_axis"), FieldReferenceStep("title"))
     end
     out
@@ -1548,7 +1548,7 @@ _strip_end(s::ChartStripSeries, view) =
     s.x_end === nothing ? view.x_max : Float64(s.x_end)
 
 """
-    _strip_spans(g, index) -> Vector{Tuple{Int,Int,Int}}
+    _strip_spans(g, index) -> AbstractVector{Tuple{Int,Int,Int}}
 
 The `(left, right, code)` pixel spans a strip draws over the visible window:
 clipped to the window, runs of equal values coalesced, and sub-pixel runs folded
@@ -1564,7 +1564,7 @@ column rebuilds the layout, where a cache filled on demand would have gone stale
 behind an unchanged one. (Strips contribute no y bounds, so nothing else in the
 layout reads `values`.)
 """
-const _NO_SPANS = Tuple{Int,Int,Int}[]
+const _NO_SPANS = ImmutableList{Tuple{Int,Int,Int}}()
 
 _strip_spans(g, index::Int) = get(g.strip_spans, index, _NO_SPANS)
 
@@ -1626,7 +1626,7 @@ function _strip_elements!(out, g, index::Int, s::ChartStripSeries)
             color = strip_state_color(s, code, cycle)
             push!(out, GraphicsText(name, l - ox + (r - l - tw) ÷ 2,
                                     top - oy + (height - th) ÷ 2 + line.text_y;
-                                    font = g.axis_font,
+                                    font = g.axis_font, measure = g.measure,
                                     color = _strip_label_color(color, t.text_color, t.strip_contrast_text)))
         end
     end
@@ -1785,7 +1785,7 @@ function _draw_matrix_cells!(out, g)
     end
     for (x, y, text, level) in shape.labels
         shown = _blend_color_over(_get_matrix_shade(color, level), t.plot_background)
-        push!(out, GraphicsText(text, x - ox, y - oy; font = g.axis_font,
+        push!(out, GraphicsText(text, x - ox, y - oy; font = g.axis_font, measure = g.measure,
                                 color = _strip_label_color(shown, t.text_color, t.strip_contrast_text)))
     end
     out
@@ -1923,7 +1923,7 @@ function _overlay_elements!(out, g, plot::ChartPlot)
         label = strip === nothing ?
             string(_format_axis_value(g.chart.x_axis, cursor[1]; time_form = g.x_time_form), ", ", _format_axis_value(g.chart.y_axis, cursor[2])) :
             strip
-        push!(out, GraphicsText(label, cx + 6, cy - 18; font = g.axis_font, color = text_color))
+        push!(out, GraphicsText(label, cx + 6, cy - 18; font = g.axis_font, measure = g.measure, color = text_color))
         return out
     end
 
@@ -1951,7 +1951,7 @@ function _overlay_elements!(out, g, plot::ChartPlot)
     push!(out, GraphicsRect(lx - 4, py - th - 8, tw + 8, th + 6;
                             color = t.plot_background, radius = t.radius,
                             border_width=t.border_width, border_color=t.axis))
-    push!(out, GraphicsText(label, lx, py - th - 5 + line.text_y; font = g.axis_font, color = text_color))
+    push!(out, GraphicsText(label, lx, py - th - 5 + line.text_y; font = g.axis_font, measure = g.measure, color = text_color))
     out
 end
 
@@ -2101,7 +2101,7 @@ function print_document(p::ChartPlotToGraphicsCanvas, recursion, plot::ChartPlot
     end)
     # A selection in such a text draws its band behind the text and its caret on top.
     elements = CellVector(@computation make_drawn_selection_elements(frame[].elements, frame[].drawn,
-                                                                     getfield(plot, :selection)[], p.measure,
+                                                                     getfield(plot, :selection)[],
                                                                      t.selected_fill))
 
     # Width and height are computed rather than fixed so a resize reflows the
@@ -2201,7 +2201,7 @@ function _empty_elements(p::ChartPlotToGraphicsCanvas, plot::ChartPlot, ctx, t)
     Any[GraphicsRect(0, 0, w, h; color = t.background),
         GraphicsRect(t.padding, t.padding, w - 2 * t.padding, h - 2 * t.padding; color = t.plot_background,
                      radius = t.placeholder_radius, border_width=t.border_width, border_color=t.axis),
-        GraphicsText("empty chart", t.padding * 2, h ÷ 2; font = t.axis_font, color = t.text_color)]
+        GraphicsText("empty chart", t.padding * 2, h ÷ 2; font = t.axis_font, measure = p.measure, color = t.text_color)]
 end
 
 # A chart part is not a cursor position: there is nowhere in the canvas for a
@@ -2237,7 +2237,7 @@ function map_reference_backward(p::ChartPlotToGraphicsCanvas, iomap, reference)
     # part of them there.
     shown = find_drawn_child_at(_find_shown_chart_parts(iomap), x, y)
     shown === nothing || return map_drawn_child_point(plot, shown, x, y)
-    caret = find_drawn_caret(iomap.frame.drawn, canvas, x, y, p.measure)
+    caret = find_drawn_caret(iomap.frame.drawn, canvas, x, y)
     caret === nothing || return annotate_reference_types(plot, caret)
     index = _legend_hit(g, x, y)
     index isa Int && return index > 0 ? get_chart_series_reference(index, plot) :
@@ -2365,7 +2365,7 @@ function read_gesture(p::ChartPlotToGraphicsCanvas, iomap::ChartPlotToGraphicsCa
         return has_window && !event.modifiers.alt ? _drag_start(g, plot, event) : nothing
     elseif event isa Union{KeyDown, KeyPress}
         # A key moves a caret or a range in a text that a field holds, read-only.
-        text = read_drawn_text_key(iomap.frame.drawn, plot, event, p.measure)
+        text = read_drawn_text_key(iomap.frame.drawn, plot, event)
         text === nothing || return text
         key = has_window ? _key_intent(g, plot, event) : nothing
         key === nothing || return key
@@ -2391,7 +2391,7 @@ function read_gesture(p::ChartPlotToGraphicsCanvas, iomap::ChartPlotToGraphicsCa
         # never acts, so off such a text it selects the part at the point.
         selecting = is_selection_press(event)
         if selecting
-            caret = find_drawn_caret(iomap.frame.drawn, iomap.output, event.x, event.y, p.measure)
+            caret = find_drawn_caret(iomap.frame.drawn, iomap.output, event.x, event.y)
             if caret !== nothing
                 answer = ReplaceSelectionOperation(annotate_reference_types(plot, caret))
                 return is_caret_press(event) ? answer : convert_to_whole_selection(answer, plot)
@@ -2420,7 +2420,7 @@ function read_gesture(p::ChartPlotToGraphicsCanvas, iomap::ChartPlotToGraphicsCa
         end
         # A plain click on the title or on a text of an axis selects that part,
         # also where the title of an axis lies beside the strip of the axis.
-        caret = event.count == 1 ? find_drawn_caret(iomap.frame.drawn, iomap.output, event.x, event.y, p.measure) :
+        caret = event.count == 1 ? find_drawn_caret(iomap.frame.drawn, iomap.output, event.x, event.y) :
                 nothing
         part = caret === nothing ? nothing : _find_chart_text_part(caret)
         part === nothing || return ReplaceSelectionOperation(get_chart_part_reference(part, plot))
@@ -2654,7 +2654,7 @@ function compute_context_menu(plot::ChartPlot)
 end
 
 const _CHART_MENU_BINDINGS =
-    GestureBinding[make_context_menu_binding(compute_context_menu; description = "Show the menu of the chart")]
+    ImmutableList{GestureBinding}([make_context_menu_binding(compute_context_menu; description = "Show the menu of the chart")])
 
 # The zoom of a chart with axes: the keys, the menu and the buttons start the same
 # commands. A key with no change, such as Ctrl+0 on a chart that shows all its

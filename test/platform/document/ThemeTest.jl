@@ -3,6 +3,7 @@
 # `UntrackedCell` records no edge.
 
 using Test
+using ProjecturedPlatform.DomainModule: compute_document_types
 using ProjecturedPlatform.StyleModule
 using ProjecturedKernel.CellModule
 
@@ -262,4 +263,40 @@ end
 end
 
 end
+end
+
+# A value of a theme as a text that holds each part of it, through each cell.
+_format_theme_value(value::AbstractCell) = _format_theme_value(value[])
+_format_theme_value(values::Union{AbstractVector, Tuple}) = "[" * join(_format_theme_value.(values), ", ") * "]"
+_format_theme_value(value) =
+    value isa Union{AbstractString, Symbol, Type, Function} || fieldcount(typeof(value)) == 0 ? repr(value) :
+        string(nameof(typeof(value)), "(",
+               join((_format_theme_value(getfield(value, index)) for index in 1:fieldcount(typeof(value))), ", "), ")")
+
+"""
+    test_theme_defaults()
+
+Each default value of each loaded theme is the same when it is read from the
+declaration of the theme, `get_theme_value(T, name)`, and from a theme that is made,
+`get_theme_value(T(), name)`. So no default reads another field of its theme. The
+umbrella package runs it with each domain loaded.
+"""
+function test_theme_defaults()
+    @testset "the defaults of the themes" begin
+        types = filter(T -> hasmethod(get_theme_field_names, Tuple{Type{T}}), compute_document_types(Theme))
+        @test ThSample in types && ColorTheme in types && FontTheme in types
+        for T in types
+            theme = T()
+            defaults = compute_theme_defaults(T)
+            names = get_theme_field_names(T)
+            @test keys(defaults) == names
+            differing = filter(names) do name
+                declared, made = get_theme_value(T, name), get_theme_value(theme, name)
+                typeof(declared) !== typeof(made) || _format_theme_value(declared) != _format_theme_value(made) ||
+                    _format_theme_value(defaults[name]) != _format_theme_value(made)
+            end
+            @test (T, differing) == (T, ())
+        end
+        @test_throws ArgumentError get_theme_value(ThSample, :missing_field)
+    end
 end

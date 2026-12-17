@@ -28,7 +28,9 @@ stops. The three are live state, as the rows are.
 
 Every list that a person opens in a window of an editor is the list of the
 session of that editor ([`get_session_assistant_list`](@ref)): the toolbar, a
-name typed into an empty tab and the load of a file all give it.
+name typed into an empty tab and the load of a file all give it. The wrapper
+`assistant_list`, which is off by default, gives the editor that list; in an
+editor with no such list, each of them is an error.
 
 The list is opaque to the walk of the documents (`is_walk_opaque`). Its rows are
 the assistants of the tabs, which the walk reaches there, and its source and its
@@ -124,8 +126,9 @@ end
 
 The list of the open assistants of the session of `editor`: by default the editor
 of the evaluation, or of the loop that runs the calling code. Each editor has its
-own, made at the first call. With no editor, such as while a file loads before
-its window exists, a new list, which nothing keeps and no window links.
+own, a part of the editor that the wrapper `assistant_list` gives. With no editor,
+such as while a file loads before its window exists, a new list, which nothing
+keeps and no window links. An editor with no such list is an error.
 
 Use it to read the assistants that the window holds open.
 
@@ -139,11 +142,13 @@ For the assistant.
 """
 function get_session_assistant_list end
 
-get_session_assistant_list(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(AssistantList, editor, AssistantList) : AssistantList()
+function get_session_assistant_list(; editor = find_evaluation_editor())
+    editor === nothing ? AssistantList() : get_editor_part(editor, AssistantList)
+end
 
 make_insertion_document(::Type{AssistantList}) = get_session_assistant_list()
 is_explorer_entry_type(::Type{AssistantList}) = true
+is_session_explorer_entry_type(::Type{AssistantList}) = true
 
 # A file keeps that a tab shows the list, not the rows, which belong to a session.
 # A file that loads before its window exists gives a new list, which the window
@@ -346,9 +351,10 @@ end
     assistant_list = true
 
 The wrapper of `build_editor` that links the Assistants pane to the tabs of the
-window. A start step links every list that a tab of the pane tree holds, which a
-file gave before the editor existed, and the list of the session of the editor
-([`get_session_assistant_list`](@ref)): the first of those lists, or a new one.
+window. It gives the editor the list of its session as a part
+([`get_session_assistant_list`](@ref)): the first list that a tab of the pane tree
+holds, which a file gave before the editor existed, or a new one. A start step
+links every list that a tab holds, and the list of the session.
 Each list gets the factory of assistants of the `shell` wrapper, so it lists
 the sessions that the agent of those assistants keeps. A stop step unlinks them,
 so no list holds a document of a closed window. While it
@@ -358,10 +364,13 @@ the one that the `tabs` wrapper makes.
 """
 function wrap_editor!(::Val{:assistant_list}, layer::Symbol, argument, parts::EditorParts)
     tree = get_window_tree(parts.document)
+    shown = collect_pane_tab_contents(tree, AssistantList)
+    session = add_editor_part!(parts, isempty(shown) ? AssistantList() : first(shown))
     lists = AssistantList[]
     shell = get(parts.arguments, :shell, nothing)
     factory = shell isa NamedTuple ? get(shell, :assistant, nothing) : nothing
-    push!(parts.start_steps, editor -> (append!(lists, _link_session_assistant_lists!(editor, tree, factory));
+    push!(parts.start_steps, editor -> (append!(lists, _link_session_assistant_lists!(editor, tree, shown,
+                                                                                      session, factory));
                                         nothing))
     push!(parts.stop_steps, _ -> (foreach(unlink_assistant_list!, lists); nothing))
     parts
@@ -369,15 +378,13 @@ end
 
 get_wrapper_layers(::Val{:assistant_list}) = (:screen => 40,)
 
-# Link every assistant list that a tab of `tree` shows, and the list of the
-# session of `editor`: the first of them, or a new one. A list that a tab shows
-# reads its stored sessions now, because it has its factory only from here.
-# Answer the lists, for the unlink.
-function _link_session_assistant_lists!(editor::Editor, tree::PaneTree, factory)
-    shown = collect_pane_tab_contents(tree, AssistantList)
+# Link `shown`, the assistant lists that a tab of `tree` shows, and `session`, the
+# list of the session of `editor`. A list that a tab shows reads its stored
+# sessions now, because it has its factory only from here. Answer the lists, for
+# the unlink.
+function _link_session_assistant_lists!(editor::Editor, tree::PaneTree, shown, session::AssistantList,
+                                        factory)
     lists = copy(shown)
-    session = get_session_document!(() -> isempty(lists) ? AssistantList() : first(lists), editor,
-                                    AssistantList)
     any(list -> list === session, lists) || push!(lists, session)
     foreach(lists) do list
         link_assistant_list!(list, tree)

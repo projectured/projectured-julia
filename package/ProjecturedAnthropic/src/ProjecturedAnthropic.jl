@@ -11,7 +11,7 @@ module ProjecturedAnthropic
 
 using ProjecturedKernel
 
-using ProjecturedKernel: LlmModule, ToolModule
+using ProjecturedKernel: ImmutableModule, LlmModule, ToolModule
 
 include("../../../source/adapter/anthropic/AnthropicModule.jl")
 

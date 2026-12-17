@@ -6,13 +6,15 @@
 # answer is and not only in which file. The sentences are what a person asks,
 # and they avoid the words of the heading where a person would.
 
+using ProjecturedKernel.ImmutableModule: ImmutableList
+
 """
     GUIDE_SEARCH_QUESTIONS
 
 Questions of the guides, each with the section that answers it, as
 `guide#heading`.
 """
-const GUIDE_SEARCH_QUESTIONS = SearchQuestion[
+const GUIDE_SEARCH_QUESTIONS = ImmutableList{SearchQuestion}([
     SearchQuestion(("what must the name of a function start with", "",
                     ["rule/naming-rules#Functions"], :guide, :guide)),
     SearchQuestion(("a test is known to fail for now; how do I say so in the test", "",
@@ -40,4 +42,4 @@ const GUIDE_SEARCH_QUESTIONS = SearchQuestion[
                     ["kernel/selection#Clearing selection"], :guide, :guide)),
     SearchQuestion(("how does a selection on the screen go back to the document", "",
                     ["kernel/selection#How the reader translates the selection backward"], :guide, :guide)),
-]
+])

@@ -73,7 +73,7 @@ import ProjecturedPlatformTest: test_projection_template_hygiene,
                               _find_text_iomap, _find_cursor_rect, _pipeline_measure,
                               _segment_x_at, _path_contains_projection_reference
 import ProjecturedKernelTest: test_kernel
-import ProjecturedPlatformTest: test_platform
+import ProjecturedPlatformTest: test_platform, test_theme_defaults
 import ProjecturedKernelTest: test_printer, test_reader, test_repl,
                               explore_selections, test_navigation,
                               walk_printer_output, walk_reader_events, walk_repl_loop,
@@ -426,6 +426,15 @@ test package runs the same guard over its own packages. It loads nothing.
 test_top_level() = check_projectured_top_level()
 
 """
+    test_global_state()
+
+The check of PAR-PER-EDITOR-STATE over each loaded package of the repository that
+is not a test package, also the packages that have no test package of their own.
+The layering test of each test package runs the same check over its own packages.
+"""
+test_global_state() = check_projectured_global_state()
+
+"""
     test_documentation()
 
 The writing guard: the part of
@@ -467,7 +476,10 @@ Umbrella-only document suites — the per-layer document tests now run inside
 """
 const test_documents = TestSuite("Documents", [
     test_constraint_solver,      # Tulip-backed LP constraint layout
+    test_theme_defaults,         # each default of each theme, with every domain loaded
     test_serialization,          # round-trips the ProjecturedExample fixtures
+    test_file_project,           # a set of files: the cut, the splice and the types that a file names
+    test_marker_vocabulary,      # the verbs of the marker language
     test_workflow_file,          # a workflow in a .pred file, with markers into other files
     test_file_format_contract,   # each format of the session, with every domain loaded
     TestPart(test_research_combinations; level = :slow),  # the items of a study in a report, a workflow card and a window
@@ -641,6 +653,7 @@ const test_all = TestSuite("Projectured", [
     test_documentation,
     test_style,
     test_top_level,
+    test_global_state,
     # The per-package suites: the kernel unit tests, the platform's documents and
     # projections, every domain, and the layering guard of each package.
     test_kernel,
@@ -720,7 +733,7 @@ const test_table = TestSuite("Table", [
 export test_all, test_integration, test_repository, test_umbrella_loads_integrations, test_integrations_load_with_extensions,
        test_packages_declare_triggers, test_essential_names, test_package_export_lists, test_documents, test_projections, test_domain_examples,
        test_package_graph, test_worktree_environment, test_tree, test_naming,
-       test_arguments, test_exports, test_top_level, test_documentation, test_style
+       test_arguments, test_exports, test_top_level, test_global_state, test_documentation, test_style
 export test_kernel, test_platform, test_domain
 export test_first_window_compiles_little, test_gestures_compile_little
 export test_export_collisions, test_export_collision_checker, export_collisions

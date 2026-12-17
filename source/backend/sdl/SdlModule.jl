@@ -33,6 +33,7 @@ using ..EditorModule
 using ..EventModule
 using ..FaultModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..IoMapModule
 using ..ProjectionModule
 using ..ReferenceModule
@@ -48,6 +49,8 @@ export SdlBackend, open_offscreen_renderer, with_offscreen_zoom, close_offscreen
        render_offscreen_changes!, write_offscreen_frame_with_overlay!,
        write_offscreen_picture_with_overlay!, run_sdl_window_workload, make_glyph_cursor_pixels
 
+include("SdlRenderer.jl")
+include("SdlHeldFrameState.jl")
 include("SdlBackend.jl")
 include("SdlHeldFrames.jl")
 include("SystemColorQuery.jl")

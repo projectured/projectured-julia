@@ -99,8 +99,8 @@ _push_json_size_fact!(facts, array::JsonArray) = push!(facts, "Elements" => stri
 _push_json_size_fact!(facts, document) = facts
 
 # The table of the file: a dwell answers the note of the part under the pointer.
-const _JSON_FILE_BINDINGS = GestureBinding[
-    make_tooltip_binding(_make_json_part_note; description = "Show the path of the part")]
+const _JSON_FILE_BINDINGS = ImmutableList{GestureBinding}([
+    make_tooltip_binding(_make_json_part_note; description = "Show the path of the part")])
 
 @gestures JsonFile begin
     splice(_JSON_FILE_BINDINGS)

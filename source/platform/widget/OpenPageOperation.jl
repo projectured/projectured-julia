@@ -122,6 +122,7 @@ make_target_open_operation(target::Reference, place::Symbol) = OpenPageOperation
 # The open of a link: the open of its target.
 _make_link_open(link::WidgetLink, place::Symbol) = make_target_open_operation(link.target, place)
 
-const _WIDGET_LINK_BINDINGS = _make_open_page_bindings(_make_link_open; domain = "widget")
+const _WIDGET_LINK_BINDINGS =
+    ImmutableList{GestureBinding}(_make_open_page_bindings(_make_link_open; domain = "widget"))
 
 get_document_gesture_bindings_own(::Type{WidgetLink}) = _WIDGET_LINK_BINDINGS

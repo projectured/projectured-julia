@@ -23,6 +23,7 @@ using ..DeviceModule
 using ..DocumentModule
 using ..EventModule
 using ..GraphicsModule
+using ..ImmutableModule
 using ..ScreenModule
 using ..StyleModule
 

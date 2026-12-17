@@ -80,7 +80,7 @@ _format_help_creation(entry::HelpEntry) =
 
 # The field and its type are as wide as their widest cell, and the docstring of
 # the field takes the rest of the width.
-const _HELP_FIELD_COLUMNS = ["field" => Content, "type" => Content, "description" => Fill]
+const _HELP_FIELD_COLUMNS = ("field" => Content, "type" => Content, "description" => Fill)
 
 # A type draws as its page inside any document that a renderer draws.
 make_graphics_projection(::Type{<:HelpEntry}; measure, appearance) =

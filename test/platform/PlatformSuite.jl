@@ -16,7 +16,9 @@ entry file, and the file inventory of `source/platform/`. The rule of the edges
 between its slices is `test_platform_slice_edges`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedPlatform`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_platform_layering()
     for pkg in _SOURCES
@@ -26,6 +28,7 @@ function test_platform_layering()
         check_layering(main, pathof(pkg); name = String(nameof(pkg)), known)
     end
     check_projectured_top_level("ProjecturedPlatform")
+    check_projectured_global_state("ProjecturedPlatform")
 end
 
 """
@@ -269,6 +272,7 @@ const test_platform = TestSuite("ProjecturedPlatform", [
     test_text_measure,
     test_line_spacing,
     test_theme,
+    test_theme_defaults,
     test_color_theme,
     test_font_theme,
     test_font_fallback,
@@ -521,7 +525,7 @@ export test_text_file, test_marker_language, test_pred_file, test_file_format
 export _text_leaf_length, _walk_document, collect_position_selections, collect_tree_selections
 export find_iomap_of_type, collect_unwired_output_documents, test_output_path_check
 export test_point_reference
-export test_syntax, test_text, test_graphics, test_pointer_shape, test_affine_transform, test_image, test_image_head, test_font_metrics, test_text_measure, test_line_spacing, test_theme, test_font_fallback, test_font_face,
+export test_syntax, test_text, test_graphics, test_pointer_shape, test_affine_transform, test_image, test_image_head, test_font_metrics, test_text_measure, test_line_spacing, test_theme, test_theme_defaults, test_font_fallback, test_font_face,
        test_graphics_layout, test_layout_allocator, test_layout_constraint_helpers,
        test_primitive, test_primitive_type_in, test_pane_surgery, test_document_read, test_following_document, test_pane_geometry, test_pane_to_widget,
        test_pane_reader, test_pane_gestures, test_pane_drag,

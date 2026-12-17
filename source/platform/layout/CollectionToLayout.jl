@@ -20,7 +20,7 @@
 # value, or a cell that reads a scaled theme (`make_style_field`).
 @projection UntrackedCell struct CellVectorToVerticalLayout
     horizontal_align::Symbol = :left
-    gap::Int = get_theme_defaults(GraphicsTheme).collection_gap
+    gap::Int = get_theme_value(GraphicsTheme, :collection_gap)
 end
 
 function print_document(p::CellVectorToVerticalLayout, recursion, cv::CellVector, ctx)

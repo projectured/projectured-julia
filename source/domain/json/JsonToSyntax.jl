@@ -28,9 +28,10 @@ function _parse_json_number(text::AbstractString)
     splice_number(text, 0, 0, "")
 end
 
-# Enter: the JSON type that the text names, or the number that it parses as.
-function _commit_json_insertion(ins, text, place::Type = Any)
-    T = resolve_insertion(JsonDocument, text; place)
+# Enter: the JSON type that the text names, of the kinds of `candidates`, or the number
+# that it parses as.
+function _commit_json_insertion(candidates, text, place::Type)
+    T = resolve_insertion(JsonDocument, text; place, candidates = get_insertion_candidates(candidates, JsonDocument))
     T === nothing || return make_insertion_document(T)
     number = _parse_json_number(text)
     (number === nothing || !(JsonNumber <: place)) && return nothing
@@ -44,15 +45,21 @@ function _commit_json_number_at_key(ins, text, caret)
     with_value_caret(JsonNumber(number), caret)
 end
 
-# A text that parses as a number commits, so it shows as one that does.
-_complete_json_insertion(ins, place::Type = Any) =
-    _parse_json_number(something(ins.value, "")) === nothing ? name_completion(ins, place) :
+# A text that parses as a number commits, so it shows as one that does. Any other
+# text shows as `complete_name` says.
+_complete_json_insertion(complete_name, ins, place::Type) =
+    _parse_json_number(something(ins.value, "")) === nothing ? complete_name(ins, place) :
         (state = :unambiguous, hint = "", extension = "")
 
-JsonInsertionToSyntaxLeaf(; theme = nothing) =
-    InsertionToSyntaxLeaf(_commit_json_insertion; prefix = "insert a new ", suffix = " here",
-                          placeholder = "enter json value", completion = _complete_json_insertion,
+function JsonInsertionToSyntaxLeaf(; theme = nothing)
+    candidates = InsertionCandidates()
+    complete_name = make_name_completion(candidates)
+    InsertionToSyntaxLeaf((ins, text, place::Type = Any) -> _commit_json_insertion(candidates, text, place);
+                          candidates, prefix = "insert a new ", suffix = " here",
+                          placeholder = "enter json value",
+                          completion = (ins, place::Type = Any) -> _complete_json_insertion(complete_name, ins, place),
                           commit_at_key = _commit_json_number_at_key, theme)
+end
 
 @projection UntrackedCell struct JsonBoolToSyntaxLeaf
     style::StyleText = get_json_style(nothing, :bool_text)

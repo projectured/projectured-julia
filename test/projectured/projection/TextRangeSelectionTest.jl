@@ -25,17 +25,18 @@ using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
     make_window_scene_projection
 using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, StyleText, color_black,
     compute_text_extent
+using ProjecturedPlatform.TaskModule: TaskGroupList
 using ProjecturedPlatform.TextModule: PrimitiveStringToTextBlock, TextRangeReferenceStep,
     TextToGraphics, WordWrapping, make_text_block
 
 const _TR_SHIFT = ModifierKeys(shift = true)
 const _TR_NONE = ModifierKeys()
 
-function _tr_editor(document, projection)
+function _tr_editor(document, projection; parts = Any[])
     backend = HeadlessBackend()
     scene = make_window_scene(document, "W"; width = 1200, height = 800)
     editor = Editor(scene, make_window_scene_projection(projection);
-                    backend = backend, devices = Device[Keyboard(), Mouse()])
+                    backend = backend, devices = Device[Keyboard(), Mouse()], parts)
     run_frame!(editor)
     (editor, backend)
 end
@@ -89,12 +90,14 @@ end
 const _TR_TIME = Ref(0.0)
 
 # An editor whose screen has the gesture tracker, as an application has it: a press
-# and a release make a click, and a press can take the pointer for a drag.
+# and a release make a click, and a press can take the pointer for a drag. Its task
+# list is where a turn of an assistant finds the task groups that the turn started.
 function _tr_tracking_editor(document, projection)
     backend = HeadlessBackend()
     scene = make_window_scene(document, "W"; width = 1200, height = 800)
     tracked, tracking = make_tracking_screen(scene, make_window_scene_projection(projection))
-    editor = Editor(tracked, tracking; backend = backend, devices = Device[Keyboard(), Mouse()])
+    editor = Editor(tracked, tracking; backend = backend, devices = Device[Keyboard(), Mouse()],
+                    parts = Any[TaskGroupList()])
     run_frame!(editor)
     (editor, backend)
 end
@@ -160,7 +163,7 @@ function test_text_range_selection()
         (x, y, _) = only(_tr_texts(_tr_window(backend)))
         # A press between "hello" and " world".
         _tr_press!(editor, backend,
-                   MouseClick(:left, x + first(compute_text_extent("hello", font)), y + 8, _TR_NONE; time = 0.0))
+                   MouseClick(:left, x + first(compute_text_extent(FontFileMeasure(), "hello", font)), y + 8, _TR_NONE; time = 0.0))
         @test _tr_range(s) == (5, 5)
         caret_rects = _tr_rects(_tr_window(backend))
 
@@ -199,7 +202,7 @@ function test_text_range_selection()
         (editor, backend) = _tr_editor(s, projection)
         (x, y, _) = only(_tr_texts(_tr_window(backend)))
         _tr_press!(editor, backend,
-                   MouseClick(:left, x + first(compute_text_extent("abcd", font)), y + 8, _TR_NONE; time = 0.0))
+                   MouseClick(:left, x + first(compute_text_extent(FontFileMeasure(), "abcd", font)), y + 8, _TR_NONE; time = 0.0))
         _tr_press!(editor, backend, KeyDown(:left, _TR_SHIFT; time = 0.0))
         @test _tr_range(s) == (3, 4)
         _tr_press!(editor, backend, KeyDown(:left, _TR_NONE; time = 0.0))
@@ -213,7 +216,7 @@ function test_text_range_selection()
                                         TextToGraphics(measure = measure))
         (editor, backend) = _tr_tracking_editor(s, projection)
         (x, y, _) = only(_tr_texts(_tr_window(backend)))
-        at(k) = x + first(compute_text_extent(first("hello world", k), font))
+        at(k) = x + first(compute_text_extent(FontFileMeasure(), first("hello world", k), font))
         # A drag from the start over "hello" selects it forward.
         _tr_drag!(editor, backend, at(0) + 1, y + 8, [(at(3), y + 8), (at(5), y + 8)])
         @test _tr_range(s) == (0, 5)
@@ -246,8 +249,8 @@ function test_text_range_selection()
         texts = _tr_texts(_tr_window(backend))
         (x1, y1, _) = texts[findfirst(t -> t[3] == "first line", texts)]
         (x2, y2, _) = texts[findfirst(t -> t[3] == "second line", texts)]
-        _tr_drag!(editor, backend, x1 + first(compute_text_extent("first ", font)), y1 + 8,
-                  [(x2 + first(compute_text_extent("second", font)), y2 + 8)])
+        _tr_drag!(editor, backend, x1 + first(compute_text_extent(FontFileMeasure(), "first ", font)), y1 + 8,
+                  [(x2 + first(compute_text_extent(FontFileMeasure(), "second", font)), y2 + 8)])
         @test _tr_root_range(editor) == (6, 17, :forward)
     end
 
@@ -276,10 +279,10 @@ function test_text_range_selection()
         (editor, backend) = _tr_tracking_editor(make_json_document_example(), make_json_projection_example())
         texts = _tr_texts(_tr_window(backend))
         (x, y, _) = texts[findfirst(t -> t[3] == "Alice", texts)]
-        _tr_drag!(editor, backend, x + 1, y + 8, [(x + first(compute_text_extent("Al", font)), y + 8)])
+        _tr_drag!(editor, backend, x + 1, y + 8, [(x + first(compute_text_extent(FontFileMeasure(), "Al", font)), y + 8)])
         @test _tr_root_range(editor) == (0, 2, :forward)
         # A drag out of the value keeps the last range that the value holds.
-        _tr_drag!(editor, backend, x + first(compute_text_extent("Al", font)), y + 8,
+        _tr_drag!(editor, backend, x + first(compute_text_extent(FontFileMeasure(), "Al", font)), y + 8,
                   [(x + 1, y + 8), (x - 40, y + 8)])
         @test _tr_root_range(editor) == (0, 2, :backward)
         _tr_clicks!(editor, backend, x + 1, y + 8, 2; modifiers = ModifierKeys(alt = true))

@@ -59,8 +59,8 @@ make_pred_document(::Type{<:OpenFileList}, positional, keywords) = get_session_o
 
 The open files of the session of `editor`: by default the editor of the
 evaluation, or of the loop that runs the calling code. Each editor has its own,
-made at the first call with its table. With no editor, a new list, which nothing
-fills.
+with its table, a part of the editor that the wrapper `open_files` makes. With no
+editor, a new list, which nothing fills. An editor with no such list is an error.
 
 The answer is a document, and its field `files` holds the file documents:
 iterate `files`, not the list itself.
@@ -78,8 +78,24 @@ For the assistant.
 """
 function get_session_open_file_list end
 
-get_session_open_file_list(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(_make_open_file_list, editor, OpenFileList) : _make_open_file_list()
+function get_session_open_file_list(; editor = find_evaluation_editor())
+    editor === nothing ? _make_open_file_list() : get_editor_part(editor, OpenFileList)
+end
+
+"""
+    open_files = true
+
+The wrapper of `build_editor` that gives the editor the list of its open files as
+a part ([`get_session_open_file_list`](@ref)): the open of a file document adds
+it, and its release takes it out. It is on by default.
+"""
+function wrap_editor!(::Val{:open_files}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, _make_open_file_list())
+    parts
+end
+
+get_wrapper_layers(::Val{:open_files}) = (:screen => 20,)
+is_wrapper_default(::Val{:open_files}) = true
 
 # A list with its table: an arrangement of a roster of the files, whose source is
 # the collection at `files` of the list.

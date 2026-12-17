@@ -144,13 +144,13 @@ const _INLINE_FILENAME = "inline"
 
 # The document that a text of a format holds, read by the parser of the format and
 # with its markers into itself joined.
-function _read_inline_text(tag::Symbol, text::AbstractString)
+function _read_inline_text(names::_PredNames, tag::Symbol, text::AbstractString)
     filename = _INLINE_FILENAME * "." * String(tag)
     format = find_file_format(tag)
     format === nothing &&
         error("a .pred file holds a text tagged ", tag, ", and no loaded format has the extension .", tag)
     file = get_file_type(format)(filename, parse_document_string(format, text))
-    _splice!(FileProject(".", Any[file]))
+    _splice!(FileProject(".", Any[file], names))
     get_file_content(file)
 end
 
@@ -190,6 +190,13 @@ make_reference_leaf(::PredFileFormat, marker::AbstractString) =
 find_reference_marker(reference::PredReference) = reference.marker
 
 parse_document_string(::PredFileFormat, string::AbstractString) = parse_pred_text(string)
+
+# A `.pred` file of a set, whose types are found in the names that the set keeps.
+function _read_set_file(project::FileProject, ::PredFileFormat, name::AbstractString)
+    text = _remove_final_line_break(read(joinpath(project.base_dir, name), String))
+    PredFile(String(name), _parse_pred_text(project.names, text))
+end
+
 # The string of the document alone; the write of a file adds its line break.
 make_document_string(::PredFileFormat, document) = print_pred_text(document)
 
@@ -270,32 +277,34 @@ For the assistant.
 """
 function parse_pred_text end
 
-function parse_pred_text(text::AbstractString)
+parse_pred_text(text::AbstractString) = _parse_pred_text(_PredNames(), text)
+
+function _parse_pred_text(names::_PredNames, text::AbstractString)
     expression = _parse_marker_expression(strip(text))
     expression === nothing &&
         error("a .pred file holds one marker expression — a document written as its ",
               "constructor — and this is not one: ",
               repr(first(split(strip(String(text)), '\n'))))
-    _evaluate_pred(expression)
+    _evaluate_pred(names, expression)
 end
 
-_evaluate_pred(literal) = literal === :nothing ? nothing : literal
-_evaluate_pred(name::Symbol) = _evaluate_marker_name(name)
+_evaluate_pred(names::_PredNames, literal) = literal === :nothing ? nothing : literal
+_evaluate_pred(names::_PredNames, name::Symbol) = _evaluate_marker_name(names, name)
 # `:holds` is a symbol literal. The marker grammar admits one only when its name
 # is an identifier, so the value it reads is the one the writer printed.
-_evaluate_pred(quoted::QuoteNode) = quoted.value
+_evaluate_pred(names::_PredNames, quoted::QuoteNode) = quoted.value
 
-function _evaluate_pred(e::Expr)
-    e.head === :vect && return Any[_evaluate_pred(a) for a in e.args]
-    _is_marker_text(e) && return _read_inline_text(_get_marker_text_tag(e), e.args[3])
+function _evaluate_pred(names::_PredNames, e::Expr)
+    e.head === :vect && return Any[_evaluate_pred(names, a) for a in e.args]
+    _is_marker_text(e) && return _read_inline_text(names, _get_marker_text_tag(e), e.args[3])
     if e.head === :tuple
         fields = _marker_tuple_fields(e)
         isempty(fields) && return ()
         if _is_marker_tuple_field(first(fields))
             return NamedTuple{Tuple(Symbol[f.args[1] for f in fields])}(
-                Tuple(Any[_evaluate_pred(f.args[2]) for f in fields]))
+                Tuple(Any[_evaluate_pred(names, f.args[2]) for f in fields]))
         end
-        return Tuple(Any[_evaluate_pred(f) for f in fields])
+        return Tuple(Any[_evaluate_pred(names, f) for f in fields])
     end
     _is_text_value_head(e.args[1]) && return _build_text_value(e.args[1], @view e.args[2:end])
     verb = e.args[1]::Symbol
@@ -303,7 +312,7 @@ function _evaluate_pred(e::Expr)
     # It is left as a reference: which file it names is settled by the set the
     # load was given, and that is the splice's business, not the parser's.
     _is_type_name(verb) || return PredReference(_canonical_marker(e))
-    T = get_pred_type(String(verb))
+    T = _find_pred_type(names, verb)
     T === nothing && error("a .pred file names ", verb,
                            ", and no loaded type that a file may build has that name")
     positional = Any[]
@@ -311,12 +320,12 @@ function _evaluate_pred(e::Expr)
     for argument in @view e.args[2:end]
         if argument isa Expr && argument.head === :parameters
             for kw in argument.args
-                push!(keywords, kw.args[1] => _evaluate_pred(kw.args[2]))
+                push!(keywords, kw.args[1] => _evaluate_pred(names, kw.args[2]))
             end
         elseif argument isa Expr && argument.head === :kw
-            push!(keywords, argument.args[1] => _evaluate_pred(argument.args[2]))
+            push!(keywords, argument.args[1] => _evaluate_pred(names, argument.args[2]))
         else
-            push!(positional, _evaluate_pred(argument))
+            push!(positional, _evaluate_pred(names, argument))
         end
     end
     make_pred_document(T, positional, keywords)
@@ -359,7 +368,8 @@ function print_pred_text end
 
 function print_pred_text(document)
     io = IOBuffer()
-    _print_pred_value(io, document, "", 0)
+    # The writer of a type looks it up by its name, and the output holds what it found.
+    _print_pred_value(IOContext(io, :pred_names => _PredNames()), document, "", 0)
     String(take!(io))
 end
 
@@ -519,20 +529,19 @@ end
 # A type that a file may build is its bare name, which the reader looks up as it
 # looks up the name of a call: a field that limits what a document can become
 # holds such types.
-function _print_pred_value(io::IO, value::Type, where, indent)
-    is_pred_constructible(value) || _refuse_pred_value(value, where)
-    name = String(nameof(value))
-    get_pred_type(name) === value || _refuse_pred_value(value, where)
-    print(io, name)
-end
+_print_pred_value(io::IO, value::Type, where, indent) = _print_pred_name(io, value, where)
 
 # A function that its package lets a file name is its bare name, which the reader
 # looks up as it looks up the name of a type.
-function _print_pred_value(io::IO, value::Function, where, indent)
+_print_pred_value(io::IO, value::Function, where, indent) = _print_pred_name(io, value, where)
+
+# The name of a type or of a function, when a reader finds `value` by it.
+function _print_pred_name(io::IO, value, where)
     is_pred_constructible(value) || _refuse_pred_value(value, where)
-    name = String(nameof(value))
-    get_pred_type(name) === value || _refuse_pred_value(value, where)
-    print(io, name)
+    names = get(io, :pred_names, nothing)
+    found = _find_pred_type(names === nothing ? _PredNames() : names, nameof(value))
+    found === value || _refuse_pred_value(value, where)
+    print(io, nameof(value))
 end
 
 # A value that is data but not a document, of a type that a file may build, is

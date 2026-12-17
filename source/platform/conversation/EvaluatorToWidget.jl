@@ -188,8 +188,8 @@ end
 #     children[2]                      the scroll pane
 #     children[2].content.children[i]  form i
 
-const _FORMS_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2),
-                      FieldReferenceStep("content"))
+const _FORMS_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2),
+                      ICFieldReferenceStep("content"))
 
 function print_document(projection::EvaluatorToplevelToWidgetComposite,
                           recursion, t::EvaluatorToplevel, ctx)

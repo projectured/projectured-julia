@@ -4,7 +4,7 @@
 
 This guide says how the editor measures itself: the counters that count the work of the cells and time the stages of a frame, and the store that keeps the measurements of the last frames. It describes each fragment of the performance layer, `source/kernel/performance/`, and the main uses of its public names. The [statistics guide of the platform](../platform/statistics/statistics.md) describes the view that draws the measurements.
 
-The performance layer is layer 2 of the kernel. It imports no other layer, and it loads before the cell layer, because the cell engine counts its reads, computations, invalidations and writes with it. Nothing in it is a cell, and nothing in it names a document.
+The performance layer is layer 3 of the kernel. It imports no other layer, and it loads before the cell layer, because the cell engine counts its reads, computations, invalidations and writes with it. Nothing in it is a cell, and nothing in it names a document.
 
 ## The switch
 

@@ -38,7 +38,7 @@ end
 # against every heading holding it — and they name nothing, so an optional one
 # is dropped. A required or a forbidden one is what the person asked for, and it
 # stays.
-const _STOP_WORDS = Set([
+const _STOP_WORDS = ImmutableSet([
     "the", "a", "an", "and", "or", "of", "in", "on", "to", "for", "with", "from",
     "by", "as", "is", "are", "be", "it", "its", "this", "that", "these", "those",
     "at", "into", "how", "what", "when", "which", "do", "does", "can", "me",

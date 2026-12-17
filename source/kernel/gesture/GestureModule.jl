@@ -30,6 +30,7 @@ module GestureModule
 
 using ..CellModule
 using ..EventModule
+using ..ImmutableModule
 
 import ..EventModule: get_modifier_keys, get_event_time
 

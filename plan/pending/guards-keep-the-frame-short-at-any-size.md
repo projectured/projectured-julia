@@ -50,8 +50,8 @@ the code found them. Nothing below is measured, unless a number says so.
      statistics, the background work log, the message log, the fault log and the
      file change by default.
    - The SDL backend paints the whole window again when its records pass
-     `2 × baseline + _PAINTED_RECORD_SLACK`. It destroys every text texture when
-     `_text_texture_cache` reaches `_TEXT_TEXTURE_CACHE_CAP = 16384`.
+     `2 × baseline + _PAINTED_RECORD_SLACK`. It destroys every text texture of a
+     renderer when the renderer holds `_TEXT_TEXTURE_LIMIT = 16384` of them.
    - A garbage collection stops every thread. The compile of a new method runs
      inside the frame that calls it first. The record shows neither.
 3. **Many parts have no bound on the work of one frame.** The bounds that exist

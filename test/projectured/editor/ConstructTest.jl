@@ -120,7 +120,7 @@ _feed!(ed, projection, ch::Char) = _feed_event!(ed, projection, KeyPress(ch; tim
 # key with its modifiers. `nothing` for a pattern with no fixed key (an unconstrained
 # `KeyPress(c) when isdigit(c)`, a mouse pattern).
 _mods(::Nothing) = ModifierKeys()
-_mods(v::Vector{Symbol}) =
+_mods(v::AbstractVector{Symbol}) =
     ModifierKeys(ctrl = :ctrl in v, shift = :shift in v, alt = :alt in v, meta = :meta in v)
 
 function _synth_event(pattern)

@@ -53,7 +53,7 @@ function _get_page_own_view(navigator::Navigator)
     (view === get_navigator_page(navigator) || is_following_content_selection(view)) ? nothing : view
 end
 
-const _PAGE_VIEW_STEPS = (FieldReferenceStep("page_view"), FieldReferenceStep("view"))
+const _PAGE_VIEW_STEPS = (ICFieldReferenceStep("page_view"), ICFieldReferenceStep("view"))
 
 # A navigator whose page view keeps a selection of its own has the page in its content,
 # at its address, and the view at `page_view.view`: a path of the content inside the
@@ -328,7 +328,7 @@ function _find_visit_selection(visit::NavigatorVisit)
         is_valid_reference(visit.content, selection) ? selection : page
 end
 
-const _CONTENT_STEP = FieldReferenceStep("content")
+const _CONTENT_STEP = ICFieldReferenceStep("content")
 
 # The selection of `navigator` as a path from its content, or `nothing` when the
 # selection is not inside the content.

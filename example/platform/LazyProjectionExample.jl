@@ -1,4 +1,6 @@
 using ProjecturedKernel.ClockModule: get_reactive_clock_time
+using ProjecturedKernel.EditorModule: EditorParts, add_editor_part!, get_editor_part
+import ProjecturedKernel.EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
 using ProjecturedPlatform.CollectionModule: ListNode, count_computed_nodes
 using ProjecturedPlatform.LayoutModule: Content, Fill, GridLayout
 using ProjecturedPlatform.PaneModule: find_pane, focus_pane!, open_pane!
@@ -64,21 +66,35 @@ later one under the list before it.
 """
 function show_lazy_list!(editor, list::ListNode, title::AbstractString; below = nothing)
     view = make_lazy_list_view(list, title; clock = editor.clock)
-    shown = filter(t -> find_pane(t; editor) !== nothing,
-                   get!(() -> String[], _LAZY_LIST_TITLES, editor.tools))
+    titles = get_editor_part(editor, LazyListTitles).titles
+    shown = filter(t -> find_pane(t; editor) !== nothing, titles)
     anchor, side = below !== nothing ? (below, :below) :
                    length(shown) == 0 ? ("Evaluator", :right) :
                    length(shown) == 1 ? (shown[1], :below) :
                    length(shown) == 2 ? ("Evaluator", :below) : (shown[end], :below)
     pane = open_pane!(view; title = title, target = find_pane(anchor; editor), side = side, editor)
-    _LAZY_LIST_TITLES[editor.tools] = push!(shown, title)
+    copy!(titles, push!(shown, title))
     # The new split moved the evaluator, so it is found again by its title.
     evaluator = find_pane("Evaluator"; editor)
     evaluator === nothing || focus_pane!(evaluator; editor)
     pane
 end
 
-# The titles of the lists that `show_lazy_list!` opened, for each editor, in the
-# order that they were opened. The table is weak, so an editor that is gone takes
-# its list with it.
-const _LAZY_LIST_TITLES = WeakKeyDict{Any,Vector{String}}()
+# The titles of the lists that `show_lazy_list!` opened in an editor, in the order
+# that they were opened: a part of the editor, which the wrapper `lazy_lists`
+# makes. `show_lazy_list!` is code that a person types, so it has only the editor.
+struct LazyListTitles
+    titles::Vector{String}
+end
+
+LazyListTitles() = LazyListTitles(String[])
+
+# The wrapper of `build_editor` that gives the editor the titles of
+# `show_lazy_list!`. It is on by default while this package is loaded.
+function wrap_editor!(::Val{:lazy_lists}, layer::Symbol, argument, parts::EditorParts)
+    add_editor_part!(parts, LazyListTitles())
+    parts
+end
+
+get_wrapper_layers(::Val{:lazy_lists}) = (:screen => 20,)
+is_wrapper_default(::Val{:lazy_lists}) = true

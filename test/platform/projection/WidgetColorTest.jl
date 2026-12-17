@@ -10,8 +10,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsArc, GraphicsCanvas, GraphicsC
     GraphicsLine, GraphicsPolygon, GraphicsPolyline, GraphicsRect, GraphicsText,
     GraphicsTheme, GraphicsViewport
 using ProjecturedPlatform.StyleModule: FixedMeasure, Inset, StyleColor, StyleText,
-    ThemeColor, color_interpolate, color_transparent, get_theme_defaults,
-    get_theme_field_names, get_theme_value, is_color_equal, is_color_transparent,
+    ThemeColor, color_interpolate, color_transparent, get_theme_field_names, get_theme_value, is_color_equal, is_color_transparent,
     make_scaled_theme
 using ProjecturedPlatform.SyntaxModule: render
 using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetLabel, WidgetStyle,
@@ -90,7 +89,7 @@ function _theme_colors(theme)
     see_through(color, alpha) = StyleColor(color.red, color.green, color.blue, alpha)
     # The ring of a part selected as a whole and the band of a selected row come
     # from the graphics theme, which the probe leaves at its default.
-    ring = get_theme_defaults(GraphicsTheme).selection_ring
+    ring = get_theme_value(GraphicsTheme, :selection_ring)
     push!(colors, ring, see_through(ring, 0.25),                       # the band of a selected row
                   see_through(theme.primary, 0.25),                   # the area of a highlight
                   color_interpolate(theme.muted, theme.background, 0.5))  # a tinted card

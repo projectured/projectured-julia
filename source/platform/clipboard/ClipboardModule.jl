@@ -10,17 +10,16 @@ also holds `WriteOsClipboardOperation` and the helpers the two readers share.
 [ClipboardCollectionToAny.jl](ClipboardCollectionToAny.jl) hold one projection
 each.
 
-The OS access sits behind a stubbable indirection. A projection uses it to
-mirror a copy or a cut out to the OS clipboard, and to fall back to the OS
+The OS access is an [`OsClipboard`](@ref), a part of the editor. A projection uses
+it to mirror a copy or a cut out to the OS clipboard, and to fall back to the OS
 clipboard when nothing is on the ProjecturEd one.
 
-The default backend shells out to the first available command-line tool
+By default it shells out to the first available command-line tool
 (`xclip` / `xsel` on X11, `wl-paste`/`wl-copy` on Wayland, `pbpaste`/`pbcopy` on
 macOS). All reads/writes are wrapped so a missing tool or a failed invocation
 degrades gracefully — `read_os_clipboard` returns `nothing` and `write_os_clipboard!`
 returns `false` rather than throwing. Headless CI has none of these tools (so the OS
-path is inert there); tests install an in-memory fake via
-[`set_os_clipboard_backend!`](@ref).
+path is inert there); a test gives its editor a clipboard in memory.
 """
 module ClipboardModule
 
@@ -41,6 +40,7 @@ using ..ReferenceModule
 using ..SerializationModule
 using ..SelectionModule
 using ..TextModule
+using ..ToolModule
 using ..EditorModule
 using ..FocusModule
 using ..ScreenModule
@@ -52,10 +52,10 @@ import ..GestureBindingModule: read_gesture
 import ..OperationModule: evaluate_operation, make_inverse_operation
 import ..ProjectionModule: get_projection_gesture_bindings
 import ..SerializationModule: pred_arguments
-import ..EditorModule: wrap_editor!, get_wrapper_layers
+import ..EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
 import ..ProjectionModule: print_document, read_intent, map_reference_forward, map_reference_backward
 
-export read_os_clipboard, write_os_clipboard!, set_os_clipboard_backend!, reset_os_clipboard_backend!
+export OsClipboard, get_session_os_clipboard, read_os_clipboard, write_os_clipboard!
 export ClipboardDocument
 export ClipboardSliceToAnyProjection, ClipboardCollectionToAnyProjection,
        ClipboardSliceToAnyIoMap, ClipboardCollectionToAnyIoMap,

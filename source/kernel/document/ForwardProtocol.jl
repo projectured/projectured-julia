@@ -57,11 +57,9 @@ macro forward_protocol(fns, on_kw, T, to_kw, field)
     _forward_defs(T, field, fns.args)
 end
 
-# The canonical vector protocol given by `@forward_vector_protocol`.
-const _VECTOR_PROTOCOL = [:(Base.size), :(Base.length), :(Base.isempty),
-    :(Base.firstindex), :(Base.lastindex), :(Base.eachindex),
-    :(Base.getindex), :(Base.get), :(Base.setindex!), :(Base.iterate),
-    :(Base.push!), :(Base.pop!), :(Base.insert!), :(Base.deleteat!)]
+# The names in `Base` of the canonical vector protocol given by `@forward_vector_protocol`.
+const _VECTOR_PROTOCOL = (:size, :length, :isempty, :firstindex, :lastindex, :eachindex,
+    :getindex, :get, :setindex!, :iterate, :push!, :pop!, :insert!, :deleteat!)
 
 """
     @forward_vector_protocol on T to field
@@ -76,7 +74,7 @@ reads an element with `get(x, index, default)`.
 macro forward_vector_protocol(on_kw, T, to_kw, field)
     _check_kw(on_kw, :on, "@forward_vector_protocol")
     _check_kw(to_kw, :to, "@forward_vector_protocol")
-    _forward_defs(T, field, _VECTOR_PROTOCOL)
+    _forward_defs(T, field, [:(Base.$name) for name in _VECTOR_PROTOCOL])
 end
 
 """

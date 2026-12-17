@@ -44,18 +44,18 @@ the ramps that are neutral, the default first. [`make_resampled_ramp`](@ref) and
 """
 struct TablePalette <: Palette
     name::String
-    light::Dict{Symbol,NTuple{12,StyleColor}}
-    dark::Dict{Symbol,NTuple{12,StyleColor}}
-    hues::Dict{Symbol,Symbol}
-    neutrals::Vector{Symbol}
+    light::ImmutableTable{Symbol,NTuple{12,StyleColor}}
+    dark::ImmutableTable{Symbol,NTuple{12,StyleColor}}
+    hues::ImmutableTable{Symbol,Symbol}
+    neutrals::ImmutableList{Symbol}
 end
 
 function TablePalette(name::AbstractString; light::AbstractDict, dark::AbstractDict,
                       hues::AbstractDict, neutrals::AbstractVector)
-    ramps(table) = Dict{Symbol,NTuple{12,StyleColor}}(
+    ramps(table) = ImmutableTable{Symbol,NTuple{12,StyleColor}}(
         ramp => map(_convert_ramp_value, Tuple(texts)) for (ramp, texts) in table)
-    palette = TablePalette(String(name), ramps(light), ramps(dark), Dict{Symbol,Symbol}(hues),
-                           collect(Symbol, neutrals))
+    palette = TablePalette(String(name), ramps(light), ramps(dark),
+                           ImmutableTable{Symbol,Symbol}(hues), ImmutableList{Symbol}(neutrals))
     for hue in PALETTE_HUES
         hue === :neutral || haskey(palette.hues, hue) ||
             throw(ArgumentError("the palette $(repr(name)) gives no ramp of the hue $(repr(hue))"))
@@ -83,7 +83,7 @@ The name of `palette`, by which [`find_palette`](@ref) finds it.
 get_palette_name(palette::TablePalette) = palette.name
 
 """
-    get_palette_neutrals(palette) -> Vector{Symbol}
+    get_palette_neutrals(palette) -> ImmutableList{Symbol}
 
 The names of the neutral ramps of `palette`, the default first.
 """
@@ -129,8 +129,10 @@ const DEFAULT_PALETTE_NAME = "radix"
 
 The palette named `name` ([`get_palette`](@ref)), or `nothing`.
 """
-find_palette(name::AbstractString) =
-    Symbol(name) in collect_method_keys(get_palette) ? get_palette(Val(Symbol(name))) : nothing
+function find_palette(name::AbstractString)
+    key = Val(Symbol(name))
+    hasmethod(get_palette, Tuple{typeof(key)}) ? get_palette(key) : nothing
+end
 
 """
     get_palette_names() -> Vector{String}

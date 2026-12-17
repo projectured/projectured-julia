@@ -13,12 +13,14 @@ using ProjecturedPivot: PivotModule
 using ProjecturedPivot.PivotModule: PivotBarChartView, get_pivot_column_count,
     move_pivot_field!
 using ProjecturedPlatform.ApplicationModule: make_application_content_projections,
-    make_application_window, start_application!
+    make_application_document, make_application_projection, make_application_wrappers,
+    start_application!
 using ProjecturedPlatform.PaneModule: find_pane, open_pane!, replace_referenced_value!
 using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
     make_window_scene_projection
+using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
-using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure
 using ProjecturedPlatform.WidgetModule: wrap_context_menu_window
 
 # The edits of the zones of a pivot: the operations of the keys and of a drop and
@@ -87,11 +89,16 @@ _pz_key!(editor, backend, key; alt = false, window = :W) =
 # An application window with the pivot of the example in the tab "Sales", as the
 # assistant of the window meets it.
 function _pz_application()
-    document, projection = make_application_window(String[]; root = mktempdir(), assistant = nothing)
-    editor = build_editor(document, projection; backend = HeadlessBackend(), tabs = false,
+    root = mktempdir()
+    settings = make_settings()
+    document = make_application_document(String[]; root, settings)
+    measure = FontFileMeasure()
+    editor = build_editor(document, make_application_projection(; measure); backend = HeadlessBackend(),
+                          settings, tabs = false,
                           window = (; title = "ProjecturEd", width = 1280, height = 720,
-                                    opened_window_projections = make_opened_window_projections(;
-                                        content = make_application_content_projections())))
+                                    opened_window_projections = make_opened_window_projections(; measure,
+                                        content = make_application_content_projections(; measure))),
+                          make_application_wrappers(; measure, root, document)...)
     start_application!(editor)
     run_frame!(editor)
     open_pane!(make_pivot_document_example(); title = "Sales", editor)

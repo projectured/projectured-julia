@@ -1,4 +1,4 @@
-using ProjecturedPlatform.StyleModule: StyleFont, compute_font_path, get_glyph_id,
+using ProjecturedPlatform.StyleModule: FontStore, StyleFont, compute_font_path, get_glyph_id,
     get_kerning, get_vertical_metrics, load_truetype_font
 
 # The layout reads the metrics of a font from its tables, and SDL draws with
@@ -21,9 +21,10 @@ function test_sdl_font_metrics_agree()
     files = sort(filter(name -> endswith(name, ".ttf"), readdir(directory)))
     @test length(files) > 30
 
+    store = FontStore()
     for name in files
         path = joinpath(directory, name)
-        font = load_truetype_font(path)
+        font = load_truetype_font(store, path)
         handle = ProjecturedSDL.SdlModule.TTF_OpenFont(path, font.units_per_em)
         @testset "$name" begin
             @test handle != C_NULL

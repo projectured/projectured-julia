@@ -570,15 +570,17 @@ function _editable_body(p, c::DocumentInsertion)
     # (authored).
     value_span = TextString(Cell(@computation _value(c)), p.code_font, Cell(p.plain_color),
                             nothing, nothing, nothing, nothing)
+    # The two computations below run at each key, so the body keeps the kinds.
+    complete = make_name_completion(InsertionCandidates())
     set_cell_computation!(getfield(value_span, :font_color), function ()
-        state = name_completion(c).state
+        state = complete(c).state
         state === :invalid ? p.invalid_color :
         state === :empty   ? p.plain_color  : p.valid_color
     end)
     # After the value stands the pale completion, or the placeholder of a kind while
     # the value is empty, which goes at the first key.
     hint = TextString(Cell(@computation isempty(_value(c)) ? DOCUMENT_INSERTION_PLACEHOLDER :
-                                                            name_completion(c).hint),
+                                                            complete(c).hint),
                       p.code_font, Cell(p.completion_hint_color), nothing, nothing, nothing, nothing)
     set_cell_computation!(getfield(hint, :font_color),
                           () -> isempty(_value(c)) ? p.placeholder_color : p.completion_hint_color)

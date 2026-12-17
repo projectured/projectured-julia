@@ -94,9 +94,11 @@ end
     get_session_message_log(; editor = find_evaluation_editor()) -> MessageLog
 
 The message log of the session of `editor`: by default the editor of the
-evaluation, or of the loop that runs the calling code. Each editor has its own,
-which its [`MessageLogFeed`](@ref) fills, so no log is shared by two editors.
-With no editor, a new empty log, which nothing keeps and nothing fills.
+evaluation, or of the loop that runs the calling code. Each editor has its own, a
+part of the editor that the wrapper `message_log` makes and its
+[`MessageLogFeed`](@ref) fills, so no log is shared by two editors. With no
+editor, a new empty log, which nothing keeps and nothing fills. An editor with no
+such log is an error.
 
 Every message log that a person opens in a window of the editor is this
 document, so two of them show the same messages rather than two halves of them.
@@ -117,8 +119,9 @@ For the assistant.
 """
 function get_session_message_log end
 
-get_session_message_log(; editor = find_evaluation_editor()) =
-    editor isa Editor ? get_session_document!(MessageLog, editor, MessageLog) : MessageLog()
+function get_session_message_log(; editor = find_evaluation_editor())
+    editor === nothing ? MessageLog() : get_editor_part(editor, MessageLog)
+end
 
 # A person who types `log` into an empty tab gets the log of the editor, not a
 # fresh empty one. A fresh one would never fill: the feed of the editor fills

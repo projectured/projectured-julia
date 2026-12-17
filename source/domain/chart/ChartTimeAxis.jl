@@ -3,14 +3,16 @@
 # The steps of the ticks, each as `(unit, count, approximate length in milliseconds)`,
 # from the finest to the coarsest. The length only bounds how many ticks a step makes.
 const _TIME_STEPS = let second = 1000.0, minute = 60000.0, hour = 3.6e6, day = 8.64e7
-    [(:second, 1, second), (:second, 2, 2second), (:second, 5, 5second), (:second, 10, 10second),
-     (:second, 15, 15second), (:second, 30, 30second),
-     (:minute, 1, minute), (:minute, 2, 2minute), (:minute, 5, 5minute), (:minute, 10, 10minute),
-     (:minute, 15, 15minute), (:minute, 30, 30minute),
-     (:hour, 1, hour), (:hour, 3, 3hour), (:hour, 6, 6hour), (:hour, 12, 12hour),
-     (:day, 1, day), (:day, 2, 2day), (:week, 1, 7day),
-     (:month, 1, 30day), (:month, 3, 91day), (:month, 6, 182day),
-     (:year, 1, 365day), (:year, 2, 730day), (:year, 5, 5 * 365day), (:year, 10, 3650day)]
+    ImmutableList([
+        (:second, 1, second), (:second, 2, 2second), (:second, 5, 5second), (:second, 10, 10second),
+        (:second, 15, 15second), (:second, 30, 30second),
+        (:minute, 1, minute), (:minute, 2, 2minute), (:minute, 5, 5minute), (:minute, 10, 10minute),
+        (:minute, 15, 15minute), (:minute, 30, 30minute),
+        (:hour, 1, hour), (:hour, 3, 3hour), (:hour, 6, 6hour), (:hour, 12, 12hour),
+        (:day, 1, day), (:day, 2, 2day), (:week, 1, 7day),
+        (:month, 1, 30day), (:month, 3, 91day), (:month, 6, 182day),
+        (:year, 1, 365day), (:year, 2, 730day), (:year, 5, 5 * 365day), (:year, 10, 3650day)
+    ])
 end
 
 # The step after the last of `_TIME_STEPS`: a multiple of 10 years.

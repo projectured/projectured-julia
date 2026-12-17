@@ -1,6 +1,6 @@
 # The walkthrough of the performance layer.
 
-const _PERFORMANCE_WALKTHROUGH = [
+const _PERFORMANCE_WALKTHROUGH = ImmutableList{String}([
     "# The counters are in the kernel only when the preference performance_counters was on when the kernel compiled. It is off by default.",
     "PERFORMANCE_COUNTERS_ENABLED",
     "# A scope runs its body and answers the value of the body. With the counters, the body counts into a store of its own.",
@@ -27,7 +27,7 @@ const _PERFORMANCE_WALKTHROUGH = [
     "# The frames go out as CSV, with a time in milliseconds. A file path in place of the buffer writes a file.",
     "buffer = IOBuffer(); write_frame_measurements!(buffer, store)",
     "readlines(seekstart(buffer))",
-]
+])
 
 """
     print_performance_example(io::IO = stdout)

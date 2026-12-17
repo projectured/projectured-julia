@@ -159,8 +159,8 @@ for a person who unpacks with a tool that reads no tar. Measured on the
 executable of `omnet_ide` on 2026-11-20: 1621 MB, `xz -6` 215 MB,
 `zstd -19` 237 MB, `gzip -6` 346 MB.
 """
-const ARCHIVE_FORMATS = ("tar.xz" => ["tar", "xz"], "tar.zst" => ["tar", "zstd"],
-                         "tar.gz" => ["tar", "gzip"], "zip" => ["zip"])
+const ARCHIVE_FORMATS = ("tar.xz" => ("tar", "xz"), "tar.zst" => ("tar", "zstd"),
+                         "tar.gz" => ("tar", "gzip"), "zip" => ("zip",))
 
 """
     DEFAULT_ARCHIVE
@@ -178,11 +178,11 @@ does not have a program that the format needs. A build checks it before it copie
 the bundle, so a wrong format does not cost the test of the copy.
 """
 function check_archive_format(format::AbstractString)
-    index = findfirst(entry -> first(entry) == format, ARCHIVE_FORMATS)
-    index === nothing &&
+    programs = get(Dict(ARCHIVE_FORMATS), String(format), nothing)
+    programs === nothing &&
         error("build_distribution: the archive is one of " *
               join(first.(ARCHIVE_FORMATS), ", ") * ", not $(repr(format))")
-    for program in last(ARCHIVE_FORMATS[index])
+    for program in programs
         Sys.which(program) === nothing &&
             error("build_distribution: an archive $format needs the program " *
                   "`$program`, and this machine does not have it")
@@ -225,9 +225,9 @@ end
 The shared libraries that every Linux machine with glibc has: a bundle may need
 them and not carry them.
 """
-const GLIBC_LIBRARIES = ["ld-linux-x86-64.so.2", "libc.so.6", "libdl.so.2", "libm.so.6",
+const GLIBC_LIBRARIES = ("ld-linux-x86-64.so.2", "libc.so.6", "libdl.so.2", "libm.so.6",
                          "libpthread.so.0", "librt.so.1", "libutil.so.1",
-                         "libresolv.so.2", "libanl.so.1", "libmvec.so.1", "libnsl.so.1"]
+                         "libresolv.so.2", "libanl.so.1", "libmvec.so.1", "libnsl.so.1")
 
 """
     collect_missing_libraries(bundle;

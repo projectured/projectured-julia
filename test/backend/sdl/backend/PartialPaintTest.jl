@@ -5,8 +5,8 @@ using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, Graphi
     GraphicsText, GraphicsViewport, layout_vertical
 using ProjecturedPlatform.PrimitiveModule: PrimitiveString
 using ProjecturedPlatform.ScreenModule: WindowDocument
-using ProjecturedPlatform.StyleModule: StyleColor, StyleFont, color_transparent,
-    make_affine_scale
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleColor, StyleFont,
+    color_transparent, make_affine_scale
 
 # A partial paint repaints the rectangles of the dirty walk. Its pixels are the
 # pixels of a full paint of the same frame: also where the ink of a glyph reaches
@@ -17,13 +17,14 @@ function test_partial_paint()
 @testset "a partial paint" begin
 
 SDL = ProjecturedSDL.SdlModule
-@assert SDL.TTF_Init() == 0   # a text measures with the fonts of SDL_ttf
 width, height = 400, 300
 background = (0xff, 0xff, 0xff, 0xff)
 black = StyleColor(0.0, 0.0, 0.0, 1.0)
 translucent = StyleColor(0.0, 0.0, 1.0, 0.5)
 font = StyleFont("DejaVu Sans", 12)
+measure = FontFileMeasure()
 large = StyleFont("DejaVu Sans", 48)
+fonts = SDL.SdlFonts()
 
 # The bytes of the surface of `off`.
 function read_pixels(off)
@@ -59,10 +60,10 @@ make_writes(cell, values) = Any[() -> (cell[] = value) for value in values]
 @testset "the ink of a glyph past the box of its text" begin
     # A glyph that rises above the ascent of its font, and a glyph that reaches left
     # of the x of its text, both further than the pad of a dirty rectangle.
-    @test SDL._compute_text_texture_box("Ṏ", large, 1.0)[2] < -2
-    @test SDL._compute_text_texture_box("ƒ", large, 1.0)[1] < -2
-    tall = GraphicsText("Ṏ", 100, 100; font = large, color = black)
-    reaching = GraphicsText("ƒ", 250, 100; font = large, color = black)
+    @test SDL._compute_text_texture_box(fonts, measure, "Ṏ", large, 1.0)[2] < -2
+    @test SDL._compute_text_texture_box(fonts, measure, "ƒ", large, 1.0)[1] < -2
+    tall = GraphicsText("Ṏ", 100, 100; font = large, measure, color = black)
+    reaching = GraphicsText("ƒ", 250, 100; font = large, measure, color = black)
     # A flat bar that moves down to just above the box of the tall glyph, and a thin
     # bar that moves right to just left of the box of the other glyph. Each one
     # dirties the ink of a glyph, and not the box of its text.
@@ -81,7 +82,7 @@ end
     b_x = Cell(80)
     a = GraphicsRect(() -> a_x[], 50, 60, 60; color = translucent)
     b = GraphicsRect(() -> b_x[], 70, 60, 60; color = translucent)
-    text = GraphicsText("over and under", 40, 90; font, color = black)
+    text = GraphicsText("over and under", 40, 90; font, measure, color = black)
     # A child that moves far from the other child of its canvas: the bounds of the
     # canvas grow with it.
     child_x = Cell(10)
@@ -99,19 +100,19 @@ end
     # 500 rows in a laid-out canvas, in a viewport at the left that scrolls.
     scroll = Cell(0)
     rows = GraphicsCanvas(CellVector(Cell[Cell(GraphicsText("row $k", 4, (k - 1) * 16;
-                                                            font, color = black))
+                                                            font, measure, color = black))
                                           for k in 1:500]);
                           y = () -> -scroll[], w = 180, h = 500 * 16,
                           layout = layout_vertical, overlapping = false)
     # A list of 30 nodes, with a dot that moves over it, in a viewport at the right.
-    nodes = [ListNode(GraphicsText("line $k", 4, (k - 1) * 16; font, color = black)) for k in 1:30]
+    nodes = [ListNode(GraphicsText("line $k", 4, (k - 1) * 16; font, measure, color = black)) for k in 1:30]
     for k in 1:29
         nodes[k].next = nodes[k + 1]
         nodes[k + 1].prev = nodes[k]
     end
     edited = Cell("line 5")
     set_cell_computation!(getfield(nodes[5], :value),
-                          () -> GraphicsText(edited[], 4, 64; font, color = black))
+                          () -> GraphicsText(edited[], 4, 64; font, measure, color = black))
     list = GraphicsCanvas(nodes[1]; layout = layout_vertical, overlapping = false)
     dot_y = Cell(8)
     dot = GraphicsCircle(30, () -> dot_y[], 4; color = translucent)
@@ -129,10 +130,10 @@ end
     # bar moves across both, to even and to odd pixels.
     function make_scaled_scene()
         inner_x = Cell(10)
-        inner = GraphicsCanvas(Any[GraphicsText("inner text", 0, 0; font, color = black),
+        inner = GraphicsCanvas(Any[GraphicsText("inner text", 0, 0; font, measure, color = black),
                                    GraphicsRect(10, 5, 50, 20; color = translucent)])
-        content = GraphicsCanvas(Any[GraphicsText("scaled text", 0, 0; font, color = black),
-                                     GraphicsText("ƒ second line", 0, 20; font, color = black),
+        content = GraphicsCanvas(Any[GraphicsText("scaled text", 0, 0; font, measure, color = black),
+                                     GraphicsText("ƒ second line", 0, 20; font, measure, color = black),
                                      GraphicsCircle(() -> inner_x[], 50, 5; color = translucent),
                                      GraphicsViewport(0, 30, 80, 40, inner)])
         viewport = GraphicsViewport(50, 50, 200, 150, content; transform = make_affine_scale(2))
@@ -164,7 +165,7 @@ make_pane(box, elements, scroll_x, scroll_y) =
 # of its x, past the pad of a rectangle.
 function make_scroll_rows(count, height, row_font)
     slots = Cell[Cell(GraphicsText(string(isodd(k) ? "Ṏ" : "ƒ", " row ", k), 4, (k - 1) * height;
-                                   font = row_font, color = black))
+                                   font = row_font, measure, color = black))
                  for k in 1:count]
     (GraphicsCanvas(CellVector(slots); w = 400, h = count * height, layout = layout_vertical,
                     overlapping = false), slots)
@@ -175,7 +176,7 @@ end
         scroll_x, scroll_y = Cell(0), Cell(0)
         rows, slots = make_scroll_rows(100, 60, large)
         edited = Cell("Ṏ row 9")
-        set_cell_computation!(slots[9], () -> GraphicsText(edited[], 4, 8 * 60; font = large, color = black))
+        set_cell_computation!(slots[9], () -> GraphicsText(edited[], 4, 8 * 60; font = large, measure, color = black))
         canvas = GraphicsCanvas(Any[make_pane((20, 20, 300, 200), [rows], scroll_x, scroll_y)];
                                 w = width, h = height)
         # Down, down further, up, further than the box, on both axes at once, back
@@ -191,7 +192,7 @@ end
 
 @testset "a scroll of a list of nodes, with a pane inside it" begin
     for (supersample, density) in scroll_settings
-        nodes = [ListNode(GraphicsText("line $k", 4, (k - 1) * 16; font, color = black)) for k in 1:60]
+        nodes = [ListNode(GraphicsText("line $k", 4, (k - 1) * 16; font, measure, color = black)) for k in 1:60]
         for k in 1:59
             nodes[k].next = nodes[k + 1]
             nodes[k + 1].prev = nodes[k]
@@ -228,7 +229,7 @@ end
     # Rows 16 pixels high, linked by hand, with the numbers `numbers`: row 1 is the
     # head, at y = 0, and row k is at y = 16 (k - 1). Also the number of each node.
     function make_numbered_list(numbers)
-        nodes = link_nodes!([ListNode(GraphicsText("row $k", 4, (k - 1) * 16; font, color = black))
+        nodes = link_nodes!([ListNode(GraphicsText("row $k", 4, (k - 1) * 16; font, measure, color = black))
                              for k in numbers])
         (nodes[findfirst(==(1), numbers)], IdDict(node => k for (node, k) in zip(nodes, numbers)))
     end
@@ -346,7 +347,7 @@ end
         # odd device pixels. A dot that moves near the text dirties a rectangle
         # that cuts it.
         dot_x = Cell(20)
-        text = GraphicsText("xxxxxxxx", -1, 10; font = StyleFont("DejaVu Sans", 30), color = black)
+        text = GraphicsText("xxxxxxxx", -1, 10; font = StyleFont("DejaVu Sans", 30), measure, color = black)
         canvas = GraphicsCanvas(Any[GraphicsViewport(130, 10, 79, 60, GraphicsCanvas(Any[text])),
                                     GraphicsRect(() -> dot_x[], 25, 4, 4; color = translucent)];
                                 w = width, h = height)
@@ -358,7 +359,7 @@ end
     for (supersample, density) in scroll_settings
         # Each viewport draws lines of text over its whole box, so where the boxes
         # overlap, both draw. A dot that moves over the overlap dirties both boxes.
-        lines = () -> GraphicsCanvas(Any[GraphicsText("zoom zoom zoom", 0, 7 * k; font, color = black) for k in 0:5])
+        lines = () -> GraphicsCanvas(Any[GraphicsText("zoom zoom zoom", 0, 7 * k; font, measure, color = black) for k in 0:5])
         upper = GraphicsViewport(40, 40, 120, 60, lines(); transform = make_affine_scale(2))
         lower = GraphicsViewport(101, 71, 120, 60, lines(); transform = make_affine_scale(2))
         dot_x = Cell(90)
@@ -380,7 +381,7 @@ end
                                   transform = make_affine_scale(2))
         rows, _ = make_scroll_rows(100, 16, font)
         zoomed = GraphicsViewport(150, 40, 80, 40,
-                                  GraphicsCanvas(Any[GraphicsText("zoomed", 0, 0; font, color = black)]);
+                                  GraphicsCanvas(Any[GraphicsText("zoomed", 0, 0; font, measure, color = black)]);
                                   transform = make_affine_scale(2))
         scroll = Cell(0)
         canvas = GraphicsCanvas(Any[scaled, make_pane((20, 190, 300, 100), [rows, zoomed], Cell(0), scroll)];
@@ -395,7 +396,7 @@ end
         for stripe_x in (161, 163)
             rows, _ = make_scroll_rows(100, 16, font)
             zoomed = GraphicsViewport(150, 40, 80, 40,
-                                      GraphicsCanvas(Any[GraphicsText("zoomed", 0, 0; font, color = black)]);
+                                      GraphicsCanvas(Any[GraphicsText("zoomed", 0, 0; font, measure, color = black)]);
                                       transform = make_affine_scale(2))
             scroll = Cell(0)
             canvas = GraphicsCanvas(Any[GraphicsRect(stripe_x, 60, 30, 200; color = StyleColor(0.8, 0.8, 0.8, 1.0)),
@@ -410,7 +411,7 @@ end
     # No scroll: a rectangle that moves by one pixel holds the box of a viewport
     # with a scale of 2 in its old and its new bounds, and a dot moves to cut the
     # box at its row 118.
-    zoomed = GraphicsViewport(245, 113, 72, 32, GraphicsCanvas(Any[GraphicsText("zoom", 0, 0; font, color = black)]);
+    zoomed = GraphicsViewport(245, 113, 72, 32, GraphicsCanvas(Any[GraphicsText("zoom", 0, 0; font, measure, color = black)]);
                               transform = make_affine_scale(2))
     big_y = Cell(2)
     big = GraphicsRect(167, () -> big_y[], 196, 148; color = StyleColor(0.9, 0.9, 0.7, 0.5))
@@ -485,7 +486,7 @@ end
 
 # The records of a dirty walk, with no window.
 make_resources() = SDL.SdlWindowResources(
-    C_NULL, C_NULL, :test, UInt32(0), "t", width, height, 0, 0, :default,
+    C_NULL, SDL.SdlRenderer(C_NULL, SDL.SdlFonts()), :test, UInt32(0), "t", width, height, 0, 0, :default,
     (0x00, 0x00, 0x00, 0xff), 1, 1.0, 1.0, C_NULL, 0, 0, false,
     Dict{UInt,NTuple{4,Int}}(), SDL._PaintedGeometry(), Vector{NTuple{4,Int}}[], C_NULL)
 
@@ -510,7 +511,7 @@ end
 @testset "a change far from a viewport draws nothing of it" begin
     # 5000 labels in a canvas with no layout, as a chart or a graph holds them, in
     # a viewport at the left. A dot at the right moves.
-    labels = GraphicsCanvas(Any[GraphicsText("label $k", (k % 10) * 18, (k ÷ 10) * 14; font, color = black)
+    labels = GraphicsCanvas(Any[GraphicsText("label $k", (k % 10) * 18, (k ÷ 10) * 14; font, measure, color = black)
                                 for k in 0:4999])
     dot_x = Cell(300)
     canvas = GraphicsCanvas(Any[GraphicsViewport(0, 0, 180, 300, labels),
@@ -523,7 +524,7 @@ end
 end
 
 @testset "a dot that moves over a list draws the rows under it" begin
-    rows = GraphicsCanvas(CellVector(Cell[Cell(GraphicsText("row $k", 4, (k - 1) * 20; font, color = black))
+    rows = GraphicsCanvas(CellVector(Cell[Cell(GraphicsText("row $k", 4, (k - 1) * 20; font, measure, color = black))
                                           for k in 1:200]);
                           w = 180, h = 200 * 20, layout = layout_vertical, overlapping = false)
     dot_y = Cell(3 * 20 + 7)
@@ -542,7 +543,7 @@ end
     # draws rows 14 to 16 in the strip of 69 pixels at the bottom, and row 13, which
     # crosses the bottom edge of the box at its old place. A paint of the whole box
     # draws all 13 rows.
-    slots = Cell[Cell(GraphicsText("row $k", 4, (k - 1) * 23; font, color = black)) for k in 1:2000]
+    slots = Cell[Cell(GraphicsText("row $k", 4, (k - 1) * 23; font, measure, color = black)) for k in 1:2000]
     rows = GraphicsCanvas(CellVector(slots); w = 200, h = 2000 * 23, layout = layout_vertical, overlapping = false)
     scroll = Cell(0)
     pane = make_pane((0, 0, 200, 290), [rows], Cell(0), scroll)
@@ -595,7 +596,7 @@ end
     # file shows them. The lines of the text start at the left edge of its box, so
     # their records, widened by the pad, reach into the box of the gutter; the box
     # of the text clips them, so they draw nothing there.
-    make_lines(x) = GraphicsCanvas(CellVector(Cell[Cell(GraphicsText(string("line ", k), x, (k - 1) * 16; font, color = black))
+    make_lines(x) = GraphicsCanvas(CellVector(Cell[Cell(GraphicsText(string("line ", k), x, (k - 1) * 16; font, measure, color = black))
                                                    for k in 1:200]);
                                    w = 250, h = 200 * 16, layout = layout_vertical, overlapping = false)
     make_scene(scroll) = GraphicsCanvas(Any[make_pane((20, 20, 50, 200), [make_lines(4)], Cell(0), scroll),
@@ -621,7 +622,7 @@ end
     # moves the edge along the row, and the edge cuts the row by the same amount in
     # both frames, so only the strip that comes into view is painted.
     make_long_rows() = GraphicsCanvas(CellVector(Cell[Cell(GraphicsText(string("row ", k, " ", "x"^80), 4, (k - 1) * 16;
-                                                                        font, color = black))
+                                                                        font, measure, color = black))
                                                       for k in 1:200]);
                                       w = 400, h = 200 * 16, layout = layout_vertical, overlapping = false)
     scroll = Cell(0)
@@ -768,11 +769,11 @@ function make_random_rows(numbers, count, h)
             text = Cell(string(numbers.pick(("Ṏ", "ƒ", "a", "W")), " r", k, "x"^numbers.pick(0:20)))
             push!(texts, text)
             x, row_font = numbers.pick(-6:6), numbers.pick((font, StyleFont("DejaVu Sans", 30)))
-            push!(slots, Cell(@computation GraphicsText(text[], x, y; font = row_font, color = black)))
+            push!(slots, Cell(@computation GraphicsText(text[], x, y; font = row_font, measure, color = black)))
         elseif kind == 2
             fill = GraphicsRect(0, 0, numbers.pick(10:300), h - 2; color = make_random_color(numbers),
                                 radius = numbers.pick((0, 3)))
-            label = GraphicsText("c$k", numbers.pick(0:30), 1; font, color = black)
+            label = GraphicsText("c$k", numbers.pick(0:30), 1; font, measure, color = black)
             push!(slots, Cell(GraphicsCanvas(Any[fill, label]; y, x = numbers.pick(-10:10))))
         else
             push!(slots, Cell(GraphicsRect(numbers.pick(0:40), y + 2, numbers.pick(20:200), h - 4;
@@ -785,7 +786,7 @@ function make_random_rows(numbers, count, h)
 end
 
 function make_random_list(numbers, count, h)
-    nodes = [ListNode(GraphicsText("line $k", numbers.pick(0:6), (k - 1) * h; font, color = black))
+    nodes = [ListNode(GraphicsText("line $k", numbers.pick(0:6), (k - 1) * h; font, measure, color = black))
              for k in 1:count]
     for k in 1:(count - 1)
         nodes[k].next = nodes[k + 1]
@@ -827,7 +828,7 @@ function make_random_scene(seed)
         end
         numbers.chance() < 0.2 &&
             push!(content, GraphicsViewport(numbers.pick(0:100), numbers.pick(0:300), 80, 40,
-                                            GraphicsCanvas(Any[GraphicsText("zoom", 0, 0; font, color = black)]);
+                                            GraphicsCanvas(Any[GraphicsText("zoom", 0, 0; font, measure, color = black)]);
                                             transform = make_affine_scale(2)))
         scroll_x, scroll_y = Cell(0), Cell(0)
         push!(scrolls, scroll_y)
@@ -905,11 +906,11 @@ function make_random_lazy_list(numbers, count, at)
             after !== nothing ? (() -> Int(after.value.y) - spec.h) : 0
         spec.kind == 1 &&
             return GraphicsCanvas(CellVector(Cell[Cell(@computation GraphicsText(spec.text[], spec.x, 0;
-                                                                                   font, color = black))]);
+                                                                                   font, measure, color = black))]);
                                   y, w = 380, h = spec.h)
         elements = spec.kind == 2 ?
             Any[GraphicsRect(0, 0, spec.w, spec.h - 2; color = spec.color),
-                GraphicsText("c$k", spec.x + 10, 1; font, color = black)] :
+                GraphicsText("c$k", spec.x + 10, 1; font, measure, color = black)] :
             Any[GraphicsRect(spec.x + 10, 2, spec.w, spec.h - 4; color = spec.color,
                              border_width = spec.border, border_color = black)]
         GraphicsCanvas(elements; y, w = 380, h = spec.h)

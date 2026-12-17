@@ -113,15 +113,3 @@ more.
 """
 detach_message_log_wake!(store::MessageLogStore, reader) =
     (lock(() -> delete!(store.wakes, reader), store.lock); store)
-
-# The store of the session, beside the log of the session: one program logs
-# into one place.
-const _SESSION_MESSAGE_LOG_STORE = MessageLogStore()
-
-"""
-    get_session_message_log_store() -> MessageLogStore
-
-The one producer-side store of the session, paired with
-[`get_session_message_log`](@ref).
-"""
-get_session_message_log_store() = _SESSION_MESSAGE_LOG_STORE

@@ -66,8 +66,8 @@ function test_web_backend()
         # so the node carries the ascent of the box, one offset per character,
         # and the fonts in the order the other backends fall back in.
         font = StyleModule.StyleFont("Ubuntu", 20)
-        node = _WEB._serialize_node(GraphicsText("AV→", 10, 20; font, color = color_black))
-        _, ascent, _ = compute_text_extent("AV→", font)
+        node = _WEB._serialize_node(GraphicsText("AV→", 10, 20; font, measure = FontFileMeasure(), color = color_black))
+        _, ascent, _ = compute_text_extent(FontFileMeasure(), "AV→", font)
         @test node["b"] == ascent
         offsets = compute_caret_offsets(FontFileMeasure(), "AV→", font)
         @test node["o"] ≈ offsets atol = 0.01

@@ -9,7 +9,9 @@ name only exported symbols, and every interface file declares without
 implementing (PAR-INTERFACE-DECLARES-ONLY).
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedKernel`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_kernel_layering()
     # `pkgdir` rejects the flat entryfile-at-root layout (main/ProjecturedKernel.jl
@@ -17,7 +19,7 @@ function test_kernel_layering()
     main = get_package_source_root(ProjecturedKernel)
     check_layering(main, pathof(ProjecturedKernel);
                    name = "kernel",
-                   layers = ["fault", "performance", "cell", "struct", "clock", "event",
+                   layers = ["immutable", "fault", "performance", "cell", "struct", "clock", "event",
                              "device", "gesture", "backend",
                              "document", "reference", "selection", "operation", "intent",
                              "binding", "iomap", "projection", "tool", "llm", "agent",
@@ -41,6 +43,7 @@ function test_kernel_layering()
                        "projection/ProjectionInterface.jl" => :ProjectionModule,
                        "iomap/IoMapInterface.jl"     => :IoMapModule))
     check_projectured_top_level("ProjecturedKernel")
+    check_projectured_global_state("ProjecturedKernel")
 end
 
 """
@@ -53,6 +56,7 @@ const test_kernel = TestSuite("ProjecturedKernel", [
     test_kernel_layering,
     test_layering_checkers,
     test_top_level_checker,
+    test_global_state_checker,
     test_suite_runner,
     test_supervised_runs,
     test_changed_parts,
@@ -74,6 +78,7 @@ const test_kernel = TestSuite("ProjecturedKernel", [
     test_performance_counter,
     test_performance_example,
     test_clock,
+    test_immutable,
     test_printer_context_range,
     test_routed_change,
     test_reader_jobs,
@@ -154,10 +159,13 @@ export check_layering, check_slice_edges, get_package_source_root, test_layering
 # the guard of PAR-TOP-LEVEL-DECLARES (shared with each test package and downstream)
 export collect_top_level_violations, check_top_level, test_top_level_checker,
        check_projectured_top_level
+# the check of PAR-PER-EDITOR-STATE at a load (shared with each test package and downstream)
+export collect_package_modules, collect_global_state, check_global_state, test_global_state_checker,
+       check_projectured_global_state
 # kernel unit suites
 export test_fault_defaults, test_fault_record, test_fault_store,
        test_fault_cascade, test_fault_barrier, test_fault_example,
-       test_cell, test_cell_struct, test_cell_struct_plan, test_untracked_cell, test_cell_fault_scope, test_cell_example, test_cell_struct_example, test_clock_example, test_performance_counter, test_performance_example, test_clock, test_printer_context_range, test_provisional_output,
+       test_cell, test_cell_struct, test_cell_struct_plan, test_untracked_cell, test_cell_fault_scope, test_cell_example, test_cell_struct_example, test_clock_example, test_performance_counter, test_performance_example, test_clock, test_immutable, test_printer_context_range, test_provisional_output,
        test_routed_change, test_reader_jobs, test_introduced_path, test_child_path_computations,
        test_projection_reference_step, test_projection_defaults, test_projection_macro,
        test_document_contract, test_document_macro, test_standard_library,

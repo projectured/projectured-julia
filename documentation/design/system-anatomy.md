@@ -34,7 +34,7 @@ mechanism see the [reference guide](../package/kernel/reference.md) and
                            │                    │                  │
                     ┌──────▼────────────────────▼──────────────────▼──────┐
                     │              Reactive Cell Engine                    │
-                    │              (kernel layer 3 — `cell/`)             │
+                    │              (kernel layer 4 — `cell/`)             │
                     └─────────────────────────────────────────────────────┘
 ```
 
@@ -63,7 +63,7 @@ thirty-nine slices, eighteen domain packages, five backends and eight
 adapters**, plus the umbrella `Projectured`, `AutoIntegration`,
 `ProjecturedIntegrations`, the released package `ProjecturedAll` and the
 tools. The kernel
-is the one *layered* package: its twenty-three layers depend only downward,
+is the one *layered* package: its twenty-four layers depend only downward,
 and the ordering is enforced statically by the shared
 [layered-architecture guard](../../test/kernel/layering/CheckLayering.jl).
 Each layer holds exactly one module, so the root's include list is the layer
@@ -85,7 +85,7 @@ for the rules.
 
 ```
 ProjecturedKernel (kernel/)    the engine — machinery + interfaces only
-        ▲                      23 layers: fault → performance → cell → struct → clock → event →
+        ▲                      24 layers: immutable → fault → performance → cell → struct → clock → event →
         │                      device → gesture → backend → document → reference →
         │                      selection → operation → intent → binding → iomap →
         │                      projection → tool → llm → agent → feed → editor → playback
@@ -224,7 +224,7 @@ the HTTP clients of the model providers are in the opt-in `ProjecturedMCP`,
 
 ### Stage 0 — Reactive Cell Engine
 
-**kernel layer 3 — `cell/`** (`CellModule`)
+**kernel layer 4 — `cell/`** (`CellModule`)
 
 - `AbstractCell` and three kinds: `ReactiveCell` (tracks dependencies and
   invalidates lazily), `MutableCell` (a plain writable box), and `ImmutableCell`
@@ -408,60 +408,62 @@ eighteen domains. [package-rules.md](../rule/package-rules.md) has the
 platform's table; [domain-inventory.md](domain-inventory.md)
 has the domain table.
 
-### The 23 kernel layers
+### The 24 kernel layers
 
 In include order, each importing only layers above it in this list — the order
 [package/ProjecturedKernel/src/ProjecturedKernel.jl](../../package/ProjecturedKernel/src/ProjecturedKernel.jl)
 includes them in:
 
 ```
- 1 fault       the FaultRecord, the FaultStore a computation may write, the FaultPolicy,
-               run_fault_barrier! and the report_fault! cascade. It imports nothing,
-               which is why it comes first: every layer above can report.
- 2 performance the per-frame performance counters and the FrameMeasurementStore of
+ 1 immutable   the collections that can not change: ImmutableTable, ImmutableList and
+               ImmutableSet. A global constant of data holds one. It uses no other layer.
+ 2 fault       the FaultRecord, the FaultStore a computation may write, the FaultPolicy,
+               run_fault_barrier! and the report_fault! cascade. It imports no other
+               layer, so every layer above can report.
+ 3 performance the per-frame performance counters and the FrameMeasurementStore of
                an editor
- 3 cell        AbstractCell + the ReactiveCell / MutableCell / ImmutableCell kinds,
+ 4 cell        AbstractCell + the ReactiveCell / MutableCell / ImmutableCell kinds,
                Computation and @computation
- 4 struct      @cell_struct, CellStructPlan and the builders of a struct of cells
- 5 clock       the animation Clock (a @cell_struct with a reactive time field),
+ 5 struct      @cell_struct, CellStructPlan and the builders of a struct of cells
+ 6 clock       the animation Clock (a @cell_struct with a reactive time field),
                get_reactive_clock_time / get_clock_time / set_clock_time!
- 6 event       the input events (Event, ModifierKeys, KeyDown/KeyPress/Mouse*/Window*,
+ 7 event       the input events (Event, ModifierKeys, KeyDown/KeyPress/Mouse*/Window*,
                WindowInput)
- 7 device      Device abstract + Keyboard / Mouse / Display devices (physical properties)
- 8 gesture     the gestures (Gesture, MouseClick/MouseDwell, KeyChord), the pattern language
+ 8 device      Device abstract + Keyboard / Mouse / Display devices (physical properties)
+ 9 gesture     the gestures (Gesture, MouseClick/MouseDwell, KeyChord), the pattern language
                (GesturePattern, matches_gesture_pattern,
                describe_gesture_pattern, @gesture_case) and the recognitions
                (GestureRecognition, ChordRecognition, ClickRecognition, DwellRecognition,
                make_standard_recognitions)
- 9 backend     the Backend seam (lifecycle, device I/O, the wait and the wake, display
+10 backend     the Backend seam (lifecycle, device I/O, the wait and the wake, display
                size, device config, image/video output)
-10 document    the Document supertype, @document, the is_element_collection /
+11 document    the Document supertype, @document, the is_element_collection /
                is_walk_opaque traits, search_documents
-11 reference   ReferenceStep / Reference and the step seam, evaluate_reference,
+12 reference   ReferenceStep / Reference and the step seam, evaluate_reference,
                search_references, the @reference / @reference_case /
                @reference_rules DSLs
-12 selection   get_selection / set_selection! / clear_selection!
-13 operation   the Operation supertype, evaluate_operation, the reroot_operation seam
-14 intent      Intent, the unit that flows back through the readers,
+13 selection   get_selection / set_selection! / clear_selection!
+14 operation   the Operation supertype, evaluate_operation, the reroot_operation seam
+15 intent      Intent, the unit that flows back through the readers,
                CollectIntents and CollectedIntentsOperation
-15 binding     GestureBinding, the per-document-type registry, @gestures /
+16 binding     GestureBinding, the per-document-type registry, @gestures /
                @gesture_set, read_gesture / read_bound_gesture
-16 iomap       the IoMap contract (IoMap + accessors), the concrete IO maps
+17 iomap       the IoMap contract (IoMap + accessors), the concrete IO maps
                (SimpleIoMap, ChildrenIoMap, ContentIoMap, @iomap), and the child
                reconcilers (make_reconciled_child_iomaps_cell,
                make_reconciled_child_iomap_cell)
-17 projection  the four interface functions, @projection, ProjectionTemplate,
+18 projection  the four interface functions, @projection, ProjectionTemplate,
                ProjectionReferenceStep
-18 tool        the editor's capability surface: Tool / Resource / ToolSet,
+19 tool        the editor's capability surface: Tool / Resource / ToolSet,
                execute_julia_code!, doc/API search, register_default_tools!
-19 llm         the LLM provider abstraction: Llm, stream_turn, render_tool_schema,
+20 llm         the LLM provider abstraction: Llm, stream_turn, render_tool_schema,
                LlmMessage / LlmRequest, LlmEvent
-20 agent       the AI control surface: AgentModule, with the inbound MCP seam
+21 agent       the AI control surface: AgentModule, with the inbound MCP seam
                and the outbound Agent and run_turn! loop
-21 feed        the feed contract: a registered inflow that the editor moves into a
+22 feed        the feed contract: a registered inflow that the editor moves into a
                target document once per frame
-22 editor      run_editor!, the read-eval-print loop
-23 playback    scripted live playback: a timeline that fires in the editor loop on a
+23 editor      run_editor!, the read-eval-print loop
+24 playback    scripted live playback: a timeline that fires in the editor loop on a
                wall-clock schedule
 ```
 
@@ -595,7 +597,7 @@ and the rule PAR-DELEGATE-AND-LIFT states it
 | Web backend (browser renderer) | `web/WebBackend.jl` | ✅ (new in Julia port) |
 | PDF export backend | `pdf/PdfWriter.jl` | ✅ |
 | IO Maps | `IoMapDefaults.jl` + per-projection | ✅ |
-| References | `reference/` (layer 11) | ✅ |
+| References | `reference/` (layer 12) | ✅ |
 | Navigation operations | `Operations.jl` (`ReplaceSelectionOperation`) | ✅ |
 | Editor REPL | `EditorModule.jl` | ✅ |
 | All higher-order projections | `projection/higherorder/` | ✅ |

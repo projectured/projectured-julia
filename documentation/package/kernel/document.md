@@ -2,7 +2,7 @@
 
 > **Kind:** reference · **For:** developer · **Status:** current · **Stands on:** [system-anatomy.md](../../design/system-anatomy.md)
 
-Layer 10 of the kernel — the **document contract** every concrete document
+Layer 11 of the kernel — the **document contract** every concrete document
 subtypes and every projection consumes. This page is the layer's structural
 overview; for the plain-English "what is a document" guide (domain, document,
 selection, operation, projection) see the repo-level
@@ -52,7 +52,7 @@ concrete documents belong to the packages built on top of it.
    the field must then be the last one; a value document does this to fix the
    value type of the field (see [macros.md](macros.md)). `Reference` is emitted as
    a **bare symbol**, resolved in the domain's own scope, so the document layer
-   takes no upward dependency on the reference layer (Layer 11) that defines the
+   takes no upward dependency on the reference layer (Layer 12) that defines the
    type. `SelectionDocument` is defined in this layer, so the macro puts the type
    itself in the expansion.
 2. **A selection that is live or dormant.** A `SelectionDocument` holds a
@@ -62,7 +62,7 @@ concrete documents belong to the packages built on top of it.
    value of the cell through `unwrap_selection`: a live `SelectionDocument` gives
    its reference, and a dormant one gives `nothing`. The generics that *read and
    write* the selection — `get_selection` / `clear_selection!` / `set_selection!`
-   — are the **selection layer's** (Layer 12), not this one's; see
+   — are the **selection layer's** (Layer 13), not this one's; see
    [selection.md](selection.md).
 3. **Field names ARE the reference vocabulary.** A `FieldReferenceStep("foo")` in a
    reference path is resolved by `getfield(document, :foo)` — so struct field

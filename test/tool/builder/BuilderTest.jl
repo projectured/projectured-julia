@@ -184,7 +184,7 @@ function test_build_executable()
             project = ProjecturedBuilder.BuilderModule.TOML.parsefile(
                 joinpath(get_package_directory(context, "ProjecturedAll"), "Project.toml"))
             flat = [name for name in keys(project["deps"]) if startswith(name, "Projectured")]
-            @test sort(PROJECTURED_APPLICATION_IMPORTS) ==
+            @test sort(collect(PROJECTURED_APPLICATION_IMPORTS)) ==
                   sort(setdiff(flat, ["ProjecturedKernel", "ProjecturedPlatform"]))
         end
 
@@ -332,8 +332,8 @@ function test_build_executable()
             @test defaults["alsa_plugins_jll"].uuid == "5ac2f6bb-493e-5871-9171-112d4c21a6e7"
             @test Set(first.(defaults["alsa_plugins_jll"].keeps)) ==
                   Set(["libsamplerate_jll", "Libiconv_jll"])
-            @test defaults["libpng_jll"].named_by == ["SDL2_image_jll"]
-            @test defaults["SDL2_mixer_jll"].named_by == ["SimpleDirectMediaLayer"]
+            @test defaults["libpng_jll"].named_by == ("SDL2_image_jll",)
+            @test defaults["SDL2_mixer_jll"].named_by == ("SimpleDirectMediaLayer",)
         end
 
         @testset "a build stops when another package names a stand-in" begin
@@ -748,6 +748,37 @@ function test_build_executable()
                 @test_throws ArgumentError is_performance_counters_requested()
             end
             @test occursin("PROJECTURED_PERFORMANCE_COUNTERS=true", format_build_usage(; fixed = ""))
+        end
+
+        @testset "a binary has no check of the writers of its cells, a run from source has it" begin
+            TOML = ProjecturedBuilder.BuilderModule.TOML
+            # The value that the written package gives the kernel, `nothing` when it
+            # gives none and the check stays.
+            read_check(project) =
+                get(get(TOML.parsefile(joinpath(project, "LocalPreferences.toml")),
+                        "ProjecturedKernel", Dict()), "cell_writer_check", nothing)
+            build(packages; keywords...) =
+                build_executable(_test_context(); name = "writer_check", packages,
+                                 main = :(begin
+                                     0
+                                 end), keywords...)
+            # What a build that compiles wrote. The compile step keeps it and stops
+            # the build, because nothing here compiles.
+            function read_compiled_check(packages; keywords...)
+                value = Ref{Any}(missing)
+                compile_app(project, output, name; options...) =
+                    (value[] = read_check(project); error("stopped before the compile"))
+                @test_throws "stopped before the compile" build(packages; compile_app,
+                    compiler_server = false, resolve = false, keywords...)
+                value[]
+            end
+            @test read_check(build(["ProjecturedKernel"]; compile = false)) === nothing
+            @test read_check(build(["ProjecturedKernel"]; compile = false,
+                                   cell_writer_check = false)) === false
+            @test read_compiled_check(["ProjecturedKernel"]) === false
+            @test read_compiled_check(["ProjecturedKernel"]; cell_writer_check = true) === nothing
+            # A binary that does not hold the kernel gets no switch.
+            @test read_compiled_check([A_PACKAGE]) === nothing
         end
 
         @testset "a build writes the preferences of the last build no more" begin
@@ -1227,7 +1258,7 @@ function test_build_executable()
             output = mktempdir()
             for (format, programs) in ARCHIVE_FORMATS
                 unpacker = format == "zip" ? "unzip" : "tar"
-                all(program -> Sys.which(program) !== nothing, [programs; unpacker]) || continue
+                all(program -> Sys.which(program) !== nothing, [collect(programs); unpacker]) || continue
                 path = write_distribution_archive(root, "thing-0.1.0",
                                                   joinpath(output, "thing.$format"), format)
                 unpacked = mktempdir()
@@ -1349,7 +1380,7 @@ function test_build_executable()
             rm(staged; recursive = true, force = true)
 
             # The application declares its licence, and the file is in the tree.
-            @test PROJECTURED_LICENCES == ["LICENSE"]
+            @test PROJECTURED_LICENCES == ("LICENSE",)
             @test startswith(
                 read(joinpath(dirname(dirname(dirname(@__DIR__))), "LICENSE"), String),
                 "Mozilla Public License Version 2.0")
@@ -1545,7 +1576,7 @@ function test_build_executable()
                   Dict{Symbol,Any}(:compiler_server => false, :found => true)
             @test_throws ErrorException parse_arguments(["--distribution", "--found"], "projectured")
             @test all(row -> row in BUILD_OPTIONS, COMPILER_SERVER_BUILD_OPTIONS)
-            @test first.(COMPILER_SERVER_BUILD_OPTIONS) == ["--no-compiler-server", "--found"]
+            @test first.(COMPILER_SERVER_BUILD_OPTIONS) == ("--no-compiler-server", "--found")
             taken = Dict{Symbol,Any}()
             @test apply_compiler_server_build_option!(taken, "--found")
             @test !apply_compiler_server_build_option!(taken, "--backends=web")

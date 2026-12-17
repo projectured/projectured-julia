@@ -32,7 +32,9 @@ What a wrapper can change before the editor exists:
   [`make_wrapper_argument`](@ref) made it. A wrapper gets its own argument in
   [`wrap_editor!`](@ref), and can read the argument of another wrapper here, such
   as an object that the projection of the editor shares with that wrapper. The
-  kernel holds the arguments and never reads them.
+  kernel holds the arguments and never reads them;
+- `editor_parts` — the parts that the editor keeps, at most one of each type,
+  which [`add_editor_part!`](@ref) adds, such as the log that a wrapper fills.
 """
 mutable struct EditorParts
     document::Document
@@ -44,7 +46,28 @@ mutable struct EditorParts
     opened_window_projections::Vector{Pair{Type,Any}}
     window_wrappers::Vector{Any}
     arguments::Dict{Symbol,Any}
+    editor_parts::Vector{Any}
 end
+
+"""
+    add_editor_part!(parts::EditorParts, part) -> part
+
+Give the editor `part`: code that has only the editor finds it by its type with
+[`get_editor_part`](@ref). A wrapper calls it in
+[`wrap_editor!`](@ref) for each object that it makes for the editor, and captures
+the same object in its feeds, its start steps and its stop steps. Two parts of the
+same type are an error.
+"""
+function add_editor_part!(parts::EditorParts, part)
+    _has_part_of_type(parts.editor_parts, part) &&
+        error("The editor has a part of type $(typeof(part)) already.")
+    push!(parts.editor_parts, part)
+    part
+end
+
+# The part of type `type` that a wrapper of an inner layer, or of a smaller number,
+# added, for a wrapper that holds it too; `nothing` when none did.
+find_editor_part(parts::EditorParts, type::Type) = _find_part(parts.editor_parts, type)
 
 """
 The layers of the wrappers, from the inside out:
@@ -120,18 +143,6 @@ but what it answers.
 wrap_window_content(::Val, argument, content; arguments, backend) = content
 
 """
-    WindowLayers(arguments, backend)
-
-The wrappers that an editor was built with, as [`make_window_content`](@ref) needs
-them: the argument of each wrapper that is on, by its keyword, and the backend.
-[`build_editor`](@ref) keeps them as a document of the session of the editor.
-"""
-struct WindowLayers
-    arguments::Dict{Symbol,Any}
-    backend::Union{Backend,Nothing}
-end
-
-"""
     make_window_content(editor, content) -> content
     make_window_content(layers::WindowLayers, content) -> content
 
@@ -150,10 +161,7 @@ function make_window_content(layers::WindowLayers, content)
     content
 end
 
-make_window_content(editor::Editor, content) =
-    make_window_content(get_session_document!(() -> WindowLayers(Dict{Symbol,Any}(), nothing),
-                                              editor, WindowLayers),
-                        content)
+make_window_content(editor::Editor, content) = make_window_content(editor.window_layers, content)
 
 """
     make_document_projection(document; arguments...) -> Projection
@@ -183,8 +191,9 @@ Make an editor on `document` with its wrappers:
 3. Apply them with [`wrap_editor!`](@ref), layer by layer from the inside out,
    and in the order of their numbers inside a layer.
 4. Make the editor with [`make_editor`](@ref), give it the stop steps of the
-   wrappers, which its loop runs when it ends, keep the arguments of the wrappers
-   as its [`WindowLayers`](@ref), and run the start steps of the wrappers.
+   wrappers, which its loop runs when it ends, and the parts that the wrappers
+   added with [`add_editor_part!`](@ref), keep the arguments of the wrappers as
+   its [`WindowLayers`](@ref), and run the start steps of the wrappers.
 
 `devices`, `feeds`, `fault_policy` and `clock` go to `make_editor` as they are, so a
 document that animates with a clock of its own gets an editor with that clock.
@@ -204,9 +213,10 @@ function build_editor(document::Document, projection;
     parts = make_editor_parts(document, projection; backend, feeds, wrappers...)
     editor = make_editor(parts.document, parts.projection; backend,
                          devices = devices, feeds = parts.feeds,
-                         fault_policy = fault_policy, clock = clock)
+                         fault_policy = fault_policy, clock = clock,
+                         parts = parts.editor_parts)
     append!(editor.stop_steps, parts.stop_steps)
-    get_session_document!(() -> WindowLayers(parts.arguments, backend), editor, WindowLayers)
+    editor.window_layers = WindowLayers(parts.arguments, backend)
     for step in parts.start_steps
         step(editor)
     end
@@ -241,7 +251,7 @@ function make_editor_parts(document::Document, projection;
     arguments = _make_wrapper_arguments(_collect_wrapper_arguments(wrappers))
     _check_excluded_wrappers(arguments)
     parts = EditorParts(document, projection, backend, copy(feeds), Any[], Any[], Pair{Type,Any}[],
-                        Any[], arguments)
+                        Any[], arguments, Any[])
     for (keyword, layer) in _order_wrapper_steps(arguments)
         wrap_editor!(Val(keyword), layer, arguments[keyword], parts)
     end

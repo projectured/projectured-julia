@@ -21,11 +21,11 @@ struct _MathToken
 end
 
 # The glyph of every named symbol, read back to its name.
-const _MATH_GLYPH_NAMES = Dict{String,Symbol}(glyph => name for (name, glyph) in _MATH_SYMBOLS)
+const _MATH_GLYPH_NAMES = ImmutableTable{String,Symbol}(glyph => name for (name, glyph) in _MATH_SYMBOLS)
 
 # The linear name of every large operator, read back to its operator.
 const _MATH_BIG_OPERATOR_NAMES =
-    Dict{String,Symbol}(names[2][2:end] => op for (op, names) in _MATH_BIG_OPERATORS)
+    ImmutableTable{String,Symbol}(names[2][2:end] => op for (op, names) in _MATH_BIG_OPERATORS)
 
 # The linear text of every operator, read back to its symbol; the backslash
 # names without their backslash, the others as they are.
@@ -34,19 +34,19 @@ const _MATH_OPERATOR_NAMES = let table = Dict{String,Symbol}()
         text = entry[1]
         table[startswith(text, "\\") ? text[2:end] : strip(text)] = op
     end
-    table
+    ImmutableTable(table)
 end
 
 # The delimiter pairs, by their opening and their closing character.
-const _MATH_OPENERS = Dict{String,Symbol}(pair[1] => kind for (kind, pair) in _MATH_DELIMITERS
-                                          if !isempty(pair[1]) && pair[1] != pair[2])
-const _MATH_CLOSERS = Dict{String,Symbol}(pair[2] => kind for (kind, pair) in _MATH_DELIMITERS
-                                          if !isempty(pair[2]) && pair[1] != pair[2])
-const _MATH_BARS = Dict{String,Symbol}(pair[1] => kind for (kind, pair) in _MATH_DELIMITERS
-                                       if !isempty(pair[1]) && pair[1] == pair[2])
+const _MATH_OPENERS = ImmutableTable{String,Symbol}(pair[1] => kind for (kind, pair) in _MATH_DELIMITERS
+                                                    if !isempty(pair[1]) && pair[1] != pair[2])
+const _MATH_CLOSERS = ImmutableTable{String,Symbol}(pair[2] => kind for (kind, pair) in _MATH_DELIMITERS
+                                                    if !isempty(pair[2]) && pair[1] != pair[2])
+const _MATH_BARS = ImmutableTable{String,Symbol}(pair[1] => kind for (kind, pair) in _MATH_DELIMITERS
+                                                 if !isempty(pair[1]) && pair[1] == pair[2])
 
-const _MATH_SPACE_COMMANDS = Dict{String,Symbol}("," => :thin, ":" => :medium, ";" => :thick, "quad" => :quad)
-const _MATH_ACCENTS = Set{String}(["bar", "hat", "vec", "dot", "ddot", "tilde"])
+const _MATH_SPACE_COMMANDS = ImmutableTable{String,Symbol}("," => :thin, ":" => :medium, ";" => :thick, "quad" => :quad)
+const _MATH_ACCENTS = ImmutableSet{String}(["bar", "hat", "vec", "dot", "ddot", "tilde"])
 
 _is_name_start(c::Char) = ('a' <= c <= 'z') || ('A' <= c <= 'Z')
 _is_name_char(c::Char) = _is_name_start(c) || isdigit(c)
@@ -186,11 +186,11 @@ function _parse_assignment(p::_MathCursor)
     MathAssignment(left, right)
 end
 
-const _MATH_RELATIONS = Set{Symbol}([:ne, :lt, :gt, :le, :ge, :approx, :equiv, :sim, :in, :subset, :to, :propto])
-const _MATH_PRODUCTS = Set{Symbol}([:*, :times, :cdot, :divide])
+const _MATH_RELATIONS = ImmutableSet{Symbol}([:ne, :lt, :gt, :le, :ge, :approx, :equiv, :sim, :in, :subset, :to, :propto])
+const _MATH_PRODUCTS = ImmutableSet{Symbol}([:*, :times, :cdot, :divide])
 
 # The operator a token stands for at the relation or the product level, or nothing.
-function _binary_operator(token::_MathToken, level::Set{Symbol})
+function _binary_operator(token::_MathToken, level::AbstractSet{Symbol})
     token.kind === :operator || token.kind === :command || return nothing
     op = get(_MATH_OPERATOR_NAMES, token.text, nothing)
     op === nothing && return nothing

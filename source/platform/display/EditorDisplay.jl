@@ -115,8 +115,13 @@ struct _EditorSession
     refresh_timer::Base.RefValue{Union{Nothing,Timer}}   # the timer of `refresh_every`, or nothing
 end
 
+# The editor that `display_in_editor` shows its values in, a fact of the process: a
+# process has one REPL, and a call at its prompt names no window. A package image
+# keeps no session of the build.
 const _SESSION = Ref{Union{_EditorSession,Nothing}}(nothing)
 const _SESSION_LOCK = ReentrantLock()
+
+__init__() = (_SESSION[] = nothing)
 
 # A closure of this package, which is older than the loop, that calls `f` in the
 # newest world.
@@ -179,19 +184,21 @@ const _DISPLAY_FEATURES = (:shell, :undo, :clipboard, :gesture_help, :command_pa
 # of its own.
 function _start_session(document, title::String; backend, tabs::Bool, refresh_every)
     appearance = load_appearance!(Appearance())
-    projection = NaturalToGraphics(; measure = FontFileMeasure(), appearance = appearance)
+    measure = FontFileMeasure()
+    projection = NaturalToGraphics(; measure, appearance)
     # The tabs wrapper is on by default, and the features of the window act on the
     # tabs, so a window of one value has none. The argument of the tabs names the
     # first tab.
     has_tabs = hasmethod(get_wrapper_layers, Tuple{Val{:tabs}}) && tabs
     features = has_tabs ?
-        (; (keyword => true for keyword in _DISPLAY_FEATURES
+        (; (keyword => keyword in (:shell, :gesture_help) ? (; measure) : true
+            for keyword in _DISPLAY_FEATURES
             if hasmethod(get_wrapper_layers, Tuple{Val{keyword}}))...) : (;)
     # A value of its own window draws with a renderer of its own, because a
     # renderer keeps state for the documents it draws. The windows that the
     # features open draw with the rows that their wrappers give.
     opened = has_tabs ? Pair{Type,Any}[] :
-        Pair{Type,Any}[Document => NaturalToGraphics(; measure = FontFileMeasure(), appearance)]
+        Pair{Type,Any}[Document => NaturalToGraphics(; measure, appearance)]
     window = (; title = "Values", width = 1000, height = 600, opened_window_projections = opened)
     # The loop logs each operation that it applies as an info line, and a hover
     # is an operation. The task of the loop keeps the logger of the scope that
@@ -201,7 +208,7 @@ function _start_session(document, title::String; backend, tabs::Bool, refresh_ev
         run_editor!(document, projection; wait = false, backend = backend,
                     fault_policy = FaultPolicy(),
                     window = window, appearance = appearance,
-                    tabs = has_tabs ? (; title, appearance) : false, features...)
+                    tabs = has_tabs ? (; title, appearance, measure) : false, features...)
     end
     session = _EditorSession(editor, editor.loop_task, IdDict{Any,Pair{String,Any}}(), Set{String}(),
                              Ref{Union{Nothing,Timer}}(nothing))

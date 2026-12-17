@@ -23,12 +23,14 @@ using ..CellModule
 using ..CollectionModule
 using ..DocumentModule
 using ..DomainModule
+using ..EditorModule
 using ..EventModule
 using ..EventModule
 using ..FaultModule
 using ..FocusModule
 using ..GestureBindingModule
 using ..GestureModule
+using ..ImmutableModule
 using ..IntentModule
 using ..IoMapModule
 using ..LayoutModule
@@ -50,6 +52,7 @@ using ..WidgetModule
 # Imported to extend: this module adds a method to each of these.
 import ..CellModule: set_cell_computation!
 import ..DocumentModule: copy_document, get_document_title, has_document_duplicate
+import ..EditorModule: wrap_editor!, get_wrapper_layers, is_wrapper_default
 import ..DomainModule: accepts_pasted_document, accepts_pasted_text, make_pasted_document_operation,
                        get_insertion_aliases, get_document_decoration
 import ..FocusModule: is_selection_walk_stop

@@ -1,0 +1,2059 @@
+#!/usr/bin/env -S python3 -S -E
+"""agent-record: the raw data of everything that the agents of this machine do.
+
+The record holds what happened and when, and no conclusion: a report decides later which
+command was a test. Each line is one JSON object in a file of the folder of its day under
+~/.local/state/agent-record. The folder is private to its user, because it holds commands
+and sources.
+
+The lines of activity.jsonl, by their field `source`:
+
+    hook     each event of a Claude Code session, under its own name (`PreToolUse`, ...): the
+             session, the agent, the tool, its whole input and the first part of its answer.
+             The messages of the person and of the model stay out: a line has their length.
+    shell    each shell command of a session, at its start, at a signal and at its end: the
+             whole command, the folder, the JULIA_ variables, the exit code, the processor
+             time and the peak memory of the command with all its children.
+    job      each job of `bounded-run`: the ask, the wait for room, the start, each change of its
+             cap, and its end with the processor time and the peak memory.
+    test     each request to the runner of the tests, and each step of its work: the start of a
+             worker, the apply of an edit, the load of a package and the run of a part.
+    group    the last numbers of a control group whose command left a child behind, or whose
+             recorder was killed.
+
+The service writes the other files:
+
+    sample.jsonl     each second the use of the machine and of each control group that worked,
+                     each start and end of a process, and at times the own and the shared
+                     memory of each process that worked.
+    snapshot.jsonl   the files of each checkout that the agents work in, as a commit in the git
+                     store snapshot/store.git. The repository of the checkout does not change.
+    context.jsonl    the machine, its kernel and the Julia programs that ran on it.
+
+A day that is over is compressed and checked, and a day older than 90 days goes. Each check
+has a line in check.jsonl, and `status` shows the last ones. When the disk has less
+than 50 GB free, the recorder turns itself off.
+
+A shell command runs in a control group of its own. The service agent-record.service owns the
+folder of these groups. A command starts inside its group, so no process has to move.
+
+A fault of the recorder leaves a line with the event `fault` and its error.
+
+The recorder never stops an agent. The program `shell` that Claude Code calls is a small
+script: it runs the command with bash when the recorder is off or not there. When a step of
+the recorder fails before the start of the command, bash takes its place.
+
+Commands:
+
+    agent-record selftest            check that a recorded command behaves as with bash alone
+    agent-record measure             the time that the recorder adds to a command
+    agent-record install             test, then copy the program to ~/.local/share/agent-record,
+                                     start the service, and print the settings of Claude Code
+    agent-record uninstall           stop the service and remove the copy; the record stays
+    agent-record settings            print the settings of Claude Code
+    agent-record off | on            stop all sources at once, or start them again
+    agent-record status
+    agent-record check [DAY]         whether the record explains the work of a day, by default the
+                                     last one that is over
+
+The programs that other programs call: `hook` reads an event from its input, `shell COMMAND`
+runs a command, and `serve` is the service. `--root FOLDER` before the command names another
+folder for the record, and `--home FOLDER` another folder for the copy.
+"""
+
+import json
+import os
+import signal
+import sys
+import time
+
+ROOT = os.path.expanduser("~/.local/state/agent-record")
+HOME = os.path.expanduser("~/.local/share/agent-record")
+SERVICE = "agent-record"
+CGROUP_ROOT = "/sys/fs/cgroup"
+BASH = "/bin/bash"
+INPUT_LIMIT = 1 << 20        # characters of one text in the input of a tool
+OUTPUT_LIMIT = 1 << 16       # characters of one text in the answer of a command
+ANSWER_LIMIT = 1 << 12       # characters of one text in the answer of another tool
+FORWARD_SECONDS = 1.0        # from a signal to the recorder until its command gets it too
+EVENTS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
+          "PermissionRequest", "PermissionDenied", "Notification", "SubagentStart", "SubagentStop", "Stop",
+          "StopFailure", "PreCompact", "PostCompact")
+MESSAGES = ("prompt", "last_assistant_message", "compact_summary", "custom_instructions", "session_title")
+# The tools that change no file. Each other tool can, so a snapshot follows it.
+READERS = {"Read", "Grep", "Glob", "ToolSearch", "Skill", "WebFetch", "WebSearch", "TaskStop", "AskUserQuestion"}
+LIST_SECONDS = 2             # between two lists of the control groups
+PROCESS_SECONDS = 2          # at least, between two samples of the processes
+KIND_SECONDS = 5             # between two looks at the kinds of memory of a group
+LOOK_SECONDS = 30            # at least, between two looks at the memory of each process
+ROUND_SECONDS = 60           # at least, between two rounds of snapshots of all active checkouts
+WORK_SHARE = 0.003           # the processes, a look and a round wait until each is this part of the time
+ACTIVE_SECONDS = 3600        # a checkout is active for this time after a session named it
+FILE_LIMIT = 10_000_000      # bytes of one file in a snapshot
+SCRATCH_FILE_LIMIT = 1_000_000
+COUNT_LIMIT = 30_000         # files that change from one snapshot to the next, or that the first one has
+SIZE_LIMIT = 1_000_000_000   # bytes of these files
+SCRATCH_FOLDER_LIMIT = 1_000 # files of one folder of a scratch folder, such as a program that a probe unpacked
+# What programs write in a scratch folder: their output, and compiled files.
+SCRATCH_OUTPUT = (".log", ".out", ".jsonl", ".ji", ".so", ".o", ".a")
+KEEP_DAYS = 90
+DISK_LIMIT = 50_000_000_000  # bytes of the disk that stay free
+CHECK_SHARE = 0.95           # of the processor time, and of the requests, in the check of a day
+DAY_LIMIT = 2_000_000_000    # bytes that a day can need
+NOTIFIER = "notify-send"
+
+
+# ── The lines ─────────────────────────────────────────────────────────────────
+
+def find_day_folder(at):
+    return os.path.join(ROOT, time.strftime("%Y-%m-%d", time.localtime(at)))
+
+
+def make_line(source, event, at, fields):
+    return json.dumps({"source": source, "event": event, "time": round(at, 6), **fields},
+                      ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+def append_text(name, at, text):
+    """Add whole lines to a file of the day of `at`. One write to a file that only grows, so
+    the lines of many processes do not mix."""
+    folder = find_day_folder(at)
+    path = os.path.join(folder, name + ".jsonl")
+    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT
+    try:
+        handle = os.open(path, flags, 0o600)
+    except FileNotFoundError:
+        os.makedirs(ROOT, mode=0o700, exist_ok=True)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        handle = os.open(path, flags, 0o600)
+    try:
+        os.write(handle, text.encode("utf-8", "replace"))
+    finally:
+        os.close(handle)
+
+
+def write_line(source, event, at=None, **fields):
+    """Add one line to the activity of today. A fault leaves no line and stops nothing."""
+    try:
+        at = time.time() if at is None else at
+        append_text("activity", at, make_line(source, event, at, fields))
+    except Exception:
+        pass
+
+
+def is_off():
+    return os.path.exists(os.path.join(ROOT, "off"))
+
+
+def cut_texts(value, limit):
+    """The same value, where each text longer than `limit` is its first part and its length."""
+    if isinstance(value, str):
+        return value if len(value) <= limit else {"text": value[:limit], "length": len(value)}
+    if isinstance(value, dict):
+        return {key: cut_texts(item, limit) for key, item in value.items()}
+    if isinstance(value, list):
+        return [cut_texts(item, limit) for item in value]
+    return value
+
+
+# ── An event of a session ─────────────────────────────────────────────────────
+
+def record_hook():
+    at = time.time()
+    if is_off():
+        return
+    event = json.load(sys.stdin)
+    for name in MESSAGES:
+        if isinstance(event.get(name), str):
+            event[name + "_length"] = len(event.pop(name))
+    tool = event.get("tool_name", "")
+    answer_limit = OUTPUT_LIMIT if tool.rsplit("__", 1)[-1].startswith("Bash") else ANSWER_LIMIT
+    fields = {name: cut_texts(value, INPUT_LIMIT if name == "tool_input" else answer_limit)
+              for name, value in event.items() if name != "hook_event_name"}
+    # An event can have a field with the name of one that each line has: SessionStart has `source`.
+    for name in ("source", "event", "at", "time"):
+        if name in fields:
+            fields["hook_" + name] = fields.pop(name)
+    write_line("hook", event.get("hook_event_name"), at, **fields)
+
+
+# ── The control group of a command ────────────────────────────────────────────
+
+def read_folder():
+    try:
+        return os.getcwd()
+    except OSError:
+        return None    # the folder is deleted
+
+
+def read_own_group():
+    with open("/proc/self/cgroup") as handle:
+        for line in handle:
+            if line.startswith("0::"):
+                return line[3:].strip()
+    return None
+
+
+def find_groups():
+    """The folder of the groups, which the service wrote, or None when no service has one."""
+    try:
+        with open(os.path.join(ROOT, "groups")) as handle:
+            folder = handle.read().strip()
+        return folder if os.path.isdir(os.path.join(folder, "main")) else None
+    except OSError:
+        return None
+
+
+def read_text(path):
+    """The text of a file of the kernel, or an empty text when it is gone or not for us."""
+    try:
+        handle = os.open(path, os.O_RDONLY)
+        try:
+            parts = [os.read(handle, 1 << 16)]
+            while parts[-1]:
+                parts.append(os.read(handle, 1 << 16))
+        finally:
+            os.close(handle)
+        return b"".join(parts).decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def read_numbers(text, keys):
+    """The numbers of the lines `key value` or `key: value kB`, under the names in `keys`."""
+    numbers = {}
+    for line in text.splitlines():
+        words = line.replace(":", " ", 1).split()
+        if words and words[0] in keys:
+            numbers[keys[words[0]]] = int(words[1]) * (1024 if words[-1] == "kB" else 1)
+    return numbers
+
+
+def read_processor(text):
+    """The seconds of processor time in the text of a file cpu.stat."""
+    numbers = read_numbers(text, {"usage_usec": "cpu_seconds", "user_usec": "user_seconds", "system_usec": "system_seconds"})
+    return {name: number / 1e6 for name, number in numbers.items()}
+
+
+def read_usage(group):
+    """The numbers of a control group: the processor time in seconds, the memory in bytes."""
+    usage = read_processor(read_text(group + "/cpu.stat"))
+    for name, key in (("memory.peak", "memory_peak"), ("memory.current", "memory_current")):
+        text = read_text(os.path.join(group, name))
+        if text:
+            usage[key] = int(text)
+    return usage | read_numbers(read_text(group + "/memory.events"), {"oom_kill": "oom_kills"})
+
+
+def is_populated(group):
+    try:
+        with open(os.path.join(group, "cgroup.events")) as handle:
+            return "populated 1" in handle.read()
+    except OSError:
+        return False
+
+
+def remove_group(group):
+    """Remove an empty group. A group with a process stays, because the kernel refuses."""
+    try:
+        os.rmdir(group)
+        return True
+    except OSError:
+        return False
+
+
+# ── A shell command ───────────────────────────────────────────────────────────
+
+def restore_signals():
+    """Python ignores these signals at its start, and a child would inherit that."""
+    for name in ("SIGPIPE", "SIGXFSZ"):
+        signal.signal(getattr(signal, name), signal.SIG_DFL)
+
+
+def start_child(words, group):
+    """Start `words` as a child, inside the control group `group` when it is given.
+
+    clone3 with CLONE_INTO_CGROUP: the child is born in the group. A move of a process that
+    runs waits for the kernel about 20 ms. The child gets SIGKILL when the recorder dies, so
+    a SIGKILL to the recorder ends the command, as it does with no recorder."""
+    import ctypes
+    import struct
+    library = ctypes.PyDLL(None, use_errno=True)
+    recorder = os.getpid()
+    child = -1
+    if group is not None:
+        handle = os.open(group, os.O_RDONLY | os.O_DIRECTORY)
+        fields = struct.pack("11Q", 0x200000000, 0, 0, 0, signal.SIGCHLD, 0, 0, 0, 0, 0, handle)
+        arguments = ctypes.create_string_buffer(fields, len(fields))
+        child = library.syscall(435, arguments, len(fields))
+        if child != 0:
+            os.close(handle)
+    is_in_group = child >= 0
+    if child < 0:
+        child = os.fork()
+    if child == 0:
+        try:
+            library.prctl(1, int(signal.SIGKILL), 0, 0, 0)
+            if os.getppid() == recorder:
+                restore_signals()
+                os.execv(words[0], words)
+        finally:
+            os._exit(127)
+    return child, is_in_group
+
+
+def run_command(command):
+    """Run `command` with bash, and write its start, its signals and its end. Answer its wait
+    status. An exception comes only before the start of the command, because the caller then
+    runs the command with bash."""
+    key = f"{os.getpid()}-{time.time_ns() // 1000000}"
+    own = read_own_group() or ""
+    outer = own.rsplit("/", 1)[-1] if f"/{SERVICE}" in own else None
+    write_line("shell", "start", id=key, outer=outer, session=os.environ.get("CLAUDE_CODE_SESSION_ID"),
+               folder=read_folder(), command=command, pid=os.getpid(), parent=os.getppid(),
+               environment={name: value for name, value in os.environ.items() if name.startswith("JULIA_")})
+    group = None
+    groups = find_groups()
+    if groups is not None:
+        try:
+            group = os.path.join(groups, key)
+            os.mkdir(group)
+        except OSError:
+            group = None
+
+    child = None
+    is_forwarded = False
+
+    def receive_signal(number, _frame):
+        write_line("shell", "signal", id=key, signal=signal.Signals(number).name)
+        # A sender stops the whole process group or each process of the tree, so the command
+        # has the signal already. A second SIGTERM makes Julia skip its work at the exit. A
+        # sender that knows only the recorder is the rare case: the command gets the signal
+        # after a time, if it still runs.
+        signal.signal(signal.SIGALRM, lambda *_: forward_signal(number))
+        signal.setitimer(signal.ITIMER_REAL, FORWARD_SECONDS)
+
+    def forward_signal(number):
+        nonlocal is_forwarded
+        if child is not None and not is_forwarded:
+            is_forwarded = True
+            try:
+                os.kill(child, number)
+            except OSError:
+                pass
+
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
+        # A signal that the caller ignores, as nohup does, stays ignored for the command.
+        if signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, receive_signal)
+    # Where the caller ignores SIGCHLD, the kernel keeps no status, and the wait fails.
+    signal.signal(signal.SIGCHLD, signal.SIG_DFL)
+    child, is_in_group = start_child([BASH, "-c", command], group)
+    if group is not None:
+        write_line("shell", "group", id=key, group=group if is_in_group else None, child=child)
+
+    _, status, resources = os.wait4(child, 0)
+    at = time.time()
+    signal.setitimer(signal.ITIMER_REAL, 0)
+    try:
+        write_end(key, at, status, resources, group, is_in_group)
+    except Exception as fault:
+        write_line("shell", "fault", id=key, error=repr(fault))
+    return status
+
+
+def write_end(key, at, status, resources, group, is_in_group):
+    """Write the end of a command with the numbers of its group, and remove the empty group."""
+    usage = read_usage(group) if group is not None and is_in_group else {}
+    is_left = group is not None and is_populated(group)
+    write_line("shell", "end", at, id=key, exit_code=os.waitstatus_to_exitcode(status), **usage, children_left=is_left,
+               waited={"user_seconds": resources.ru_utime, "system_seconds": resources.ru_stime,
+                       "largest_process": resources.ru_maxrss * 1024, "blocks_read": resources.ru_inblock,
+                       "blocks_written": resources.ru_oublock})
+    if group is not None and not is_left:
+        remove_group(group)
+
+
+def record_shell(command):
+    try:
+        if is_off():
+            raise InterruptedError
+        status = run_command(command)
+    except BaseException as fault:
+        if not is_off():
+            write_line("shell", "fault", error=repr(fault), command=command)
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT):
+            if signal.getsignal(number) != signal.SIG_IGN:
+                signal.signal(number, signal.SIG_DFL)
+        restore_signals()
+        os.execv(BASH, [BASH, "-c", command])
+    code = os.waitstatus_to_exitcode(status)
+    if code < 0:
+        # End by the signal that ended the command, with no second core file.
+        import resource
+        resource.setrlimit(resource.RLIMIT_CORE, (0, resource.getrlimit(resource.RLIMIT_CORE)[1]))
+        if -code not in (signal.SIGKILL, signal.SIGSTOP):
+            signal.signal(-code, signal.SIG_DFL)
+        os.kill(os.getpid(), -code)
+        time.sleep(1)
+        code = 128 - code
+    os._exit(code)
+
+
+# ── The samples ───────────────────────────────────────────────────────────────
+
+class Samples:
+    """What the machine, each control group and each process of the user use, as lines of
+    sample.jsonl. A group and a process have a line only when their numbers changed."""
+
+    MACHINE_MEMORY = {"MemTotal": "memory_total", "MemFree": "memory_free", "MemAvailable": "memory_available",
+                      "Buffers": "buffers", "Cached": "cached", "AnonPages": "anon", "Shmem": "shmem", "Slab": "slab",
+                      "SwapTotal": "swap_total", "SwapFree": "swap_free"}
+    GROUP_MEMORY = {"anon": "anon", "file": "file", "shmem": "shmem", "kernel": "kernel"}
+    PROCESS_MEMORY = {"Rss": "rss", "Pss": "pss", "Private_Clean": "private_clean", "Private_Dirty": "private_dirty",
+                      "Swap": "swap"}
+
+    def __init__(self):
+        self.user = f"user.slice/user-{os.getuid()}.slice"
+        self.tick = os.sysconf("SC_CLK_TCK")
+        self.boot = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
+        self.groups = {}       # group -> its processor time and its memory in the last line
+        self.processes = {}    # process number -> what its lines say
+        self.others = set()    # the numbers of the processes of other users
+        self.programs = set()  # the files of the Julia programs that ran
+        self.looks = 0
+        self.day = None        # the folder of the day of the last lines
+        self.names = []        # the groups of the last list
+        self.list_at = self.processes_at = self.kinds_at = 0.0
+
+    def list_groups(self):
+        """Each group of this user, and of the rest of the machine only the highest groups."""
+        waiting = [""]
+        while waiting:
+            group = waiting.pop()
+            try:
+                with os.scandir(os.path.join(CGROUP_ROOT, group)) as entries:
+                    inner = [os.path.join(group, entry.name) for entry in entries if entry.is_dir(follow_symlinks=False)]
+            except OSError:
+                continue
+            yield from inner
+            waiting += [name for name in inner if name == "user.slice" or name.startswith(self.user)]
+
+    def sample_groups(self):
+        now = time.monotonic()
+        has_kinds = now >= self.kinds_at
+        if has_kinds:
+            self.kinds_at = now + KIND_SECONDS - 0.5
+        if now >= self.list_at:
+            self.list_at = now + LIST_SECONDS - 0.5
+            self.names = list(self.list_groups())
+        for group in self.names:
+            folder = os.path.join(CGROUP_ROOT, group)
+            processor, memory = read_text(folder + "/cpu.stat"), read_text(folder + "/memory.current")
+            known = self.groups.get(group)
+            if known == (processor, memory) or not processor:
+                continue
+            self.groups[group] = (processor, memory)
+            fields = {"group": group, **read_processor(processor)}
+            if memory:
+                fields |= {"memory_current": int(memory), "memory_peak": int(read_text(folder + "/memory.peak") or 0)}
+            if has_kinds or known is None:
+                fields |= read_numbers(read_text(folder + "/memory.stat"), self.GROUP_MEMORY)
+                fields |= read_numbers(read_text(folder + "/memory.events"), {"oom_kill": "oom_kills"})
+                fields["swap"] = int(read_text(folder + "/memory.swap.current") or 0)
+            yield "group", fields
+        for group in self.groups.keys() - set(self.names):
+            del self.groups[group]
+            yield "group gone", {"group": group}
+
+    def sample_machine(self):
+        """The numbers of the whole machine. `rest` is the memory that the kernel charges to no
+        group below the root, by its kind."""
+        pressure = {}
+        for name in ("cpu", "memory", "io"):
+            for line in read_text(f"/proc/pressure/{name}").splitlines():
+                pressure[f"{name}_{line.split()[0]}"] = int(line.rpartition("=")[2]) / 1e6
+        pages = read_numbers(read_text("/proc/vmstat"), {"pgpgin": "disk_read", "pgpgout": "disk_written"})
+        return {**read_processor(read_text(CGROUP_ROOT + "/cpu.stat")), **read_numbers(read_text("/proc/meminfo"), self.MACHINE_MEMORY),
+                "root": read_numbers(read_text(CGROUP_ROOT + "/memory.stat"), self.GROUP_MEMORY),
+                "pressure": pressure, **{name: number * 1024 for name, number in pages.items()}}
+
+    def describe_process(self, number):
+        folder = f"/proc/{number}"
+        def read_link(name):
+            try:
+                return os.readlink(f"{folder}/{name}")
+            except OSError:
+                return None
+        program = read_link("exe")
+        if program is not None and os.path.basename(program).startswith("julia"):
+            self.programs.add(program)
+        environment = dict(entry.partition("=")[::2] for entry in read_text(folder + "/environ").split("\0")
+                           if entry.startswith("JULIA_"))
+        return {"group": read_text(folder + "/cgroup").rpartition("::/")[2].strip(), "program": program,
+                "arguments": cut_texts(read_text(folder + "/cmdline").split("\0")[:100], ANSWER_LIMIT),
+                "folder": read_link("cwd"), "environment": environment}
+
+    def sample_processes(self):
+        if time.monotonic() < self.processes_at:
+            return
+        begin = time.thread_time()
+        here = {int(name) for name in os.listdir("/proc") if name.isdigit()}
+        self.others &= here
+        for number in here - self.others:
+            known = self.processes.get(number)
+            try:
+                if known is None and os.stat(f"/proc/{number}").st_uid != os.getuid():
+                    self.others.add(number)
+                    continue
+            except OSError:
+                continue
+            title, _, rest = read_text(f"/proc/{number}/stat").rpartition(") ")
+            words = rest.split()
+            if not words or words[0] == "Z":
+                here.discard(number)
+                continue
+            key = f"{number}-{words[19]}"
+            if known is not None and known["id"] != key:
+                yield "process end", self.processes.pop(number)
+                known = None
+            used = {"id": key, "user_seconds": int(words[11]) / self.tick, "system_seconds": int(words[12]) / self.tick}
+            if known is None or not known["is_settled"] or title != known["title"]:
+                # A process starts as a copy of its parent and can change its program at each
+                # time. Then its title changes, and only the second look finds an equal title.
+                name = read_text(f"/proc/{number}/cmdline")
+                if known is None or name != known["name"]:
+                    started = round(self.boot + int(words[19]) / self.tick, 2)
+                    yield "process start", {**used, "parent": int(words[1]), "started": started, **self.describe_process(number)}
+                self.processes[number] = {**used, "title": title, "name": name, "is_settled": known is not None, "looked": None}
+            else:
+                known.update(used)
+        for number in self.processes.keys() - here:
+            yield "process end", self.processes.pop(number)
+        self.processes_at = time.monotonic() + max(PROCESS_SECONDS - 0.5, (time.thread_time() - begin) / WORK_SHARE)
+
+    def sample(self):
+        at = time.time()
+        if self.day != find_day_folder(at):
+            # A day has a line for each group and each process that runs at its begin, so the
+            # record of a day can be read alone.
+            self.day = find_day_folder(at)
+            self.groups.clear()
+            self.processes.clear()
+        lines = [make_line("sample", "machine", at, self.sample_machine())]
+        lines += [make_line("sample", event, at, fields) for event, fields in self.sample_groups()]
+        lines += [make_line("sample", event, at, {name: value for name, value in fields.items()
+                                                  if name not in ("title", "name", "is_settled", "looked")})
+                  for event, fields in self.sample_processes()]
+        append_text("sample", at, "".join(lines))
+
+    def look_at_memory(self):
+        """The shared and the own memory of each process that worked since its last look. At
+        each tenth look, of all: the share of an idle process changes with its neighbors.
+        Answer the seconds until the next look."""
+        self.looks += 1
+        begin = time.thread_time()
+        lines = []
+        at = time.time()
+        for number, process in list(self.processes.items()):
+            used = (process["user_seconds"], process["system_seconds"])
+            if process["looked"] == used and self.looks % 10 != 0:
+                continue
+            process["looked"] = used
+            memory = read_numbers(read_text(f"/proc/{number}/smaps_rollup"), self.PROCESS_MEMORY)
+            if memory:
+                lines.append(make_line("sample", "process memory", at, {
+                    "id": process["id"], "user_seconds": used[0], "system_seconds": used[1], **memory}))
+        append_text("sample", at, "".join(lines))
+        return max(LOOK_SECONDS, (time.thread_time() - begin) / WORK_SHARE)
+
+
+# ── The snapshots ─────────────────────────────────────────────────────────────
+
+def run_git(store, words, checkout=None, index=None, text=None, seconds=300):
+    """Run git on the store of the recorder, with a checkout as its files. The repository of
+    the checkout is not used, so nothing in it changes."""
+    import subprocess
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    environment |= {"GIT_DIR": store, "GIT_AUTHOR_NAME": SERVICE, "GIT_AUTHOR_EMAIL": SERVICE,
+                    "GIT_COMMITTER_NAME": SERVICE, "GIT_COMMITTER_EMAIL": SERVICE}
+    if checkout is not None:
+        environment |= {"GIT_WORK_TREE": checkout, "GIT_INDEX_FILE": index}
+    answer = subprocess.run(["git", *words], cwd=checkout, env=environment, input=text,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=seconds)
+    if answer.returncode != 0:
+        raise RuntimeError(f"git {words[0]}: {answer.stderr.decode('utf-8', 'replace')[-500:]}")
+    return answer.stdout
+
+
+def find_checkout(path):
+    """The folder at `path` or above it that has a `.git`, or None."""
+    path = os.path.normpath(path)
+    while os.path.dirname(path) != path:    # the top is `/`, or `//` for a path that starts with it
+        if os.path.lexists(os.path.join(path, ".git")):
+            return path
+        path = os.path.dirname(path)
+    return None
+
+
+def find_repository(checkout):
+    """The folder of git of a checkout, and the one that all worktrees of it share."""
+    own = os.path.join(checkout, ".git")
+    if os.path.isfile(own):
+        own = os.path.normpath(os.path.join(checkout, read_text(own).partition("gitdir:")[2].strip()))
+    shared = read_text(os.path.join(own, "commondir")).strip()
+    return own, os.path.normpath(os.path.join(own, shared)) if shared else own
+
+
+def read_head(checkout):
+    """The branch and the commit of a checkout, from the files of git."""
+    own, shared = find_repository(checkout)
+    head = read_text(os.path.join(own, "HEAD")).strip()
+    if not head.startswith("ref: "):
+        return None, head or None
+    name = head[5:]
+    commit = read_text(os.path.join(shared, name)).strip()
+    if not commit:
+        for line in read_text(os.path.join(shared, "packed-refs")).splitlines():
+            if line.endswith(" " + name):
+                commit = line.partition(" ")[0]
+    return name.removeprefix("refs/heads/"), commit or None
+
+
+def find_paths(texts, folder):
+    """Each path that a command or an input of a tool names, from `folder`."""
+    import re
+    for text in texts:
+        if isinstance(text, str):
+            for path in re.findall(r"(?:~|\.{1,2})?/[\w./@+-]+", text):
+                yield os.path.join(folder or "/", os.path.expanduser(path))
+
+
+def find_large_folders(names):
+    """The folders that hold more than SCRATCH_FOLDER_LIMIT of the files `names`, such as a depot or
+    a program that a probe unpacked. The files of such a folder do not count for the folder
+    around it, so a script beside it stays."""
+    counts = {}
+    for name in names:
+        folder = os.path.dirname(name)
+        counts[folder] = counts.get(folder, 0) + 1
+        while folder:
+            folder = os.path.dirname(folder)
+            counts.setdefault(folder, 0)
+    large = set()
+    for folder in sorted(counts, key=lambda folder: -folder.count("/")):
+        if folder and counts[folder] > SCRATCH_FOLDER_LIMIT:
+            large.add(folder)
+        elif folder:
+            counts[os.path.dirname(folder)] += counts[folder]
+    return large
+
+
+class Snapshots:
+    """The files of each checkout that the agents work in, in a git store of the recorder. A
+    command, a job and a run of tests ask at their start and at their end for a snapshot of the
+    checkouts that they name, and each other tool that can change a file asks at its end. A round takes all active checkouts.
+    Each snapshot is a commit under refs/day/DAY/CHECKOUT, so git shows and restores it."""
+
+    def __init__(self):
+        self.folder = os.path.join(ROOT, "snapshot")
+        self.store = os.path.join(self.folder, "store.git")
+        self.active = {}       # checkout -> the time when an event last named it
+        self.commands = {}     # a command, a job or a run of tests that runs -> the checkouts that it names
+        self.scratches = set() # the scratch folders of the sessions
+        self.wanted = {}       # checkout -> the time of the event that asks for a snapshot
+        self.states = {}       # checkout -> what its last snapshot was
+        self.path, self.offset, self.begin = None, 0, time.time()
+        self.round_at = time.monotonic() + ROUND_SECONDS
+
+    # The events
+
+    def read_events(self):
+        """The new lines of the activity. At the start, the last lines tell which checkouts are
+        active, and ask for no snapshot."""
+        path = os.path.join(find_day_folder(time.time()), "activity.jsonl")
+        if path != self.path:
+            if self.path is not None:
+                self.read_lines()
+            is_first = self.path is None
+            self.path, self.offset = path, 0
+            if is_first and os.path.exists(path):
+                self.offset = max(0, os.path.getsize(path) - 4_000_000)
+        self.read_lines()
+
+    def read_lines(self):
+        try:
+            if os.path.getsize(self.path) <= self.offset:
+                return
+            with open(self.path, "rb") as handle:
+                handle.seek(self.offset)
+                data = handle.read()
+        except OSError:
+            return
+        data = data[:data.rfind(b"\n") + 1]
+        self.offset += len(data)
+        for line in data.splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue    # the first line after a jump into the file is no whole line
+            self.note_event(event)
+
+    def note_event(self, line):
+        kind, event, at = line["source"], line["event"], line["time"]
+        is_work = kind in ("shell", "job", "test")
+        scratch = line.get("scratchpad_dir")
+        if isinstance(scratch, str) and os.path.isdir(scratch):
+            self.scratches.add(scratch)
+        if is_work and event == "end":
+            named = self.commands.pop(line["id"], set())
+        elif kind == "hook" or (is_work and event == "start"):
+            given = line.get("tool_input") if isinstance(line.get("tool_input"), dict) else {}
+            texts = [line.get("command")] + [given.get(name) for name in ("command", "file_path", "notebook_path", "path", "folder", "cwd")]
+            folder = line.get("cwd") or line.get("folder")
+            named = {self.find_active(path) for path in (folder, *line.get("folders", ()), *find_paths(texts, folder)) if path} - {None}
+        else:
+            return
+        self.active.update(dict.fromkeys(named, at))
+        if is_work and event == "start":
+            self.commands[line["id"]] = named
+        # The lines of the shell stand for the tool Bash. Other tools that run a command have none.
+        can_change = is_work or (event in ("PostToolUse", "PostToolUseFailure") and line.get("tool_name") not in READERS | {"Bash"})
+        if can_change and at >= self.begin:
+            for checkout in named:
+                self.wanted.setdefault(checkout, at)
+
+    def find_active(self, path):
+        """The checkout of a path, or the scratch folder that it is in."""
+        path = os.path.normpath(path)
+        return find_checkout(path) or next((scratch for scratch in self.scratches if (path + "/").startswith(scratch + "/")), None)
+
+    # The files
+
+    def find_files(self, checkout, index, is_scratch, words):
+        exclude = os.path.join(find_repository(checkout)[1], "info", "exclude")
+        if not is_scratch and os.path.exists(exclude):
+            words = [f"--exclude-from={exclude}", *words]
+        listed = run_git(self.store, ["ls-files", "-z", "--exclude-standard", *words], checkout, index)
+        return {os.fsdecode(name) for name in listed.split(b"\0") if name}
+
+    def find_ignored(self, checkout, index, names):
+        """The ignored files that belong in a snapshot. When they are in the index, git finds a
+        change of them. They are the files that the repository follows all the same, and those
+        that decide what Julia loads: the manifests and the preferences beside each Project.toml.
+        A search by git would walk each ignored folder, with a million files at times."""
+        import re
+        known = names | self.find_files(checkout, index, False, ["-c"])
+        own = find_repository(checkout)[0]
+        followed = run_git(own, ["ls-files", "-z", "-c", "-i", "--exclude-standard"], checkout, os.path.join(own, "index"))
+        found = {os.fsdecode(name) for name in followed.split(b"\0") if name}
+        for folder in {os.path.dirname(name) for name in known if name.endswith("Project.toml")}:
+            try:
+                entries = os.listdir(os.path.join(checkout, folder))
+            except OSError:
+                continue
+            found |= {os.path.join(folder, name) for name in entries
+                      if re.fullmatch(r"(Julia)?(Manifest(-v[\d.]+)?|LocalPreferences)\.toml", name)}
+        return found - known
+
+    def choose_files(self, checkout, names, is_scratch):
+        """The files that go into the snapshot, those that are too large for it, the bytes of the
+        first, and the earliest and the latest possible time of the last change of each one. A
+        name with a slash at its end is another repository inside this one."""
+        limit = SCRATCH_FILE_LIMIT if is_scratch else FILE_LIMIT
+        chosen, left_out, total, times = [], [], 0, []
+        for name in sorted(names):
+            path = os.path.join(checkout, name)
+            if name.endswith("/") or (is_scratch and name.endswith(SCRATCH_OUTPUT)):
+                continue
+            try:
+                state = os.lstat(path)
+                size, changed = state.st_size, (state.st_ctime, state.st_ctime)
+            except OSError:
+                # The file is gone, and git removes it from the index. It went before the last
+                # change of its folder, and nothing tells its first possible time.
+                size, changed = 0, (0.0, self.read_change_time(os.path.dirname(path)))
+            if size > limit:
+                left_out.append(name)
+            elif not os.path.isfile(path) or os.access(path, os.R_OK):
+                chosen.append(name)
+                total += size
+                times.append(changed)
+        return chosen, left_out, total, times
+
+    def read_change_time(self, folder):
+        while not os.path.isdir(folder):
+            folder = os.path.dirname(folder)
+        return os.lstat(folder).st_ctime
+
+    def take_snapshot(self, checkout):
+        """Write one snapshot. Answer the seconds until the next one of this checkout can come."""
+        import hashlib
+        import re
+        at = time.time()
+        day = time.strftime("%Y-%m-%d", time.localtime(at))
+        key = hashlib.sha256(os.fsencode(checkout)).hexdigest()[:16]
+        index = os.path.join(self.folder, "index", key)
+        state = self.states.setdefault(checkout, {"tree": None, "commit": None, "day": None, "searched": 0, "left_out": []})
+        is_scratch = checkout in self.scratches and find_checkout(checkout) != checkout
+        cut = state.setdefault("cut", set())
+        # git does not walk a folder that an earlier snapshot left out.
+        names = self.find_files(checkout, index, is_scratch, [
+            *("--exclude=/" + re.sub(r"([\\*?\[])", r"\\\1", folder) + "/" for folder in sorted(cut)), "-m", "-o"])
+        if is_scratch and len(names) > SCRATCH_FOLDER_LIMIT and (large := find_large_folders(names)):
+            cut |= large
+            names = {name for name in names if not any(name.startswith(folder + "/") for folder in large)}
+        if not is_scratch and at - state["searched"] >= ROUND_SECONDS:
+            state["searched"] = at
+            names |= self.find_ignored(checkout, index, names)
+        chosen, left_out, total, times = self.choose_files(checkout, names, is_scratch)
+        left_out += [folder + "/" for folder in sorted(cut)]
+        branch, head = (None, None) if is_scratch else read_head(checkout)
+        if len(chosen) > COUNT_LIMIT or total > SIZE_LIMIT:
+            append_text("snapshot", at, make_line("snapshot", "too large", at, {
+                "checkout": checkout, "branch": branch, "head": head, "count": len(chosen), "bytes": total}))
+            return 3600
+        if chosen:
+            text = b"\0".join(os.fsencode(name) for name in chosen) + b"\0"
+            run_git(self.store, ["update-index", "-z", "--add", "--remove", "--replace", "--stdin"], checkout, index, text)
+        fields = {}
+        if chosen or state["day"] != day:
+            tree = run_git(self.store, ["write-tree"], checkout, index).decode().strip()
+            if tree != state["tree"] or state["day"] != day:
+                # The parent comes from the store, so a new start of the service keeps the chain
+                # of the day. What no reference reaches goes when the store is packed.
+                name = f"refs/day/{day}/{key}"
+                last = run_git(self.store, ["for-each-ref", "--format=%(objectname)", name]).decode().strip()
+                parent = ["-p", last] if last else []
+                commit = run_git(self.store, ["commit-tree", tree, *parent], text=os.fsencode(checkout)).decode().strip()
+                run_git(self.store, ["update-ref", name, commit])
+                state.update(tree=tree, commit=commit, day=day)
+                fields = {"changed": len(chosen), "files": chosen[:50], "file_times": [round(last, 6) for _, last in times[:50]],
+                          "change_times": [round(min(times)[0], 6), round(max(last for _, last in times), 6)] if times else None}
+        if left_out != state["left_out"]:
+            state["left_out"] = fields["left_out"] = left_out
+        append_text("snapshot", at, make_line("snapshot", "snapshot", at, {
+            "end": round(time.time(), 6), "checkout": checkout, "branch": branch, "head": head, "tree": state["tree"],
+            "commit": state["commit"], **fields}))
+        return 1
+
+    def work(self):
+        """One step of the thread of the snapshots."""
+        self.make_store()
+        self.read_events()
+        begin = time.monotonic()
+        is_round = begin >= self.round_at
+        if is_round:
+            self.active = {checkout: at for checkout, at in self.active.items() if at > time.time() - ACTIVE_SECONDS}
+            for checkout in self.active:
+                self.wanted.setdefault(checkout, time.time())
+        for checkout in list(self.wanted):
+            state = self.states.get(checkout, {})
+            if time.monotonic() < state.get("next", 0):
+                continue
+            del self.wanted[checkout]
+            if not os.path.isdir(checkout):
+                self.active.pop(checkout, None)
+                continue
+            try:
+                pause = self.take_snapshot(checkout)
+            except Exception as fault:
+                # The next snapshot starts with an empty index, after a pause.
+                self.states.pop(checkout, None)
+                self.remove_index(checkout)
+                pause = 600
+                write_line("snapshot", "fault", checkout=checkout, error=repr(fault)[:1000])
+            self.states.setdefault(checkout, {"tree": None, "commit": None, "day": None, "searched": 0, "left_out": []})
+            self.states[checkout]["next"] = time.monotonic() + pause
+        if is_round:
+            self.round_at = time.monotonic() + max(ROUND_SECONDS, (time.monotonic() - begin) / WORK_SHARE)
+
+    def make_store(self):
+        if not os.path.isdir(self.store):
+            os.makedirs(os.path.join(self.folder, "index"), mode=0o700, exist_ok=True)
+            run_git(self.store, ["init", "--quiet", "--bare", self.store])
+            run_git(self.store, ["config", "gc.auto", "0"])
+
+    def remove_index(self, checkout):
+        import hashlib
+        path = os.path.join(self.folder, "index", hashlib.sha256(os.fsencode(checkout)).hexdigest()[:16])
+        for name in (path, path + ".lock"):
+            if os.path.exists(name):
+                os.unlink(name)
+
+    def remove_old(self, first_day):
+        """Remove the snapshots before `first_day`, and pack the others."""
+        if os.path.isdir(self.store):
+            for name in run_git(self.store, ["for-each-ref", "--format=%(refname)", "refs/day"]).decode().split():
+                if name.split("/")[2] < first_day:
+                    run_git(self.store, ["update-ref", "-d", name])
+            run_git(self.store, ["gc", "--quiet", "--prune=now"], seconds=3600)
+
+
+# ── The days and the machine ──────────────────────────────────────────────────
+
+class House:
+    """The work of each minute: the days that are over, the free disk, and what the machine is."""
+
+    def __init__(self, samples, snapshots):
+        self.samples, self.snapshots = samples, snapshots
+        self.closed, self.context, self.versions = None, None, {}
+
+    def work(self):
+        now = time.time()
+        today = time.strftime("%Y-%m-%d", time.localtime(now))
+        # The last lines of a day can come a moment after its end.
+        if self.closed != today and time.strftime("%H:%M", time.localtime(now)) >= "00:10":
+            self.closed = today
+            self.close_days(now, today)
+            self.start_checks(today)
+        self.check_disk()
+
+    def close_days(self, now, today):
+        import shutil
+        first = time.strftime("%Y-%m-%d", time.localtime(now - KEEP_DAYS * 86400))
+        has_closed = False
+        for day in sorted(os.listdir(ROOT)):
+            folder = os.path.join(ROOT, day)
+            if len(day) != 10 or day[:2] != "20" or day >= today:
+                continue
+            if day < first:
+                shutil.rmtree(folder)
+                continue
+            for name in sorted(os.listdir(folder)):
+                if name.endswith((".jsonl", ".jsonl.closing")):
+                    self.compress_file(os.path.join(folder, name.removesuffix(".closing")))
+                    has_closed = True
+        # To pack the store costs much, so a new start of the service on the same day does not.
+        if has_closed:
+            self.snapshots.remove_old(first)
+
+    def start_checks(self, today):
+        """Check each day that is over and has no check, in a process of its own, because the
+        samples can not wait for it. Answer the days."""
+        import subprocess
+        import threading
+        checked = {line["day"] for line in read_checks()}
+        days = [day for day in list_days() if day < today and day not in checked]
+        words = ["nice", "-n", "15", sys.executable, "-S", "-E", os.path.abspath(sys.argv[0]), "--root", ROOT, "check"]
+
+        def run_checks():
+            for day in days:
+                subprocess.run([*words, day], stdout=subprocess.DEVNULL)
+        threading.Thread(target=run_checks, daemon=True).start()
+        return days
+
+    def compress_file(self, path):
+        """Put the lines of `path` at the end of `path`.gz, and remove `path`."""
+        import shutil
+        import subprocess
+        closing = path + ".closing"
+        if not os.path.exists(closing):
+            os.rename(path, closing)
+            time.sleep(0.5)    # a program that has the file open ends its write
+        with open(path + ".gz.new", "wb") as handle:
+            if os.path.exists(path + ".gz"):
+                with open(path + ".gz", "rb") as old:
+                    shutil.copyfileobj(old, handle)
+            handle.flush()
+            subprocess.run(["gzip", "-c", closing], stdout=handle, check=True)
+        os.replace(path + ".gz.new", path + ".gz")
+        os.unlink(closing)
+
+    def check_disk(self):
+        import shutil
+        import subprocess
+        free = shutil.disk_usage(ROOT).free
+        if free < DISK_LIMIT:
+            reason = f"the disk has {free / 1e9:.0f} GB free, and {DISK_LIMIT / 1e9:.0f} GB must stay free"
+            write_line("service", "off", reason=reason)
+            with open(os.path.join(ROOT, "off"), "w") as handle:
+                handle.write(reason + "\n")
+            subprocess.run([NOTIFIER, "agent-record is off", reason], capture_output=True)
+
+    def write_context(self):
+        """What the machine is and which programs run on it: a line at each start and change. It
+        has a thread of its own, because it starts each new Julia program to read its version."""
+        now = time.time()
+        for path in sorted(self.samples.programs - self.versions.keys()):
+            self.versions[path] = self.read_version(path)
+        with open(os.path.realpath(__file__), "rb") as handle:
+            import hashlib
+            program = hashlib.sha256(handle.read()).hexdigest()
+        kernel = os.uname()
+        context = {"kernel": kernel.release, "host": kernel.nodename, "boot": read_text("/proc/sys/kernel/random/boot_id").strip(),
+                   "cores": os.cpu_count(), "recorder": program, "programs": self.versions}
+        if context != self.context:
+            append_text("context", now, make_line("service", "context", now, context))
+            self.context = {**context, "programs": dict(self.versions)}
+
+    def read_version(self, path):
+        import subprocess
+        environment = {name: value for name, value in os.environ.items() if not name.startswith("JULIA_")}
+        try:
+            answer = subprocess.run([path, "--startup-file=no", "-e", 'print(VERSION, " ", Base.GIT_VERSION_INFO.commit)'],
+                                    env=environment, capture_output=True, text=True, timeout=30)
+            return answer.stdout.strip() or None
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+
+# ── The service ───────────────────────────────────────────────────────────────
+
+def run_each(seconds, function, is_always=False):
+    """Call `function` again and again, after the seconds that it answers or else after `seconds`.
+    A fault leaves one line in a minute and stops nothing."""
+    next_at, fault_at = time.monotonic(), -60.0
+    while True:
+        pause = None
+        if is_always or not is_off():
+            try:
+                pause = function()
+            except Exception as fault:
+                if time.monotonic() - fault_at >= 60:
+                    fault_at = time.monotonic()
+                    write_line("service", "fault", function=function.__qualname__, error=repr(fault)[:1000])
+        next_at = max(next_at + (pause or seconds), time.monotonic())
+        time.sleep(max(next_at - time.monotonic(), 0.01))
+
+
+def close_groups(groups, empty):
+    """Close each group that its recorder left. A recorder makes its group a moment before the
+    command is in it, and removes it a moment after. So a group counts as left when two looks
+    in a row see it empty. `empty` keeps the groups of the last look."""
+    here = {entry.name for entry in os.scandir(groups) if entry.is_dir() and entry.name != "main"
+            and not is_populated(entry.path)}
+    for name in here & empty:
+        group = os.path.join(groups, name)
+        usage = read_usage(group)
+        if remove_group(group) and not is_off():
+            write_line("group", "end", id=name, **usage)
+    left = here - empty
+    empty.clear()
+    empty.update(left)
+
+
+def serve():
+    """Own the folder of the groups, and write the samples and the snapshots."""
+    import threading
+    own = CGROUP_ROOT + read_own_group()
+    if not own.endswith("/main"):
+        raise SystemExit("agent-record: `serve` runs as the service, in its group main")
+    groups = os.path.dirname(own)
+    with open(os.path.join(groups, "cgroup.subtree_control"), "w") as handle:
+        handle.write("+memory")
+    os.makedirs(ROOT, mode=0o700, exist_ok=True)
+    path = os.path.join(ROOT, "groups")
+    with open(path + ".new", "w") as handle:
+        handle.write(groups)
+    os.replace(path + ".new", path)
+    samples, snapshots, empty = Samples(), Snapshots(), set()
+    house = House(samples, snapshots)
+    minutes = [0.0]
+
+    def work_on_files():
+        # The programs that this thread starts get its low priority.
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 15)
+        snapshots.work()
+        # The same thread does both, so no snapshot is in work when the store is packed.
+        if time.monotonic() >= minutes[0]:
+            minutes[0] = time.monotonic() + 60
+            house.work()
+
+    for seconds, function, is_always in ((1.0, lambda: close_groups(groups, empty), True), (LOOK_SECONDS, samples.look_at_memory, False),
+                                         (0.2, work_on_files, False), (60.0, house.write_context, False)):
+        threading.Thread(target=run_each, args=(seconds, function, is_always), daemon=True).start()
+    run_each(1.0, samples.sample)
+
+
+# ── The installation ──────────────────────────────────────────────────────────
+
+def make_unit(home, root):
+    return (f"[Unit]\nDescription=The record of the agents: the control groups of their commands\n\n"
+            f"[Service]\nExecStart=/usr/bin/python3 -S -E {home}/agent-record --root {root} serve\n"
+            f"Delegate=yes\nDelegateSubgroup=main\nKillMode=process\nRestart=on-failure\nRestartSec=5\n\n"
+            f"[Install]\nWantedBy=default.target\n")
+
+
+def make_shell_script(home, root):
+    return (f"#!/bin/sh\n# Run the command of Claude Code in $1 through the recorder, or with bash alone when the\n"
+            f"# recorder is off or not there.\n"
+            f"if [ ! -e '{root}/off' ] && [ -r '{home}/agent-record' ] && [ -r '{home}/agent_record.py' ] &&\n"
+            f"    [ -x /usr/bin/python3 ]; then\n"
+            f"    exec /usr/bin/python3 -S -E '{home}/agent-record' --root '{root}' shell \"$1\"\n"
+            f"fi\nexec {BASH} -c \"$1\"\n")
+
+
+def make_settings(home, root):
+    def make_hook(event):
+        hook = {"type": "command", "command": "/usr/bin/python3",
+                "args": ["-S", "-E", f"{home}/agent-record", "--root", root, "hook"]}
+        # The end of a session stops a hook that runs beside it, so that one runs before it.
+        return [{"hooks": [hook if event == "SessionEnd" else {**hook, "async": True}]}]
+    return {"env": {"CLAUDE_CODE_SHELL_PREFIX": f"{home}/shell"}, "hooks": {event: make_hook(event) for event in EVENTS}}
+
+
+# The copy is a module with a small start program, because Python keeps the compiled form of a
+# module, and it compiles a program again at each start.
+START = """#!/usr/bin/env -S python3 -S -E
+import sys
+from agent_record import main
+sys.exit(main(sys.argv[1:]))
+"""
+
+
+def write_copy(home, root, change=lambda text: text):
+    """The program, its start and its script in `home`, each written whole by a rename."""
+    import py_compile
+    os.makedirs(home, mode=0o700, exist_ok=True)
+    with open(os.path.realpath(__file__)) as handle:
+        program = change(handle.read())
+    for name, text in (("agent_record.py", program), ("agent-record", START), ("shell", make_shell_script(home, root))):
+        path = os.path.join(home, name)
+        with open(path + ".new", "w") as handle:
+            handle.write(text)
+        os.chmod(path + ".new", 0o644 if name.endswith(".py") else 0o755)
+        os.replace(path + ".new", path)
+    py_compile.compile(os.path.join(home, "agent_record.py"))
+
+
+def get_unit_path():
+    configuration = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(configuration, "systemd", "user", f"{SERVICE}.service")
+
+
+def command_install():
+    import subprocess
+    if command_selftest() != 0:
+        print("agent-record: the self test fails, so nothing is installed", file=sys.stderr)
+        return 1
+    write_copy(HOME, ROOT)
+    path = get_unit_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as handle:
+        handle.write(make_unit(HOME, ROOT))
+    for words in (["daemon-reload"], ["enable", SERVICE], ["restart", SERVICE]):
+        subprocess.run(["systemctl", "--user", "--quiet", *words], check=True)
+    print(f"\ninstalled in {HOME}; the record is in {ROOT}\n"
+          f"Claude Code records a session when its settings hold these lines:\n")
+    return command_settings()
+
+
+def command_uninstall():
+    import subprocess
+    subprocess.run(["systemctl", "--user", "--quiet", "disable", "--now", SERVICE])
+    if os.path.exists(get_unit_path()):
+        os.unlink(get_unit_path())
+    subprocess.run(["systemctl", "--user", "daemon-reload"])
+    # `shell` stays: the settings of a session that runs can name it.
+    for name in ("agent-record", "agent_record.py"):
+        if os.path.exists(os.path.join(HOME, name)):
+            os.unlink(os.path.join(HOME, name))
+    print(f"the service and the program are removed. The record stays in {ROOT}.\n"
+          f"{HOME}/shell stays too, and runs each command with bash alone: remove it after the settings\n"
+          f"of Claude Code name it no more, because a prefix that is not there breaks each command.")
+    return 0
+
+
+def command_settings():
+    print(json.dumps(make_settings(HOME, ROOT), indent=2))
+    return 0
+
+
+def command_switch(is_on):
+    path = os.path.join(ROOT, "off")
+    os.makedirs(ROOT, mode=0o700, exist_ok=True)
+    if is_on and os.path.exists(path):
+        os.unlink(path)
+    elif not is_on:
+        open(path, "w").close()
+    return command_status()
+
+
+def command_status():
+    import subprocess
+    if is_off() and read_text(os.path.join(ROOT, "off")):
+        print(read_text(os.path.join(ROOT, "off")).strip())
+    state = subprocess.run(["systemctl", "--user", "is-active", SERVICE], capture_output=True, text=True).stdout.strip()
+    print(f"recorder: {'off' if is_off() else 'on'}; program {'installed' if os.path.exists(HOME + '/agent-record') else 'not installed'}; "
+          f"service {state or 'unknown'}; groups of commands: {'yes' if find_groups() else 'no'}")
+    for day in list_days()[-7:]:
+        size = sum(entry.stat().st_size for entry in os.scandir(os.path.join(ROOT, day)))
+        lines = [b',"event":"fault",' in line for line in read_day_file(day, "activity")]
+        print(f"  {day}: {len(lines)} lines of activity, {sum(lines)} faults of the recorder, {size / 1e6:.1f} MB in all files")
+    print(f"  snapshots: {measure_store() / 1e6:.1f} MB")
+    for check in read_checks()[-7:]:
+        print(describe_check(check))
+    return 0
+
+
+def read_day_file(day, name):
+    """The lines of one file of a day, from its compressed part and from the part that grows."""
+    import gzip
+    path = os.path.join(ROOT, day, name + ".jsonl")
+    for part, open_part in ((path + ".gz", gzip.open), (path, open)):
+        if os.path.exists(part):
+            with open_part(part, "rb") as handle:
+                yield from handle
+
+
+def read_day_lines(day, name):
+    """The same lines as objects, with no line that a stop of the machine cut."""
+    for text in read_day_file(day, name):
+        try:
+            line = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(line, dict):
+            yield line
+
+
+def list_days():
+    return sorted(name for name in os.listdir(ROOT) if name[:2] == "20" and len(name) == 10) if os.path.isdir(ROOT) else []
+
+
+def measure_store():
+    return sum(os.lstat(os.path.join(folder, name)).st_blocks * 512
+               for folder, _, names in os.walk(os.path.join(ROOT, "snapshot")) for name in names)
+
+
+# ── The check of a day ────────────────────────────────────────────────────────
+
+class Meter:
+    """The growth of counters in one day. A counter is the processor time of a group or of a
+    process, and it starts again at zero with a new one of the same name."""
+
+    def __init__(self):
+        self.last, self.used = {}, {}
+
+    def add(self, key, value, is_old=False):
+        """`is_old`: the counter ran before the day, so its first value belongs to other days."""
+        last = self.last.get(key, value if is_old else 0)
+        self.used[key] = self.used.get(key, 0) + (value - last if value >= last else value)
+        self.last[key] = value
+
+
+def classify_group(group):
+    """What a control group stands for: a command of a session, a job, the recorder, or None."""
+    if f"/{SERVICE}.service/" in group:
+        return "recorder" if group.endswith("/main") else "commands"
+    return "jobs" if "/bounded-run-" in group else None
+
+
+def check_processor(day):
+    """Who used the processor time of the user. A line explains the time of a command, of a job
+    and of the recorder by its group, and any other time by the process that used it. What no
+    line explains is the time of processes that ended between two looks at them."""
+    user = f"user.slice/user-{os.getuid()}.slice"
+    groups, processes, places = Meter(), Meter(), {}
+    first = last = None
+    covered = 0.0
+    for line in read_day_lines(day, "sample"):
+        event, at = line["event"], line["time"]
+        if event == "machine":
+            first = first or at
+            covered += at - last if last and at - last < 10 else 0
+            last = at
+        elif event == "group" and "cpu_seconds" in line:
+            groups.add(line["group"], line["cpu_seconds"], at == first)
+        elif event == "group gone":
+            groups.last.pop(line["group"], None)
+        elif "user_seconds" in line or event == "process start":
+            if event == "process start":
+                places[line["id"]] = line["group"]
+            if "user_seconds" in line:
+                is_old = event == "process start" and line["started"] < (first or at)
+                processes.add(line["id"], line["user_seconds"] + line["system_seconds"], is_old)
+    parts = dict.fromkeys(("commands", "jobs", "recorder", "processes"), 0.0)
+    for group, seconds in groups.used.items():
+        # A group holds the time of the groups below it, also of those that are gone.
+        name = group.rsplit("/", 1)[-1]
+        if name == f"{SERVICE}.service":
+            parts["commands"] += seconds - groups.used.get(group + "/main", 0)
+            parts["recorder"] += groups.used.get(group + "/main", 0)
+        elif name.startswith("bounded-run-") and name.endswith(".service"):
+            parts["jobs"] += seconds
+    inner = {}
+    for key, seconds in processes.used.items():
+        group = places.get(key)
+        if group is not None and classify_group(group) is None:
+            parts["processes"] += seconds
+            inner[group] = inner.get(group, 0) + seconds
+    total = groups.used.get(user, 0)
+    holders = {group.rsplit("/", 1)[0] for group in groups.used}
+    rest = {group.rsplit("/", 1)[-1]: round(seconds - inner.get(group, 0), 1) for group, seconds in groups.used.items()
+            if group.startswith(user + "/") and group not in holders and classify_group(group) is None}
+    return {"hours": round(covered / 3600, 2), "seconds": round(total, 1), **{name: round(seconds, 1) for name, seconds in parts.items()},
+            "share": round(min(sum(parts.values()) / total, 1), 4) if total else None,
+            "unexplained": dict(sorted(rest.items(), key=lambda item: -item[1])[:3])}
+
+
+def check_requests(day):
+    """The requests whose sources are sure. A request is a run of tests, or a command or a job
+    that started Julia. Its sources are sure when one snapshot has the files of the moment of its
+    start, for each checkout that it names. That is the next one when all its changes came before
+    the start. It is the last one before the start when the next one is equal, or when all changes
+    of the next one came after the start."""
+    import bisect
+    groups = {line["group"] for line in read_day_lines(day, "sample")
+              if line["event"] == "process start" and os.path.basename(line["program"] or "").startswith("julia")}
+    starts, places, requests, replaced = {}, {}, {}, set()
+    for line in read_day_lines(day, "activity"):
+        kind, event = line["source"], line["event"]
+        if kind == "shell" and event == "start":
+            starts[line["id"]] = line
+        elif kind == "shell" and event == "group" and line["group"]:
+            places[line["id"]] = line["group"].removeprefix(CGROUP_ROOT)
+        elif kind == "job" and event == "start":
+            starts[line["id"]], places[line["id"]] = line, line["group"]
+        elif kind == "test" and event in ("ask", "start"):
+            if event == "start":
+                requests[line["id"]] = line
+            if event == "ask" or not line["session"]:
+                replaced.add(line["group"])    # the run stands for the command or the job that holds it
+    for key, group in places.items():
+        is_julia = any(place == group.strip("/") or place.startswith(group.strip("/") + "/") for place in groups)
+        if is_julia and group not in replaced and key in starts:
+            requests[key] = starts[key]
+    snapshots = {}
+    days = list_days()
+    before = [name for name in days if name < day][-1:]
+    for name in (*before, day):
+        for line in read_day_lines(name, "snapshot"):
+            if line["event"] in ("snapshot", "too large"):
+                snapshots.setdefault(line["checkout"], []).append(
+                    (line.get("end", line["time"]), line.get("tree"), line.get("change_times")))
+    counts = {"count": len(requests), "sure": 0, "no checkout": 0, "no snapshot": 0, "too large": 0, "changed at the start": 0}
+    for line in requests.values():
+        folder = line.get("folder")
+        paths = [os.path.normpath(path) for path in (folder, *line.get("folders", ()), *find_paths([line.get("command")], folder)) if path]
+        named = {max(held, key=len) for path in paths
+                 if (held := [checkout for checkout in snapshots if (path + "/").startswith(checkout + "/")])}
+        result = "sure" if named else "no checkout"
+        for checkout in named:
+            lines, at = snapshots[checkout], line["time"]
+            # The next snapshot is the first one that was not whole at the start.
+            k = bisect.bisect_right([end for end, _, _ in lines], at)
+            if k == len(lines):
+                result = "no snapshot"
+                continue
+            (_, tree, times), before = lines[k], lines[k - 1][1] if k else None
+            if tree is None:
+                result = "too large"
+            elif times and times[1] < at or tree == before:
+                pass
+            elif k and before is None:
+                result = "too large"
+            elif not k:
+                result = "no snapshot"
+            elif not times or times[0] < at:
+                result = "changed at the start"
+        counts[result] += 1
+    known = counts["count"] - counts["no checkout"]
+    return {**counts, "share": round(counts["sure"] / known, 4) if known else None}
+
+
+def check_lines(day):
+    """The commands of the sessions that have lines of their own, the jobs that have lines, and
+    the faults of the recorder."""
+    commands = recorded = faults = 0
+    units, jobs = set(), set()
+    for line in read_day_lines(day, "activity"):
+        kind, event = line["source"], line["event"]
+        faults += event == "fault"
+        commands += kind == "hook" and event in ("PostToolUse", "PostToolUseFailure") and line["tool_name"].rsplit("__", 1)[-1] == "Bash"
+        recorded += kind == "shell" and event == "start" and line["session"] is not None and line["outer"] is None
+        if kind == "job" and event == "start":
+            jobs.add(line["group"].strip("/"))
+    # The jobs of the self test of bounded-run have a record of their own.
+    for line in read_day_lines(day, "sample"):
+        if line["event"] == "group":
+            group = line["group"]
+            if classify_group(group) == "jobs" and group.endswith(".service") and "/bounded-run-selftest" not in group:
+                units.add(group)
+    return {"commands": commands, "recorded_commands": recorded, "jobs": len(units), "recorded_jobs": len(units & jobs), "faults": faults}
+
+
+def read_checks():
+    try:
+        with open(os.path.join(ROOT, "check.jsonl")) as handle:
+            return [json.loads(line) for line in handle]
+    except OSError:
+        return []
+
+
+def describe_check(check):
+    """The check of a day as lines for a person, each bar with its result."""
+    def mark(is_good):
+        return "ok    " if is_good else "BELOW "
+    processor, requests, lines = check["processor"], check["requests"], check["lines"]
+    texts = [f"{check['day']}: {processor['hours']:.1f} hours of samples, {lines['faults']} faults of the recorder"]
+    if processor["share"] is not None:
+        texts.append(f"  {mark(processor['share'] >= CHECK_SHARE)}the lines explain {processor['share']:.1%} of the processor time, {processor['seconds']:.0f} s: "
+                     + ", ".join(f"{name} {processor[name]:.0f} s" for name in ("commands", "jobs", "processes", "recorder")))
+        if processor["share"] < CHECK_SHARE:
+            texts.append("        not explained: " + ", ".join(f"{name} {seconds:.0f} s" for name, seconds in processor["unexplained"].items()))
+    if requests["share"] is not None:
+        texts.append(f"  {mark(requests['share'] >= CHECK_SHARE)}the sources are sure for {requests['share']:.1%} of {requests['count'] - requests['no checkout']} requests"
+                     + "".join(f", {requests[name]} {name}" for name in ("no snapshot", "changed at the start", "too large", "no checkout") if requests[name]))
+    texts.append(f"  {mark(check['bytes'] <= DAY_LIMIT)}the day needs {check['bytes'] / 1e6:.0f} MB, {check['snapshot_bytes'] / 1e6:.0f} MB of them for snapshots")
+    texts.append(f"        {lines['recorded_commands']} of {lines['commands']} commands of the sessions and "
+                 f"{lines['recorded_jobs']} of {lines['jobs']} jobs have lines of their own")
+    return "\n".join(texts)
+
+
+def command_check(day=None):
+    """Check a day, by default the last one that is over, and print the result. The result of a
+    day that is over goes into check.jsonl."""
+    today = os.path.basename(find_day_folder(time.time()))
+    days = list_days()
+    day = day or ([name for name in days if name < today] or [today])[-1]
+    if day not in days:
+        print(f"agent-record: no record of {day}", file=sys.stderr)
+        return 2
+    earlier = [check["store_bytes"] for check in read_checks() if check["day"] < day]
+    store = measure_store()
+    snapshots = max(store - (earlier[-1] if earlier else 0), 0)
+    files = sum(entry.stat().st_size for entry in os.scandir(os.path.join(ROOT, day)))
+    check = {"day": day, "processor": check_processor(day), "requests": check_requests(day), "lines": check_lines(day),
+             "bytes": files + snapshots, "snapshot_bytes": snapshots, "store_bytes": store}
+    print(describe_check(check))
+    if day < today and day not in {line["day"] for line in read_checks()}:
+        at = time.time()
+        with open(os.path.join(ROOT, "check.jsonl"), "a") as handle:
+            handle.write(make_line("check", "day", at, check))
+    return 0
+
+
+# ── The checks ────────────────────────────────────────────────────────────────
+
+class Trial:
+    """A copy of the program in a folder of its own, with a service of its own when the
+    machine has systemd for the user."""
+
+    def __init__(self, folder):
+        import subprocess
+        self.home, self.root = os.path.join(folder, "home"), os.path.join(folder, "root")
+        self.unit = f"{SERVICE}-trial-{os.getpid()}"
+        write_copy(self.home, self.root, lambda text: text.replace("LOOK_SECONDS = 30 ", "LOOK_SECONDS = 1 ").replace("WORK_SHARE = 0.003 ", "WORK_SHARE = 1.0 ")
+                   .replace("DISK_LIMIT = 50_000_000_000 ", "DISK_LIMIT = 0 "))
+        os.makedirs(self.root, mode=0o700)
+        self.shell = os.path.join(self.home, "shell")
+        answer = subprocess.run(
+            ["systemd-run", "--user", "--quiet", "--collect", f"--unit={self.unit}", "-p", "Delegate=yes",
+             "-p", "DelegateSubgroup=main", "-p", "KillMode=process",
+             "/usr/bin/python3", "-S", "-E", self.home + "/agent-record", "--root", self.root, "serve"],
+            capture_output=True) if os.path.exists("/usr/bin/systemd-run") else None
+        self.has_service = answer is not None and answer.returncode == 0 and self.wait(
+            lambda: os.path.exists(self.root + "/groups"), 5)
+        self.has_groups = False     # whether a command runs in a group of the service: check_samples finds it
+
+    def wait(self, condition, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if condition():
+                return True
+            time.sleep(0.02)
+        return condition()
+
+    def read_lines(self, name="activity"):
+        lines = []
+        for day in sorted(os.listdir(self.root)):
+            path = os.path.join(self.root, day, name + ".jsonl")
+            if os.path.exists(path):
+                with open(path) as handle:
+                    lines += [json.loads(line) for line in handle]
+        return lines
+
+    def find_lines(self, command):
+        """The lines of the last run of `command`, by their events."""
+        lines = self.read_lines()
+        keys = [line["id"] for line in lines if line["source"] == "shell" and line.get("command") == command]
+        return {line["event"] + ("" if line["source"] == "shell" else " of group"): line
+                for line in lines if keys and line.get("id") == keys[-1]}
+
+    def stop(self):
+        import subprocess
+        if not self.has_service:
+            return
+        with open(self.root + "/groups") as handle:
+            groups = handle.read()
+        subprocess.run(["systemctl", "--user", "stop", self.unit], capture_output=True)
+        if os.path.isdir(groups):
+            for entry in os.scandir(groups):
+                if entry.is_dir():
+                    remove_group(entry.path)
+            remove_group(groups)
+
+
+def check_files(folder, expect):
+    """The snapshots and the care of old days, with no service."""
+    import gzip
+    import io
+    import subprocess
+    import tarfile
+    global ROOT, DISK_LIMIT, NOTIFIER, SIZE_LIMIT
+    kept = ROOT, DISK_LIMIT, NOTIFIER, SIZE_LIMIT
+    ROOT = os.path.join(folder, "files")
+    project, scratch = os.path.join(folder, "project"), os.path.join(folder, "scratch")
+
+    def write(path, text):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as handle:
+            handle.write(text)
+
+    def run_project_git(*words):
+        environment = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a", *words], cwd=project, env=environment, check=True, capture_output=True)
+
+    def list_repository():
+        return {path: (os.lstat(path).st_mtime_ns, os.lstat(path).st_size)
+                for part, _, names in os.walk(project + "/.git") for path in (os.path.join(part, name) for name in names)}
+
+    def read_snapshots(checkout):
+        lines = [json.loads(line) for line in read_day_file(os.path.basename(find_day_folder(time.time())), "snapshot")]
+        return [line for line in lines if line["checkout"] == checkout]
+
+    def read_tree(tree):
+        with tarfile.open(fileobj=io.BytesIO(run_git(snapshots.store, ["archive", tree]))) as archive:
+            return {entry.name: entry.linkname if entry.issym() else archive.extractfile(entry).read().decode()
+                    for entry in archive if not entry.isdir()}
+
+    def take(source="shell", event="start", **fields):
+        write_line(source, event, **{"id": "a", "session": "s", "folder": "/", **fields})
+        for state in snapshots.states.values():
+            state["next"] = 0
+        snapshots.work()
+
+    try:
+        expected = {"source/a.jl": "a = 1\n", "b c é.jl": "b\n", ".gitignore": "Manifest*.toml\nbuild/\n", "Project.toml": "",
+                    "Manifest.toml": "m = 1\n", "inside/Project.toml": "", "inside/Manifest-v1.12.toml": "i\n"}
+        for name, text in expected.items():
+            write(os.path.join(project, name), text)
+        os.symlink("source/a.jl", project + "/link")
+        expected.update({"link": "source/a.jl", "build/followed.txt": "f\n"})
+        write(project + "/build/followed.txt", "f\n")
+        for words in (["init", "-q", "-b", "trunk"], ["add", "source"], ["add", "-f", "build/followed.txt"], ["commit", "-q", "-m", "a"]):
+            run_project_git(*words)
+        for name, text in (("build/x.o", "x"), ("hidden.txt", "x"), ("large.bin", "x" * (FILE_LIMIT + 1)), ("inner/.git/HEAD", "x")):
+            write(os.path.join(project, name), text)
+        write(project + "/.git/info/exclude", "hidden.txt\n")
+        for name in ("probe.jl", "run.log", "depot/compiled/a.ji"):
+            write(os.path.join(scratch, name), "p")
+        before = list_repository()
+        snapshots = Snapshots()
+        write_line("hook", "SessionStart", session_id="s", cwd="/", scratchpad_dir=scratch)
+        take(command=f"cd {project}/source && julia a.jl; echo //x/y / // ~ ../.. http://a.b/c {scratch}/probe.jl")
+        first = read_snapshots(project)[-1]
+        expect(read_tree(first["tree"]) == expected, "a snapshot has the files of git, also the ignored ones, the new files and the ignored Manifest.toml")
+        expect(first.get("left_out") == ["large.bin"], "a snapshot names a file that is too large")
+        expect(first["branch"] == "trunk" and len(first["head"] or "") == 40, "a snapshot has the branch and the commit")
+        expect(read_tree(read_snapshots(scratch)[-1]["tree"]) == {"probe.jl": "p"}, "the scratch folder of a session has its snapshot")
+        for number in range(SCRATCH_FOLDER_LIMIT + 1):
+            write(f"{scratch}/unpacked/pack[a]ge/{number % 7}/{number}.jl", "p")
+        for name in ("unpacked/run.jl", "unpacked/packae/b.jl"):
+            write(os.path.join(scratch, name), "r")
+        scripts = {"probe.jl": "p", "unpacked/run.jl": "r", "unpacked/packae/b.jl": "r"}
+        for text in ("r", "s"):
+            write(scratch + "/unpacked/run.jl", text)
+            take(command=f"ls {scratch}/unpacked")
+            line = read_snapshots(scratch)[-1]
+            expect(read_tree(line["tree"]) == {**scripts, "unpacked/run.jl": text} and line.get("left_out", ["unpacked/pack[a]ge/"]) == ["unpacked/pack[a]ge/"],
+                   "a scratch folder keeps its scripts and leaves out a folder with many files")
+        find_files, found = snapshots.find_files, []
+        snapshots.find_files = lambda *words: found.append(find_files(*words)) or found[-1]
+        write(scratch + "/unpacked/run.jl", "t")
+        take(command=f"ls {scratch}/unpacked")
+        del snapshots.find_files
+        names = set().union(*found)
+        expect("unpacked/run.jl" in names and not any(name.startswith("unpacked/pack[a]ge/") for name in names),
+               f"git does not walk that folder again: {sorted(names)[:5]}")
+        take(command=f"cd {project}")
+        expect(len(read_snapshots(project)) == 2 and read_snapshots(project)[-1]["tree"] == first["tree"],
+               "a snapshot with no change has the same tree")
+        expect("change_times" not in read_snapshots(project)[-1], "a snapshot with no change has no times of a change")
+        expected.update({"source/a.jl": "a = 2\n", "Manifest.toml": "m = 2\n", "new.jl": "n\n"})
+        time.sleep(0.02)
+        changed = time.time()
+        for name in ("source/a.jl", "Manifest.toml", "new.jl"):
+            write(os.path.join(project, name), expected[name])
+        take(command=f"cd {project}")
+        times = read_snapshots(project)[-1]["change_times"]
+        expect(changed - 0.01 < times[0] <= times[1] <= time.time(), f"a snapshot has the times of its changes: {times}, {changed}")
+        line = read_snapshots(project)[-1]
+        expect(dict(zip(line["files"], line["file_times"])) == {name: round(os.lstat(f"{project}/{name}").st_ctime, 6) for name in ("source/a.jl", "Manifest.toml", "new.jl")},
+               "a snapshot has the time of each changed file")
+        os.unlink(project + "/b c é.jl")
+        del expected["b c é.jl"]
+        take(command=f"cd {project}")
+        times = read_snapshots(project)[-1]["change_times"]
+        expect(times[0] == 0 and changed < times[1] <= time.time() and read_snapshots(project)[-1]["file_times"] == [times[1]], "nothing tells when a file went, but it was before the last change of its folder")
+        expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "a snapshot has each change, also a file that is gone")
+        expect(read_tree(first["tree"])["source/a.jl"] == "a = 1\n", "the snapshot before stays")
+        expected["LocalPreferences.toml"] = "p\n"
+        write(project + "/LocalPreferences.toml", "p\n")
+        write(project + "/.git/info/exclude", "hidden.txt\nLocalPreferences.toml\n")
+        before = list_repository()
+        snapshots.states[project]["searched"] = 0
+        take(command=f"cd {project}")
+        expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "an ignored file that Julia loads is found later too")
+        kept_limit, SIZE_LIMIT = SIZE_LIMIT, 10
+        write(project + "/new.jl", "n = 123456789\n")
+        take(command=f"cd {project}")
+        expect(read_snapshots(project)[-1]["event"] == "too large" and read_snapshots(project)[-1]["head"] == first["head"],
+               "a checkout with too many bytes has no snapshot, and a line with its commit")
+        SIZE_LIMIT = kept_limit
+        write(project + "/new.jl", "n\n")
+        take(command=f"cd {project}")
+        expect(read_tree(read_snapshots(project)[-1]["tree"]) == expected, "its snapshots go on when it is small again")
+        count = len(read_snapshots(project))
+        take("hook", "PostToolUse", tool_name="Read", tool_input={"file_path": project + "/new.jl"})
+        take("hook", "PostToolUse", tool_name="Bash", tool_input={"command": f"ls {project}"})
+        take(command="true")
+        expect(len(read_snapshots(project)) == count, "a tool that only reads, the tool Bash and a command that names no checkout ask for no snapshot")
+        snapshots.round_at = 0
+        take(command="true")
+        expect(len(read_snapshots(project)) == count + 1, "a round takes a snapshot of each active checkout")
+        for event in ("start", "end"):
+            take(event=event, id="c", **({"command": f"ls {project}/source"} if event == "start" else {}))
+        expect(len(read_snapshots(project)) == count + 3, "a command asks for a snapshot at its start and at its end")
+        count = len(read_snapshots(project))
+        for event in ("ask", "start", "grow", "end"):
+            take("job", event, id="j", **({"folder": project, "command": "true"} if event in ("ask", "start") else {}))
+        expect(len(read_snapshots(project)) == count + 2, "a job asks for a snapshot at its start and at its end")
+        for event in ("ask", "start", "part start", "part end", "end"):
+            take("test", event, id="t", **({"folders": ["/", project]} if event in ("ask", "start") else {}))
+        expect(len(read_snapshots(project)) == count + 4, "a run of tests asks for a snapshot at its start and at its end")
+        count = len(read_snapshots(project))
+        take("hook", "PostToolUse", tool_name="Edit", tool_input={"file_path": project + "/new.jl"})
+        expect(len(read_snapshots(project)) == count + 1, "an edit of a file asks for a snapshot of its checkout")
+        expect(list_repository() == before, "a snapshot changes nothing in the repository")
+        run_project_git("pack-refs", "--all")
+        expect(read_head(project) == (first["branch"], first["head"]), "the commit is found in packed references too")
+        index = [entry.path for entry in os.scandir(snapshots.folder + "/index")]
+        for path in index:
+            write(path, "no index")
+        take(command=f"cd {project}")
+        faults = [line for line in read_day_file(os.path.basename(find_day_folder(time.time())), "activity") if b'"fault"' in line]
+        take(command=f"cd {project}")
+        expect(len(faults) == 1 and read_tree(read_snapshots(project)[-1]["tree"]) == expected,
+               "a broken index leaves a fault, and the next snapshot is whole")
+
+        now = time.time()
+        old, last = (os.path.join(ROOT, time.strftime("%Y-%m-%d", time.localtime(now - days * 86400))) for days in (KEEP_DAYS + 2, 1))
+        house = House(Samples(), snapshots)
+        today = os.path.basename(find_day_folder(now))
+        write(old + "/activity.jsonl", "{}\n")
+        for line in ("1\n", "2\n"):
+            write(last + "/activity.jsonl", line)
+            house.close_days(now, today)
+        expect(not os.path.exists(old), "a day that is too old goes")
+        expect(os.listdir(snapshots.store + "/objects/pack"), "the store is packed when a day is closed")
+        expect(os.listdir(last) == ["activity.jsonl.gz"] and [*read_day_file(os.path.basename(last), "activity")] == [b"1\n", b"2\n"],
+               "a closed day is compressed, also the lines that come late")
+        expect(read_tree(first["tree"])["source/a.jl"] == "a = 1\n", "the snapshots of the days that stay are there after that")
+        expect(house.start_checks(today) == [os.path.basename(last)], "a day that is over gets its check")
+        snapshots.remove_old("9999-12-31")
+        expect(run_git(snapshots.store, ["for-each-ref"]) == b"", "the snapshots of a day that is too old go")
+        check_days(expect)
+        times = []
+
+        def work():
+            times.append(time.monotonic())
+            if len(times) == 4:
+                raise SystemExit
+            if len(times) == 1:
+                raise ValueError("a fault of the work")
+            return 0.2
+
+        try:
+            run_each(0.01, work)
+        except SystemExit:
+            pass
+        faults = [line for line in read_day_file(os.path.basename(find_day_folder(time.time())), "activity") if b"a fault of the work" in line]
+        expect(len(faults) == 1 and times[1] - times[0] < 0.15 and times[3] - times[1] >= 0.39,
+               "the service goes on after a fault, and waits as long as its work asks")
+        DISK_LIMIT, NOTIFIER = 10 ** 18, "true"
+        house.check_disk()
+        expect(is_off(), "the recorder is off when the disk has too little room")
+    finally:
+        ROOT, DISK_LIMIT, NOTIFIER, SIZE_LIMIT = kept
+
+
+def check_days(expect):
+    """The check of a day, on lines whose numbers are known."""
+    import contextlib
+    import io
+    samples = Samples()
+    samples.sample()
+    day = os.path.basename(samples.day)
+    count = lambda: sum(line["event"] == "process start" and line["id"].startswith(f"{os.getpid()}-") and line["user_seconds"] >= 0
+                        for line in read_day_lines(day, "sample"))
+    before = count()
+    samples.processes_at = 0
+    samples.sample()
+    samples.day, samples.processes_at = None, 0
+    samples.sample()
+    expect((before, count()) == (1, 2), "a new day has a line for each process that runs already")
+
+    meter = Meter()
+    for value in (100, 130, 5, 7):
+        meter.add("old", value, is_old=True)
+    meter.add("new", 4)
+    meter.add("new", 6)
+    expect(meter.used == {"old": 37, "new": 6}, "the growth of a counter in a day, also when it starts again")
+
+    day, start = "2001-02-03", 1000.0
+    user = f"user.slice/user-{os.getuid()}.slice"
+    service = f"{user}/a/{SERVICE}.service"
+    julia = {"program": "/j/bin/julia", "parent": 1}
+    command, job = "/" + service + "/c", f"/{user}/a/bounded-run-x.service"
+    def add(name, at, source, event, **fields):
+        path = os.path.join(ROOT, day)
+        os.makedirs(path, exist_ok=True)
+        with open(f"{path}/{name}.jsonl", "a") as handle:
+            handle.write(make_line(source, event, start + at, fields))
+    for at, numbers in ((0, (1000, 10, 4, 0, 500)), (1, (1060, 20, 5, 30, 515)), (2, (1200, 50, 6, 60, 600))):
+        add("sample", at, "sample", "machine")
+        for group, seconds in zip((user, service, service + "/main", job.strip("/"), f"{user}/b.scope"), numbers):
+            add("sample", at, "sample", "group", group=group, cpu_seconds=seconds)
+    add("sample", 2, "sample", "group", group=f"{user}/no-counter")
+    add("sample", 0, "sample", "process start", id="1-1", started=900.0, group=f"{user}/b.scope", user_seconds=400, system_seconds=90, **{**julia, "program": None})
+    add("sample", 1, "sample", "process start", id="2-2", started=1000.5, group=f"{user}/b.scope", user_seconds=2, system_seconds=0, **{**julia, "program": "/x"})
+    add("sample", 1, "sample", "process start", id="3-3", started=1000.5, group=command.strip("/"), user_seconds=7, system_seconds=0, **julia)
+    add("sample", 1, "sample", "process start", id="4-4", started=1000.5, group=job.strip("/") + "/inner", user_seconds=7, system_seconds=0, **julia)
+    add("sample", 2, "sample", "process memory", id="1-1", user_seconds=420, system_seconds=100)
+    add("sample", 2, "sample", "process end", id="2-2", user_seconds=15, system_seconds=5)
+    processor = check_processor(day)
+    expect(processor == {"hours": 0.0, "seconds": 200, "commands": 38, "jobs": 60, "recorder": 2, "processes": 50, "share": 0.75, "unexplained": {"b.scope": 50}},
+           f"the check finds who used the processor time: {processor}")
+
+    for at, tree, times in ((10, "a", None), (20, "a", None), (30, "b", (1025, 1026)), (40, "c", (1033, 1034)), (50, "d", (1043, 1048)), (60, "d", None)):
+        add("snapshot", at, "snapshot", "snapshot", end=start + at + 1, checkout="/p/q", tree=tree, **({"change_times": times} if times else {}))
+    for at, checkout in ((10, "/large"), (60, "/large"), (10, "/cut")):
+        add("snapshot", at, "snapshot", "too large", checkout=checkout)
+    for checkout, at, tree, times in (("/one", 30, "t", (900, 1001)), ("/one", 60, "t", None), ("/p", 90, "t", None),
+                                      ("/two", 10, "t", None), ("/two", 50, "u", (1049, 1050.7)), ("/two", 60, "u", None),
+                                      ("/cut", 40, "v", (1020, 1021))):
+        add("snapshot", at, "snapshot", "snapshot", end=start + at + 1, checkout=checkout, tree=tree, change_times=times)
+    def ask(key, at, text, source="shell", **fields):
+        add("activity", at, source, "start", **{"id": key, "session": "s", "outer": None, "folder": "/p/q", "command": text, **fields})
+        add("activity", at, "shell", "group", id=key, group=CGROUP_ROOT + command)
+    for key, at, text, result in (("equal", 15, "julia", "sure"), ("before", 27, "julia", "sure"), ("after", 32, "julia", "sure"), ("between", 45, "julia", "changed at the start"),
+                                  ("running", 50.5, "julia", "sure"), ("change in a snapshot that runs", 50.5, "cd /two && julia", "changed at the start"), ("last", 70, "julia", "no snapshot"), ("first", 5, "julia", "no snapshot"),
+                                  ("first of a checkout", 25, "cd /one && julia", "sure"), ("large", 15, "julia /large/x.jl", "too large"),
+                                  ("before, after a large one", 25, "cd /cut && julia", "sure"), ("with a large one", 15, "cd /cut && julia", "too large"),
+                                  ("second checkout", 45, "cd /one && julia", "changed at the start")):
+        with contextlib.suppress(OSError):
+            os.unlink(f"{ROOT}/{day}/activity.jsonl")
+        ask(key, at, text)
+        requests = check_requests(day)
+        expect(requests["count"] == 1 and requests[result] == 1, f"the sources of a request, {key}: {result}: {requests}")
+    os.unlink(f"{ROOT}/{day}/activity.jsonl")
+    ask("none", 15, "julia", folder="/elsewhere")
+    ask("no julia", 15, "ls")
+    add("activity", 15, "shell", "group", id="no julia", group=command + "2")
+    add("activity", 16, "job", "start", id="j", folder="/p/q", command="julia", group=job)
+    other = job.replace("-x", "-y")
+    add("sample", 2, "sample", "process start", id="5-5", started=1001.0, group=other.strip("/"), user_seconds=0, system_seconds=0, **julia)
+    add("activity", 16, "job", "start", id="session", folder="/p/q", command="julia", group=other)
+    add("activity", 16, "test", "ask", id="t", folders=["/p/q"], session="/s", group=command + "3")
+    add("activity", 16, "test", "start", id="t", folders=["/p/q"], session="/s", group=other)
+    add("activity", 16, "test", "start", id="alone", folders=["/p/q"], session="", group=job)
+    requests = check_requests(day)
+    expect((requests["count"], requests["sure"], requests["no checkout"], requests["share"]) == (4, 3, 1, 1.0),
+           f"a run of tests stands for the job that holds it, and a request to a session does not: {requests}")
+
+    for name in ("Bash", "mcp__editor__Bash", "Read"):
+        add("activity", 20, "hook", "PostToolUse", tool_name=name)
+    add("activity", 20, "hook", "fault", tool_name="Bash")
+    lines = check_lines(day)
+    expect(lines == {"commands": 2, "recorded_commands": 2, "jobs": 1, "recorded_jobs": 1, "faults": 1}, f"the check counts the lines: {lines}")
+    shown = io.StringIO()
+    with contextlib.redirect_stdout(shown), contextlib.redirect_stderr(shown):
+        codes = [command_check(day), command_check(day), command_check("2001-02-04"), command_status()]
+    text = shown.getvalue()
+    checks = [check for check in read_checks() if check["day"] == day]
+    expect(codes == [0, 0, 2, 0] and len(checks) == 1 and checks[0]["bytes"] > checks[0]["snapshot_bytes"] > 0, "the check of a day has one line")
+    expect(text.count("BELOW the lines explain 75.0%") == 3 and "not explained: b.scope 50 s" in text and "ok    the sources are sure for 100.0% of 3 requests, 1 no checkout" in text,
+           "the check says which bar holds")
+
+
+def check_samples(trial, folder, expect):
+    """The lines that the service writes while a command works."""
+    import subprocess
+    project = os.path.join(folder, "sampled")
+    subprocess.run(["git", "init", "-q", project], check=True)
+    work = ("import time; kept = bytearray(b\"x\" * 200_000_000); end = time.process_time() + 1.5\n"
+            "while time.process_time() < end: pass\n"
+            "time.sleep(2.5)")
+    command = f"cd {project} && echo 1 > a.jl && /usr/bin/python3 -c '{work}'; exec sleep 2.6"
+    subprocess.run([trial.shell, command], env={**os.environ, "CLAUDE_CODE_SESSION_ID": "t"}, check=True)
+    lines = trial.find_lines(command)
+    expect(trial.wait(lambda: any(line["checkout"] == project and "a.jl" in line.get("files", []) for line in trial.read_lines("snapshot")), 5),
+           "the service takes a snapshot of the checkout that a command names")
+    samples = trial.read_lines("sample")
+    machine = [line for line in samples if line["event"] == "machine"]
+    gaps = [after["time"] - before["time"] for before, after in zip(machine, machine[1:])]
+    expect(len(gaps) >= 3 and sorted(gaps)[len(gaps) // 2] < 1.1, f"the machine has a line each second: {len(machine)} lines")
+    # The kernel lets a process start in a group only when the caller may write the group that
+    # holds both. On a runner of GitHub it may not, and then a command runs in no group.
+    trial.has_groups = lines["group"]["group"] is not None
+    if trial.has_groups:
+        group = lines["group"]["group"].removeprefix(CGROUP_ROOT + "/")
+        used = [line for line in samples if line["event"] == "group" and line["group"] == group]
+        expect(max(line["memory_peak"] for line in used) > 200e6 and "anon" in used[0] and max(line["cpu_seconds"] for line in used) > 1.4,
+               "the samples of a group have its memory and its processor time")
+    else:
+        print("skip  the checks of a group: this machine starts no command in a group of the service", flush=True)
+    starts = [line for line in samples if line["event"] == "process start" and work in line["arguments"]]
+    expect(len({line["id"] for line in starts}) == 1 and starts[0]["folder"] == project and (not trial.has_groups or starts[0]["group"] == group),
+           "a new process has a line with its command, its folder and its group")
+    shells = {line["id"] for line in samples if line["event"] == "process start" and line["arguments"][1:] == ["-c", command, ""]}
+    expect(any(line["event"] == "process start" and line["arguments"] == ["sleep", "2.6", ""] and line["id"] in shells for line in samples),
+           "a process that changes its program has a second line")
+    key = starts[0]["id"] if starts else None
+    find_ends = lambda: [line for line in trial.read_lines("sample") if line["event"] == "process end" and line["id"] == key]
+    trial.wait(find_ends, 5)
+    expect([line["user_seconds"] + line["system_seconds"] > 1.4 for line in find_ends()] == [True], f"its end has its processor time: {find_ends()}")
+    expect(any(line["event"] == "process memory" and line["id"] == key and line["private_dirty"] > 200e6 for line in samples),
+           "a look at its memory has its own part")
+    expect(trial.wait(lambda: trial.read_lines("context"), 40), "the machine is described")
+    faults = [line for line in trial.read_lines() if line["source"] in ("service", "snapshot") and line["event"] == "fault"]
+    expect(not faults, f"the service has no fault {faults[:2] if faults else ''}")
+
+
+def command_selftest():
+    import subprocess
+    import tempfile
+    failures = []
+
+    def expect(condition, text):
+        print(("ok    " if condition else "FAIL  ") + text, flush=True)
+        if not condition:
+            failures.append(text)
+
+    def run(words, given=b"", **options):
+        answer = subprocess.run(words, input=given, capture_output=True, timeout=60, **options)
+        return answer.returncode, answer.stdout, answer.stderr
+
+    # Each command must give the same exit code, output and error output as with bash alone.
+    same = {
+        "an exit code, and both outputs": "echo out; echo err >&2; exit 3",
+        "quotes, a variable and letters that are not ASCII": "x=1; printf '%s|' \"a 'b' \\\"c\\\" $x é\" '$x' \"\\\\n\"",
+        "a here document": "cat <<'END'\nline 'one' $HOME\nEND",
+        "the input": "wc -c; echo after",
+        "bytes that are no text": "head -c 300 /dev/urandom > /dev/null; printf '\\x00\\xff\\xfe'",
+        "a pipe whose reader stops early": "yes | head -1; echo ${PIPESTATUS[@]}",
+        "a command that kills itself": "kill -9 $$",
+        "a command that ends by SIGTERM": "kill -TERM $$",
+        "the environment": "env | grep -v '^_=' | sort",
+        "the ignored and the blocked signals": "grep -E '^Sig(Blk|Ign)' /proc/self/status",
+        "the open files": "ls /proc/self/fd",
+        "the folder, the mask and the limits": "pwd; umask; ulimit -a; nice",
+        "the name and the options of the shell": "echo $0 $- $SHLVL",
+        "a syntax error": "if then",
+    }
+    with tempfile.TemporaryDirectory(prefix="agent-record-selftest-") as folder:
+        check_files(os.path.realpath(folder), expect)
+        trial = Trial(os.path.realpath(folder))
+        try:
+            if trial.has_service:
+                check_samples(trial, os.path.realpath(folder), expect)
+            for text, command in same.items():
+                alone = run([BASH, "-c", command], b"some input")
+                recorded = run([trial.shell, command], b"some input")
+                expect(alone == recorded, f"the same result: {text}" + ("" if alone == recorded else f": {alone} and {recorded}"))
+                lines = trial.find_lines(command)
+                expect("start" in lines and lines.get("end", {}).get("exit_code") == alone[0], f"a start and an end: {text}")
+            ignored = "grep -E '^SigIgn' /proc/self/status; echo nohup"
+            expect(run(["nohup", BASH, "-c", ignored]) == run(["nohup", trial.shell, ignored]),
+                   "a signal that the caller ignores stays ignored")
+
+            def stop_command(words, number, to_group=True, after=0.5):
+                notes = os.path.join(folder, f"notes-{time.time_ns()}")
+                command = (f"trap 'echo TERM >> {notes}; sleep 1.6; exit 5' TERM; trap 'echo INT >> {notes}; exit 6' INT; "
+                           f"echo ready >> {notes}; for i in $(seq 80); do sleep 0.1; done; echo late >> {notes}")
+                process = subprocess.Popen([*words, command], start_new_session=True, stdin=subprocess.DEVNULL,
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                trial.wait(lambda: os.path.exists(notes), 5)
+                time.sleep(after)
+                (os.killpg if to_group else os.kill)(process.pid, number)
+                code = process.wait(20)
+                time.sleep(0.3)
+                with open(notes) as handle:
+                    return code, handle.read().split()[1:], command
+            alone, recorded = stop_command([BASH, "-c"], signal.SIGINT), stop_command([trial.shell], signal.SIGINT)
+            expect(alone[:2] == recorded[:2] == (6, ["INT"]), f"a signal to the process group comes one time: {alone[:2]} and {recorded[:2]}")
+            expect(trial.find_lines(recorded[2]).get("signal", {}).get("signal") == "SIGINT", "a signal has a line")
+            counter = ("exec /usr/bin/python3 -c 'import signal, sys, time; seen = []; "
+                       "signal.signal(signal.SIGTERM, lambda *_: seen.append(1)); print(\"ready\", flush=True)\n"
+                       "while not seen: time.sleep(0.01)\n"
+                       "end = time.monotonic() + 0.6\n"
+                       "while time.monotonic() < end: time.sleep(0.01)\n"
+                       "print(len(seen))'")
+            process = subprocess.Popen([trial.shell, counter], start_new_session=True, stdout=subprocess.PIPE)
+            process.stdout.readline()
+            os.killpg(process.pid, signal.SIGTERM)
+            count = process.communicate(timeout=20)[0]
+            expect(count == b"1\n", f"a program that works at its exit gets no second SIGTERM at once: {count}")
+            recorded = stop_command([trial.shell], signal.SIGTERM, to_group=False)
+            expect(recorded[:2] == (5, ["TERM"]), f"a signal to the recorder alone reaches the command: {recorded[:2]}")
+            recorded = stop_command([trial.shell], signal.SIGKILL, to_group=False)
+            expect(recorded[0] == -9 and "late" not in recorded[1], f"a kill of the recorder ends its command: {recorded[:2]}")
+            if trial.has_groups:
+                expect(trial.wait(lambda: "end of group" in trial.find_lines(recorded[2]), 6),
+                       "the service writes the end of a command whose recorder was killed")
+
+            command = "(sleep 2.5; echo late > late) > /dev/null 2>&1 & echo started"
+            before = time.monotonic()
+            answer = run([trial.shell, command], cwd=folder)
+            expect(answer == (0, b"started\n", b"") and time.monotonic() - before < 2, "a child that runs on does not hold the command")
+            expect(trial.wait(lambda: os.path.exists(folder + "/late"), 6), "a child that runs on reaches its end")
+            if trial.has_groups:
+                expect(trial.find_lines(command)["end"]["children_left"] is True, "the end says that a child runs on")
+                expect(trial.wait(lambda: "end of group" in trial.find_lines(command), 6), "the group of that child has an end")
+                command = "head -c 60000000 /dev/zero | tr '\\0' x | sort | wc -c"
+                run([trial.shell, command])
+                end = trial.find_lines(command)["end"]
+                expect(end.get("memory_peak", 0) > 60e6 and 0 < end.get("cpu_seconds", 0) < 60,
+                       f"the peak memory and the processor time of a command: {end.get('memory_peak')}, {end.get('cpu_seconds')}")
+                command = f"{trial.shell} 'echo inner'"
+                run([trial.shell, command])
+                expect(trial.find_lines("echo inner")["start"]["outer"] == trial.find_lines(command)["start"]["id"],
+                       "a recorded command inside another one names it")
+
+            count = 40
+            processes = [subprocess.Popen([trial.shell, f"echo many {number}"], stdout=subprocess.DEVNULL) for number in range(count)]
+            expect(all(process.wait(60) == 0 for process in processes), f"{count} commands at one time")
+            many = [line for line in trial.read_lines() if str(line.get("command", "")).startswith("echo many")]
+            expect(len({line["id"] for line in many}) == count, "each of them has its own start")
+
+            program = [sys.executable, "-S", "-E", trial.home + "/agent-record", "--root", trial.root, "hook"]
+            event = {"hook_event_name": "PostToolUse", "session_id": "s", "tool_name": "mcp__x__Bash", "tool_use_id": "t",
+                     "tool_input": {"command": "x" * 70000}, "tool_response": {"stdout": "y" * 70000}}
+            answers = [run(program, json.dumps(event).encode()),
+                       run(program, json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "secret words", "compact_summary": "secret words"}).encode()),
+                       run(program, json.dumps({"hook_event_name": "SessionStart", "source": "startup", "event": "e",
+                                                "time": 1, "at": 2}).encode()),
+                       run(program, b"no json")]
+            expect(all(answer == (0, b"", b"") for answer in answers), "a hook answers nothing and never fails")
+            hooks = {line["event"]: line for line in trial.read_lines() if line["source"] == "hook"}
+            expect(len(hooks["PostToolUse"]["tool_input"]["command"]) == 70000
+                   and hooks["PostToolUse"]["tool_response"]["stdout"] == {"text": "y" * OUTPUT_LIMIT, "length": 70000},
+                   "a hook line has the whole input and the first part of a long answer")
+            expect(all(hooks["UserPromptSubmit"].get(name + "_length") == 12 for name in ("prompt", "compact_summary"))
+                   and "secret" not in json.dumps(hooks["UserPromptSubmit"]), "a message of the person or of the model leaves only its length")
+            start = hooks.get("SessionStart", {})
+            expect([start.get("hook_" + name) for name in ("source", "event", "time", "at")] == ["startup", "e", 1, 2],
+                   "a field of an event with the name of a field of each line stays")
+            expect("JSONDecodeError" in hooks.get("fault", {}).get("error", ""), "a fault of a hook leaves a line")
+            settings = make_settings(trial.home, trial.root)
+            expect(set(settings["hooks"]) == set(EVENTS) and settings["env"]["CLAUDE_CODE_SHELL_PREFIX"] == trial.shell,
+                   "the settings name each event and the script")
+            day = os.path.join(trial.root, time.strftime("%Y-%m-%d"))
+            expect(os.stat(day).st_mode & 0o777 == 0o700 and os.stat(day + "/activity.jsonl").st_mode & 0o777 == 0o600,
+                   "only the user can read the record")
+
+            if trial.has_service:
+                process = subprocess.Popen([trial.shell, "sleep 1.5; echo alive"], stdout=subprocess.PIPE)
+                trial.wait(lambda: "group" in trial.find_lines("sleep 1.5; echo alive"), 5)
+                subprocess.run(["systemctl", "--user", "stop", trial.unit], capture_output=True)
+                expect(process.communicate(timeout=20)[0] == b"alive\n" and process.returncode == 0,
+                       "a stop of the service does not stop a command")
+            before = len(trial.read_lines())
+            os.rename(trial.root, trial.root + "-away")
+            open(trial.root, "w").close()
+            expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b""), "a command runs when no line can be written")
+            os.unlink(trial.root)
+            os.rename(trial.root + "-away", trial.root)
+            open(trial.root + "/off", "w").close()
+            expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b"") and len(trial.read_lines()) == before,
+                   "a command runs and leaves no line when the recorder is off")
+            os.unlink(trial.root + "/off")
+            deleted = f"mkdir {folder}/deleted; cd {folder}/deleted; rmdir {folder}/deleted; "
+            # `sh` adds one warning to the error output there.
+            expect(run([BASH, "-c", deleted + f"exec {trial.shell} 'echo works; exit 4'"])[:2] == (4, b"works\n"),
+                   "a command runs in a deleted folder")
+            ignoring = (f"import os, signal; signal.signal(signal.SIGCHLD, signal.SIG_IGN); "
+                        f"os.execv('/usr/bin/python3', ['python3', '-S', '-E', '{trial.home}/agent-record', "
+                        f"'--root', '{trial.root}', 'shell', 'echo works; exit 4'])")
+            expect(run(["/usr/bin/python3", "-c", ignoring]) == (4, b"works\n", b""),
+                   "a command runs one time when the caller ignores the end of a child")
+            for function in ("read_own_group", "find_groups", "start_child", "write_end"):
+                write_copy(trial.home, trial.root, lambda text: text.replace(f"def {function}(", f"def {function}(*_):\n    raise OSError\n\n\ndef unused_{function}("))
+                expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b""), f"a command runs one time when {function} fails")
+            faults = [line for line in trial.read_lines() if line["source"] == "shell" and line["event"] == "fault"]
+            expect(len(faults) == 4, "each of these faults leaves a line")
+            for name in ("agent_record.py", "agent-record"):
+                os.unlink(os.path.join(trial.home, name))
+                expect(run([trial.shell, "echo works; exit 4"]) == (4, b"works\n", b""), f"a command runs when {name} is not there")
+        finally:
+            trial.stop()
+        if not trial.has_service:
+            print("note  no systemd for this user: the checks of the control groups did not run")
+    print(f"selftest: {'all pass' if not failures else f'{len(failures)} failures'}", flush=True)
+    return 1 if failures else 0
+
+
+def command_measure(count=100, pause=0.5):
+    """The time of a command that does nothing, with bash alone and with the recorder, one after
+    the other with a pause before each, because a quiet machine answers slower."""
+    import statistics
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="agent-record-measure-") as folder:
+        trial = Trial(os.path.realpath(folder))
+        try:
+            times = {"bash alone": [], "with the recorder": []}
+            for _ in range(count):
+                for name, words in (("bash alone", [BASH, "-c", "true"]), ("with the recorder", [trial.shell, "true"])):
+                    time.sleep(pause)
+                    before = time.perf_counter()
+                    subprocess.run(words)
+                    times[name].append((time.perf_counter() - before) * 1000)
+        finally:
+            trial.stop()
+    for name, values in times.items():
+        values.sort()
+        print(f"{name}: median {statistics.median(values):.1f} ms, 9 of 10 below {values[int(count * 0.9)]:.1f} ms")
+    added = statistics.median(times["with the recorder"]) - statistics.median(times["bash alone"])
+    print(f"added by the recorder: {added:.1f} ms, the difference of the medians of {count} commands each; "
+          f"control groups: {'yes' if trial.has_service else 'no'}")
+    return 0
+
+
+# ── Entry ─────────────────────────────────────────────────────────────────────
+
+def main(words):
+    global ROOT, HOME
+    while words[:1] in (["--root"], ["--home"]) and len(words) > 1:
+        if words[0] == "--root":
+            ROOT = os.path.abspath(words[1])
+        else:
+            HOME = os.path.abspath(words[1])
+        words = words[2:]
+    name = words[0] if words else ""
+    if name == "shell" and len(words) == 2:
+        record_shell(words[1])
+    if name == "hook":
+        try:
+            record_hook()
+        except Exception as fault:
+            write_line("hook", "fault", error=repr(fault))
+        return 0
+    if name == "serve":
+        serve()
+    commands = {"selftest": command_selftest, "measure": command_measure, "install": command_install,
+                "uninstall": command_uninstall, "settings": command_settings, "status": command_status,
+                "off": lambda: command_switch(False), "on": lambda: command_switch(True)}
+    if name in commands and len(words) == 1:
+        return commands[name]()
+    if name == "check" and len(words) <= 2:
+        return command_check(*words[1:])
+    print(__doc__)
+    return 0 if name in ("--help", "-h", "help") else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,4 +1,6 @@
-const examples = [
+using ProjecturedKernel.ImmutableModule: ImmutableList, ImmutableTable
+
+const examples = ImmutableList{Example}([
     json_example, json_sorted_example, json_insertion_example,
     yaml_example,
     xml_example, mixed_example, natural_example, syntax_example, text_example, plain_text_example, text_with_image_example,
@@ -70,7 +72,7 @@ const examples = [
     sql_update_syntax_example,
     sql_nested_syntax_example,
     dragging_example,
-]
+])
 
 """
     run_assistant_example(; backend = :ollama, model = "", kwargs...) -> Nothing
@@ -104,7 +106,7 @@ end
     run_example(names::Vector{<:AbstractString}; kwargs...)
 
 Convenience: look up each name in the global `examples` list and open
-them side by side. Same semantics as `run_example(::Vector{Example})`.
+them side by side. Same semantics as `run_example(::AbstractVector{Example})`.
 """
 function run_example(names::Vector{<:AbstractString}; kwargs...)
     selected = Example[]
@@ -328,7 +330,7 @@ end
 # Per-domain guides moved out of documentation/document/ into the package that
 # owns each domain; keyed by repo-relative path so the asset link is computed at
 # the guide's real depth (see _update_domain_guides).
-const _DOMAIN_GUIDE_EXAMPLE = Dict(
+const _DOMAIN_GUIDE_EXAMPLE = ImmutableTable(
     "package/domain/doc/json.md"      => "json",
     "package/domain/doc/xml.md"       => "xml",
     "package/visual/doc/text.md"      => "text",

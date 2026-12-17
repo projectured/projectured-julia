@@ -99,8 +99,8 @@ function _get_agent_terminal_exit(execution)
     (exit_code = result isa ProgramResult ? result.exit_code : nothing, signal = nothing)
 end
 
-const _SIGNAL_NAMES = Dict(1 => "SIGHUP", 2 => "SIGINT", 3 => "SIGQUIT", 6 => "SIGABRT", 9 => "SIGKILL",
-                           13 => "SIGPIPE", 15 => "SIGTERM")
+const _SIGNAL_NAMES = ImmutableTable(1 => "SIGHUP", 2 => "SIGINT", 3 => "SIGQUIT", 6 => "SIGABRT", 9 => "SIGKILL",
+                                     13 => "SIGPIPE", 15 => "SIGTERM")
 
 _describe_signal(number::Integer) = get(_SIGNAL_NAMES, Int(number), string(number))
 

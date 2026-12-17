@@ -46,7 +46,7 @@ end
 
 # The lines of a box that draws no text of a field, such as an operation or a
 # symbol, whose glyph is not the text of its name.
-const _NO_MATH_LINES = DrawnTextLine[]
+const _NO_MATH_LINES = ImmutableList{DrawnTextLine}()
 
 """
     MathProjection
@@ -122,7 +122,7 @@ function _box_ascent(b, m)
 end
 
 function _first_text_baseline(doc)
-    doc isa GraphicsText && return Int(doc.y[]) + compute_text_extent(String(doc.text), doc.font)[2]
+    doc isa GraphicsText && return Int(doc.y[]) + compute_text_extent(doc)[2]
     doc isa GraphicsCanvas || return nothing
     for i in 1:length(doc.elements)
         inner = _first_text_baseline(doc.elements[i])
@@ -168,7 +168,7 @@ every face and every color.
     selection_wash::StyleColor   # the wash a selected box paints over itself
 end
 
-MathConfig(; theme = nothing, measure::TextMeasure = FontFileMeasure()) =
+MathConfig(; theme = nothing, measure::TextMeasure) =
     MathConfig(get_math_style(theme, :font), get_math_style(theme, :slanted_font), measure,
                get_math_style(theme, :ink), get_math_style(theme, :hint),
                get_math_style(theme, :selection_wash))
@@ -224,9 +224,9 @@ function compute_math_metrics(c::MathConfig, style::Symbol)
     size = max(6, round(Int, c.font.size * _script_factor(style)))
     upright = _scaled(c.font, size)
     slanted = _scaled(c.slanted, size)
-    x_height = font_x_height(upright)
+    x_height = font_x_height(c.measure, upright)
     MathMetrics(style, upright, slanted, size,
-                font_ascent(upright), font_descent(upright), x_height,
+                font_ascent(c.measure, upright), font_descent(c.measure, upright), x_height,
                 x_height ÷ 2,
                 max(1, round(Int, size / 18)),
                 max(1, size ÷ 6), max(1, size ÷ 4), max(1, size ÷ 3))
@@ -253,9 +253,9 @@ _int32(f) = Cell(@computation Int32(f()))
 # One run of text. `x`/`y` are the top-left of its box, relative to the canvas
 # that holds it; a backend draws the baseline the ascent of that box below `y`
 # (`_get_text_ascent`).
-_text_element(text, font, color::StyleColor, x = () -> 0, y = () -> 0) =
+_text_element(c::MathConfig, text, font, color::StyleColor, x = () -> 0, y = () -> 0) =
     GraphicsText(Cell(Computation(text)), _int32(x), _int32(y), Cell(Computation(font)),
-                 Cell(color), Cell(nothing))
+                 Cell(c.measure), Cell(color), Cell(nothing))
 
 # A filled rule: a fraction bar, a radical bar, an accent bar, a caret.
 _rule_element(x, y, w, h, color::StyleColor) =
@@ -292,7 +292,7 @@ leaf.
 """
 function _glyph_box(c::MathConfig, text::Function, font::Function,
                     color::StyleColor = c.ink)
-    MathGlyphBox(_text_element(text, font, color),
+    MathGlyphBox(_text_element(c, text, font, color),
                  Cell(@computation compute_text_extent(c.measure, text(), font())[1]),
                  Cell(@computation compute_text_extent(c.measure, text(), font())[2]),
                  Cell(@computation compute_text_extent(c.measure, text(), font())[3]))
@@ -328,7 +328,7 @@ function _math_iomap(p, doc, build::Cell)
                                 # The text of a leaf draws the caret and the band
                                 # of its selection, as the text of a label does.
                                 make_drawn_selection_elements(elements, get(build[], :drawn, _NO_MATH_LINES),
-                                                              getfield(doc, :selection)[], p.config.measure,
+                                                              getfield(doc, :selection)[],
                                                               p.config.selection_wash)
                             end)),
                             layout_none, true, Cell(nothing))
@@ -427,7 +427,7 @@ MathVariableToGraphics(c::MathConfig) = MathVariableToGraphics(c, :display)
 function _leaf_iomap(p, doc, text::Function, font::Function, color::StyleColor,
                      c::MathConfig; part = nothing)
     build = Cell(Computation(function ()
-        element = _text_element(text, font, color)
+        element = _text_element(c, text, font, color)
         drawn = part === nothing ? _NO_MATH_LINES : DrawnTextLine[DrawnTextLine(element, part, 0)]
         merge(_build(Any[element],
                      Cell(@computation compute_text_extent(c.measure, text(), font())[1]),
@@ -652,7 +652,7 @@ end
 # The three pieces a tall delimiter is tiled from: top, extension, bottom, and
 # for a brace the middle joint. The code points exist for exactly this purpose
 # and DejaVu carries them all.
-const _DELIMITER_PIECES = Dict{Tuple{Symbol, Symbol}, NTuple{4, Char}}(
+const _DELIMITER_PIECES = ImmutableTable{Tuple{Symbol, Symbol}, NTuple{4, Char}}(
     (:parenthesis, :open)  => ('⎛', '⎜', '⎝', '\0'),
     (:parenthesis, :close) => ('⎞', '⎟', '⎠', '\0'),
     (:bracket, :open)      => ('⎡', '⎢', '⎣', '\0'),
@@ -680,7 +680,7 @@ function _delimiter_box(c::MathConfig, style::Symbol, kind::Symbol, side::Symbol
     # The scale one glyph needs to cover the height, and the font it lands at.
     scale = () -> begin
         m = compute_math_metrics(c, style)
-        base = max(1, font_line_height(m.upright))
+        base = max(1, font_line_height(c.measure, m.upright))
         max(1.0, 2 * half() / base)
     end
     scaled_font = () -> begin
@@ -704,7 +704,7 @@ function _delimiter_box(c::MathConfig, style::Symbol, kind::Symbol, side::Symbol
                             CellVector(Computation(function ()
                                 isempty(glyph) && return Any[]
                                 tiled() ? _tiled_delimiter(c, style, pieces, half) :
-                                          Any[_text_element(() -> glyph, scaled_font, c.ink)]
+                                          Any[_text_element(c, () -> glyph, scaled_font, c.ink)]
                             end)),
                             layout_none, true, Cell(nothing))
     MathGlyphBox(output, width, ascent, descent)
@@ -720,7 +720,7 @@ function _tiled_delimiter(c::MathConfig, style::Symbol, pieces::NTuple{4, Char},
     height = 2 * half()
 
     top_piece, extension, bottom_piece, middle = pieces
-    _ink(ch) = (b = font_glyph_bounds(font, ch); (b[2] - b[1], b[2]))
+    _ink(ch) = (b = font_glyph_bounds(c.measure, font, ch); (b[2] - b[1], b[2]))
 
     top_h, top_max = _ink(top_piece)
     bottom_h, bottom_max = _ink(bottom_piece)
@@ -730,7 +730,7 @@ function _tiled_delimiter(c::MathConfig, style::Symbol, pieces::NTuple{4, Char},
 
     elements = Any[]
     _draw(ch, ink_top, ymax) =
-        push!(elements, _text_element(() -> string(ch), () -> font, c.ink,
+        push!(elements, _text_element(c, () -> string(ch), () -> font, c.ink,
                                       () -> 0,
                                       () -> ink_top - _get_text_ascent(c, string(ch), font) + ymax))
 
@@ -993,7 +993,7 @@ function print_document(p::MathRadicalToGraphics, recursion, doc::MathRadical, c
         # follows it — a real math font is the fix, not a wider glyph.
         sign_font = function ()
             m = metrics()
-            low, high = font_glyph_bounds(m.upright, '√')
+            low, high = font_glyph_bounds(c.measure, m.upright, '√')
             ink = max(1, high - low)
             wanted = ceil(Int, m.size * inner_height() / ink)
             _scaled(m.upright, clamp(wanted, m.size, round(Int, 2.2 * m.size)))
@@ -1027,10 +1027,10 @@ function print_document(p::MathRadicalToGraphics, recursion, doc::MathRadical, c
         # so a sign whose ink top must land on the bar is drawn that far above it.
         sign_y = Cell(Computation(function ()
             font = sign_font()
-            Int32(bar_y[] - _get_text_ascent(c, "√", font) + font_glyph_bounds(font, '√')[2])
+            Int32(bar_y[] - _get_text_ascent(c, "√", font) + font_glyph_bounds(c.measure, font, '√')[2])
         end))
         elements = Any[]
-        push!(elements, _text_element(() -> "√", sign_font, c.ink,
+        push!(elements, _text_element(c, () -> "√", sign_font, c.ink,
                                       () -> index_width[], () -> sign_y[]))
         push!(elements, _rule_element(() -> index_width[] + sign_width[] - metrics().rule,
                                       () -> bar_y[],
@@ -1113,7 +1113,7 @@ function print_document(p::MathBigOperatorToGraphics, recursion, doc::MathBigOpe
         sign_ink = Cell(Computation(function ()
             word && return (0, 0)
             font = sign_font()
-            low, high = font_glyph_bounds(font, first(glyph))
+            low, high = font_glyph_bounds(c.measure, font, first(glyph))
             (low, high)
         end))
         sign_reach_up = Cell(Computation(function ()
@@ -1131,7 +1131,7 @@ function print_document(p::MathBigOperatorToGraphics, recursion, doc::MathBigOpe
         sign_y = Cell(Computation(function ()
             font = sign_font()
             word && return 0
-            font_glyph_bounds(font, first(glyph))[2] - _get_text_ascent(c, glyph, font)
+            font_glyph_bounds(c.measure, font, first(glyph))[2] - _get_text_ascent(c, glyph, font)
         end))
 
         limit_width = Cell(Computation(function ()
@@ -1161,7 +1161,7 @@ function print_document(p::MathBigOperatorToGraphics, recursion, doc::MathBigOpe
                                       _box_width(body, metrics())))
             elements = Any[]
             children = MathChild[]
-            push!(elements, _text_element(() -> glyph, sign_font, c.ink,
+            push!(elements, _text_element(c, () -> glyph, sign_font, c.ink,
                                           () -> (head_width[] - sign_width[]) ÷ 2,
                                           () -> ascent[] - sign_reach_up[] + sign_y[]))
             if upper !== nothing
@@ -1205,7 +1205,7 @@ function print_document(p::MathBigOperatorToGraphics, recursion, doc::MathBigOpe
                                       _box_width(body, metrics())))
             elements = Any[]
             children = MathChild[]
-            push!(elements, _text_element(() -> glyph, sign_font, c.ink,
+            push!(elements, _text_element(c, () -> glyph, sign_font, c.ink,
                                           () -> 0, () -> ascent[] - sign_reach_up[] + sign_y[]))
             if upper !== nothing
                 y = Cell(Computation(function ()
@@ -1300,7 +1300,7 @@ function print_document(p::MathDerivativeToGraphics, recursion, doc::MathDerivat
         row_height(box) = _box_ascent(box, inner_metrics()) + _box_descent(box, inner_metrics())
         line_height = () -> begin
             im = inner_metrics()
-            font_ascent(im.upright) + font_descent(im.upright)
+            font_ascent(c.measure, im.upright) + font_descent(c.measure, im.upright)
         end
         numerator_height = Cell(@computation max(row_height(body), line_height()))
         denominator_height =
@@ -1315,20 +1315,20 @@ function print_document(p::MathDerivativeToGraphics, recursion, doc::MathDerivat
         denominator_x = Cell(@computation Int32((width[] - denominator_width[]) ÷ 2))
         denominator_y = Cell(@computation Int32(rule_y[] + metrics().rule + gap()))
 
-        push!(elements, _text_element(sign, () -> inner_metrics().upright, c.ink,
+        push!(elements, _text_element(c, sign, () -> inner_metrics().upright, c.ink,
                                       () -> numerator_x[],
                                       () -> numerator_y[] + numerator_height[] -
-                                            font_ascent(inner_metrics().upright) -
-                                            font_descent(inner_metrics().upright)))
-        push!(elements, _text_element(sign, () -> inner_metrics().upright, c.ink,
+                                            font_ascent(c.measure, inner_metrics().upright) -
+                                            font_descent(c.measure, inner_metrics().upright)))
+        push!(elements, _text_element(c, sign, () -> inner_metrics().upright, c.ink,
                                       () -> denominator_x[],
                                       () -> denominator_y[]))
         if !isempty(order_text())
             small = () -> compute_math_metrics(c, :scriptscript).upright
-            push!(elements, _text_element(order_text, small, c.ink,
+            push!(elements, _text_element(c, order_text, small, c.ink,
                                           () -> numerator_x[] + sign_width[],
                                           () -> numerator_y[]))
-            push!(elements, _text_element(order_text, small, c.ink,
+            push!(elements, _text_element(c, order_text, small, c.ink,
                                           () -> denominator_x[] + sign_width[] +
                                                 _box_width(variable, inner_metrics()),
                                           () -> denominator_y[]))
@@ -1454,7 +1454,7 @@ struct MathAccentToGraphics <: MathProjection
 end
 MathAccentToGraphics(c::MathConfig) = MathAccentToGraphics(c, :display)
 
-const _ACCENT_GLYPHS = Dict{Symbol, String}(
+const _ACCENT_GLYPHS = ImmutableTable{Symbol, String}(
     :hat => "ˆ", :tilde => "˜", :dot => "˙", :ddot => "¨",
     :check => "ˇ", :breve => "˘", :acute => "´", :grave => "`",
     :vec => "→", :widehat => "ˆ", :widetilde => "˜",
@@ -1499,10 +1499,10 @@ function print_document(p::MathAccentToGraphics, recursion, doc::MathAccent, ctx
                                          m.size ÷ 2, 2 * m.size))
             end
             glyph_width = Cell(@computation first(compute_text_extent(c.measure, glyph, font())))
-            push!(elements, _text_element(() -> glyph, font, c.ink,
+            push!(elements, _text_element(c, () -> glyph, font, c.ink,
                                           () -> (width[] - glyph_width[]) ÷ 2,
                                           () -> -_get_text_ascent(c, glyph, font()) +
-                                                font_ascent(metrics().upright) ÷ 4))
+                                                font_ascent(c.measure, metrics().upright) ÷ 4))
         end
         _build(elements, width, ascent, descent, children)
     end))
@@ -1807,7 +1807,7 @@ function map_reference_backward(p::MathProjection, iomap::MathIoMap, reference)
         return reference === nothing ? nothing : map_drawn_place_backward(iomap.drawn, iomap.output, reference)
     child = _child_at(iomap, reference.x, reference.y)
     if child === nothing
-        caret = find_drawn_caret(iomap.drawn, iomap.output, reference.x, reference.y, p.config.measure)
+        caret = find_drawn_caret(iomap.drawn, iomap.output, reference.x, reference.y)
         return caret === nothing ? EmptyReference() : annotate_reference_types(iomap.input, caret)
     end
     inner = map_reference_backward(child.iomap.projection, child.iomap,
@@ -1921,10 +1921,10 @@ function _read_selected_leaf(iomap::MathIoMap, event, read)
 end
 
 _read_leaf_pointer(leaf::MathIoMap, event) =
-    read_drawn_text_pointer(leaf.drawn, leaf.output, leaf.input, event, leaf.projection.config.measure)
+    read_drawn_text_pointer(leaf.drawn, leaf.output, leaf.input, event)
 
 function _read_leaf_click(leaf::MathIoMap, event)
-    path = find_drawn_click_selection(leaf.drawn, leaf.output, leaf.input, event, leaf.projection.config.measure)
+    path = find_drawn_click_selection(leaf.drawn, leaf.output, leaf.input, event)
     path === nothing ? nothing : ReplaceSelectionOperation(path)
 end
 
@@ -1963,7 +1963,7 @@ _select_child(iomap::MathIoMap, child::MathChild) =
 
 function _read_key(iomap::MathIoMap, event, answer)
     # A key moves the caret or the range in the text of a leaf, read-only.
-    text = read_drawn_text_key(iomap.drawn, iomap.input, event, iomap.projection.config.measure)
+    text = read_drawn_text_key(iomap.drawn, iomap.input, event)
     text === nothing || return text
     # Ctrl+Home / Ctrl+End mean "the start of this content", and the start of a
     # formula is the formula. The check comes before the descent so the outermost
@@ -2074,7 +2074,7 @@ and it gives every face and every color.
 line (limits above and below a sum, a taller fraction) and `:text` sets it in a
 line of prose.
 """
-function MathToGraphics(; measure::TextMeasure = FontFileMeasure(),
+function MathToGraphics(; measure::TextMeasure,
                         theme = nothing,
                         style::Symbol = :display)
     c = MathConfig(; theme, measure)

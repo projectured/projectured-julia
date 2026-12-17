@@ -107,7 +107,7 @@ function _get_file_views_view(file::FileSystemFile)
     (view !== nothing && view.content !== nothing) ? view : nothing
 end
 
-const _FILE_DOCUMENT_VIEW_STEP = FieldReferenceStep("document_view")
+const _FILE_DOCUMENT_VIEW_STEP = ICFieldReferenceStep("document_view")
 
 # A file whose view shows the file document through views has that document at
 # `document` and the views at `document_view`: a path of the file document is a path

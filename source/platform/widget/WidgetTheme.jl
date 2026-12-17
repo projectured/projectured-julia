@@ -273,7 +273,7 @@ _get_pressed_layer(theme) = theme.pressed
 # constructor reads them, and a print does not.
 _make_graphics_style(graphics_theme) = make_theme_values_field(GraphicsTheme, graphics_theme)
 _make_selected_row_color(graphics_theme) =
-    graphics_theme === nothing ? get_theme_defaults(GraphicsTheme).selection_band :
+    graphics_theme === nothing ? get_theme_value(GraphicsTheme, :selection_band) :
                                  make_theme_cell(StyleColor, graphics_theme, values -> values.selection_band)
 
 # The gap between the items that a builder of widgets puts in a row or a column:
@@ -288,7 +288,7 @@ _get_line_gap(theme) = _get_theme_values(theme).line_gap
 
 # The values of the widget theme `theme`, scaled or not, or of the default theme for
 # `nothing`, for a builder that runs outside a printer.
-_get_theme_values(theme) = theme === nothing ? get_theme_defaults(WidgetTheme) : get_theme_values(theme)
+_get_theme_values(theme) = get_theme_values(theme === nothing ? WidgetTheme : theme)
 
 # The inset of `width` on every side, for a border.
 _make_uniform_inset(width::Integer) = Inset(width, width, width, width)

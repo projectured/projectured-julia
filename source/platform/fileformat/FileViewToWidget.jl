@@ -48,17 +48,17 @@ FileViewToWidget(theme) =
                        padding = make_theme_cell(Inset, theme, t -> t.band_padding),
                        button_gap = get_widget_style(theme, :button_gap))
 
-const _FILE_VIEW_FILE_STEP = FieldReferenceStep("file")
+const _FILE_VIEW_FILE_STEP = ICFieldReferenceStep("file")
 # The field of a scroll pane that holds what it shows. The field of a file view that
 # holds the view of what its file holds has the same name.
-const _FILE_VIEW_CONTENT_STEP = FieldReferenceStep("content")
+const _FILE_VIEW_CONTENT_STEP = ICFieldReferenceStep("content")
 
 # The step from `view` to what its scroll pane shows now: the view of what the file
 # holds, or the file.
 _get_shown_step(view::FileView) = view.content === nothing ? _FILE_VIEW_FILE_STEP : _FILE_VIEW_CONTENT_STEP
-const _FILE_VIEW_SCROLL_STEP = FieldReferenceStep("scroll")
-const _FILE_VIEW_FIRST_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(0, 1))
-const _FILE_VIEW_SECOND_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
+const _FILE_VIEW_SCROLL_STEP = ICFieldReferenceStep("scroll")
+const _FILE_VIEW_FIRST_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _FILE_VIEW_SECOND_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
 
 function print_document(p::FileViewToWidget, recursion, view::FileView, ctx)
     # The scroll pane fills the height that the band leaves, so a long file scrolls in

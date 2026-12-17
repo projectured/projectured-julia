@@ -25,7 +25,8 @@ using ProjecturedKernel.ToolModule: ToolSet, call_tool, declare_api!, execute_ju
     get_api_entry_bindings, get_api_entry_names, list_tools, register_default_tools!
 using ProjecturedKernelExample: HeadlessBackend, rendered_output
 using ProjecturedPlatform.ApplicationModule: APPLICATION_SYSTEM,
-    make_application_content_projections, make_application_window, make_domain_system,
+    make_application_content_projections, make_application_document,
+    make_application_projection, make_application_wrappers, make_domain_system,
     make_editor_api, register_editor_tools!, start_application!
 using ProjecturedPlatform.CollectionModule: ListNode
 using ProjecturedPlatform.DomainModule: is_document_held
@@ -55,8 +56,10 @@ using ProjecturedPlatform.ProjectionAlgebraModule: ContentView
 using ProjecturedPlatform.RosterModule: RecordTable
 using ProjecturedPlatform.SerializationModule: get_file_disk_state, print_pred_text
 using ProjecturedPlatform.SettingsManagingModule: change_setting!, describe_settings
+using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
-using ProjecturedPlatform.StyleModule: Image, ImageFile, StyleFont, color_blue, color_red
+using ProjecturedPlatform.StyleModule: FontFileMeasure, Image, ImageFile, StyleFont,
+    color_blue, color_red
 using ProjecturedPlatform.TreeModule: collect_open_tree_documents, format_tree_node_label
 using ProjecturedPlatform.UndoModule: describe_undo_history
 using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetCheckbox, WidgetLabel,
@@ -82,11 +85,15 @@ function _make_assistant_verbs_application(directory)
           "[{\"name\": \"Cleo\", \"age\": 29}, {\"name\": \"Ada\", \"age\": 36}]")
     write(joinpath(directory, "notes.md"), "# Notes\n\nThe first line.\n")
     paths = [joinpath(directory, "people.json"), joinpath(directory, "notes.md")]
-    document, projection = make_application_window(paths; root = directory, assistant = nothing)
-    editor = build_editor(document, projection; backend = HeadlessBackend(), tabs = false,
+    settings = make_settings()
+    document = make_application_document(paths; root = directory, settings)
+    measure = FontFileMeasure()
+    editor = build_editor(document, make_application_projection(; measure); backend = HeadlessBackend(),
+                          settings, tabs = false,
                           window = (; title = "ProjecturEd", width = 1280, height = 720,
-                                    opened_window_projections = make_opened_window_projections(;
-                                        content = make_application_content_projections())))
+                                    opened_window_projections = make_opened_window_projections(; measure,
+                                        content = make_application_content_projections(; measure))),
+                          make_application_wrappers(; measure, root = directory, document)...)
     start_application!(editor)
     run_frame!(editor)
     editor
@@ -428,11 +435,11 @@ function test_assistant_verbs()
         for (title, document) in (
                 ("Sketch", GraphicsCanvas([GraphicsRect(10, 10, 120, 40; color = color_red),
                                            GraphicsText("drawn by hand", 20, 34;
-                                                        font = StyleFont("DejaVu Sans", 14))];
+                                                        font = StyleFont("DejaVu Sans", 14), measure = FontFileMeasure())];
                                           w = 200, h = 80)),
                 ("Card", WidgetCard(; content = GraphicsCanvas([GraphicsCircle(40, 40, 30; color = color_blue),
                                                     GraphicsText("in a card", 10, 90;
-                                                                 font = StyleFont("DejaVu Sans", 14))];
+                                                                 font = StyleFont("DejaVu Sans", 14), measure = FontFileMeasure())];
                                                    w = 120, h = 100))),
                 ("Sales", Chart("sold in a month", [ChartLineSeries("lamps", collect(1.0:12.0),
                                                                     collect(2.0:2.0:24.0))])),

@@ -85,8 +85,7 @@ function _wait_until_final(editor, cell)
     false
 end
 
-_count_waiting_demands(editor) =
-    length(get(editor.session_documents, BackgroundDemands, BackgroundDemands()).entries)
+_count_waiting_demands(editor) = length(editor.background_demands.entries)
 
 function test_editor_background_cell()
 @testset "background cell" begin

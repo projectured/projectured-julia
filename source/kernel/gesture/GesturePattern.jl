@@ -34,7 +34,7 @@ modifiers, a guard and a label.
 
 - `fields` is a `NamedTuple` of the fields that must be equal to a value. A field
   that is not in it matches any value.
-- `modifiers` is `nothing`, which matches any modifiers, or a `Vector{Symbol}` that
+- `modifiers` is `nothing`, which matches any modifiers, or a list of symbols that
   must match exactly: every listed flag held, and every other flag not held. A flag
   is `:ctrl`, `:shift`, `:alt` or `:meta`, and the constructor throws an
   `ArgumentError` for another name.
@@ -58,7 +58,7 @@ See also `KeyDownPattern` and the other constructors for one event type.
 """
 struct GesturePattern{E<:Union{Event,Gesture}}
     fields::NamedTuple
-    modifiers::Union{Vector{Symbol},Nothing}
+    modifiers::Union{ImmutableList{Symbol},Nothing}
     guard::Union{Function,Nothing}
     label::Union{String,Nothing}
     function GesturePattern{E}(fields, modifiers, guard,
@@ -68,7 +68,8 @@ struct GesturePattern{E<:Union{Event,Gesture}}
                 "event pattern: unknown modifier `$flag`; " *
                 "expected one of $(_MODIFIER_FLAGS)"))
         end
-        new{E}(fields, modifiers, guard, label)
+        new{E}(fields, modifiers === nothing ? nothing : ImmutableList{Symbol}(modifiers),
+               guard, label)
     end
 end
 GesturePattern{E}(fields, modifiers, guard) where {E<:Union{Event,Gesture}} =
@@ -98,7 +99,7 @@ function matches_gesture_pattern(pattern::GesturePattern{E}, event) where {E}
 end
 
 # The exact modifier test. `nothing` matches any modifiers.
-function _match_modifiers(modifiers::Union{Vector{Symbol},Nothing}, held::ModifierKeys)
+function _match_modifiers(modifiers::Union{AbstractVector{Symbol},Nothing}, held::ModifierKeys)
     modifiers === nothing && return true
     for flag in _MODIFIER_FLAGS
         (getfield(held, flag) === (flag in modifiers)) || return false
@@ -177,7 +178,7 @@ describe_gesture_pattern(pattern::GesturePattern{E}) where {E} =
     pattern.label === nothing ? _describe(E, pattern) : pattern.label
 
 # The prefix for a set of modifiers: "Ctrl+", "Ctrl+Alt+", or "".
-function _get_modifier_prefix(modifiers::Union{Vector{Symbol},Nothing})
+function _get_modifier_prefix(modifiers::Union{AbstractVector{Symbol},Nothing})
     (modifiers === nothing || isempty(modifiers)) && return ""
     labels = Dict(:ctrl => "Ctrl", :shift => "Shift", :alt => "Alt", :meta => "Meta")
     join((labels[flag] for flag in _MODIFIER_FLAGS if flag in modifiers), "+") * "+"

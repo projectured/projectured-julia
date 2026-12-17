@@ -322,7 +322,9 @@ for its end, prints its output, and gives its exit code. Before each request,
 each worker applies the changes of the files with Revise. When Revise can not
 apply a change, that worker stops and a new one starts, which loads the files
 again; `--restart` in a request starts new workers in any case. The output, the
-record and the exit code of a request stay in `FOLDER/results`.
+record and the exit code of a request stay in `FOLDER/results`. On a machine with
+the recorder of the agents, each step of the work also leaves a line there
+([agent-record-guide.md](agent-record-guide.md)).
 
 The session keeps a worker for each package, so the next request of the same
 package needs no load. When a new worker needs memory or a place, the worker that
@@ -331,6 +333,51 @@ session when it gives none.
 
 In the REPL, Revise does the same for a person: `test_platform(only = "widget")`
 runs again after an edit, with no new load.
+
+### A tree of holders
+
+With `--tree`, the parts of the kernel and of the platform run in forks of a process
+that already has the packages, the edits of the worktree and the machine code of the
+calls of the parts:
+
+```bash
+tool/julia-worktree run $W -- julia --startup-file=no --project=environment/all tool/run-tests.jl \
+    --tree --workers auto --threads 2 ProjecturedPlatformTest test_platform
+```
+
+The options, the output, the summary and the records are those of a run in workers.
+`--workers auto` runs one part for each CPU of the job.
+
+One job of the machine, `projectured-test-tree`, serves all worktrees. The first run
+starts it (`tool/test-tree.jl`), and it stays. It has a process, a holder, for each
+commit that worktrees start from, and one for each worktree. A run gives the holder of
+its worktree the edits: a process compiles only the code that the edit ended. This
+process and the parts belong to the job of the run, so its memory and its processors
+hold for them. The tree compiles the calls that the parts made for the first time after
+the run, with the lowest priority. Its job has 8 GB, and 14 GB during such a compile,
+when the machine has the room.
+
+- **The first run on a machine is slow:** the tree loads the packages, and each part
+  compiles what it calls. The tree takes the calls from each run, and compiles them after
+  it. After a change of a `Project.toml`, of the manifest, of the Julia on `main` or of
+  CompilerServer.jl, the tree compiles all these calls again, beside the runs. This takes
+  about 15 minutes. A run in this time works, and compiles more itself: ten parts took 10
+  minutes.
+- **Workers run the parts when the tree can not take the edits,** and the output gives
+  the reason. Some changes always need it: a changed manifest, the type of a global, and
+  a constant that uses a method which the load defines later.
+- **The tree needs a Julia that can fork a holder.** `PROJECTURED_TEST_TREE_JULIA` names
+  it, and `PROJECTURED_TEST_TREE_SERVER` the checkout of CompilerServer.jl. The default
+  is the Julia of the run and the checkout beside this repository.
+- `~/.cache/projectured-test-tree` holds the files of the tree, and
+  `PROJECTURED_TEST_TREE` names another folder. The log is that of the job: `bounded-run
+  log projectured-test-tree`. `bounded-run stop projectured-test-tree` ends the tree,
+  and the next run starts it again from its files.
+
+**When a part passes in the tree and fails in the CI at the same commit,** it is a fault
+of the tree until another cause is shown. Run the part with no `--tree` first. If it
+fails there, the tree kept code that it had to compile again: report the edit and the
+part.
 
 ### The compiled code of the tests
 

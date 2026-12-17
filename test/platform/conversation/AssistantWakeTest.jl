@@ -2,6 +2,9 @@
 # turns started ends, with a note that says why, while it has wakes left; the
 # reasons of a hold keep the word with the person.
 
+# The parts that the wake of an assistant reads from the editor.
+_wake_parts() = Any[TaskFeedStore(), TaskGroupList(), AssistantList(), MessageLog()]
+
 # A group of one shell command that sleeps for `seconds`.
 _make_wake_group(seconds) =
     wrap_task_group_document(TaskGroup([BuildCommandTask(; action = "Sleeping", subject = "wake",
@@ -62,7 +65,7 @@ function test_assistant_wake()
             llm = ScriptedLlm([_make_wake_call_round(), _make_wake_answer_round("It runs."),
                                _make_wake_answer_round("It ended.")])
             a = Assistant(; llm)
-            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
+            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[], parts = _wake_parts(),
                             tools = _make_wake_tools(group))
             a.input.value = "Start it."
             evaluate_operation(editor, SubmitProseOperation(a))
@@ -87,7 +90,7 @@ function test_assistant_wake()
             llm = ScriptedLlm([_make_wake_call_round(), _make_wake_answer_round("It runs."),
                                _make_wake_answer_round("It ended.")])
             a = Assistant(; llm)
-            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
+            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[], parts = _wake_parts(),
                             tools = _make_wake_program_tools())
             a.input.value = "Start it."
             evaluate_operation(editor, SubmitProseOperation(a))
@@ -105,7 +108,7 @@ function test_assistant_wake()
             group = _make_wake_group(0.2)
             llm = ScriptedLlm([_make_wake_call_round(), _make_wake_answer_round("It runs.")])
             a = Assistant(; llm)
-            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
+            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[], parts = _wake_parts(),
                             tools = _make_wake_tools(group; wakes_left = 0))
             a.input.value = "Start it."
             evaluate_operation(editor, SubmitProseOperation(a))
@@ -137,7 +140,7 @@ function test_assistant_wake()
 
         @testset "a message gives at least the limit, and keeps a larger count" begin
             a = Assistant(; llm = FakeLlm("ok"))
-            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[])
+            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[], parts = _wake_parts())
             @test a.wakes_left == 0
             a.input.value = "One."
             evaluate_operation(editor, SubmitProseOperation(a))
@@ -274,7 +277,7 @@ function test_assistant_wake()
             a = Assistant(; llm = FakeLlm("ok"),
                           conversation = ConversationConversation([
                               ConversationTurn(:user, [ConversationPart("Run it.")])]))
-            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[])
+            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[], parts = _wake_parts())
             wake_assistant!(editor, a, group)
             @test only(_collect_wake_notes(a)).kind === :wake_held && a.status === :idle
             evaluate_operation(editor, SetAssistantWakesOperation(a, 0))

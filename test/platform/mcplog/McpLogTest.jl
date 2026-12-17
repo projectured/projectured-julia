@@ -78,7 +78,8 @@ end
 end
 
 @testset "a person who types the name in an empty tab gets the log of the editor" begin
-    editor = Editor(McpLog(), McpLogToWidget(); backend = HeadlessBackend(), devices = Device[])
+    editor = Editor(McpLog(), McpLogToWidget(); backend = HeadlessBackend(), devices = Device[],
+                    parts = Any[McpLog()])
     log = get_session_mcp_log(; editor)
     @test get_session_mcp_log(; editor) === log
     @test run_with_evaluation_editor(() -> make_insertion_document(McpLog), editor) === log

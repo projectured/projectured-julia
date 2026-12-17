@@ -346,7 +346,8 @@ function run_tasks! end
 function run_tasks!(task::AbstractTask; title::AbstractString = format_task_parameters(task),
                     editor = get_evaluation_editor())
     run_on_editor_task!(editor; description = "run_tasks!") do
-        document = TaskDocument(task; identifier = make_task_group_identifier(), title = String(title))
+        identifier = make_task_identifier(get_session_task_group_list(; editor))
+        document = TaskDocument(task; identifier, title = String(title))
         evaluate_operation(editor, StartTaskOperation(document))
         document
     end
@@ -396,7 +397,7 @@ function wait_for_task_group!(editor, group::TaskGroupDocument; timeout::Union{R
     if is_task_group_running(group)
         run_on_editor_task!(() -> _sync_task_group_shadow!(group), editor)
     else
-        run_on_editor_task!(() -> wait_task_group_document(group; editor), editor)
+        run_on_editor_task!(() -> wait_task_group_document(group), editor)
     end
     group
 end
@@ -582,7 +583,7 @@ function wait_for_tasks!(document::TaskDocument; timeout::Real = 30, editor = ge
         end
     end
     run_on_editor_task!(editor; description = "wait_for_tasks!") do
-        drain_task_feed!(; editor)
+        drain_task_feed!(document)
         waited = format_elapsed_time(time() - started; precision = 0)
         result = get_task_document_result(document)
         is_running() ? string("Still running after ", waited, ": ", get_document_decoration(document).detail, ".") :

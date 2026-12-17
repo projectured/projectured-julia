@@ -14,7 +14,7 @@ module ProjecturedLanguageServer
 using ProjecturedKernel
 using ProjecturedPlatform
 
-using ProjecturedKernel: CellModule, DocumentModule, EditorModule, OperationModule,
+using ProjecturedKernel: CellModule, DocumentModule, EditorModule, ImmutableModule, OperationModule,
     ReferenceModule
 using ProjecturedPlatform: DomainModule, FileFormatModule, GraphicsModule,
     ProjectionAlgebraModule, SerializationModule, StyleModule, TextModule, UndoModule,

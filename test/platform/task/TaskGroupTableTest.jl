@@ -53,10 +53,10 @@ function test_task_group_table()
         start_task_group_document!(group)
         deadline = time() + 60
         while get_task_document_status(getfield(group, :tasks)[][4]) !== :running && time() < deadline
-            drain_task_feed!()
+            drain_task_feed!(group)
             sleep(0.05)
         end
-        drain_task_feed!()
+        drain_task_feed!(group)
         group
     end
     function make_editor(group; height = 900)

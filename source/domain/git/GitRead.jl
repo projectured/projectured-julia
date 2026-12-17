@@ -17,8 +17,8 @@ Base.showerror(io::IO, exception::GitException) = print(io, "git: ", exception.m
 # The settings that each run of git takes, so that the output is the same with
 # any configuration of a person: no pager, no colors, no signature in the log, and
 # a path outside ASCII with no quotes.
-const _GIT_SETTINGS = ["--no-pager", "-c", "core.quotePath=false", "-c", "color.ui=false",
-                       "-c", "log.showSignature=false"]
+const _GIT_SETTINGS = ("--no-pager", "-c", "core.quotePath=false", "-c", "color.ui=false",
+                       "-c", "log.showSignature=false")
 
 # The output of `git` with `arguments` in the folder `repository`, or a
 # `GitException` with the words of git. The C locale gives the words of git in

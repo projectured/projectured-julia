@@ -21,6 +21,7 @@ using ProjecturedJulia.JuliaModule: JuliaToSyntax
 using ProjecturedKernel.CellModule: unwrap_cell
 using ProjecturedKernel.DocumentModule: Document
 using ProjecturedKernel.EditorModule: make_document_projection
+using ProjecturedKernel.ImmutableModule: ImmutableList
 using ProjecturedKernel.ProjectionModule: Projection, print_document
 using ProjecturedMarkdown.MarkdownModule: MarkdownToSyntax
 using ProjecturedMath.MathModule: MathToSyntax
@@ -54,7 +55,7 @@ const _TEXT_TO_GRAPHICS = () -> ChainingProjection(
 # finds them, so a domain's own bridge to syntax comes before `JuliaToSyntax`:
 # the Julia bridge draws any document as one object leaf, so it reaches syntax
 # from every domain.
-const BRIDGES = Function[
+const BRIDGES = ImmutableList{Function}([
     () -> RecursiveProjection(JsonToSyntax()),
     () -> RecursiveProjection(XmlToSyntax()),
     () -> RecursiveProjection(YamlToSyntax()),
@@ -69,17 +70,18 @@ const BRIDGES = Function[
     # `FontFileMeasure` (the same default `run_example` uses). Output is an
     # `RCGraphicsCanvas` (<: GraphicsDocument), so `:graphics` entries render via `run_example`.
     _TEXT_TO_GRAPHICS,
-]
+])
 
-# (input type, bridge index) → output instance | nothing. Bridges (esp. the slow ones)
-# run at most once per input type. Output type depends only on input type.
-const _STEP_CACHE = Dict{Tuple{DataType,Int},Any}()
+# The outputs of the bridges that one search found, (input type, bridge index) → output
+# instance | nothing, so a bridge (esp. a slow one) runs at most once per input type in
+# that search. Output type depends only on input type.
+_make_step_cache() = Dict{Tuple{DataType,Int},Any}()
 
 # Run-and-inspect one edge: apply bridge `i` to `doc`; return the projected output, or
 # `nothing` if it does not apply (any error) or is a no-op (same output type).
-function _step(i::Int, doc)
+function _step(i::Int, doc, steps)
     key = (typeof(doc), i)
-    get!(_STEP_CACHE, key) do
+    get!(steps, key) do
         try
             o = unwrap_cell(print_document(BRIDGES[i](), doc).output)
             typeof(o) === typeof(doc) ? nothing : o
@@ -102,7 +104,7 @@ is_syntax(@nospecialize T)   = T isa Type && T <: SyntaxDocument
 # Returns each path as an ordered vector of bridge thunks (empty ⇒ already there),
 # in the order the search finds them: by the order of `BRIDGES`, whatever the
 # hashes of the types.
-function path_sequences(start, reached)
+function path_sequences(start, reached; steps = _make_step_cache())
     T0 = typeof(start)
     reached(T0) && return [Function[]]
     inst  = Dict{DataType,Any}(T0 => start)
@@ -114,7 +116,7 @@ function path_sequences(start, reached)
         T = popfirst!(queue)
         goal !== nothing && dist[T] >= goal && continue          # never expand past minimal depth
         for i in eachindex(BRIDGES)
-            out = _step(i, inst[T]); out === nothing && continue
+            out = _step(i, inst[T], steps); out === nothing && continue
             Tp = typeof(out); d = dist[T] + 1
             if !haskey(dist, Tp)                                 # first discovery of Tp
                 dist[Tp] = d; inst[Tp] = out; preds[Tp] = [(T, i)]; push!(found, Tp)
@@ -188,14 +190,14 @@ end
 # `!isempty` filter drops it — leaving a text atom with no text (hence no graphics)
 # variant. The `:graphics` sequence then chains `_TEXT_TO_GRAPHICS` onto this empty
 # base, yielding the default text projection.
-function _text_sequence(@nospecialize(D), doc)
+function _text_sequence(@nospecialize(D), doc; steps = _make_step_cache())
     is_text(D) && return Function[]
     # A type-in becomes another primitive at a key, which its own printer can not
     # print, so it goes through the dispatch of every primitive.
     D <: PrimitiveInsertion && return Function[() -> PrimitiveToText()]
     t = _single_step(D, doc, :text)
     t === nothing || return Function[() -> t()]
-    seqs = filter(!isempty, path_sequences(doc, is_text))
+    seqs = filter(!isempty, path_sequences(doc, is_text; steps))
     isempty(seqs) ? nothing : first(seqs)
 end
 
@@ -252,7 +254,7 @@ end
 # Each is a plain `Example` (origin = :generated); variants that aren't reachable are
 # skipped ("…and to graphics if possible"). Building an Example is cheap — the projection
 # objects are constructed, not run; the slow pipeline runs only when a test/example prints.
-function _atom_examples(ad::AtomicDocument; natural::Bool = false)
+function _atom_examples(ad::AtomicDocument; natural::Bool = false, steps = _make_step_cache())
     doc = ad.make_document()
     D   = typeof(doc)
     out = Example[]
@@ -270,11 +272,11 @@ function _atom_examples(ad::AtomicDocument; natural::Bool = false)
     if syn !== nothing && !_self_modifying(D) && _single_step_leaf(syn, doc)
         push!(out, variant(:syntax, () -> syn()))
     else
-        syn_seqs = filter(!isempty, path_sequences(doc, is_syntax))
+        syn_seqs = filter(!isempty, path_sequences(doc, is_syntax; steps))
         isempty(syn_seqs) || push!(out, variant(:syntax, () -> _compile(first(syn_seqs))))
     end
 
-    text_seq = _text_sequence(D, doc)
+    text_seq = _text_sequence(D, doc; steps)
     text_seq === nothing || push!(out, variant(:text, () -> _compile(text_seq)))
 
     gfx_seq = _graphics_sequence(D, doc, text_seq)
@@ -303,10 +305,11 @@ none, the one that the app uses. A view that prints widgets reaches the screen o
 function catalog(atoms = atomic_documents(); domain = nothing, document = nothing, terminal = nothing,
                  only_runnable = false, natural = false)
     cs = Example[]
+    steps = _make_step_cache()
     for ad in atoms
         (domain   === nothing || ad.domain === domain)   || continue
         (document === nothing || ad.name   === document) || continue
-        for ex in _atom_examples(ad; natural)
+        for ex in _atom_examples(ad; natural, steps)
             (terminal === nothing || ex.terminal === terminal) || continue
             (!only_runnable || runnable(ex))                   || continue
             push!(cs, ex)

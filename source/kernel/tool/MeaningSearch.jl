@@ -6,17 +6,14 @@
 # The store of vectors
 # ═══════════════════════════════════════════════════════════════════════
 #
-# Process-global, deliberately, as the guide and API indexes are: a vector is
-# derived from read-only text and from the model its store is named for, so it
-# is identical for every editor that names that model. This is the carve-out
-# PAR-PER-EDITOR-STATE grants to such values. Every field of a store is read and
-# written under its lock, because its build runs on a task of its own.
+# The search index of a tool set holds one store for each meaning model, and the
+# file of the store keeps its vectors for the tool sets after it. Two tool sets
+# that name one model read the same file, and each appends what it computes: a
+# text that both computed is in the file twice, and the later record counts.
+# Every field of a store is read and written under its lock, because its build
+# runs on a task of its own.
 
-# The folder the vector files go in. Empty means the folder that
-# `_get_default_meaning_folder` answers. A test points it at a folder of its own.
-const _MEANING_FOLDER = Ref("")
-
-# Where the vector files go when `_MEANING_FOLDER` is empty. A Julia session in
+# Where the vector files go when the tool set names no folder. A Julia session in
 # a checkout keeps them in `build/meaning/` under the repository root, which is
 # `root` when it holds `package/`. A binary, and a package that Pkg installed,
 # keep them in the cache folder of the user: `$XDG_CACHE_HOME/projectured/meaning`,
@@ -32,10 +29,6 @@ function _get_default_meaning_folder(bundle = _get_bundle_directory(),
     joinpath(cache, "projectured", "meaning")
 end
 
-# How long the first search that finds vectors missing waits for a build, in
-# seconds. A later search during the same build does not wait.
-const _MEANING_WAIT_SECONDS = Ref(30.0)
-
 # How many texts go to the model in one call.
 const _MEANING_BATCH_SIZE = 64
 
@@ -44,42 +37,18 @@ const _MEANING_BATCH_SIZE = 64
 const _MEANING_CHUNK_CHARACTERS = 2000
 
 # The first bytes of a vector file. A file that starts otherwise is not one.
-const _MEANING_FILE_HEADER = Vector{UInt8}("PJMEAN01")
+const _MEANING_FILE_HEADER = ImmutableList{UInt8}(codeunits("PJMEAN01"))
 
-mutable struct _MeaningStore
-    const name::String
-    const path::String
-    const lock::ReentrantLock
-    # The normalized vector of each text, keyed by the text itself.
-    vectors::Dict{String,Vector{Float32}}
-    # The texts that wait for a vector, in order, and every text that is waiting
-    # or being computed.
-    waiting::Vector{String}
-    queued::Set{String}
-    # The task that computes the waiting texts, while one runs.
-    task::Union{Nothing,Task}
-    # Why the last build stopped, until a new one starts.
-    failure::Union{Nothing,String}
-    # The length of every vector in the store, or 0 before the first.
-    dimension::Int
-    # Whether a search waited on the build that runs, or on the last one.
-    has_waited::Bool
-    is_writable::Bool
-end
-
-const _MEANING_STORES = Dict{String,_MeaningStore}()
-const _MEANING_STORES_LOCK = ReentrantLock()
-
-function _get_meaning_file(name::AbstractString)
-    folder = isempty(_MEANING_FOLDER[]) ? _get_default_meaning_folder() : _MEANING_FOLDER[]
+function _get_meaning_file(index::_SearchIndex, name::AbstractString)
+    folder = isempty(index.meaning_folder) ? _get_default_meaning_folder() : index.meaning_folder
     joinpath(folder, replace(name, r"[/:\\]" => "_") * ".bin")
 end
 
 # The store of the model named `name`, made and read from its file on first use.
-function _get_meaning_store(name::AbstractString)
-    lock(_MEANING_STORES_LOCK) do
-        get!(_MEANING_STORES, String(name)) do
-            store = _MeaningStore(String(name), _get_meaning_file(name), ReentrantLock(),
+function _get_meaning_store(index::_SearchIndex, name::AbstractString)
+    lock(index.lock) do
+        get!(index.meaning_stores, String(name)) do
+            store = _MeaningStore(String(name), _get_meaning_file(index, name), ReentrantLock(),
                                   Dict{String,Vector{Float32}}(), String[], Set{String}(),
                                   nothing, nothing, 0, false, true)
             _read_meaning_file!(store)
@@ -253,13 +222,13 @@ function _compute_waiting_vectors!(store::_MeaningStore, model::MeaningModel)
 end
 
 # Wait while the build of `store` runs. Only the first search that finds texts
-# missing during a build waits, and for at most `_MEANING_WAIT_SECONDS`; a later
-# one reads what is there, so a long build does not hold every search.
-function _await_meaning_build(store::_MeaningStore)
+# missing during a build waits, and for at most `seconds`; a later one reads what
+# is there, so a long build does not hold every search.
+function _await_meaning_build(store::_MeaningStore, seconds::Real)
     bound = lock(store.lock) do
         waited = store.has_waited
         store.has_waited = true
-        waited ? 0.0 : _MEANING_WAIT_SECONDS[]
+        waited ? 0.0 : seconds
     end
     deadline = time() + bound
     while time() < deadline
@@ -292,13 +261,13 @@ guide.
 function _start_meaning_vectors!(set::ToolSet)
     model = set.meaning_model
     model === nothing && return nothing
-    api = set.api
+    index, api = set.search_index, set.api
     Threads.@spawn try
-        texts = String[_get_meaning_text(entry) for entry in _api_index(api)]
-        for section in _guide_index()
+        texts = String[_get_meaning_text(entry) for entry in _get_api_entries(index, api)]
+        for section in _get_guide_sections(index)
             append!(texts, _get_meaning_texts(section))
         end
-        _queue_meaning_texts!(_get_meaning_store(model.name), model, texts)
+        _queue_meaning_texts!(_get_meaning_store(index, model.name), model, texts)
     catch err
         is_fault_exception(err) || rethrow()
         @warn "The meaning vectors of $(model.name) did not start" reason =
@@ -377,10 +346,11 @@ end
 
 # The vectors of `texts`, in their order, or the note that says why they are not
 # ready.
-function _find_text_vectors(model::MeaningModel, texts::Vector{String}, dimension::Int)
-    store = _get_meaning_store(model.name)
+function _find_text_vectors(index::_SearchIndex, model::MeaningModel, texts::Vector{String}, dimension::Int)
+    store = _get_meaning_store(index, model.name)
     _check_meaning_dimension!(store, dimension)
-    _queue_meaning_texts!(store, model, texts) || _await_meaning_build(store)
+    _queue_meaning_texts!(store, model, texts) ||
+        _await_meaning_build(store, index.meaning_wait_seconds)
     lock(store.lock) do
         all(text -> haskey(store.vectors, text), texts) &&
             return ([store.vectors[text] for text in texts], nothing)
@@ -401,14 +371,15 @@ _get_best_items(items::Vector, scores::Vector{Float32}) =
 
 # The entries a description means, best first, and the note that says why there
 # is no such ranking. Exactly one of the two is `nothing`.
-_rank_api_entries_by_meaning(query::_DescriptionQuery, entries, meaning_model::Nothing) =
+_rank_api_entries_by_meaning(::_SearchIndex, query::_DescriptionQuery, entries, meaning_model::Nothing) =
     (nothing, _NO_MEANING_MODEL_NOTE)
 
-function _rank_api_entries_by_meaning(query::_DescriptionQuery, entries::Vector{_ApiEntry},
-                                      model::MeaningModel)
+function _rank_api_entries_by_meaning(index::_SearchIndex, query::_DescriptionQuery,
+                                      entries::Vector{_ApiEntry}, model::MeaningModel)
     query_vector, note = _compute_query_vector(model, query.text)
     query_vector === nothing && return (nothing, note)
-    vectors, note = _find_text_vectors(model, String[_get_meaning_text(entry) for entry in entries],
+    vectors, note = _find_text_vectors(index, model,
+                                       String[_get_meaning_text(entry) for entry in entries],
                                        length(query_vector))
     vectors === nothing && return (nothing, note)
     scores = Float32[_compute_meaning_dot(query_vector, vector) for vector in vectors]
@@ -416,26 +387,26 @@ function _rank_api_entries_by_meaning(query::_DescriptionQuery, entries::Vector{
 end
 
 # The same for guide sections. A section scores as its best chunk.
-_rank_guide_sections_by_meaning(query::_DescriptionQuery, sections, meaning_model::Nothing) =
+_rank_guide_sections_by_meaning(::_SearchIndex, query::_DescriptionQuery, sections, meaning_model::Nothing) =
     (nothing, _NO_MEANING_MODEL_NOTE)
 
-function _rank_guide_sections_by_meaning(query::_DescriptionQuery,
+function _rank_guide_sections_by_meaning(index::_SearchIndex, query::_DescriptionQuery,
                                          sections::Vector{_GuideSection}, model::MeaningModel)
     query_vector, note = _compute_query_vector(model, query.text)
     query_vector === nothing && return (nothing, note)
     chunks = [_get_meaning_texts(section) for section in sections]
-    vectors, note = _find_text_vectors(model, reduce(vcat, chunks; init = String[]),
+    vectors, note = _find_text_vectors(index, model, reduce(vcat, chunks; init = String[]),
                                        length(query_vector))
     vectors === nothing && return (nothing, note)
     scores = Vector{Float32}(undef, length(sections))
     next = 1
-    for (index, section_chunks) in enumerate(chunks)
+    for (place, section_chunks) in enumerate(chunks)
         best = -Inf32
         for _ in section_chunks
             best = max(best, _compute_meaning_dot(query_vector, vectors[next]))
             next += 1
         end
-        scores[index] = best
+        scores[place] = best
     end
     (_get_best_items(sections, scores), nothing)
 end

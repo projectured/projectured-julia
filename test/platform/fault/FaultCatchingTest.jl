@@ -348,7 +348,8 @@ function test_fault_catching()
 
     @testset "a person opens the log of the editor, and a window fills it" begin
         domain = ProjecturedPlatform.DomainModule
-        editor = Editor(_probe_branch(2), _probe_dispatch(); backend = HeadlessBackend(), devices = Device[])
+        editor = Editor(_probe_branch(2), _probe_dispatch(); backend = HeadlessBackend(), devices = Device[],
+                        parts = Any[FaultLog()])
         log = get_session_fault_log(; editor)
         # `Ctrl+T` and `faults` give the one log of the session of the editor,
         # never a fresh one that nothing fills.

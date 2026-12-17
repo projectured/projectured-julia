@@ -115,7 +115,7 @@ _get_style_value(style) = style
 # The columns of the summary, and how each aligns.
 const _SUMMARY_HEADERS = ("measurement", "unit", "frames", "minimum", "maximum", "mean",
                           "deviation", "total")
-const _SUMMARY_ALIGN = [:left, :left, :right, :right, :right, :right, :right, :right]
+const _SUMMARY_ALIGN = (:left, :left, :right, :right, :right, :right, :right, :right)
 
 # A column of the table of the frames takes no share of the width: with no
 # width of its own, it is as wide as its header.
@@ -150,7 +150,7 @@ function _build_page_children(p::FrameStatisticsToWidget, statistics::FrameStati
     children = Cell[Cell(head)]
     if !isempty(layout.parts)
         choice = _make_table_choice(statistics, :summary_statistic, _SUMMARY_STATISTICS,
-                                    _SUMMARY_STATISTIC_LABELS, _SUMMARY_CHOICE_NOTE)
+                                    _SUMMARY_STATISTIC_LABELS, _make_summary_choice_note())
         push!(children, Cell(_make_title_line(p, "Parts of a frame", choice)),
               Cell(_make_part_table(p, statistics, layout)))
     end
@@ -165,7 +165,7 @@ function _build_page_children(p::FrameStatisticsToWidget, statistics::FrameStati
         _make_title_line(p, "Frames, newest first",
                          _make_table_choice(statistics, :frame_measure, choices,
                                             map(_format_measure_name, choices),
-                                            _FRAME_CHOICE_NOTE))
+                                            _make_frame_choice_note()))
     columns = _collect_frame_columns(statistics, layout,
                                      _get_frame_measure(statistics, choices))
     push!(children, Cell(frame_title),
@@ -183,9 +183,9 @@ end
 const _SUMMARY_STATISTICS = (:mean, :minimum, :maximum, :standard_deviation, :total)
 const _SUMMARY_STATISTIC_LABELS = ("mean", "minimum", "maximum", "deviation", "total")
 
-const _SUMMARY_CHOICE_NOTE = TooltipNote(; title = "Statistic",
+_make_summary_choice_note() = TooltipNote(; title = "Statistic",
     text = "Which number of the recent frames each cell of the parts shows.")
-const _FRAME_CHOICE_NOTE = TooltipNote(; title = "Columns",
+_make_frame_choice_note() = TooltipNote(; title = "Columns",
     text = "What the columns show for each frame: one measure of each part, or the other measurements.")
 
 # The shape of the page, from the names of the rows and the parts and the

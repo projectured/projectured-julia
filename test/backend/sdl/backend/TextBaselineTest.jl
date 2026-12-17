@@ -57,9 +57,9 @@ function test_sdl_text_baseline_ink()
     texts = Any[]
     spans = UnitRange{Int}[]
     for font in faces
-        width, ascent, _ = compute_text_extent("xx", font)
+        width, ascent, _ = compute_text_extent(FontFileMeasure(), "xx", font)
         push!(texts, GraphicsText("xx", column, baseline - ascent;
-                                  font = font, color = StyleColor(0.0, 0.0, 0.0, 1.0)))
+                                  font = font, measure = FontFileMeasure(), color = StyleColor(0.0, 0.0, 0.0, 1.0)))
         push!(spans, column:(column + width - 1))
         column += width + 20
     end
@@ -103,11 +103,11 @@ function test_sdl_text_pen_positions()
              (StyleFont("Ubuntu Mono", 20), "a→b")]
     x0 = 10
     for (font, text) in cases, ratio in (1, 2)
-        width, ascent, descent = compute_text_extent(text * "|", font)
+        width, ascent, descent = compute_text_extent(FontFileMeasure(), text * "|", font)
         pitch = ascent + descent + 4
         count = length(text) + 1
         rows = [(k, first(text, k)) for k in 0:(count - 1)]
-        draw(bar) = _draw_darkness([GraphicsText(prefix * bar, x0, k * pitch; font = font,
+        draw(bar) = _draw_darkness([GraphicsText(prefix * bar, x0, k * pitch; font = font, measure = FontFileMeasure(),
                                                  color = StyleColor(0.0, 0.0, 0.0, 1.0))
                                     for (k, prefix) in rows],
                                    x0 + width + 10, count * pitch, ratio)

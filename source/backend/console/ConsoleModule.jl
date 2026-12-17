@@ -41,6 +41,7 @@ import ..EditorModule: get_backend_name, get_backend_output
 
 using ..BackendModule
 using ..EventModule
+using ..ImmutableModule
 using ..StyleModule
 using ..TextModule
 

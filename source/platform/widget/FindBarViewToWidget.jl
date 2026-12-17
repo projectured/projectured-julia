@@ -41,8 +41,8 @@ end
 FindBarViewToWidget(; gap::Integer = get_widget_style(nothing, :section_gap)) =
     FindBarViewToWidget(Int(gap))
 
-const _FIND_FIRST_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(0, 1))
-const _FIND_SECOND_STEPS = (FieldReferenceStep("children"), RangeReferenceStep(1, 2))
+const _FIND_FIRST_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
+const _FIND_SECOND_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
 
 function print_document(p::FindBarViewToWidget, recursion, view::FindBarView, ctx)
     button = _make_find_bar_placement_button(view)

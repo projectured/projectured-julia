@@ -4,13 +4,16 @@
 Static layered-architecture guard for `ProjecturedAnthropic`.
 
 It also runs the guard of PAR-TOP-LEVEL-DECLARES over `ProjecturedAnthropic`, its example
-package and its test package (`check_projectured_top_level`).
+package and its test package (`check_projectured_top_level`), and the check of
+PAR-PER-EDITOR-STATE over the loaded package and its example package
+(`check_projectured_global_state`).
 """
 function test_anthropic_layering()
     main = get_package_source_root(ProjecturedAnthropic)
     check_layering(main, pathof(ProjecturedAnthropic);
                    name = "anthropic")
     check_projectured_top_level("ProjecturedAnthropic")
+    check_projectured_global_state("ProjecturedAnthropic")
 end
 
 """

@@ -9,7 +9,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, Graphi
     GraphicsText, GraphicsTheme, GraphicsViewport
 using ProjecturedPlatform.LayoutModule: LayoutToGraphics
 using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, FixedMeasure,
-    get_theme_defaults, make_scaled_theme
+    get_theme_value, make_scaled_theme
 using ProjecturedPlatform.WidgetModule: WidgetButton, WidgetCheckbox, WidgetLabel,
     WidgetRadioGroup, WidgetTabbedPane, WidgetTheme, WidgetToGraphics
 
@@ -93,7 +93,7 @@ end
     scaled = draw(appearance, button)
     # The padding of a control is `top` above, `bottom` below and `left`, `right`
     # at the sides; at a scale of 1.5 each side grows by half of it, rounded.
-    padding = get_theme_defaults(WidgetTheme).control_padding
+    padding = get_theme_value(WidgetTheme, :control_padding)
     grown(side) = round(Int, 1.5 * Int(side[])) - Int(side[])
     @test (scaled.w - default[button].w, scaled.h - default[button].h) ==
           (grown(padding.left) + grown(padding.right), grown(padding.top) + grown(padding.bottom))

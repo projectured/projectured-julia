@@ -18,7 +18,7 @@ using ProjecturedPlatform
 
 using ProjecturedChart: ChartModule
 using ProjecturedKernel: AgentModule, CellModule, DocumentModule, EditorModule, EventModule,
-    GestureBindingModule, GestureModule, IntentModule, IoMapModule, OperationModule,
+    GestureBindingModule, GestureModule, ImmutableModule, IntentModule, IoMapModule, OperationModule,
     ProjectionModule, ReferenceModule, ToolModule
 using ProjecturedPlatform: AssistantModule, CollectionModule, DomainModule, DraggingModule,
     GraphicsModule, LayoutModule, ProjectionAlgebraModule, StyleModule, TooltipModule,
