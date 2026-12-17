@@ -39,7 +39,10 @@ report on the jobs finds it.
 The budget of a start, under a lock: the caps of the running jobs and the new
 cap are three quarters of the memory of the machine at most together, or
 BOUNDED_RUN_TOTAL (for example 48G), and the memory that is available now holds
-the new cap and a reserve of 6 GiB. With `--cores N`, the job also gets N cores of
+the new cap and a reserve of 6 GiB. The first 8 GiB of the caps of small jobs, with a
+cap of 4 GiB at most, do not count in this total, so a small job does not wait for
+the end of a large one. All caps together are never more than the memory of the
+machine. With `--cores N`, the job also gets N cores of
 the pool that no running job holds, and its command runs on them only. The pool
 leaves the first quarter of the cores to the person at the machine, and it leaves
 out each core that the kernel keeps for measurements (isolated, nohz_full).
@@ -87,6 +90,8 @@ CGROUP_ROOT = Path("/sys/fs/cgroup")
 CPU_ROOT = Path("/sys/devices/system/cpu")
 GIB = 1024 ** 3
 RESERVE = 6 * GIB    # memory that stays free when a job starts with its whole cap
+SMALL_CAP = 4 * GIB  # a job with this cap at most is small
+SMALL_EXTRA = 8 * GIB  # the caps of small jobs that do not count in the total
 TERM_GRACE = 20      # seconds from SIGTERM to SIGKILL of the command
 SAMPLE_WAIT = 5      # seconds for julia to print its stacks after SIGUSR1
 BACKSTOP = 120       # seconds after the bound when systemd ends the unit
@@ -431,17 +436,26 @@ def read_total():
     return parse_size(named) if named else read_machine_memory("MemTotal") * 3 // 4
 
 
-def check_room(memory, cores=0):
+def count_caps(caps, extra):
+    """The bytes of the caps that count in the total: all but the first `extra` bytes of the small ones."""
+    small = sum(cap for cap in caps if cap <= SMALL_CAP)
+    return sum(caps) - min(small, extra)
+
+
+def check_room(memory, cores=0, grown=None):
     """Whether a job of `memory` and `cores` fits now: the text of the budget and the cores
-    that it gets."""
+    that it gets. `grown` is the name of a running job that gets the cap `memory`."""
     available = read_machine_memory("MemAvailable")
     total = read_total()
+    extra = max(0, min(SMALL_EXTRA, read_machine_memory("MemTotal") - total))
     running = [job for job in list_jobs() if job.get_state() in ("running", "starting")]
     caps = sum(job.meta["memory"] for job in running)
     used = sum(job.get_usage()["memory"] or 0 for job in running)
     # What the running jobs can still take, each up to its cap: the total bounds it.
     growth = sum(max(0, job.meta["memory"] - (job.get_usage()["memory"] or 0)) for job in running)
-    is_room = caps + memory <= total and available - memory >= RESERVE
+    old = sum(job.meta["memory"] for job in running if job.name == grown)
+    new_caps = [job.meta["memory"] for job in running if job.name != grown] + [memory]
+    is_room = count_caps(new_caps, extra) <= total and available - (memory - old) >= RESERVE
     held = set()
     for job in running:
         held.update(job.meta.get("cores") or [])
@@ -450,7 +464,8 @@ def check_room(memory, cores=0):
     is_room = is_room and len(chosen) == cores
     text = (f"available {format_size(available)}, {len(running)} running jobs with caps "
             f"{format_size(caps)} using {format_size(used)} (can grow {format_size(growth)}), "
-            f"new cap {format_size(memory)}, total of caps {format_size(total)}, reserve {format_size(RESERVE)}")
+            f"new cap {format_size(memory)}, total of caps {format_size(total)} and {format_size(extra)} for jobs "
+            f"up to {format_size(SMALL_CAP)}, reserve {format_size(RESERVE)}")
     if cores:
         text += f", cores {len(free)} free of {cores}"
     return is_room, text, chosen
@@ -797,7 +812,7 @@ def command_grow(arguments):
         if new <= old:
             print(f"{name}: cap {format_size(old)}, no change", flush=True)
             return 0
-        is_room, room, _ = check_room(new - old)
+        is_room, room, _ = check_room(new, grown=name)
         if not is_room:
             print(f"{name}: no room to grow to {format_size(new)}: {room}", flush=True)
             return 3
@@ -1034,6 +1049,28 @@ def command_selftest(_arguments):
     def start(name, *command, memory="64M", bound="60s"):
         run("start", f"{prefix}-{name}", "--memory", memory, "--time", bound, "--", *command, check=0)
 
+    def check_small_jobs():
+        """The rule for small jobs, with jobs that only sleep and a total of 5 GiB."""
+        folder = root / "small"
+        folder.mkdir()
+        budget = dict(environment, BOUNDED_RUN_ROOT=str(folder), BOUNDED_RUN_TOTAL="5G")
+
+        def ask(*words):
+            return subprocess.run([*me, *words], env=budget, capture_output=True, text=True, timeout=60).returncode
+
+        def ask_start(name, memory):
+            return ask("start", f"{prefix}-{name}", "--memory", memory, "--time", "60s", "--", "sleep", "300")
+
+        try:
+            expect(ask_start("large", "4500M") == 0 and ask_start("small-a", "4G") == 0 and ask_start("small-b", "3G") == 0,
+                   "small jobs start beside a large job that fills the total")
+            expect(ask_start("large-b", "4500M") == 3, "a second large job has no room beside them")
+            expect(ask_start("small-c", "2G") == 3, "small jobs above their 8 GiB count in the total")
+            expect(ask("grow", f"{prefix}-small-b", "4G") == 0, "a small job grows inside the 8 GiB")
+            expect(ask("grow", f"{prefix}-small-b", "4500M") == 3, "a job that grows above 4 GiB counts as a large one")
+        finally:
+            ask("stop", "--all")
+
     has_julia = shutil.which("julia") is not None
     # A wait for room looks each 30 s, so this one runs beside the other checks.
     waiting = subprocess.Popen([*me, "start", f"{prefix}-wait", "--memory", "100000G", "--wait-for-room", "1s",
@@ -1153,6 +1190,7 @@ def command_selftest(_arguments):
         expect(not (root / f"{prefix}-old").exists() and (root / f"{prefix}-recent").exists(),
                f"a start removes a job that ended more than {OLD_JOB_DAYS} days ago, and keeps a newer one")
         run("watch", f"{prefix}-after", "--every", "1", "--timeout", "30s")
+        check_small_jobs()
         run("clean", check=0)
         expect(not any(root.glob(f"{prefix}-*")), "clean removes every ended job")
         expect(f"{prefix}-code" in (root / "ended.jsonl").read_text(), "a removed job keeps its line")
