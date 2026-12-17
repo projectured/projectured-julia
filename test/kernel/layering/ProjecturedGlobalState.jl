@@ -53,7 +53,6 @@ const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
     "ProjecturedPlatform.DisplayModule._SESSION_LOCK is a lock" => _END_SESSION,
     "ProjecturedPlatform.DomainModule._CANDIDATE_CACHE is a table" => _END_CACHE,
     "ProjecturedPlatform.DomainModule._CONCRETE_CACHE is a table" => _END_CACHE,
-    "ProjecturedPlatform.GraphicsModule._checker_counter is a reference cell" => _END_CACHE,
     "ProjecturedPlatform.MessageLogModule._SESSION_MESSAGE_LOG_STORE is a value of type `MessageLogStore`" => _END_SESSION,
     "ProjecturedPlatform.SerializationModule._PRED_NAMES is a table" => _END_CACHE,
     "ProjecturedPlatform.SerializationModule._PRED_NAMES_LOCK is a lock" => _END_SESSION,
