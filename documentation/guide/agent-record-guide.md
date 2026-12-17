@@ -56,6 +56,7 @@ session works, so `tool/run-tests.jl` writes a line for each step. Each line has
 | `worker start`, `worker ready` | the start of a worker process |
 | `revise start`, `revise end` | the apply of an edit by a worker |
 | `load start`, `load end` | the load of a test package |
+| `tree open start`, `tree open end` | the wait of a run with `--tree` until the holder of its worktree has the edits |
 | `list start`, `list end` | the choice of the parts of a suite |
 | `part start`, `part end` | one part; the end has its counts, its times and its memory |
 

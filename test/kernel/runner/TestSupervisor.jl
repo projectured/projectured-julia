@@ -1,7 +1,7 @@
 # ============================================================================
 # The supervisor of the worker processes of the runner of the suites.
 #
-# It uses Base only: `tool/run-tests.jl` includes this file and loads no
+# It uses Base and Sockets only: `tool/run-tests.jl` includes this file and loads no
 # package, so the supervisor starts at once and a fault of a part can not end
 # it. ProjecturedKernelTest includes the same file, so its tests run it.
 #
@@ -12,9 +12,14 @@
 # starts a new worker for the next part. A worker over its memory gets the
 # result `memory`, and a worker that ends during a part the result `crash`.
 #
+# With `--tree`, the parts run in forks of a holder in place of workers
+# (TestTreeClient.jl).
+#
 # Each step of the work leaves a line in the record of the agents, when the
 # machine has one (ActivityRecord.jl).
 # ============================================================================
+
+using Sockets: Sockets
 
 include("GitText.jl")
 include("CoverageMap.jl")
@@ -38,7 +43,8 @@ own (600); `only` and `skip`, the filters in the form of the command line;
 of the parts (`all`, `fast` or `slow`; `all`);
 `record`, the path of the record file (none); `stay` and `send`, the folder of
 the requests of a session ([`run_test_session`](@ref)), to keep a worker open or to
-send it a request (none); `restart`, a request that starts new workers first;
+send it a request (none); `is_in_tree`, to run the parts in the tree of holders when it
+takes them ([`run_in_test_tree`](@ref)); `restart`, a request that starts new workers first;
 `stop`, a request that ends the session; and `suites`, the pairs of a package
 and the name of a suite in it.
 """
@@ -60,6 +66,7 @@ Base.@kwdef mutable struct TestRunOptions
     record::String = ""
     stay::String = ""
     send::String = ""
+    is_in_tree::Bool = false
     restart::Bool = false
     stop::Bool = false
     suites::Vector{Tuple{String, String}} = Tuple{String, String}[]
@@ -106,6 +113,10 @@ const _RUN_TESTS_USAGE = """
                        FOLDER/requests receives, before each one with the changes of the files
       --send FOLDER    send the other arguments to the session of FOLDER as a request,
                        wait for its end, print its output and give its exit code
+      --tree           run the parts in forks of the holder that the tree of holders of this
+                       machine has for this worktree (~/.cache/projectured-test-tree), and
+                       start the tree when none serves; workers run the parts when the
+                       tree can not take the edits
       --restart        (a request) start new workers before the run
       --stop           (a request) end the session
     """
@@ -129,8 +140,9 @@ function read_test_run_options(arguments::AbstractVector{<:AbstractString})
     k = 1
     while k <= length(words)
         word = words[k]
-        if word in ("--restart", "--stop")
-            word == "--restart" ? (options.restart = true) : (options.stop = true)
+        if word in ("--restart", "--stop", "--tree")
+            word == "--restart" ? (options.restart = true) :
+            word == "--tree" ? (options.is_in_tree = true) : (options.stop = true)
             k += 1
         elseif startswith(word, "--")
             k == length(words) && error("$word needs a value")
@@ -179,6 +191,13 @@ struct _QueuedPart
 end
 
 _part_place(part::_QueuedPart) = part.path * "/" * part.name
+
+# The part of the answer `part` of a worker, whose fields are `fields`.
+function _read_queued_part(package, suite, fields, options::TestRunOptions, home, locator)
+    limit = parse(Float64, fields[5])
+    _QueuedPart(package, suite, fields[2], fields[3], fields[4], limit > 0 ? limit : options.limit,
+                fields[6] == "true", false, home, locator)
+end
 
 mutable struct _Worker
     number::Int
@@ -304,6 +323,10 @@ function run_test_supervisor(arguments::AbstractVector{<:AbstractString}; output
 end
 
 function run_test_supervisor(options::TestRunOptions; output::IO = stdout)
+    if options.is_in_tree
+        code = run_in_test_tree(options; output)
+        code === nothing || return code
+    end
     events = Channel{Tuple{Int, Vector{String}}}(Inf)
     ticker = Timer(_ -> put!(events, (0, ["tick"])), 1.0; interval = 1.0)
     sink = Ref{IO}(output)
@@ -372,8 +395,11 @@ function _run_request!(workers, options, events, columns, sink, output)
     end
     root = _git_text(pwd(), `rev-parse --show-toplevel`)
     isempty(root) || store_and_compare_records(records, columns, root; output)
-    all(r -> r["result"] == "done" && r["fail"] == "0" && r["error"] == "0", records) ? 0 : 1
+    _is_passed(records) ? 0 : 1
 end
+
+# Whether each part ended and passed.
+_is_passed(records) = all(r -> r["result"] == "done" && r["fail"] == "0" && r["error"] == "0", records)
 
 # The next answer of `worker` whose first field is in `kinds`, with the
 # answers of other kinds given to `seen`; `nothing` when the worker ends first.
@@ -449,13 +475,10 @@ function _list_queued_parts(workers, options::TestRunOptions, events::Channel,
                 return nothing
             end
             fields[1] == "listed" && break
-            limit = parse(Float64, fields[5])
             # A session keeps its workers with every package, and runs a part by its place.
             home, locator = isempty(options.stay) && length(fields) >= 8 ?
                 (fields[7], fields[8]) : (package, "")
-            push!(queue, _QueuedPart(package, suite, fields[2], fields[3], fields[4],
-                                     limit > 0 ? limit : options.limit, fields[6] == "true",
-                                     false, home, locator))
+            push!(queue, _read_queued_part(package, suite, fields, options, home, locator))
         end
     end
     println(output, "$(length(queue)) parts to run.")
@@ -563,7 +586,8 @@ const _LEAST_WORKER_MEMORY = 3 * 2^29
 
 # The peak of each part (`SUITE/NAME`) in the record of `--memory-from`; with `auto`, in
 # the stored records of the commits before the fork of the repository at `root` from
-# `main`, each part from the newest record that holds it.
+# `main`, each part from the newest record that holds its peak: a part that ran in the tree of
+# holders, or that stopped, has the peak 0.
 function _record_peaks(options::TestRunOptions, root::AbstractString = pwd())
     paths = options.memory_from != "auto" ? filter(isfile, [options.memory_from]) :
         filter(isfile, [joinpath(test_record_store(), repository_name(root), commit[1:12] * ".tsv")
@@ -573,7 +597,8 @@ function _record_peaks(options::TestRunOptions, root::AbstractString = pwd())
         found = Dict{String, Int}()
         for row in last(_read_record_rows(path))
             peak = tryparse(Int, get(row, "peak_bytes", ""))
-            peak === nothing || (found[_record_key(row)] = max(peak, get(found, _record_key(row), 0)))
+            (peak === nothing || peak == 0) && continue
+            found[_record_key(row)] = max(peak, get(found, _record_key(row), 0))
         end
         for (key, peak) in found
             get!(peaks, key, peak)                       # a newer record keeps its peak
@@ -777,8 +802,11 @@ function _check_workers!(workers, options::TestRunOptions, output::IO)
     end
 end
 
-function _stopped_record(worker::_Worker, result::String, columns::Vector{String})
-    part = worker.part
+_stopped_record(worker::_Worker, result::String, columns::Vector{String}) =
+    _make_stopped_record(worker.part, result, worker.started == 0.0 ? 0.0 : time() - worker.started, columns)
+
+# The record of a part that stopped with no record of its own.
+function _make_stopped_record(part::_QueuedPart, result::String, seconds::Real, columns::Vector{String})
     values = Dict(column => "0" for column in columns)
     for column in ("repository", "commit")
         values[column] = ""
@@ -786,7 +814,6 @@ function _stopped_record(worker::_Worker, result::String, columns::Vector{String
     values["suite"] = part.path
     values["part"] = part.name
     values["result"] = result
-    seconds = worker.started == 0.0 ? 0.0 : time() - worker.started
     values["seconds"] = string(round(seconds; digits = 3))
     values
 end
@@ -1079,3 +1106,5 @@ function send_test_request(folder::AbstractString, arguments::AbstractVector{<:A
     isfile(log) && print(output, read(log, String))
     parse(Int, strip(read(done, String)))
 end
+
+include("TestTreeClient.jl")
