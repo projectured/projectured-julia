@@ -1,6 +1,6 @@
 # A test gives the same result each time
 
-> **Status (2026-12-17):** the owner asked for this plan. It waits for the approval of the owner. No step is done.
+> **Status (2026-12-17):** approved by the owner. No step is done.
 
 ## 1. The goal
 
@@ -27,7 +27,7 @@ The plan of Giulia for this is [a program has tasks, files and processes](https:
 | 2 | The change happens in Julia, before the port, so that stock Julia checks it. | the owner, 2026-12-17, who agreed to this proposal |
 | 3 | In Giulia, the system gives each test a fixed order of its tasks, a clock of its own and a fixed start for `rand()`. | the owner, 2026-12-17, who agreed to this proposal |
 
-All other choices in this plan are proposals of the assistant.
+All other choices in this plan are proposals of the assistant, which the owner approved with the plan.
 
 **Decision 3 sets a border for this plan.** Julia has no fixed order of threads. So here, a test must give the same result for each order that Julia can take. It does not have to take the same order.
 
