@@ -105,6 +105,18 @@ function run_tree_client_tests()
         end
     end
 
+    @testset "the client waits for a tree that another client starts" begin
+        tool = joinpath(mktempdir(), "bounded-run")
+        write(tool, "#!/bin/sh\necho 'the job is running'\nexit 1\n")
+        chmod(tool, 0o755)
+        rm(joinpath(test_tree_store(), "tree.socket"); force = true)
+        starting = @async (sleep(1); start_false_test_tree(holder))
+        code, text = withenv(() -> run_client("--tree"), "BOUNDED_RUN_BIN" => tool)
+        stop_false_test_tree(fetch(starting))
+        @test code == 0
+        @test occursin("Summary: 1 parts (1 done)", text)
+    end
+
     @testset "workers run what the tree does not take" begin
         tree = start_false_test_tree("status=refused\treason=the worktree has other inputs than the root")
         code, text = run_client("--tree")

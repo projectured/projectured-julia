@@ -66,7 +66,9 @@ function _start_tree(root::AbstractString, folder::AbstractString, output::IO)
     command = `$tool start $_TREE_JOB $_TREE_JOB_LIMITS --replace --cwd $main
                --env JULIA_DEPOT_PATH=$depots -- $julia --startup-file=no --project=$server $script $store`
     answer = IOBuffer()
-    if !success(pipeline(command; stdout = answer, stderr = answer))
+    # bounded-run ends with 3 when the machine has no room for the job. It also fails when the client of
+    # another worktree started the job at the same moment: then the tree comes.
+    if run(pipeline(ignorestatus(command); stdout = answer, stderr = answer)).exitcode == 3
         println(output, "The tree of holders can not start: ", first(split(String(take!(answer)), '\n')))
         return nothing
     end
