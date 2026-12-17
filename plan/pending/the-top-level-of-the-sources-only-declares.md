@@ -1,8 +1,9 @@
 # The top level of the sources only declares
 
 > **Status (2026-12-10): approved; steps 1 to 4 are done (`main` f732e9f8a, 9dae231ed,
-> 1c7442b4c, 8982cf753; step 4 with part 5 in omnet-julia, `main` ed16e29ce). Step 5 is in
-> work on the branch `top-level-state`.** The owner
+> 1c7442b4c, 8982cf753; step 4 with part 5 in omnet-julia, `main` ed16e29ce). Parts 1 to 7 of
+> step 5 are done (2026-12-17), the last one, part 6.6, on the branch `last-global-values`. Part 8 of
+> step 5, which is step 5 of the plan of omnet, and step 6 are open.** The owner
 > said "then we can start working on the plan" on 2026-12-10. The owner asked for the
 > design on 2026-12-10 and gave five answers on the same day (section 8). No point is open. The assistant wrote
 > the plan from that discussion. The decisions of section 4 are proposals of the assistant. The same plan for the sources of omnet is
@@ -725,11 +726,19 @@ patterns of examples, and 3 tables with a write.
   when its first program starts.
 - **D42. The SDL values belong to what draws with them** (proposed).
   - A renderer of SDL goes with the textures of the texts that it drew and with the open fonts that
-    it draws them with, in one object. A window and an offscreen renderer each have one.
-  - A backend has one set of open fonts, for all its windows. An offscreen renderer has its own.
-    Who has a set of fonts has one start of SDL_ttf, which counts them, and ends it with the set.
+    it draws them with, in one object (`SdlRenderer`). A window and an offscreen renderer each have
+    one.
+  - A backend has one set of open fonts (`SdlFonts`), for all its windows. An offscreen renderer has
+    its own. Who has a set of fonts has one start of SDL_ttf, which counts them, and ends it with the
+    set. An image of a document measures its size and draws with one set.
   - The pixels in one window unit of the last window that opened, and the held frames, are fields of
     the backend. The size of a display is asked for a backend.
+  - Two values are new facts of the process, on `PROJECTURED_PROCESS_STATE` (proposed, found in the
+    work). `_FONT_LIBRARY_LOCK` guards the open and the close of a font: SDL_ttf has one font
+    library and one count of its starts in a process, with no lock of its own, and an offscreen
+    render can run on another thread. `_PROBED_PIXELS_PER_WINDOW_UNIT` is what the first window of
+    the process measured, beside the probed density: the density is probed once for a process, so
+    without the units the first window of a second editor gets half its size on a Retina screen.
 
 **The parts of step 5:**
 
@@ -1188,7 +1197,7 @@ patterns of examples, and 3 tables with a write.
          an assistant writes by hand must name a measure.
        - The assistant recommended way B: the projection knew the measure when it made the text.
          The owner chose way B (2026-12-16, section 8).
-     - [ ] 6.6 The last 13 values (Open 2 and Open 3), by D38 to D42, after part 7: the editor of
+     - [x] 6.6 The last 13 values (Open 2 and Open 3), by D38 to D42, after part 7: the editor of
        the REPL, the message log, the system clipboard, the programs of the terminals, and the four
        values of SDL.
        *Found before the work (2026-12-17),* from a read of each reader and writer:
@@ -1198,7 +1207,21 @@ patterns of examples, and 3 tables with a write.
          `MessageLogStore.jl` and `MessageLogCapture.jl` shows both.
        - No step ends the programs of the terminals when the loop of an editor ends and the process
          goes on, as in a REPL. They run until the process ends.
-     - Open 2 and Open 3 are answered by D38 to D42. Open 4 is in part 7.
+       *Done on the branch (2026-12-17), with D38 to D42.* `PROJECTURED_GLOBAL_STATE_KNOWN` is empty.
+       Found in the work:
+       - The file init of `AdaptagramsLayout.jl`, from part 6.1, was not on
+         `PROJECTURED_PROCESS_INITS`, so `test_top_level` of `ProjecturedTest` failed on `main`. The
+         entry is on the list now. The CI does not run this part: it runs `test_integration` and
+         `test_repository`.
+       - The fonts of a window stay open as long as its backend, and the fonts of a video as long as
+         the recording. An image opens its fonts each time, so it costs more. `write_image` of a
+         document with 4 fonts, at a width of 300 pixels: 0.39 ms on `main` and 1.47 ms on the branch
+         with 4 texts, 3.43 ms and 4.93 ms with 40 texts (the median of 200 images, in one process).
+       - The test of the joined inputs needed an SDL session that another part started. It starts SDL
+         itself now.
+       - A button of omnet that copies a text gives its editor to `write_os_clipboard!`. With no
+         editor, the text goes to the system clipboard and not to the clipboard of a test.
+     - Open 2 and Open 3 are answered by D38 to D42. Open 4 is answered in part 7.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
    - The check of a declared type fits D12: only a person or a tool sets its mode, and the
