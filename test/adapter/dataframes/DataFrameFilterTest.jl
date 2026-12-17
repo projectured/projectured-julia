@@ -1,3 +1,4 @@
+using ProjecturedKernel.DocumentModule: DuplicatePolicy, copy_document
 using ProjecturedKernel.SelectionModule: set_selection!
 using ProjecturedPlatform.PrimitiveModule: ReplaceStringRangeOperation
 
@@ -228,12 +229,35 @@ function test_data_frame_filter()
             # A function of the session.
             Core.eval(Main, :(_data_frame_filter_test_is_even(n) = iseven(n)))
             @test findall(first(evaluate("_data_frame_filter_test_is_even(id) && id < 7"))) == [2, 4, 6]
-            # A text that does not parse, an error, and a value that is not true
-            # or false give a reason, and no rows.
-            for text in ("id >", "startswith(id, 1)", "id + 1")
+            # A text that does not parse or compile, an error, and a value that is
+            # not true or false give a reason, and no rows.
+            for text in ("id >", "(const limit = 1; id > limit)", "startswith(id, 1)", "id + 1")
                 pass, reason = evaluate(text)
                 @test pass === nothing && reason isa String
             end
+        end
+
+        @testset "a view compiles its expression once for a text and its columns" begin
+            frame = make_frame()
+            view = DataFrameView(frame)
+            getfield(view.query, :expression)[] = "id > 990"
+            @test view.kept_rows == 991:1000
+            call = view.expression_function.call
+            # A filter of another column and a change of the frame run it again.
+            set_filter!(view, "price", "< 996")
+            frame.id[1] = 995
+            refresh_document!(view)
+            @test 1 in view.kept_rows && view.expression_function.call === call
+            # A new column of a name that the text does not use keeps it.
+            frame.extra = frame.id
+            refresh_document!(view)
+            @test !isempty(view.kept_rows) && view.expression_function.call === call
+            # Another text compiles another function, and a duplicate has its own.
+            getfield(view.query, :expression)[] = "id > 998"
+            @test view.kept_rows != 991:1000 && view.expression_function.call !== call
+            copy = copy_document(DuplicatePolicy(), view)
+            @test copy.kept_rows == view.kept_rows
+            @test copy.expression_function !== view.expression_function
         end
 
         @testset "a name in the expression is a column, except where Julia names something else" begin
