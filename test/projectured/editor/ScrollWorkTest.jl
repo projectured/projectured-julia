@@ -25,6 +25,7 @@ using ProjecturedPlatform.FileSystemModule: Workspace, WorkspaceExplorer, Worksp
     read_filesystem_folder!
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsFence, GraphicsViewport
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 using ProjecturedSDL: ProjecturedSDL
 using ProjecturedSDL.SdlModule: SdlBackend
 
@@ -47,7 +48,7 @@ function _sw_make_julia_editor(backend, count::Int; height::Int = _SW_HEIGHT)
     _app_focus_first_file!(document)
     build_editor(document, projection; backend, tabs = false,
                  window = (; title = "ProjecturEd", width = _SW_WIDTH, height,
-                           opened_window_projections = make_opened_window_projections()))
+                           opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure())))
 end
 
 # The Files pane over 50 folders and 450 files, in a window `height` pixels high.

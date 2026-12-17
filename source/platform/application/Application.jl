@@ -160,7 +160,7 @@ function _make_application_pane_tree(tabs, root::AbstractString, assistant)
 end
 
 """
-    make_application_content_projections(; measure = FontFileMeasure(),
+    make_application_content_projections(; measure::TextMeasure,
                                          appearance::Appearance = Appearance(),
                                          settings = nothing)
         -> Vector{Pair{Type,Any}}
@@ -172,7 +172,7 @@ every loaded domain registers itself with, so the application names no domain.
 A history around a file draws through the row that the undo slice registers.
 A conversation follows the `ConversationSettings` of `settings`.
 """
-function make_application_content_projections(; measure = FontFileMeasure(),
+function make_application_content_projections(; measure::TextMeasure,
                                                appearance::Appearance = Appearance(),
                                                settings::Union{Nothing,Settings} = nothing)
     text_theme = get_scaled_theme!(appearance, TextTheme)
@@ -201,7 +201,7 @@ function make_application_content_projections(; measure = FontFileMeasure(),
                                          theme = get_scaled_theme!(appearance, WidgetTheme),
                                          graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
                                          text_theme = get_scaled_theme!(appearance, TextTheme)),
-                substitute = FaultToGraphics()))),
+                substitute = FaultToGraphics(; measure)))),
         WorkspaceDocument => ChainingProjection(
             RecursiveProjection(WorkspaceToFileSystem()),
             RecursiveProjection(FaultCatchingProjection(
@@ -212,7 +212,7 @@ function make_application_content_projections(; measure = FontFileMeasure(),
                                          theme = get_scaled_theme!(appearance, WidgetTheme),
                                          graphics_theme = get_scaled_theme!(appearance, GraphicsTheme),
                                          text_theme = get_scaled_theme!(appearance, TextTheme)),
-                substitute = FaultToGraphics()))),
+                substitute = FaultToGraphics(; measure)))),
         # A tab of its own: the pane group hands the assistant's own split pane
         # to a fresh renderer, rather than re-entering the one already dispatching
         # on it — a tab's content is read through `print_child`, which does not
@@ -244,7 +244,7 @@ function make_application_content_projections(; measure = FontFileMeasure(),
 end
 
 """
-    make_application_projection(; measure = FontFileMeasure(),
+    make_application_projection(; measure::TextMeasure,
                                 appearance::Appearance = Appearance(), settings = nothing)
 
 How the content of the application window is drawn: the pane tree or the
@@ -254,7 +254,7 @@ workbench, and the domains inside it. A conversation follows the
 It is the **content** alone. The wrappers of `build_editor` that
 [`make_application_wrappers`](@ref) names go over it.
 """
-function make_application_projection(; measure = FontFileMeasure(),
+function make_application_projection(; measure::TextMeasure,
                                      appearance::Appearance = Appearance(),
                                      settings::Union{Nothing,Settings} = nothing)
     content = make_application_content_projections(; measure, appearance, settings)
@@ -262,8 +262,8 @@ function make_application_projection(; measure = FontFileMeasure(),
 end
 
 """
-    make_application_wrappers(; root = pwd(), assistant = nothing, status_bar = true,
-                              measure = FontFileMeasure(),
+    make_application_wrappers(; measure::TextMeasure, root = pwd(), assistant = nothing,
+                              status_bar = true,
                               appearance::Appearance = Appearance(),
                               document = nothing) -> NamedTuple
 
@@ -288,8 +288,8 @@ clipboard, so another program and a paste at a caret get what was copied last.
 log records into the first gesture log that its tabs show, which a file or a
 take gave before the editor existed.
 """
-make_application_wrappers(; root::AbstractString = pwd(), assistant = nothing,
-                          status_bar::Bool = true, measure = FontFileMeasure(),
+make_application_wrappers(; measure::TextMeasure, root::AbstractString = pwd(),
+                          assistant = nothing, status_bar::Bool = true,
                           appearance::Appearance = Appearance(), document = nothing) =
     (; undo = true,
        shell = (; assistant = _make_assistant_factory(assistant),
@@ -338,7 +338,7 @@ capture is installed.
 function make_application_window(paths::AbstractVector;
                                  root::AbstractString = pwd(), assistant = nothing,
                                  status_bar::Bool = true,
-                                 measure = FontFileMeasure(),
+                                 measure::TextMeasure = FontFileMeasure(),
                                  appearance::Appearance = Appearance(),
                                  settings::Settings = make_settings())
     # The caller's `build_editor` adds the appearance and the settings wrappers.
@@ -573,7 +573,7 @@ end
                     context = nothing, agent_command = nothing,
                     width = nothing, height = nothing, fault_policy = nothing,
                     appearance = load_appearance!(Appearance()),
-                    settings_file = get_settings_file())
+                    measure = FontFileMeasure(), settings_file = get_settings_file())
 
 Open the ProjecturEd application with the files at `paths`, and run it until the
 window closes.
@@ -595,6 +595,8 @@ window closes.
   tab for the next start; a value given here wins for this run.
 - `fault_policy` is what the editor does with a fault, for this run. `nothing`
   leaves it to the settings; `make_strict_fault_policy()` stops at the first one.
+- `measure` is the `TextMeasure` of every text of the window. The default makes a
+  `FontFileMeasure`, which holds the fonts that the window parsed.
 - `settings_file` is the settings file of the window, `settings.toml` in the
   configuration folder by default. The settings start from their defaults, then
   the file, then the environment variables, then `fault_policy`; a later source
@@ -619,7 +621,7 @@ function run_application(paths::AbstractString...;
                          agent_command::Union{AbstractString,Nothing} = nothing,
                          width = nothing, height = nothing,
                          fault_policy::Union{FaultPolicy,Nothing} = nothing,
-                         measure = FontFileMeasure(),
+                         measure::TextMeasure = FontFileMeasure(),
                          appearance::Appearance = load_appearance!(Appearance()),
                          settings_file::Union{AbstractString,Nothing} = get_settings_file())
     settings = make_application_settings(settings_file; fault_policy, assistant, model,
@@ -648,7 +650,7 @@ end
 # is the model of the assistant in place of the one that the settings name.
 function _make_application_editor(paths::Vector{String}, settings; backend,
                                   root::AbstractString, width = nothing, height = nothing,
-                                  measure = FontFileMeasure(), appearance::Appearance,
+                                  measure::TextMeasure, appearance::Appearance,
                                   llm = nothing)
     start = get_settings_group!(settings, StartSettings)
     index = get_settings_group!(settings, AssistantIndexSettings)

@@ -501,7 +501,7 @@ function test_sequencechart_projection()
             # place of that character on its drawn line.
             function point_in(path, k)
                 place = map_reference_forward(p, stage2, characters(path, k - 1, k))
-                box = place === nothing ? nothing : find_reference_box(stage2.output, place; measure = p.measure)
+                box = place === nothing ? nothing : find_reference_box(stage2.output, place)
                 box === nothing ? (-1, -1) : (box.x + max(1, box.width ÷ 4), box.y + box.height ÷ 2)
             end
             alt = ModifierKeys(; alt = true)

@@ -24,6 +24,7 @@ using ProjecturedPlatform.NaturalModule: parse_natural_text
 using ProjecturedPlatform.PaneModule: close_pane!, find_pane, show_pane!
 using ProjecturedPlatform.SettingsModule: get_settings_group!, make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 using ProjecturedPlatform.UndoModule: HistorySettings
 
 # The stores that keep something in each cycle on main, each as a part of the path
@@ -98,10 +99,11 @@ function _mc_make_window(directory)
     document = _app_focus_first_file!(make_application_document([joinpath(directory, "list.json")];
                                                                 root = directory, settings))
     backend = HeadlessBackend()
-    editor = build_editor(document, make_application_projection(); backend, settings,
+    measure = FontFileMeasure()
+    editor = build_editor(document, make_application_projection(; measure); backend, settings,
                           window = (; title = "ProjecturEd", width = 1600, height = 1000,
-                                    opened_window_projections = make_opened_window_projections()),
-                          make_application_wrappers(; root = directory, document)...)
+                                    opened_window_projections = make_opened_window_projections(; measure)),
+                          make_application_wrappers(; measure, root = directory, document)...)
     start_application!(editor)
     drain_operations!(editor)
     run_frame!(editor)

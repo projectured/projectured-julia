@@ -74,7 +74,7 @@ end
         GraphicsCircle(180, 30, 20; color = StyleColor(60 / 255, 120 / 255, 220 / 255, 200 / 255)),
         GraphicsLine(10, 70, 200, 70; color = color_black, width=2),
         GraphicsArc(220, 30, 15; width = 4, start_angle = 30, sweep_angle = 200, color = color_black),
-        GraphicsText("Hello PDF — café", 12, 80; font = fnt, color = StyleColor(20 / 255, 20 / 255, 20 / 255, 1.0)),
+        GraphicsText("Hello PDF — café", 12, 80; font = fnt, measure = FontFileMeasure(), color = StyleColor(20 / 255, 20 / 255, 20 / 255, 1.0)),
     ])
     filename = tempname() * ".pdf"
     write_pdf(canvas, filename; width=240, height=120)
@@ -126,7 +126,7 @@ end
 # A tall stack of text lines used by the pagination tests.
 function _tall_canvas(nlines)
     fnt = StyleModule.StyleFont("DejaVu Sans", 18)
-    GraphicsCanvas(Any[GraphicsText("paginated line $(i+1)", 10, 10 + 20i; font = fnt, color = StyleColor(20 / 255, 20 / 255, 20 / 255, 1.0))
+    GraphicsCanvas(Any[GraphicsText("paginated line $(i+1)", 10, 10 + 20i; font = fnt, measure = FontFileMeasure(), color = StyleColor(20 / 255, 20 / 255, 20 / 255, 1.0))
                        for i in 0:(nlines - 1)])
 end
 
@@ -193,7 +193,7 @@ end
     # printer sees it, so a larger font here is a font scaled by an `Appearance`.
     appearance = Appearance(scale = AppearanceScale(font_scale = 1.5))
     scaled_font = scale_theme_value(font, appearance)
-    canvas = GraphicsCanvas([GraphicsText("zoom", 10, 10; font = scaled_font, color = color_black)])
+    canvas = GraphicsCanvas([GraphicsText("zoom", 10, 10; font = scaled_font, measure = FontFileMeasure(), color = color_black)])
     filename = tempname() * ".pdf"
     try
         size = font_logical_size(scaled_font)
@@ -204,7 +204,7 @@ end
         # The baseline sits the ascent of the text's box at that size below the
         # top of the text, the same whole pixel every backend draws it at.
         m = match(r"1 0 0 1 ([\d.]+) ([\d.]+) Tm", content)
-        _, ascent, _ = compute_text_extent("zoom", scaled_font)
+        _, ascent, _ = compute_text_extent(FontFileMeasure(), "zoom", scaled_font)
         @test parse(Float64, m.captures[2]) ≈ 80 - (10 + ascent) atol=0.01
     finally
         rm(filename; force=true)
@@ -215,8 +215,9 @@ end
     # A–V is −62 font units in Ubuntu, so the V moves 62 thousandths of the size
     # to the left: a positive adjustment in the `TJ` array.
     font = StyleModule.StyleFont("Ubuntu", 20)
-    ttf = load_truetype_font(compute_font_path(font))
-    canvas = GraphicsCanvas([GraphicsText("AV", 10, 10; font, color = color_black)])
+    store = StyleModule.FontStore()
+    ttf = load_truetype_font(store, compute_font_path(font))
+    canvas = GraphicsCanvas([GraphicsText("AV", 10, 10; font, measure = FontFileMeasure(), color = color_black)])
     filename = tempname() * ".pdf"
     write_pdf(canvas, filename; width=200, height=80)
     content = _first_content_stream(filename)
@@ -230,8 +231,8 @@ end
     # baseline minus that text's ascent. The file then has one baseline for both.
     baseline = 50
     texts = map((StyleModule.StyleFont("Ubuntu", 20), StyleModule.StyleFont("Ubuntu Mono", 20))) do font
-        _, ascent, _ = compute_text_extent("x", font)
-        GraphicsText("x", 10, baseline - ascent; font, color = color_black)
+        _, ascent, _ = compute_text_extent(FontFileMeasure(), "x", font)
+        GraphicsText("x", 10, baseline - ascent; font, measure = FontFileMeasure(), color = color_black)
     end
     filename = tempname() * ".pdf"
     write_pdf(GraphicsCanvas(collect(texts)), filename; width=200, height=80)
@@ -244,14 +245,15 @@ end
 
 @testset "a character that the font lacks is drawn in the font that has it" begin
     font = StyleModule.StyleFont("Ubuntu Mono", 20)
-    primary = load_truetype_font(compute_font_path(font))
+    store = StyleModule.FontStore()
+    primary = load_truetype_font(store, compute_font_path(font))
     check = '✓'
     @test !has_font_glyph(primary, UInt32(check))
-    fallback_file = find_glyph_font_file(font, UInt32(check))
+    fallback_file = find_glyph_font_file(store, font, UInt32(check))
     @test fallback_file isa String && fallback_file != compute_font_path(font)
-    fallback = load_truetype_font(fallback_file)
+    fallback = load_truetype_font(store, fallback_file)
     # U+FE0F asks for emoji presentation; it has no width, and the writer drops it.
-    canvas = GraphicsCanvas([GraphicsText("ok $(check)️", 10, 10; font, color = color_black)])
+    canvas = GraphicsCanvas([GraphicsText("ok $(check)️", 10, 10; font, measure = FontFileMeasure(), color = color_black)])
     filename = tempname() * ".pdf"
     write_pdf(canvas, filename; width=200, height=80)
     # The file with each byte outside ASCII replaced, so a regular expression can read it.
@@ -273,7 +275,7 @@ end
     # The writer embeds a font as `/FontFile2`, which holds TrueType outlines. A
     # CFF font has none, so a fallback font in that form is skipped.
     @test PdfModule._is_embeddable_font(fallback)
-    @test !PdfModule._is_embeddable_font(load_truetype_font(compute_font_path(StyleModule.StyleFont("Inconsolata", 18))))
+    @test !PdfModule._is_embeddable_font(load_truetype_font(store, compute_font_path(StyleModule.StyleFont("Inconsolata", 18))))
 end
 
 end # test_write_pdf

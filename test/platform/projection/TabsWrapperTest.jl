@@ -86,7 +86,7 @@ function test_tabs_wrapper()
             backend = TabsProbeBackend(), devices = Device[], tabs = false).document
         ).windows[1].content === label
         tree = PaneTree(PaneGroup([PaneTab("own", WidgetLabel("x"))]))
-        @test get_wrapped_document(build_editor(tree, make_tabs_projection(TabsCountingProjection());
+        @test get_wrapped_document(build_editor(tree, make_tabs_projection(TabsCountingProjection(); measure = FontFileMeasure());
             backend = TabsProbeBackend(), devices = Device[]).document
         ).windows[1].content === tree
     end

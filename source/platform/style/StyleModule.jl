@@ -24,7 +24,7 @@ import TOML
 
 # Imported to extend: this module adds a method to each of these.
 import ..CellModule: set_cell_computation!
-import ..DocumentModule: copy_document, get_document_title, get_view_state_fields,
+import ..DocumentModule: copy_document, get_document_title, get_view_state_fields, is_walk_opaque,
                           replace_wrapped_document!
 import ..OperationModule: evaluate_operation
 import ..SerializationModule: is_pred_constructible, pred_arguments, make_pred_document,
@@ -107,7 +107,7 @@ export TextMeasure, FontMetrics, StringBox, measure_string, get_font_metrics,
 export LineSpacing, SingleSpacing, MultipleSpacing, ExactSpacing, AtLeastSpacing,
        compute_line_distance, compute_baseline_offset, compute_line_metrics,
        compute_line_baseline, LineBox, compute_line_box
-export TrueTypeFont, load_truetype_font, get_glyph_id, get_glyph_advance_1000,
+export TrueTypeFont, FontStore, find_truetype_font, load_truetype_font, get_glyph_id, get_glyph_advance_1000,
        get_ascent_pixels, measure_text_width, get_kerning, get_vertical_metrics
 
 

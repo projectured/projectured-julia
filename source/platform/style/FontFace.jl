@@ -206,33 +206,31 @@ function get_fallback_font_files(font::StyleFont)
     files
 end
 
-const _FONT_AVAILABLE = Dict{String,Bool}()
-
-_is_font_available(path::AbstractString) =
-    get!(() -> isfile(font_file(path)), _FONT_AVAILABLE, String(path))
-
 """
-    find_glyph_font_file(font, character) -> String or nothing
+    find_glyph_font_file(store::FontStore, font, character) -> String or nothing
 
 The file of the face that draws `character` in a text set in `font`: the file
 that [`compute_font_path`](@ref) gives when its face carries the character, else
 the first file of [`get_fallback_font_files`](@ref) that does. `nothing` when no
 face carries it, and the caller then draws the character in its own font, which
 draws the missing-glyph box. A fallback file that is not installed is skipped.
+`store` holds the fonts that the search parses.
 
 A character outside the basic plane is nearly always a pictograph, and Noto
 Emoji draws it even when the font carries one: DejaVu Sans does, in a style of
 its own.
 """
-function find_glyph_font_file(font::StyleFont, character::UInt32)
-    character > 0xFFFF && _has_file_glyph(_EMOJI_FONT_PATH, character) && return _EMOJI_FONT_PATH
+function find_glyph_font_file(store::FontStore, font::StyleFont, character::UInt32)
+    character > 0xFFFF && _has_file_glyph(store, _EMOJI_FONT_PATH, character) && return _EMOJI_FONT_PATH
     path = compute_font_path(font)
-    has_font_glyph(load_truetype_font(path), character) && return path
+    has_font_glyph(load_truetype_font(store, path), character) && return path
     for fallback in get_fallback_font_files(font)
-        _has_file_glyph(fallback, character) && return fallback
+        _has_file_glyph(store, fallback, character) && return fallback
     end
     nothing
 end
 
-_has_file_glyph(path::AbstractString, character::UInt32) =
-    _is_font_available(path) && has_font_glyph(load_truetype_font(path), character)
+function _has_file_glyph(store::FontStore, path::AbstractString, character::UInt32)
+    font = find_truetype_font(store, path)
+    font !== nothing && has_font_glyph(font, character)
+end

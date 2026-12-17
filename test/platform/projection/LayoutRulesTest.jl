@@ -41,8 +41,10 @@ using ProjecturedPlatform.WidgetModule: WidgetAccordion, WidgetAlert, WidgetAvat
     WidgetToGraphics, WidgetToggle, WidgetToggleGroup, WidgetToolbar, WidgetToolbarItem,
     WidgetTooltip, WidgetTransformPane, WidgetTree, WidgetTreeNode, make_widget_table_row
 
-_rules_projection() = RecursiveProjection(TypeDispatchingProjection(
-    WidgetToGraphics(; measure = FixedMeasure(10, 18, 6, 0)).dispatch))
+# A check of an extent measures each character as 10 pixels wide. A check of the ink
+# gives a `FontFileMeasure`, which measures the box that the screen draws.
+_rules_projection(measure = FixedMeasure(10, 18, 6, 0)) =
+    RecursiveProjection(TypeDispatchingProjection(WidgetToGraphics(; measure).dispatch))
 
 _rules_cell(value) = value === nothing ? nothing : Cell(Int32(value))
 
@@ -61,8 +63,8 @@ function _rules_context(axis::Symbol, minimum, maximum)
 end
 
 # What `document` draws on `axis` in the range `(minimum, maximum)`.
-function _rules_drawn(document, axis::Symbol, minimum, maximum)
-    output = print_document(_rules_projection(), nothing, document, _rules_context(axis, minimum, maximum)).output
+function _rules_drawn(document, axis::Symbol, minimum, maximum; projection = _rules_projection())
+    output = print_document(projection, nothing, document, _rules_context(axis, minimum, maximum)).output
     axis === :width ? Int(output.w[]) : Int(output.h[])
 end
 
@@ -204,43 +206,38 @@ end
 # canvas, or `nothing` for no ink. A canvas gives no box of its own here: only its
 # leaves count, so ink past the extent that a canvas reports shows. A viewport clips
 # its content, so its box is its ink.
-function _rules_ink_box(node, measure)
+function _rules_ink_box(node)
     bounds = ContentBounds()
-    _rules_extend_ink!(bounds, node, (0, 0), measure)
+    _rules_extend_ink!(bounds, node, (0, 0))
     get_content_box(bounds)
 end
 
-function _rules_extend_ink!(bounds, node, origin, measure)
+function _rules_extend_ink!(bounds, node, origin)
     node = unwrap_cell(node)
     if node isa GraphicsCanvas
         elements = unwrap_cell(getfield(node, :elements))
         elements isa ListNode && return
         inner = (origin[1] + Int(node.x), origin[2] + Int(node.y))
         for element in elements
-            _rules_extend_ink!(bounds, element, inner, measure)
+            _rules_extend_ink!(bounds, element, inner)
         end
     else
-        extend_element_bounds!(bounds, node, origin; measure)
+        extend_element_bounds!(bounds, node, origin)
     end
 end
 
 # Whether the ink of `document` lies inside the extent that its output reports, in
 # the range `(minimum, maximum)` on `axis`.
 _rules_is_ink_inside(document, axis::Symbol, minimum, maximum) =
-    _rules_is_ink_inside(print_document(_rules_projection(), nothing, document,
+    _rules_is_ink_inside(print_document(_rules_projection(FontFileMeasure()), nothing, document,
                                         _rules_context(axis, minimum, maximum)).output)
 
 # Whether the ink of `output` lies inside the extent that it reports.
 function _rules_is_ink_inside(output)
-    # The widgets measure a text with the fixed measure of the projection, and a plain
-    # string inside a widget with the font files, so a text is inside when its box is
-    # inside under one of the two.
-    any((FixedMeasure(10, 18, 6, 0), FontFileMeasure())) do measure
-        box = _rules_ink_box(output, measure)
-        box === nothing && return true
-        (x0, y0, x1, y1) = box
-        x0 >= 0 && x1 <= Int(output.w[]) && y0 >= 0 && y1 <= Int(output.h[])
-    end
+    box = _rules_ink_box(output)
+    box === nothing && return true
+    (x0, y0, x1, y1) = box
+    x0 >= 0 && x1 <= Int(output.w[]) && y0 >= 0 && y1 <= Int(output.h[])
 end
 
 # The types whose sample draws past the extent that it reports in some state: the
@@ -253,14 +250,15 @@ const _RULES_INK_BROKEN = Set{Symbol}([
     :WidgetRadioGroup, :WidgetScrollBar, :WidgetTabbedPane,
     :WidgetTooltip])
 
-# Each state of a sample: no range, and the five ranges of `_rules_measure`, on each axis.
+# Each state of a sample: no range, and five ranges around its natural extent, on each axis.
 function _rules_check_ink(name::Symbol, make)
     inside = true
     failing = Tuple{Symbol,Any,Any}[]
     for axis in (:width, :height)
-        m = _rules_measure(make, axis)
-        for (minimum, maximum) in ((nothing, nothing), (m.more, m.more), (0, m.more), (m.more, nothing),
-                                   (0, m.less), (m.less, m.less))
+        natural = _rules_drawn(make(), axis, nothing, nothing; projection = _rules_projection(FontFileMeasure()))
+        more, less = natural + 200, max(natural ÷ 2, 1)
+        for (minimum, maximum) in ((nothing, nothing), (more, more), (0, more), (more, nothing),
+                                   (0, less), (less, less))
             _rules_is_ink_inside(make(), axis, minimum, maximum) && continue
             inside = false
             push!(failing, (axis, minimum, maximum))
@@ -329,7 +327,7 @@ const _RULES_CUT_BROKEN = Set{String}([])
 # With no range, the long content of a sample draws no ink past the box, and on each
 # axis on which the type sets its size the box is as large as with the short content.
 function _rules_check_cut(name, make_short, make_long, axes)
-    print_free(make) = print_document(_rules_projection(), nothing, make(), PrinterContext()).output
+    print_free(make) = print_document(_rules_projection(FontFileMeasure()), nothing, make(), PrinterContext()).output
     short = print_free(make_short)
     long = print_free(make_long)
     get_extent(output, axis) = axis === :width ? Int(output.w[]) : Int(output.h[])
@@ -384,7 +382,8 @@ const _RULES_CONSTRAINT_BROKEN = Set{String}([])
 # The constraint, the first child of the container, draws `expected` on `axis`, and
 # draws no ink past its box.
 function _rules_check_constraint(name, make, axis, minimum, maximum, expected)
-    iomap = print_document(_rules_projection(), nothing, make(), _rules_context(axis, minimum, maximum))
+    iomap = print_document(_rules_projection(FontFileMeasure()), nothing, make(),
+                           _rules_context(axis, minimum, maximum))
     output = last(first(getfield(iomap, :child_iomaps)[])).output
     drawn = axis === :width ? Int(output.w[]) : Int(output.h[])
     inside = _rules_is_ink_inside(output)

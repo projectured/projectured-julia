@@ -1,5 +1,5 @@
 using ProjecturedPlatform: StyleModule
-using ProjecturedPlatform.StyleModule: StyleFont, _FONT_DIR, compute_font_path,
+using ProjecturedPlatform.StyleModule: FontStore, StyleFont, _FONT_DIR, compute_font_path,
     find_font_face, get_font_face_path, get_font_families, get_font_weights,
     load_truetype_font, with_font_size
 
@@ -11,10 +11,11 @@ function test_font_face()
     faces = StyleModule._FONT_FACES
 
     @testset "each face is what its file declares" begin
+        store = FontStore()
         for face in faces
             path = get_font_face_path(face)
             @test isfile(path)
-            font = load_truetype_font(path)
+            font = load_truetype_font(store, path)
             @test font.weight_class == face.weight
             @test font.is_italic == face.italic
         end

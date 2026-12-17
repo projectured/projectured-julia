@@ -343,7 +343,8 @@ const _HELD_BAR_TEXT_COLOR = (0xff, 0xff, 0xff, 0xff)
 const _HELD_BAR_PART_CHARACTERS = 90
 
 function _make_held_bar_textures(res::SdlWindowResources, parts)
-    make(text) = _make_held_texture(res, text)
+    measure = FontFileMeasure()
+    make(text) = _make_held_texture(res, measure, text)
     shown = [length(part) > _HELD_BAR_PART_CHARACTERS ?
                  string(first(part, _HELD_BAR_PART_CHARACTERS - 1), "…") : String(part)
              for part in parts]
@@ -354,8 +355,8 @@ function _make_held_bar_textures(res::SdlWindowResources, parts)
                      make("The code does not stop. Quit without saving?"))
 end
 
-function _make_held_texture(res::SdlWindowResources, text::AbstractString)
-    rendered = _render_text_surface(text, _HELD_BAR_FONT, res.ratio, _HELD_BAR_TEXT_COLOR)
+function _make_held_texture(res::SdlWindowResources, measure::TextMeasure, text::AbstractString)
+    rendered = _render_text_surface(measure, text, _HELD_BAR_FONT, res.ratio, _HELD_BAR_TEXT_COLOR)
     rendered === nothing && return _HeldTexture(C_NULL, Cint(0), Cint(0))
     surface = first(rendered)
     texture = SDL_CreateTextureFromSurface(res.renderer, surface)

@@ -51,8 +51,6 @@ mutable struct TrueTypeFont
     kern_pairs::Dict{UInt32,Int}  # kern table: (left glyph << 16) | right glyph => font units
 end
 
-const _TTF_CACHE = Dict{String,TrueTypeFont}()
-
 """
     font_file(path) -> String
 
@@ -102,11 +100,47 @@ function font_search_path()
     directories
 end
 
-# The cache is keyed by the path the caller asked for, not by the one that was
-# found: two callers asking for the same font must share one parse, and where it
-# came from is this function's business rather than theirs.
-load_truetype_font(path::AbstractString) =
-    get!(() -> _parse_ttf(read(font_file(path))), _TTF_CACHE, String(path))
+"""
+    FontStore()
+
+The font files that one user of fonts read, each parsed once, at its first use.
+[`find_truetype_font`](@ref) and [`load_truetype_font`](@ref) read it. A
+[`FontFileMeasure`](@ref) holds one, so everything that measures with one measure
+shares its parsed fonts.
+"""
+struct FontStore
+    # From the path that a caller asks for, not the one where the file was found,
+    # to the parsed font, or to `nothing` when the file is not installed.
+    fonts::Dict{String,Union{TrueTypeFont,Nothing}}
+end
+
+FontStore() = FontStore(Dict{String,Union{TrueTypeFont,Nothing}}())
+
+# A parsed font holds the bytes of its file, so a store shows its count alone.
+Base.show(io::IO, store::FontStore) = print(io, "FontStore(", length(store.fonts), " fonts)")
+
+"""
+    find_truetype_font(store::FontStore, path) -> TrueTypeFont or nothing
+
+The parsed font file at `path`, or `nothing` when the file is not installed.
+[`font_file`](@ref) says where the file is.
+"""
+find_truetype_font(store::FontStore, path::AbstractString) =
+    get!(store.fonts, String(path)) do
+        file = font_file(path)
+        isfile(file) ? _parse_ttf(read(file)) : nothing
+    end
+
+"""
+    load_truetype_font(store::FontStore, path) -> TrueTypeFont
+
+The parsed font file at `path`. An error when the file is not installed.
+"""
+function load_truetype_font(store::FontStore, path::AbstractString)
+    font = find_truetype_font(store, path)
+    font === nothing && throw(ArgumentError("The font file $(repr(String(path))) is not installed."))
+    font
+end
 
 # Find a 4-char table tag in the SFNT directory; returns (offset, length) or (0, 0).
 function _find_table(b, tag::String)
@@ -377,75 +411,3 @@ presentation (U+FE0E, U+FE0F). It has no width, and a renderer that does no
 shaping drops it, so a measurer drops it too.
 """
 is_presentation_selector(character::UInt32) = character == 0xFE0E || character == 0xFE0F
-
-# ════════════════════════════════════════════════════════════════════════
-# Vertical metrics
-# ════════════════════════════════════════════════════════════════════════
-#
-# The metrics of a font in whole logical pixels, for a caller that places boxes
-# by their baseline, a math typesetter. The ascent and the descent are those of
-# the box of a text in the font alone (`compute_text_extent`), so a box placed by
-# them sits where a backend draws it. Every function below answers at
-# `font_logical_size(font)`, the size of `font` itself: a font already scaled for
-# its appearance carries its own size, so these functions need no cell of their
-# own to follow a change of the font scale.
-
-_font_metric(font::StyleFont, units::Integer) =
-    round(Int, units * font_logical_size(font) / load_truetype_font(compute_font_path(font)).units_per_em)
-
-"""
-    font_ascent(font::StyleFont) -> Int
-
-The ascent of the box of a text in `font` alone, in whole logical pixels: the
-ascender by FreeType's rule, rounded up. A backend draws the baseline of such a
-text this far below its `y`. A glyph that a fallback font draws can make the box
-of a text taller: `compute_text_extent` gives the box of a given text.
-"""
-font_ascent(font::StyleFont) = compute_text_extent("", font)[2]
-
-"""
-    font_descent(font::StyleFont) -> Int
-
-The descent of the box of a text in `font` alone, from the baseline down, in
-whole logical pixels: the descender by FreeType's rule, rounded up and positive.
-"""
-font_descent(font::StyleFont) = compute_text_extent("", font)[3]
-
-"""
-    font_line_height(font::StyleFont) -> Int
-
-The height of the box of a text in `font` alone: its ascent and its descent. A
-line of such a text also has the line gap of the font (`compute_line_box`).
-"""
-font_line_height(font::StyleFont) = font_ascent(font) + font_descent(font)
-
-"""
-    font_x_height(font::StyleFont) -> Int
-
-The height of a lowercase `x`, in logical pixels. Math sets the axis — the
-height a fraction bar and a large operator center on — at half of it.
-"""
-font_x_height(font::StyleFont) = _font_metric(font, load_truetype_font(compute_font_path(font)).x_height)
-
-"""
-    font_cap_height(font::StyleFont) -> Int
-
-The height of a capital letter, in logical pixels.
-"""
-font_cap_height(font::StyleFont) = _font_metric(font, load_truetype_font(compute_font_path(font)).cap_height)
-
-"""
-    font_glyph_bounds(font::StyleFont, ch) -> (Int, Int)
-
-How far one glyph's ink reaches below and above the baseline, in logical pixels
-(below is negative). `(0, 0)` when the font carries no outline for it.
-
-A caller that tiles a tall delimiter out of the Unicode extension pieces needs
-this: the pieces stack by their ink, not by their text boxes.
-"""
-function font_glyph_bounds(font::StyleFont, ch::AbstractChar)
-    f = load_truetype_font(compute_font_path(font))
-    ymin, ymax = _glyph_bounds(f, ch)
-    scale = font_logical_size(font) / f.units_per_em
-    (round(Int, ymin * scale), round(Int, ymax * scale))
-end

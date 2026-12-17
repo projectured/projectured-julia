@@ -154,7 +154,7 @@ function _make_gesture_log_panel(projection, options, appearance)
     theme = appearance isa Appearance ? make_scaled_theme(make_gesture_log_panel_theme(), appearance) :
                                         make_gesture_log_panel_theme()
     widget_theme = appearance isa Appearance ? get_scaled_theme!(appearance, WidgetTheme) : nothing
-    content = make_gesture_log_content_projection(; measure = get(options, :measure, FontFileMeasure()),
+    content = make_gesture_log_content_projection(; measure = get(FontFileMeasure, options, :measure),
                                                     operation_width = get(options, :operation_width, 60),
                                                     theme)
     # A background that the options name replaces the one of the theme.

@@ -180,7 +180,8 @@ function run_application_workload(files::AbstractVector{<:Pair}; steps::Abstract
         editor = Base.CoreLogging.with_logger(logger) do
             run_editor!(; wait = false) do
                 _make_application_editor(String[], settings; backend, root = directory,
-                                         width = 1280, height = 800, appearance = Appearance(),
+                                         width = 1280, height = 800,
+                                         measure = FontFileMeasure(), appearance = Appearance(),
                                          llm)
             end
         end

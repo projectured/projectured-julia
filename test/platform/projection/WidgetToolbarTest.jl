@@ -103,7 +103,7 @@ end
     for items in (Any[WidgetToolbarItem("Run"; icon = :play), WidgetMenuItem("Save")],
                   Any[WidgetToolbarItem("Run"; icon = :play), WidgetButton("Go")])
         c = print_document(proj, WidgetToolbar(items)).output
-        drawn_width, drawn_height = get_graphics_size(c, _det)
+        drawn_width, drawn_height = get_graphics_size(c)
         @test Int(c.w[]) >= drawn_width && Int(c.h[]) >= drawn_height
     end
     make_items() = Any[WidgetToolbarItem("Run"; icon = :play), WidgetMenuItem("Save")]

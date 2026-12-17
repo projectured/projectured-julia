@@ -567,7 +567,7 @@ function test_chart_projection()
             getfield(chart, :selection)[] = annotate_reference_types(chart,
                 caret(extend_reference(EmptyReference(), FieldReferenceStep("x_axis"), FieldReferenceStep("title")), 2))
             image = map_reference_forward(p, stage, getfield(plot, :selection)[])
-            box = image === nothing ? nothing : find_reference_box(stage.output, image; measure = p.measure)
+            box = image === nothing ? nothing : find_reference_box(stage.output, image)
             @test box !== nothing && abs(box.x - x) <= 3
             @test path_of(read(KeyDown(:right, no_modifier; time = 0.0))) == caret(x_title, 3)
             # A press with Alt in the plot selects, so it starts no zoom.

@@ -618,6 +618,35 @@ patterns of examples, and 3 tables with a write.
   counter in the part, as the example `make_task_group_identifier(tasks)` of 2026-12-11 had it. A
   group of a window file is made before the editor and its parts exist, so two such groups would
   have the same identifier.
+- **D23. A measure of the font files holds the fonts that it parsed** (proposed). `FontFileMeasure`
+  has one field, a `FontStore`: a table from the path of a font file to the parsed font, or to
+  `nothing` when the file is not installed. So `_TTF_CACHE` and `_FONT_AVAILABLE` both go. Each
+  user of fonts has its own store: the projections of an editor share the measure of their
+  builder, and a backend and a PDF writer have one of their own. Measured (2026-12-16): the parse
+  of one font file takes 0.02 to 0.4 ms, and the parsed font takes 0.2 to 2 MB.
+- **D24. No code makes a measure for itself** (proposed), so `compute_text_extent(text, font)`
+  goes: each call names its measure. A `GraphicsText` keeps the measure that its projection placed
+  it with (Open 8, answered by the owner: way B), so the hit test, the bounds, the layouts and the
+  backends read it from the text and take no measure.
+- **D25. Who makes a measure** (proposed): a function that opens a window (`run_application`,
+  `make_application_window`, the window of `display`, and the windows of omnet), a wrapper of
+  `build_editor` that gets no `measure` in its argument, a function that writes a picture
+  or a document to a file, a workload, an example and a test. Three parts of the editor draw when
+  nothing else does, so each makes its own: the safe mode, the busy bar of a held SDL window and
+  the fault line of a video. All other code gets it from its caller, and a backend reads it from
+  each text.
+- **D26. The metric functions of a font take a measure** (proposed): `font_ascent(measure, font)`
+  and the others, so math with a `FixedMeasure` is fixed as a whole. A `FixedMeasure` gives the
+  half of its ascent as the x height, its ascent as the height of a capital, and its box as the
+  ink of a glyph.
+- **D27. The SDL values stay for Open 3** (proposed). `_font_cache` and `_text_texture_cache` hold
+  handles of SDL, not parsed fonts, and `SDL_Quit` ends them for the whole process.
+- **D28. A measure is closed to the generic readers of a document** (proposed). A text of a drawing
+  is a document that a person can search, print and save, and its measure holds the bytes of the
+  fonts. So a walk of the documents does not go into a measure (`is_walk_opaque`), a print of an
+  object shows its type name alone, and a `.pred` file writes `measure = FontFileMeasure()`. A file
+  can not say that two texts share a measure, so each text that it gives back has its own, up to
+  2 MB for each text that is drawn.
 
 **The parts of step 5:**
 
@@ -954,12 +983,61 @@ patterns of examples, and 3 tables with a write.
          reads the group of a command, and a runner of GitHub starts no command in a group of the
          service. The self test now leaves out those checks there. The fault came here with a copy
          of the tool whose start in a group fails, and the corrected self test passes in both forms.
-     - [ ] 6.3 The fonts: a font store in `FontFileMeasure`, in the SDL and web backends and in
-       the PDF writer; the 60 places that write `FontFileMeasure()`.
+     - [x] 6.3 The fonts: a font store in `FontFileMeasure`, and the measure as a field of each
+       text.
+       *Done on the branch `top-level-fonts` of both repositories (2026-12-16), with D23 to D28.*
+       The list of the known values lost 2 lines, `_TTF_CACHE` and `_FONT_AVAILABLE`. Found in
+       the work:
+       - **What a person sees:** nothing changes. The pictures of the 142 examples of
+         `ProjecturedExample`, drawn by SDL with `main` 56c67257a and with the branch, are the
+         same byte for byte.
+       - The SDL and web backends have no measure of their own: they read it from each text. The
+         cache of the SDL textures has the measure in its key. The PDF writer keeps a `FontStore`
+         for the files that it embeds.
+       - Types that measured nothing had a field `measure` (the window shell, the context menu,
+         and the rows of the notebook of omnet). It is gone.
+       - A test that makes a measure for each of 2,000 texts needs more than 4 GB, because each
+         measure parses its fonts. So a code makes one measure for all its texts, and the
+         docstring of `FontFileMeasure` says so.
+       - A test helper that walks every field of a drawn tree reached the table of the fonts. It
+         now leaves out the field `measure`.
+       - A text with its measure broke three generic readers, and no test of the platform showed it:
+         two parts of omnet did, with more than 8 GB. A search of one drawn text stopped at its
+         bound of 100,000 visits inside the fonts, a print of the whole output printed the bytes of
+         the fonts, and a `.pred` file refused a drawing that holds a text. D28 corrects them, and
+         each has a test in the platform suite now.
+       - The ink check of the layout rules tried two measures for each text. It now prints with the
+         font files, the measure of the screen. This showed that a select lower than 16 pixels did
+         not cut its chevron; it now cuts it at its box.
+       - The demos and the example projections keep a default measure.
+       - The tests: the platform suite, 306 parts, 245,455 pass; the suites of kernel, math, chart,
+         sequence chart, SDL, web, PDF, video, pivot and data frames, 180 parts, of which 179 pass;
+         the integration and repository suites, 123 parts, 3,342,335 pass;
+         the five suites of omnet, 252 parts, pass, two of them after D28 and a correction of a test
+         walker. `test_supervised_runs` of the kernel fails on this machine, because VS Code holds
+         65,324 of the 65,536 inotify watches and Revise gets none (`ENOSPC`); it needs the higher
+         limit and no code of the branch.
      - [ ] 6.4 The caches that an object of the builder can hold: the indexes of the tools, the
        functions of the data frame expressions, the newest models, the checker counter.
      - [ ] 6.5 The values of the loaded code and of a type: measure the cost of each at each use;
        then a computation at each use, or a part, as the numbers show.
+     - **Open 8** (part 6.3). A projection measures a text to place it. Later code measures the
+       same text again: the hit test, the bounds of a repaint, the layouts and the window
+       placement, for its box, and the three backends, for the place of each glyph. That code
+       makes a new `FontFileMeasure()` each time, which is cheap only because the parsed fonts
+       are global. When the measure holds them, the later code must get the measure from
+       somewhere.
+       - *Way A:* as an argument. `hit_element_at(canvas, x, y, measure)`, and each layout, the
+         tables, the navigator, the screen and the passing of an event to a child
+         (`read_child_event`) get a measure. Each backend has a measure of its own. A drawn text
+         stays plain data.
+       - *Way B:* the text keeps the measure that its projection placed it with, as a field beside
+         its font: `GraphicsText(text, x, y; font, measure)`. The later code reads it from the
+         text, so the hit test, the layouts and the backends need no argument and no measure of
+         their own, and a text is hit and drawn exactly as it was placed. A text that a person or
+         an assistant writes by hand must name a measure.
+       - The assistant recommended way B: the projection knew the measure when it made the text.
+         The owner chose way B (2026-12-16, section 8).
      - Open 2, Open 3 and Open 4 stay open until the work reaches them.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
@@ -1059,7 +1137,11 @@ patterns of examples, and 3 tables with a write.
   "Tasks" and "Assistants"; way 1: the menu leaves out a list that the editor does not have;
   way 2: the menu offers it, and the choice gives an error): "agreed" to way 1, the
   recommendation of the assistant.
+- 2026-12-16, on Open 8 of step 5, part 6.3 (from where the code that measures a text after
+  its projection placed it gets the measure; way A: each caller gives the measure as an
+  argument; way B: each `GraphicsText` keeps the measure that it was placed with): "yes, each
+  text keeps its measure", so way B.
 
 ## 9. Open points for the owner
 
-None. The owner answered Open 7 (section 8).
+None. The owner answered Open 8 (section 8).

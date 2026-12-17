@@ -46,13 +46,13 @@ A root that is a shell already keeps its bands.
 function wrap_editor!(::Val{:shell}, layer::Symbol, argument, parts::EditorParts)
     parts.document isa WidgetShell && return parts
     options = argument === true ? (;) : argument
-    measure = get(options, :measure, FontFileMeasure())
+    measure = get(FontFileMeasure, options, :measure)
     appearance = get(options, :appearance, get(parts.arguments, :appearance, Appearance()))
     parts.document = wrap_window_content(Val(:shell), argument, parts.document;
                                          arguments = parts.arguments, backend = parts.backend)
     parts.projection = make_window_shell_projection(parts.projection; measure, appearance)
     append!(parts.opened_window_projections,
-            make_opened_window_projections(; gesture_help = false, measure, appearance))
+            make_opened_window_projections(; measure, gesture_help = false, appearance))
     parts
 end
 
@@ -92,8 +92,8 @@ end
 get_wrapper_layers(::Val{:shell}) = (:container => 10,)
 
 """
-    make_opened_window_projections(; gesture_help = true, content = [],
-                                   measure::TextMeasure = FontFileMeasure(),
+    make_opened_window_projections(; measure::TextMeasure, gesture_help = true,
+                                   content = [],
                                    appearance::Appearance = Appearance()) -> Vector
 
 What draws the content of a window that opens later: the rows of the
@@ -116,9 +116,8 @@ the rows of the widgets to its editor with this function.
 row, with the rows that the slices register: the list of choices of a navigator,
 for one, which the context menu window shows.
 """
-make_opened_window_projections(; gesture_help::Bool = true,
+make_opened_window_projections(; measure::TextMeasure, gesture_help::Bool = true,
                                  content = Pair{Type,Any}[],
-                                 measure::TextMeasure = FontFileMeasure(),
                                  appearance::Appearance = Appearance()) =
     vcat(gesture_help ?
              Pair{Type,Any}[GestureMap => make_gesture_map_projection(measure;

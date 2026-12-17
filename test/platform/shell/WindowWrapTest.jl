@@ -1,3 +1,4 @@
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 # The wrappers of `build_editor` that a window stacks, and the popup a widget in
 # a window opens.
 #
@@ -76,7 +77,7 @@ end
     document, projection = _wrap_window(shell, make_layout_projection_example(); _WRAP_ALL...)
     scene = make_window_scene(document, "shell"; width = 400, height = 300)
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections())
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
     iomap = print_document(composed, scene)
     for input in (TimerExpire(:nobody, 0.0), WindowInput(:shell, DisplayUpdate(; time = 0.0)))
         change = read_intent(composed, nothing, Intent(input), iomap)
@@ -95,7 +96,7 @@ end
     push!(scene.windows, WindowDocument(; id = :widget_popup, title = "popup", x = 50, y = 50,
                                           width = 200, height = 150, style = :popup, content = menu))
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections(; gesture_help = false))
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure(), gesture_help = false))
     iomap = print_document(composed, scene)
     window(i) = (FieldReferenceStep("windows"), RangeReferenceStep(i - 1, i), FieldReferenceStep("content"))
     function at(i, x, y)
@@ -124,7 +125,7 @@ end
     push!(scene.windows, WindowDocument(; id = :widget_popup, title = "popup", x = 50, y = 50,
                                           width = 200, height = 150, style = :popup, content = menu))
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections(; gesture_help = false))
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure(), gesture_help = false))
     tracked, tracking = make_tracking_screen(scene, composed)
     backend = HeadlessBackend()
     editor = Editor(tracked, tracking; backend = backend, devices = Device[Keyboard(), Mouse()])
@@ -156,10 +157,11 @@ end
 
 @testset "the help window is drawn only when the help is on, and a popup always" begin
     types(rows) = [row.first for row in rows]
-    @test first(types(make_opened_window_projections(; gesture_help = true))) === GestureMap
-    @test !(GestureMap in types(make_opened_window_projections(; gesture_help = false)))
+    measure = FontFileMeasure()
+    @test first(types(make_opened_window_projections(; measure, gesture_help = true))) === GestureMap
+    @test !(GestureMap in types(make_opened_window_projections(; measure, gesture_help = false)))
     # The rows of a host come before the rows of the widgets a popup holds.
-    rows = types(make_opened_window_projections(; gesture_help = false,
+    rows = types(make_opened_window_projections(; measure, gesture_help = false,
                                                 content = Pair{Type,Any}[PrimitiveString => IdentityProjection()]))
     @test first(rows) === PrimitiveString
     @test WidgetMenu in rows && VerticalLayout in rows
@@ -173,7 +175,7 @@ end
     marker = Ref(0)
     counting = ReferenceDispatchingProjection(reference -> (marker[] += 1; make_layout_projection_example()))
     projection = make_window_scene_projection(counting;
-        opened_window_projections = make_opened_window_projections(; gesture_help = false))
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure(), gesture_help = false))
     # The screen prints a window when its output is read.
     first_content = print_document(projection, scene).output.windows[1].content
     @test (first_content isa Cell ? first_content[] : first_content) isa GraphicsCanvas
@@ -218,7 +220,7 @@ end
     scene = make_window_scene(select, "shell"; width = 400, height = 300)
     content = make_layout_projection_example()
     projection = make_window_scene_projection(content;
-        opened_window_projections = make_opened_window_projections(; gesture_help = false))
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure(), gesture_help = false))
     iomap = print_document(projection, scene)
     press = Intent(WindowInput(:shell, MouseClick(:left, 5, 5, ModifierKeys(); time = 0.0)))
     change = read_intent(projection, nothing, press, iomap)

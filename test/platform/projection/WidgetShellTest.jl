@@ -13,7 +13,7 @@ using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOper
 using ProjecturedKernel.ProjectionModule: with_exact_size
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText, GraphicsViewport
 using ProjecturedPlatform.LayoutModule: LayoutToGraphics
-using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, StyleFont, compute_text_extent
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D
 using ProjecturedPlatform.WidgetModule: DragTabOperation, EndSplitterDragOperation,
     ResizeSplitPaneOperation, StartSplitterDragOperation, WidgetLabel, WidgetMenu,
     WidgetMenuItem, WidgetScrollPane, WidgetShell, WidgetSplitPane, WidgetStatusBar,
@@ -41,13 +41,9 @@ end
 
 function test_widget_shell_layout()
 @testset "a shell lays out its bands in the room it is given" begin
-    # A line is as tall as the box of a drawn text in its font: the bounds of a
-    # drawn text take their height from the font files, so a measure that
-    # answered less would leave every text a little taller than the line it sits
-    # in.
-    _, ascent, descent = compute_text_extent("", StyleFont("Ubuntu", 20))
-    line = ascent + descent
-    det = FixedMeasure(8, ascent, descent, 0)
+    # A line is as tall as the box of a text in the body font, 19 + 4.
+    line = 23
+    det = FixedMeasure(8, 19, 4, 0)
     rec = RecursiveProjection(TypeDispatchingProjection(vcat(
         LayoutToGraphics().dispatch,
         WidgetToGraphics(; measure = det).dispatch)))
@@ -108,9 +104,8 @@ end
 # that band's frame, and a drag keeps the band it started in until the release.
 function test_widget_shell_pointer()
 @testset "a shell hands the pointer to its bands" begin
-    _, ascent, descent = compute_text_extent("", StyleFont("Ubuntu", 20))
-    line = ascent + descent
-    det = FixedMeasure(8, ascent, descent, 0)
+    line = 23
+    det = FixedMeasure(8, 19, 4, 0)
     rec = RecursiveProjection(TypeDispatchingProjection(vcat(
         LayoutToGraphics().dispatch,
         WidgetToGraphics(; measure = det).dispatch)))

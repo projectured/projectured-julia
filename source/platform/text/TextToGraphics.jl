@@ -1508,7 +1508,8 @@ end
 function _make_persistent_text(p::_TextLayoutProjection, layout, pl0)
     key = pl0.key
     span = pl0.span
-    gt = GraphicsText(pl0.text, Int(pl0.x), Int(pl0.y); font = pl0.font, color = _get_drawn_color(p, span))
+    gt = GraphicsText(pl0.text, Int(pl0.x), Int(pl0.y); font = pl0.font, measure = p.measure,
+                      color = _get_drawn_color(p, span))
     set_cell_computation!(getfield(gt, :text),  () -> (q = _plget(layout, key); q === nothing ? "" : q.text))
     set_cell_computation!(getfield(gt, :x),     () -> (q = _plget(layout, key); Int32(q === nothing ? 0 : q.x)))
     set_cell_computation!(getfield(gt, :y),     () -> (q = _plget(layout, key); Int32(q === nothing ? 0 : q.y)))
@@ -1570,7 +1571,8 @@ _make_list_line_graphic(p::TextToGraphics, placement) =
     !(placement isa NamedTuple) ? placement :
     placement.kind === :fill ? GraphicsRect(placement.x, placement.y, placement.w, placement.h;
                                             color = placement.color) :
-    _make_sdl(placement.text, placement.x, placement.y, placement.font, _get_drawn_color(p, placement.span))
+    GraphicsText(placement.text, Int(placement.x), Int(placement.y); font = placement.font,
+                 measure = p.measure, color = _get_drawn_color(p, placement.span))
 
 """
     _build_line_node(p, spacing, input_node, y_offset) -> ListNode
@@ -1710,12 +1712,6 @@ end
 # helpers living in `TextModule` (the document layer); they are imported above. They
 # are shared between the geometry-free `read_gesture` (in TextModule) and the
 # geometry-dependent layout / mouse / line-motion code here.
-
-function _make_sdl(text, x, y, font, color::StyleColor)
-    GraphicsText(Cell(text), Cell(Int32(x)), Cell(Int32(y)),
-                Cell(font), Cell(color),
-                Cell(nothing))
-end
 
 # If `span` carries a background `fill_color` (a `StyleColor`, not the default
 # `nothing`), emit a `GraphicsRect` covering the segment box. Caller pushes this

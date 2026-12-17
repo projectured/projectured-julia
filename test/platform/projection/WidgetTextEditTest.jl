@@ -307,7 +307,7 @@ end
     @test last(get_reference_steps(strip_reference_types(place))) == RangeReferenceStep(3, 3)
     @test evaluate_reference(iomap.output, _drop_steps_after_text(place)) isa GraphicsText
     whole = map_reference_forward(iomap.projection, iomap, annotate_reference_types(field, content))
-    @test whole !== nothing && find_reference_box(iomap.output, whole; measure = _stub) !== nothing
+    @test whole !== nothing && find_reference_box(iomap.output, whole) !== nothing
 end
 
 # The viewport that cuts the text of `widget`, as the rect `(x, y, width, height)`
@@ -321,7 +321,7 @@ end
 # The box of the caret of `widget` in the frame of the widget, as it is drawn.
 function _find_drawn_caret(iomap, widget)
     place = map_reference_forward(iomap.projection, iomap, annotate_reference_types(widget, get_selection(widget)))
-    find_reference_box(iomap.output, place; measure = _stub)
+    find_reference_box(iomap.output, place)
 end
 
 # Each drawn text and where it starts in the frame of `canvas`, also inside a
