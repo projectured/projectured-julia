@@ -48,11 +48,13 @@ is_explorer_entry_type(::Type{ExplorerSection}) = true
 
 # The kinds that the list of `+` shows, in the order of their names. A kind whose
 # document is a part of the editor, such as the list of the assistants, is there when
-# the editor of the evaluation has that part. With no editor, each kind is there.
+# the editor of the evaluation has that part. With no editor, each kind is there. Each
+# call walks the loaded modules, so call it when a person opens the list or rests on
+# the button, and never at a print.
 function _collect_entry_kinds()
     editor = find_evaluation_editor()
     sort!(Pair{String,Type}[_format_kind_name(type) => type
-                            for type in get_insertion_candidates(Document)
+                            for type in compute_insertion_candidates(Document)
                             if is_explorer_entry_type(type) && _has_entry_document(editor, type)];
           by = first)
 end

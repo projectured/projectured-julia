@@ -81,6 +81,24 @@ struct AgentSessionFork
 end
 
 """
+    KeptLlm(llm, backend, api_key, model, context)
+
+The model backend that an assistant keeps between its turns, with the settings of
+the assistant that it was made from. So a backend that asks its provider for the
+model when it is made asks once, and a change of a setting makes another one.
+"""
+struct KeptLlm
+    llm::Llm
+    backend::Symbol
+    api_key::String
+    model::String
+    context::Int
+end
+
+# The backend is no document: a walk of the documents stops here.
+is_walk_opaque(::KeptLlm) = true
+
+"""
     Assistant(; conversation, input, backend, model, system, api_key, context, status, llm)
 
 The assistant panel. Holds the full chat history (`conversation`), the
@@ -183,6 +201,11 @@ its rows. No view shows it. A duplicate and a load get a new one.
 `AssistantTurnControl`, and `nothing` between turns. A stop sets its flag. It is
 no data, like `llm`.
 
+`kept_llm` is the backend that the last turn made, a [`KeptLlm`](@ref), or
+`nothing` before the first turn. The next turn uses it again while `backend`,
+`api_key`, `model` and `context` stay as they are. It is live state, so a file
+and a duplicate do not keep it.
+
 `llm` defaults to `nothing` and `api_key` to empty: the backend and key are
 resolved **at submit time**, not here. This keeps the choice out of the
 precompiled image — documents are built eagerly into `const`s during
@@ -203,6 +226,7 @@ behaviour pass an explicit `llm` (a `FakeLlm`/`ScriptedLlm` from
     context::Int
     status::Symbol
     llm::Union{Nothing,Llm}
+    kept_llm::Union{Nothing,KeptLlm}
     turn_control::Any
     agent_command::String
     agent_session_meta::String
@@ -340,7 +364,7 @@ function Assistant(; conversation::ConversationConversation = ConversationConver
     a = Assistant(Cell(conversation), Cell(input), Cell(draft),
                            Cell(backend), Cell(String(model)), Cell(String(system)),
                            Cell(String(api_key)), Cell(Int(context)), Cell(status),
-                           Cell(llm), Cell(turn_control),
+                           Cell(llm), Cell(nothing), Cell(turn_control),
                            Cell(String(agent_command)), Cell(String(agent_session_meta)),
                            Cell(String(agent_mode)), Cell(agent_session), Cell(String(agent_session_id)),
                            Cell(String(agent_session_directory)), Cell(Int(agent_session_turn_count)),
@@ -462,7 +486,8 @@ has_document_duplicate(::Assistant) = true
 function copy_document(policy::DuplicatePolicy, assistant::Assistant)
     is_answering = assistant.status === :streaming
     draft = copy_document_fields(policy, assistant.draft; assistant = nothing)
-    fork = copy_document_fields(policy, assistant; draft = draft, status = :idle, turn_control = nothing,
+    fork = copy_document_fields(policy, assistant; draft = draft, status = :idle, kept_llm = nothing,
+                                turn_control = nothing,
                                 agent_session = nothing, agent_session_id = "",
                                 agent_session_directory = "", agent_session_turn_count = 0,
                                 agent_options = AgentOption[],

@@ -375,9 +375,10 @@ function test_document_tree()
         tree = DocumentTree(_DocTreeLazy("runs", runs))
         # The chain of a window: each widget behind a fault barrier, as
         # `make_graphics_projection(DocumentTree)` builds it.
+        measure = FixedMeasure(8, 12, 4, 0)
         widgets = RecursiveProjection(FaultCatchingProjection(
-            inner = WidgetToGraphics(; measure = FixedMeasure(8, 12, 4, 0)),
-            substitute = ProjecturedPlatform.GraphicsModule.FaultToGraphics()))
+            inner = WidgetToGraphics(; measure),
+            substitute = ProjecturedPlatform.GraphicsModule.FaultToGraphics(; measure)))
         chain = ChainingProjection(projection, widgets)
         context = with_exact_size(PrinterContext(); width = Cell(Int32(300)), height = Cell(Int32(200)))
         iomap = print_document(chain, nothing, tree, context)

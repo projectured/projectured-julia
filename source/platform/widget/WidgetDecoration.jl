@@ -76,9 +76,9 @@ _get_role_text_color(badge, role, color) =
 # takes, so a mark stays readable over the glyph. Answers whether it drew a glyph.
 function _push_decorated_icon!(elements::Vector, badge, icon, x::Int, y::Int, size::Int, color::StyleColor,
                                background::StyleColor)
-    icon isa WidgetIcon || return _push_icon!(elements, icon, x, y, size, color)
+    icon isa WidgetIcon || return _push_icon!(elements, badge.measure, icon, x, y, size, color)
     tint = icon.role === nothing ? color : _get_role_text_color(badge, icon.role, color)
-    _push_icon!(elements, icon.name, x, y, size, tint) || return false
+    _push_icon!(elements, badge.measure, icon.name, x, y, size, tint) || return false
     for (corner, mark) in ((:top_left, icon.top_left), (:top_right, icon.top_right),
                            (:bottom_left, icon.bottom_left), (:bottom_right, icon.bottom_right))
         mark === nothing || _push_icon_mark!(elements, badge, mark, corner, x, y, size, tint, background)
@@ -126,7 +126,7 @@ function _push_icon_mark!(elements::Vector, badge, mark::WidgetIconMark, corner:
         left, top = center_x - side ÷ 2, center_y - side ÷ 2
         push!(elements, GraphicsRect(left - 1, top - 1, side + 2, side + 2; color = background,
                                      radius = (side + 2) ÷ 2))
-        _push_icon!(elements, content, left, top, side, mark_color)
+        _push_icon!(elements, badge.measure, content, left, top, side, mark_color)
     end
     nothing
 end

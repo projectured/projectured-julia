@@ -828,11 +828,9 @@ end
 # `make_llm(:ollama; …)` is how one is asked for, and the method that answers it
 # exists exactly while its package is loaded.
 #
-# The backend is built per turn rather than cached on the document, because the
-# key and the model are the backend's own configuration: caching it would freeze
-# whatever model was selected the first time, and editing `assistant.model` would
-# stop taking effect. `invokelatest` because the package can be loaded after this
-# code was compiled.
+# The key and the model are the backend's own configuration, so a backend serves
+# the settings that it was made from and no others. `invokelatest` because the
+# package can be loaded after this code was compiled.
 #
 # An empty `model` means "the backend's own default", which is the only sound
 # answer: a model name belongs to a provider, and a Claude id means nothing to a
@@ -844,6 +842,22 @@ function _build_llm(backend::Symbol, api_key::AbstractString, model::AbstractStr
                     context::Integer)
     Base.invokelatest(make_llm, backend;
                       api_key = api_key, model = model, context = context)
+end
+
+# The backend of a turn of `a` with these settings: `kept`, the one that the
+# assistant keeps, when it was made from the same settings, else a new one, which
+# the assistant then keeps. A backend can ask its provider for the model while it
+# is made, so it is made on the task of the turn and not on that of the editor.
+function _get_turn_llm!(editor, a::Assistant, kept::Union{Nothing,KeptLlm}, backend::Symbol,
+                        api_key::AbstractString, model::AbstractString, context::Integer)
+    kept !== nothing && kept.backend === backend && kept.api_key == api_key &&
+        kept.model == model && kept.context == context && return kept.llm
+    llm = _build_llm(backend, api_key, model, context)
+    run_on_editor_task!(editor) do
+        a.kept_llm = KeptLlm(llm, backend, api_key, model, context)
+        nothing
+    end
+    llm
 end
 
 # The backends whose packages are loaded, for an error message. "none" is the
@@ -881,9 +895,9 @@ function _run_agent_loop!(editor, a::Assistant; observe::Union{Nothing,Function}
     # `ProjecturedKernelExample`), and production never fabricates one.
     # The turn runs off the editor, so it reads the settings of the assistant
     # through its door.
-    key, llm, backend, model, context, system = run_on_editor_task!(editor) do
+    key, llm, kept, backend, model, context, system = run_on_editor_task!(editor) do
         (isempty(a.api_key) ? get(ENV, "ANTHROPIC_API_KEY", "") : a.api_key,
-         a.llm, a.backend, a.model, a.context, a.system)
+         a.llm, a.kept_llm, a.backend, a.model, a.context, a.system)
     end
     if llm === nothing
         backend === :none && error(
@@ -891,7 +905,7 @@ function _run_agent_loop!(editor, a::Assistant; observe::Union{Nothing,Function}
             "of " * _backend_list() * ", or construct the assistant with an " *
             "explicit `llm` (e.g. a FakeLlm from ProjecturedKernelExample in " *
             "tests/examples).")
-        llm = _build_llm(backend, key, model, context)
+        llm = _get_turn_llm!(editor, a, kept, backend, key, model, context)
     end
     # A backend that has a meaning model ranks the searches of this turn by the
     # meaning of a description. One that has none leaves the tool set as it is.

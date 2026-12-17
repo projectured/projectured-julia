@@ -32,8 +32,9 @@ function test_help_tree()
     @test issetequal([entry.type for entry in entries], types)
     # A layout variant of a schema, such as `MHelpGroup`, is no type of its own.
     @test HelpGroup in types && !any(T -> nameof(T) in (:MHelpGroup, :IHelpGroup), types)
-    @test issubset(get_insertion_candidates(Document), types)
-    @test issetequal([entry.type for entry in entries if entry.creatable], get_insertion_candidates(Document))
+    candidates = compute_insertion_candidates(Document)
+    @test issubset(candidates, types)
+    @test issetequal([entry.type for entry in entries if entry.creatable], candidates)
     @test all(entry -> entry.creatable || isempty(entry.typed), entries)
     # A package of many modules holds a group for each module, by name.
     platform = _find_help_child(list, "Platform")

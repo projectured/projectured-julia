@@ -1,7 +1,7 @@
 # Fragment of `TerminalModule` — the program of a terminal: its start with pipes
 # in a process group of its own, the readers of its two output streams, the line
-# that the person sends, its stop, its end, and the end of the groups that still
-# run when the editor process ends.
+# that the person sends, its stop, its end, and the programs of an editor, which
+# end with it.
 
 """
     start_terminal!(editor, terminal) -> TerminalDocument
@@ -15,10 +15,12 @@ and calls `on_exit`. A terminal whose program runs stays as it is. A program
 that can not start gives a status line and the status `:failed`.
 
 It runs on the editor task, as an operation or an action does. The reader tasks
-keep `editor` to post their writes; the document does not keep it.
+keep `editor` to post their writes; the document does not keep it. The
+[`TerminalPrograms`](@ref) of `editor` hold the program until it ends.
 """
 function start_terminal!(editor, terminal::TerminalDocument)
     is_terminal_running(terminal) && return terminal
+    programs = get_editor_part(editor, TerminalPrograms)
     errors = Pipe()
     command = addenv(Cmd(terminal.command; detach = true), "TERM" => "dumb")
     process = try
@@ -41,13 +43,14 @@ function start_terminal!(editor, terminal::TerminalDocument)
     control = TerminalControl(process, group_id, false)
     terminal.control = control
     terminal.status = :running
-    _add_running_group!(group_id)
+    _add_terminal_program!(programs, control)
     post(write) = run_on_editor_task!(write, editor; wait = false)
     follow = () -> begin
         error_reader = @async _read_terminal_stream(errors, text -> post(() -> add_terminal_text!(terminal, :error, text)))
         output_reader = @async _read_terminal_stream(process.out, text -> post(() -> add_terminal_text!(terminal, :output, text)))
         wait(process)
         _end_terminal_group!(control, (output_reader, error_reader), errors)
+        _remove_terminal_program!(programs, control)
         post(() -> _finish_terminal!(editor, terminal, process))
     end
     # The readers post each piece of text, so with a running loop they run on a
@@ -76,7 +79,6 @@ function _end_terminal_group!(control::TerminalControl, readers::Tuple, errors::
         end
     end
     foreach(wait, readers)
-    _remove_running_group!(control.group_id)
     nothing
 end
 
@@ -198,8 +200,11 @@ end
 # seconds later when it still runs. An undo of the close brings the document back
 # with the program ended.
 function release_document!(editor, terminal::TerminalDocument)
-    is_terminal_running(terminal) || return nothing
-    control = terminal.control
+    is_terminal_running(terminal) && _end_terminal_program!(terminal.control)
+    nothing
+end
+
+function _end_terminal_program!(control::TerminalControl)
     control.is_stopping = true
     _signal_process_group!(control, Base.SIGTERM)
     # The timer reads the process, not the document, which only its editor reads.
@@ -207,24 +212,67 @@ function release_document!(editor, terminal::TerminalDocument)
     nothing
 end
 
-# ── The groups that run ─────────────────────────────────────────────────────
-# A program runs in a session of its own, so it does not end with the editor
-# process. The ids of the groups that run are kept until their end, and the exit
-# of the process sends SIGKILL to each.
+# ── The programs of an editor ───────────────────────────────────────────────
 
-const _RUNNING_GROUPS = Set{Int}()
-const _RUNNING_GROUPS_LOCK = ReentrantLock()
+"""
+    TerminalPrograms()
 
-_add_running_group!(group_id) =
-    group_id === nothing || lock(() -> push!(_RUNNING_GROUPS, group_id), _RUNNING_GROUPS_LOCK)
+The programs that run in the terminals of one editor, each as its
+[`TerminalControl`](@ref) from its start to the end of its group. The wrapper
+`terminal_programs` of `build_editor` makes it.
 
-_remove_running_group!(group_id) =
-    group_id === nothing || lock(() -> delete!(_RUNNING_GROUPS, group_id), _RUNNING_GROUPS_LOCK)
-
-function _end_running_groups!()
-    Sys.isunix() || return nothing
-    for group_id in lock(() -> collect(_RUNNING_GROUPS), _RUNNING_GROUPS_LOCK)
-        ccall(:kill, Cint, (Cint, Cint), -group_id, Base.SIGKILL)
-    end
-    nothing
+A program runs in a session of its own, so it ends neither with the loop of its
+editor nor with the process. The wrapper ends the programs when the loop ends.
+The process can exit while the loop runs, so the first program registers a
+function with `atexit` that sends SIGKILL to the groups that still run.
+"""
+mutable struct TerminalPrograms
+    const controls::Set{TerminalControl}
+    const lock::ReentrantLock
+    is_exit_function_registered::Bool
 end
+
+TerminalPrograms() = TerminalPrograms(Set{TerminalControl}(), ReentrantLock(), false)
+
+_list_terminal_controls(programs::TerminalPrograms) =
+    lock(() -> collect(programs.controls), programs.lock)
+
+function _add_terminal_program!(programs::TerminalPrograms, control::TerminalControl)
+    lock(programs.lock) do
+        push!(programs.controls, control)
+        programs.is_exit_function_registered && return nothing
+        atexit(() -> _kill_terminal_programs!(programs))
+        programs.is_exit_function_registered = true
+        nothing
+    end
+end
+
+_remove_terminal_program!(programs::TerminalPrograms, control::TerminalControl) =
+    (lock(() -> delete!(programs.controls, control), programs.lock); nothing)
+
+_kill_terminal_programs!(programs::TerminalPrograms) =
+    foreach(control -> _signal_process_group!(control, Base.SIGKILL), _list_terminal_controls(programs))
+
+"""
+    end_terminal_programs!(programs::TerminalPrograms) -> Nothing
+
+End each program that runs, as the close of its tab does.
+"""
+end_terminal_programs!(programs::TerminalPrograms) =
+    foreach(_end_terminal_program!, _list_terminal_controls(programs))
+
+"""
+    terminal_programs = true
+
+The wrapper of `build_editor` that gives the editor its
+[`TerminalPrograms`](@ref), and ends them when its loop ends. It is on by default,
+because an editor with no terminal starts no program and its stop does nothing.
+"""
+function wrap_editor!(::Val{:terminal_programs}, layer::Symbol, argument, parts::EditorParts)
+    programs = add_editor_part!(parts, TerminalPrograms())
+    push!(parts.stop_steps, _ -> end_terminal_programs!(programs))
+    parts
+end
+
+get_wrapper_layers(::Val{:terminal_programs}) = (:screen => 20,)
+is_wrapper_default(::Val{:terminal_programs}) = true

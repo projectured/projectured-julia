@@ -18,7 +18,7 @@ using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, ToggleCollap
 using ProjecturedPlatform: WidgetModule
 using ProjecturedPlatform.GraphicsModule: GraphicsViewport
 using ProjecturedPlatform.LayoutModule: VerticalLayout
-using ProjecturedPlatform.StyleModule: FontFileMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FontFileMeasure, Point2D, compute_theme_defaults
 using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel, WidgetList,
     WidgetScrollPane, WidgetTheme, WidgetToGraphics
 
@@ -137,7 +137,7 @@ function test_scroll_pane_hover()
         # last line of pixels of the last row of the list: above the border of
         # the list, and the padding and the border of the card, at the bottom of
         # the pane.
-        theme = get_theme_defaults(WidgetTheme)
+        theme = compute_theme_defaults(WidgetTheme)
         border = Int(theme.border_width)
         press = MouseClick(:left, 60, 200 - border - theme.container_padding - border - 1; time = 0.0)
         @test string(_scroll_pane_row(projection, following, press)) ==

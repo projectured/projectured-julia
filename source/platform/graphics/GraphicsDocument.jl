@@ -74,7 +74,7 @@ end
 # ── GraphicsText ───────────────────────────────────────────────────────
 
 """
-    GraphicsText(text, x, y; font, color::StyleColor=color_white)
+    GraphicsText(text, x, y; font, measure::TextMeasure, color::StyleColor=color_white)
 
 Words drawn at a place, in a font and a colour.
 
@@ -86,17 +86,24 @@ and a backend paints them.
 
 # Example
 
-    GraphicsText("delay", 10, 20; font = StyleFont("Ubuntu Mono", 20), color = color_black)
+    GraphicsText("delay", 10, 20; font = StyleFont("Ubuntu Mono", 20),
+                 measure = FontFileMeasure(), color = color_black)
 
 See also `GraphicsCanvas`, which holds what is drawn, and `GraphicsRect`.
 
 **The box.** `x` is where the pen of the first glyph starts, and `y` is the top
-of the text's box. [`compute_text_extent`](@ref) gives the box from the font
-files: `(width, ascent, descent)` in whole logical pixels. The baseline is
+of the text's box. `compute_text_extent(text)` gives the box as the `measure` of
+the text measures it: `(width, ascent, descent)` in whole logical pixels. The baseline is
 `ascent` below `y`, and the box is `ascent + descent` high, so it holds the ink.
 Every backend draws the baseline there, and a layout that puts texts of
 different fonts on one baseline sets each `y` to the baseline minus that text's
 ascent.
+
+**The measure.** `measure` is the [`TextMeasure`](@ref) that the projection placed
+the text with. A hit test, a bound and a backend read it from the text, so a text
+is hit and drawn exactly where it was placed. A text written by hand takes a
+[`FontFileMeasure`](@ref), one for all its texts, because it holds the fonts that
+it parsed.
 
 A reactive text element for rendering.
 Each field is a `Cell`, so changes to any property are tracked
@@ -110,15 +117,19 @@ For the assistant.
     x::Int32
     y::Int32
     font::StyleFont
+    measure::TextMeasure
     color::StyleColor
 end
 
 function GraphicsText(text::_LiveText, x::_LiveNumber, y::_LiveNumber;
-                      font::StyleFont, color::StyleColor=color_white)  # @style: content of the document
+                      font::StyleFont, measure::TextMeasure,
+                      color::StyleColor=color_white)  # @style: content of the document
     GraphicsText(_make_text_cell(text), _make_pixel_cell(x), _make_pixel_cell(y),
-                 Cell(font), Cell(color),
+                 Cell(font), Cell(measure), Cell(color),
                  Cell(nothing))
 end
+
+compute_text_extent(text::GraphicsText) = compute_text_extent(text.measure, text.text, text.font)
 
 """
     GraphicsRect(x, y, w, h; color=color_white, radius=0,
@@ -636,7 +647,7 @@ elements are drawn in order, and a canvas may hold other canvases.
 # Example
 
     canvas = GraphicsCanvas([GraphicsText("hello", 4, 4; font = StyleFont("Ubuntu Mono", 20),
-                                          color = color_black)];
+                                          measure = FontFileMeasure(), color = color_black)];
                             w = 200, h = 50)
 
 See also `GraphicsViewport`, which shows a part of one, and `GraphicsText`.
@@ -1038,7 +1049,7 @@ function _hit_test_element(elem, x::Int, y::Int)
         _rect_hit(elem, x, y)
     elseif elem isa GraphicsText
         ex, ey = Int(elem.x), Int(elem.y)
-        width, ascent, descent = compute_text_extent(elem.text, elem.font)
+        width, ascent, descent = compute_text_extent(elem)
         ex <= x < ex + width && ey <= y < ey + ascent + descent
     elseif elem isa GraphicsCircle
         dx, dy = x - Int(elem.cx), y - Int(elem.cy)
@@ -1156,8 +1167,7 @@ has_declared_extent(canvas::GraphicsCanvas) =
 # renders them, so the result is the natural extent of the laid-out content. It
 # sizes an output (image, PDF) to the content when no width or height is asked
 # for, and a backend repaints the box of what changed. A text element covers its
-# box, as `measure` measures it (`compute_text_extent`); the default measures
-# from the font files, as every backend draws.
+# box (`compute_text_extent`).
 
 """
     ContentBounds()
@@ -1195,35 +1205,33 @@ function extend_content_bounds!(bounds::ContentBounds, box::NTuple{4,Int})
 end
 
 """
-    extend_canvas_bounds!(bounds, canvas, origin; measure = FontFileMeasure()) -> bounds
+    extend_canvas_bounds!(bounds, canvas, origin) -> bounds
 
 Make `bounds` cover what the elements of `canvas` draw when the canvas sits at
 `origin`, `(x, y)`: its declared box when it has one, else each element.
 """
-function extend_canvas_bounds!(bounds::ContentBounds, canvas::GraphicsCanvas,
-                               origin::NTuple{2,Int}; measure::TextMeasure = FontFileMeasure())
+function extend_canvas_bounds!(bounds::ContentBounds, canvas::GraphicsCanvas, origin::NTuple{2,Int})
     (ox, oy) = origin
     has_declared_extent(canvas) &&
         return extend_content_bounds!(bounds, (ox, oy, ox + Int(canvas.w), oy + Int(canvas.h)))
     for elem in canvas.elements
-        extend_element_bounds!(bounds, elem, origin; measure)
+        extend_element_bounds!(bounds, elem, origin)
     end
     bounds
 end
 
 """
-    extend_element_bounds!(bounds, element, origin; measure = FontFileMeasure()) -> bounds
+    extend_element_bounds!(bounds, element, origin) -> bounds
 
 Make `bounds` cover what `element` draws, placed at its own position from
 `origin`, `(x, y)`. A rectangle or an image of no size, a fence and a type this
 slice does not know draw nothing and add nothing.
 """
-function extend_element_bounds!(bounds::ContentBounds, elem, origin::NTuple{2,Int};
-                                measure::TextMeasure = FontFileMeasure())
+function extend_element_bounds!(bounds::ContentBounds, elem, origin::NTuple{2,Int})
     (ox, oy) = origin
     if elem isa GraphicsText
         x, y = ox + Int(elem.x), oy + Int(elem.y)
-        width, ascent, descent = compute_text_extent(measure, elem.text, elem.font)
+        width, ascent, descent = compute_text_extent(elem)
         extend_content_bounds!(bounds, (x, y, x + width, y + ascent + descent))
     elseif elem isa GraphicsRect
         x, y = ox + Int(elem.x), oy + Int(elem.y)
@@ -1272,35 +1280,33 @@ function extend_element_bounds!(bounds::ContentBounds, elem, origin::NTuple{2,In
             extend_content_bounds!(bounds, (px - hw, py - hw, px + hw, py + hw))
         end
     elseif elem isa GraphicsCanvas
-        extend_canvas_bounds!(bounds, elem, (ox + Int(elem.x), oy + Int(elem.y)); measure)
+        extend_canvas_bounds!(bounds, elem, (ox + Int(elem.x), oy + Int(elem.y)))
     end
     # GraphicsFence and unknown types contribute nothing.
     bounds
 end
 
 """
-    get_canvas_content_bounds(canvas[, measure]) -> (x0, y0, x1, y1)
+    get_canvas_content_bounds(canvas) -> (x0, y0, x1, y1)
 
 The box of what `canvas` draws at the origin, `(0, 0, 0, 0)` for an empty one.
 """
-function get_canvas_content_bounds(canvas::GraphicsCanvas, measure::TextMeasure = FontFileMeasure())
-    box = get_content_box(extend_canvas_bounds!(ContentBounds(), canvas, (0, 0); measure))
+function get_canvas_content_bounds(canvas::GraphicsCanvas)
+    box = get_content_box(extend_canvas_bounds!(ContentBounds(), canvas, (0, 0)))
     something(box, (0, 0, 0, 0))
 end
 
 """
-    get_graphics_size(doc::GraphicsDocument[, measure]) -> (w, h)
+    get_graphics_size(doc::GraphicsDocument) -> (w, h)
 
 The natural pixel extent of any graphics document, measured from the origin —
 the maximum x / y its content reaches. This lets a layout place a bare primitive
 (a `GraphicsCircle`, `GraphicsLine`, …) directly, asking it for its size, instead
 of requiring it to be wrapped in a sized `GraphicsCanvas`. Shares the per-element
-extent logic with the content-bounds machinery. A `GraphicsText` covers its box
-as `measure` measures it; the default measures from the font files, as every
-backend draws.
+extent logic with the content-bounds machinery. A `GraphicsText` covers its box.
 """
-function get_graphics_size(doc::GraphicsDocument, measure::TextMeasure = FontFileMeasure())
-    box = get_content_box(extend_element_bounds!(ContentBounds(), doc, (0, 0); measure))
+function get_graphics_size(doc::GraphicsDocument)
+    box = get_content_box(extend_element_bounds!(ContentBounds(), doc, (0, 0)))
     box === nothing && return (0, 0)   # nothing drawn
     (max(box[3], 0), max(box[4], 0))
 end

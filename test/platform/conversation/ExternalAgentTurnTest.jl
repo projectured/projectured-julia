@@ -222,10 +222,12 @@ function test_external_agent_turn()
                        part for turn in collect(a.conversation.turns) for part in collect(turn.parts))
             # A sign-in that ends with 0 starts the agent again. Its program reads
             # a code and ends with 0 for the right one.
+            editor = Editor(a, IdentityProjection(); backend = HeadlessBackend(), devices = Device[],
+                            parts = Any[TerminalPrograms()])
             signer = AgentSignInMethod("code", "Sign in with a code", "",
                                        `sh -c "printf 'Code > '; read code; test \"\$code\" = right"`)
             push!(request.methods, signer)
-            request.start((document = a,), "code")
+            request.start(editor, "code")
             terminal = request.terminal
             @test terminal isa TerminalDocument && request.is_signing_in
             @test timedwait(() -> "Code > " in [line.text for line in terminal.lines], 10.0; pollint = 0.01) === :ok
@@ -237,7 +239,7 @@ function test_external_agent_turn()
             trap = AgentSignInMethod("trap", "Sign in and stop", "",
                                      `sh -c "trap 'exit 0' INT; printf 'Code > '; read code"`)
             push!(request.methods, trap)
-            request.start((document = a,), "trap")
+            request.start(editor, "trap")
             stopped = request.terminal
             @test timedwait(() -> "Code > " in [line.text for line in stopped.lines], 10.0; pollint = 0.01) === :ok
             stop_terminal!(stopped)
@@ -245,14 +247,14 @@ function test_external_agent_turn()
             @test stopped.status == 0 && request.state == "The sign-in was stopped."
             @test length(connection.sessions) == 1
             # A retry when the session is open does nothing more.
-            request.retry((document = a,))
+            request.retry(editor)
             @test length(connection.sessions) == 1
             # A copy of the request has no live function.
             copied = copy_document(DuplicatePolicy(), request)
             @test copied.start === nothing && copied.retry === nothing && copied.terminal === nothing
             # The agent signs out on request, and a note says so.
             @test AssistantModule._has_agent_sign_out(a)
-            evaluate_operation((document = a,), SignOutAgentOperation(a))
+            evaluate_operation(editor, SignOutAgentOperation(a))
             @test timedwait(() -> !connection.is_signed_in, 10.0; pollint = 0.01) === :ok
             @test timedwait(() -> any(part -> AssistantModule._part_text(part) == "Signed out. The next message needs a sign-in.",
                                       collect(last(collect(a.conversation.turns)).parts)), 10.0; pollint = 0.01) === :ok

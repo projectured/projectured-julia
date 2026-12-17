@@ -50,6 +50,9 @@ struct InsertionToSyntaxLeaf <: Projection
     # declared type of the place of the insertion, `Any` when it is unknown.
     commit::Any
     completion::Any        # (ins, place::Type) -> (; state, hint, extension)
+    # The kinds that the field offers. The completion, the commit and the list under
+    # the field read them at each key, so the field keeps them.
+    candidates::InsertionCandidates
     # `nothing`, or (ins, text::String, caret::Int) -> Union{Document,Nothing}:
     # the document that replaces the insertion at the key that makes `text`, with
     # its caret at `caret`, or `nothing` to keep the insertion.
@@ -85,11 +88,12 @@ struct InsertionToSyntaxLeaf <: Projection
 end
 
 function InsertionToSyntaxLeaf(commit; prefix::AbstractString = "", suffix::AbstractString = "",
-                               completion = name_completion, commit_at_key = nothing,
+                               candidates = InsertionCandidates(),
+                               completion = make_name_completion(candidates), commit_at_key = nothing,
                                cancel = nothing, popup::Bool = false, theme = nothing,
                                label = nothing, value = nothing, hint = nothing,
                                placeholder::Union{Nothing,AbstractString,Function} = nothing)
-    InsertionToSyntaxLeaf(String(prefix), String(suffix), commit, completion, commit_at_key, cancel, popup,
+    InsertionToSyntaxLeaf(String(prefix), String(suffix), commit, completion, candidates, commit_at_key, cancel, popup,
                           something(label, get_syntax_style(theme, :label_text)),
                           something(value, get_syntax_style(theme, :typed_text)),
                           something(hint, get_syntax_style(theme, :hint_text)),
@@ -100,7 +104,7 @@ function InsertionToSyntaxLeaf(commit; prefix::AbstractString = "", suffix::Abst
 end
 
 _with_insertion_place(p::InsertionToSyntaxLeaf, place) =
-    InsertionToSyntaxLeaf(p.prefix, p.suffix, p.commit, p.completion, p.commit_at_key, p.cancel, p.popup,
+    InsertionToSyntaxLeaf(p.prefix, p.suffix, p.commit, p.completion, p.candidates, p.commit_at_key, p.cancel, p.popup,
                           p.label, p.value, p.hint, p.wrong_color, p.found_color, p.placeholder,
                           place)
 
@@ -370,7 +374,9 @@ function _make_insertion_popup_operation(p::InsertionToSyntaxLeaf, ins, typed::A
     root = get_insertion_root(typeof(ins))
     place = _get_insertion_place(p)
     find = query -> WidgetChoice[make_insertion_choice(T)
-                                 for T in first(find_insertion_choices(root, query; place), _INSERTION_POPUP_ROWS)]
+                                 for T in first(find_insertion_choices(root, query; place,
+                                                                       candidates = get_insertion_candidates(p.candidates, root)),
+                                                _INSERTION_POPUP_ROWS)]
     choose = T -> make_replace_document_operation(EmptyReference(), make_insertion_document(T))
     edit = query -> ReplaceStringRangeOperation(
         _value_path(RangeReferenceStep(0, length(something(ins.value, "")))), query)
@@ -429,23 +435,24 @@ map_operation_backward(::InsertionToSyntaxLeaf, iomap::SimpleIoMap, operation) =
 
 # ── Name → document: reflection over the type tree ────────────────────────────
 #
-# No factory table: the candidates are `get_insertion_candidates(Document)` (every
-# insertable concrete document type, computed by reflection and memoized on the
-# world counter), the accepted names are derived from the type names
+# No factory table: the candidates are `compute_insertion_candidates(Document)` (every
+# insertable concrete document type, computed by reflection), which each field keeps
+# in its `InsertionCandidates`, the accepted names are derived from the type names
 # (`"JsonString"` / `"json string"`), and construction goes through
 # `make_insertion_document` dispatch. The historic short names (`"julia"`,
 # `"json"`, …) live on as `get_insertion_aliases` emitted by each `@domain`.
 
 """
-    default_factory(name; place = Any) -> Document | nothing
+    default_factory(name; place = Any, candidates = nothing) -> Document | nothing
 
 Map a typed name to a fresh document — an exact name/alias match or an
 unambiguous prefix of the reflected top-level candidates that `place` admits
 (`resolve_insertion` over `Document`), or `nothing` when `name` doesn't name a
-committable type.
+committable type. `candidates` are the candidates of `Document` that the caller
+keeps; with `nothing` the call computes them.
 """
-function default_factory(name::AbstractString; place::Type = Any)
-    T = resolve_insertion(Document, name; place)
+function default_factory(name::AbstractString; place::Type = Any, candidates = nothing)
+    T = resolve_insertion(Document, name; place, candidates)
     T === nothing ? nothing : make_insertion_document(T)
 end
 
@@ -470,9 +477,12 @@ pale, which goes at the first key, and the first key opens the list of the kinds
 that the text names under the field (the option `popup`). `theme` is a
 `SyntaxTheme`, a scaled one, or `nothing` for the default styles.
 """
-DocumentInsertionToSyntaxLeaf(; theme = nothing) =
-    InsertionToSyntaxLeaf((ins, text, place::Type = Any) -> default_factory(text; place);
-                          placeholder = DOCUMENT_INSERTION_PLACEHOLDER, popup = true, theme)
+function DocumentInsertionToSyntaxLeaf(; theme = nothing)
+    candidates = InsertionCandidates()
+    commit = (ins, text, place::Type = Any) ->
+        default_factory(text; place, candidates = get_insertion_candidates(candidates, Document))
+    InsertionToSyntaxLeaf(commit; candidates, placeholder = DOCUMENT_INSERTION_PLACEHOLDER, popup = true, theme)
+end
 
 """
     DomainInsertionToSyntaxLeaf(root; prefix = "insert a new ", suffix = " here", placeholder = nothing,
@@ -485,15 +495,18 @@ A domain-constrained insertion: the shared typed-name buffer completing over
 `get_insertion_root(typeof(ins))`, so the leaf only needs the matching commit.
 `theme` styles it as for `InsertionToSyntaxLeaf`.
 """
-DomainInsertionToSyntaxLeaf(root::Type;
-                            prefix::AbstractString = "insert a new ",
-                            suffix::AbstractString = " here",
-                            placeholder::Union{Nothing,AbstractString} = nothing,
-                            theme = nothing) =
-    InsertionToSyntaxLeaf((ins, value, place::Type = Any) -> begin
-            T = resolve_insertion(root, value; place)
-            T === nothing ? nothing : make_insertion_document(T)
-        end; prefix, suffix, placeholder, theme)
+function DomainInsertionToSyntaxLeaf(root::Type;
+                                     prefix::AbstractString = "insert a new ",
+                                     suffix::AbstractString = " here",
+                                     placeholder::Union{Nothing,AbstractString} = nothing,
+                                     theme = nothing)
+    candidates = InsertionCandidates()
+    commit = function (ins, value, place::Type = Any)
+        T = resolve_insertion(root, value; place, candidates = get_insertion_candidates(candidates, root))
+        T === nothing ? nothing : make_insertion_document(T)
+    end
+    InsertionToSyntaxLeaf(commit; candidates, prefix, suffix, placeholder, theme)
+end
 
 # ── InsertionNothingToSyntaxLeaf: the *Nothing placeholder rendering ───────────────────
 

@@ -243,8 +243,14 @@ end
 font scale, a text style scales its font and keeps its color, a stroke scales its
 width with the line scale, and each `ThemeLength` takes the scale that its type
 names. Every other value, such as a color, stays as it is.
+
+`appearance` is `nothing` for a theme that no appearance holds. The value then
+takes no scale: a length is its number, and a font, a text style and a stroke stay
+as they are. A role takes what the default color theme and the default font theme
+give it.
 """
-scale_theme_value(value, ::Appearance) = value
+scale_theme_value(value, ::Union{Appearance, Nothing}) = value
+scale_theme_value(length::ThemeLength, ::Nothing) = length.value
 scale_theme_value(font::StyleFont, appearance::Appearance) =
     with_font_size(font, scale_length(font.size, appearance.scale.font_scale))
 scale_theme_value(text::StyleText, appearance::Appearance) =
@@ -271,23 +277,15 @@ scale_theme_value(length::IconSize, appearance::Appearance) =
 colour that [`resolve_theme_color`](@ref) gives its colour. Every other value scales as [`scale_theme_value`](@ref)`(value, appearance)`
 says. The scaled theme reads the font theme, so a role follows a change of it.
 """
-scale_theme_value(value, theme, appearance::Appearance) = scale_theme_value(value, appearance)
-scale_theme_value(role::FontRole, theme, appearance::Appearance) =
+scale_theme_value(value, theme, appearance::Union{Appearance, Nothing}) =
+    scale_theme_value(value, appearance)
+scale_theme_value(role::FontRole, theme, appearance::Union{Appearance, Nothing}) =
     scale_theme_value(resolve_font_role(role, appearance), appearance)
-scale_theme_value(role::TextRole, theme, appearance::Appearance) =
+scale_theme_value(role::TextRole, theme, appearance::Union{Appearance, Nothing}) =
     StyleText(scale_theme_value(role.font, theme, appearance),
               resolve_theme_color(role.color, appearance))
 
 make_scaled_theme(theme::Theme) = make_scaled_theme(theme, Appearance())
-
-# The appearance at no scale, which a theme that is not scaled is read with. It is
-# made at the first read, and no one writes it.
-const _UNIT_APPEARANCE = Ref{Any}(nothing)
-function _get_unit_appearance()
-    appearance = _UNIT_APPEARANCE[]
-    appearance === nothing && (appearance = _UNIT_APPEARANCE[] = Appearance())
-    appearance
-end
 
 """
     get_theme_value(theme, name) -> value
@@ -296,15 +294,23 @@ The value of the field `name` of `theme` that a projection draws with. Of a
 scaled theme it is the scaled value. Of a theme it is the value at no scale: a
 length is its number, and a font role and a text role are the font and the text
 that they give. So a builder can give a projection either, and an
-interface with no scales gives a theme as it is.
+interface with no scales gives a theme as it is. Of a type of a theme it is the
+value of the default theme at no scale, with no theme made.
+
+# Example
+
+    get_theme_value(WidgetTheme, :item_gap)      # 4
 """
 get_theme_value(theme::ScaledTheme, name::Symbol) = getproperty(theme, name)
 get_theme_value(theme::Theme, name::Symbol) =
-    scale_theme_value(getproperty(theme, name), theme, _get_unit_appearance())
+    scale_theme_value(getproperty(theme, name), theme, nothing)
+get_theme_value(T::Type{<:Theme}, name::Symbol) =
+    scale_theme_value(make_theme_field_default(T, name), T, nothing)
 
-# The values of a theme that is not scaled, by the names of its fields.
+# The values of a theme that is not scaled, or of the default theme of a type, by the
+# names of its fields.
 struct _ThemeValues
-    theme::Theme
+    theme::Union{Theme, Type{<:Theme}}
 end
 
 Base.getproperty(values::_ThemeValues, name::Symbol) =
@@ -315,10 +321,11 @@ Base.getproperty(values::_ThemeValues, name::Symbol) =
 
 What gives the values of `theme` by the names of its fields, as
 [`get_theme_value`](@ref) reads them: a scaled theme itself, or a view of a theme
-at no scale. A builder reads a style of a projection from it.
+at no scale, or of the default theme of a type. A builder reads a style of a
+projection from it.
 """
 get_theme_values(theme::ScaledTheme) = theme
-get_theme_values(theme::Theme) = _ThemeValues(theme)
+get_theme_values(theme::Union{Theme, Type{<:Theme}}) = _ThemeValues(theme)
 
 # ── Save and load ───────────────────────────────────────────────────────────
 

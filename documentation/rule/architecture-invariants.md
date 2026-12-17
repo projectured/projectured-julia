@@ -1259,28 +1259,23 @@ operation)`, and a projection and a call from a package never read the scope.
 The argument guard, `test/suite/arguments.jl`, fails on a call of
 `get_evaluation_editor` anywhere else.
 
-**Accepted carve-out — state that is identical for every editor.** Process-global
-state is permitted precisely when its value is the same for every editor in the
-process: no editor can observe another's writes through it, so there is no
-cross-editor divergence to create. This is the escape valve the rule's rationale
-leaves open — what PAR-PER-EDITOR-STATE forbids is one editor's state *conflicting
-with or leaking into* another's, which a genuine singleton cannot do. One kind
-qualifies:
+**A cache belongs to the object that uses it**, also when its value would be the
+same for every editor. A value that the code reads from the loaded code or from a
+file is stale when the code or the file changes, and a global table then keeps the
+old value for every editor. So the object that asks holds what it found: the `ToolSet` of an
+editor holds the indexes that its searches read, a font measure holds the fonts
+that it parsed, an insertion field holds the kinds that it offers
+(`InsertionCandidates`), and one load of a set of files holds the types that the
+files name (`FileProject`). Measure first whether a cache is needed: a value that
+costs some microseconds, such as one default of a theme, is computed where it is
+read.
 
-- **Read-only data derived from process-invariant sources.** A cache built once
-  from inputs that do not change while the process runs and are the same for
-  every editor — for example the documentation and API indexes behind
-  `search_guides` / `search_api` (`tool/Documentation.jl`), built by
-  reflection over the loaded code and the guide files on disk. Lazily populated,
-  read-only thereafter, and identical for all editors, so it introduces no
-  cross-editor write conflict; giving each editor its own copy
-  would only duplicate identical work. The stores of meaning vectors behind a
-  search by description (`tool/MeaningSearch.jl`) are the same kind: a vector is
-  derived from such a text and from the model its store is named for, so every
-  editor that names that model reads the same vectors.
-
-A shared read of one such value does not reintroduce the cross-editor *write*
-conflict PAR-PER-EDITOR-STATE targets.
+**A fact of the process stays in the process**: what this machine and this process
+are, such as the density of the display. The `__init__` of the file that holds it
+sets it, because a load of a precompiled image keeps the value of the build. Each
+one stands with its reason in the list `PROJECTURED_PROCESS_STATE` of
+`test/kernel/layering/ProjecturedGlobalState.jl`, whose check fails on a global
+value that no list names.
 
 ### PAR-LOOP-RUNS-NO-USER-CODE
 
@@ -1316,7 +1311,7 @@ for the owner and posts for any other task (a); a call with `wait = true` from
 work that the running unit started throws at once, because the two would wait for
 each other (b); the description of the code tool says that a task that model code
 starts uses the verbs (c); and the cell engine records a fault for a write, from a
-task that does not own the cells, to a cell that a computation reads (d,
+task that does not own the cells, to a cell that the print of the editor reads (d,
 `cell/CellWriterCheck.jl`).
 
 The guarantee, in the words that the owner agreed: **the editor stays responsive

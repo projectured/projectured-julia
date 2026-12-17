@@ -15,10 +15,18 @@
 # `age = 30` for `age == 30`, does not compile, because it would write the value
 # into the frame.
 
-# The compiled functions by the text and the columns that it names, because the
-# view computes its rows again when any filter changes.
-const _EXPRESSION_FUNCTIONS = Dict{Tuple{String,Vector{String}},Any}()
-const _EXPRESSION_FUNCTIONS_LOCK = ReentrantLock()
+# The function that the last expression of a view compiled into, or `nothing`
+# before the first. A view keeps one, because it computes its rows again when any
+# filter changes and at each refresh of a live frame. `text` and `columns` are what
+# the function is for: the text, and the columns that it takes, in the order of its
+# arguments after the vector of the rows that pass.
+mutable struct _ExpressionFunction
+    text::String
+    columns::Vector{String}
+    call::Any
+end
+
+_ExpressionFunction() = _ExpressionFunction("", String[], nothing)
 
 # The result of an expression for one row: `true` passes, `false` and `missing`
 # do not, and any other value is an error.
@@ -102,10 +110,11 @@ function _make_column_element(name::String, used::Vector{String}, vectors::Vecto
     Expr(:ref, vectors[k], row)
 end
 
-# The compiled function of `text` over the columns of a frame named `columns`,
-# and the columns that it reads, in the order of its arguments after the vector
-# of the rows that pass; a `String`, the reason, for a text that does not parse.
-function _compile_expression(text::AbstractString, columns::Vector{String})
+# The expression `text` over the columns of a frame named `columns`: `columns`,
+# the ones that it reads, in the order of the arguments of its function after the
+# vector of the rows that pass, and `code`, that function; or a `String`, the
+# reason, for a text that does not parse.
+function _parse_expression(text::AbstractString, columns::Vector{String})
     parsed = Meta.parse(String(text); raise = false)
     parsed isa Expr && parsed.head in (:error, :incomplete) &&
         return "the expression does not parse: " * string(first(parsed.args))
@@ -115,31 +124,39 @@ function _compile_expression(text::AbstractString, columns::Vector{String})
     used, vectors = String[], Symbol[]
     row, pass, value = gensym("row"), gensym("pass"), gensym("value")
     body = _rewrite_column_references(parsed, Set(columns), used, vectors, row)
-    lock(_EXPRESSION_FUNCTIONS_LOCK) do
-        get!(_EXPRESSION_FUNCTIONS, (String(text), used)) do
-            check = GlobalRef(@__MODULE__, :_is_expression_true)
-            loop = quote
-                for $row in eachindex($pass)
-                    $value = $body
-                    $pass[$row] = $check($value)
-                end
-                $pass
-            end
-            Core.eval(Main, Expr(:->, Expr(:tuple, pass, vectors...), loop))
-        end => used
+    check = GlobalRef(@__MODULE__, :_is_expression_true)
+    loop = quote
+        for $row in eachindex($pass)
+            $value = $body
+            $pass[$row] = $check($value)
+        end
+        $pass
     end
+    (columns = used, code = Expr(:->, Expr(:tuple, pass, vectors...), loop))
+end
+
+# The function of the expression `text`, which `_parse_expression` gave as
+# `parsed`. It is the one that `kept` holds when that is for the same text and the
+# same columns, and else a new one, which `kept` then holds.
+function _compile_expression!(kept::_ExpressionFunction, text::AbstractString, parsed)
+    if kept.call === nothing || kept.text != text || kept.columns != parsed.columns
+        kept.call = Core.eval(Main, parsed.code)
+        kept.text, kept.columns = String(text), parsed.columns
+    end
+    kept.call
 end
 
 # The rows of `frame` that the expression `text` passes, as a `BitVector`, and
 # `nothing`; or `nothing` and the reason when the text does not parse or raises
-# an error; `(nothing, nothing)` for an empty text.
-function _evaluate_expression(frame, text::AbstractString)
+# an error; `(nothing, nothing)` for an empty text. `kept` holds the function of
+# the last call, which a call with the same text and columns runs again.
+function _evaluate_expression(frame, text::AbstractString, kept::_ExpressionFunction = _ExpressionFunction())
     isempty(strip(text)) && return (nothing, nothing)
-    compiled = _compile_expression(text, names(frame))
-    compiled isa String && return (nothing, compiled)
-    f, used = compiled
+    parsed = _parse_expression(text, names(frame))
+    parsed isa String && return (nothing, parsed)
     try
-        pass = Base.invokelatest(f, trues(nrow(frame)), (frame[!, name] for name in used)...)
+        call = _compile_expression!(kept, text, parsed)
+        pass = Base.invokelatest(call, trues(nrow(frame)), (frame[!, name] for name in parsed.columns)...)
         (pass, nothing)
     catch exception
         (nothing, "the expression raises an error: " * first(split(sprint(showerror, exception), '\n')))

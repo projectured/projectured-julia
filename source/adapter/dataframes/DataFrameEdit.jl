@@ -264,7 +264,7 @@ end
 # its frame in their order, with a change that copies no column.
 function _compute_kept_rows_of(view::DataFrameView, columns::Vector{Any})
     changed = DataFrame(AbstractVector[columns...], names(view.frame); copycols = false)
-    expression = first(_evaluate_expression(changed, view.query.expression))
+    expression = first(_evaluate_expression(changed, view.query.expression, view.expression_function))
     Base.invokelatest(_compute_kept_rows, changed, view.query, expression)
 end
 

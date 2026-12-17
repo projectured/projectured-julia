@@ -471,7 +471,7 @@ The guides cut into parts of one `size`, for a ranking of `search_guides`:
 - `:section`: the sections as the search cuts them, at every heading;
 - `:paragraph`: each paragraph of each section, with the heading of its section.
 """
-function make_guide_units(size::Symbol; sections = ToolModule._guide_index())
+function make_guide_units(size::Symbol; sections = ToolModule._index_guide_sections())
     size === :section && return copy(sections)
     if size === :paragraph
         units = ToolModule._GuideSection[]

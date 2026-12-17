@@ -654,8 +654,8 @@ end
     SDL = ProjecturedSDL.SdlModule
     LibSDL2 = SDL.SimpleDirectMediaLayer.LibSDL2
     # The work area that the backend reads first is in the units of that window.
-    SDL._LAST_PIXELS_PER_WINDOW_UNIT[] = 2.0
     backend = SdlBackend()
+    backend.pixels_per_window_unit = 2.0
     initialize_backend!(backend)
     backend.display.density = 2.0
     window = WindowDocument(; id = :other_units_test, title = "other_units_test",
@@ -664,15 +664,37 @@ end
                                                        layout_none))
     write_to_devices!(backend, Device[Display()], ScreenDocument([window]))
     resource = backend.windows[:other_units_test]
-    @test SDL._LAST_PIXELS_PER_WINDOW_UNIT[] == resource.pixels_per_window_unit
+    @test backend.pixels_per_window_unit == resource.pixels_per_window_unit
     unit_ratio = SDL._get_window_unit_ratio(resource, 2.0)
     width, height = Ref{Cint}(0), Ref{Cint}(0)
     LibSDL2.SDL_GetWindowSize(resource.win, width, height)
     @test (Int(width[]), Int(height[])) == (round(Int, 200 * unit_ratio), round(Int, 100 * unit_ratio))
     @test SDL._native_window_size(resource) == (200, 100)
     # The work area follows the units of the new window.
-    @test (backend.display.width, backend.display.height) == SDL.get_sdl_display_size()
+    @test (backend.display.width, backend.display.height) == SDL.get_sdl_display_size(backend)
     quit_backend!(backend)
+end
+
+@testset "a backend before its first window uses the units that the first window of the process measured" begin
+    # On a Retina screen the first window finds the density 2 and two pixels in each
+    # window unit. The second editor of the process starts with that density, so it
+    # converts with those units: 100 logical pixels are 100 units.
+    SDL = ProjecturedSDL.SdlModule
+    probed = SDL._PROBED_PIXELS_PER_WINDOW_UNIT[]
+    try
+        SDL._PROBED_PIXELS_PER_WINDOW_UNIT[] = nothing
+        backend = SdlBackend()
+        @test SDL._get_window_unit_ratio(backend, 2.0) == 2.0
+        SDL._PROBED_PIXELS_PER_WINDOW_UNIT[] = 2.0
+        @test SDL._get_window_unit_ratio(backend, 2.0) == 1.0
+        # The units of its own last window count after that, and the window of
+        # another backend changes nothing.
+        backend.pixels_per_window_unit = 1.0
+        @test SDL._get_window_unit_ratio(backend, 2.0) == 2.0
+        @test SDL._get_window_unit_ratio(SdlBackend(), 2.0) == 1.0
+    finally
+        SDL._PROBED_PIXELS_PER_WINDOW_UNIT[] = probed
+    end
 end
 
 @testset "a start of SDL video that repeats leaves every window open" begin
@@ -721,7 +743,7 @@ end
     SDL = ProjecturedSDL.SdlModule
     backend = SdlBackend()
     initialize_backend!(backend)
-    @test (backend.display.width, backend.display.height) == SDL.get_sdl_display_size()
+    @test (backend.display.width, backend.display.height) == SDL.get_sdl_display_size(backend)
     backend.display.width, backend.display.height = 400, 300
     @test SDL._get_zoomed_display_areas(backend) == [(0, 0, 400, 300)]
     # The size of the display is at the zoom 1, and a window is placed in the
@@ -735,7 +757,7 @@ end
     for _ in 1:100
         take_from_devices!(backend, Device[Display()]) === nothing && break
     end
-    @test (backend.display.width, backend.display.height) == SDL.get_sdl_display_size()
+    @test (backend.display.width, backend.display.height) == SDL.get_sdl_display_size(backend)
     quit_backend!(backend)
 end
 end # test_native_window

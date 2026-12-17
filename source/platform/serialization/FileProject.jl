@@ -363,115 +363,7 @@ end
 _is_type_name(name::Symbol) =
     (text = String(name); Base.isidentifier(text) && isuppercase(first(text)))
 
-# ── The types a file may name ────────────────────────────────────────────────
-#
-# A file names a document by the name of its schema, the name written after
-# `struct`, and the reader builds the type that the schema's module binds to
-# that name, because that is the type a programmer calls. Every loaded subtype
-# of `Document` may be named, so no package lists its types, and a type that is
-# data but not a document may be named when its package says so with
-# `is_pred_constructible`. The names are read from the loaded modules when a
-# name is not known yet, because a package that is loaded later brings types of
-# its own.
-
-"""
-    is_pred_constructible(::Type) -> Bool
-    is_pred_constructible(f::Function) -> Bool
-
-Whether a file may name a type and have one built. `true` for a `Document`, and
-`false` for anything else unless the package that owns the type adds a method,
-as a wire format that is data does. A type that must not be built from a file
-says so in its method of [`make_pred_document`](@ref).
-
-For a function, whether a file may name it: a file writes it as its bare name, and
-the reader looks the name up among the loaded modules, as it looks up a type.
-`false` unless the package that owns the function adds a method for its type, as
-`is_pred_constructible(::typeof(f)) = true`. A file never calls a function that it
-names, and a function with no name, such as a closure, is never written.
-"""
-is_pred_constructible(::Type{T}) where {T} = T <: Document
-is_pred_constructible(::Function) = false
-
-# The name of each loaded document type, to its constructor, and of each function
-# that a file may name, to the function; or to every one of them when two have one
-# name.
-const _PRED_NAMES = Dict{String,Any}()
-const _PRED_NAMES_LOCK = ReentrantLock()
-
-"""
-    get_pred_type(name) -> Type, Function or nothing
-
-The loaded type or function that a file names with `name`, or `nothing` when no
-loaded type or function that [`is_pred_constructible`](@ref) has that name. A
-name that two of them have is an error that names both, because a file can not
-say which one it means.
-"""
-function get_pred_type(name::AbstractString)
-    key = String(name)
-    found = lock(_PRED_NAMES_LOCK) do
-        haskey(_PRED_NAMES, key) || _collect_pred_names!()
-        get(_PRED_NAMES, key, nothing)
-    end
-    found isa Vector || return found
-    error("the name ", key, " names more than one loaded type that a file may build: ",
-          join((string(parentmodule(T), ".", nameof(T)) for T in found), " and "),
-          ", so a file can not say which one it means")
-end
-
-# Read the names of the loaded document types again, from every loaded module
-# and from `Main`, which holds the types a person defines at the prompt.
-function _collect_pred_names!()
-    empty!(_PRED_NAMES)
-    seen = Set{Module}()
-    for m in Base.loaded_modules_array()
-        _collect_pred_names!(m, seen)
-    end
-    _collect_pred_names!(Main, seen)
-    nothing
-end
-
-function _collect_pred_names!(m::Module, seen::Set{Module})
-    m in seen && return nothing
-    push!(seen, m)
-    for name in names(m; all = true)
-        isdefined(m, name) || continue
-        value = getfield(m, name)
-        if value isa Module
-            value !== m && parentmodule(value) === m && _collect_pred_names!(value, seen)
-        elseif (value isa DataType || value isa UnionAll) && value !== Union{} &&
-               is_pred_constructible(value)
-            constructor = _get_schema_type(value)
-            _add_pred_name!(String(nameof(value)), constructor)
-            _add_pred_name!(String(get_document_schema_name(value)), constructor)
-        elseif value isa Function && is_pred_constructible(value) && nameof(value) === name
-            _add_pred_name!(String(name), value)
-        end
-    end
-    nothing
-end
-
-function _add_pred_name!(key::String, constructor)
-    found = get(_PRED_NAMES, key, nothing)
-    if found === nothing
-        _PRED_NAMES[key] = constructor
-    elseif found isa Vector
-        any(T -> T === constructor, found) || push!(found, constructor)
-    elseif found !== constructor
-        _PRED_NAMES[key] = Any[found, constructor]
-    end
-    nothing
-end
-
-# The type a module binds to the schema name of `T`, or `T` when the name is not
-# bound to a type there. A layout of a `@document` schema is a type of its own,
-# and a concrete layout has no keyword constructor.
-function _get_schema_type(T::Type)
-    home = parentmodule(T)
-    schema = get_document_schema_name(T)
-    isdefined(home, schema) || return T
-    bound = getfield(home, schema)
-    bound isa Type ? bound : T
-end
+# ── The marker expression ────────────────────────────────────────────────────
 
 # Parse a marker body, returning the expression when it is in the
 # restricted subset and `nothing` otherwise. `raise=false` turns a
@@ -557,18 +449,19 @@ _is_marker_literal(x) = x isa AbstractString || x isa Number || x isa Char ||
 # A bare name of a function that a file may name, such as a function of the
 # searches that a source of a roster holds. The reader gives the function as a
 # value, and it never calls it.
-_is_marker_function_name(x) = x isa Symbol && Base.isidentifier(String(x)) && get_pred_type(String(x)) isa Function
+_is_marker_function_name(x) = x isa Symbol && Base.isidentifier(String(x)) &&
+    !isempty(Base.invokelatest(_collect_pred_functions, x))
 
 # `PrimitiveNumber` bare is a type as a value, as a field that limits what a
 # document can become holds it. Only a name that starts with a capital passes, and
 # the reader looks it up among the types that a file may build, so it runs nothing.
 _is_marker_type_name(x) = x isa Symbol && _is_type_name(x)
 
-# The value of a bare name of a marker: `nothing`, or the type that a file may
-# build with that name.
-function _evaluate_marker_name(name::Symbol)
+# The value of a bare name of a marker: `nothing`, or the type or the function that
+# a file may name so.
+function _evaluate_marker_name(names::_PredNames, name::Symbol)
     name === :nothing && return nothing
-    T = get_pred_type(String(name))
+    T = _find_pred_type(names, name)
     T === nothing && error("a marker names ", name,
                            ", and no loaded type or function that a file may name has that name")
     T

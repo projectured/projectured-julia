@@ -236,8 +236,8 @@ function _serialize_node(elem)
         # position, on the baseline of the text's box, in the fallback order of
         # the font. So its own kerning and ligatures, which neither the layout nor
         # the other backends apply, never move a glyph.
-        _, ascent, _ = compute_text_extent(text, font)
-        offsets = compute_caret_offsets(FontFileMeasure(), text, font)
+        _, ascent, _ = compute_text_extent(elem)
+        offsets = compute_caret_offsets(elem.measure, text, font)
         path = compute_font_path(font)
         families = [_font_family(path);
                     [_font_family(file) for file in get_fallback_font_files(font)]]
@@ -824,8 +824,8 @@ end
 # ════════════════════════════════════════════════════════════════════════
 
 function BackendModule.initialize_backend!(backend::WebBackend)
-    # Text metrics come from the pure-Julia font file measure (FontFileMeasure),
-    # so no SDL/SDL_ttf initialisation is needed — the web backend is SDL-free.
+    # Text metrics come from the measure of each text, which is pure Julia, so no
+    # SDL/SDL_ttf initialisation is needed — the web backend is SDL-free.
     backend.server = HTTP.listen!(backend.host, backend.port) do http
         if HTTP.WebSockets.isupgrade(http.message)
             HTTP.WebSockets.upgrade(ws -> _handle_ws(backend, ws), http)

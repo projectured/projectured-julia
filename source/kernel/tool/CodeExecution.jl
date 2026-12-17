@@ -71,7 +71,7 @@ end
 function _flat_reexport!(m::Module, source::Module, sources)
     srcname = nameof(source)
     for (n, sub) in _collect_package_submodules(source, sources)
-        syms = get_api_entry_names(ApiEntry(sub, nothing))
+        syms = filter(!in(_SCRATCH_HELPER_NAMES), get_api_entry_names(ApiEntry(sub, nothing)))
         isempty(syms) && continue
         # A *relative* path (`using .Source.Module: …`) resolves `Source` in the
         # scratch module, where the caller bound it. An absolute path would ask
@@ -82,9 +82,9 @@ function _flat_reexport!(m::Module, source::Module, sources)
     end
 end
 
-# The names a model looks the API up with. A scratch module built from a
-# declaration defines each of them itself, with the declaration applied, so a
-# declared module that exports one of these functions does not bind it again.
+# The names a model looks the API up with. The scratch module defines each of them
+# itself, with the declaration of the set applied, so a module that exports one of
+# these functions does not bind it again.
 const _SCRATCH_HELPER_NAMES = (:read_function_documentation, :search_api, :list_modules,
                                :list_types, :list_functions)
 
@@ -224,8 +224,8 @@ function _make_scratch_module!(set::ToolSet)
             Core.eval(m, Expr(:using, Expr(:(:), Expr(:., :., nameof(entry.module_)),
                                            clauses...)))
         end
-        _bind_lookup_functions!(m, set, copy(srcs))
     end
+    _bind_lookup_functions!(m, set, copy(set.api))
     set.scratch = m
 end
 
@@ -238,18 +238,17 @@ end
 #
 # They arrive with the declaration already applied, so what they answer and what
 # the code can call are the same set, and a model cannot widen its own view by
-# passing a different one. The declaration is written after the splat, because of
-# two equal keywords the later one wins. The meaning model and the relevance model
-# are read from the set when the search runs, so a model bound after this module
-# was built still ranks it.
+# passing a different one. `search_api` is the search of the set, so it reads the
+# index that the set keeps, and a meaning model or a relevance model bound after
+# this module was built still ranks it. The set gives the API and the models, so
+# the function leaves out those that the code passes.
 function _bind_lookup_functions!(m::Module, set::ToolSet, declared::Vector{ApiEntry})
     Core.eval(m, :(const read_function_documentation =
         (mod, name, type_name = nothing) ->
             $(read_function_documentation)(mod, name, type_name; api = $declared)))
     Core.eval(m, :(const search_api =
-        (query; kwargs...) -> $(search_api)(query; meaning_model = $(set).meaning_model,
-                                            relevance_model = $(set).relevance_model,
-                                            kwargs..., api = $declared)))
+        (query; api = nothing, meaning_model = nothing, relevance_model = nothing, kwargs...) ->
+            $(search_api)($set, query; kwargs...)))
     Core.eval(m, :(const list_modules = () -> $(list_modules)(; api = $declared)))
     Core.eval(m, :(const list_types =
         module_name -> $(list_types)(module_name; api = $declared)))

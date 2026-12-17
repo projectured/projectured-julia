@@ -24,11 +24,11 @@ The domain slice of `ProjecturedPlatform` holds what makes a set of document typ
 
 ### Completion by reflection
 
-`get_insertion_candidates(JsonDocument)` finds every concrete subtype of the root in the loaded modules. A type is a candidate when it is insertable: it has a zero-argument constructor, or an `@insertion` method. `get_insertion_names(T)` makes the names that a user can type: `JsonString`, `json string`, and inside the domain also `String` and `string`.
+`compute_insertion_candidates(JsonDocument)` finds every concrete subtype of the root in the loaded modules. A type is a candidate when it is insertable: it has a zero-argument constructor, or an `@insertion` method. `get_insertion_names(T)` makes the names that a user can type: `JsonString`, `json string`, and inside the domain also `String` and `string`.
 
-`compute_document_types(root)` answers every document type under `root`, one for each schema: the walk of `compute_concrete_subtypes(root)` without a native layout variant of another document's schema, such as `MFoo` of `Foo`. `get_insertion_candidates(root)` filters that list, and the Documents tree of the help shows all of it, with a mark for each type that an empty tab creates.
+`compute_document_types(root)` answers every document type under `root`, one for each schema: the walk of `compute_concrete_subtypes(root)` without a native layout variant of another document's schema, such as `MFoo` of `Foo`. `compute_insertion_candidates(root)` filters that list, and the Documents tree of the help shows all of it, with a mark for each type that an empty tab creates.
 
-`compute_concrete_subtypes(root)` is the walk that `get_insertion_candidates` builds on. It answers every concrete type under `root` in the loaded modules and their submodules, depth first, and it tests nothing about a type except that it sits under `root`. A caller that wants the type tree and not the insertable subset of it calls this function directly; the help slice's list of every projection calls `compute_concrete_subtypes(Projection)`, because a projection is drawn and never inserted. `get_insertion_candidates(root)` then filters `compute_document_types(root)` down to what a person can insert: it drops the scope's own insertion and an insertion cursor that is not its domain's entry point, and it keeps what `insertable` accepts.
+`compute_concrete_subtypes(root)` is the walk that `compute_insertion_candidates` builds on. It answers every concrete type under `root` in the loaded modules and their submodules, depth first, and it tests nothing about a type except that it sits under `root`. A caller that wants the type tree and not the insertable subset of it calls this function directly; the help slice's list of every projection calls `compute_concrete_subtypes(Projection)`, because a projection is drawn and never inserted. `compute_insertion_candidates(root)` then filters `compute_document_types(root)` down to what a person can insert: it drops the scope's own insertion and an insertion cursor that is not its domain's entry point, and it keeps what `insertable` accepts.
 
 `complete_insertion(root, typed; place)` classifies what you typed as `:empty`, `:invalid`, `:unambiguous` or `:ambiguous`, and computes the common continuation. `resolve_insertion(root, typed; place)` returns the type to commit. An exact name wins over a prefix. The insertion leaf of the syntax slice shows this state as colours and a pale hint.
 
@@ -38,7 +38,7 @@ The domain slice of `ProjecturedPlatform` holds what makes a set of document typ
 
 **The candidates follow the place.** `place` is the declared type of the place where the insertion stands, and only a candidate `T <: place` counts, so a person sees only what the place admits. `find_declared_place_type(reference)` finds that type from the reference of the place: the declared type of the field that its last step names, or the element type of the list whose element it names. It answers `nothing` when the reference records no type of the document that holds the place. The template builders give each child a context whose reference ends in steps typed against the parent, so the reference of an insertion that a template prints names the type of its place.
 
-Both `compute_concrete_subtypes` and `get_insertion_candidates` are cached for each world age of Julia, one cache per root. So a type is a candidate as soon as its `struct` is evaluated, and when nothing changed the cost is one dictionary lookup.
+**The field that offers the kinds keeps them.** A walk computes its answer at each call: with all packages loaded, about 24 ms for the candidates of `Document`, after the first call compiled the code (2026-12-17). A caller that asks one time, such as the help or the add of an entry, calls `compute_insertion_candidates`. A caller that asks at each key holds an `InsertionCandidates`: the insertion leaf of the syntax slice, the form of the conversation that takes a document, and the list of the elements. `get_insertion_candidates(kept, root)` reads it, and computes the list again when the loaded code changed. So a type is a candidate as soon as its `struct` is evaluated, and a key costs one lookup. `complete_insertion`, `resolve_insertion` and `find_insertion_choices` take the kept list as the keyword `candidates`, and compute it with none. `make_name_completion(kept)` is `name_completion` over the kept kinds.
 
 ### The shared verbs
 
@@ -82,6 +82,7 @@ The domain slice depends on the kernel only. Every domain uses it, and so do the
 
 - **Completion reads the type tree. No list of names exists.** A new document type needs no registration to be a candidate.
 - **The package finds subtypes without `InteractiveUtils`.** `compute_loaded_subtypes` is that walk, and the application slice finds a loaded backend with it too. `InteractiveUtils` needs the `Markdown` standard library, and this package is in the dependency closure of every downstream program. The own walk also reads all module names once, not once for each abstract type; the comment at `source/platform/domain/Domain.jl:26` gives the numbers.
+- **No table of the process keeps the kinds.** The list belongs to the field that reads it at each key, as each state belongs to the part that uses it (`PAR-PER-EDITOR-STATE`). The cost: each field reads the types one time, at its first key.
 - **Behaviour dispatches on traits.** A name is used only to show a type, never to decide what it does.
 - **One appender for all domains.** `append_insertion_operation` takes the caret from the `@insertion` of the type, so the domains do not each derive it.
 
@@ -91,7 +92,7 @@ The domain slice depends on the kernel only. Every domain uses it, and so do the
 @domain Json
 @insertion JsonString = @selected JsonString("") value{0}
 
-get_insertion_candidates(JsonDocument)       # every insertable JsonDocument type
+compute_insertion_candidates(JsonDocument)   # every insertable JsonDocument type
 complete_insertion(JsonDocument, "str")      # :unambiguous, with the continuation "ing"
 resolve_insertion(JsonDocument, "string")    # JsonString
 ```

@@ -34,7 +34,7 @@ using ProjecturedPlatform.FocusModule: FocusCyclingProjection
 using ProjecturedPlatform.GestureHelpModule: GestureHelpDecoratorProjection,
     GestureHelpState, GestureMap, make_gesture_map_projection
 using ProjecturedPlatform.GestureLogModule: GestureLog, GestureLogOverlayProjection,
-    GestureLogRecordingProjection, default_gesture_log_filter
+    GestureLogRecordingProjection, default_gesture_log_filter, make_gesture_log_content_projection
 using ProjecturedPlatform.NaturalModule: make_natural_tooltip_row
 using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection, CopyingProjection,
     IdentityProjection, NestingProjection, RecursiveProjection,
@@ -265,6 +265,9 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
     # altitude for either.
     fault_log = fault_tolerant ? FaultLog() : nothing
 
+    # Every text of the screen takes one measure, which holds the fonts that it parsed.
+    measure = FontFileMeasure()
+
     # Apply the flags to each (document, projection) pair.
     docs  = Any[]
     projs = Any[]
@@ -282,10 +285,10 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
         end
         if scrolling
             document   = make_scrolling_document(document; width=width, height=height)
-            projection = make_scrolling_projection(projection)
+            projection = make_scrolling_projection(projection; measure)
         elseif introspection
             document   = make_introspection_document(document, projection; title=names[i])
-            projection = make_introspection_projection(projection)
+            projection = make_introspection_projection(projection; measure)
         elseif clipboard
             # Wrap the document in a ClipboardSlice (or ClipboardCollection) and stack
             # the clipboard projection on top of the pair's own pipeline. The
@@ -313,7 +316,7 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
         end
         if shell
             document   = make_shell_document(document; title=names[i], width=width, height=height)
-            projection = make_shell_projection(projection)
+            projection = make_shell_projection(projection; measure)
         end
         if caching
             projection = make_graphics_caching(projection)
@@ -330,13 +333,14 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
         # transparent to the reader; the recorder below, at the root, is what
         # fills the log.
         if gesture_log
-            projection = GestureLogOverlayProjection(inner = projection, log = log_document)
+            projection = GestureLogOverlayProjection(inner = projection, log = log_document,
+                                                     content = make_gesture_log_content_projection(; measure))
         end
         # The fault barrier and its panel wrap everything, so a fault in any
         # wrapper above still shows. The panel draws no pixel while the log
         # is empty, which is why this one is on by default.
         if fault_tolerant
-            projection, _ = make_fault_tolerant_projection(projection; log = fault_log)
+            projection, _ = make_fault_tolerant_projection(projection; measure, log = fault_log)
         end
         push!(docs, document)
         push!(projs, projection)
@@ -361,8 +365,8 @@ function make_example_editor(documents::Vector, projections::Vector, names::Vect
     dragging  && push!(content_unwrap, :content)
     clipboard && push!(content_unwrap, :content)
     (text_highlighting || text_filtering) && push!(content_unwrap, :content, :text)
-    compose = tooltip ? (p, b) -> _multi_window_projection_tooltipped(p) :
-                         (p, b) -> _multi_window_projection(p)
+    compose = tooltip ? (p, b) -> _multi_window_projection_tooltipped(p; measure) :
+                         (p, b) -> _multi_window_projection(p; measure)
     # The recorder sits at the root of whichever composer runs, because the root
     # is the seam every operation passes through.
     if gesture_log

@@ -122,6 +122,10 @@ Holds the state for a read-eval-print loop:
                    no loop runs. [`run_on_editor_task!`](@ref) reads it to
                    know whether a call from another task must wait for a frame
                    (internal).
+  - `cell_writer_check` — the tasks that may write the cells that the print of this
+                   editor reads, the loop and the code unit that runs, and the
+                   writes of other tasks, which the next frame records as faults
+                   (internal).
   - `timers`     — the timers that readers set with `SetTimerOperation`: the
                    time of each, by its name. The loop wakes at the earliest,
                    and [`run_read_stage!`](@ref) reads a `TimerExpire` for each one whose
@@ -182,6 +186,7 @@ mutable struct Editor
     wake_pending::Threads.Atomic{Bool}
     frame_measurements::FrameMeasurementStore
     loop_task::Union{Task, Nothing}
+    cell_writer_check::CellWriterCheck
     timers::Dict{Symbol, Float64}
     stop_steps::Vector{Any}
     @atomic code_unit::Union{CodeUnit, Nothing}
@@ -220,7 +225,7 @@ function Editor(document, projection; backend::Backend,
                     # first wait, so the editor paints once before anything
                     # has happened.
                     Feed[InboxFeed(); feeds], Threads.Atomic{Bool}(true),
-                    FrameMeasurementStore(), nothing, Dict{Symbol, Float64}(), Any[],
+                    FrameMeasurementStore(), nothing, CellWriterCheck(), Dict{Symbol, Float64}(), Any[],
                     nothing, Any[], Operation[], false, _FrameStages(), _check_editor_parts(parts),
                     BackgroundDemands(), BackgroundWorkStore(), WindowLayers(Dict{Symbol,Any}(), nothing))
     # Registration is the one moment a feed meets its editor. The callback is

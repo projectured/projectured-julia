@@ -13,7 +13,7 @@ Give it to a text-domain barrier as its substitute:
     FaultCatchingProjection(inner = SyntaxToText(), substitute = FaultToText())
 """
 @projection struct FaultToText
-    style::ImmutableCell{StyleText} = get_theme_defaults(TextTheme).fault_text
+    style::ImmutableCell{StyleText} = get_theme_value(TextTheme, :fault_text)
 end
 
 function print_document(p::FaultToText, recursion, report::FaultReport,

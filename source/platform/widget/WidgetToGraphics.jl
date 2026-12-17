@@ -974,7 +974,6 @@ WidgetCompositeToGraphicsCanvas(theme; graphics_theme = nothing,
                                     content_color, graphics_style)
 
 @projection UntrackedCell struct WidgetShellToGraphicsCanvas
-    measure::TextMeasure
     margin::Inset
     border::Inset
     padding::Inset
@@ -987,7 +986,7 @@ WidgetCompositeToGraphicsCanvas(theme; graphics_theme = nothing,
     band_line_stroke::StyleStroke   # the line under the menu bar and the toolbar, above the status bar
 end
 
-WidgetShellToGraphicsCanvas(theme; measure,
+WidgetShellToGraphicsCanvas(theme;
                             margin = inset_default, border = inset_default, padding = inset_default,
                             margin_color = color_transparent,
                             border_color = color_transparent,
@@ -996,7 +995,7 @@ WidgetShellToGraphicsCanvas(theme; measure,
                             font = _themed(StyleFont, theme, t -> t.font),
                             band_gap = _themed(Int, theme, t -> t.band_gap),
                             band_line_stroke = _themed(StyleStroke, theme, t -> StyleStroke(t.border, t.border_width))) =
-    WidgetShellToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color,
+    WidgetShellToGraphicsCanvas(margin, border, padding, margin_color, border_color,
                                 padding_color, content_color, font, band_gap, band_line_stroke)
 
 @projection UntrackedCell struct WidgetTitlePaneToGraphicsCanvas
@@ -1278,7 +1277,7 @@ ProjectionModule.get_child_iomaps(iomap::WidgetTransformPaneToGraphicsCanvasIoMa
 # baseline of that line (`compute_line_box`).
 function _push_text!(elems::Vector, measure::TextMeasure, font::StyleFont, text::AbstractString,
                      x::Int, y::Int, fg::StyleColor)
-    push!(elems, GraphicsText(text, x, y + compute_line_box(measure, text, font).text_y; font, color = fg))
+    push!(elems, GraphicsText(text, x, y + compute_line_box(measure, text, font).text_y; font, measure, color = fg))
 end
 
 # ── Text that must fit a width ──────────────────────────────────────────────
@@ -1534,7 +1533,7 @@ function _make_canvas(x::Int, y::Int, elems::Vector)
     bounds = Cell(@computation begin
         w = 0; h = 0
         for e in kept
-            ew, eh = _element_size(e, nothing)
+            ew, eh = get_graphics_size(e)
             w = max(w, ew); h = max(h, eh)
         end
         (w, h)
@@ -1582,53 +1581,41 @@ end
 # Convenience for leaves that need only the canvas: make the build cell from a thunk.
 _reactive_canvas(x::Int, y::Int, build_fn) = _reactive_canvas_cell(x, y, Cell(Computation(build_fn)))
 
-# Auto-extent reactive canvas (w = h = 0, sized by its children) with reactive
-# membership — the container analogue of the 3-arg `_make_canvas(x, y, elems)`.
-# `elems_fn()` returns the (positioned) child element vector, re-derived reactively.
-# A canvas of positioned children, which reports the extent those children reach.
-#
-# It answered `0 x 0` before, so a container built this way told its parent it
-# occupied nothing: a layout could not place it, a scroll pane could not know
-# whether it overflowed, and a test could not read it. The extent is the bounds of
-# what was drawn, which is the only answer a container of positioned children has.
-#
-# `measure` is the projection's own text measurement — without it a canvas holding
-# text directly reports nothing, which is the same bug with more steps. A
-# projection that measures nothing (a composite holds already-drawn canvases, not
-# words) has no such field, and `nothing` here means the caller-free form.
-_p_measure(p) = hasfield(typeof(p), :measure) ? p.measure : nothing
-
-_element_size(e, measure) =
-    measure === nothing ? get_graphics_size(e) : get_graphics_size(e, measure)
-
 # The box a routed child takes in its container's frame, where a selection ring
 # goes: the entry's offset, the child canvas's own origin, and the child's
 # extent. A canvas that states its extent is taken at its word; any other child
 # is measured. A child that takes the focus has no box here, because it draws
 # its own focus ring when it is selected.
-function _get_entry_box(x, y, cim, measure)
+function _get_entry_box(x, y, cim)
     # A control that takes the focus draws its own ring when it is selected.
     is_focusable_document(get_iomap_input(cim)) && return nothing
     child = cim.output
     child isa GraphicsDocument || return nothing
     x0, y0 = child isa GraphicsCanvas ? (Int(child.x[]), Int(child.y[])) : (0, 0)
     stated = child isa GraphicsCanvas && Int(child.w[]) > 0 && Int(child.h[]) > 0
-    w, h = stated ? (Int(child.w[]), Int(child.h[])) : _element_size(child, measure)
+    w, h = stated ? (Int(child.w[]), Int(child.h[])) : get_graphics_size(child)
     (Int(x isa Cell ? x[] : x) + x0, Int(y isa Cell ? y[] : y) + y0, w, h)
 end
 
+# Auto-extent reactive canvas (w = h = 0, sized by its children) with reactive
+# membership — the container analogue of the 3-arg `_make_canvas(x, y, elems)`.
+# `elems_fn()` returns the (positioned) child element vector, re-derived reactively.
+# The canvas reports the bounds of what its children draw, so a layout can place it
+# and a scroll pane knows whether it overflows. The text in a child has its own
+# measure, so the bounds are the same for each caller.
+#
 # `cap` is an overlay's context: given one, the extent is capped by what the
 # parent offered rather than allowed to run past it. `stretch` is a context whose
 # minimum raises the extent, by the rule of every widget (`layout-rules.md` §1).
 # `width` and `height` are cells that fix the extent on an axis where the widget
 # has a slot.
-function _reactive_canvas_auto(x::Int, y::Int, elems_fn, measure; cap = nothing, stretch = nothing,
+function _reactive_canvas_auto(x::Int, y::Int, elems_fn; cap = nothing, stretch = nothing,
                                width = nothing, height = nothing)
     elems = CellVector(Computation(elems_fn))
     bounds = Cell(@computation begin
         w = 0; h = 0
         for e in elems
-            ew, eh = _element_size(e, measure)
+            ew, eh = get_graphics_size(e)
             w = max(w, ew); h = max(h, eh)
         end
         cap === nothing || return (_resolve_overlay(cap, :x, 0, w), _resolve_overlay(cap, :y, 0, h))
@@ -1907,7 +1894,7 @@ _make_drawn_text_canvas(x::Int, y::Int, build::Cell, w, measure, band_color) =
                    Cell(@computation Int32(build[].width)),
                    Cell(@computation Int32(build[].height)),
                    CellVector(@computation make_drawn_selection_elements(build[].elements, build[].drawn,
-                                                                         w.selection, measure, band_color)),
+                                                                         w.selection, band_color)),
                    layout_none, true, Cell(nothing))
 
 # The box, the text and the lines of a label: `(; width, height, elements, drawn)`.
@@ -2001,7 +1988,7 @@ function _map_drawn_text_backward(p, iomap, reference)
     place === nothing || return place
     point = find_reference_point(reference)
     (point === nothing || _is_bound_control(iomap.input)) && return nothing
-    find_drawn_caret(iomap.drawn, iomap.output, point.x, point.y, p.measure)
+    find_drawn_caret(iomap.drawn, iomap.output, point.x, point.y)
 end
 
 # Whether `w` acts on a press by bindings of its own, as a chip that selects the
@@ -2127,7 +2114,7 @@ function _read_drawn_text(p, iomap, evt)
     w = iomap.input
     # The moves and the end of a drag that a press on the text started reach the
     # widget also off its text.
-    evt isa Union{DragMove, DragEnd} && return read_drawn_text_pointer(iomap.drawn, iomap.output, w, evt, p.measure)
+    evt isa Union{DragMove, DragEnd} && return read_drawn_text_pointer(iomap.drawn, iomap.output, w, evt)
     _outside_widget(iomap, evt) && return nothing
     w.visible == false && return nothing
     # A press that selects never acts, so it reads no binding, and nor does a press
@@ -2136,10 +2123,10 @@ function _read_drawn_text(p, iomap, evt)
     if !selecting
         bound = read_bound_gesture(w, evt)
         bound === nothing || return bound
-        key = read_drawn_text_key(iomap.drawn, w, evt, p.measure)
+        key = read_drawn_text_key(iomap.drawn, w, evt)
         key === nothing || return key
     end
-    evt isa MouseDown && return read_drawn_text_pointer(iomap.drawn, iomap.output, w, evt, p.measure;
+    evt isa MouseDown && return read_drawn_text_pointer(iomap.drawn, iomap.output, w, evt;
                                                         control = _is_bound_control(w))
     !selecting && _is_bound_control(w) && return nothing
     shift = evt isa MouseClick && evt.modifiers == ModifierKeys(shift = true)
@@ -2147,10 +2134,10 @@ function _read_drawn_text(p, iomap, evt)
             evt isa MouseClick && evt.button === :left && evt.count == 1 && (evt.modifiers == ModifierKeys() || shift)
     (press || evt isa MouseMove) || return nothing
     if press
-        path = find_drawn_click_selection(iomap.drawn, iomap.output, w, evt, p.measure)
+        path = find_drawn_click_selection(iomap.drawn, iomap.output, w, evt)
         return path === nothing ? nothing : ReplaceSelectionOperation(path)
     end
-    caret = find_drawn_caret(iomap.drawn, iomap.output, evt.x, evt.y, p.measure)
+    caret = find_drawn_caret(iomap.drawn, iomap.output, evt.x, evt.y)
     caret === nothing ? nothing : ReplaceMouseTargetOperation(annotate_reference_types(w, caret))
 end
 
@@ -2437,7 +2424,7 @@ function print_document(p::WidgetTextToGraphicsCanvas, recursion, w::WidgetText,
         if shows_placeholder
             style = placeholder_style
             push!(elems, GraphicsText(String(placeholder), content_x, content_y; font = style.font,
-                                      color = style.color))
+                                      measure = p.measure, color = style.color))
         end
         push!(elems, _make_canvas(content_x, content_y, Any[inner]))
         # A text larger than the box scrolls in it, so the caret stays in view. A
@@ -2445,7 +2432,7 @@ function print_document(p::WidgetTextToGraphicsCanvas, recursion, w::WidgetText,
         view_w, view_h = outer_w - inset_width, outer_h - inset_height
         scroll = inner_w <= view_w && Int(inner.h[]) <= view_h ? _make_fitting_text_scroll(view_w, view_h) :
             _compute_text_scroll(w, () -> _find_content_selection_box(w, value_slot === nothing ? nothing : value_slot[],
-                                                                      content_iomap[], inner, p.measure),
+                                                                      content_iomap[], inner),
                                  inner_w, Int(inner.h[]), view_w, view_h)
         _cut_content_at_box!(elems, first_content, box, outer_w, outer_h, inner_w, Int(inner.h[]);
                              scroll = scroll.offset)
@@ -2545,12 +2532,12 @@ end
 # The box `(x, y, width, height)` of the selection of the text widget `w` in
 # `canvas`, the output of `view`, in the frame of that canvas, or `nothing` when
 # the selection is not in the content.
-function _find_content_selection_box(w, value_iomap, view, canvas, measure)
+function _find_content_selection_box(w, value_iomap, view, canvas)
     selection = get_selection(w)
     selection === nothing && return nothing
     image = _map_content_into_view(w, value_iomap, view, selection)
     image === nothing && return nothing
-    box = find_reference_box(canvas, image; measure)
+    box = find_reference_box(canvas, image)
     box === nothing && return nothing
     (box.x - Int(canvas.x), box.y - Int(canvas.y), box.width, box.height)
 end
@@ -2844,7 +2831,7 @@ function print_document(p::WidgetCheckboxToGraphicsCanvas, recursion, w::WidgetC
         indicator_color = _get_state_color(p, w, :indicator; state)
         if checked
             _push_panel!(elements, x, y, box_size, box_size; fill=indicator_color, radius=corner_radius)
-            _push_icon!(elements, :check, x, y, box_size, _get_state_color(p, w, :check; state))
+            _push_icon!(elements, p.measure, :check, x, y, box_size, _get_state_color(p, w, :check; state))
         else
             outline = _get_state_stroke(p, w, :indicator; state)
             _push_panel!(elements, x, y, box_size, box_size; fill=indicator_color,
@@ -2990,7 +2977,7 @@ function _build_button(p::WidgetButtonToGraphicsCanvas, w::WidgetButton, box::Bo
     start_x = content_x + _place_in_room((inner_width - full_w) ÷ 2, full_w, inner_width)
     cy = content_y + _place_in_room((inner_height - content_height) ÷ 2, full_h, inner_height)
     if icon_w > 0
-        _push_icon!(elements, icon, start_x,
+        _push_icon!(elements, p.measure, icon, start_x,
                     content_y + _place_in_room((inner_height - icon_sz) ÷ 2, full_h, inner_height), icon_sz,
                     label.color)
     end
@@ -3020,19 +3007,19 @@ map_reference_backward(::WidgetButtonToGraphicsCanvas, iomap, reference) =
 # which the container makes the text as a whole on an Alt+double click; a press with
 # Alt starts the drag of a range; a key moves the caret or the range, read-only.
 # `nothing` for any other event, which the control reads as its own.
-_read_control_text(p, iomap, evt) = _read_drawn_control_text(iomap.drawn, iomap.output, iomap.input, evt, p.measure)
+_read_control_text(p, iomap, evt) = _read_drawn_control_text(iomap.drawn, iomap.output, iomap.input, evt)
 
 # The same answer of the widget `w` for the lines `drawn` of a text in `canvas`, with
 # `evt` in the frame of `canvas`.
-function _read_drawn_control_text(drawn, canvas, w, evt, measure)
-    evt isa Union{DragMove, DragEnd} && return read_drawn_text_pointer(drawn, canvas, w, evt, measure)
+function _read_drawn_control_text(drawn, canvas, w, evt)
+    evt isa Union{DragMove, DragEnd} && return read_drawn_text_pointer(drawn, canvas, w, evt)
     if is_selection_press(evt)
-        path = find_drawn_click_selection(drawn, canvas, w, evt, measure)
+        path = find_drawn_click_selection(drawn, canvas, w, evt)
         return path === nothing ? nothing : ReplaceSelectionOperation(path)
     end
     evt isa MouseDown && evt.modifiers.alt &&
-        return read_drawn_text_pointer(drawn, canvas, w, evt, measure; control = true)
-    read_drawn_text_key(drawn, w, evt, measure)
+        return read_drawn_text_pointer(drawn, canvas, w, evt; control = true)
+    read_drawn_text_key(drawn, w, evt)
 end
 
 # The button owns the transitions of its `pressed` state. A click invokes the
@@ -3178,7 +3165,7 @@ function _build_link(p::WidgetLinkToGraphicsCanvas, w::WidgetLink, box::BoxGeome
         height = max(icon_extent, face_height)
         face_x = content_x + icon_extent + icon_gap
         face_top = content_y + (height - face_height) ÷ 2
-        icon_extent > 0 && _push_icon!(body, w.icon, content_x, content_y + (height - icon_extent) ÷ 2,
+        icon_extent > 0 && _push_icon!(body, p.measure, w.icon, content_x, content_y + (height - icon_extent) ÷ 2,
                                        icon_extent, style.color)
         push!(body, _make_canvas(face_x, face_top, Any[inner]))
         _push_link_underline!(body, w, face_x, face_top + max(0, face_height - thickness), face_width,
@@ -3189,7 +3176,7 @@ function _build_link(p::WidgetLinkToGraphicsCanvas, w::WidgetLink, box::BoxGeome
         measured = _measure_link_lines(p, w, edge === nothing ? 0 : max(0, Int(edge[]) - inset_width))
         style = measured.style
         if measured.icon_extent > 0
-            _push_icon!(body, w.icon, content_x, content_y + (measured.first_height - measured.icon_extent) ÷ 2,
+            _push_icon!(body, p.measure, w.icon, content_x, content_y + (measured.first_height - measured.icon_extent) ÷ 2,
                         measured.icon_extent, style.color)
         end
         text_x = content_x + measured.icon_extent + measured.icon_gap
@@ -3332,7 +3319,6 @@ read_gesture(p::WidgetTooltipToGraphicsCanvas, iomap::WidgetChildrenIoMap, evt::
 # ── WidgetContextMenu ─────────────────────────────────────────────────────────
 
 @projection UntrackedCell struct WidgetContextMenuToGraphicsCanvas
-    measure::TextMeasure
     margin::Inset
     border::Inset
     padding::Inset
@@ -3342,11 +3328,11 @@ read_gesture(p::WidgetTooltipToGraphicsCanvas, iomap::WidgetChildrenIoMap, evt::
     content_color::StyleColor
 end
 
-WidgetContextMenuToGraphicsCanvas(theme; measure,
+WidgetContextMenuToGraphicsCanvas(theme;
                                   margin = inset_default, border = inset_default, padding = inset_default,
                                   margin_color = color_transparent, border_color = color_transparent,
                                   padding_color = color_transparent, content_color = color_transparent) =
-    WidgetContextMenuToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color,
+    WidgetContextMenuToGraphicsCanvas(margin, border, padding, margin_color, border_color,
                                       padding_color, content_color)
 
 # Carries the recursed child's iomap (for event routing + re-rooting).
@@ -3808,7 +3794,7 @@ function print_document(p::WidgetMenuItemToGraphicsCanvas, recursion, w::WidgetM
             icon_w = icon_width(icon, scale_length(line, p.icon_size))
             gap = icon_w > 0 ? p.label_gap : 0
             ch = max(icon_w, line)
-            icon_w > 0 && _push_icon!(elems, icon, content_x, content_y + (ch - icon_w) ÷ 2, icon_w, label.color)
+            icon_w > 0 && _push_icon!(elems, p.measure, icon, content_x, content_y + (ch - icon_w) ÷ 2, icon_w, label.color)
             _push_text!(elems, p.measure, label.font, text, content_x + icon_w + gap,
                         content_y + (ch - line) ÷ 2, label.color)
             cw += icon_w + gap
@@ -4156,13 +4142,13 @@ end
 # bar reads no graphic inside such an item, such as the layer that a hover
 # changes: a hover does not move what lies under the bar. Any other item is
 # measured, because it can draw outside its size, as the shadow of a button does.
-function _compute_bar_extent(box_width::Int, box_height::Int, child_iomaps::Vector, measure)
+function _compute_bar_extent(box_width::Int, box_height::Int, child_iomaps::Vector)
     width, height = box_width, box_height
     for (x, y, cim) in child_iomaps
         item_width, item_height =
             get_iomap_input(cim) isa Union{WidgetMenuItem,WidgetToolbarItem} ?
                 (_menu_item_width(cim), _menu_item_height(cim)) :
-            cim.output isa GraphicsDocument ? _element_size(cim.output, measure) : (0, 0)
+            cim.output isa GraphicsDocument ? get_graphics_size(cim.output) : (0, 0)
         width = max(width, x + item_width)
         height = max(height, y + item_height)
     end
@@ -4229,7 +4215,7 @@ function print_document(p::WidgetMenuToGraphicsCanvas, recursion, w::WidgetMenu,
                                                      color = p.highlighted_color, radius = 0))
         inset_width, inset_height = _get_inset_total(box)
         width, height = _compute_bar_extent(inset_width + content_width, inset_height + content_height,
-                                            child_iomaps, _p_measure(p))
+                                            child_iomaps)
         append!(elems, items)
         # A menu is an overlay: capped by the window, never stretched to it.
         (width = _resolve_overlay(ctx, :x, 0, width), height = _resolve_overlay(ctx, :y, 0, height),
@@ -4376,7 +4362,7 @@ function print_document(p::WidgetCompositeToGraphicsCanvas, recursion, w::Widget
     extent = Cell(@computation begin
         content_width, content_height = 0, 0
         for cim in child_cells[]
-            ew, eh = _element_size(cim.output, _p_measure(p))
+            ew, eh = get_graphics_size(cim.output)
             content_width = max(content_width, ew); content_height = max(content_height, eh)
         end
         minimum_width === nothing ||
@@ -4440,10 +4426,10 @@ function print_document(p::WidgetCompositeToGraphicsCanvas, recursion, w::Widget
         i = find_whole_selected_index(w.selection, "elements")
         (i === nothing || !(1 <= i <= length(entries))) && return nothing
         (x, y, cim) = entries[i]
-        _get_entry_box(x, y, cim, _p_measure(p))
+        _get_entry_box(x, y, cim)
     end, p.graphics_style)
-    WidgetChildrenIoMap(p, w, _reactive_canvas_auto(_origin(pos)..., () -> vcat(build[].elements, Any[ring]),
-                                                    _p_measure(p); stretch = ctx isa PrinterContext ? ctx : nothing),
+    WidgetChildrenIoMap(p, w, _reactive_canvas_auto(_origin(pos)..., () -> vcat(build[].elements, Any[ring]);
+                                                    stretch = ctx isa PrinterContext ? ctx : nothing),
                         Cell(@computation build[].child_iomaps), geometry)
 end
 
@@ -4751,7 +4737,7 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
     child_iomaps = Cell(@computation Any[(get_band_left(name), get_band_top(name), cim) for (name, cim) in slots[]])
     # The shell takes its size or its slot on each axis by itself, else what it
     # holds, raised to the minimum of its range.
-    WidgetChildrenIoMap(p, w, _reactive_canvas_auto(0, 0, () -> build[], _p_measure(p);
+    WidgetChildrenIoMap(p, w, _reactive_canvas_auto(0, 0, () -> build[];
                                                     stretch = ctx isa PrinterContext ? ctx : nothing,
                                                     width = has_width ? outer_width : nothing,
                                                     height = has_height ? outer_height : nothing),
@@ -6191,7 +6177,7 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
             button_box = _get_tab_button_box(g, tabs[i])
             button_box === nothing || push!(header, GraphicsPointerShape(button_box..., :pointing_hand))
             line === nothing ||
-                (header = make_drawn_selection_elements(header, [line], get_stored_selection(w), p.measure,
+                (header = make_drawn_selection_elements(header, [line], get_stored_selection(w),
                                                         p.selected_color))
             push!(result, GraphicsCanvas(Int32(0), Int32(0), Int32(0), Int32(0),
                                          CellVector(Cell[Cell(e) for e in header]),
@@ -6199,7 +6185,7 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
         end
         # The new-tab button follows the last tab.
         new_side = g.new_w - pad.left - pad.right
-        g.new_w > 0 && _push_icon!(result, :plus, g.new_x + pad.left, coy + pad.top + (sel_h - pad.top - pad.bottom - new_side) ÷ 2,
+        g.new_w > 0 && _push_icon!(result, p.measure, :plus, g.new_x + pad.left, coy + pad.top + (sel_h - pad.top - pad.bottom - new_side) ÷ 2,
                                    new_side, _get_part_text(w, :tab_text, p.tab_text).color)
         g.new_w > 0 && push!(result, GraphicsPointerShape(g.new_x, coy, g.new_w, sel_h, :pointing_hand))
         # The place where a tab that a drag carries would land, as a line across the
@@ -6310,7 +6296,7 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
         _push_panel!(result, g.menu_x, coy, g.menu_w, g.height;
                      fill = _get_part_color(w, :tab_strip_color, p.tab_strip_color))
         side = g.menu_w - g.pad.left - g.pad.right
-        _push_icon!(result, :chevron_down, g.menu_x + g.pad.left,
+        _push_icon!(result, p.measure, :chevron_down, g.menu_x + g.pad.left,
                     coy + g.pad.top + (g.height - g.pad.top - g.pad.bottom - side) ÷ 2, side,
                     _get_part_text(w, :tab_text, p.tab_text).color)
         push!(result, GraphicsPointerShape(g.menu_x, coy, g.menu_w, g.height, :pointing_hand))
@@ -6542,7 +6528,7 @@ function _find_tab_name_caret(p::WidgetTabbedPaneToGraphicsCanvas, iomap::Widget
     found = _find_tab_name_line(p, iomap, index)
     found === nothing && return nothing
     line, header = found
-    caret = find_drawn_caret([line], header, xx, y, p.measure)
+    caret = find_drawn_caret([line], header, xx, y)
     caret === nothing ? nothing : annotate_reference_types(w, caret)
 end
 
@@ -6573,8 +6559,7 @@ function _read_tab_name_text(p::WidgetTabbedPaneToGraphicsCanvas, iomap::WidgetT
     found = _find_tab_name_line(p, iomap, index)
     found === nothing && return nothing
     line, header = found
-    _read_drawn_control_text([line], header, w, shift_event_position(evt, _tab_scroll_offset(w, g, g.view_w), 0),
-                             p.measure)
+    _read_drawn_control_text([line], header, w, shift_event_position(evt, _tab_scroll_offset(w, g, g.view_w), 0))
 end
 
 # The content of the first viewport in `canvas`, level by level, at most three
@@ -7171,7 +7156,7 @@ function _find_pane_part_box(p, content_iomap, parts, path::Reference)
         canvas, image = parts.canvases[_PANE_CENTER], image.tail
     end
     canvas isa GraphicsCanvas || return nothing
-    box = find_reference_box(canvas, image; measure = p.measure)
+    box = find_reference_box(canvas, image)
     box === nothing && return nothing
     (round(Int, box.x) - Int(canvas.x), round(Int, box.y) - Int(canvas.y), round(Int, box.width),
      round(Int, box.height))
@@ -7814,9 +7799,9 @@ function _scroll_room(p, iomap)
     content isa GraphicsCanvas && is_infinite_canvas(content) && return nothing
     view_w, view_h = _get_pane_scroll_view(p, iomap)
     # The extent that the pane draws with (`_pane_scroll_y`): the size that a
-    # canvas declares, or else what is drawn, with the measure of the pane.
+    # canvas declares, or else what is drawn.
     content_w, content_h = content isa GraphicsCanvas ? (Int(content.w), Int(content.h)) :
-                           get_graphics_size(content, p.measure)
+                           get_graphics_size(content)
     (max(0, Int(content_w) - view_w), max(0, Int(content_h) - view_h))
 end
 
@@ -8670,7 +8655,7 @@ function print_document(p::WidgetToolbarToGraphicsCanvas, recursion, w::WidgetTo
         content_width = max(0, x_cursor - item_gap)
         inset_width, inset_height = _get_inset_total(box)
         width, height = _compute_bar_extent(inset_width + content_width, inset_height + content_height,
-                                            child_iomaps, _p_measure(p))
+                                            child_iomaps)
         width = _resolve_width(ctx, 0, width)
         height = _resolve_height(ctx, 0, height)
         elems = Any[]
@@ -9596,7 +9581,7 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
         chevron_size = p.chevron_size
         # The mark sits one pixel under the header's middle line: a word's ink
         # sits under the middle of its box, and the mark belongs beside the ink.
-        _push_chevron!(header_elements, content_x + chevron_size, content_y + header_h ÷ 2 + p.chevron_nudge,
+        _push_chevron!(header_elements, p.measure, content_x + chevron_size, content_y + header_h ÷ 2 + p.chevron_nudge,
                        chevron_size, w.collapsed === true ? :right : :down,
                        _get_state_color(p, w, :chevron))
     end
@@ -9786,7 +9771,7 @@ function print_document(p::WidgetCardToGraphicsCanvas, recursion, w::WidgetCard,
             (x, y, child) = entry
             name = _card_slot_name(w, child)
             (name !== nothing && is_whole_selected_field(w.selection, name; document = w)) || continue
-            return _get_entry_box(x, y, child, _p_measure(p))
+            return _get_entry_box(x, y, child)
         end
         nothing
     end, p.graphics_style)
@@ -9796,7 +9781,6 @@ function print_document(p::WidgetCardToGraphicsCanvas, recursion, w::WidgetCard,
                            Cell(@computation Int32(build[].h)),
                            CellVector(@computation vcat(make_drawn_selection_elements(build[].elements,
                                                                                       build[].drawn, w.selection,
-                                                                                      p.measure,
                                                                                       p.row_selected_color),
                                                         Any[ring])),
                            layout_none, true, Cell(nothing))
@@ -9854,11 +9838,11 @@ function read_intent(p::WidgetCardToGraphicsCanvas, recursion, change::Intent,
     pointer = change.operation === nothing && _positioned_event(gesture)
     if change.operation === nothing
         gesture isa Union{DragMove, DragEnd} &&
-            return Intent(gesture, read_drawn_text_pointer(iomap.drawn, iomap.output, w, gesture, p.measure))
+            return Intent(gesture, read_drawn_text_pointer(iomap.drawn, iomap.output, w, gesture))
         if gesture isa MouseMove
             answer = read_placed_children(p, recursion, change, iomap, children; annotate = false).operation
             drawn = _outside_widget(iomap, gesture) || children.find_at(Int(gesture.x), Int(gesture.y)) !== nothing ?
-                    nothing : find_drawn_caret(iomap.drawn, iomap.output, gesture.x, gesture.y, p.measure)
+                    nothing : find_drawn_caret(iomap.drawn, iomap.output, gesture.x, gesture.y)
             drawn === nothing && return Intent(gesture, answer)
             return Intent(gesture, join_move_answers(answer, ReplaceMouseTargetOperation(annotate_reference_types(w, drawn))))
         end
@@ -9911,7 +9895,7 @@ function read_gesture(p::WidgetCardToGraphicsCanvas, iomap::WidgetCardToGraphics
         bound = read_bound_gesture(w, gesture)
         bound === nothing || return bound
     end
-    path = find_drawn_click_selection(iomap.drawn, iomap.output, w, gesture, p.measure)
+    path = find_drawn_click_selection(iomap.drawn, iomap.output, w, gesture)
     path === nothing ? (plain ? DoNothingOperation() : nothing) : ReplaceSelectionOperation(path)
 end
 
@@ -9933,9 +9917,9 @@ function _read_card_own_gesture(p::WidgetCardToGraphicsCanvas, iomap::WidgetCard
         return nothing
     end
     gesture isa MouseDown &&
-        return read_drawn_text_pointer(iomap.drawn, iomap.output, w, gesture, p.measure; control = _is_bound_control(w))
+        return read_drawn_text_pointer(iomap.drawn, iomap.output, w, gesture; control = _is_bound_control(w))
     _positioned_event(gesture) && return nothing
-    read_drawn_text_key(iomap.drawn, w, gesture, p.measure)
+    read_drawn_text_key(iomap.drawn, w, gesture)
 end
 
 # A caret or a range in the title or the description is drawn on its line; any
@@ -9956,7 +9940,7 @@ function map_reference_backward(p::WidgetCardToGraphicsCanvas, iomap, reference)
     point === nothing && return ConcreteReference(FieldReferenceStep("content"), reference)
     child = _map_child_point(iomap, reference)
     child === nothing || return child
-    find_drawn_caret(drawn, iomap.output, point.x, point.y, p.measure)
+    find_drawn_caret(drawn, iomap.output, point.x, point.y)
 end
 
 # ── WidgetSwitch ────────────────────────────────────────────────────────────
@@ -10676,7 +10660,7 @@ function print_document(p::WidgetAvatarToGraphicsCanvas, recursion, w::WidgetAva
         push!(elements, GraphicsCircle(content_x + radius, content_y + radius, radius; color = colors.content))
         icon = w.initials isa Symbol ? icon_width(w.initials, max(1, round(Int, size * _AVATAR_ICON_SHARE))) : 0
         if icon > 0
-            _push_icon!(elements, w.initials, content_x + radius - icon ÷ 2, content_y + radius - icon ÷ 2,
+            _push_icon!(elements, p.measure, w.initials, content_x + radius - icon ÷ 2, content_y + radius - icon ÷ 2,
                         icon, label.color)
         else
             initials = string(w.initials)
@@ -10957,10 +10941,10 @@ end
 
 # Push a small chevron centered at (cx, cy), `s` pixels from its center to its
 # tips: the glyph of the icon font. `dir` ∈ :down :right.
-function _push_chevron!(elems::Vector, cx::Int, cy::Int, s::Int, dir::Symbol, color::StyleColor)
+function _push_chevron!(elems::Vector, measure::TextMeasure, cx::Int, cy::Int, s::Int, dir::Symbol, color::StyleColor)
     # The chevron glyph fills the middle half of its box, so a box of 4s puts its
     # tips `s` from the center, where a fold mark has them.
-    _push_icon!(elems, dir === :right ? :chevron_right : :chevron_down, cx - 2s, cy - 2s, 4s, color)
+    _push_icon!(elems, measure, dir === :right ? :chevron_right : :chevron_down, cx - 2s, cy - 2s, 4s, color)
     nothing
 end
 
@@ -10969,11 +10953,11 @@ end
 # of one font file, the chevron is one text whose cell calls `is_open`, so a toggle
 # changes the glyph and not the element list that holds it. Other icons are read
 # here, in the computation of the caller.
-function _push_open_chevron!(elems::Vector, cx::Int, cy::Int, s::Int, color::StyleColor,
+function _push_open_chevron!(elems::Vector, measure::TextMeasure, cx::Int, cy::Int, s::Int, color::StyleColor,
                              is_open::Function)
     down, right = Any[], Any[]
-    _push_chevron!(down, cx, cy, s, :down, color)
-    _push_chevron!(right, cx, cy, s, :right, color)
+    _push_chevron!(down, measure, cx, cy, s, :down, color)
+    _push_chevron!(right, measure, cx, cy, s, :right, color)
     if length(down) == 1 && length(right) == 1 && only(down) isa GraphicsText &&
        only(right) isa GraphicsText && compute_font_path(only(down).font) == compute_font_path(only(right).font)
         # The two glyphs are read and dropped: the caller's computation must not
@@ -10981,7 +10965,7 @@ function _push_open_chevron!(elems::Vector, cx::Int, cy::Int, s::Int, color::Sty
         down_text, right_text = only(down).text, only(right).text
         glyph = only(right)
         push!(elems, GraphicsText(() -> is_open() ? down_text : right_text, glyph.x, glyph.y;
-                                  font = glyph.font, color = glyph.color))
+                                  font = glyph.font, measure, color = glyph.color))
     else
         append!(elems, is_open() ? down : right)
     end
@@ -10991,7 +10975,7 @@ end
 # ── Icons ─────────────────────────────────────────────────────────────────────
 #
 # An icon is a *named* value, not a `GraphicsImage`. Each name has a renderer
-# with the uniform signature `(elems, x, y, size, color) -> nothing`; the widget
+# with the uniform signature `(elems, measure, x, y, size, color) -> nothing`; the widget
 # printers ask for the renderer of a name to draw an icon in a `size × size` box,
 # tinted like text, and never branch on the backing.
 #
@@ -11005,8 +10989,9 @@ end
     get_icon_renderer(::Val{name}) -> renderer
 
 The renderer of the icon `name` when it is not a glyph of `LUCIDE_ICON_GLYPHS`, as
-`renderer(elems, x, y, size, color)`. The renderer pushes graphics into `elems`,
-drawing within a `size × size` box at `(x, y)` and tinting with `color`. A package
+`renderer(elems, measure, x, y, size, color)`. The renderer pushes graphics into
+`elems`, drawing within a `size × size` box at `(x, y)` and tinting with `color`. A
+text that it draws takes the text measure `measure`. A package
 adds a method for each icon that it draws, with `make_glyph_icon` or
 `make_image_icon`. A method for a name of the Lucide table draws in its place.
 """
@@ -11024,11 +11009,11 @@ end
 
 # Draw the named icon, if one has the name. `color` is the caller's foreground
 # (already muted when the widget is disabled). Returns whether anything was drawn.
-function _push_icon!(elems::Vector, name, x::Int, y::Int, size::Int, color::StyleColor)
+function _push_icon!(elems::Vector, measure::TextMeasure, name, x::Int, y::Int, size::Int, color::StyleColor)
     name === nothing && return false
     renderer = _find_icon_renderer(name)
     renderer === nothing && return false
-    renderer(elems, x, y, size, color)
+    renderer(elems, measure, x, y, size, color)
     true
 end
 
@@ -11047,13 +11032,13 @@ counts: the glyph is drawn at the box size, whatever size `font` names. An icon
 font whose ascent is its em, as Lucide's is, fills the box.
 """
 make_glyph_icon(font::StyleFont, codepoint) =
-    (elems, x, y, size, color) -> begin
-        push!(elems, GraphicsText(string(Char(codepoint)), x, y; font = with_font_size(font, size), color))
+    (elems, measure, x, y, size, color) -> begin
+        push!(elems, GraphicsText(string(Char(codepoint)), x, y; font = with_font_size(font, size), measure, color))
     end
 
 # A raster icon: blit an `ImageDocument`'s decoded pixels (NOT tinted — for art).
 make_image_icon(image::ImageDocument) =
-    (elems, x, y, size, color) -> begin
+    (elems, _, x, y, size, color) -> begin
         data, _, _ = _image_payload(image)
         data === nothing || push!(elems, GraphicsImage(Int32(x), Int32(y), Int32(size), Int32(size), data))
     end
@@ -11627,8 +11612,12 @@ function print_document(p::WidgetSelectToGraphicsCanvas, recursion, w::WidgetSel
                     label.color)
         _cut_elements!(elements, first_value, content_x, content_y,
                        max(0, content_width - p.gap - 2chevron_size), content_height, text_width, text_height)
-        _push_chevron!(elements, content_x + content_width - chevron_size, content_y + content_height ÷ 2, chevron_size,
+        # The box of the chevron glyph is four chevron sizes high, and a select that is
+        # lower cuts it at its own box.
+        first_mark = length(elements) + 1
+        _push_chevron!(elements, p.measure, content_x + content_width - chevron_size, content_y + content_height ÷ 2, chevron_size,
                        :down, chevron_color)
+        4chevron_size > outer_height && _put_in_viewport!(elements, first_mark, 0, 0, outer_width, outer_height)
         _push_focus_ring!(elements, w, box, outer_width, outer_height, p.focus_ring_stroke, radius)
         (width=outer_width, height=outer_height, elements=elements)
     end)
@@ -11870,8 +11859,8 @@ function print_document(p::WidgetSpinBoxToGraphicsCanvas, recursion, w::WidgetSp
         push!(elements, GraphicsLine(sx, sy, sx, sy + stepper_w; color = divider_stroke.color, width=dw))
         isz = max(p.glyph_minimum, stepper_w ÷ 2 - p.glyph_inset)
         ix = sx + (stepper_w - isz) ÷ 2
-        _push_icon!(elements, :plus,  ix, sy + (stepper_w ÷ 2 - isz) ÷ 2, isz, step_color)
-        _push_icon!(elements, :minus, ix, sy + stepper_w ÷ 2 + (stepper_w ÷ 2 - isz) ÷ 2, isz, step_color)
+        _push_icon!(elements, p.measure, :plus,  ix, sy + (stepper_w ÷ 2 - isz) ÷ 2, isz, step_color)
+        _push_icon!(elements, p.measure, :minus, ix, sy + stepper_w ÷ 2 + (stepper_w ÷ 2 - isz) ÷ 2, isz, step_color)
         # A box narrower than the stepper cuts it at the padding box.
         padding_x = content_x - box.padding[1]
         sx < padding_x && _put_in_viewport!(elements, first_stepper, padding_x, sy,
@@ -12401,7 +12390,7 @@ function print_document(p::WidgetTextareaToGraphicsCanvas, recursion, w::WidgetT
         # text that fits reads no selection, so a caret move builds no area.
         view_w, view_h = outer_width - inset_width, outer_height - inset_height
         scroll = Int(inner.w[]) <= view_w && text_height <= view_h ? _make_fitting_text_scroll(view_w, view_h) :
-            _compute_text_scroll(w, () -> _find_content_selection_box(w, nothing, content_iomap[], inner, p.measure),
+            _compute_text_scroll(w, () -> _find_content_selection_box(w, nothing, content_iomap[], inner),
                                  Int(inner.w[]), text_height, view_w, view_h)
         _cut_content_at_box!(elements, first_content, box, outer_width, outer_height, Int(inner.w[]), text_height;
                              scroll = scroll.offset)
@@ -12622,7 +12611,7 @@ function print_document(p::WidgetAccordionToGraphicsCanvas, recursion, w::Widget
             _cut_elements!(header_elements, 1, item_padding_x, item_padding_y,
                            max(0, content_width - 2item_padding_x - p.gap - 2chevron_size), title_height,
                            title_width, title_height)
-            _push_chevron!(header_elements, content_width - item_padding_x - chevron_size,
+            _push_chevron!(header_elements, p.measure, content_width - item_padding_x - chevron_size,
                            row_height ÷ 2, chevron_size, i == expanded ? :down : :right, chevron_color)
             header = GraphicsCanvas(header_elements; x = content_x, y = content_y + y,
                                     w = content_width, h = row_height)
@@ -12705,7 +12694,7 @@ function map_reference_backward(p::WidgetAccordionToGraphicsCanvas, iomap, refer
     item === nothing ||
         return annotate_reference_types(iomap.input, ConcreteReference(FieldReferenceStep("items"),
                                         ConcreteReference(RangeReferenceStep(item - 1, item))))
-    caret = find_drawn_caret(iomap.drawn, iomap.output, point.x, point.y, p.measure)
+    caret = find_drawn_caret(iomap.drawn, iomap.output, point.x, point.y)
     caret === nothing || return annotate_reference_types(iomap.input, caret)
     entry = iomap.body_entry
     entry === nothing && return nothing
@@ -12839,7 +12828,7 @@ function _read_accordion_move(iomap::WidgetAccordionToGraphicsCanvasIoMap, evt::
         end
         # A body that the accordion drew as a text names the caret under the pointer.
         if item === nothing && !on_body
-            caret = find_drawn_caret(iomap.drawn, iomap.output, evt.x, evt.y, iomap.projection.measure)
+            caret = find_drawn_caret(iomap.drawn, iomap.output, evt.x, evt.y)
             caret === nothing || (new_answer = ReplaceMouseTargetOperation(annotate_reference_types(w, caret)))
         end
     end
@@ -12995,8 +12984,7 @@ function print_document(p::WidgetFactGroupToGraphicsCanvas, recursion, w::Widget
                             Cell(@computation Int32(build[].width)),
                             Cell(@computation Int32(build[].height)),
                             CellVector(@computation make_drawn_selection_elements(build[].elements, build[].drawn,
-                                                                                  w.selection, p.measure,
-                                                                                  p.selected_color)),
+                                                                                  w.selection, p.selected_color)),
                             layout_none, true, Cell(nothing))
     WidgetFactGroupToGraphicsCanvasIoMap(p, w, canvas,
                                          Cell(@computation build[].child_iomaps),
@@ -13064,7 +13052,7 @@ function map_reference_backward(p::WidgetFactGroupToGraphicsCanvas, iomap, refer
     _is_point_on_canvas(iomap.output, point) || return nothing
     inside = _map_point_to_child(iomap.input, getfield(iomap, :child_iomaps)[]::Vector, point)
     inside === nothing || return inside
-    caret = find_drawn_caret(iomap.drawn, iomap.output, point.x, point.y, p.measure)
+    caret = find_drawn_caret(iomap.drawn, iomap.output, point.x, point.y)
     caret === nothing || return annotate_reference_types(iomap.input, caret)
     fact = _find_fact_group_row(iomap, point.y)
     fact === nothing ? nothing : annotate_reference_types(iomap.input, fact)
@@ -13083,11 +13071,11 @@ function read_intent(p::WidgetFactGroupToGraphicsCanvas, recursion, change::Inte
     children = _get_entry_children(iomap, slot -> _get_fact_value_steps(w, slot))
     if change.route === nothing && change.operation === nothing
         gesture isa Union{DragMove, DragEnd} &&
-            return Intent(gesture, read_drawn_text_pointer(_get_fact_group_lines(iomap), iomap.output, w, gesture, p.measure))
+            return Intent(gesture, read_drawn_text_pointer(_get_fact_group_lines(iomap), iomap.output, w, gesture))
         if gesture isa MouseMove
             answer = read_placed_children(p, recursion, change, iomap, children; annotate = false).operation
             caret = _outside_widget(iomap, gesture) ? nothing :
-                    find_drawn_caret(_get_fact_group_lines(iomap), iomap.output, gesture.x, gesture.y, p.measure)
+                    find_drawn_caret(_get_fact_group_lines(iomap), iomap.output, gesture.x, gesture.y)
             caret === nothing && return Intent(gesture, answer)
             return Intent(gesture, join_move_answers(answer, ReplaceMouseTargetOperation(annotate_reference_types(w, caret))))
         end
@@ -13124,15 +13112,15 @@ function read_gesture(p::WidgetFactGroupToGraphicsCanvas,
         return invoke(read_gesture, Tuple{Projection, Any, Any}, p, iomap, gesture; answer)
     w = iomap.input
     drawn = _get_fact_group_lines(iomap)
-    key = read_drawn_text_key(drawn, w, gesture, p.measure)
+    key = read_drawn_text_key(drawn, w, gesture)
     key === nothing || return key
-    gesture isa MouseDown && return read_drawn_text_pointer(drawn, iomap.output, w, gesture, p.measure)
+    gesture isa MouseDown && return read_drawn_text_pointer(drawn, iomap.output, w, gesture)
     gesture isa MouseClick || return nothing
     whole = is_whole_selection_press(gesture)
     plain = gesture.button === :left && gesture.count == 1 &&
             (gesture.modifiers == ModifierKeys() || gesture.modifiers == ModifierKeys(shift = true))
     (plain || is_selection_press(gesture)) || return nothing
-    path = find_drawn_click_selection(drawn, iomap.output, w, gesture, p.measure)
+    path = find_drawn_click_selection(drawn, iomap.output, w, gesture)
     path === nothing || return ReplaceSelectionOperation(path)
     whole || return nothing
     fact = _find_fact_group_row(iomap, gesture.y)
@@ -15113,10 +15101,10 @@ function _read_wtree_label(p::WidgetTreeToGraphicsCanvas, iomap::WidgetTreeToGra
     shifted = shift_event_position(evt, -(content_x + Int(unwrap_cell(getfield(canvas, :x)))),
                                    -(content_y + Int(unwrap_cell(getfield(canvas, :y)))))
     if evt isa MouseMove
-        caret = find_drawn_caret([line], canvas, shifted.x, shifted.y, p.measure)
+        caret = find_drawn_caret([line], canvas, shifted.x, shifted.y)
         return caret === nothing ? nothing : ReplaceMouseTargetOperation(annotate_reference_types(iomap.input, caret))
     end
-    _read_drawn_control_text([line], canvas, iomap.input, shifted, p.measure)
+    _read_drawn_control_text([line], canvas, iomap.input, shifted)
 end
 
 function print_document(p::WidgetTreeToGraphicsCanvas, recursion, w::WidgetTree, ctx)
@@ -15362,7 +15350,7 @@ function print_document(p::WidgetTreeToGraphicsCanvas, recursion, w::WidgetTree,
                   make_current_mark(row))
             x = row.chevron_x0
             if _wtree_has_children(node)
-                _push_open_chevron!(result, x + chevron_column ÷ 2, row.height ÷ 2, chevron_size,
+                _push_open_chevron!(result, p.measure, x + chevron_column ÷ 2, row.height ÷ 2, chevron_size,
                                     chevron_color, () -> row.path in w.expanded)
             end
             icon = _tree_icon(node)
@@ -15390,9 +15378,9 @@ function print_document(p::WidgetTreeToGraphicsCanvas, recursion, w::WidgetTree,
             part = _find_wtree_label_part(node, row.path)
             if part !== nothing
                 line = DrawnTextLine(result[at], part, 0)
-                insert!(result, at, make_label_marks(row, () -> _make_drawn_bands([line], w.selection, p.measure,
+                insert!(result, at, make_label_marks(row, () -> _make_drawn_bands([line], w.selection,
                                                                                   row_selected_color)))
-                push!(result, make_label_marks(row, () -> _make_drawn_caret_elements([line], w.selection, p.measure)))
+                push!(result, make_label_marks(row, () -> _make_drawn_caret_elements([line], w.selection)))
             end
             result
         end))
@@ -15963,13 +15951,13 @@ function WidgetToGraphics(; measure::TextMeasure, theme = WidgetTheme(), graphic
         WidgetButton     => WidgetButtonToGraphicsCanvas(theme; graphics_theme, measure = measure),
         WidgetLink       => WidgetLinkToGraphicsCanvas(theme; graphics_theme, measure = measure),
         WidgetTooltip    => WidgetTooltipToGraphicsCanvas(theme; measure = measure),
-        WidgetContextMenu => WidgetContextMenuToGraphicsCanvas(theme; measure = measure),
+        WidgetContextMenu => WidgetContextMenuToGraphicsCanvas(theme),
         WidgetDialog     => WidgetDialogToGraphicsCanvas(theme; measure = measure),
         WidgetMenu       => WidgetMenuToGraphicsCanvas(theme; graphics_theme, measure = measure),
         WidgetMenuItem   => WidgetMenuItemToGraphicsCanvas(theme; measure = measure),
         WidgetToolbarItem => WidgetToolbarItemToGraphicsCanvas(theme; graphics_theme, measure = measure),
         WidgetComposite  => WidgetCompositeToGraphicsCanvas(theme; graphics_theme),
-        WidgetShell      => WidgetShellToGraphicsCanvas(theme; measure = measure),
+        WidgetShell      => WidgetShellToGraphicsCanvas(theme),
         WidgetTitlePane  => WidgetTitlePaneToGraphicsCanvas(theme; measure = measure),
         WidgetSplitPane  => WidgetSplitPaneToGraphicsCanvas(theme),
         WidgetTabbedPane => WidgetTabbedPaneToGraphicsCanvas(theme; graphics_theme, measure = measure),

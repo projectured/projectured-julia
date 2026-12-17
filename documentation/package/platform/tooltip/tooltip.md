@@ -106,8 +106,8 @@ The tooltip slice depends on the kernel and on the graphics, screen and style sl
 ```julia
 editor = build_editor(document, projection; backend = backend,
     window = (; title = "Title",
-              opened_window_projections = make_opened_window_projections(;
-                  content = Pair{Type,Any}[make_natural_tooltip_row(measure = measure)])))
+              opened_window_projections = make_opened_window_projections(; measure,
+                  content = Pair{Type,Any}[make_natural_tooltip_row(; measure)])))
 ```
 
 A part that writes its own note:

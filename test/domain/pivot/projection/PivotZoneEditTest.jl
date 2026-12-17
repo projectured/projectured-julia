@@ -20,7 +20,7 @@ using ProjecturedPlatform.ScreenModule: make_tracking_screen, make_window_scene,
     make_window_scene_projection
 using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
-using ProjecturedPlatform.StyleModule: FixedMeasure
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure
 using ProjecturedPlatform.WidgetModule: wrap_context_menu_window
 
 """
@@ -94,12 +94,13 @@ function _pz_application()
     root = mktempdir()
     settings = make_settings()
     document = make_application_document(String[]; root, settings)
-    editor = build_editor(document, make_application_projection(); backend = HeadlessBackend(),
+    measure = FontFileMeasure()
+    editor = build_editor(document, make_application_projection(; measure); backend = HeadlessBackend(),
                           settings, tabs = false,
                           window = (; title = "ProjecturEd", width = 1280, height = 720,
-                                    opened_window_projections = make_opened_window_projections(;
-                                        content = make_application_content_projections())),
-                          make_application_wrappers(; root, document)...)
+                                    opened_window_projections = make_opened_window_projections(; measure,
+                                        content = make_application_content_projections(; measure))),
+                          make_application_wrappers(; measure, root, document)...)
     start_application!(editor)
     run_frame!(editor)
     open_pane!(make_pivot_document_example(); title = "Sales", editor)

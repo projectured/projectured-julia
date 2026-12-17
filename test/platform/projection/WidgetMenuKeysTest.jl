@@ -169,7 +169,7 @@ function test_widget_menu_keys()
         @test step isa ProjectionReferenceStep && step.projection isa WidgetChoiceListToWidget
         @test last(get_reference_steps(step.output_path)) == RangeReferenceStep(1, 1)
         # The caret maps forward to the place that the list drew.
-        box = find_reference_box(iomap.output, map_reference_forward(list_projection, iomap, caret.path); measure)
+        box = find_reference_box(iomap.output, map_reference_forward(list_projection, iomap, caret.path))
         @test box !== nothing && (Int(box.x), Int(box.y)) == (x + 8, y)
         # A row is an item of a menu, which takes no caret: an Alt+click on it gives
         # nothing, and a plain click chooses it.

@@ -14,7 +14,7 @@ using ProjecturedPlatform.FocusModule: convert_to_whole_selection, find_whole_pa
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsDocument,
     GraphicsRect, GraphicsText, GraphicsTheme, GraphicsToGraphics, GraphicsViewport
 using ProjecturedPlatform.LayoutModule: HorizontalLayout, LayoutToGraphics, VerticalLayout
-using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults,
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_value,
     make_affine_scale, make_affine_translate
 using ProjecturedPlatform.WidgetModule: Action, InvokeActionOperation, WidgetButton,
     WidgetCard, WidgetCheckbox, WidgetComposite, WidgetLabel, WidgetList, WidgetMenu,
@@ -72,7 +72,7 @@ function _selection_text_at(root, text)
 end
 
 function _is_selection_ring(node)
-    ring = get_theme_defaults(GraphicsTheme).selection_ring
+    ring = get_theme_value(GraphicsTheme, :selection_ring)
     node isa GraphicsRect &&
         (node.border_color.red, node.border_color.green, node.border_color.blue) ==
         (ring.red, ring.green, ring.blue)

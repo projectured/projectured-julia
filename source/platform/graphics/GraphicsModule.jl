@@ -33,6 +33,7 @@ using ..StyleModule
 # Imported to extend: this module adds a method to each of these.
 import ..ProjectionModule: print_document, read_intent, map_operation_backward, map_reference_forward, map_reference_backward
 import ..GestureBindingModule: read_gesture
+import ..StyleModule: compute_text_extent
 
 export PointReferenceStep, RegionReferenceStep, find_reference_point, find_reference_box,
        BoxPlace, compute_child_box_place, compute_node_box, find_node_reference

@@ -97,13 +97,13 @@ default themes; with a theme it is a cell that reads the values at each read, as
 """
 function make_outline_values_field(outline_theme, widget_theme)
     names = get_theme_field_names(OutlineTheme)
-    get_values(theme, type) = theme === nothing ? get_theme_defaults(type) : get_theme_values(theme)
+    get_values(theme, type) = get_theme_values(theme === nothing ? type : theme)
     make_values(outline, widget) =
         merge(NamedTuple{names}(Tuple(getproperty(outline, name) for name in names)),
               (; tree_row_padding = widget.tree_row_padding, item_gap = widget.item_gap,
                  button_gap = widget.button_gap, section_gap = widget.section_gap))
     outline_theme === nothing && widget_theme === nothing &&
-        return make_values(get_theme_defaults(OutlineTheme), get_theme_defaults(WidgetTheme))
+        return make_values(get_values(nothing, OutlineTheme), get_values(nothing, WidgetTheme))
     UntrackedCell{NamedTuple}(Computation(() -> make_values(get_values(outline_theme, OutlineTheme),
                                                            get_values(widget_theme, WidgetTheme))))
 end

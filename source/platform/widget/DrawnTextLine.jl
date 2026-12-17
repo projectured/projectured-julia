@@ -37,6 +37,10 @@ end
 
 _get_drawn_string(line::DrawnTextLine) = String(unwrap_cell(getfield(line.text, :text)))
 
+# The x of each character boundary of `line`, from the start of the line.
+_compute_drawn_offsets(line::DrawnTextLine) =
+    compute_caret_offsets(line.text.measure, _get_drawn_string(line), line.text.font)
+
 # The path from `node` to `element`, an element of a canvas or of a viewport below
 # `node`, found by identity; `nothing` when `node` does not hold it.
 function _find_element_path(node, element)
@@ -67,26 +71,25 @@ _make_part_caret(part::Reference, k::Int) =
     concat_references(part, ConcreteReference(RangeReferenceStep(k, k), EmptyReference()))
 
 """
-    find_drawn_caret(drawn, canvas, x, y, measure) -> Reference | Nothing
+    find_drawn_caret(drawn, canvas, x, y) -> Reference | Nothing
 
 The caret that a plain click at `(x, y)`, in the frame of `canvas`, the output of
 the widget, puts into the part that a line of `drawn` shows: `part{start + c}`,
 where `c` is the place between two characters of the line nearest the point.
 `nothing` when no line of `drawn` holds the point.
 """
-function find_drawn_caret(drawn, canvas, x, y, measure)
+function find_drawn_caret(drawn, canvas, x, y)
     (isempty(drawn) || !(canvas isa GraphicsCanvas)) && return nothing
     ox, oy = Int(unwrap_cell(getfield(canvas, :x))), Int(unwrap_cell(getfield(canvas, :y)))
     for line in drawn
         path = _find_element_path(canvas, line.text)
         path === nothing && continue
-        box = find_reference_box(canvas, path; measure)
+        box = find_reference_box(canvas, path)
         box === nothing && continue
         left, top = box.x - ox, box.y - oy
         (left <= x < left + box.width && top <= y < top + box.height) || continue
-        text = _get_drawn_string(line)
-        offsets = compute_caret_offsets(measure, text, unwrap_cell(getfield(line.text, :font)))
-        c = argmin(k -> abs(offsets[k + 1] - (x - left)), 0:length(text))
+        offsets = _compute_drawn_offsets(line)
+        c = argmin(k -> abs(offsets[k + 1] - (x - left)), 0:(length(offsets) - 1))
         return _make_part_caret(line.part, line.start + c)
     end
     nothing
@@ -96,7 +99,7 @@ end
 # can leave the text: the line of the part whose height holds `y`, else the nearest
 # line above or below, and on it the place nearest to `x`. `nothing` when no line of
 # `drawn` shows `part`.
-function _find_nearest_drawn_caret(drawn, canvas, part::Reference, x, y, measure)
+function _find_nearest_drawn_caret(drawn, canvas, part::Reference, x, y)
     canvas isa GraphicsCanvas || return nothing
     ox, oy = Int(unwrap_cell(getfield(canvas, :x))), Int(unwrap_cell(getfield(canvas, :y)))
     best = nothing
@@ -104,7 +107,7 @@ function _find_nearest_drawn_caret(drawn, canvas, part::Reference, x, y, measure
         strip_reference_types(line.part) == part || continue
         path = _find_element_path(canvas, line.text)
         path === nothing && continue
-        box = find_reference_box(canvas, path; measure)
+        box = find_reference_box(canvas, path)
         box === nothing && continue
         top = box.y - oy
         distance = y < top ? top - y : y >= top + box.height ? y - top - box.height + 1 : 0
@@ -112,9 +115,8 @@ function _find_nearest_drawn_caret(drawn, canvas, part::Reference, x, y, measure
     end
     best === nothing && return nothing
     _, line, left = best
-    text = _get_drawn_string(line)
-    offsets = compute_caret_offsets(measure, text, unwrap_cell(getfield(line.text, :font)))
-    _make_part_caret(line.part, line.start + argmin(k -> abs(offsets[k + 1] - (x - left)), 0:length(text)))
+    offsets = _compute_drawn_offsets(line)
+    _make_part_caret(line.part, line.start + argmin(k -> abs(offsets[k + 1] - (x - left)), 0:(length(offsets) - 1)))
 end
 
 # The range from the anchor of `selection`, a caret or a range in the part of
@@ -133,21 +135,21 @@ function _extend_drawn_selection(selection, caret)
 end
 
 """
-    find_drawn_click_selection(drawn, canvas, widget, event, measure) -> Reference | Nothing
+    find_drawn_click_selection(drawn, canvas, widget, event) -> Reference | Nothing
 
 The selection that the click `event` makes in a text that `widget` draws in
 `canvas`, where `drawn` holds the lines of the text: the caret at the character
 under the pointer, or, for a click with Shift, the range from the anchor of the
 selection of `widget` to that character. `nothing` off the text.
 """
-function find_drawn_click_selection(drawn, canvas, widget, event::MouseClick, measure)
-    caret = find_drawn_caret(drawn, canvas, event.x, event.y, measure)
+function find_drawn_click_selection(drawn, canvas, widget, event::MouseClick)
+    caret = find_drawn_caret(drawn, canvas, event.x, event.y)
     caret === nothing && return nothing
     event.modifiers == ModifierKeys(shift = true) ? _extend_drawn_selection(widget.selection, caret) : caret
 end
 
 """
-    read_drawn_text_pointer(drawn, canvas, widget, event, measure; control = false) -> Operation | Nothing
+    read_drawn_text_pointer(drawn, canvas, widget, event; control = false) -> Operation | Nothing
 
 The answer to a left press, and to the move and the end of a drag, on a text that
 `widget` draws in `canvas`, its output, where `drawn` holds the lines of the text.
@@ -158,18 +160,18 @@ text, and the anchor stays. A `control` starts the drag only with Alt, because i
 plain press acts. A press with Ctrl or Meta, and a press off the text, answer
 nothing.
 """
-function read_drawn_text_pointer(drawn, canvas, widget, event, measure; control::Bool = false)
+function read_drawn_text_pointer(drawn, canvas, widget, event; control::Bool = false)
     if event isa Union{DragMove, DragEnd}
         found = _split_part_range(widget.selection)
         found === nothing && return nothing
-        caret = _find_nearest_drawn_caret(drawn, canvas, found[1], event.x, event.y, measure)
+        caret = _find_nearest_drawn_caret(drawn, canvas, found[1], event.x, event.y)
         caret === nothing && return nothing
         return ReplaceSelectionOperation(_extend_drawn_selection(widget.selection, caret))
     end
     (event isa MouseDown && event.button === :left) || return nothing
     modifiers = event.modifiers
     (modifiers.ctrl || modifiers.meta || (control && !modifiers.alt)) && return nothing
-    caret = find_drawn_caret(drawn, canvas, event.x, event.y, measure)
+    caret = find_drawn_caret(drawn, canvas, event.x, event.y)
     caret === nothing && return nothing
     path = modifiers.shift ? _extend_drawn_selection(widget.selection, caret) : caret
     CompoundOperation(Any[ReplaceSelectionOperation(path), StartDragOperation(EmptyReference(), nothing)])
@@ -234,7 +236,7 @@ function map_drawn_place_backward(drawn, canvas, reference)
 end
 
 """
-    read_drawn_text_key(drawn, widget, event, measure) -> ReplaceSelectionOperation | Nothing
+    read_drawn_text_key(drawn, widget, event) -> ReplaceSelectionOperation | Nothing
 
 The answer to the key `event` while the selection of `widget` is a caret or a range
 in a part that a line of `drawn` shows, or that part as a whole, which is the range
@@ -245,7 +247,7 @@ of the part, which nothing draws or keeps; Home, End, Up and Down read the lines
 any other key or selection, and for Up on the first line and Down on the last, so
 the key goes on to the container.
 """
-function read_drawn_text_key(drawn, widget, event, measure)
+function read_drawn_text_key(drawn, widget, event)
     event isa Union{KeyDown, KeyPress} || return nothing
     selection = widget.selection
     selection isa ConcreteReference || return nothing
@@ -260,7 +262,7 @@ function read_drawn_text_key(drawn, widget, event, measure)
     text = string(value)
     anchor, moving = range === nothing ? (0, length(text)) :
                      range.direction === :backward ? (range.stop, range.start) : (range.start, range.stop)
-    answer = event isa KeyDown ? _read_drawn_line_key(lines, event, anchor, moving, measure) : nothing
+    answer = event isa KeyDown ? _read_drawn_line_key(lines, event, anchor, moving) : nothing
     answer === nothing && (answer = _read_text_table_key(text, event, anchor, moving))
     answer === nothing && return nothing
     (a, b) = answer
@@ -287,7 +289,7 @@ end
 # Home and End on the drawn line of the moving end, and Up and Down to the nearest
 # character of the line above or below; Shift keeps the anchor. `nothing` for any
 # other key, and where no line is above or below.
-function _read_drawn_line_key(lines, event::KeyDown, anchor, moving, measure)
+function _read_drawn_line_key(lines, event::KeyDown, anchor, moving)
     event.key in (:home, :end, :up, :down) || return nothing
     modifiers = event.modifiers
     (modifiers.ctrl || modifiers.alt || modifiers.meta) && return nothing
@@ -301,28 +303,25 @@ function _read_drawn_line_key(lines, event::KeyDown, anchor, moving, measure)
     else
         other = event.key === :up ? index - 1 : index + 1
         1 <= other <= length(lines) || return nothing
-        x = _get_drawn_line_x(line, moving - line.start, measure)
-        _find_nearest_drawn_character(lines[other], x, measure)
+        x = _get_drawn_line_x(line, moving - line.start)
+        _find_nearest_drawn_character(lines[other], x)
     end
     (modifiers.shift ? anchor : target, target)
 end
 
 # The x of the place before the character `k` of `line`, in the frame of its canvas.
-function _get_drawn_line_x(line::DrawnTextLine, k::Int, measure)
-    offsets = compute_caret_offsets(measure, _get_drawn_string(line), unwrap_cell(getfield(line.text, :font)))
-    unwrap_cell(getfield(line.text, :x)) + offsets[k + 1]
-end
+_get_drawn_line_x(line::DrawnTextLine, k::Int) =
+    unwrap_cell(getfield(line.text, :x)) + _compute_drawn_offsets(line)[k + 1]
 
 # The character of the part where the place of `line` nearest to `x` is.
-function _find_nearest_drawn_character(line::DrawnTextLine, x, measure)
-    text = _get_drawn_string(line)
-    offsets = compute_caret_offsets(measure, text, unwrap_cell(getfield(line.text, :font)))
+function _find_nearest_drawn_character(line::DrawnTextLine, x)
+    offsets = _compute_drawn_offsets(line)
     left = unwrap_cell(getfield(line.text, :x))
-    line.start + argmin(k -> abs(left + offsets[k + 1] - x), 0:length(text))
+    line.start + argmin(k -> abs(left + offsets[k + 1] - x), 0:(length(offsets) - 1))
 end
 
 """
-    make_drawn_selection_elements(elements, drawn, selection, measure, band_color) -> Vector{Any}
+    make_drawn_selection_elements(elements, drawn, selection, band_color) -> Vector{Any}
 
 The `elements` of the canvas of a widget that keeps the records `drawn`, with the
 mark of `selection`, the stored selection of the widget, in its text: a band in
@@ -334,9 +333,9 @@ a widget that holds no selection in its text has no element for it. A line can
 stand in a canvas or a viewport among `elements`, as the title of an accordion
 stands in its header: its marks take the place of that frame too.
 """
-function make_drawn_selection_elements(elements, drawn, selection, measure, band_color)
-    bands = _make_drawn_bands(drawn, selection, measure, band_color, elements)
-    caret = _make_drawn_caret_elements(drawn, selection, measure, elements)
+function make_drawn_selection_elements(elements, drawn, selection, band_color)
+    bands = _make_drawn_bands(drawn, selection, band_color, elements)
+    caret = _make_drawn_caret_elements(drawn, selection, elements)
     isempty(bands) && isempty(caret) && return elements
     # The bands go before the first element that holds a line, over the box of the widget.
     at = something(findfirst(element -> any(line -> _find_element_path(element, line.text) !== nothing, drawn),
@@ -348,7 +347,7 @@ end
 # A band in `color` over the box of each line of the part that `selection` names as
 # a whole, and over the characters of each line that a range of a part holds, in
 # the frame of `elements`, the elements of the canvas of the lines.
-function _make_drawn_bands(drawn, selection, measure, color, elements = Any[])
+function _make_drawn_bands(drawn, selection, color, elements = Any[])
     selection isa ConcreteReference || return Any[]
     whole = strip_reference_types(selection)
     found = _split_part_range(selection)
@@ -357,8 +356,7 @@ function _make_drawn_bands(drawn, selection, measure, color, elements = Any[])
         part = strip_reference_types(line.part)
         (part == whole || found !== nothing && found[1] == part) || continue
         text = _get_drawn_string(line)
-        font = unwrap_cell(getfield(line.text, :font))
-        box = compute_line_box(measure, text, font)
+        box = compute_line_box(line.text.measure, text, line.text.font)
         frame_x, frame_y = _find_drawn_line_frame(elements, line.text)
         x = frame_x + round(Int, unwrap_cell(getfield(line.text, :x)))
         y = frame_y + round(Int, unwrap_cell(getfield(line.text, :y))) - box.text_y
@@ -368,7 +366,7 @@ function _make_drawn_bands(drawn, selection, measure, color, elements = Any[])
             from = max(found[2].start - line.start, 0)
             to = min(found[2].stop - line.start, length(text))
             from < to || continue
-            offsets = compute_caret_offsets(measure, text, font)
+            offsets = _compute_drawn_offsets(line)
             push!(bands, GraphicsRect(x + round(Int, offsets[from + 1]), y,
                                       round(Int, offsets[to + 1] - offsets[from + 1]), box.height;
                                       color, radius = 0))
@@ -378,25 +376,23 @@ function _make_drawn_bands(drawn, selection, measure, color, elements = Any[])
 end
 
 # The caret of `selection` on its line, as one element, or no element.
-function _make_drawn_caret_elements(drawn, selection, measure, elements = Any[])
-    place = _find_drawn_caret_place(drawn, selection, measure, elements)
+function _make_drawn_caret_elements(drawn, selection, elements = Any[])
+    place = _find_drawn_caret_place(drawn, selection, elements)
     place === nothing && return Any[]
     Any[GraphicsRect(place.x, place.y, 2, place.height; color = place.color)]
 end
 
 # The place of the caret `selection` on its line, in the frame of `elements`, the
 # elements of the canvas of the line, or `nothing`.
-function _find_drawn_caret_place(drawn, selection, measure, elements = Any[])
+function _find_drawn_caret_place(drawn, selection, elements = Any[])
     split = _split_part_range(selection)
     split === nothing && return nothing
     part, range = split
     range.start == range.stop || return nothing
     line = _find_drawn_line(drawn, part, range.start, range.stop)
     line === nothing && return nothing
-    text = _get_drawn_string(line)
-    font = unwrap_cell(getfield(line.text, :font))
-    offsets = compute_caret_offsets(measure, text, font)
-    _, ascent, descent = compute_text_extent(measure, text, font)
+    offsets = _compute_drawn_offsets(line)
+    _, ascent, descent = compute_text_extent(line.text)
     frame_x, frame_y = _find_drawn_line_frame(elements, line.text)
     (x = frame_x + round(Int, unwrap_cell(getfield(line.text, :x)) + offsets[range.start - line.start + 1]),
      y = frame_y + round(Int, unwrap_cell(getfield(line.text, :y))),

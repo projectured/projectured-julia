@@ -3,7 +3,8 @@
 # reachable by reflection.
 #
 # These are read-only and derived from source that does not change while the
-# process runs, which is why the two indexes below may be process-global caches.
+# process runs, so a tool set keeps the two indexes that its searches read
+# (`SearchIndex.jl`).
 
 # ═══════════════════════════════════════════════════════════════════════
 # Guides
@@ -727,18 +728,6 @@ function _excerpt(body::AbstractString, terms, fold; width::Int = 240)
     (start > 1 ? "…" : "") * snippet * (stop < lastindex(body) ? "…" : "")
 end
 
-# A section of a guide: the name of the guide, the heading and the text of the
-# section, and two fields of the header line of the guide. `kind` is the kind of
-# the guide, such as `procedure` or `reference`. `audiences` holds `:user`,
-# `:developer` or both: a user uses the editor, and a developer changes its code.
-struct _GuideSection
-    guide::String
-    heading::String
-    body::String
-    kind::String
-    audiences::Vector{Symbol}
-end
-
 # The kind and the readers that the header line of a guide names:
 # `> **Kind:** procedure · **For:** user · **Status:** …`. A guide without the
 # line, such as a slide deck, has no kind and is for developers, so a search for
@@ -755,43 +744,40 @@ function _read_guide_header(content::AbstractString)
     ("", [:developer])
 end
 
-function _index_guide_sections()
+# The sections of the guide `name` that has the text `content`, in their order.
+function _parse_guide_sections(name::AbstractString, content::AbstractString)
     sections = _GuideSection[]
-    for (guide_name, filepath) in _all_guides()
-        content = read(filepath, String)
-        kind, audiences = _read_guide_header(content)
-        heading = ""
-        buf = String[]
-        # A line that starts with `#` inside a code fence is a line of the code,
-        # and no heading.
-        fenced = false
-        for line in split(content, '\n')
-            startswith(strip(line), "```") && (fenced = !fenced)
-            if !fenced && startswith(strip(line), "#")
-                body = strip(join(buf, "\n"))
-                (isempty(body) && isempty(heading)) ||
-                    push!(sections, _GuideSection(guide_name, heading, body, kind, audiences))
-                heading = strip(replace(line, r"^\s*#+\s*" => ""))
-                empty!(buf)
-            else
-                push!(buf, line)
-            end
+    kind, audiences = _read_guide_header(content)
+    heading = ""
+    buf = String[]
+    # A line that starts with `#` inside a code fence is a line of the code,
+    # and no heading.
+    fenced = false
+    for line in split(content, '\n')
+        startswith(strip(line), "```") && (fenced = !fenced)
+        if !fenced && startswith(strip(line), "#")
+            body = strip(join(buf, "\n"))
+            (isempty(body) && isempty(heading)) ||
+                push!(sections, _GuideSection(name, heading, body, kind, audiences))
+            heading = strip(replace(line, r"^\s*#+\s*" => ""))
+            empty!(buf)
+        else
+            push!(buf, line)
         end
-        body = strip(join(buf, "\n"))
-        (isempty(body) && isempty(heading)) ||
-            push!(sections, _GuideSection(guide_name, heading, body, kind, audiences))
     end
+    body = strip(join(buf, "\n"))
+    (isempty(body) && isempty(heading)) ||
+        push!(sections, _GuideSection(name, heading, body, kind, audiences))
     sections
 end
 
-struct _ApiEntry
-    kind::String       # "module" | "type" | "function"
-    qualname::String   # "Mod" or "Mod.Name"
-    signature::String  # what a hit shows first: its first signature, or nothing
-    summary::String    # what a hit shows under it: the first sentence of its description
-    text::String       # what a hit is SCORED on: the signature and the description
-    full::String       # the whole documentation, for a search that answers one thing
-    is_family_member::Bool  # a type that only the mark on a supertype offers
+# The sections of every guide, which the search of the guides reads.
+function _index_guide_sections()
+    sections = _GuideSection[]
+    for (name, path) in _all_guides()
+        append!(sections, _parse_guide_sections(name, read(path, String)))
+    end
+    sections
 end
 
 # An entry named `qualname`, read from its documentation. `source` is the name the
@@ -1052,43 +1038,6 @@ end
 # The scratch module binds only the exported names, so the index holds no others.
 _index_api() = _index_declared(_collect_surface_api())
 
-# Process-global, deliberately: lazily-built read-only indexes of the project's own
-# guides and API, identical for every editor. The guides do not change at run time,
-# and the API index holds the whole surface of the packages that are loaded when it
-# is first built. This is the "state identical for every editor" carve-out
-# PAR-PER-EDITOR-STATE grants.
-# The guide index holds the roots that it read, so a root that a package adds
-# after the build is seen at the next read.
-const _GUIDE_INDEX = Ref{Union{Nothing,Tuple{Vector{Tuple{String,String}},Vector{_GuideSection}}}}(nothing)
-const _API_INDEX   = Ref{Union{Nothing,Vector{_ApiEntry}}}(nothing)
-# One index per declared list, keyed by the list. Two editors that declare two
-# different lists need two indexes and neither may see the other's; the key is
-# what keeps them apart while the carve-out
-# above still holds — every entry is read-only and identical for every editor that
-# declares that list.
-const _DECLARED_INDEX = Dict{Vector{ApiEntry},Vector{_ApiEntry}}()
-# The indexes are built on first use, and the task that computes meaning vectors
-# reads them too, so one lock guards the building.
-const _INDEX_LOCK = ReentrantLock()
-
-function _guide_index()
-    lock(_INDEX_LOCK) do
-        roots = _guide_roots()
-        cached = _GUIDE_INDEX[]
-        (cached === nothing || first(cached) != roots) && (_GUIDE_INDEX[] = (roots, _index_guide_sections()))
-        last(_GUIDE_INDEX[])
-    end
-end
-
-function _api_index(api = ApiEntry[])
-    lock(_INDEX_LOCK) do
-        isempty(api) || return get!(() -> _index_declared(api),
-                                    _DECLARED_INDEX, collect(ApiEntry, api))
-        _API_INDEX[] === nothing && (_API_INDEX[] = _index_api())
-        _API_INDEX[]
-    end
-end
-
 """
     search_guides(query; mode = "keywords", detail = "summary", limit = nothing,
                   audience = "user", meaning_model = nothing, relevance_model = nothing,
@@ -1134,10 +1083,26 @@ meaning vector of the query reads it before the sentence, and the relevance
 model reads it beside the query. A pattern search does not read it.
 
 A query that can not be read answers the reason as text, and never throws.
+
+The call makes a tool set for itself and keeps nothing, so it reads every guide
+again. A caller that searches more than once gives a `ToolSet`, which keeps its
+index.
 """
-function search_guides(query::Union{AbstractString,Regex}; mode = "keywords",
-                       detail = "summary", limit = nothing, audience = "user",
-                       meaning_model = nothing, relevance_model = nothing, context = nothing)
+search_guides(query::Union{AbstractString,Regex}; meaning_model = nothing,
+              relevance_model = nothing, kwargs...) =
+    search_guides(ToolSet(; meaning_model, relevance_model), query; kwargs...)
+
+"""
+    search_guides(set::ToolSet, query; mode = "keywords", detail = "summary", limit = nothing,
+                  audience = "user", context = nothing) -> String
+
+Search the guides as the tools of `set` search them, ranked by its meaning model
+and its relevance model when it has them. This is what the `search_guides` tool
+answers.
+"""
+function search_guides(set::ToolSet, query::Union{AbstractString,Regex}; mode = "keywords",
+                       detail = "summary", limit = nothing, audience = "user", context = nothing)
+    index, meaning_model, relevance_model = set.search_index, set.meaning_model, set.relevance_model
     read = _read_search_query(query, mode)
     read isa String && return read
     level = _read_search_detail(detail)
@@ -1148,7 +1113,7 @@ function search_guides(query::Union{AbstractString,Regex}; mode = "keywords",
     refusal === nothing || return refusal
     hit_count = _get_hit_count(level, limit)
     hit_count >= 1 || return _say_limit_below_one(limit)
-    sections = _guide_index()
+    sections = _get_guide_sections(index)
     matches = _GuideSection[section for (_, section) in _rank_guide_sections(read, sections)]
     ranked = filter(section -> _is_for_audience(section, readers), matches)
     by_words = ranked
@@ -1156,7 +1121,7 @@ function search_guides(query::Union{AbstractString,Regex}; mode = "keywords",
     context_text = _get_context_text(context)
     by_meaning = nothing
     if read isa _DescriptionQuery
-        by_meaning, note = _rank_guide_sections_by_meaning(_add_query_context(read, context_text),
+        by_meaning, note = _rank_guide_sections_by_meaning(index, _add_query_context(read, context_text),
                                                            sections, meaning_model)
         by_meaning === nothing ||
             (by_meaning = filter(section -> _is_for_audience(section, readers), by_meaning);
@@ -1168,7 +1133,7 @@ function search_guides(query::Union{AbstractString,Regex}; mode = "keywords",
         described = read isa _DescriptionQuery ? read : _DescriptionQuery(String(query))
         if read isa KeywordQuery
             fold = _get_query_fold(read)
-            by_meaning, _ = _rank_guide_sections_by_meaning(_add_query_context(described, context_text),
+            by_meaning, _ = _rank_guide_sections_by_meaning(index, _add_query_context(described, context_text),
                                                             sections, meaning_model)
             by_meaning === nothing ||
                 (by_meaning = filter(section -> _is_for_audience(section, readers) &&
@@ -1516,8 +1481,10 @@ read_guide_section(guide_name::AbstractString, heading::AbstractString) =
     _read_guide_section(guide_name, heading)
 
 function _read_guide_section(guide::AbstractString, fragment::AbstractString)
-    sections = _GuideSection[section for section in _guide_index() if section.guide == guide]
-    isempty(sections) && return "Documentation '$guide' not found."
+    guides = _all_guides()
+    place = findfirst(((name, _),) -> name == guide, guides)
+    place === nothing && return "Documentation '$guide' not found."
+    sections = _parse_guide_sections(guide, read(last(guides[place]), String))
     wanted = _make_heading_slug(fragment)
     for section in sections
         _make_heading_slug(section.heading) == wanted &&
@@ -1531,8 +1498,8 @@ end
 # section and not the guide again.
 function _add_guide_footer(guide::AbstractString, text::AbstractString)
     length(text) > _FOOTER_THRESHOLD || return String(text)
-    headings = unique(section.heading for section in _guide_index()
-                      if section.guide == guide && !isempty(section.heading))
+    headings = unique(section.heading for section in _parse_guide_sections(guide, text)
+                      if !isempty(section.heading))
     isempty(headings) && return String(text)
     String(text) * "\n\nSections: " * join(headings, " · ") * ". Read one with `read_resource(\"" *
         "resource://guide/" * guide * "#" * _make_heading_slug(first(headings)) * "\")`.\n"
@@ -1579,10 +1546,11 @@ whole docstring, 3 hits; a `limit` given replaces the count. An answer that is
 long ends with what to do next. Pass `kind` (`"module"`, `"type"`, or
 `"function"`) to filter.
 
-`api` is the declared API of a `ToolSet`. Named, the search sees those modules
-and nothing else — the same names the code the model writes can resolve. Empty, it
-sees the whole surface: every `Projectured` package that was loaded when the
-process built its index, on first use.
+`api` is a declaration as [`declare_api!`](@ref) takes it. Named, the search sees
+those modules and nothing else. Empty, it sees the whole surface: every loaded
+`Projectured` package. In the code that a model runs, `search_api` is the search of
+the tool set that runs the code: it sees the names that the code can resolve, and
+takes no `api`.
 
 `mode` reads the query exactly as in [`search_guides`](@ref): keywords by
 default, a pattern with `"regex"` or a `Regex`, and a sentence with
@@ -1602,10 +1570,25 @@ answer says why.
 `context` is what the search is asked in, such as the request of the person and
 what the window holds. A description and the relevance model read it; a pattern
 search does not.
+
+The call makes a tool set for itself and keeps nothing, so it reads the
+documentation of every name again. A caller that searches more than once gives a
+`ToolSet`, which keeps its index.
 """
-function search_api(query::Union{AbstractString,Regex}; mode = "keywords",
-                    detail = "summary", kind = nothing, limit = nothing, api = ApiEntry[],
-                    meaning_model = nothing, relevance_model = nothing, context = nothing)
+search_api(query::Union{AbstractString,Regex}; api = ApiEntry[], meaning_model = nothing,
+           relevance_model = nothing, kwargs...) =
+    search_api(ToolSet(; api, meaning_model, relevance_model), query; kwargs...)
+
+"""
+    search_api(set::ToolSet, query; mode = "keywords", detail = "summary", kind = nothing,
+               limit = nothing, context = nothing) -> String
+
+Search what the tools of `set` search: its declared API, ranked by its relevance
+model and its meaning model when it has them. This is what the `search_api` tool
+answers, so a call from the REPL and a call from a model answer the same text.
+"""
+function search_api(set::ToolSet, query::Union{AbstractString,Regex}; mode = "keywords",
+                    detail = "summary", kind = nothing, limit = nothing, context = nothing)
     read = _read_search_query(query, mode)
     read isa String && return read
     level = _read_search_detail(detail)
@@ -1614,10 +1597,9 @@ function search_api(query::Union{AbstractString,Regex}; mode = "keywords",
     refusal === nothing || return refusal
     hit_count = _get_hit_count(level, limit)
     hit_count >= 1 || return _say_limit_below_one(limit)
-    entries = _ApiEntry[entry for entry in _api_index(api)
+    entries = _ApiEntry[entry for entry in _get_api_entries(set.search_index, set.api)
                         if kind === nothing || entry.kind == kind]
-    ranked, alone, note = _rank_api_hits(read, entries; query, meaning_model,
-                                         relevance_model, context)
+    ranked, alone, note = _rank_api_hits(set, read, entries; query, context)
     # **A miss answers what there IS.** A search that says only "no match" costs a
     # round and teaches nothing, and the round after it is a guess. The names of
     # the declaration are short, and they are the answer to "then what may I
@@ -1625,7 +1607,7 @@ function search_api(query::Union{AbstractString,Regex}; mode = "keywords",
     # carried in every prompt.
     if isempty(ranked)
         suffix = kind === nothing ? "" : " (kind=$kind)"
-        names = isempty(api) ? "" : _describe_api_for_miss(api)
+        names = isempty(set.api) ? "" : _describe_api_for_miss(set.api)
         return _prefix_note(note, "No API matches $(repr(query))$suffix. " *
             "A guide may say it: `search_guides` with the same words." *
             (isempty(names) ? "" : "\n\nWhat you may write:\n\n" * names))
@@ -1662,8 +1644,8 @@ end
 
 # The entries a query finds, best first; whether the first is the one clear
 # answer; and the note of a ranking that a model could not do.
-function _rank_api_hits(read, entries::Vector{_ApiEntry}; query, meaning_model,
-                        relevance_model, context)
+function _rank_api_hits(set::ToolSet, read, entries::Vector{_ApiEntry}; query, context)
+    relevance_model = set.relevance_model
     scored = _rank_api_entries(read, entries)
     ranked = _ApiEntry[entry for (_, entry) in scored]
     is_reranked = false
@@ -1681,7 +1663,7 @@ function _rank_api_hits(read, entries::Vector{_ApiEntry}; query, meaning_model,
             _rank_api_entries_by_relevance(read, context_text, entries, relevance_model)
         if by_relevance === nothing
             by_meaning, note = _rank_api_entries_by_meaning(
-                _add_query_context(read, context_text), entries, meaning_model)
+                set.search_index, _add_query_context(read, context_text), entries, set.meaning_model)
             by_meaning === nothing || (ranked = by_meaning; is_reranked = true)
             note = _join_notes(relevance_note, note)
         else
@@ -1759,34 +1741,6 @@ function _format_api_hit(entry::_ApiEntry, level::String = "summary")
                               (isempty(entry.full) ? summary : entry.full) * "\n"
     "- `" * head * "` — " * entry.kind * where * "\n  " * summary
 end
-
-"""
-    search_api(set::ToolSet, query; mode = "keywords", detail = "summary", kind = nothing,
-               limit = nothing, context = nothing) -> String
-
-Search what the tools of `set` search: its declared API, ranked by its relevance
-model and its meaning model when it has them. This is what the `search_api` tool
-answers, so a call from the REPL and a call from a model answer the same text.
-"""
-search_api(set::ToolSet, query::Union{AbstractString,Regex}; mode = "keywords",
-           detail = "summary", kind = nothing, limit = nothing, context = nothing) =
-    search_api(query; mode = mode, detail = detail, kind = kind, limit = limit, api = set.api,
-               meaning_model = set.meaning_model, relevance_model = set.relevance_model,
-               context = context)
-
-"""
-    search_guides(set::ToolSet, query; mode = "keywords", detail = "summary", limit = nothing,
-                  audience = "user", context = nothing) -> String
-
-Search the guides as the tools of `set` search them, ranked by its meaning model
-and its relevance model when it has them. This is what the `search_guides` tool
-answers.
-"""
-search_guides(set::ToolSet, query::Union{AbstractString,Regex}; mode = "keywords",
-              detail = "summary", limit = nothing, audience = "user", context = nothing) =
-    search_guides(query; mode = mode, detail = detail, limit = limit, audience = audience,
-                  meaning_model = set.meaning_model, relevance_model = set.relevance_model,
-                  context = context)
 
 # ── Tool-argument coercion ─────────────────────────────────────────────────
 # A tool argument arrives from JSON, so it may be a number, a string, or nothing.

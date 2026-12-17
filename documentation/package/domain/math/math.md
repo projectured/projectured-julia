@@ -82,7 +82,7 @@ Most rules are `@projection_template` builders, so the printer, the reference ma
 - `thin`, `medium` and `thick` are the spaces of the three operator classes.
 - A superscript baseline rises by 0.36 em and a subscript baseline falls by 0.2 em, and neither is less than the reach of the base.
 
-The style level travels as the property `:math_style` of the printer context, so one rule instance serves every depth: `:display` and `:text` at full size, `:script` at 0.7 and `:scriptscript` at 0.5. The vertical metrics come from the tables of the font through `font_ascent`, `font_descent` and `font_x_height`, because a text measurer returns only a width and a height.
+The style level travels as the property `:math_style` of the printer context, so one rule instance serves every depth: `:display` and `:text` at full size, `:script` at 0.7 and `:scriptscript` at 0.5. The vertical metrics come from the tables of the font through `font_ascent`, `font_descent` and `font_x_height`, which take the measure of the formula, because the box of a text gives only a width, an ascent and a descent.
 
 **The glyphs.** Math is set in DejaVu, the one vendored family that has the whole math set, the delimiter extension pieces and an oblique Greek face. A variable and a lower-case Greek letter are slanted. A number, an operator, a sign and a function name are upright, and all have one ink colour. A tall sign such as `∑`, `∫` or `√` is placed by its ink, which `font_glyph_bounds` returns, because the ink can be anywhere in the text box. A delimiter taller than 1.6 times the line height is built from the Unicode extension pieces, such as `⎛ ⎜ ⎝`, and not scaled, because a scaled parenthesis grows as wide as it is tall.
 

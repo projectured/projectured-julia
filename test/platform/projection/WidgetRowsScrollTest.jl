@@ -8,7 +8,7 @@ using ProjecturedKernel.IntentModule: CollectIntents, CollectedIntentsOperation
 using ProjecturedKernel.OperationModule: StartDragOperation, get_mouse_target
 using ProjecturedKernel.ProjectionModule: with_exact_size
 using ProjecturedPlatform: WidgetModule
-using ProjecturedPlatform.StyleModule: get_theme_defaults
+using ProjecturedPlatform.StyleModule: get_theme_value
 using ProjecturedPlatform.WidgetModule: WidgetList, WidgetTheme, WidgetTree
 
 _make_rows_test_list() = WidgetList(["row $i" for i in 1:40]; selected = 0, width = 200)
@@ -150,7 +150,7 @@ function test_widget_rows_scroll()
         @test strip_reference_types(click.path).head == FieldReferenceStep("roots")
         # A click on the chevron of a row opens its node. The chevron stands the side
         # padding of the rows inside the row.
-        left = Int(get_theme_defaults(WidgetTheme).tree_row_padding.left[])
+        left = Int(get_theme_value(WidgetTheme, :tree_row_padding).left[])
         toggle = read_intent(projection, nothing, Intent(MouseClick(:left, iomap.place[1] + left + 3, 60; time = 0.0)), iomap).operation
         evaluate_operation(nothing, toggle)
         @test length(tree.expanded) == 1

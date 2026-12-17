@@ -32,7 +32,7 @@ make_gesture_log_panel_syntax_projection(; operation_width::Integer = typemax(In
     make_gesture_log_projection(; theme, operation_width)
 
 """
-    make_gesture_log_content_projection(; measure::TextMeasure = FontFileMeasure(),
+    make_gesture_log_content_projection(; measure::TextMeasure,
                                           operation_width = typemax(Int),
                                           theme = make_gesture_log_panel_theme())
 
@@ -40,7 +40,7 @@ The chain that renders a `GestureLog` down to graphics, with the texts of `theme
 by default the panel theme. `operation_width` limits the operation of a line, and
 so the width of the panel, which follows its longest line.
 """
-make_gesture_log_content_projection(; measure::TextMeasure = FontFileMeasure(),
+make_gesture_log_content_projection(; measure::TextMeasure,
                                       operation_width::Integer = typemax(Int),
                                       theme = make_gesture_log_panel_theme()) =
     ChainingProjection(make_gesture_log_panel_syntax_projection(; operation_width, theme),
@@ -48,13 +48,14 @@ make_gesture_log_content_projection(; measure::TextMeasure = FontFileMeasure(),
                        TextToGraphics(measure = measure))
 
 """
-    GestureLogOverlayProjection(; inner, log, theme = make_gesture_log_panel_theme(),
-                                  widget_theme = nothing, content = …, anchor = :top_right,
+    GestureLogOverlayProjection(; inner, log, content, theme = make_gesture_log_panel_theme(),
+                                  widget_theme = nothing, anchor = :top_right,
                                   margin, padding, radius, background)
 
 Decorator over `inner` (a content pipeline whose output is a `GraphicsCanvas`)
 that draws `log` in the corner that `anchor` names: `:top_right`, `:top_left`,
-`:bottom_right` or `:bottom_left`. `margin` is the distance from the edges of
+`:bottom_right` or `:bottom_left`. `content` draws the log, as
+[`make_gesture_log_content_projection`](@ref) makes it. `margin` is the distance from the edges of
 the window, `padding` the distance between the panel border and the text.
 `theme` gives the texts of the log and the margin, the padding, the radius and
 the background of the panel; a keyword of the same name sets one of them as it
@@ -76,10 +77,9 @@ struct GestureLogOverlayProjection <: Projection
     background::Any         # a StyleColor, or a cell that reads it from the theme at each print
 end
 
-function GestureLogOverlayProjection(; inner, log::GestureLog,
+function GestureLogOverlayProjection(; inner, log::GestureLog, content,
                                        theme = make_gesture_log_panel_theme(),
                                        widget_theme = nothing,
-                                       content = make_gesture_log_content_projection(; theme),
                                        anchor::Symbol = :top_right,
                                        margin::Integer = get_theme_value(theme, :panel_margin),
                                        padding::Integer = unwrap_cell(get_widget_style(widget_theme, :container_padding)),

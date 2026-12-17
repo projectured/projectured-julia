@@ -1,6 +1,105 @@
-# Fragment of `ToolModule` — registering, listing, finding, and calling the
-# contents of a `ToolSet`. Every function takes the set explicitly; there is no
-# ambient registry to fall back on.
+# Fragment of `ToolModule` — the `ToolSet` of an editor, and how its contents are
+# registered, listed, found and called. Every function takes the set explicitly;
+# there is no ambient registry to fall back on.
+
+"""
+    ToolSet(; api = ApiEntry[], meaning_model = nothing, relevance_model = nothing,
+            meaning_folder = "", meaning_wait_seconds = 30.0)
+
+The tools and resources one editor exposes, plus the state its built-in tools
+need to keep between calls.
+
+Per editor, never process-global: `scratch` is the module
+`execute_julia_code!` evaluates into — so a top-level assignment in one call is
+still bound in the next — and `last_results` holds the
+[`EvaluationResult`](@ref) of the last call that each task made, which lets a
+caller embed a returned `Document` live instead of stringifying it. A task reads
+its own, so two evaluations that run at the same time do not mix their results.
+`exception_count` is the number of calls whose code threw. `call_values` holds
+the value of a call that a caller kept under the id of the call, for a short
+time, until another caller takes it; see [`keep_tool_call_value!`](@ref). `lock`
+guards the state that each call writes, because calls can run at the same time:
+a code unit and background work.
+Two editors in one process each get their own, so neither can see the other's
+tools or evaluate into the other's namespace.
+
+`api` is **the whole of what a model may write**: the names
+`execute_julia_code` can resolve, and the names the documentation tools search
+and read. The two are one list on purpose — a model that finds a function it
+cannot call wastes a round and learns to distrust the answer. Each line of it is
+an [`ApiEntry`](@ref), and [`declare_api!`](@ref) is how one is written.
+
+Empty, the default, means the editor's whole surface: every loaded `Projectured`
+package, which is what the assistant and the MCP server want. The documentation
+tools read that surface from an index that the set builds on first use, so a
+package that loads after it is not in their answers. A caller that names modules
+gets those and nothing else.
+
+Naming modules **opens** as much as it narrows. The default surface is gathered by
+package name, so a module outside the `Projectured` packages is unreachable until
+some `ToolSet` names it.
+
+This is a focus mechanism and **not a security boundary**. `Base` and `Core` stay
+in scope, as they do in every Julia module, and code that means to reach `Main`
+can. What it buys is that a name outside the list fails in the round that used it,
+with an error the model reads and corrects, instead of the model choosing among
+thousands of names that mean nothing to the task.
+
+`meaning_model` is the [`MeaningModel`](@ref) a search by description ranks with,
+or `nothing`, where such a search ranks by its words alone.
+[`set_meaning_model!`](@ref) gives one.
+
+`relevance_model` is the [`RelevanceModel`](@ref) that ranks a search by
+description before the meaning model does, or `nothing`.
+[`set_relevance_model!`](@ref) gives one.
+
+`search_index` is what the searches of the set look in: the sections of the
+guides, the entries of `api` and the meaning vectors of both. Each is made at its
+first use and kept for the searches after it. The vectors go into a file for each
+meaning model, in `meaning_folder`, or in the folder of the vectors of this
+checkout or of this user when it is empty. `meaning_wait_seconds` is how long the
+first search that finds vectors missing waits for their build.
+"""
+mutable struct ToolSet
+    tools::Vector{Tool}
+    resources::Vector{Resource}
+    scratch::Union{Module,Nothing}
+    last_results::WeakKeyDict{Task,EvaluationResult}
+    exception_count::Int
+    call_values::Vector{Pair{String,Any}}
+    observers::Vector{Any}
+    lock::ReentrantLock
+    # What a model may write, name by name. Each entry is a module and the names
+    # of it a model may use, or `nothing` for every name it exports. An empty
+    # `api` is the whole surface — see `declare_api!`.
+    api::Vector{ApiEntry}
+    meaning_model::Union{Nothing,MeaningModel}
+    relevance_model::Union{Nothing,RelevanceModel}
+    const search_index::_SearchIndex
+end
+
+ToolSet(; api = ApiEntry[], meaning_model::Union{Nothing,MeaningModel} = nothing,
+        relevance_model::Union{Nothing,RelevanceModel} = nothing,
+        meaning_folder::AbstractString = "", meaning_wait_seconds::Real = 30.0) =
+    ToolSet(Tool[], Resource[], nothing, WeakKeyDict{Task,EvaluationResult}(), 0, Pair{String,Any}[], Any[],
+            ReentrantLock(), _api_entries(api), meaning_model, relevance_model,
+            _SearchIndex(meaning_folder, meaning_wait_seconds))
+
+"""
+    observe_evaluations!(f, set) -> f
+
+Be told what each `execute_julia_code!` call produced. `f(value)` is called with
+the value the code evaluated to — `nothing` when it errored or answered nothing.
+
+A host registers one when a value MEANS something to it beyond being a result,
+such as a value that goes on running and that the host must watch. The tool set
+gives each value to every observer and does nothing else with it.
+
+Every registration is called, in order, and a failure in one is reported and
+does not stop the others or the evaluation. An observer is a side effect on a
+result, never a step of producing it.
+"""
+observe_evaluations!(f, set::ToolSet) = (push!(set.observers, f); f)
 
 """
     declare_api!(set, declaration) -> set

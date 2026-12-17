@@ -4,8 +4,8 @@ using ProjecturedPlatform.CollectionModule: CellVector, ListNode
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsCircle, GraphicsImage,
     GraphicsRect, GraphicsText, GraphicsViewport, get_graphics_size, layout_none,
     layout_vertical
-using ProjecturedPlatform.StyleModule: StyleFont, color_black, color_red, color_transparent,
-    make_affine_scale
+using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleFont, color_black, color_red,
+    color_transparent, make_affine_scale
 
 function test_dirty_rect()
 @testset "dirty-rectangle analysis" begin
@@ -16,7 +16,7 @@ SDL = ProjecturedSDL.SdlModule   # the SDL backend slice (provides SdlWindowReso
 # `width`/`height`/`ratio`/`dirty_bounds`/`painted` and never touches the (null)
 # renderer.
 make_res() = SDL.SdlWindowResources(
-    C_NULL, C_NULL, :test, UInt32(0), "t", 800, 600, 0, 0, :default,
+    C_NULL, SDL.SdlRenderer(C_NULL, SDL.SdlFonts()), :test, UInt32(0), "t", 800, 600, 0, 0, :default,
     (0x00, 0x00, 0x00, 0xff), 1, 1.0, 1.0, C_NULL, 0, 0, false,
     Dict{UInt,NTuple{4,Int}}(), SDL._PaintedGeometry(), Vector{NTuple{4,Int}}[], C_NULL)
 
@@ -582,7 +582,7 @@ end
 
 @testset "a leaf has a signature only when its hash follows what it draws" begin
     @test SDL._compute_leaf_signature(GraphicsRect(0, 0, 10, 10; color = color_red)) !== nothing
-    @test SDL._compute_leaf_signature(GraphicsText("a", 0, 0; font = StyleFont("Ubuntu", 20))) !== nothing
+    @test SDL._compute_leaf_signature(GraphicsText("a", 0, 0; font = StyleFont("Ubuntu", 20), measure = FontFileMeasure())) !== nothing
     # `hash` reads a sample of a large array, so a change in place could keep it.
     @test SDL._compute_leaf_signature(GraphicsImage(0, 0, 100, 100, zeros(UInt8, 40_000))) === nothing
     @test SDL._compute_leaf_signature(GraphicsImage(0, 0, 10, 10, zeros(UInt8, 400))) !== nothing

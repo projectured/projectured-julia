@@ -22,7 +22,7 @@ using ProjecturedPlatform.GraphicsModule: GraphicsPolyline, GraphicsText, Graphi
 using ProjecturedPlatform.PaneModule: open_pane!, show_pane!
 using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
-using ProjecturedPlatform.StyleModule: get_theme_defaults
+using ProjecturedPlatform.StyleModule: FontFileMeasure, get_theme_value
 
 _cvg_force(value) = value isa AbstractCell ? _cvg_force(value[]) : value
 
@@ -68,7 +68,7 @@ function _cvg_find_place(node, canvas, x = 0, y = 0, seen = Set{UInt}())
     hasproperty(node, :y) && _cvg_force(node.y) isa Real && (y += Int(_cvg_force(node.y)))
     node === canvas && return (x, y)
     for name in fieldnames(typeof(node))
-        name in (:projection, :input, :output, :parent) && continue
+        name in (:projection, :input, :output, :parent, :measure) && continue
         found = _cvg_find_place(getfield(node, name), canvas, x, y, seen)
         found === nothing || return found
     end
@@ -80,12 +80,13 @@ function _cvg_open(chart)
     root = mktempdir()
     settings = make_settings()
     window = make_application_document(String[]; root, settings)
-    editor = build_editor(window, make_application_projection(); backend = HeadlessBackend(),
+    measure = FontFileMeasure()
+    editor = build_editor(window, make_application_projection(; measure); backend = HeadlessBackend(),
                           settings, tabs = false,
                           window = (; title = "ProjecturEd", width = 1280, height = 720,
-                                    opened_window_projections = make_opened_window_projections(;
-                                        content = make_application_content_projections())),
-                          make_application_wrappers(; root, document = window)...)
+                                    opened_window_projections = make_opened_window_projections(; measure,
+                                        content = make_application_content_projections(; measure))),
+                          make_application_wrappers(; measure, root, document = window)...)
     start_application!(editor)
     run_frame!(editor)
     tab = open_pane!(chart; title = "Chart", editor)
@@ -250,7 +251,7 @@ end
     @test !chart.series[2].visible
     @test lines() == 1
     @test rects() == before
-    @test label_alpha(before[2]) ≈ shown_alpha * get_theme_defaults(ChartTheme).hidden_alpha
+    @test label_alpha(before[2]) ≈ shown_alpha * get_theme_value(ChartTheme, :hidden_alpha)
     @test label_alpha(before[1]) ≈ shown_alpha
 
     # The second click at the same pixels shows "b" again.

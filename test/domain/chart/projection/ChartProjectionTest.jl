@@ -55,7 +55,7 @@ using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
 using ProjecturedPlatform.StyleModule: FontFileMeasure, StyleColor, color_solarized_blue,
     color_solarized_cyan, color_solarized_green, color_solarized_magenta,
     color_solarized_red, color_solarized_violet, compute_caret_offsets, compute_line_box,
-    get_theme_defaults, get_theme_value
+    compute_theme_defaults, get_theme_value
 using ProjecturedPlatform.WidgetModule: ObjectFieldToValue, ObjectToWidget,
     OpenPageOperation, WidgetScrollBar, WidgetScrollBarToGraphicsCanvas, WidgetTheme,
     WidgetToolbar, WidgetToolbarItem, WidgetToolbarItemToGraphicsCanvas,
@@ -204,7 +204,7 @@ function test_chart_projection()
             @test any(l -> l == "0", labels)
             # The title takes the title font and colour of the theme, and an axis
             # title the font of a column header in the muted colour.
-            defaults = get_theme_defaults(ChartTheme)
+            defaults = compute_theme_defaults(ChartTheme)
             title = only(t for t in texts if String(t.text) == "Signal")
             axis_title = only(t for t in texts if String(t.text) == "value")
             @test (title.font, title.color) == (defaults.title_font, defaults.title_color)
@@ -567,7 +567,7 @@ function test_chart_projection()
             getfield(chart, :selection)[] = annotate_reference_types(chart,
                 caret(extend_reference(EmptyReference(), FieldReferenceStep("x_axis"), FieldReferenceStep("title")), 2))
             image = map_reference_forward(p, stage, getfield(plot, :selection)[])
-            box = image === nothing ? nothing : find_reference_box(stage.output, image; measure = p.measure)
+            box = image === nothing ? nothing : find_reference_box(stage.output, image)
             @test box !== nothing && abs(box.x - x) <= 3
             @test path_of(read(KeyDown(:right, no_modifier; time = 0.0))) == caret(x_title, 3)
             # A press with Alt in the plot selects, so it starts no zoom.
@@ -576,7 +576,7 @@ function test_chart_projection()
                   nothing
             # The title as a whole draws a band behind its text.
             getfield(chart, :selection)[] = @reference ::Chart.x_axis::ChartAxis.title::String
-            fill = get_theme_defaults(ChartTheme).selected_fill
+            fill = get_theme_value(ChartTheme, :selected_fill)
             @test any(e -> e isa GraphicsRect && e.color == fill && e.x <= x < e.x + e.w && e.y <= y < e.y + e.h,
                       collect(stage.output.elements))
         end
@@ -903,9 +903,9 @@ function test_chart_projection()
             # colours and any one of them would misname the rest.
             own = filter(it -> it[1] != 0, items)
             @test [it[2] for it in own] == ["a", "b", "c"]
-            @test all(it -> it[3] == get_theme_value(ChartTheme(), :strip_swatch), own)
+            @test all(it -> it[3] == get_theme_value(ChartTheme, :strip_swatch), own)
             # ...and specifically not the colour the series cycle would give it.
-            @test own[1][3] != get_series_color(nothing, 1, get_theme_defaults(ChartTheme).series_colors)
+            @test own[1][3] != get_series_color(nothing, 1, get_theme_value(ChartTheme, :series_colors))
 
             # The states are listed instead, in their own colours, and two
             # strips sharing a table share the entries rather than repeating.
@@ -915,7 +915,7 @@ function test_chart_projection()
             # which would read as though a shared table belonged to the first.
             @test [it[1] != 0 for it in items] ==
                   [true, true, true, false, false, false, false, false, false]
-            @test values[1][3] == get_series_color(nothing, 1, get_theme_defaults(ChartTheme).series_colors)
+            @test values[1][3] == get_series_color(nothing, 1, get_theme_value(ChartTheme, :series_colors))
             @test values[1][3] != values[2][3]
             # Colour follows the code, so the first state of each table shares
             # one — which is exactly why a table of its own wants state_colors.
@@ -948,7 +948,7 @@ function test_chart_projection()
             bare = Chart("m", [ChartStripSeries("a", t, codes)])
             bare_items = _chart_layout(bare).legend.items
             @test length(bare_items) == 1
-            @test bare_items[1][3] == get_theme_value(ChartTheme(), :strip_swatch)
+            @test bare_items[1][3] == get_theme_value(ChartTheme, :strip_swatch)
 
             # A state entry names no series, so it neither toggles nor hovers —
             # a click on one means the legend, the way empty space in the box
@@ -987,7 +987,7 @@ function test_chart_projection()
             line = Chart("m", [ChartLineSeries("v", t, t)])
             line_items = _chart_layout(line).legend.items
             @test length(line_items) == 1
-            @test line_items[1][3] == get_series_color(nothing, 1, get_theme_defaults(ChartTheme).series_colors)
+            @test line_items[1][3] == get_series_color(nothing, 1, get_theme_value(ChartTheme, :series_colors))
         end
 
         @testset "strip reactivity" begin
@@ -1317,8 +1317,8 @@ function test_chart_projection()
         end
 
         @testset "a hidden series stays in the legend, faded" begin
-            swatch_width = get_theme_defaults(ChartTheme).swatch
-            hidden_alpha = get_theme_defaults(ChartTheme).hidden_alpha
+            swatch_width = get_theme_value(ChartTheme, :swatch)
+            hidden_alpha = get_theme_value(ChartTheme, :hidden_alpha)
             # The label and the swatch that the legend draws in the entry `rect`.
             function entry_elements(canvas, rect)
                 _, x, y, w, h = rect

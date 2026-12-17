@@ -44,7 +44,7 @@ function test_line_spacing()
         # Ubuntu 20: ascent 18.64, descent 3.78, line gap 0.56, so the line
         # distance is 22.98 and the baseline 0.28 + 18.64 below the top.
         @test compute_line_box(file, "Type", StyleFont("Ubuntu", 20)) ==
-              LineBox(compute_text_extent("Type", StyleFont("Ubuntu", 20))[1], 23, 19, 0)
+              LineBox(compute_text_extent(file, "Type", StyleFont("Ubuntu", 20))[1], 23, 19, 0)
         # Ubuntu Mono 20: ascent 16.60 and descent 3.40, no line gap. The line
         # distance is 20, and the box of the line reaches the bottom of the box
         # of the text, 17 + 4.

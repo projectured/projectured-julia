@@ -37,27 +37,26 @@ make_fault_log_panel_syntax_projection(; theme = make_fault_log_panel_theme()) =
     make_fault_log_projection(; theme)
 
 """
-    make_fault_log_content_projection(; syntax = FaultLogToSyntax(),
-                                        measure::TextMeasure = FontFileMeasure())
+    make_fault_log_content_projection(; measure::TextMeasure, syntax = FaultLogToSyntax())
 
 The chain that renders a `FaultLog` down to graphics. `syntax` is its first
 step. The default has the colors for a light background.
 """
-make_fault_log_content_projection(; syntax = FaultLogToSyntax(),
-                                    measure::TextMeasure = FontFileMeasure()) =
+make_fault_log_content_projection(; measure::TextMeasure, syntax = FaultLogToSyntax()) =
     ChainingProjection(syntax,
                        RecursiveProjection(SyntaxToText()),
                        TextToGraphics(measure = measure))
 
 """
-    FaultLogOverlayProjection(; inner, log, theme = make_fault_log_panel_theme(),
-                                widget_theme = nothing, content = …, anchor = :bottom_left,
+    FaultLogOverlayProjection(; inner, log, content, theme = make_fault_log_panel_theme(),
+                                widget_theme = nothing, anchor = :bottom_left,
                                 margin, padding, radius, background)
 
 Decorator over `inner` (a content pipeline whose output is a `GraphicsCanvas`)
 that draws `log` in the corner that `anchor` names: `:top_right`, `:top_left`,
 `:bottom_right` or `:bottom_left`. The default corner is the bottom left, which
-is the one the gesture log panel does not use. `theme` gives the texts of the
+is the one the gesture log panel does not use. `content` draws the log, as
+[`make_fault_log_content_projection`](@ref) makes it. `theme` gives the texts of the
 log and the margin, the padding, the radius and the background of the panel; a
 keyword of the same name sets one of them as it is.
 
@@ -66,7 +65,8 @@ Nothing is drawn while `log` is empty.
 Wire it with one line at the root of a pipeline, and one more to fill the log:
 
     attach_fault_target!(editor.faults, log)
-    projection = FaultLogOverlayProjection(inner = root, log = log)
+    content = make_fault_log_content_projection(; measure)
+    projection = FaultLogOverlayProjection(; inner = root, log, content)
 
 The panel needs the size of the window to reach a right or a bottom corner. The
 printer takes it from the available size of the printer context, which the
@@ -83,11 +83,9 @@ struct FaultLogOverlayProjection <: Projection
     background::StyleColor
 end
 
-function FaultLogOverlayProjection(; inner, log::FaultLog,
+function FaultLogOverlayProjection(; inner, log::FaultLog, content,
                                      theme = make_fault_log_panel_theme(),
                                      widget_theme = nothing,
-                                     content = make_fault_log_content_projection(
-                                         syntax = make_fault_log_panel_syntax_projection(; theme)),
                                      anchor::Symbol = :bottom_left,
                                      margin::Integer = get_theme_value(theme, :panel_margin),
                                      padding::Integer = unwrap_cell(get_widget_style(widget_theme, :container_padding)),
@@ -206,7 +204,7 @@ map_reference_backward(p::FaultLogOverlayProjection,
 # ── The one call that makes a program fault tolerant ─────────────────────────
 
 """
-    make_fault_tolerant_projection(inner; log = FaultLog(), measure = …, anchor = …)
+    make_fault_tolerant_projection(inner; measure, log = FaultLog(), anchor = :bottom_left)
         -> (projection, log)
 
 Wrap a root projection so a fault in it shows on the screen instead of ending
@@ -216,7 +214,7 @@ Use it where a program composes its root projection and starts its editor. It is
 the two-line form of what the guide spells out: a barrier around the whole
 pipeline, and the panel over it.
 
-    projection, log = make_fault_tolerant_projection(composed)
+    projection, log = make_fault_tolerant_projection(composed; measure)
     editor = make_editor(document, projection; backend, fault_policy = FaultPolicy(),
                          parts = Any[log])
     attach_fault_target!(editor.faults, log)
@@ -235,14 +233,14 @@ its own steps as well; the guide says why every one of them needs a
 `substitute`.
 """
 function make_fault_tolerant_projection(inner;
+                                        measure::TextMeasure,
                                         log::FaultLog = FaultLog(),
-                                        measure::TextMeasure = FontFileMeasure(),
                                         anchor::Symbol = :bottom_left)
-    guarded = FaultCatchingProjection(inner = inner, substitute = FaultToGraphics())
+    guarded = FaultCatchingProjection(inner = inner, substitute = FaultToGraphics(; measure))
     projection = FaultLogOverlayProjection(
         inner = guarded, log = log,
-        content = make_fault_log_content_projection(
-            syntax = make_fault_log_panel_syntax_projection(), measure = measure),
+        content = make_fault_log_content_projection(;
+            measure, syntax = make_fault_log_panel_syntax_projection()),
         anchor = anchor)
     (projection, log)
 end

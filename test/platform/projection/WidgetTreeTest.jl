@@ -18,7 +18,7 @@ using ProjecturedPlatform: WidgetModule
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
     find_reference_box, layout_vertical
 using ProjecturedPlatform.LayoutModule: VerticalLayout
-using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, Point2D, compute_theme_defaults
 using ProjecturedPlatform.TooltipModule: OpenTooltipOperation
 using ProjecturedPlatform.WidgetModule: WidgetShell, WidgetTabbedPane, WidgetTheme,
     WidgetToGraphics, WidgetTree, WidgetTreeNode
@@ -87,7 +87,7 @@ end
     @test _has_children(w, [1]) && [1] in w.expanded
     @test !_has_children(w, [2])                       # README is a leaf
     # The content of a row stands the side padding of the rows inside the row.
-    theme = get_theme_defaults(WidgetTheme)
+    theme = compute_theme_defaults(WidgetTheme)
     left = Int(theme.tree_row_padding.left[])
     @test geom.rows[1].chevron_x0 == left && geom.rows[1].chevron_x1 == left + theme.tree_chevron_column
     @test geom.rows[2].chevron_x0 == left + theme.indent   # indented one level
@@ -170,7 +170,7 @@ end
     @test path_of(_readop(io, MouseClick(:left, x1, y1, alt; time = 0.0))) == caret(label_part, 2)
     @test path_of(_readop(io, MouseClick(:left, x2, y2, alt; time = 0.0))) == caret(_node([2]), 3)
     # The caret maps to its place on the label, and the row draws it there.
-    box = find_reference_box(io.output, map_reference_forward(_treeproj, io, caret(label_part, 2)); measure = _det)
+    box = find_reference_box(io.output, map_reference_forward(_treeproj, io, caret(label_part, 2)))
     @test box.x == Int(label(1, "notes").x) + 2 * 8 && box.width == 0
     replace_selection!(w, caret(label_part, 2))
     marks = [r for e in _rows_canvas(io).elements[1].elements if e isa GraphicsCanvas
@@ -336,7 +336,7 @@ end
     # An Alt+click on the label of that run, where its forward map puts it, gives
     # the caret in the label.
     label = concat_references(_node([1, 1, 2]), ConcreteReference(FieldReferenceStep("label"), EmptyReference()))
-    box = find_reference_box(io.output, map_reference_forward(_treeproj, io, label); measure = _det)
+    box = find_reference_box(io.output, map_reference_forward(_treeproj, io, label))
     op = _readop(io, MouseClick(:left, Int(box.x) + 2 * 8 + 1, Int(box.y) + 2, ModifierKeys(alt = true); time = 0.0))
     @test strip_reference_types(op.path) ==
           concat_references(label, ConcreteReference(RangeReferenceStep(2, 2), EmptyReference()))
@@ -522,7 +522,7 @@ end
     # view, and a far scroll moves the head of a lazy list of rows.
     barrier = RecursiveProjection(FaultCatchingProjection(
         inner = WidgetToGraphics(; measure = _det),
-        substitute = ProjecturedPlatform.GraphicsModule.FaultToGraphics()))
+        substitute = ProjecturedPlatform.GraphicsModule.FaultToGraphics(; measure = _det)))
     items = make_index_list(10_000_000, 1, k -> "Run $k")
     deep = WidgetTree(Any[WidgetTreeNode("", "Sweep", items; has_children = () -> true)];
                       expanded = Set([[1]]))

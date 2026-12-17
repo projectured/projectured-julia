@@ -129,8 +129,10 @@ const DEFAULT_PALETTE_NAME = "radix"
 
 The palette named `name` ([`get_palette`](@ref)), or `nothing`.
 """
-find_palette(name::AbstractString) =
-    Symbol(name) in collect_method_keys(get_palette) ? get_palette(Val(Symbol(name))) : nothing
+function find_palette(name::AbstractString)
+    key = Val(Symbol(name))
+    hasmethod(get_palette, Tuple{typeof(key)}) ? get_palette(key) : nothing
+end
 
 """
     get_palette_names() -> Vector{String}

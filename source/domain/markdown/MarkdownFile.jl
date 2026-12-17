@@ -123,7 +123,7 @@ function get_markdown_section(document, title::AbstractString)
     end
     # Keyword form: the positional constructor's collection sugar would wrap the
     # CellVector in a second one.
-    MarkdownRoot(elements = CellVector(Cell[cells[i] for i in first_index:last_index]))
+    MarkdownRoot(elements = CellVector{Document}(Cell[cells[i] for i in first_index:last_index]))
 end
 
 # A heading's words, with whatever emphasis it carries flattened away.

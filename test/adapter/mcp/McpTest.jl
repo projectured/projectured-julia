@@ -150,31 +150,33 @@ end
 
 function test_search_guides()
     @testset "search_guides" begin
+        set = ToolSet()
         # A term that should appear in the guides
-        result = search_guides("selection")
+        result = search_guides(set, "selection")
         @test isa(result, String)
         @test occursin("resource://guide/", result)
 
         # Limit is honoured (count the per-hit "resource://guide/" headers)
-        result_one = search_guides("selection"; limit=1)
+        result_one = search_guides(set, "selection"; limit=1)
         @test count("resource://guide/", result_one) <= 1
 
         # No match
-        result_none = search_guides("zzzznotarealword")
+        result_none = search_guides(set, "zzzznotarealword")
         @test occursin("No documentation matches", result_none)
 
         # Empty / too-short query
-        @test occursin("Provide a search query", search_guides("a"))
+        @test occursin("Provide a search query", search_guides(set, "a"))
 
         # Regex dispatch
-        @test occursin("resource://guide/", search_guides(r"selection"))
+        @test occursin("resource://guide/", search_guides(set, r"selection"))
     end
 end
 
 function test_search_api()
     @testset "search_api" begin
+        set = ToolSet()
         # A function that definitely exists
-        result = search_api("replace_selection")
+        result = search_api(set, "replace_selection")
         @test isa(result, String)
         @test occursin("replace_selection", result)
 
@@ -182,22 +184,22 @@ function test_search_api()
         @test occursin("read_function_documentation", result) || occursin("resource://", result)
 
         # kind filter restricts results to classes (structs)
-        result_class = search_api("conversation"; kind="class")
+        result_class = search_api(set, "conversation"; kind="class")
         @test isa(result_class, String)
         @test !occursin("— function", result_class)
 
         # No match
-        @test occursin("No API matches", search_api("zzzznotarealword"))
+        @test occursin("No API matches", search_api(set, "zzzznotarealword"))
 
         # Too-short query
-        @test occursin("Provide a search query", search_api("a"))
+        @test occursin("Provide a search query", search_api(set, "a"))
 
         # Regex dispatch: a Regex query searches by pattern
-        @test occursin("replace_selection", search_api(r"replace_selection"))
+        @test occursin("replace_selection", search_api(set, r"replace_selection"))
         # regex is case-sensitive by default (matched against original-case text)
-        @test occursin("No API matches", search_api(r"REPLACE_SELECTION"))
+        @test occursin("No API matches", search_api(set, r"REPLACE_SELECTION"))
         # ... the i flag restores case-insensitivity
-        @test occursin("replace_selection", search_api(r"REPLACE_SELECTION"i))
+        @test occursin("replace_selection", search_api(set, r"REPLACE_SELECTION"i))
     end
 end
 
@@ -506,25 +508,21 @@ end
 # one leaves the tools as they are.
 function test_assistant_turn_binds_meaning_model()
     @testset "an assistant turn binds its meaning model" begin
-        ToolModule._MEANING_FOLDER[] = mktempdir()
-        try
-            tools = register_default_tools!(ToolSet())
-            a = Assistant(; llm = FakeLlm("ok"; meaning_model = "assistant-turn"))
-            a.input.value = "hello"
-            evaluate_operation((document = a, tools = tools), SubmitProseOperation(a))
-            @test _wait_for_turn_end(a) === :idle
-            @test tools.meaning_model isa MeaningModel
-            @test tools.meaning_model.name == "fake/assistant-turn"
+        folder = mktempdir()
+        tools = register_default_tools!(ToolSet(; meaning_folder = folder))
+        a = Assistant(; llm = FakeLlm("ok"; meaning_model = "assistant-turn"))
+        a.input.value = "hello"
+        evaluate_operation((document = a, tools = tools), SubmitProseOperation(a))
+        @test _wait_for_turn_end(a) === :idle
+        @test tools.meaning_model isa MeaningModel
+        @test tools.meaning_model.name == "fake/assistant-turn"
 
-            plain_tools = register_default_tools!(ToolSet())
-            plain = Assistant(; llm = FakeLlm("ok"))
-            plain.input.value = "hello"
-            evaluate_operation((document = plain, tools = plain_tools), SubmitProseOperation(plain))
-            @test _wait_for_turn_end(plain) === :idle
-            @test plain_tools.meaning_model === nothing
-        finally
-            ToolModule._MEANING_FOLDER[] = ""
-        end
+        plain_tools = register_default_tools!(ToolSet(; meaning_folder = folder))
+        plain = Assistant(; llm = FakeLlm("ok"))
+        plain.input.value = "hello"
+        evaluate_operation((document = plain, tools = plain_tools), SubmitProseOperation(plain))
+        @test _wait_for_turn_end(plain) === :idle
+        @test plain_tools.meaning_model === nothing
     end
 end
 

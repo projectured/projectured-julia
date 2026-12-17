@@ -56,7 +56,7 @@ function test_anthropic_model()
                   "claude-sonnet-5"
         end
 
-        @testset "each Models API address and key has its own answer" begin
+        @testset "the newest model comes from the Models API, and the alias stands in for it" begin
             # The stand-in lists a newest adaptive model that is not the alias.
             # No server listens at the other address, so its answer is the alias.
             answer = """
@@ -76,9 +76,9 @@ function test_anthropic_model()
             finally
                 close(server)
             end
-            # The answer of each pair is kept, so a second ask sends no request.
+            # Each call asks, so the closed server gives no answer.
             @test get_newest_anthropic_model("key"; models_url = listed) ==
-                  "claude-sonnet-5"
+                  "claude-opus-5"
         end
 
         @testset "the backend registers itself on the seam" begin

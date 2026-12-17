@@ -9,7 +9,7 @@ using ProjecturedPlatform: WidgetModule
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
     GraphicsViewport, find_reference_box
 using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, StyleFont,
-    get_theme_defaults, measure_string
+    get_theme_value, measure_string
 using ProjecturedPlatform.WidgetModule: CloseTabOperation, DragTabOperation,
     OpenContextMenuOperation, OpenTabOperation, WidgetLabel, WidgetMenuItem,
     WidgetTabbedPane, WidgetTheme, WidgetToGraphics, WidgetToolbarItem, find_menu_item_part
@@ -199,7 +199,7 @@ end
     regular = StyleFont(font.family, font.size; weight = 400)
     width = measure_string(measure, name, font).width
     @test font.weight > 400
-    @test width - measure_string(measure, name, regular).width > get_theme_defaults(WidgetTheme).label_gap
+    @test width - measure_string(measure, name, regular).width > get_theme_value(WidgetTheme, :label_gap)
     close = [px for py in 0:2:40, px in x:(x + ceil(Int, width) + 200)
              if read_intent(proj, nothing, Intent(_press(px, py)), iomap).operation isa CloseTabOperation]
     @test !isempty(close)
@@ -536,7 +536,7 @@ end
     @test strip_reference_types(caret.path) ==
           concat_references(name, ConcreteReference(RangeReferenceStep(1, 1), EmptyReference()))
     # The caret maps forward to its place in the name.
-    box = find_reference_box(iomap.output, map_reference_forward(proj, iomap, caret.path); measure = _stub)
+    box = find_reference_box(iomap.output, map_reference_forward(proj, iomap, caret.path))
     @test box !== nothing && (Int(box.x), Int(box.y)) == (x + 10, y)
     # A press with Alt starts the drag of a range there, and grabs no tab.
     down = read_intent(proj, nothing, Intent(MouseDown(:left, x + 10 + 1, y + 2, alt; time = 0.0)), iomap).operation

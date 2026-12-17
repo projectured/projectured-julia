@@ -23,7 +23,7 @@ renderer, in the scaled widget theme of `appearance` and measured with
 `measure`, and every other document draws with `projection`.
 """
 function make_tabs_projection(projection; appearance::Appearance = Appearance(),
-                              measure::TextMeasure = FontFileMeasure())
+                              measure::TextMeasure)
     rows = Pair{Type,Any}[LayoutToGraphics(; theme = get_scaled_theme!(appearance, GraphicsTheme)).dispatch;
                           WidgetToGraphics(; measure = measure,
                                            theme = get_scaled_theme!(appearance, WidgetTheme),
@@ -34,7 +34,7 @@ function make_tabs_projection(projection; appearance::Appearance = Appearance(),
         RecursiveProjection(FaultCatchingProjection(inner = PaneToWidget(),
                                                     substitute = FaultToWidget())),
         RecursiveProjection(FaultCatchingProjection(inner = TypeDispatchingProjection(rows),
-                                                    substitute = FaultToGraphics())))
+                                                    substitute = FaultToGraphics(; measure))))
 end
 
 """
@@ -65,7 +65,7 @@ function wrap_editor!(::Val{:tabs}, layer::Symbol, argument, parts::EditorParts)
     push!(parts.start_steps, editor -> (post_operation!(editor, AcquireDocumentOperation(tree)); nothing))
     parts.projection = make_tabs_projection(parts.projection;
         appearance = get(options, :appearance, get(parts.arguments, :appearance, Appearance())),
-        measure = get(options, :measure, FontFileMeasure()))
+        measure = get(FontFileMeasure, options, :measure))
     parts
 end
 

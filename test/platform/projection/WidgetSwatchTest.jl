@@ -3,14 +3,14 @@
 
 using ProjecturedPlatform.GraphicsModule: GraphicsRect
 using ProjecturedPlatform.StyleModule: FixedMeasure, color_solarized_blue,
-    get_theme_defaults, is_color_equal
+    compute_theme_defaults, is_color_equal
 using ProjecturedPlatform.WidgetModule: WidgetSwatch, WidgetTheme
 
 function test_widget_swatch()
 @testset "a swatch draws a square of its color, as large as the theme says or as it asks" begin
     projection = make_widget_projection_example(measure = FixedMeasure(10, 18, 6, 0))
     context = PrinterContext(EmptyReference(), nothing, nothing, Dict{Symbol,Any}())
-    theme = get_theme_defaults(WidgetTheme)
+    theme = compute_theme_defaults(WidgetTheme)
     border = 2 * theme.border_width
     output = print_document(projection, nothing, WidgetSwatch(color_solarized_blue), context).output
     @test (Int(output.w), Int(output.h)) == (theme.swatch_size + border, theme.swatch_size + border)

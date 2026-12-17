@@ -43,6 +43,7 @@ using ProjecturedPlatform.ProjectionAlgebraModule: ContentView
 using ProjecturedPlatform.SerializationModule: get_file_content, is_file_document
 using ProjecturedPlatform.SettingsModule: make_settings
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 using ProjecturedPlatform.UndoModule: RecordUndoOperation, UndoBuffer, UndoOperation
 using ProjecturedPlatform.WidgetModule: OpenFileOperation, WidgetBadge, WidgetLabel,
     WidgetScrollPane, WidgetTable
@@ -66,12 +67,13 @@ function _make_referenced_application(directory; paths = nothing, focus_file::Bo
     settings = make_settings()
     document = make_application_document(paths; root = directory, settings)
     focus_file && _app_focus_first_file!(document)
-    editor = build_editor(document, make_application_projection(); backend = HeadlessBackend(),
+    measure = FontFileMeasure()
+    editor = build_editor(document, make_application_projection(; measure); backend = HeadlessBackend(),
                           settings, tabs = false,
                           window = (; title = "ProjecturEd", width = 1280, height = 720,
-                                    opened_window_projections = make_opened_window_projections(;
-                                        content = make_application_content_projections())),
-                          make_application_wrappers(; root = directory, document)...)
+                                    opened_window_projections = make_opened_window_projections(; measure,
+                                        content = make_application_content_projections(; measure))),
+                          make_application_wrappers(; measure, root = directory, document)...)
     start_application!(editor)
     run_frame!(editor)
     editor

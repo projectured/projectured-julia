@@ -70,7 +70,7 @@ using ProjecturedPlatform.SettingsManagingModule: find_editor_settings
 using ProjecturedPlatform.SettingsModule: Settings, find_settings_group,
     get_settings_group_type, get_settings_groups, get_settings_name, make_settings
 using ProjecturedPlatform.StyleModule: Appearance, Point2D, StyleFont, StyleText, color_red,
-    format_theme_color, get_color_theme, get_scaled_theme!, get_theme, get_theme_defaults,
+    format_theme_color, get_color_theme, get_scaled_theme!, get_theme, compute_theme_defaults,
     is_color_transparent
 using ProjecturedPlatform.SystemProcessModule: SystemProcessTree
 using ProjecturedPlatform.TaskModule: TaskGroup, TaskGroupList, add_task_group!,
@@ -374,7 +374,7 @@ function test_explorer()
         before = back_x()
         # The page starts past the 1 px divider, the space that its slot gives and
         # the padding of the item of the back button.
-        theme = get_theme_defaults(WidgetTheme)
+        theme = compute_theme_defaults(WidgetTheme)
         @test before == divider + 1 + Int(theme.slot_padding.left[]) + Int(theme.toolbar_item_padding.left[])
         send!(MouseDown(:left, divider, y, ModifierKeys(); time = 1.0))
         send!(MouseMove(divider + 100, y, MouseButtons(:left), ModifierKeys(); time = 1.1))

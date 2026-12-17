@@ -12,7 +12,7 @@ using ProjecturedPlatform.NaturalModule: NaturalToGraphics
 using ProjecturedPlatform.PrimitiveModule: PrimitiveNumber
 using ProjecturedPlatform.StyleModule: Appearance, AppearanceColors, AppearanceScale,
     ColorRole, FixedMeasure, StyleColor, StyleText, color_black, get_scaled_theme!,
-    get_theme_defaults, get_theme_value, is_color_equal, resolve_theme_color
+    get_theme_value, is_color_equal, resolve_theme_color
 using ProjecturedPlatform.SyntaxModule: PrimitiveNumberToSyntaxLeaf, SyntaxTheme
 using ProjecturedPlatform.TextModule: TextTheme, TextToGraphics, UNSTYLED_TEXT_FONT,
     make_text_block
@@ -118,7 +118,7 @@ end
     @test text.caret_width == 2
     plain = TextToGraphics(; measure)
     @test (plain.caret_width, plain.highlight_radius) == (2, 4)
-    @test plain.caret_color == get_theme_defaults(TextTheme).caret
+    @test plain.caret_color == get_theme_value(TextTheme, :caret)
 end
 
 @testset "a text that names no colour draws with the plain text of the theme, and follows the mode" begin
@@ -148,7 +148,7 @@ end
     theme = get_scaled_theme!(Appearance(scale = AppearanceScale(font_scale = 1.5)), SyntaxTheme)
     leaf = PrimitiveNumberToSyntaxLeaf(; theme)
     @test leaf.style.font.size == 21
-    @test is_color_equal(leaf.style.color, get_theme_value(SyntaxTheme(), :number_text).color)
+    @test is_color_equal(leaf.style.color, get_theme_value(SyntaxTheme, :number_text).color)
 end
 
 end

@@ -41,7 +41,7 @@ using ProjecturedPlatform.PlotModule: to_data, to_pixel
 using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection,
     TypeDispatchingProjection
 using ProjecturedPlatform.ScreenModule: ChangeScreenPointerShapeOperation
-using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, get_theme_defaults
+using ProjecturedPlatform.StyleModule: FixedMeasure, FontFileMeasure, get_theme_value
 using ProjecturedPlatform.WidgetModule: WidgetScrollBar, WidgetScrollBarToGraphicsCanvas,
     WidgetTheme, WidgetToolbar, WidgetToolbarItem, WidgetToolbarItemToGraphicsCanvas,
     WidgetToolbarToGraphicsCanvas
@@ -501,7 +501,7 @@ function test_sequencechart_projection()
             # place of that character on its drawn line.
             function point_in(path, k)
                 place = map_reference_forward(p, stage2, characters(path, k - 1, k))
-                box = place === nothing ? nothing : find_reference_box(stage2.output, place; measure = p.measure)
+                box = place === nothing ? nothing : find_reference_box(stage2.output, place)
                 box === nothing ? (-1, -1) : (box.x + max(1, box.width ÷ 4), box.y + box.height ÷ 2)
             end
             alt = ModifierKeys(; alt = true)
@@ -535,7 +535,7 @@ function test_sequencechart_projection()
             body = only(e.content for e in collect(stage2.output.elements)
                         if e isa GraphicsViewport && e.content isa GraphicsCanvas && holds_lookup(e.content))
             text = only(e for e in collect(body.elements) if e isa GraphicsText && String(e.text) == "lookup")
-            fill = get_theme_defaults(SequenceChartTheme).band_fill
+            fill = get_theme_value(SequenceChartTheme, :band_fill)
             @test any(e -> e isa GraphicsRect && e.color == fill && e.x == round(Int, text.x) &&
                            e.y <= text.y < e.y + e.h, collect(body.elements))
             # A press with Alt in the body selects, so it starts no zoom.
@@ -1300,7 +1300,7 @@ function test_sequencechart_diagram()
             end
             @test inner.f1 < outer.sections[1].f
             els = _sc_flatten(iomap.output)
-            @test count(e -> e isa GraphicsLine && e.dash == get_theme_defaults(SequenceChartTheme).section_dash, els) == 2
+            @test count(e -> e isa GraphicsLine && e.dash == get_theme_value(SequenceChartTheme, :section_dash), els) == 2
             texts = _sc_texts(els)
             for text in ("alt", "[ok]", "loop", "[else]", "[later]")
                 @test text in texts
@@ -1343,7 +1343,7 @@ function test_sequencechart_diagram()
             @test click(g.body_x + label.x + 4, g.body_y + label.y - 4).path == frame_path(1)
             # A selected frame draws its box again, thicker.
             chart.selection = get_frame_reference(chart, 2)
-            selected = get_theme_defaults(SequenceChartTheme).selected_width
+            selected = get_theme_value(SequenceChartTheme, :selected_width)
             @test any(e -> e isa GraphicsPolyline && Int(e.width) == selected && length(e.points) == 5,
                       _sc_flatten(iomap.output))
         end
@@ -1380,7 +1380,7 @@ function test_sequencechart_diagram()
         @testset "a label stands on a rectangle of the body, over the lanes" begin
             chart = _scd_chart()
             els = _sc_flatten(_scd_iomap(chart).output)
-            fill = get_theme_defaults(SequenceChartTheme).label_fill
+            fill = get_theme_value(SequenceChartTheme, :label_fill)
             last_lane = findlast(e -> e isa GraphicsLine && e.dash === nothing && e.x1 == e.x2, els)
             # The rectangle under a text: after every lane, before the text, and around it.
             function holds_text(text)
@@ -1433,7 +1433,7 @@ function test_sequencechart_diagram()
             # Its label stands beside the loop, after it across the time.
             label = only(e for e in els if e isa GraphicsText && String(e.text) == "think it over")
             @test label.x >= g.lanes[1] + loop.height + 4 - 1
-            @test any(e -> e isa GraphicsRect && e.color == get_theme_defaults(SequenceChartTheme).label_fill &&
+            @test any(e -> e isa GraphicsRect && e.color == get_theme_value(SequenceChartTheme, :label_fill) &&
                            e.x <= label.x && e.y <= label.y && label.y + 16 <= e.y + e.h, els)
             @test label.y < (loop.f0 + loop.f1) / 2 < label.y + 16
             # The step of the loop is as long as the loop, and the lanes stand apart

@@ -202,8 +202,3 @@ make_natural_graphics_rows(::Val{:terminal}; measure, appearance) = Pair{Type,An
     TerminalDocument => ChainingProjection(make_terminal_projection(; theme = get_scaled_theme!(appearance, TerminalTheme),
                                                              widget_theme = get_scaled_theme!(appearance, WidgetTheme)),
                                            VerticalLayoutToGraphicsCanvas())]
-
-# The exit of the process ends the groups of the programs that still run.
-function __init__()
-    atexit(_end_running_groups!)
-end

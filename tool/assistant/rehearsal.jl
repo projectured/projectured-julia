@@ -64,6 +64,7 @@ using ProjecturedPlatform.PrimitiveModule: PrimitiveString
 using ProjecturedPlatform.RosterModule: RecordTable
 using ProjecturedPlatform.ScreenModule: make_window_scene, make_window_scene_projection
 using ProjecturedPlatform.ShellModule: make_opened_window_projections
+using ProjecturedPlatform.StyleModule: FontFileMeasure
 using ProjecturedPlatform.TextModule: TextString
 using ProjecturedPlatform.TreeModule: format_tree_node_label
 using ProjecturedPlatform.UndoModule: UndoBuffer, UndoOperation
@@ -153,11 +154,12 @@ function make_rehearsal_editor(directory, llm; prepare = prepare_window!, files 
     write(path, PEOPLE)
     assistant = make_application_assistant(:ollama; llm = llm)
     paths = [path; [joinpath(directory, file) for file in files]]
-    document, projection, parts = make_application_window(paths; root = directory, assistant = assistant)
+    measure = FontFileMeasure()
+    document, projection, parts = make_application_window(paths; root = directory, assistant, measure)
     prepare(document)
     scene = make_window_scene(document, "ProjecturEd"; width = WIDTH, height = HEIGHT)
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections())
+        opened_window_projections = make_opened_window_projections(; measure))
     editor = Editor(scene, composed; backend = ConsoleBackend(),
                     devices = Device[Display(), Keyboard(), Mouse()], parts)
     editor.iomap = print_document(composed, nothing, scene,
@@ -413,18 +415,6 @@ function get_available_gb()
     0
 end
 
-# The guides and the API are indexed once in a process. A guide or a docstring
-# that changed since then is in the next search only after this.
-function reset_documentation_indexes!()
-    tool = ProjecturedAll.ToolModule
-    lock(tool._INDEX_LOCK) do
-        tool._GUIDE_INDEX[] = nothing
-        tool._API_INDEX[] = nothing
-        empty!(tool._DECLARED_INDEX)
-    end
-    nothing
-end
-
 function unload_models!()
     for model in ("qwen3.8:27b", "nomic-embed-text")
         try
@@ -448,7 +438,6 @@ function run_s2_rehearsals(seeds; directory, kwargs...)
     open(summary, "w") do io
         println(io, "S2 rehearsal, ", Dates.now(), ", seeds ", collect(seeds))
     end
-    reset_documentation_indexes!()
     passed = 0
     try
         for seed in seeds
@@ -584,7 +573,6 @@ function run_task_rehearsals(seeds; directory, tasks = TASKS, kwargs...)
     mkpath(directory)
     summary = joinpath(directory, "tasks.txt")
     open(io -> println(io, "tasks, ", Dates.now(), ", seeds ", collect(seeds)), summary, "w")
-    reset_documentation_indexes!()
     passed = 0
     runs = 0
     try

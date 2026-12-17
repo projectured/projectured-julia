@@ -53,7 +53,7 @@ using ProjecturedPlatform.AssistantModule: Assistant, AssistantList, DEFAULT_AGE
     ExternalAgentSession, SubmitDraftTurnOperation, get_session_assistant_list,
     link_assistant_list!, unlink_assistant_list!
 using ProjecturedPlatform.ClipboardModule: ClipboardSlice, CopyReferenceOperation,
-    read_os_clipboard, reset_os_clipboard_backend!, set_os_clipboard_backend!
+    OsClipboard, read_os_clipboard
 using ProjecturedPlatform.CollectionModule: CellVector, ListNode
 using ProjecturedPlatform.ConversationModule: ComposerInsertPartOperation,
     ComposerRevertOperation, EvaluateSelectedFormOperation, EvaluatorToplevel,
@@ -225,11 +225,11 @@ end
 # of the application is, so a menu of the bar opens in that window, and the root is
 # the state of the window; else the root is the scene.
 function _app_make_scene(paths, dir; assistant = nothing, files::Bool = false, focus_file::Bool = false,
-                         context_menu::Bool = false)
-    document, projection, parts = _app_make_window(paths; root = dir, assistant = assistant, files, focus_file)
+                         context_menu::Bool = false, os_clipboard = true)
+    document, projection, parts = _app_make_window(paths; root = dir, assistant, files, focus_file, os_clipboard)
     scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections())
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
     root = scene
     context_menu && ((root, composed) = wrap_context_menu_window(scene, composed))
     iomap = print_document(composed, root)
@@ -652,7 +652,7 @@ function test_application()
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
-                                                    make_opened_window_projections()))
+                                                    make_opened_window_projections(; measure = FontFileMeasure())))
                 @test editor.iomap !== nothing
                 focus_pane!(find_pane_reference("Explorer"; editor); editor)
                 # The screen is inside the state of the tooltip window, inside the
@@ -680,7 +680,7 @@ function test_application()
                                                 opened_window_projections = vcat(
                                                     Pair{Type,Any}[make_natural_tooltip_row(;
                                                         measure = FixedMeasure(8, 12, 4, 0))],
-                                                    make_opened_window_projections())))
+                                                    make_opened_window_projections(; measure = FontFileMeasure()))))
                 run_frame!(editor)
                 send!(event) = (push_event!(editor.backend, WindowInput(:ProjecturEd, event));
                                 run_frame!(editor))
@@ -714,7 +714,7 @@ function test_application()
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
-                                                    make_opened_window_projections()))
+                                                    make_opened_window_projections(; measure = FontFileMeasure())))
                 settings = find_editor_settings(; editor)
                 @test settings isa Settings
                 toolbar = only(search_documents(editor.document, node -> node isa WidgetToolbar))
@@ -737,8 +737,8 @@ function test_application()
                 assistant = Assistant()
                 tree = PaneTree(PaneGroup([PaneTab("Gestures", held), PaneTab("Assistants", files_list),
                                            PaneTab("Assistant", assistant)]))
-                @test make_application_wrappers(; document = tree).gesture_log == (; log = held)
-                @test make_application_wrappers(; document = PaneTree(PaneGroup(PaneTab[]))).gesture_log === true
+                @test make_application_wrappers(; measure = FontFileMeasure(), document = tree).gesture_log == (; log = held)
+                @test make_application_wrappers(; measure = FontFileMeasure(), document = PaneTree(PaneGroup(PaneTab[]))).gesture_log === true
                 editor = build_editor(tree, NaturalToGraphics(; measure = FixedMeasure(8, 12, 4, 0));
                                       backend = HeadlessBackend(), devices = Device[], window = false,
                                       appearance = false, settings = false, assistant_list = true)
@@ -760,7 +760,7 @@ function test_application()
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
-                                                    make_opened_window_projections()))
+                                                    make_opened_window_projections(; measure = FontFileMeasure())))
                 tree = only(search_documents(editor.document, node -> node isa PaneTree;
                                              walk = DocumentWalk(; descend = is_pane_search_step)))
                 list = get_session_assistant_list(; editor)
@@ -812,7 +812,7 @@ function test_application()
                                       window = (; title = "ProjecturEd", width = 1600,
                                                 height = 1000,
                                                 opened_window_projections =
-                                                    make_opened_window_projections()))
+                                                    make_opened_window_projections(; measure = FontFileMeasure())))
                 tree = only(search_documents(editor.document, node -> node isa PaneTree;
                                              walk = DocumentWalk(; descend = is_pane_search_step)))
                 list = get_session_assistant_list(; editor)
@@ -1172,7 +1172,7 @@ function test_application()
                 @test popup.style === :popup
                 # The item has 6 pixels of room left of its name and 4 above it, and
                 # the menu opens 2 pixels below the item, at its left edge.
-                item_height = print_document(make_window_shell_projection(IdentityProjection()),
+                item_height = print_document(make_window_shell_projection(IdentityProjection(); measure = FontFileMeasure()),
                                              make_window_file_menu()).control_height
                 @test popup.x == window.x + x - 6
                 @test popup.y == window.y + y - 4 + item_height + 2
@@ -1559,61 +1559,58 @@ function test_application()
             @testset "Copy reference pastes code into a form that gives the selected object" begin
                 # The system clipboard of the machine is left alone.
                 buffer = Ref("")
-                set_os_clipboard_backend!(read = () -> buffer[], write = text -> (buffer[] = text; true))
-                try
-                    document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir; focus_file = true)
-                    editor = Editor(scene, composed; backend = ConsoleBackend(),
-                                    devices = Device[Display(), Keyboard(), Mouse()], parts)
-                    editor.iomap = iomap
-                    press!(event) = begin
-                        operation = _app_fire(composed, editor.iomap, event)
-                        operation isa Operation && evaluate_operation(editor, operation)
-                        operation
-                    end
-                    drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
-                    selected() = evaluate_reference(scene, find_content_path(scene, getfield(scene, :selection)[]), missing)
-                    copy_reference!() = _app_plain(press!(KeyDown(:c, ModifierKeys(ctrl = true, shift = true); time = 0.0)))
-                    (ax, ay) = first((x, y) for (text, x, y) in drawn() if occursin("Alice", text))
-                    # Alt+double click selects the text under the pointer, Alt+Up widens it to
-                    # the JSON string and walks out
-                    # to the file, and Ctrl+Shift+C copies its reference as code.
-                    press!(MouseClick(:left, ax + 5, ay + 5, 2, ModifierKeys(alt = true); time = 0.0))
-                    press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
-                    @test selected() isa JsonString
-                    for _ in 1:8
-                        selected() isa JsonFile && break
-                        press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
-                    end
-                    file = selected()
-                    @test file isa JsonFile
-                    @test copy_reference!() isa CopyReferenceOperation
-                    code = read_os_clipboard()
-                    @test startswith(code, "evaluate_reference(editor.document, @reference(editor.document, ")
-                    # Ctrl+V at the caret of a form types the code, and Enter gives the
-                    # file itself.
-                    toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
-                    button = only(item for item in toolbar.elements
-                                  if string(item.action.label) == "Evaluator")
-                    _app_apply!(editor, RunCommandOperation(button.command))
-                    (group, index) = get_pane_focus(_app_window(document))
-                    evaluator = get_wrapped_document(group.tabs[index].content)
-                    # A tool that the toolbar opens leaves the complete selection
-                    # unwritten from the root, and the clipboard reads that selection.
-                    # A click on typed text writes it: type a character, click after
-                    # it, and delete it again.
-                    press!(KeyPress('q'; time = 0.0))
-                    (qx, qy) = only((x, y) for (text, x, y) in drawn() if text == "q")
-                    press!(MouseClick(:left, qx + 8, qy + 5, 1, ModifierKeys(); time = 0.0))
-                    press!(KeyDown(:backspace, ModifierKeys(); time = 0.0))
-                    @test evaluator.elements[1].form.value == ""
-                    press!(KeyDown(:v, ModifierKeys(ctrl = true); time = 0.0))
-                    @test evaluator.elements[1].form.value == code
-                    press!(KeyPress('\n'; time = 0.0))
-                    @test !evaluator.elements[1].is_error
-                    @test evaluator.elements[1].result === file
-                finally
-                    reset_os_clipboard_backend!()
+                system = OsClipboard(read = () -> buffer[], write = text -> (buffer[] = text; true))
+                document, scene, composed, iomap, _, parts = _app_make_scene(paths[1:1], dir; focus_file = true,
+                                                                              os_clipboard = system)
+                editor = Editor(scene, composed; backend = ConsoleBackend(),
+                                devices = Device[Display(), Keyboard(), Mouse()], parts)
+                editor.iomap = iomap
+                press!(event) = begin
+                    operation = _app_fire(composed, editor.iomap, event)
+                    operation isa Operation && evaluate_operation(editor, operation)
+                    operation
                 end
+                drawn() = _app_drawn_at(get_iomap_output(editor.iomap).windows[1].content)
+                selected() = evaluate_reference(scene, find_content_path(scene, getfield(scene, :selection)[]), missing)
+                copy_reference!() = _app_plain(press!(KeyDown(:c, ModifierKeys(ctrl = true, shift = true); time = 0.0)))
+                (ax, ay) = first((x, y) for (text, x, y) in drawn() if occursin("Alice", text))
+                # Alt+double click selects the text under the pointer, Alt+Up widens it to
+                # the JSON string and walks out
+                # to the file, and Ctrl+Shift+C copies its reference as code.
+                press!(MouseClick(:left, ax + 5, ay + 5, 2, ModifierKeys(alt = true); time = 0.0))
+                press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
+                @test selected() isa JsonString
+                for _ in 1:8
+                    selected() isa JsonFile && break
+                    press!(KeyDown(:up, ModifierKeys(alt = true); time = 0.0))
+                end
+                file = selected()
+                @test file isa JsonFile
+                @test copy_reference!() isa CopyReferenceOperation
+                code = read_os_clipboard(system)
+                @test startswith(code, "evaluate_reference(editor.document, @reference(editor.document, ")
+                # Ctrl+V at the caret of a form types the code, and Enter gives the
+                # file itself.
+                toolbar = only(search_documents(document, node -> node isa WidgetToolbar))
+                button = only(item for item in toolbar.elements
+                              if string(item.action.label) == "Evaluator")
+                _app_apply!(editor, RunCommandOperation(button.command))
+                (group, index) = get_pane_focus(_app_window(document))
+                evaluator = get_wrapped_document(group.tabs[index].content)
+                # A tool that the toolbar opens leaves the complete selection
+                # unwritten from the root, and the clipboard reads that selection.
+                # A click on typed text writes it: type a character, click after
+                # it, and delete it again.
+                press!(KeyPress('q'; time = 0.0))
+                (qx, qy) = only((x, y) for (text, x, y) in drawn() if text == "q")
+                press!(MouseClick(:left, qx + 8, qy + 5, 1, ModifierKeys(); time = 0.0))
+                press!(KeyDown(:backspace, ModifierKeys(); time = 0.0))
+                @test evaluator.elements[1].form.value == ""
+                press!(KeyDown(:v, ModifierKeys(ctrl = true); time = 0.0))
+                @test evaluator.elements[1].form.value == code
+                press!(KeyPress('\n'; time = 0.0))
+                @test !evaluator.elements[1].is_error
+                @test evaluator.elements[1].result === file
             end
 
             @testset "a noted circle, pasted into code, draws the change the code makes" begin
@@ -1806,9 +1803,10 @@ function test_application()
                 document, projection, parts = _app_make_window(paths[1:1]; root = dir,
                                                                       assistant = nothing)
                 scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
+                measure = FontFileMeasure()
                 composed = make_window_scene_projection(projection;
-                    opened_window_projections = make_opened_window_projections(;
-                        content = make_application_content_projections()))
+                    opened_window_projections = make_opened_window_projections(; measure,
+                        content = make_application_content_projections(; measure)))
                 iomap = print_document(composed, scene)
                 # The pixel of the button, found the way a hand finds it: by
                 # pressing. The toolbar is a band near the top of the window.
@@ -1840,13 +1838,14 @@ function test_application()
                 document, projection = _app_make_window(paths[1:1]; root = dir,
                                                                assistant = nothing)
                 backend = HeadlessBackend()
+                measure = FontFileMeasure()
                 editor = build_editor(document, projection; backend = backend, tabs = false,
                     window = (; title = "ProjecturEd", width = 1600, height = 1000,
                               inner_wrappers = [wrap_tooltip_window,
                                                 wrap_context_menu_window],
-                              opened_window_projections = make_opened_window_projections(;
-                                  content = vcat(Pair{Type,Any}[make_natural_tooltip_row(measure = FontFileMeasure())],
-                                                 make_application_content_projections()))))
+                              opened_window_projections = make_opened_window_projections(; measure,
+                                  content = vcat(Pair{Type,Any}[make_natural_tooltip_row(; measure)],
+                                                 make_application_content_projections(; measure)))))
                 scene = get_wrapped_document(editor.document)
                 history = document
                 while !(history isa UndoBuffer) && hasproperty(history, :content)
@@ -1883,7 +1882,7 @@ function test_application()
                     assistant = nothing, files = true)
                 scene = make_window_scene(document, "ProjecturEd"; width = 1600, height = 1000)
                 composed = make_window_scene_projection(projection;
-                    opened_window_projections = make_opened_window_projections())
+                    opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
                 # One print, kept, as the editor keeps it: a divider holds its drag
                 # on the widget the print made, and a second print makes another.
                 io = print_document(composed, scene)
@@ -2143,10 +2142,10 @@ function test_application()
         # live selection is one path from the root, with no live selection off it,
         # and how many carets the window draws.
         @testset "after each gesture, the live selection is one path from the root" begin
-            window() = begin
+            window(; os_clipboard = true) = begin
                 assistant = Assistant(; llm = FakeLlm("ok"))
                 document, scene, composed, iomap, _, parts =
-                    _app_make_scene(paths[1:1], dir; assistant = assistant, focus_file = true)
+                    _app_make_scene(paths[1:1], dir; assistant = assistant, focus_file = true, os_clipboard)
                 editor = _app_make_editor(scene, composed, iomap, parts)
                 press!(event) = begin
                     operation = _app_fire(composed, editor.iomap, event)
@@ -2240,7 +2239,7 @@ function test_application()
             end
 
             @testset "the evaluator" begin
-                w = window()
+                w = window(; os_clipboard = OsClipboard(read = () -> "1 + 41", write = text -> true))
                 toolbar = only(search_documents(w.document, node -> node isa WidgetToolbar))
                 button = only(item for item in toolbar.elements
                               if string(item.action.label) == "Evaluator")
@@ -2251,12 +2250,7 @@ function test_application()
                 @test holds_one_path(w)
                 evaluator = only(search_documents(w.document, node -> node isa EvaluatorToplevel;
                                                   walk = DocumentWalk(; descend = _app_is_content_search_step)))
-                set_os_clipboard_backend!(read = () -> "1 + 41", write = text -> true)
-                try
-                    w.press!(KeyDown(:v, ModifierKeys(ctrl = true); time = 0.0))
-                finally
-                    reset_os_clipboard_backend!()
-                end
+                w.press!(KeyDown(:v, ModifierKeys(ctrl = true); time = 0.0))
                 @test evaluator.elements[1].form.value == "1 + 41"
                 w.press!(KeyPress('\n'; time = 0.0))
                 @test length(evaluator.elements) == 2
@@ -2318,10 +2312,11 @@ function test_application()
                 document = make_application_document(String[]; root = place, settings,
                                                      assistant = make_application_assistant(:none))
                 backend = HeadlessBackend()
-                editor = build_editor(document, make_application_projection(); backend, settings,
+                measure = FontFileMeasure()
+                editor = build_editor(document, make_application_projection(; measure); backend, settings,
                                       window = (; title = "ProjecturEd", width = 1600, height = 1000,
-                                                opened_window_projections = make_opened_window_projections()),
-                                      make_application_wrappers(; root = place, document)...)
+                                                opened_window_projections = make_opened_window_projections(; measure)),
+                                      make_application_wrappers(; measure, root = place, document)...)
                 start_application!(editor)
                 drain_operations!(editor)
                 run_frame!(editor)
@@ -2360,10 +2355,11 @@ function test_application()
                     settings = make_settings()
                     document = make_application_document(paths; root = place, settings,
                                                          assistant = make_application_assistant(:none))
-                    editor = build_editor(document, make_application_projection(); backend = HeadlessBackend(), settings,
+                    measure = FontFileMeasure()
+                    editor = build_editor(document, make_application_projection(; measure); backend = HeadlessBackend(), settings,
                                           window = (; title = "ProjecturEd", width = 1600, height = 1000,
-                                                    opened_window_projections = make_opened_window_projections()),
-                                          make_application_wrappers(; root = place, document)...)
+                                                    opened_window_projections = make_opened_window_projections(; measure)),
+                                          make_application_wrappers(; measure, root = place, document)...)
                     start_application!(editor)
                     editor
                 end

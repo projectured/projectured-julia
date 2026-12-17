@@ -178,7 +178,7 @@ end
         IdentityProjection()
     end)
     shell = WidgetShell(PrimitiveString("x"); size = Point2D(200, 100))
-    iomap = print_document(make_window_shell_projection(recording), shell)
+    iomap = print_document(make_window_shell_projection(recording; measure = FontFileMeasure()), shell)
     collect(iomap.output.elements)     # the shell prints its bands when it draws
     @test seen == [".content"]
 end
@@ -360,12 +360,12 @@ end
     command = make_window_command("Run", editor -> nothing)
     parts = make_editor_parts(make_window_shell_document(VerticalLayout(Any[press]);
                                                          toolbar = WidgetToolbar(Any[command])),
-                              make_window_shell_projection(make_layout_projection_example());
+                              make_window_shell_projection(make_layout_projection_example(); measure = FontFileMeasure());
                               tabs = false, appearance = false, gesture_log = true)
     document, projection = parts.document, parts.projection
     scene = make_window_scene(document, "shell"; width = 400, height = 300)
     composed = make_window_scene_projection(projection;
-        opened_window_projections = make_opened_window_projections())
+        opened_window_projections = make_opened_window_projections(; measure = FontFileMeasure()))
     tracked, tracking = make_tracking_screen(scene, composed;
                                              inner_wrappers = [wrap_tooltip_window])
     backend = HeadlessBackend()

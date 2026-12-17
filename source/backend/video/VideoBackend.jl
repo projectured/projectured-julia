@@ -584,7 +584,8 @@ function _make_fault_line_graphics(backend::VideoBackend)
     top = backend.height - _FAULT_BAND_HEIGHT
     GraphicsCanvas(Any[GraphicsRect(0, top, backend.width, _FAULT_BAND_HEIGHT; color = color_solarized_red),
                        GraphicsText("The window can not paint: " * backend.fault_line, 8, top + 5;
-                                    font = StyleFont("DejaVu Sans Mono", 16; weight = 700), color = color_white)];
+                                    font = StyleFont("DejaVu Sans Mono", 16; weight = 700),
+                                    measure = FontFileMeasure(), color = color_white)];
                    w = backend.width, h = backend.height)
 end
 

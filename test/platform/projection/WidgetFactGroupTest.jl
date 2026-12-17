@@ -11,12 +11,12 @@ using ProjecturedPlatform.DomainModule: accepts_pasted_text
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText,
     PointReferenceStep
 using ProjecturedPlatform.StyleModule: FixedMeasure, StyleColor, compute_line_box,
-    get_theme_defaults, is_color_equal
+    compute_theme_defaults, is_color_equal
 using ProjecturedPlatform.WidgetModule: InvokeActionOperation, WidgetBadge, WidgetButton,
     WidgetFact, WidgetFactGroup, WidgetTheme, WidgetToGraphics
 
 _fact_stub = FixedMeasure(10, 18, 6, 0)      # every character is 10 wide, every line 18 tall
-_fact_theme = get_theme_defaults(WidgetTheme)
+_fact_theme = compute_theme_defaults(WidgetTheme)
 _fact_proj() = RecursiveProjection(TypeDispatchingProjection(WidgetToGraphics(; measure = _fact_stub).dispatch))
 _fact_line = compute_line_box(_fact_stub, "x", _fact_theme.font).height   # one line of the theme font
 

@@ -93,7 +93,7 @@ Print how many entries the index of `set` holds, by kind and by the package of
 their module, and answer the counts by kind.
 """
 function describe_search_corpus(set::ToolSet; io::IO = stdout)
-    entries = ToolModule._api_index(set.api)
+    entries = ToolModule._get_api_entries(set.search_index, set.api)
     kinds = Dict{String,Int}()
     packages = Dict{String,Int}()
     modules = Dict(String(nameof(entry.module_)) => entry.module_ for entry in set.api)

@@ -121,7 +121,7 @@ function test_text_line_model()
                                    TextString(" 😀", StyleFont("Ubuntu", 20), color_black)))
         canvas = print_document(TextToGraphics(measure = FontFileMeasure()), block).output
         # A backend draws the baseline of a text the ascent of its box below its `y`.
-        baselines = [y + compute_text_extent(String(e.text), e.font)[2]
+        baselines = [y + compute_text_extent(e)[2]
                      for (e, _, y) in flatten(canvas) if e isa GraphicsText]
         @test length(baselines) == 3
         @test allequal(baselines)

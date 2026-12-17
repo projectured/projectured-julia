@@ -41,11 +41,11 @@ A [`TextMeasure`](../../../../source/platform/style/TextMeasure.jl) answers what
 - `get_font_metrics(measure, font) -> FontMetrics` is the vertical metrics of `font` with no text: the `ascent`, the `descent` and the `line_gap`.
 - `compute_caret_offsets(measure, text, font) -> Vector{Float64}` is the pen position before each character of `text`, `length(text) + 1` values. Each is the pen position where the next character starts, so the caret after "A" in "AV" stands where "V" starts, past the kerning of the pair.
 
-Every value is a real number in logical pixels; a `TextMeasure` rounds nothing. `compute_text_extent(measure, text, font) -> (width, ascent, descent)` rounds the box of `measure_string` to whole logical pixels: the width rounded, and the ascent and the descent rounded up, so the box never ends inside the ink. With no `measure`, it answers the box that a `GraphicsText` draws, from the font files.
+Every value is a real number in logical pixels; a `TextMeasure` rounds nothing. `compute_text_extent(measure, text, font) -> (width, ascent, descent)` rounds the box of `measure_string` to whole logical pixels: the width rounded, and the ascent and the descent rounded up, so the box never ends inside the ink. `compute_text_extent(graphics_text)` answers the box that a `GraphicsText` draws, with the measure that the text keeps; see [graphics.md](../graphics/graphics.md#measuring).
 
-`FontFileMeasure()` reads the font files, as every backend draws them: the `hmtx` advance of each glyph, the `kern` pairs between two glyphs of one font, the fallback font of a character the font lacks, and the vertical metrics by FreeType's rule. It is the measure of the application and the exports, and the PDF and web backends use it. `FixedMeasure(advance, ascent, descent, line_gap; fonts = Dict())` answers fixed numbers for a test: every character is `advance` wide, there is no kerning, and every font has the given metrics, except a font that `fonts` gives its own `FontMetrics`.
+`FontFileMeasure()` reads the font files, as every backend draws them: the `hmtx` advance of each glyph, the `kern` pairs between two glyphs of one font, the fallback font of a character the font lacks, and the vertical metrics by FreeType's rule. It is the measure of the application and the exports. A measure is closed to a walk of the documents (`is_walk_opaque`), because it can hold the bytes of the fonts. It holds the fonts that it parsed in a `FontStore`, a table from the path of a font file to the parsed font, so a file is parsed once for each measure. **The code that builds an editor makes one measure and gives it to each projection**; no projection makes one for itself. `FixedMeasure(advance, ascent, descent, line_gap; fonts = Dict())` answers fixed numbers for a test: every character is `advance` wide, there is no kerning, and every font has the given metrics, except a font that `fonts` gives its own `FontMetrics`.
 
-A font does not carry every glyph. `find_glyph_font_file(font, character)` finds the file that has a glyph: the face of the font, then the faces of `get_fallback_font_files(font)`. These are DejaVu Sans Mono and then Noto Emoji, each at the weight of the font and then regular, and always upright. `FontFileMeasure` measures each character in the font that draws it. The variation selectors U+FE0E and U+FE0F measure as zero width, because the SDL renderer does no shaping.
+A font does not carry every glyph. `find_glyph_font_file(store, font, character)` finds the file that has a glyph: the face of the font, then the faces of `get_fallback_font_files(font)`. These are DejaVu Sans Mono and then Noto Emoji, each at the weight of the font and then regular, and always upright. `store` is the `FontStore` that holds the parsed fonts. `FontFileMeasure` measures each character in the font that draws it, and `compute_placed_glyphs(measure, text, font)` gives a backend the file and the pen position of each character. The variation selectors U+FE0E and U+FE0F measure as zero width, because the SDL renderer does no shaping.
 
 ### Line spacing
 
@@ -178,7 +178,7 @@ scaled. `@theme struct JsonTheme` writes and exports `get_json_style(theme, name
 (the name of the type without `Theme`, in snake case): with a theme of the type,
 scaled or not, a cell that reads the value of the field `name` at each read with
 no edge (`make_theme_cell`); with `nothing`, the plain value of the default theme
-(`get_theme_defaults`, made once for each theme type). A style field defaults to
+(`get_theme_value(JsonTheme, :role)`). A style field defaults to
 `get_json_style(nothing, :role)`, and a builder gives the styles:
 
 - a factory of the domain, such as `JsonToSyntax(; theme, syntax_theme)`, which
@@ -194,7 +194,18 @@ interface with no scales passes a theme as it is, and it draws at no scale:
 not, a length as its number and a role as the font or the text it gives, and
 `get_theme_values(theme)` gives them all by name. So a projection that a printer
 builds at each print makes no theme, and a view shows a change of a theme when
-the `appearance` wrapper prints it again. A plain struct holds a style in an `Any`
+the `appearance` wrapper prints it again.
+
+**A default value is computed where it is read.** `@theme` writes a method of
+`make_theme_field_default(T, name)`, which computes the default of one field from
+the declaration, so a default must read no other field of the theme. The functions
+`get_theme_value`, `get_theme_values` and `compute_theme_defaults` take a theme type
+for its defaults. Nothing keeps them: an inset, a point and a theme of colours hold
+cells, so a kept value could change, and each reader would depend on it. One default
+costs a few microseconds. With no appearance, a theme is read at no scale, with the
+default colours and the default font roles.
+
+A plain struct holds a style in an `Any`
 field and reads it with `unwrap_cell`. `make_theme_values_field(K, theme)` gives
 all the values of a theme as one `NamedTuple` field, for a printer that reads many
 of them, such as a chart.
@@ -428,7 +439,8 @@ The style slice depends on the kernel and on the serialization slice, whose seam
 ```julia
 style = StyleText(StyleFont("Ubuntu Mono", 20), color_solarized_blue)
 faint = StyleColor(0.0, 0.0, 0.0, 0.25)
-width, ascent, descent = compute_text_extent("hello", StyleFont("Ubuntu Mono", 20))
+measure = FontFileMeasure()
+width, ascent, descent = compute_text_extent(measure, "hello", StyleFont("Ubuntu Mono", 20))
 font_logical_size(StyleFont("Ubuntu Mono", 20))   # 20, the font's own size
 ```
 
@@ -437,4 +449,4 @@ font_logical_size(StyleFont("Ubuntu Mono", 20))   # 20, the font's own size
 ## Limits
 
 - No backend draws a dashed line. A `dash` value in a `StyleStroke` gives a solid line.
-- The check whether a font file exists runs once for each path. A font file that appears later is not found.
+- The check whether a font file exists runs once for each path and each `FontStore`. A font file that appears later is found only by a new measure.
