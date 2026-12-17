@@ -3,7 +3,7 @@
 # the inputs, a failed step says its error, and a copy accepts a hard link. Each
 # case works in a folder of its own, and sets the times of its files.
 
-using ProjecturedPlatform: SerializationModule
+using ProjecturedPlatform.SerializationModule: parse_pred_text, print_pred_text
 using ProjecturedPlatform.TaskModule: BuildCommandTask, BuildCopyTask, BuildRemoveTask,
     TaskGroup, collect_task_group_results, find_build_step_input_files, format_task_column,
     format_task_parameters, is_build_step_up_to_date, is_expected, make_task_kind_document,
@@ -167,7 +167,6 @@ function test_build_step()
         end
 
         @testset "a file keeps each step of a build" begin
-            write_value = value -> sprint(io -> SerializationModule._print_pred_value(io, value, "", 0))
             steps = [BuildCommandTask(; action = "Compiling", subject = "a.cc", working_directory = "/work",
                                       arguments = ["c++", "-c", "a.cc"], input_files = ["a.cc"],
                                       output_files = ["a.o"], dependency_file = "a.d",
@@ -176,14 +175,14 @@ function test_build_step()
                                    target_file = "bin/lib.so", postprocess = ["strip", "bin/lib.so"]),
                      BuildRemoveTask(; working_directory = "/work", path = "out")]
             for step in steps
-                read = SerializationModule._evaluate_pred(Meta.parse(write_value(step)))
+                read = parse_pred_text(print_pred_text(step))
                 @test typeof(read) === typeof(step)
                 @test [getfield(read, name) for name in fieldnames(typeof(step))] ==
                       [getfield(step, name) for name in fieldnames(typeof(step))]
             end
             # A field that holds nothing is not in the file.
-            @test !occursin("dependency_root", write_value(first(steps)))
-            @test write_value(last(steps)) == "BuildRemoveTask(working_directory = \"/work\", path = \"out\")"
+            @test !occursin("dependency_root", print_pred_text(first(steps)))
+            @test print_pred_text(last(steps)) == "BuildRemoveTask(working_directory = \"/work\", path = \"out\")"
         end
     end
 end

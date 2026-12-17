@@ -30,7 +30,6 @@ const PROJECTURED_PROCESS_STATE = Pair{String,String}[
 ]
 
 const _END_SESSION = "state of a session: it moves to the editor (step 5, part 6)"
-const _END_CACHE = "a cache: it moves to the editor (D11; step 5, part 6)"
 const _END_CHECK = "a check of the process for the tests: a scoped value (D12; step 5, part 7)"
 
 """
@@ -52,8 +51,6 @@ const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
     "ProjecturedPlatform.DisplayModule._SESSION is a reference cell" => _END_SESSION,
     "ProjecturedPlatform.DisplayModule._SESSION_LOCK is a lock" => _END_SESSION,
     "ProjecturedPlatform.MessageLogModule._SESSION_MESSAGE_LOG_STORE is a value of type `MessageLogStore`" => _END_SESSION,
-    "ProjecturedPlatform.SerializationModule._PRED_NAMES is a table" => _END_CACHE,
-    "ProjecturedPlatform.SerializationModule._PRED_NAMES_LOCK is a lock" => _END_SESSION,
     "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS holds a table in the field dict" => _END_SESSION,
     "ProjecturedPlatform.TerminalModule._RUNNING_GROUPS_LOCK is a lock" => _END_SESSION,
     "ProjecturedSDL.SdlModule._HELD_FRAMES is a table" => _END_SESSION,

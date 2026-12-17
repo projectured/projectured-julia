@@ -13,10 +13,11 @@
 # marker is legal JSON: it renders as text and saves back as the same text, so
 # a project can be opened one file at a time and lose nothing.
 
-# One file of a set, read in `format`: a file that a person edits from its text, any
-# other from what its format reads.
-function _read_set_file(format::FileFormat, base_dir::AbstractString, name::AbstractString)
-    path = joinpath(base_dir, name)
+# One file of the set of `project`, read in `format`: a file that a person edits from
+# its text, any other from what its format reads. A `.pred` file has a method of its
+# own (`PredFile.jl`), which finds its types in the names of the project.
+function _read_set_file(project::FileProject, format::FileFormat, name::AbstractString)
+    path = joinpath(project.base_dir, name)
     is_editable_file_format(format) ? make_file(format, name, read(path, String)) :
                                       get_file_type(format)(String(name), read_file_content(format, path))
 end
@@ -59,7 +60,7 @@ function load_project(base_dir::AbstractString, filenames::AbstractVector{<:Abst
         normpath(name) in opened && continue
         push!(opened, normpath(name))
         file = try
-            _read_set_file(_get_path_format(name), base_dir, name)
+            _read_set_file(project, _get_path_format(name), name)
         catch e
             tolerant || rethrow()
             @warn "a file of this set did not open" file = name reason =
@@ -322,7 +323,7 @@ end
 # answers `nothing`, and so does anything built on it.
 function _evaluate_splice(project, index, e::Expr)
     e.head === :vect && return Any[_evaluate_splice(project, index, a) for a in e.args]
-    _is_marker_text(e) && return _read_inline_text(_get_marker_text_tag(e), e.args[3])
+    _is_marker_text(e) && return _read_inline_text(project.names, _get_marker_text_tag(e), e.args[3])
     if e.head === :tuple
         fields = _marker_tuple_fields(e)
         isempty(fields) && return ()
@@ -348,7 +349,7 @@ function _evaluate_splice(project, index, e::Expr)
     elseif _is_type_name(verb)
         # A capitalised name constructs the document type it names: a document
         # is a data structure, and its constructor is how one is written down.
-        T = get_pred_type(String(verb))
+        T = _find_pred_type(project.names, verb)
         T === nothing &&
             error("marker: ", verb, " names no loaded type that a file may build")
         return make_pred_document(T, positional, keywords)
@@ -363,7 +364,7 @@ end
 # A literal stands for itself; `nothing` arrives as the name the parser made of
 # the word.
 _evaluate_splice(project, index, literal) = literal === :nothing ? nothing : literal
-_evaluate_splice(project, index, name::Symbol) = _evaluate_marker_name(name)
+_evaluate_splice(project, index, name::Symbol) = _evaluate_marker_name(project.names, name)
 
 function _splice_arguments(project, index, e::Expr)
     positional = Any[]

@@ -58,6 +58,7 @@ export PredFile, PredFileFormat, PredText, parse_pred_text, print_pred_text,
 
 
 include("BinarySerialization.jl")
+include("PredName.jl")
 include("FileProject.jl")
 include("FileFormat.jl")
 include("FileCut.jl")

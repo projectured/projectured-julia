@@ -23,15 +23,18 @@
 
 The context a save and a load work in: the file documents, in order, and the
 directory they live in. The files are handled together, because a reference
-from one into another must know that the other exists and what it holds.
+from one into another must know that the other exists and what it holds. It also
+keeps the types that the load looked up by their names, so a set of many files
+lists the loaded modules once.
 """
 mutable struct FileProject
     base_dir::String
     files::Vector{Any}
+    names::_PredNames
 end
 
-FileProject(base_dir::AbstractString, files::AbstractVector) =
-    FileProject(String(base_dir), Any[files...])
+FileProject(base_dir::AbstractString, files::AbstractVector, names::_PredNames = _PredNames()) =
+    FileProject(String(base_dir), Any[files...], names)
 
 """
     FileCutException(message)
