@@ -22,7 +22,7 @@ A part here is code that runs on a task of its own, or a process outside Julia. 
 
 ## One owner task for each editor
 
-The documents of an editor, and the cells that its projections derive from them, have one owner task (`PAR-SINGLE-WRITER`). The owner is the loop task. While a code unit runs, the owner is the task of the unit, and the loop runs held frames that read no cell. The engine takes no lock on a cell. Instead, `cell/CellWriterCheck.jl` records a `ForeignCellWriteException` fault when another task writes a cell that a computation reads.
+The documents of an editor, and the cells that its projections derive from them, have one owner task (`PAR-SINGLE-WRITER`). The owner is the loop task. While a code unit runs, the owner is the task of the unit, and the loop runs held frames that read no cell. The engine takes no lock on a cell. Instead, `cell/CellWriterCheck.jl` records a `ForeignCellWriteException` fault when another task writes a cell that the print of the editor reads.
 
 So a cell is not a means of communication between tasks. A write of a cell, and the recompute of its readers, are calls on the owner task. Every means below moves data from another task to the owner task, or from the owner task to the outside.
 

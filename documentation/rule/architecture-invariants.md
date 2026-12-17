@@ -1311,7 +1311,7 @@ for the owner and posts for any other task (a); a call with `wait = true` from
 work that the running unit started throws at once, because the two would wait for
 each other (b); the description of the code tool says that a task that model code
 starts uses the verbs (c); and the cell engine records a fault for a write, from a
-task that does not own the cells, to a cell that a computation reads (d,
+task that does not own the cells, to a cell that the print of the editor reads (d,
 `cell/CellWriterCheck.jl`).
 
 The guarantee, in the words that the owner agreed: **the editor stays responsive

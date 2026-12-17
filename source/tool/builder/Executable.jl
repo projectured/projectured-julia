@@ -161,8 +161,8 @@ end
 
 """
     build_executable(context; name, packages, main, precompile_calls, preferences,
-                       performance_counters, fonts, assets, usage, log_level, imports,
-                       init, stand_ins,
+                       performance_counters, cell_writer_check, fonts, assets, usage,
+                       log_level, imports, init, stand_ins,
                        incremental, filter_stdlibs, optimization, debug_info,
                        strip_metadata, cpu_target, output, compile, resolve,
                        precompile, force, logfile, extra_info, after_write,
@@ -189,6 +189,12 @@ output directory.
   `PROJECTURED_PERFORMANCE_COUNTERS`, so a script that builds, or that runs from
   source, takes the switch from its environment. The compiler server takes a
   changed preference as a changed input, and makes the first build again.
+- `cell_writer_check` — whether each write of a cell checks that its task owns the
+  cells of the editor, with the preference `cell_writer_check` of
+  `ProjecturedKernel`. By default a binary that this build compiles has no check,
+  so a write costs nothing more, and a package that runs from source has it. Pass
+  `true` for a binary that shows a wrong write as a fault. A build of packages that
+  do not hold the kernel ignores it.
 - `fonts` — bundle the text faces. A binary that draws needs them and a binary
   that draws nothing does not; see [`bundle_fonts!`](@ref) for why they cannot
   travel any other way.
@@ -283,6 +289,7 @@ function build_executable(context::BuildContext; name::AbstractString,
                             cpu_target::AbstractString = get(ENV, "PROJECTURED_CPU_TARGET", "native"),
                             output::AbstractString = joinpath(context.root, "build", String(name)),
                             compile::Bool = true,
+                            cell_writer_check::Bool = !compile,
                             resolve::Bool = compile,
                             precompile::Bool = !compile,
                             force::Bool = true,
@@ -310,12 +317,16 @@ function build_executable(context::BuildContext; name::AbstractString,
     elseif compile_app === nothing
         compile_app = Sys.islinux() ? compile_launcher_app! : compile_app!
     end
-    # The switch of the counters is a preference of the kernel, which reads it when
-    # it compiles. A binary that does not hold the kernel has no counters.
-    performance_counters &&
-        "ProjecturedKernel" in _collect_local_dependencies(context, (packages..., imports...)) &&
-        (preferences = Any[preferences,
-                           make_baked_preference("ProjecturedKernel", "performance_counters", true)])
+    # The two switches are preferences of the kernel, which reads them when it
+    # compiles. A binary that does not hold the kernel has neither.
+    if "ProjecturedKernel" in _collect_local_dependencies(context, (packages..., imports...))
+        performance_counters &&
+            (preferences = Any[preferences,
+                               make_baked_preference("ProjecturedKernel", "performance_counters", true)])
+        cell_writer_check ||
+            (preferences = Any[preferences,
+                               make_baked_preference("ProjecturedKernel", "cell_writer_check", false)])
+    end
     # What each package that compiles ahead compiles into the image.
     compiling = [package for package in _collect_local_dependencies(context, (packages..., imports...))
                  if is_compiling_package(get_package_directory(context, package))]

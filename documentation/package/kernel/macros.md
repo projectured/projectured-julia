@@ -301,12 +301,10 @@ Each write converts the value by the rules below, in this order:
 | an element write of a `CellVector{X}` | checks the element against `X` |
 | a kinded copy, `copy_document(K, doc)` | gives a list field the list of the field, in cells of the kind `K` |
 
-**The mode.** `set_declared_type_check_mode!(mode)` sets what a refusal does:
-`:throw`, the default, throws; `:record` lets the write pass and records it;
-`:off` checks nothing. `collect_declared_type_mismatches()` returns the records,
-with the code that made each write, and `clear_declared_type_mismatches!()`
-empties them. Run a suite in `:record` to find the writes that a narrower
-declaration would refuse.
+**An inventory.** `collect_declared_type_mismatches(f)` runs `f` and answers one
+`DeclaredTypeMismatchRecord` for each kind of refusal, with the code that made each
+write. Inside `f`, such a write goes on with the value as it is. Run a suite in it to
+find the writes that a narrower declaration would refuse.
 
 **Outside the check.** The check does not read a computed cell, because its value
 exists only after the computation, and it lets a `PendingValue` pass, the

@@ -688,6 +688,18 @@ patterns of examples, and 3 tables with a write.
   The read asks each loaded module for the one name, and builds no table of all names. It finds a
   function that a file may name from the methods of `is_pred_constructible`.
 
+- **D36. The inventory of the mismatched writes is one call** (proposed).
+  `collect_declared_type_mismatches(f)` runs `f` and answers the records of its writes, as
+  `run_with_performance_counters(f)` binds its counters. It takes the place of
+  `set_declared_type_check_mode!`, `get_declared_type_check_mode` and
+  `clear_declared_type_mismatches!`, which no code called. The mode that checks nothing is gone.
+- **D37. A binary has no check of the writers.** The owner: "in release mode we could omit this
+  check, so it wouldn't even slow down there" (2026-12-17). The way is the one of the performance
+  counters: the preference `cell_writer_check` of `ProjecturedKernel`, `true` by default, which the
+  kernel reads when it compiles. `build_executable` writes `false` when it compiles a binary
+  (proposed: the keyword `cell_writer_check` says another, and a package that runs from source with
+  `compile = false` keeps the check).
+
 **The parts of step 5:**
 
 1. **The check at a load.** `check_global_state` reads the modules of a loaded package and
@@ -1145,7 +1157,7 @@ patterns of examples, and 3 tables with a write.
          an assistant writes by hand must name a measure.
        - The assistant recommended way B: the projection knew the measure when it made the text.
          The owner chose way B (2026-12-16, section 8).
-     - Open 2, Open 3 and Open 4 stay open until the work reaches them.
+     - Open 2 and Open 3 stay open until the work reaches them. Open 4 is in part 7.
 7. **The checks of the process** become scoped values (D12).
    *Found before the work (2026-12-11):*
    - The check of a declared type fits D12: only a person or a tool sets its mode, and the
@@ -1155,6 +1167,41 @@ patterns of examples, and 3 tables with a write.
      each frame and records each one as a fault (`FaultBarriers.jl`). A scoped value that the
      loop binds checks only the tasks that start inside the loop, and the check at each write
      of a reactive cell reads it.
+     *The trial (2026-12-17), on the yes of the owner to build it on a branch.* The readers of a
+     cell lead to the editor, so no list is global. Each editor owns a `CellWriterCheck` with its
+     tasks and with the writes that it found. The editor prints inside the fault scope of that
+     check, and a fault barrier of the print answers the same check. A write asks the readers of
+     its cell, and behind a reader that no print made, its readers, at most 64 in all.
+     - The example of the REPL is found: a task that is older than the loop writes the document.
+       A test runs it with a loop on a task of its own.
+     - A probe ran the list of `main` beside the new check. In the kernel and platform suites,
+       476,571 of 479,713 writes and computations of an owner led to its editor, and the rest are
+       cells that no print reads. In `test_ide` of omnet, 635,788 of 724,020 did; 2 more had a
+       print behind more than 64 readers.
+     - In `test_ide`, the list reports 628 writes of tasks that are no owner, and each is a false
+       alarm: the task printed a private text, which no window reads. The new check reports none.
+     - The cost, on an owner: a write takes 73 ns in place of 45 ns, and a computation 113 ns in
+       place of 112 ns (minimum of 300 rounds, 3 processes each). The frames of a JSON and of a
+       Markdown window at 300 entries have the same minimum times: a key that types a character
+       5.67 ms against 5.66 ms, and 1 % more allocated bytes.
+     - What it does not find: a write of a cell that no print reads, such as a part that the
+       window does not show. The list found it when any computation read the cell.
+     - The owner chose this form (2026-12-17, section 8), and the sealed file `CellModule.jl`
+       exports `CellWriterCheck` and `get_cell_writer_check` with the word of the owner.
+   *Done on the branch (2026-12-17), with D36 and D37.* The 7 values of the list are gone. Found in
+   the work:
+   - Each check of the process had a caller of its own kind. The writer check belongs to an editor,
+     and the inventory of the declared types belongs to one call.
+   - The test of omnet for a watched run had no print that reads the view, so the new check would
+     find nothing there. It makes the readout of the window in the scope of the check, and it first
+     proves that the check finds a write of another task. The test of the parser makes the parse in
+     the scope of a check.
+   - With the preference off, a write takes 65 ns, and with it on 89 ns (the median of 8 processes
+     each, with the two reads of the clock in both numbers).
+   - The tests: the kernel, platform and builder suites: 404 parts done, 247,324 pass, 0 fail,
+     0 error, 61 broken. The presentation and legacy suites of omnet: 200 parts done, 876,985
+     pass, 0 fail, 0 error, 256 broken. The build test of omnet: 91 pass, 1 broken. `test_ide` of
+     omnet ran with the trial: no part failed.
 8. **Omnet:** step 5 of the plan of omnet.
 
 ### Step 6. The list of the guard is empty
@@ -1248,6 +1295,12 @@ patterns of examples, and 3 tables with a write.
   its projection placed it gets the measure; way A: each caller gives the measure as an
   argument; way B: each `GraphicsText` keeps the measure that it was placed with): "yes, each
   text keeps its measure", so way B.
+- 2026-12-17, on Open 4 of step 5, part 7 (how the check of the writers finds its editor), after
+  the assistant offered a trial on a branch: "yes, build the trial on a branch". To the result of
+  the trial, with the question whether part 7 is finished in this form and whether the sealed file
+  `source/kernel/cell/CellModule.jl` may export the two names: "yes, BTW in release mode we could
+  omit this check, so it wouldn't even slow down there". To the question whether the same file may
+  import `@load_preference` for that: "Yes".
 
 ## 9. Open points for the owner
 

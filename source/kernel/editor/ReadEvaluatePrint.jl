@@ -203,8 +203,11 @@ function run_print_stage!(editor::Editor)
                           :fault_store, editor.faults),
                       :fault_policy, editor.fault_policy),
                   :noted_barriers, editor.noted_barriers)
-        editor.iomap = print_document(editor.projection, nothing,
-                                      editor.document, ctx)
+        # The scope leads each computation of the print to the check of the writers
+        # of its cells.
+        editor.iomap = run_in_cell_fault_scope(editor.cell_writer_check) do
+            print_document(editor.projection, nothing, editor.document, ctx)
+        end
     end
     is_editor_degraded(editor, :device_write) && return nothing
     _run_barrier(editor, :device; counter = :device_write,

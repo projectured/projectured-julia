@@ -16,12 +16,13 @@ using ProjecturedKernel.IoMapModule
 using ProjecturedKernel.ProjectionModule
 using ProjecturedKernel.ReferenceModule
 using ProjecturedKernel.SelectionModule
+import ProjecturedKernel.AgentModule: run_on_editor_task!
 import ProjecturedKernel.BackendModule
 import ProjecturedKernel.BackendModule: Backend
 import ProjecturedKernel.ClockModule: get_clock_time
 import ProjecturedKernel.EditorModule
 import ProjecturedKernel.EditorModule: Editor, run_editor!, run_frame!, post_operation!,
-                                       get_consecutive_fault_limit, is_editor_degraded,
+                                       get_consecutive_fault_limit, is_editor_degraded, wake_editor!,
                                        RunFunctionOperation
 import ProjecturedKernel.FaultModule: FaultPolicy, get_fault_records
 using ProjecturedKernel.CellModule: Cell, @computation
@@ -159,6 +160,31 @@ function _barrier_editor(; feeds::Vector{Feed} = Feed[])
     (editor, backend, log)
 end
 
+# Prints a computed cell that reads the value of the document, and keeps it.
+struct ValueShowingProbeProjection <: Projection
+    shown::Vector{Any}
+end
+function ProjectionModule.print_document(p::ValueShowingProbeProjection, recursion, input, ctx)
+    cell = Cell(@computation input.value + 1)
+    cell[]
+    push!(p.shown, cell)
+    SimpleIoMap(nothing, input, input)
+end
+
+# An editor whose print reads the value of its document, and the cell that shows it.
+function _value_showing_editor(; feeds::Vector{Feed})
+    projection = ValueShowingProbeProjection(Any[])
+    editor = Editor(BarrierProbe(), projection; backend = BarrierProbeBackend(), devices = Device[],
+                    fault_policy = _quiet_barrier_policy(), feeds = feeds)
+    EditorModule.run_print_stage!(editor)
+    (editor, last(projection.shown))
+end
+
+_has_foreign_write_fault(editor) =
+    any(record -> record.origin === :cell_writer &&
+                  record.exception_type === :ForeignCellWriteException,
+        get_fault_records(editor.faults))
+
 # A feed that runs `act` in its first drain, and ends the loop in its third, so
 # the second frame reports what the first one did.
 mutable struct ForeignWriteProbeFeed <: Feed
@@ -168,7 +194,7 @@ end
 
 function FeedModule.drain_changes!(feed::ForeignWriteProbeFeed, editor)
     feed.drains += 1
-    feed.drains == 1 && feed.act()
+    feed.drains == 1 && feed.act(editor)
     feed.drains == 3 && post_operation!(editor, QuitEditorOperation())
     0
 end
@@ -305,20 +331,37 @@ function test_editor_fault_barriers()
         # generous bound.
         @test 0 < get_clock_time(editor.clock) < 5
     end
-    @testset "a write of a cell from a task that does not own it is a fault" begin
-        source = Cell(0)
-        reader = Cell(@computation source[] + 1)
-        reader[]
-        writes = Ref(0)
+    @testset "a write of the document from a task that does not own it is a fault" begin
         # A feed that, in its first drain, lets a task of the default pool write
-        # the cell, and ends the loop in its third.
-        feed = ForeignWriteProbeFeed(() -> fetch(Threads.@spawn (source[] = 7)), 0)
-        editor, _, _ = _barrier_editor(; feeds = Feed[feed])
+        # the document, and ends the loop in its third.
+        feed = ForeignWriteProbeFeed(0) do editor
+            fetch(Threads.@spawn (editor.document.value = 7))
+        end
+        editor, shown = _value_showing_editor(; feeds = Feed[feed])
         run_editor!(editor)
-        records = get_fault_records(editor.faults)
-        @test any(record -> record.origin === :cell_writer &&
-                            record.exception_type === :ForeignCellWriteException, records)
-        @test reader[] == 8
+        @test _has_foreign_write_fault(editor)
+        @test shown[] == 8
+    end
+
+    @testset "a write from the task that started the loop on another task is a fault" begin
+        # As a person at the REPL does, whose task is older than the loop.
+        quit = ForeignWriteProbeFeed(_ -> nothing, typemin(Int))
+        editor = run_editor!(; wait = false) do
+            first(_value_showing_editor(; feeds = Feed[quit]))
+        end
+        loop = editor.loop_task
+        try
+            @test loop !== current_task()
+            run_on_editor_task!(() -> (editor.document.value = 1), editor)
+            run_on_editor_task!(() -> nothing, editor)
+            @test !_has_foreign_write_fault(editor)      # the loop and its unit own the cells
+            editor.document.value = 2
+            wake_editor!(editor)
+            @test timedwait(() -> _has_foreign_write_fault(editor), 30.0) === :ok
+        finally
+            post_operation!(editor, QuitEditorOperation())
+            wait(loop)
+        end
     end
 end
 end
