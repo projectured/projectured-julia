@@ -148,6 +148,18 @@ Tests do not need this. A test makes its state with code, in a new process.
 The number of steps is fixed. Each step ends with its tests green and with the documents of both repositories up to
 date.
 
+**The order (the owner, 2026-12-17):** the work takes the shortest way to step 3, the tests of the cells, and then to a
+simple form of step 4, the JSON editor. The plan of the calls in the Giulia repository has the order of the language
+steps, in its section 16. The owner agreed to three rules:
+
+- The language plans start now, and not after the server is a Giulia program.
+- Until the plan of the macros is done, the converter expands the macros with Julia. So the cells and the JSON editor
+  come before that plan.
+- The large proof at the end of each language plan comes after the JSON editor.
+
+So step 1 starts small, with the cells and their tests only. Of the 459 checks of the cells, 350 need only the first
+language steps. The others need the print, the search for free memory, tasks, or new code while the test runs.
+
 - [ ] **Step 1: the converter.** A Julia program in this repository. It reads the sources and puts each definition that
   Giulia accepts into the branch `editor` of a store. It lists each other one with its first reason. It runs once a day,
   and the report has the share of the accepted methods for each package.
