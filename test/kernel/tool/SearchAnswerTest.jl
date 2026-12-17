@@ -173,7 +173,7 @@ function test_search_answer()
     end
 
     @testset "a line that starts with # inside a code fence is no heading" begin
-        sections = _AnswerTools._guide_index()
+        sections = _AnswerTools._index_guide_sections()
         @test !any(section -> startswith(section.heading, "@broken:") ||
                               startswith(section.heading, "Fragment of"), sections)
         marker = only(section for section in sections
@@ -236,7 +236,7 @@ function test_search_answer()
 
     @testset "a module two entries name is one hit, and gives the names of both" begin
         twice = ToolSet(; api = [AnswerToy => (:fenced_verb,), AnswerToy => (:bare_verb, :AnswerBox)])
-        entries = _AnswerTools._api_index(twice.api)
+        entries = _AnswerTools._get_api_entries(twice.search_index, twice.api)
         @test count(entry -> entry.kind == "module", entries) == 1
         @test count(entry -> entry.kind == "function", entries) == 2
         # A name of the second entry is declared: its type has a resource, and

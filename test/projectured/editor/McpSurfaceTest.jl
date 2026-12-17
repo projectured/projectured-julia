@@ -72,10 +72,11 @@ function test_whole_surface_documentation()
         is_writable = entry -> begin
             module_name, name = split(entry.qualname, '.')
             symbol = Symbol(name)
-            isdefined(scratch, symbol) && getfield(scratch, symbol) ===
-                getfield(surface[Symbol(module_name)], symbol)
+            # A lookup function of the scratch module is that of the tool set.
+            isdefined(scratch, symbol) && (symbol in ToolModule._SCRATCH_HELPER_NAMES ||
+                getfield(scratch, symbol) === getfield(surface[Symbol(module_name)], symbol))
         end
-        entries = ToolModule._api_index()
+        entries = ToolModule._index_api()
         @test length(entries) > 2000
         @test isempty([entry.qualname for entry in entries if entry.kind != "module" &&
                        !Base.invokelatest(is_writable, entry)])

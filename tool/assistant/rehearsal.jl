@@ -415,18 +415,6 @@ function get_available_gb()
     0
 end
 
-# The guides and the API are indexed once in a process. A guide or a docstring
-# that changed since then is in the next search only after this.
-function reset_documentation_indexes!()
-    tool = ProjecturedAll.ToolModule
-    lock(tool._INDEX_LOCK) do
-        tool._GUIDE_INDEX[] = nothing
-        tool._API_INDEX[] = nothing
-        empty!(tool._DECLARED_INDEX)
-    end
-    nothing
-end
-
 function unload_models!()
     for model in ("qwen3.8:27b", "nomic-embed-text")
         try
@@ -450,7 +438,6 @@ function run_s2_rehearsals(seeds; directory, kwargs...)
     open(summary, "w") do io
         println(io, "S2 rehearsal, ", Dates.now(), ", seeds ", collect(seeds))
     end
-    reset_documentation_indexes!()
     passed = 0
     try
         for seed in seeds
@@ -586,7 +573,6 @@ function run_task_rehearsals(seeds; directory, tasks = TASKS, kwargs...)
     mkpath(directory)
     summary = joinpath(directory, "tasks.txt")
     open(io -> println(io, "tasks, ", Dates.now(), ", seeds ", collect(seeds)), summary, "w")
-    reset_documentation_indexes!()
     passed = 0
     runs = 0
     try

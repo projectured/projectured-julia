@@ -647,6 +647,28 @@ patterns of examples, and 3 tables with a write.
   object shows its type name alone, and a `.pred` file writes `measure = FontFileMeasure()`. A file
   can not say that two texts share a measure, so each text that it gives back has its own, up to
   2 MB for each text that is drawn.
+- **D29. The indexes of the searches are a part of the tool set** (proposed). A `ToolSet` holds what
+  its searches look in: the sections of the guides, the entries of its declared API and the stores of
+  the meaning vectors, each made at its first use. `search_api(set, query)` and
+  `search_guides(set, query)` are the searches. A call with no tool set makes one for that call and
+  keeps nothing: it costs 14 ms for the 2,285 sections of the guides, 19 ms for the API of one module
+  and 0.74 s for the whole surface (measured 2026-12-17). `read_guide_section` and the footer of a
+  guide read the one guide that they name. The folder of the vector files and the wait for a build
+  are keywords of `ToolSet`, so a test gives a folder to its own tool set. This also settles the
+  folder in item L18-11 of `kernel-audit-fixes.md`.
+- **D30. The view of a data frame keeps the function of its expression** (proposed). The view holds
+  the last function that it compiled, with the text and the columns that it is for, and compiles
+  again only when one of them changes. It is no computed cell, because a refresh moves
+  `frame_version`, and a computation that reads the names of the columns would then compile at each
+  refresh of a live frame. The columns that an expression reads come from its text alone, so a
+  refresh compiles nothing.
+- **D31. An assistant keeps the model backend that its turn made** (proposed), with the settings that
+  it was made from: the backend, the key, the model and the context. The next turn uses it again when
+  the settings are the same, and makes another one when a person changed them. So an Anthropic backend
+  with no model name asks the Models API when it is made, and needs no cache of its own. A file and a
+  duplicate do not keep the backend. Two assistants ask two times, each at its first turn.
+- **D32. The projection of the cached images counts its images itself** (proposed), so the color of
+  the next checker comes from the count of that projection.
 
 **The parts of step 5:**
 

@@ -59,9 +59,19 @@ because an MCP text content has no media type.
 
 **One `ToolSet` per editor** ([PAR-PER-EDITOR-STATE](../../rule/architecture-invariants.md#par-per-editor-state)).
 `Editor` owns one. The tool list, the resource list, the declared API, the scratch
-module `execute_julia_code!` evaluates into, and its last result live on the
-`ToolSet`. Two editors in one process therefore cannot see each other's tools or
-evaluate code into each other's namespace.
+module `execute_julia_code!` evaluates into, its last result and what its searches
+look in live on the `ToolSet`. Two editors in one process therefore cannot see each
+other's tools or evaluate code into each other's namespace.
+
+**The search index of a tool set.** It holds the sections of the guides, the entries
+of the declared API and the stores of the meaning vectors, one for each model. Each
+is made at its first use and kept. The index of the guides of this repository takes
+about 15 ms, and that of the whole surface about 0.7 s (2026-12-17).
+`search_api(set, query)` and `search_guides(set, query)` are the searches.
+`search_api(query; api)` and `search_guides(query)` make a tool set for the one call,
+for a person with no tool set at hand. The keywords `meaning_folder` and
+`meaning_wait_seconds` of `ToolSet` say where the vector files go and how long a
+search waits for a build.
 
 **A value under the id of a call.** `keep_tool_call_value!(set, call_id, value)`
 keeps the value of a call until `take_tool_call_value!(set, call_id)` takes it,
@@ -72,18 +82,10 @@ of the agent takes it when the result of that call comes. The set keeps at most
 `TOOL_CALL_VALUE_CAPACITY` values, 32, and the oldest goes first, so a value
 that nobody takes does not stay.
 
-A few values of the layer are process-global, each for a reason:
+The process has two things that every tool set shares:
 
-- The guide index, the API index and the index of each declared API are caches
-  that the process builds on first use. They come from text and code that do not
-  change while the process runs, so they are identical for every editor. That is
-  the exception that PAR-PER-EDITOR-STATE grants.
-- The stores of meaning vectors, one for each model, are the same kind: a vector
-  comes from a text and from the model that its store is named for.
 - The extra guide roots are the methods of `get_guide_root` that an application
   adds, which every window that it opens reads.
-- The folder of the vector files and the time that a search waits for a build are
-  settings that a test changes.
 - A call of the code tool redirects the `stdout` and the `stderr` of the process
   while the code runs, so that the answer holds what the code printed.
 
@@ -269,19 +271,18 @@ seconds; a later search during the same build does not wait.
 **Three cases need a hand.** The vectors are computed without a manual step,
 but not in these:
 
-- **A docstring or a guide edited in a running process.** The index of the
-  declared names and the index of the guide sections are read once per
-  process, so Revise does not reach them. Restart the process, and the next
-  binding computes the new texts.
+- **A docstring or a guide edited in a running process.** A tool set reads the
+  index of the declared names and the index of the guide sections once, so
+  Revise does not reach them. Open a new window, and its binding computes the
+  new texts.
 - **A model pulled again under the same name.** A vector of a new length
   empties the store, but a vector of the same length is taken as the model's.
   Delete the model's file.
 - **A file that grew.** The vector of a text that is gone stays in the file.
   Delete the file, and the next binding computes every vector again.
 
-The folder is read when a store is made, on the task that builds it. A test
-that points `_MEANING_FOLDER` at a folder of its own makes its store before it
-sets the folder back, or the build writes into `build/meaning/`.
+A test gives its tool set a folder of its own, `ToolSet(; meaning_folder)`, or the
+build writes into `build/meaning/`.
 
 **A description never fails for want of a model.** When the tool set has no
 meaning model, when the model throws, or when its vectors are not ready, the
@@ -389,10 +390,10 @@ Each backend reads its key and its default model from its own configuration:
 | `:anthropic` | the `ANTHROPIC_API_KEY` environment variable, read once at construction | `https://api.anthropic.com/v1/messages` | the newest model with adaptive thinking, from the Models API; `claude-opus-5` if the request fails |
 | `:ollama` | none — the server runs on this machine and needs no key | `http://localhost:11434` | `qwen3.8:27b` |
 
-The backend is built once per turn, not kept on the document. The key and the
-model are the backend's own configuration, so a cached backend would freeze
-whichever model was selected first and editing `assistant.model` would stop taking
-effect.
+The key and the model are the backend's own configuration, so a backend serves the
+settings that it was made from and no others. The assistant keeps the backend that
+a turn made together with those settings, and a turn after a change of one of them
+makes another.
 
 Three functions carry the whole selection. `llm/LlmInterface.jl` declares `make_llm`
 and `get_default_llm_model`, and `get_llm_backend_names` is in `llm/Llm.jl`:

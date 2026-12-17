@@ -41,14 +41,13 @@ _get_scale_rank(names, expected::AbstractString) =
 
 # One search, its answer's ranks and what it cost.
 function _ask_scale_question(set::ToolSet, question, mode::AbstractString)
-    model = mode == "description" ? set.meaning_model : nothing
     answer = ""
     seconds = @elapsed answer =
         question.kind === :api ?
-            search_api(question.sentence; mode = mode, detail = "names",
-                       limit = _SCALE_HIT_COUNT, api = set.api, meaning_model = model) :
-            search_guides(question.sentence; mode = mode, detail = "names",
-                          limit = _SCALE_HIT_COUNT, audience = "all", meaning_model = model)
+            search_api(set, question.sentence; mode = mode, detail = "names",
+                       limit = _SCALE_HIT_COUNT) :
+            search_guides(set, question.sentence; mode = mode, detail = "names",
+                          limit = _SCALE_HIT_COUNT, audience = "all")
     (_get_scale_rank(_get_scale_names(answer, question.kind), question.expected), seconds)
 end
 
@@ -60,10 +59,9 @@ function _await_scale_vectors(set::ToolSet, question, seconds::Real)
     deadline = started + seconds
     while true
         answer = question.kind === :api ?
-            search_api(question.sentence; mode = "description", detail = "names", limit = 1,
-                       api = set.api, meaning_model = set.meaning_model) :
-            search_guides(question.sentence; mode = "description", detail = "names", limit = 1,
-                          audience = "all", meaning_model = set.meaning_model)
+            search_api(set, question.sentence; mode = "description", detail = "names", limit = 1) :
+            search_guides(set, question.sentence; mode = "description", detail = "names", limit = 1,
+                          audience = "all")
         line = first(split(answer, '\n'))
         startswith(line, "#") && return time() - started
         occursin("not ready", line) || error("The meaning model answered: " * line)
@@ -87,7 +85,7 @@ end
 
 """
     measure_search_scale!(; modules, questions, backend = nothing, io = stdout,
-                          seconds = 900) -> Vector
+                          seconds = 900, meaning_folder = "") -> Vector
 
 Declare `modules` on a tool set, then ask every question of `questions` twice:
 by its words, and by its description. Print what the corpus holds, what a search
@@ -97,16 +95,17 @@ costs, and how well the questions are answered, and answer one row per question.
 guide it means. `backend` is a language model with a meaning model; without one
 the description mode ranks by the words of the sentence, and the table says so.
 `seconds` bounds the wait for the vectors of the corpus, which are computed once
-per model and kept.
+per model and kept in a file of `meaning_folder`, or of the folder of this checkout
+when it is empty.
 
 The measurement reads a clock, so it wants a machine that is not busy.
 """
 function measure_search_scale!(; modules, questions, backend = nothing, io::IO = stdout,
-                               seconds::Real = 900)
-    set = ToolSet()
+                               seconds::Real = 900, meaning_folder::AbstractString = "")
+    set = ToolSet(; meaning_folder)
     declare_api!(set, modules)
-    build_seconds = @elapsed entries = ToolModule._api_index(set.api)
-    sections = ToolModule._guide_index()
+    build_seconds = @elapsed entries = ToolModule._get_api_entries(set.search_index, set.api)
+    sections = ToolModule._get_guide_sections(set.search_index)
     kinds = Dict{String,Int}()
     for entry in entries
         kinds[entry.kind] = get(kinds, entry.kind, 0) + 1
@@ -127,7 +126,7 @@ function measure_search_scale!(; modules, questions, backend = nothing, io::IO =
     if backend !== nothing && has_meaning_model(backend)
         bind_meaning_model!(set, backend)
         vector_seconds = _await_scale_vectors(set, first(questions), seconds)
-        store = ToolModule._get_meaning_store(set.meaning_model.name)
+        store = ToolModule._get_meaning_store(set.search_index, set.meaning_model.name)
         println(io, "The meaning model ", set.meaning_model.name, " was ready after ",
                 round(vector_seconds; digits = 1), " s; its vectors take ",
                 round(Base.summarysize(store.vectors) / 1_000_000; digits = 1), " MB.")
