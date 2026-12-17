@@ -1039,8 +1039,28 @@ patterns of examples, and 3 tables with a write.
          walker. `test_supervised_runs` of the kernel fails on this machine, because VS Code holds
          65,324 of the 65,536 inotify watches and Revise gets none (`ENOSPC`); it needs the higher
          limit and no code of the branch.
-     - [ ] 6.4 The caches that an object of the builder can hold: the indexes of the tools, the
+     - [x] 6.4 The caches that an object of the builder can hold: the indexes of the tools, the
        functions of the data frame expressions, the newest models, the checker counter.
+       *Done on the branch (2026-12-17), D29 to D32.* The 13 values of the list are gone. Found in
+       the work:
+       - Each search of the source has a tool set. Only tests and measurements called a search
+         without one.
+       - The code of a model in a window that declares no API called the plain `search_api`, with no
+         meaning model. It now calls the search of its tool set, as with a declaration. So the five
+         lookup functions of the scratch module are the same in both cases.
+       - Two tool sets that name one meaning model each read its vector file, as two processes do. A
+         text that both compute is in the file twice, and the later record counts.
+       - A refresh of a data frame view compiled the expression only to learn which columns it reads.
+         It now parses the text for that.
+       - An expression that parses but does not compile, such as `(const limit = 1; id > limit)`,
+         gave an exception in the computation of the rows. It now gives its reason in the bar.
+       - A test of omnet, which runs only on request (`test_campaign_verbs`), gave the searches a
+         keyword `modules` that they do not take. It now gives the tool set.
+       - The tests: projectured (kernel, data frames, Anthropic, MCP, platform): 425 parts done,
+         252,421 pass, 74 broken. Only `test_supervised_runs` fails, with 10 fails and 1 error: an editor
+         of this machine holds 65,306 of its 65,536 file watches. The suite `integration` and the
+         suite `repository`: 123 parts done, 3,342,345 pass, 0 fail, 0 error, 3,688 broken.
+         omnet, `test_ide`: 51 parts done, 2,788 pass, 0 fail, 0 error, 46 broken.
      - [ ] 6.5 The values of the loaded code and of a type: measure the cost of each at each use;
        then a computation at each use, or a part, as the numbers show.
      - **Open 8** (part 6.3). A projection measures a text to place it. Later code measures the
