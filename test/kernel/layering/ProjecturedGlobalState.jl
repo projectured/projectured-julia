@@ -30,20 +30,12 @@ const PROJECTURED_PROCESS_STATE = Pair{String,String}[
 ]
 
 const _END_SESSION = "state of a session: it moves to the editor (step 5, part 6)"
-const _END_CHECK = "a check of the process for the tests: a scoped value (D12; step 5, part 7)"
 
 """
 The global values of main that can change in place, as `entry => end`. An entry
 is the text of `collect_global_state` (`CheckGlobalState.jl`).
 """
 const PROJECTURED_GLOBAL_STATE_KNOWN = Pair{String,String}[
-    "ProjecturedKernel.CellModule._CELL_WRITERS is a value of type `_CellWriters`" => _END_CHECK,
-    "ProjecturedKernel.CellModule._CELL_WRITERS_LOCK is a lock" => _END_CHECK,
-    "ProjecturedKernel.CellModule._FOREIGN_WRITES is a list" => _END_CHECK,
-    "ProjecturedKernel.CellModule._FOREIGN_WRITES_LOCK is a lock" => _END_CHECK,
-    "ProjecturedKernel.DocumentModule._DECLARED_TYPE_CHECK_MODE is a reference cell" => _END_CHECK,
-    "ProjecturedKernel.DocumentModule._DECLARED_TYPE_MISMATCHES is a table" => _END_CHECK,
-    "ProjecturedKernel.DocumentModule._DECLARED_TYPE_MISMATCH_LOCK is a lock" => _END_CHECK,
     "ProjecturedPlatform.ClipboardModule._CLIPBOARD_WRITES_LOCK is a lock" => _END_SESSION,
     "ProjecturedPlatform.ClipboardModule._LAST_CLIPBOARD_WRITE is a reference cell" => _END_SESSION,
     "ProjecturedPlatform.ClipboardModule._READER is a reference cell" => _END_SESSION,

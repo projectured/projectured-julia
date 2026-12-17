@@ -7,7 +7,7 @@
 
 using Test
 using ProjecturedKernel.CellModule
-using ProjecturedKernel.CellModule: CellModule, CellWriterCheck
+using ProjecturedKernel.CellModule: CellModule
 
 # A cell that a computation of a print read, where the print runs in the scope `scope`.
 function _make_read_cell(scope)

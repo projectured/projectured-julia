@@ -173,17 +173,32 @@ A code unit of the editor, such as a run of the code tool, runs on a thread of i
 own, and while it runs, its task is the owner. The editor task waits for it in
 held frames, which read no cell, so the cells still have one owner at a time.
 
-The engine checks the rule while an editor runs its loop. The editor registers its
-owner with `add_cell_writer!` and `remove_cell_writer!`: the task of its loop, and
-the task of a code unit while it runs. A write, a new computation, an
-invalidation, or the store of a computed value, to a cell that a computation reads,
-from any other task, is recorded once for that task as a
+The engine checks the rule while an editor runs its loop. Each editor has a
+`CellWriterCheck`, the field `cell_writer_check`, with the tasks that own its cells:
+`add_cell_writer!(check, task)` and `remove_cell_writer!(check, task)` write it, for the
+task of the loop, and for the task of a code unit while it runs. A write, a new
+computation, an invalidation, or the store of a computed value, to a cell that the
+print of the editor reads, from any other task, is recorded once for that task as a
 `ForeignCellWriteException`. The editor takes the list with
-`take_foreign_cell_writes!` in its next frame and records each one as a fault. The
-write itself stands. With no registered owner, the check costs one atomic load,
-and an owner passes at one comparison for each running editor. A cell that no
-computation reads, such as a cell of a document that a task builds before it
-posts it, is not checked.
+`take_foreign_cell_writes!(check)` in its next frame and records each one as a fault.
+The write itself stands.
+
+A cell does not know its editor, but its readers do. The editor prints inside the fault
+scope of its check, so each computation of the print keeps a scope that leads to the
+check with `get_cell_writer_check(scope)`:
+
+```julia
+editor = run_editor!(document; wait = false)   # the loop runs on a task of its own
+document.value = 5                             # the task of the REPL writes: a fault
+```
+
+The write asks the scope of the computation of its cell, and then the scope of each
+reader. A reader that no print made, such as a computed cell of a document, has no
+scope, so the write asks its readers in turn, at most 64 in all. When two editors read
+a cell, the owner of either can write it.
+
+The check does not find a write to a cell that no print reads: a document that a task
+builds before it posts it, or a part that no window shows.
 
 ## A computation that throws
 
@@ -216,7 +231,7 @@ call. `get_cell_fault_scope(cell)` answers the scope that the computation of `ce
 keeps, for a reactive and for an untracked cell, and `find_cell_fault_scope()`
 answers the scope that a computation made now keeps: a barrier calls it to find
 the scope that encloses it. A computation made outside every scope keeps a bare
-function, so a cell outside every barrier runs with no scope. The barrier and its
+function, so a cell outside every print runs with no scope. The barrier and its
 scope are in [fault.md](../platform/fault/fault.md).
 
 A computation holds a scope that is a mutable object, such as a barrier, through a

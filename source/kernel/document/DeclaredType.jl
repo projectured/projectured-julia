@@ -1,8 +1,8 @@
 # Fragment of `DocumentModule` — the declared type of a field as a contract. The
 # setter and the constructor that `@document` emits for the cell layout ask the
 # check here, so a value that the declared type of its field does not admit is
-# found at the write that makes it. The mode says what the check does with such a
-# value: nothing, keep a record of it for an inventory, or throw.
+# found at the write that makes it. The check throws, and inside
+# `collect_declared_type_mismatches` it records the value and lets the write go on.
 
 """
     DeclaredTypeMismatchException(owner, name, declared_type, value)
@@ -64,49 +64,17 @@ The check of a declared type leaves a `PendingValue` alone.
 """
 abstract type PendingValue end
 
-# ── The mode ──────────────────────────────────────────────────────────────────
-
-const _DECLARED_TYPE_CHECK_MODES = (:off, :record, :throw)
-const _DECLARED_TYPE_CHECK_MODE = Ref(:throw)
-
-"""
-    set_declared_type_check_mode!(mode)
-
-Say what the check of a declared type does with a value that the type does not
-admit. `:throw`, the mode of a new process, throws a
-[`DeclaredTypeMismatchException`](@ref). `:record` keeps the mismatch, which
-[`collect_declared_type_mismatches`](@ref) answers, and lets the write go on.
-`:off` checks nothing. The mode is one for the whole process.
-
-Use `:record` to make an inventory of the writes that a stricter declaration
-would refuse: set it, run the code, and read the records.
-"""
-function set_declared_type_check_mode!(mode::Symbol)
-    mode in _DECLARED_TYPE_CHECK_MODES ||
-        throw(ArgumentError("the mode of the declared type check is one of " *
-                            "$(join(_DECLARED_TYPE_CHECK_MODES, ", ")), not $mode"))
-    _DECLARED_TYPE_CHECK_MODE[] = mode
-end
-
-"""
-    get_declared_type_check_mode() -> Symbol
-
-The mode that [`set_declared_type_check_mode!`](@ref) set: `:off`, `:record` or
-`:throw`.
-"""
-get_declared_type_check_mode() = _DECLARED_TYPE_CHECK_MODE[]
-
 # ── The records of an inventory ───────────────────────────────────────────────
 
 """
     DeclaredTypeMismatchRecord
 
-One kind of mismatch that the `:record` mode saw: the `owner` type and the field
-`name`, the `declared_type`, the `value_type` of the values that the type did not
-admit, how many writes gave such a value (`count`), whether Julia converts such a
-value to the declared type with no loss (`is_convertible`), and the stack frames
-of the first callers (`callers`, one string for each distinct call site, with its
-count).
+One kind of mismatch that [`collect_declared_type_mismatches`](@ref) found: the
+`owner` type and the field `name`, the `declared_type`, the `value_type` of the
+values that the type did not admit, how many writes gave such a value (`count`),
+whether Julia converts such a value to the declared type with no loss
+(`is_convertible`), and the stack frames of the first callers (`callers`, one string
+for each distinct call site, with its count).
 """
 mutable struct DeclaredTypeMismatchRecord
     owner::Any
@@ -118,8 +86,21 @@ mutable struct DeclaredTypeMismatchRecord
     callers::Dict{String, Int}
 end
 
-const _DECLARED_TYPE_MISMATCHES = Dict{Tuple{Any, Any, Any, Any}, DeclaredTypeMismatchRecord}()
-const _DECLARED_TYPE_MISMATCH_LOCK = ReentrantLock()
+# The mismatches of one call of `collect_declared_type_mismatches`, by the owner, the
+# name, the declared type and the type of the value. Several tasks can write into it.
+struct _DeclaredTypeMismatchLog
+    records::Dict{Tuple{Any, Any, Any, Any}, DeclaredTypeMismatchRecord}
+    lock::ReentrantLock
+end
+
+_DeclaredTypeMismatchLog() =
+    _DeclaredTypeMismatchLog(Dict{Tuple{Any, Any, Any, Any}, DeclaredTypeMismatchRecord}(),
+                             ReentrantLock())
+
+# The log of the scope, `nothing` outside `collect_declared_type_mismatches`: there a
+# mismatch throws.
+const _declared_type_mismatch_log =
+    ScopedValue{Union{Nothing, _DeclaredTypeMismatchLog}}(nothing)
 
 # A record takes the call site of its first writes only, because a stack trace is
 # slow and a mismatch in a loop repeats one call site.
@@ -127,31 +108,38 @@ const _DECLARED_TYPE_MISMATCH_CALLER_SAMPLES = 20
 const _DECLARED_TYPE_MISMATCH_CALLER_FRAMES = 8
 
 """
-    collect_declared_type_mismatches() -> Vector{DeclaredTypeMismatchRecord}
+    collect_declared_type_mismatches(f) -> Vector{DeclaredTypeMismatchRecord}
 
-The mismatches that the `:record` mode kept, the most frequent first.
-"""
-collect_declared_type_mismatches() =
-    lock(_DECLARED_TYPE_MISMATCH_LOCK) do
-        sort!(collect(values(_DECLARED_TYPE_MISMATCHES)); by = record -> -record.count)
+Run `f()` and answer the mismatches of its writes, the most frequent first. Inside
+`f`, and in the tasks that `f` starts, a write whose value the declared type does not
+admit goes on with the value as it is, in place of a
+[`DeclaredTypeMismatchException`](@ref).
+
+Use it to make an inventory of the writes that a stricter declaration would refuse:
+give it the code that writes, such as a suite of tests, and read the records. A task
+that started before the call is outside, so a write that it makes throws as before.
+
+# Example
+
+    records = collect_declared_type_mismatches() do
+        JsonBool("yes")
     end
-
+    only(records).count     # 1
 """
-    clear_declared_type_mismatches!()
-
-Forget the mismatches that the `:record` mode kept.
-"""
-clear_declared_type_mismatches!() =
-    lock(_DECLARED_TYPE_MISMATCH_LOCK) do
-        empty!(_DECLARED_TYPE_MISMATCHES)
-        nothing
+function collect_declared_type_mismatches(f)
+    log = _DeclaredTypeMismatchLog()
+    with(f, _declared_type_mismatch_log => log)
+    lock(log.lock) do
+        sort!(collect(values(log.records)); by = record -> -record.count)
     end
+end
 
-function _record_declared_type_mismatch!(owner, name, declared_type, value)
+function _record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name,
+                                         declared_type, value)
     value_type = _describe_mismatch_type(value)
     key = (owner, name, declared_type, value_type)
-    lock(_DECLARED_TYPE_MISMATCH_LOCK) do
-        record = get!(_DECLARED_TYPE_MISMATCHES, key) do
+    lock(log.lock) do
+        record = get!(log.records, key) do
             DeclaredTypeMismatchRecord(owner, name, declared_type, value_type, 0,
                                        _is_losslessly_convertible(declared_type, value),
                                        Dict{String, Int}())
@@ -187,11 +175,6 @@ function _shorten_mismatch_path(file)
 end
 
 # ── The check ─────────────────────────────────────────────────────────────────
-
-function _report_declared_type_mismatch(mode, owner, name, declared_type, value)
-    mode === :throw && throw(DeclaredTypeMismatchException(owner, name, declared_type, value))
-    _record_declared_type_mismatch!(owner, name, declared_type, value)
-end
 
 """
     find_declared_field_type(T, name) -> Type or nothing
@@ -271,22 +254,21 @@ end
 """
     convert_written_value(owner, declared_type, value; name = nothing) -> value
 
-[`convert_to_declared_type`](@ref) at the write of an operation, under the mode of
-the check: a refusal throws in the mode `:throw`, is recorded in the mode
-`:record`, and in both `:record` and `:off` the write takes `value` as it is.
+[`convert_to_declared_type`](@ref) at the write of an operation. Inside
+[`collect_declared_type_mismatches`](@ref) a refusal is recorded, and the write takes
+`value` as it is.
 """
 function convert_written_value(owner, declared_type::Type, value; name = nothing)
-    # A plain vector for a list field becomes the list of the field, in every mode.
+    # A plain vector for a list field becomes the list of the field.
     value = _wrap_list_value_of(declared_type, value)
     try
         return convert_to_declared_type(owner, declared_type, value; name)
     catch exception
         exception isa DeclaredTypeMismatchException || rethrow()
-        mode = _DECLARED_TYPE_CHECK_MODE[]
-        mode === :throw && rethrow()
-        mode === :record &&
-            _record_declared_type_mismatch!(exception.owner, exception.name,
-                                            exception.declared_type, exception.value)
+        log = _declared_type_mismatch_log[]
+        log === nothing && rethrow()
+        _record_declared_type_mismatch!(log, exception.owner, exception.name,
+                                        exception.declared_type, exception.value)
         return value
     end
 end
@@ -311,7 +293,6 @@ end
 # value: the cell computes its value later, and a read narrows it. A `PendingValue`
 # stands for a value that a later step makes.
 function _check_declared_write(document, name::Symbol, value)
-    _DECLARED_TYPE_CHECK_MODE[] === :off && return value
     declared_type = find_declared_field_type(typeof(document), name)
     declared_type === nothing && return value
     convert_assigned_value(document, declared_type, value; name)
@@ -321,26 +302,28 @@ end
     convert_assigned_value(owner, declared_type, value; name = nothing) -> value
 
 The value that a direct write by program code puts into a place of
-`declared_type`, under the mode of the check. A value of the type passes, and so do
-a `Computation` and a `PendingValue`. In the mode `:throw`, a value that Julia
-converts with no loss is converted (rule 2 of [`convert_to_declared_type`](@ref)),
-and any other value throws a [`DeclaredTypeMismatchException`](@ref). In the mode
-`:record` the mismatch is recorded, and in `:record` and `:off` the value passes as
-it is. Text does not become an insertion here: program code wrote it, not a person.
+`declared_type`. A value of the type passes, and so do a `Computation` and a
+`PendingValue`. A value that Julia converts with no loss is converted (rule 2 of
+[`convert_to_declared_type`](@ref)), and any other value throws a
+[`DeclaredTypeMismatchException`](@ref). Inside
+[`collect_declared_type_mismatches`](@ref), a value that is not of the type is
+recorded and passes as it is. Text does not become an insertion here: program code
+wrote it, not a person.
 
 The setter and the constructor of the cell layout call it for a field, and a
 collection that keeps the type of its elements calls it for each element write.
 """
 function convert_assigned_value(owner, declared_type::Type, value; name = nothing)
-    mode = _DECLARED_TYPE_CHECK_MODE[]
-    mode === :off && return value
     (value isa declared_type || value isa Computation || value isa PendingValue) && return value
-    if mode === :throw
+    owner_type = owner isa Type ? owner : typeof(owner)
+    log = _declared_type_mismatch_log[]
+    if log === nothing
         converted = _convert_losslessly(declared_type, value)
-        converted === _NOT_CONVERTED || return converted
+        converted === _NOT_CONVERTED &&
+            throw(DeclaredTypeMismatchException(owner_type, name, declared_type, value))
+        return converted
     end
-    _report_declared_type_mismatch(mode, owner isa Type ? owner : typeof(owner), name,
-                                   declared_type, value)
+    _record_declared_type_mismatch!(log, owner_type, name, declared_type, value)
     value
 end
 
@@ -357,25 +340,28 @@ _check_constructed_field(document, name::Symbol, value, declared_type) = nothing
 
 @noinline function _check_constructed_value(document, name::Symbol, cell::AbstractCell,
                                             declared_type::Type)
-    mode = _DECLARED_TYPE_CHECK_MODE[]
-    mode === :off && return nothing
     is_computed_cell(cell) && return nothing
     value = peek(cell)
     (value isa declared_type || value isa PendingValue) && return nothing
-    _admit_constructed_value!(mode, typeof(document), name, cell, declared_type, value)
+    _admit_constructed_value!(typeof(document), name, cell, declared_type, value)
 end
 
-# In the mode `:throw`, a value that Julia converts with no loss goes into its cell
-# converted, when the cell can take a write that no other cell sees: a reactive or
-# a mutable cell with no dependent. Any other mismatch is reported.
-function _admit_constructed_value!(mode, T, name, cell, declared_type, value)
-    if mode === :throw && (cell isa ReactiveCell || cell isa MutableCell) &&
-       !has_dependent_cells(cell)
+# A value that Julia converts with no loss goes into its cell converted, when the cell
+# can take a write that no other cell sees: a reactive or a mutable cell with no
+# dependent. Any other mismatch throws. In the scope of an inventory, each mismatch is
+# recorded and the cell keeps its value.
+function _admit_constructed_value!(T, name, cell, declared_type, value)
+    log = _declared_type_mismatch_log[]
+    if log !== nothing
+        _record_declared_type_mismatch!(log, T, name, declared_type, value)
+        return nothing
+    end
+    if (cell isa ReactiveCell || cell isa MutableCell) && !has_dependent_cells(cell)
         converted = _convert_losslessly(declared_type, value)
         if converted !== _NOT_CONVERTED
             cell[] = converted
             return nothing
         end
     end
-    _report_declared_type_mismatch(mode, T, name, declared_type, value)
+    throw(DeclaredTypeMismatchException(T, name, declared_type, value))
 end

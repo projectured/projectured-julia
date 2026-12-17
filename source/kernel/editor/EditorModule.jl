@@ -42,7 +42,6 @@ using Base.ScopedValues: ScopedValue, with
 using ..AgentModule
 using ..BackendModule
 using ..CellModule
-using ..CellModule: CellWriterCheck
 using ..ClockModule
 using ..DeviceModule
 using ..DocumentModule

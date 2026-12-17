@@ -20,9 +20,9 @@ The module lives in nine fragments that share this namespace:
   computation, and `@computation`, which makes it for an expression.
 - [`ReactiveCell.jl`](ReactiveCell.jl) — `ReactiveCell`, its alias `Cell`, and the
   engine that tracks the readers.
-- [`CellWriterCheck.jl`](CellWriterCheck.jl) — the check that, while an editor
-  runs its loop, only the task that owns the cells writes a cell that a
-  computation reads.
+- [`CellWriterCheck.jl`](CellWriterCheck.jl) — `CellWriterCheck`, the check that,
+  while an editor runs its loop, only the task that owns its cells writes a cell
+  that its print reads, and `get_cell_writer_check`, which leads a scope to it.
 - [`CellFaultScope.jl`](CellFaultScope.jl) — the fault scope that a computation
   keeps, and the fault that it hands to the scope when it throws.
 - [`MutableCell.jl`](MutableCell.jl) — a box that a write changes and that records
@@ -46,8 +46,8 @@ export Computation, @computation
 export ReactiveCell, Cell, run_without_cell_tracking, CellCycleException, set_cell_value!,
        set_cell_computation!, is_computation_running, mark_computation_provisional!,
        run_recomputing_provisional_cells
-export ForeignCellWriteException, add_cell_writer!, remove_cell_writer!,
-       take_foreign_cell_writes!
+export ForeignCellWriteException, CellWriterCheck, add_cell_writer!, remove_cell_writer!,
+       take_foreign_cell_writes!, get_cell_writer_check
 export run_in_cell_fault_scope, RecordedCellFaultException, get_cell_fault_scope,
        find_cell_fault_scope
 export MutableCell

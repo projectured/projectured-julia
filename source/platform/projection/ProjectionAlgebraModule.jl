@@ -35,7 +35,6 @@ using ..ReferenceModule
 using ..SelectionModule
 
 # Imported to extend: this module adds a method to each of these.
-using ..CellModule: CellWriterCheck
 import ..CellModule: get_cell_writer_check, record_cell_fault!
 import ..DocumentModule: copy_document, has_document_duplicate, is_admitted_by_declared_type
 import ..OperationModule: evaluate_operation

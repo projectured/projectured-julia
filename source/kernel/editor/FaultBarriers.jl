@@ -31,8 +31,8 @@ console the records that no target took. A printer's fault arrives here too,
 recorded from inside a computation that could not report anything itself.
 
 It first records each write that a task which does not own the cells made to a
-cell that a computation reads ([`take_foreign_cell_writes!`](@ref)), as a fault
-whose message names that task.
+cell that the print of this editor reads ([`take_foreign_cell_writes!`](@ref)), as a
+fault whose message names that task.
 
 It also shows the mark of each fault barrier that took a fault since the last
 frame ([`show_barrier_mark!`](@ref)). A barrier writes its output cell for it,

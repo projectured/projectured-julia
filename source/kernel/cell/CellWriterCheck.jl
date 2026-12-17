@@ -1,6 +1,6 @@
 # Fragment of `CellModule` — the check of the writer of a cell. While an editor runs
-# its loop, only the task that owns its cells writes a cell that a computation
-# of its print reads: the task of the loop, or the task of a code unit while it runs.
+# its loop, only the task that owns its cells writes a cell that its print reads: the
+# task of the loop, or the task of a code unit while it runs.
 # A write from another task races the owner, and the check records it.
 #
 # A cell does not know its editor, but its readers do. The editor prints inside the
@@ -10,8 +10,8 @@
 """
     ForeignCellWriteException(task, cell_type)
 
-A task that does not own the cells wrote a cell of type `cell_type` that a
-computation reads, while an editor ran its loop. The write races the owner of the
+A task that does not own the cells wrote a cell of type `cell_type` that the print of
+an editor reads, while the editor ran its loop. The write races the owner of the
 cells. An editor records it as a fault, whose message names the task.
 
 The fix is in the task that wrote: it posts its write to the editor with
@@ -24,8 +24,8 @@ end
 
 Base.showerror(io::IO, exception::ForeignCellWriteException) =
     print(io, "ForeignCellWriteException: the task ", exception.task, " wrote a ",
-          exception.cell_type, " that a computation reads, and that task does not own ",
-          "the cells. Post the write with `run_on_editor_task!`.")
+          exception.cell_type, " that the print of an editor reads, and that task does ",
+          "not own the cells. Post the write with `run_on_editor_task!`.")
 
 """
     CellWriterCheck()
