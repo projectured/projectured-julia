@@ -50,35 +50,44 @@ function __init__()
     nothing
 end
 
-# Pixel size of the primary monitor from xrandr's RandR 1.5
-# `--listmonitors`. SDL can fold a multi-monitor X screen into a single
-# "display" whose bounds span every monitor, hiding the per-monitor layout;
-# xrandr still reports each monitor's own pixel size. Returns `(width,
-# height)` for the monitor flagged primary (`*`), falling back to the first
-# listed monitor. Returns `nothing` when DISPLAY is unset, xrandr is missing
-# or unparseable, or — with `require_multi=true` — fewer than two monitors
-# are present (so genuinely single-monitor setups keep SDL's usable bounds).
-function _x11_primary_monitor_size(; require_multi::Bool=false)
-    haskey(ENV, "DISPLAY") || return nothing
-    try
-        out = readchomp(pipeline(`xrandr --listmonitors`, stderr=devnull))
-        mons = Tuple{Int,Int}[]
-        primary = nothing
-        for line in split(out, '\n')
-            # e.g. " 0: +*DP-2 5120/600x2880/340+0+0  DP-2"
-            m = match(r"^\s*\d+:\s+\+(\*?)\S+\s+(\d+)/\d+x(\d+)/\d+", line)
-            m === nothing && continue
-            wh = (parse(Int, m.captures[2]), parse(Int, m.captures[3]))
-            push!(mons, wh)
-            m.captures[1] == "*" && primary === nothing && (primary = wh)
-        end
-        isempty(mons) && return nothing
-        require_multi && length(mons) < 2 && return nothing
-        return primary === nothing ? mons[1] : primary
+# The monitors of the X11 screen, `(x, y, width, height)` in device pixels, the
+# primary first, from `xrandr --listmonitors` (RandR 1.5): the SDL2 of
+# `SDL2_jll` is built with no XRandR and no Xinerama, so it reports one display
+# that spans every monitor, and xrandr still lists each monitor with its place
+# and its size. `nothing` when the video driver of SDL is not X11, xrandr is
+# missing, or its answer lists no monitor.
+function _read_x11_monitors()
+    _is_x11_video() || return nothing
+    text = try
+        readchomp(pipeline(`xrandr --listmonitors`, stderr=devnull))
     catch
-        # xrandr not installed, no RandR 1.5, or parse failure — fall through.
         return nothing
     end
+    monitors = _parse_xrandr_monitors(text)
+    isempty(monitors) ? nothing : monitors
+end
+
+# Whether SDL draws with its X11 video driver.
+function _is_x11_video()
+    driver = SDL_GetCurrentVideoDriver()
+    driver != C_NULL && unsafe_string(driver) == "x11"
+end
+
+# The monitors that the text of `xrandr --listmonitors` lists, `(x, y, width,
+# height)`, the primary (`*`) first, then the others in their order. A line is
+# like ` 0: +*DP-2 5120/600x2880/340+0+0  DP-2`.
+function _parse_xrandr_monitors(text::AbstractString)
+    monitors = NTuple{4,Int}[]
+    primary = 0
+    for line in split(text, '\n')
+        m = match(r"^\s*\d+:\s+\+(\*?)\S+\s+(\d+)/\d+x(\d+)/\d+\+(-?\d+)\+(-?\d+)", line)
+        m === nothing && continue
+        push!(monitors, (parse(Int, m.captures[4]), parse(Int, m.captures[5]),
+                         parse(Int, m.captures[2]), parse(Int, m.captures[3])))
+        m.captures[1] == "*" && primary == 0 && (primary = length(monitors))
+    end
+    primary > 1 && pushfirst!(monitors, popat!(monitors, primary))
+    monitors
 end
 
 # Start the video subsystem of SDL when it does not run, and answer whether it
@@ -640,6 +649,9 @@ function _open_native_window!(backend::SdlBackend, w::WindowDocument; hidden::Bo
     @assert handle != C_NULL "SDL renderer creation failed: $(unsafe_string(SDL_GetError()))"
     renderer = SdlRenderer(handle, backend.fonts)
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)
+    # After the renderer: an OpenGL renderer makes the X11 window again, and the
+    # new one has no background.
+    _set_x11_window_background!(win, w.bg)
 
     # Report which SDL render driver we actually got: a *software* driver
     # (e.g. llvmpipe under a VM/headless GL) makes the per-frame full-window
@@ -809,9 +821,12 @@ function get_sdl_display_size(backend::SdlBackend; display::Integer=0)
     # primary-monitor size. Only when SDL reports a single display (so we do
     # not override a setup where SDL already enumerates monitors correctly).
     if display == 0 && SDL_GetNumVideoDisplays() <= 1
-        mon = _x11_primary_monitor_size(; require_multi=true)
-        mon === nothing || return (_to_logical(mon[1], _PROBED_DISPLAY_DENSITY[]),
-                                   _to_logical(mon[2], _PROBED_DISPLAY_DENSITY[]))
+        monitors = _read_x11_monitors()
+        if monitors !== nothing && length(monitors) >= 2
+            _, _, width, height = monitors[1]
+            return (_to_logical(width, _PROBED_DISPLAY_DENSITY[]),
+                    _to_logical(height, _PROBED_DISPLAY_DENSITY[]))
+        end
     end
 
     rect = Ref(SDL_Rect(Int32(0), Int32(0), Int32(0), Int32(0)))
@@ -5305,6 +5320,68 @@ function _refuse_key_focus!(win::Ptr{SDL_Window})
     nothing
 end
 
+# Give the X11 window of `win` the background `bg`, so the X server fills it with
+# that colour where the window holds no frame yet. SDL makes an X11 window with no
+# background, and a window that the compositor shows before its first frame
+# arrives shows black: a menu flashed black for a moment when it opened. The show
+# of a window on X11 is asynchronous, so the frame that the backend painted while
+# the window was hidden can come after the map. A window of another subsystem is
+# left as it is.
+#
+# The pixel is made from the masks of the visual of the window, and a bit of the
+# depth that no mask holds is alpha, as in the 32-bit visual of a compositor.
+function _set_x11_window_background!(win::Ptr{SDL_Window}, bg::NTuple{4,UInt8})
+    Xorg_libX11_jll.is_available() || return nothing
+    found = _find_native_window_handle(win)
+    (found === nothing || found.subsystem != _SDL_SYSWM_X11 || found.handle == C_NULL) &&
+        return nothing
+    display = found.handle
+    window = _get_x11_window_id(win)
+    window == 0 && return nothing
+    # XWindowAttributes: five ints, the depth, and then the pointer to the visual.
+    attributes = zeros(UInt8, 256)
+    depth, visual = GC.@preserve attributes begin
+        ccall((:XGetWindowAttributes, Xorg_libX11_jll.libX11), Cint,
+              (Ptr{Cvoid}, Culong, Ptr{UInt8}), display, window, pointer(attributes)) == 0 &&
+            return nothing
+        (Int(unsafe_load(Ptr{Cint}(pointer(attributes, 21)))),
+         unsafe_load(Ptr{Ptr{Culong}}(pointer(attributes, 25))))
+    end
+    visual == C_NULL && return nothing
+    # Visual: a pointer, the id, the class with its padding, then the red, the
+    # green and the blue mask.
+    red, green, blue = unsafe_load(visual, 4), unsafe_load(visual, 5), unsafe_load(visual, 6)
+    alpha = depth >= 32 ? ~(red | green | blue) & Culong(0xffffffff) : Culong(0)
+    pixel = _scale_to_mask(bg[1], red) | _scale_to_mask(bg[2], green) |
+            _scale_to_mask(bg[3], blue) | _scale_to_mask(0xff, alpha)
+    ccall((:XSetWindowBackground, Xorg_libX11_jll.libX11), Cint,
+          (Ptr{Cvoid}, Culong, Culong), display, window, pixel)
+    ccall((:XFlush, Xorg_libX11_jll.libX11), Cint, (Ptr{Cvoid},), display)
+    nothing
+end
+
+# The X11 window id of `win`, the second member of the X11 part of
+# `SDL_SysWMinfo`, after the `Display`; 0 when SDL gives none.
+function _get_x11_window_id(win::Ptr{SDL_Window})
+    buffer = zeros(UInt8, _SDL_SYSWMINFO_SIZE)
+    version = Ref{SDL_version}()
+    SDL_GetVersion(version)
+    buffer[1], buffer[2], buffer[3] = version[].major, version[].minor, version[].patch
+    GC.@preserve buffer begin
+        @ccall(LibSDL2.libsdl2.SDL_GetWindowWMInfo(win::Ptr{SDL_Window},
+                                                   pointer(buffer)::Ptr{UInt8})::Cint) == 0 &&
+            return Culong(0)
+        unsafe_load(Ptr{Culong}(pointer(buffer, 17)))
+    end
+end
+
+# A channel of 8 bits scaled to the bits of `mask`, in place.
+function _scale_to_mask(value::UInt8, mask::Culong)
+    mask == 0 && return Culong(0)
+    bits = count_ones(mask)
+    (Culong(value) * ((Culong(1) << bits) - 1) ÷ 0xff) << trailing_zeros(mask)
+end
+
 # ════════════════════════════════════════════════════════════════════════
 # Device I/O
 # ════════════════════════════════════════════════════════════════════════
@@ -6269,11 +6346,19 @@ end
 
 # The usable area of each display, `(x, y, width, height)` in logical pixels at the
 # zoom 1, the main display first. With one display there is none: the work area of
-# `backend.display` serves, as `get_sdl_display_size` finds it, also where SDL folds
-# several monitors of X11 into one display.
+# `backend.display` serves, as `get_sdl_display_size` finds it. Where SDL folds
+# several monitors of X11 into one display, each monitor that xrandr lists is an
+# area, whole, because xrandr knows no panel: so a popup opens on the monitor of its
+# window, and not on the primary one.
 function _read_display_areas(backend::SdlBackend)
     count = SDL_GetNumVideoDisplays()
-    count <= 1 && return NTuple{4,Int}[]
+    if count <= 1
+        monitors = _read_x11_monitors()
+        (monitors === nothing || length(monitors) < 2) && return NTuple{4,Int}[]
+        density = _PROBED_DISPLAY_DENSITY[]
+        return NTuple{4,Int}[Tuple(_to_logical(value, density) for value in monitor)
+                             for monitor in monitors]
+    end
     unit_ratio = _get_window_unit_ratio(backend, _PROBED_DISPLAY_DENSITY[])
     areas = NTuple{4,Int}[]
     for index in 0:(count - 1)
@@ -6340,6 +6425,7 @@ function _update_window_geometry!(res::SdlWindowResources, w::WindowDocument,
     end
     if w.bg != res.bg
         res.bg = w.bg
+        _set_x11_window_background!(res.win, w.bg)
     end
     # A style change mid-life would need flag-bit toggles that SDL only partly
     # supports, so this records the latest value without applying it.
