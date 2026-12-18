@@ -430,15 +430,18 @@ function _push_focus_ring!(elems::Vector, w::WidgetDocument, box::BoxGeometry, w
     x, y, cw, ch = _get_part_rect(box, :margin, width, height)
     rect = GraphicsRect(x, y, 0, 0; color = color_transparent, radius,
                         border_width=max(1, Int(ring.width)), border_color=ring.color)
-    set_cell_computation!(getfield(rect, :w),
-                          () -> getfield(w, :selection)[] === nothing ? Int32(0) : Int32(cw))
-    set_cell_computation!(getfield(rect, :h),
-                          () -> getfield(w, :selection)[] === nothing ? Int32(0) : Int32(ch))
+    set_cell_computation!(getfield(rect, :w), () -> _has_live_widget_selection(w) ? Int32(cw) : Int32(0))
+    set_cell_computation!(getfield(rect, :h), () -> _has_live_widget_selection(w) ? Int32(ch) : Int32(0))
     whole === nothing ||
         set_cell_computation!(getfield(rect, :border_color), () ->
             _is_whole_widget_selection(w, get_stored_selection(w)) ? whole.selection_ring : ring.color)
     push!(elems, rect)
 end
+
+# Whether `w` holds the keyboard: it has a selection, and that selection is the live
+# one. A widget that keeps a dormant place while another part holds the keyboard
+# shows no ring, so one ring at a time says where a key goes.
+_has_live_widget_selection(w) = getfield(w, :selection)[] !== nothing && is_live_selection(w)
 
 # Whether `selection`, the stored selection of `w`, names `w` as a whole, one of
 # its own fields as a whole, such as `.content` of a text box, or the value of the
@@ -1068,6 +1071,7 @@ WidgetSplitPaneToGraphicsCanvas(theme;
     tab_strip_color::StyleColor           # the tab strip's own fill
     tab_color::StyleColor                 # an unselected tab
     tab_selected_color::StyleColor        # the selected tab's raised fill
+    tab_active_stroke::StyleStroke        # the rail over the open tab while the strip holds the keyboard
     tab_text::StyleText
     tab_selected_text::StyleText
     page_color::StyleColor                # the area below the strip
@@ -1092,7 +1096,8 @@ WidgetTabbedPaneToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                                  font = _themed(StyleFont, theme, t -> t.font),
                                  tab_strip_color = _themed(StyleColor, theme, t -> t.muted),
                                  tab_color = color_transparent,
-                                 tab_selected_color = _themed(StyleColor, theme, t -> t.background),
+                                 tab_selected_color = _themed(StyleColor, theme, t -> t.muted),
+                                 tab_active_stroke = _themed(StyleStroke, theme, t -> StyleStroke(t.primary, 2)),
                                  tab_text = _themed(StyleText, theme, t -> StyleText(t.font, t.muted_foreground)),
                                  tab_selected_text = _themed(StyleText, theme, t -> StyleText(t.selected_tab_font, t.foreground)),
                                  page_color = color_transparent,
@@ -1109,7 +1114,7 @@ WidgetTabbedPaneToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                                  selected_color = _make_selected_row_color(graphics_theme)) =
     WidgetTabbedPaneToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color,
                                      padding_color, content_color, font, tab_strip_color, tab_color,
-                                     tab_selected_color, tab_text, tab_selected_text, page_color,
+                                     tab_selected_color, tab_active_stroke, tab_text, tab_selected_text, page_color,
                                      graphics_style, tab_padding, corner_radius, label_gap,
                                      icon_size, badge, tab_row_line_stroke, slot_padding, minimum_name_ems,
                                      drop_color, selected_color)
@@ -6173,6 +6178,12 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
                 push!(header, GraphicsCanvas(Int32(0), Int32(0), Int32(0), Int32(0),
                                              CellVector(@computation _is_tab_header_under_pointer(w, i, n) ? close : Any[]),
                                              layout_none, true, Cell(nothing)))
+            end
+            # The rail goes over everything in the tab, so the close button does not
+            # blank its end while the pointer is on the tab.
+            if i == active && _has_live_widget_selection(w)
+                rail = max(1, Int(p.tab_active_stroke.width))
+                push!(header, GraphicsRect(tx, coy, rw, rail; color = p.tab_active_stroke.color))
             end
             button_box = _get_tab_button_box(g, tabs[i])
             button_box === nothing || push!(header, GraphicsPointerShape(button_box..., :pointing_hand))
