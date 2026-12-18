@@ -649,21 +649,24 @@ _committed_body(p, c) = c
 # content says what it is, so a frame is for the kinds it cannot say. Code and an
 # evaluation get a muted panel with a one-line tag; everything else — the active
 # typein, a committed paragraph, the kind chooser that already writes "Insert a
-# new … here" over itself — gets a `:plain` card, which draws nothing.
+# new … here" over itself — gets a `:card`, the surface of the theme inside its
+# border, which is what says that a person writes here and that the words they
+# type go in this box and not on the page behind it.
 #
-# It stays a card even when it draws nothing. The caret travels the path
-# `children[i].content.…`, and `content` is the card's own slot; a part that was
-# not a card would drop that step and the maps below would stop finding it.
+# The caret travels the path `children[i].content.…`, and `content` is the card's
+# own slot; a part that was not a card would drop that step and the maps below
+# would stop finding it.
 _part_chrome(content) =
     content isa EvaluatorForm ? (:muted, get_evaluation_kind_label(content)) :
     content isa ImageFile     ? (:muted, "picture")                 :
     _is_code(content)         ? (:muted, _kind_label(content))     :
-    (:plain, nothing)
+    (:card, nothing)
 
 function _make_draft_part_card(p, d::ConversationDraft, iomap_ref::Ref, i::Int, content, active::Bool)
     variant, tag = _part_chrome(content)
     editable = active && _is_editable(content)
-    lead = Any[FieldReferenceStep("children"), RangeReferenceStep(i - 1, i)]
+    lead = Any[FieldReferenceStep("children"), RangeReferenceStep(i - 1, i),
+               FieldReferenceStep("child")]
     body = editable ?
         _follow_draft!(_editable_body(p, content), d, p, iomap_ref,
                        vcat(lead, FieldReferenceStep("content")); dormant = true) :
@@ -675,7 +678,13 @@ function _make_draft_part_card(p, d::ConversationDraft, iomap_ref::Ref, i::Int, 
                       variant = variant,
                       gestures = editable ? GestureBinding[_DRAFT_CARD_PRESS] : GestureBinding[])
     # A card passes a key to its content only while it holds a selection.
-    editable ? _follow_draft!(card, d, p, iomap_ref, lead; dormant = false) : card
+    followed = editable ? _follow_draft!(card, d, p, iomap_ref, lead; dormant = false) : card
+    # Every card sits in a constraint, and the last one takes the height that the
+    # cards before it leave, so an empty draft is a box a person writes several
+    # lines in and not a field that holds one line. Every card is wrapped and not
+    # the last one alone, so one path reaches a card whichever card it is: the
+    # constraint is a document of its own, and `child` is the step into it.
+    LayoutConstraint(followed; height = active ? Fill : Content)
 end
 
 # The card of the active typein fills the width of the composer, and its text is
@@ -714,8 +723,9 @@ end
 # ── the selection, both ways ────────────────────────────────────────────────
 #
 # `parts[i].content.value{s:e}` on the draft is
-# `children[i].content.elements[k].content{s:e}` on the stack of cards: card `i`
-# holds part `i`, its `content` slot holds the body, and span `k` of the body
+# `children[i].child.content.elements[k].content{s:e}` on the stack of cards:
+# constraint `i` holds card `i`, which holds part `i`, its `content` slot holds
+# the body, and span `k` of the body
 # carries the editable value. A place in the body comes back as a flat range,
 # which a click and a motion key make, or as the span range an edit is lowered to.
 # A caret in the chooser's prefix is the start of the value, and a caret after the
@@ -725,7 +735,7 @@ end
 # This is what makes a click land where it was aimed, and a key act where the
 # selection is.
 
-# parts[i].content.value{s:e}  →  children[i].content.elements[k].content{s:e}
+# parts[i].content.value{s:e}  →  children[i].child.content.elements[k].content{s:e}
 # The whole draft is the whole stack of cards.
 function map_reference_forward(::ConversationComposerToWidget, iomap, reference)
     reference isa EmptyReference && return EmptyReference(get_reference_node_type(iomap.output))
@@ -756,10 +766,11 @@ function map_reference_forward(::ConversationComposerToWidget, iomap, reference)
     end
     ConcreteReference(FieldReferenceStep("children"),
         ConcreteReference(RangeReferenceStep(i - 1, i),
-            ConcreteReference(FieldReferenceStep("content"), tail)))
+            ConcreteReference(FieldReferenceStep("child"),
+                ConcreteReference(FieldReferenceStep("content"), tail))))
 end
 
-# children[i].content.<a place in the body>  →  parts[i].content.value{s:e}
+# children[i].child.content.<a place in the body>  →  parts[i].content.value{s:e}
 function map_reference_backward(::ConversationComposerToWidget, iomap, reference)
     reference isa ConcreteReference || return EmptyReference()
     h = reference.head
@@ -769,7 +780,10 @@ function map_reference_backward(::ConversationComposerToWidget, iomap, reference
     i = t.head.start + 1
     d = iomap.input
     (1 <= i <= length(d.parts)) || return EmptyReference()
-    rest = t.tail
+    wrapped = t.tail
+    (wrapped isa ConcreteReference && wrapped.head isa FieldReferenceStep &&
+     wrapped.head.name == "child") || return EmptyReference()
+    rest = wrapped.tail
     (rest isa ConcreteReference && rest.head isa FieldReferenceStep &&
      rest.head.name == "content") || return EmptyReference()
     content = d.parts[i].content
@@ -803,6 +817,7 @@ function _get_rendered_body(iomap, i::Int)
     children = iomap.output.children
     (1 <= i <= length(children)) || return nothing
     card = children[i]
+    card isa LayoutConstraint && (card = card.child)
     card isa WidgetCard || return nothing
     body = card.content
     body isa TextBlock ? body : nothing

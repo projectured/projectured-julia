@@ -2172,7 +2172,7 @@ and its header in every variant — only the panel behind them changes:
 | variant | fill | border |
 | --- | --- | --- |
 | `:card` | the theme's card color | the theme's border |
-| `:tinted` | the theme's accent | none |
+| `:tinted` | a neutral between the theme's muted color and its background | the theme's border |
 | `:muted` | the theme's muted color | none |
 | `:plain` | none | none |
 | `:row` | none at rest, the hover layer under the pointer, the selection band while the selection is inside it | none |
@@ -2190,15 +2190,15 @@ reads them while the selection is in the card, so a row can open its menu. A
 plain left click that nothing inside the card uses reads them too, before the
 card takes the click as a solid surface.
 
-A quiet variant is for a surface that groups without announcing itself — one
-band of a transcript, where a border around every message would be noise. It is
-still a card, so it still folds from its chevron, and the collapse reader does
-not care which variant drew it.
+A quiet variant is for a surface that groups without announcing itself — the
+panel that names a block of code, where a border of its own would be noise
+inside the surface that already holds it. It is still a card, so it still folds
+from its chevron, and the collapse reader does not care which variant drew it.
 
 `:tinted` and `:muted` differ so that one can sit INSIDE the other and still be
-seen. A transcript nests them: the band that says who spoke is tinted, and the
-panel around a block of code inside that band is muted. Two quiet surfaces that
-shared a color would draw one shape.
+seen. A transcript nests them: the bubble of the person who spoke is tinted, and
+the panel around a block of code inside that bubble is muted. Two quiet surfaces
+that shared a color would draw one shape.
 
 See also `WidgetTitlePane` for a title bar alone, `WidgetAccordion` for several
 folding sections, and `VerticalLayout` to stack cards.
