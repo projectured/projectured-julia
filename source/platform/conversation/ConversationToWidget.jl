@@ -4,12 +4,12 @@
 # bubbles:
 #
 #     ConversationConversation → VerticalLayout of turn bands
-#     ConversationTurn         → WidgetCard, quiet: title = [avatar(role) + role
-#                                label], content = VerticalLayout of part widgets.
-#                                A finished turn of the model puts its work in one
-#                                card before its message. The user's band is
-#                                tinted and the model's is plain — neither draws a
-#                                border.
+#     ConversationTurn         → WidgetCard, a bubble: title = [avatar(role) +
+#                                role label], content = VerticalLayout of part
+#                                widgets. A finished turn of the model puts its
+#                                work in one card before its message. The user's
+#                                bubble is tinted and every other one is a card,
+#                                which is what tells the two apart.
 #     ConversationPart         → the part's `content` document (recursed), bare.
 #                                Code, a thinking block, an evaluation and a
 #                                permission request each keep a quiet tinted panel
@@ -276,18 +276,19 @@ function print_document(projection::ConversationTurnToWidgetComposite,
     body = VerticalLayout(CellVector(@computation _list_turn_children(ioms[], work[], work_card[])),
                           Cell(:left), Cell(projection.section_gap),
                           Cell(Fill), Cell(Content), Cell(nothing))
-    # A turn is a band and not a box. The user's band is tinted and the model's
-    # is plain, which is what tells the two apart — the same job a border did,
-    # done by a channel the content does not already use. It stays a card, so
-    # its chevron still folds it and the collapse reader below still finds
-    # the turn that a produced card came from.
+    # A turn is a bubble: a filled panel with the corners of the theme, so a
+    # person sees where one message ends and the next begins, as a chat shows
+    # it. The user's bubble is tinted and every other one is a card, which is
+    # what tells the two apart. It stays a card, so its chevron still folds it
+    # and the collapse reader below still finds the turn that a produced card
+    # came from.
     # A turn of notes is the editor speaking, not the person: it has the header
     # of no role of its own and no tint.
     editor = is_note_turn(t)
     card = WidgetCard(;
                       title = _role_header(projection, editor ? :editor : t.role),
                       content = body,
-                      variant = t.role === :user && !editor ? :tinted : :plain,
+                      variant = t.role === :user && !editor ? :tinted : :card,
                       collapsible = true)
     _follow_fold!(card, () -> t.collapsed)
     iomap = ConversationTurnToWidgetIoMap(projection, t, card, ioms, work, work_card)
