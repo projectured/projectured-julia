@@ -649,16 +649,18 @@ _committed_body(p, c) = c
 # content says what it is, so a frame is for the kinds it cannot say. Code and an
 # evaluation get a muted panel with a one-line tag; everything else — the active
 # typein, a committed paragraph, the kind chooser that already writes "Insert a
-# new … here" over itself — gets a `:plain` card, which draws nothing.
+# new … here" over itself — gets a `:card`, the surface of the theme inside its
+# border, which is what says that a person writes here and that the words they
+# type go in this box and not on the page behind it.
 #
-# It stays a card even when it draws nothing. The caret travels the path
-# `children[i].content.…`, and `content` is the card's own slot; a part that was
-# not a card would drop that step and the maps below would stop finding it.
+# The caret travels the path `children[i].content.…`, and `content` is the card's
+# own slot; a part that was not a card would drop that step and the maps below
+# would stop finding it.
 _part_chrome(content) =
     content isa EvaluatorForm ? (:muted, get_evaluation_kind_label(content)) :
     content isa ImageFile     ? (:muted, "picture")                 :
     _is_code(content)         ? (:muted, _kind_label(content))     :
-    (:plain, nothing)
+    (:card, nothing)
 
 function _make_draft_part_card(p, d::ConversationDraft, iomap_ref::Ref, i::Int, content, active::Bool)
     variant, tag = _part_chrome(content)
