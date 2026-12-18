@@ -9469,7 +9469,7 @@ WidgetCardToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                            #
                            # Neutral leaves the role to be said by the thing that says it well: the
                            # colored mark and word on the role line.
-                           tinted_border_color = color_transparent,
+                           tinted_border_color = _themed(StyleColor, theme, t -> t.border),
                            tinted_padding_color =
                                _themed(StyleColor, theme, t -> color_interpolate(t.muted, t.background, 0.5)),
                            tinted_content_color =
