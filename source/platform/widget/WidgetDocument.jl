@@ -2172,7 +2172,7 @@ and its header in every variant — only the panel behind them changes:
 | variant | fill | border |
 | --- | --- | --- |
 | `:card` | the theme's card color | the theme's border |
-| `:tinted` | the theme's accent | none |
+| `:tinted` | a neutral between the theme's muted color and its background | the theme's border |
 | `:muted` | the theme's muted color | none |
 | `:plain` | none | none |
 | `:row` | none at rest, the hover layer under the pointer, the selection band while the selection is inside it | none |
