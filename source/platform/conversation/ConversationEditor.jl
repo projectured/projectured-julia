@@ -524,6 +524,7 @@ as the root projection, chained through the widget→graphics pipeline (wrap in
     section_gap::Int = get_widget_style(nothing, :section_gap)
     section_padding::Inset = get_conversation_style(nothing, :section_indent)
     plain_color::StyleColor = get_conversation_style(nothing, :plain_color)
+    focus_ring::StyleColor = get_conversation_style(nothing, :focus_ring)
     placeholder_color::StyleColor = get_conversation_style(nothing, :placeholder_color)
     valid_color::StyleColor = get_conversation_style(nothing, :valid_color)
     invalid_color::StyleColor = get_conversation_style(nothing, :invalid_color)
@@ -545,6 +546,7 @@ function make_conversation_composer_projection(; theme = nothing, widget_theme =
                                  error_text = get_style(:error_text), section_gap = get_widget_style(widget_theme, :section_gap),
                                  section_padding = get_style(:section_indent),
                                  plain_color = get_style(:plain_color),
+                                 focus_ring = get_style(:focus_ring),
                                  placeholder_color = get_style(:placeholder_color),
                                  valid_color = get_style(:valid_color),
                                  invalid_color = get_style(:invalid_color),
@@ -671,11 +673,18 @@ function _make_draft_part_card(p, d::ConversationDraft, iomap_ref::Ref, i::Int, 
         _follow_draft!(_editable_body(p, content), d, p, iomap_ref,
                        vcat(lead, FieldReferenceStep("content")); dormant = true) :
         _committed_body(p, content)
+    # The part a person types in wears the focus ring while the draft holds the
+    # keyboard: it is a text of its own and no control, so its card carries the
+    # frame that says where a key goes.
+    style = editable ?
+        WidgetCardStyle(; border_color = Cell(@computation is_live_selection(d) ? p.focus_ring : nothing)) :
+        nothing
     card = WidgetCard(;
                       title = tag === nothing ? nothing :
                               WidgetLabel(tag; text_style = p.kind_text),
                       content = body,
                       variant = variant,
+                      style = style,
                       gestures = editable ? GestureBinding[_DRAFT_CARD_PRESS] : GestureBinding[])
     # A card passes a key to its content only while it holds a selection.
     followed = editable ? _follow_draft!(card, d, p, iomap_ref, lead; dormant = false) : card
