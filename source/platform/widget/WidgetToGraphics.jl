@@ -983,6 +983,8 @@ WidgetCompositeToGraphicsCanvas(theme; graphics_theme = nothing,
     content_color::StyleColor
     font::StyleFont             # measures the menu/toolbar band heights
     band_gap::Int               # gap below the toolbar band
+    band_item_gap::Int          # between the menu bar and the toolbar of one row
+    band_color::StyleColor      # the surface of a row that holds both bands
     band_line_stroke::StyleStroke   # the line under the menu bar and the toolbar, above the status bar
 end
 
@@ -990,13 +992,16 @@ WidgetShellToGraphicsCanvas(theme;
                             margin = inset_default, border = inset_default, padding = inset_default,
                             margin_color = color_transparent,
                             border_color = color_transparent,
-                            padding_color = _themed(StyleColor, theme, t -> t.background),
-                            content_color = _themed(StyleColor, theme, t -> t.background),
+                            padding_color = _themed(StyleColor, theme, t -> t.muted),
+                            content_color = _themed(StyleColor, theme, t -> t.muted),
                             font = _themed(StyleFont, theme, t -> t.font),
                             band_gap = _themed(Int, theme, t -> t.band_gap),
+                            band_item_gap = _themed(Int, theme, t -> t.bar_gap),
+                            band_color = _themed(StyleColor, theme, t -> t.chrome),
                             band_line_stroke = _themed(StyleStroke, theme, t -> StyleStroke(t.border, t.border_width))) =
     WidgetShellToGraphicsCanvas(margin, border, padding, margin_color, border_color,
-                                padding_color, content_color, font, band_gap, band_line_stroke)
+                                padding_color, content_color, font, band_gap, band_item_gap,
+                                band_color, band_line_stroke)
 
 @projection UntrackedCell struct WidgetTitlePaneToGraphicsCanvas
     measure::TextMeasure
@@ -1065,7 +1070,7 @@ WidgetSplitPaneToGraphicsCanvas(theme;
     padding_color::StyleColor
     content_color::StyleColor
     font::StyleFont
-    tab_strip_color::StyleColor           # the tab strip's own fill
+    tab_strip_color::StyleColor           # the tab strip's own fill, the surface of the chrome
     tab_color::StyleColor                 # an unselected tab
     tab_selected_color::StyleColor        # the selected tab's raised fill
     tab_text::StyleText
@@ -1090,12 +1095,12 @@ WidgetTabbedPaneToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                                  margin_color = color_transparent, border_color = color_transparent,
                                  padding_color = color_transparent, content_color = color_transparent,
                                  font = _themed(StyleFont, theme, t -> t.font),
-                                 tab_strip_color = _themed(StyleColor, theme, t -> t.muted),
+                                 tab_strip_color = _themed(StyleColor, theme, t -> t.chrome),
                                  tab_color = color_transparent,
                                  tab_selected_color = _themed(StyleColor, theme, t -> t.background),
                                  tab_text = _themed(StyleText, theme, t -> StyleText(t.font, t.muted_foreground)),
                                  tab_selected_text = _themed(StyleText, theme, t -> StyleText(t.selected_tab_font, t.foreground)),
-                                 page_color = color_transparent,
+                                 page_color = _themed(StyleColor, theme, t -> t.muted),
                                  graphics_style = _make_graphics_style(graphics_theme),
                                  tab_padding = _themed(Inset, theme, t -> t.tab_padding),
                                  corner_radius = _themed(Int, theme, t -> t.radius),
@@ -1145,7 +1150,7 @@ WidgetScrollPaneToGraphicsCanvas(theme; measure,
                                  margin = inset_default, border = inset_default, padding = inset_default,
                                  margin_color = color_transparent, border_color = color_transparent,
                                  padding_color = color_transparent,
-                                 content_color = _themed(StyleColor, theme, t -> t.background),
+                                 content_color = color_transparent,
                                  scroll_bar_thickness = _themed(Int, theme, t -> t.scroll_bar_thickness),
                                  lines_per_notch = 3, wheel_growth = 1.25) =
     WidgetScrollPaneToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color, padding_color,
@@ -4630,14 +4635,28 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
     # height draws as tall as the window.
     band_ctx = with_exact_size(ctx; width = has_width ? avail_w_cell : nothing,
                                     height = nothing)
+    # **A window with both bands draws them on one row**, the menu bar at the left
+    # and the toolbar after it, so the chrome takes one band's height and not two.
+    # The menu bar is as wide as its names, and the toolbar takes the rest of the
+    # row; both paint the surface of the chrome, so the row reads as one band. A
+    # window with one band draws that band across the row, as it did.
+    merged = w.menu_bar isa WidgetDocument && w.toolbar isa WidgetDocument
+    menu_ctx = merged ? with_exact_size(ctx; width = nothing, height = nothing) : band_ctx
     # Each named slot is reconciled by its field value and forced only in the
     # branch that renders it (a nil slot never re-projects). Each slot's reference
     # is extended into its field, so a reference inside a slot names the shell's
     # field and forward-maps back through the shell.
     mb_cell = make_reconciled_child_iomap_cell(() -> w.menu_bar,
-        c -> print_child(recursion, c, make_child_context(band_ctx, FieldReferenceStep("menu_bar"))))
+        c -> print_child(recursion, c, make_child_context(menu_ctx, FieldReferenceStep("menu_bar"))))
+    # The toolbar of a merged row takes the width that the menu bar leaves. The menu
+    # bar does not read the toolbar, so this closes no cycle.
+    tool_ctx = merged && has_width ?
+        with_exact_size(ctx; width = Cell(@computation max(0, Int(avail_w_cell[]) -
+                                                              _shell_band_width(mb_cell[]) -
+                                                              p.band_item_gap)),
+                             height = nothing) : band_ctx
     tb_cell = make_reconciled_child_iomap_cell(() -> w.toolbar,
-        c -> print_child(recursion, c, make_child_context(band_ctx, FieldReferenceStep("toolbar"))))
+        c -> print_child(recursion, c, make_child_context(tool_ctx, FieldReferenceStep("toolbar"))))
     sb_cell = make_reconciled_child_iomap_cell(() -> w.status_bar,
         c -> print_child(recursion, c, make_child_context(band_ctx, FieldReferenceStep("status_bar"))))
     tt_cell = make_reconciled_child_iomap_cell(() -> w.overlay,
@@ -4649,10 +4668,17 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
     # from what it holds, never from the shell, so reading it closes no cycle.
     bands = Cell(@computation begin
         cox, coy = _get_content_offset(geometry[])
-        menu_h = w.menu_bar isa WidgetDocument ? _shell_band_height(mb_cell[]) + line : 0
-        tool_h = w.toolbar isa WidgetDocument ? _shell_band_height(tb_cell[]) + p.band_gap + line : 0
+        menu_height = w.menu_bar isa WidgetDocument ? _shell_band_height(mb_cell[]) : 0
+        tool_height = w.toolbar isa WidgetDocument ? _shell_band_height(tb_cell[]) : 0
+        # On one row the row is as tall as the taller band, and the menu bar takes no
+        # height of its own; the line under the row belongs to the toolbar.
+        row_h = merged ? max(menu_height, tool_height) : tool_height
+        menu_h = (!merged && w.menu_bar isa WidgetDocument) ? menu_height + line : 0
+        tool_h = w.toolbar isa WidgetDocument ? row_h + p.band_gap + line : 0
         status_h = w.status_bar isa WidgetDocument ? _shell_band_height(sb_cell[]) + line : 0
-        (cox=cox, coy=coy, menu_h=menu_h, tool_h=tool_h,
+        (cox=cox, coy=coy, menu_h=menu_h, tool_h=tool_h, row_h=row_h,
+         menu_height=menu_height, tool_height=tool_height,
+         menu_width = merged ? _shell_band_width(mb_cell[]) : 0,
          content_y=coy + menu_h + tool_h, status_h=status_h)
     end)
     # The room inside the shell, down, less its insets and the bands above and
@@ -4674,16 +4700,19 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
     # when it has none, so a shell that hugs its content still shows it.
     places = Cell(@computation begin
         b = bands[]
-        menu_y = b.coy
-        tool_y = menu_y + b.menu_h
-        content_y = tool_y + b.tool_h
+        # On one row each band is centred on the height of the row, so a short menu
+        # bar sits in the middle of a taller toolbar and not at its top.
+        menu_y = merged ? b.coy + (b.row_h - b.menu_height) ÷ 2 : b.coy
+        tool_y = merged ? b.coy + (b.row_h - b.tool_height) ÷ 2 : b.coy + b.menu_h
+        content_y = b.content_y
         content_bottom = content_y
         w.content !== nothing && !has_height && (content_bottom += _shell_band_height(content_cell[]))
         _, ty = _get_inset_total(geometry[])
         status_y = has_height ? b.coy + outer_height[] - ty - b.status_h : content_bottom
         (menu_bar = menu_y, toolbar = tool_y, content = content_y,
          status_bar = status_y + (w.status_bar isa WidgetDocument ? line : 0),
-         menu_line = tool_y - line, tool_line = content_y - line, status_line = status_y)
+         menu_line = merged ? content_y - line : b.coy + b.menu_h - line,
+         tool_line = content_y - line, status_line = status_y)
     end)
     # The bands the shell draws, each with the iomap it holds and the cell of its top.
     # Which bands there are depends on the fields of the shell and not on how tall
@@ -4702,7 +4731,13 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
         w.overlay isa WidgetDocument && push!(out, (:overlay, tt_cell[]))
         out
     end)
-    get_band_left(name) = name === :overlay ? 0 : _get_content_offset(geometry[])[1]
+    # The toolbar of a merged row starts where the menu bar ends; every other band
+    # starts at the content edge of the shell.
+    get_band_left(name) =
+        name === :overlay ? 0 :
+        (name === :toolbar && merged) ?
+            _get_content_offset(geometry[])[1] + bands[].menu_width + p.band_item_gap :
+        _get_content_offset(geometry[])[1]
     get_band_top(name) = name === :overlay ? 0 : getproperty(places[], name)
     build = Cell(@computation begin
         elems = Any[]
@@ -4715,7 +4750,17 @@ function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShel
         end
         line_width = has_width ? Int(outer_width[]) :
             maximum((Int(cim.output.w[]) for (_, cim) in slots[] if cim.output isa GraphicsCanvas); init = 0)
+        # The surface of the chrome, behind every band above the content. A band
+        # paints no surface of its own — a toolbar inside a document is no chrome —
+        # so the shell carries it, and a band shorter than its row still reads as a
+        # band across the window.
+        chrome_height = bands[].content_y - bands[].coy - line
+        chrome_height > 0 && push!(elems, GraphicsRect(0, bands[].coy, line_width, chrome_height;
+                                                       color = p.band_color))
         for (field, line_name) in ((:menu_bar, :menu_line), (:toolbar, :tool_line), (:status_bar, :status_line))
+            # On one row the two bands share the line under the row, which the
+            # toolbar draws.
+            field === :menu_bar && merged && continue
             getproperty(w, field) isa WidgetDocument &&
                 push!(elems, GraphicsRect(0, getproperty(places[], line_name), line_width, line;
                                           color = p.band_line_stroke.color))
@@ -4746,6 +4791,9 @@ end
 
 # How tall a band's printed output is.
 _shell_band_height(cim) = cim.output isa GraphicsCanvas ? Int(cim.output.h[]) : 0
+
+# How wide a band's printed output is.
+_shell_band_width(cim) = cim.output isa GraphicsCanvas ? Int(cim.output.w[]) : 0
 
 # A shell renders several field-addressed children (`menu_bar`, `toolbar`,
 # `status_bar`, `content`, `overlay`), each wrapped at its band offset. Descend the leading
@@ -5754,8 +5802,9 @@ end
 # width, one tuple per tab — `(label, icon, icon_w, gap, x, rw, button_w, text_w,
 # badges, button_h)`, where `label` is the name as it is drawn, `x`/`rw` are the tab's
 # left edge and full width in strip coordinates, `button_w` and `button_h` are the
-# size of its close button (0 when the pane is not `closable`), `text_w` is the width
-# that the name takes, and `badges` holds a `(badge, box, width, height)` for each
+# size of its close button (0 when the pane is not `closable`, and 0 for the tab
+# whose name holds the caret), `text_w` is the width that the name takes, and
+# `badges` holds a `(badge, box, width, height)` for each
 # badge after the text — the new-tab button's box (`new_x`/`new_w`, `new_w` 0 when the
 # pane has no `new_tab`), the menu button's box (`menu_x`/`menu_w`, `menu_w` 0 while
 # it does not show), and `view_w`, the width of the part of the strip that scrolls.
@@ -5763,7 +5812,14 @@ end
 # The first six fields come in the order a positional destructure reads them.
 # `box` is the shape of the pane, `buttons` holds the size of the close button of
 # each tab as its IO map printed it, or `nothing` for a tab with none, and `slot_w`
-# is the width that the slot gives the strip, or `nothing` with no slot. In a slot,
+# is the width that the slot gives the strip, or `nothing` with no slot.
+#
+# **The close button takes no width of its own.** It is drawn at the right edge of
+# its tab, over the end of the name, so a tab is as wide as what it says. A tab is
+# never narrower than `_LEAST_CLOSE_NAME` buttons, so the part of it beside the
+# button still opens it.
+#
+# In a slot,
 # the names shrink so that the tabs fit, and a name that shrinks is cut with "…"
 # (`_compute_name_cap`). When the names at their least width do not fit, the menu
 # button shows at the right end of the slot, and the rest of the slot is the view of
@@ -5779,6 +5835,9 @@ function _tab_strip_geometry(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTabbe
     # starts in.
     _, em_h = _text_size(p.measure, p.font, "M")
     closable = w.closable === true
+    # The tab whose name holds the caret shows no close button, so the button never
+    # covers the text that a person is editing.
+    caret = _find_tab_name_range(get_stored_selection(w))
     # An icon and a button are a square of one line times `icon_size`, and the
     # row is as tall as the largest of them and the line.
     side = scale_length(em_h, p.icon_size)
@@ -5805,10 +5864,11 @@ function _tab_strip_geometry(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTabbe
             badges_w += p.label_gap + bw
             tab_h = max(tab_h, bh)
         end
-        button = (closable && i <= length(buttons)) ? buttons[i] : nothing
+        button = (closable && i <= length(buttons) &&
+                  !(caret !== nothing && caret.index == i)) ? buttons[i] : nothing
         button_w, button_h = button === nothing ? (0, 0) : button
-        button_gap = button_w > 0 ? p.label_gap : 0
-        rest_w = badges_w + iw + gap + button_w + button_gap + pad_left + pad_right
+        # The close button is no part of the width: it draws over the end of the name.
+        rest_w = badges_w + iw + gap + pad_left + pad_right
         push!(parts, (label, icon, iw, gap, rest_w, tw, badges, button_w, button_h))
         tab_h = max(tab_h, th, iw, button_h)
     end
@@ -5819,7 +5879,6 @@ function _tab_strip_geometry(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTabbe
     menu_w = 0
     natural_w = sum((part[5] + part[6] for part in parts); init = 0) + new_w
     if slot_w !== nothing && natural_w > slot_w && !isempty(parts)
-        caret = _find_tab_name_range(get_stored_selection(w))
         least = p.minimum_name_ems * first(_text_size(p.measure, name_fonts[2], "M"))
         # A name keeps at least the least width, or its own when that is less; the
         # name that holds the caret keeps its own.
@@ -5839,7 +5898,10 @@ function _tab_strip_geometry(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTabbe
     for (i, (label, icon, iw, gap, rest_w, tw, badges, button_w, button_h)) in enumerate(parts)
         text_w = shown[i]
         text_w < tw && (label = _cut_tab_name(p.measure, name_fonts, label, text_w))
-        rw = rest_w + text_w
+        # As wide as what the tab says. The button covers the end of the name, so a
+        # short name widens its tab to `_LEAST_CLOSE_NAME` buttons: the button then
+        # covers half of it at most, and the half beside it still opens the tab.
+        rw = rest_w + max(text_w, _LEAST_CLOSE_NAME * button_w)
         push!(tabs, (label, icon, iw, gap, x, rw, button_w, text_w, badges, button_h))
         x += rw
     end
@@ -5936,10 +5998,20 @@ function _get_tab_part(g, tab, xx::Int, yy::Int)
     (x <= xx < x + width && y <= yy < y + height) ? :close : :tab
 end
 
-# The close button of a tab: the output that its IO map printed, at its box.
-function _push_tab_close_button!(result, g, tab, close_iomap)
+# The close button of a tab: the output that its IO map printed, at its box, on
+# `fill`, the fill of the tab. The button stands over the end of the name, so it
+# draws on that fill from `gap` before it to the right edge of the tab, and covers
+# the letters under it rather than printing over them. `radius` rounds that patch
+# as the tab is rounded.
+function _push_tab_close_button!(result, g, tab, close_iomap; fill = nothing, radius = 0, gap = 0)
     box = _get_tab_button_box(g, tab)
     (box === nothing || close_iomap === nothing) && return
+    if fill !== nothing
+        # Only the letters under the button are covered: the space after it holds no
+        # text, and a patch that reached the edge of the tab would blank a part of
+        # the tab that shows something else.
+        push!(result, GraphicsRect(box[1] - gap, g.coy, box[3] + gap, g.height; color = fill))
+    end
     push!(result, _make_canvas(box[1], box[2], Any[close_iomap.output]))
 end
 
@@ -6114,8 +6186,10 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
         result = Any[]
         tab_radius = p.corner_radius
         tab_strip_color = _get_part_color(w, :tab_strip_color, p.tab_strip_color)
-        # The tab strip's own fill behind the whole tab row.
-        _push_panel!(result, cox, coy, g.strip_w, sel_h; fill=tab_strip_color, radius=tab_radius)
+        # The tab strip's own fill behind the whole tab row, across the pane and not
+        # only behind the tabs: the strip is a band of the chrome, so it reads as one
+        # line from edge to edge. With no slot the pane is as wide as its strip.
+        _push_panel!(result, cox, coy, max(g.strip_w, g.view_w), sel_h; fill=tab_strip_color)
         # Each tab is a canvas of its own in the strip, in the order of the tabs,
         # with no size of its own: the header of the tab, the image of its
         # `selector`. No other element of the strip is a canvas.
@@ -6125,8 +6199,13 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
             tab_color = _get_state_color(p, w, :tab; state)
             header = Any[]
             if i == active
-                # Active tab: a raised background pill.
-                _push_panel!(header, tx, coy, rw, sel_h; fill=tab_color, radius=tab_radius)
+                # Active tab: a raised pill, round where the tab rises out of the
+                # strip and square where it meets its page, so the tab and the page
+                # read as one surface.
+                is_color_transparent(tab_color) ||
+                    push!(header, GraphicsRect(tx, coy, rw, sel_h; color = tab_color,
+                                               radius_tl = tab_radius, radius_tr = tab_radius,
+                                               radius_br = 0, radius_bl = 0))
             end
             # A press on a tab opens it, and on a tab of a pane that drags tabs it
             # grabs it too.
@@ -6159,16 +6238,17 @@ function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::Widge
                                            _build_badge_elements(p.badge, badge, badge_box, bw, bh)))
                 badge_x += bw
             end
-            # The close button sits at the tab's right edge. The open tab always
-            # shows it. Another tab shows it only while the pointer is on its
-            # header or on the button: a cell of its own canvas reads the mouse
-            # target, so a move redraws that canvas and not the strip. The button
-            # keeps its place while it is hidden, so no tab changes its width.
+            # The close button sits at the tab's right edge, over the end of the
+            # name: a tab is as wide as what it says. Every tab shows it only while
+            # the pointer is on its header or on the button: a cell of its own
+            # canvas reads the mouse target, so a move redraws that canvas and not
+            # the strip. It draws on the fill of its tab, so it covers the letters
+            # under it. The tab whose name holds the caret has no button.
             close = Any[]
-            _push_tab_close_button!(close, g, tabs[i], i <= length(buttons) ? buttons[i] : nothing)
-            if i == active
-                append!(header, close)
-            elseif !isempty(close)
+            _push_tab_close_button!(close, g, tabs[i], i <= length(buttons) ? buttons[i] : nothing;
+                                    fill = state === :selected ? tab_color : tab_strip_color,
+                                    radius = tab_radius, gap = p.label_gap)
+            if !isempty(close)
                 n = length(tabs)
                 push!(header, GraphicsCanvas(Int32(0), Int32(0), Int32(0), Int32(0),
                                              CellVector(@computation _is_tab_header_under_pointer(w, i, n) ? close : Any[]),
@@ -6650,6 +6730,10 @@ function _tab_strip_coordinate(p::WidgetTabbedPaneToGraphicsCanvas, w::WidgetTab
     (x >= g.cox && x < g.cox + g.view_w) || return nothing
     x + _tab_scroll_offset(w, g, g.view_w)
 end
+
+# How many close buttons wide a tab is at the least, so that the button, which
+# covers the end of the name, leaves a part of the tab to press.
+const _LEAST_CLOSE_NAME = 2
 
 # The width of the line that marks the place where a dragged tab would land.
 const _TAB_DROP_LINE_WIDTH = 2
@@ -8709,8 +8793,8 @@ WidgetStatusBarToGraphicsCanvas(theme; measure,
                                 margin = inset_default, border = inset_default,
                                 padding = _themed(Inset, theme, t -> t.status_bar_padding),
                                 margin_color = color_transparent, border_color = color_transparent,
-                                padding_color = _themed(StyleColor, theme, t -> t.muted),
-                                content_color = _themed(StyleColor, theme, t -> t.muted),
+                                padding_color = _themed(StyleColor, theme, t -> t.chrome),
+                                content_color = _themed(StyleColor, theme, t -> t.chrome),
                                 label_text = _themed(StyleText, theme, _get_quiet_text),
                                 item_gap = _themed(Int, theme, t -> t.item_gap)) =
     WidgetStatusBarToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color,
@@ -9417,6 +9501,7 @@ end
     body_text::StyleText
     footer_text::StyleText
     header_color::StyleColor           # behind the title and the description
+    header_line_stroke::StyleStroke    # the line under the band of the header
     body_color::StyleColor             # behind the content
     footer_color::StyleColor           # behind the footer
     tinted_border_color::StyleColor
@@ -9457,7 +9542,10 @@ WidgetCardToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                            description_text = _themed(StyleText, theme, _get_quiet_text),
                            body_text = _themed(StyleText, theme, t -> StyleText(t.font, t.card_foreground)),
                            footer_text = _themed(StyleText, theme, _get_quiet_text),
-                           header_color = color_transparent, body_color = color_transparent,
+                           header_color = _themed(StyleColor, theme, t -> t.background),
+                           header_line_stroke =
+                               _themed(StyleStroke, theme, t -> StyleStroke(t.border, t.border_width)),
+                           body_color = color_transparent,
                            footer_color = color_transparent,
                            # The tint is NEUTRAL, and it is a step of depth rather than a change
                            # of hue. Two quiet surfaces nest — a band holds a panel — so they have
@@ -9492,7 +9580,7 @@ WidgetCardToGraphicsCanvas(theme; graphics_theme = nothing, measure,
                            chevron_nudge = _themed(Int, theme, t -> t.chevron_nudge)) =
     WidgetCardToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color, padding_color,
                                content_color, title_text, description_text, body_text, footer_text,
-                               header_color, body_color, footer_color,
+                               header_color, header_line_stroke, body_color, footer_color,
                                tinted_border_color, tinted_padding_color, tinted_content_color,
                                muted_border_color, muted_padding_color, muted_content_color,
                                plain_border_color, plain_padding_color, plain_content_color,
@@ -9554,6 +9642,9 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
     text_bound = authored_width > 0 ? max(0, authored_width + _get_space_total(box)[1] - pad_x) :
                  edge_w !== nothing ? max(0, Int(edge_w[]) - pad_x) : 0
     header_top = y
+    # The bottom of the ink of the header: the band of the head wraps the title and
+    # the description, and not the gap that follows them.
+    header_ink = y
     header_h = 0
     title_box = nothing
     title_text = _get_state_text(p, w, :title)
@@ -9564,6 +9655,7 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
         if inner isa GraphicsCanvas
             header_h = Int(inner.h[])
             max_content_width = max(max_content_width, Int(inner.w[]))
+            header_ink = y + header_h
             y += header_h + p.title_gap
         else
             y += p.title_gap
@@ -9575,6 +9667,7 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
                                                       drawn = _is_drawn_value(w.title) ? drawn : nothing)
         title_box = (padding, y, title_width, title_height)
         header_h = title_height
+        header_ink = y + title_height
         max_content_width = max(max_content_width, title_width); y += title_height + p.title_gap
     end
     if column > 0
@@ -9601,9 +9694,21 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
                               part = ConcreteReference(FieldReferenceStep("description"), EmptyReference()),
                               drawn = _is_drawn_value(w.description) ? drawn : nothing)
         max_content_width = max(max_content_width, description_width)
+        header_ink = y + description_height
         y += description_height + p.section_gap
     end
     header_bottom = y
+    # The band of the head stands the card's own padding under the title as well as
+    # over it, then its line, then the gap before the body. So the body begins under
+    # the band and nothing of it draws on the band.
+    header_fill = _get_state_color(p, w, :header)
+    header_rule = max(1, Int(p.header_line_stroke.width))
+    band_top = _get_sides_outside(box, :padding)[2]
+    band_h = 0
+    if !is_color_transparent(header_fill) && header_ink > header_top
+        band_h = (header_ink - band_top) + (header_top - band_top)
+        y = band_top + band_h + header_rule + p.title_gap
+    end
     body_top = y
     content = w.content
     # A collapsed card draws its header and nothing else. Reading `collapsed`
@@ -9674,8 +9779,20 @@ function _card_build(p, w, box::BoxGeometry, ctx, tim, cim)
     # nothing) behind the elements that fill it. They are the content, which the
     # box cuts: a title, a footer or a body larger than an authored size.
     first_content = length(surface) + 1
-    _push_panel!(surface, content_x, header_top, region_width, header_bottom - header_top;
-                fill = _get_state_color(p, w, :header))
+    # The head of a card spans it inside its border and keeps its top corners, so
+    # the title reads as the head of the group and not as a strip floating in it.
+    if band_h > 0
+        band_x, band_y, band_w, _ = _get_part_rect(box, :padding, card_width, card_height)
+        # The band lies inside the border of the card, so its corners follow the
+        # curve of that border from the inside and leave it drawn.
+        band_radius = max(0, p.corner_radius - (band_x - _get_part_rect(box, :border, card_width, card_height)[1]))
+        push!(surface, GraphicsRect(band_x, band_y, band_w, band_h; color = header_fill,
+                                    radius_tl = band_radius, radius_tr = band_radius,
+                                    radius_br = 0, radius_bl = 0))
+        is_color_transparent(p.header_line_stroke.color) ||
+            push!(surface, GraphicsRect(band_x, band_y + band_h - header_rule, band_w, header_rule;
+                                        color = p.header_line_stroke.color))
+    end
     append!(surface, header_elements)
     _push_panel!(surface, content_x, body_top, region_width, body_bottom - body_top;
                 fill = _get_state_color(p, w, :body))

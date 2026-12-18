@@ -271,7 +271,7 @@ in eleven groups:
 
 | Group | Example roles |
 | --- | --- |
-| Surfaces | `background`, `surface`, `surface_sunken`, `surface_inverse` |
+| Surfaces | `background`, `surface`, `surface_sunken`, `surface_chrome`, `surface_inverse` |
 | Texts | `text`, `text_muted`, `text_faint`, `text_on_accent` |
 | Lines | `border`, `border_strong`, `grid` |
 | Accent | `accent`, `accent_text`, `accent_tint`, `focus_ring` |

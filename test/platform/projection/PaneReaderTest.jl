@@ -975,11 +975,12 @@ end
     # A point on the x that is furthest to the left.
     leftmost_close() = (entry = first(sort([e for e in _nav_texts(backend) if e[1] == close_glyph]; by = e -> e[2]));
                         (entry[2] + 2, entry[3] + 2))
-    # The open tab shows its x; the first tab shows its x only under the pointer.
-    @test closes() == 1
+    # No tab shows its x at rest, not even the open one; a tab shows it under the
+    # pointer.
+    @test closes() == 0
     (x, y) = header()
     _nav_press!(editor, backend, MouseMove(x, y; time = 0.0))
-    @test closes() == 2
+    @test closes() == 1
     # The pointer on the x of the first tab, the x on the left: the x is the part
     # under the pointer, its button holds the mouse target, and the x stays.
     strip = _find_closable_strip(editor.iomap)
@@ -989,7 +990,7 @@ end
     (bx, by) = leftmost_close()
     _nav_press!(editor, backend, MouseMove(bx, by; time = 0.0))
     @test get_mouse_target(button) !== nothing
-    @test closes() == 2
+    @test closes() == 1
     @test PaneModule._find_pointed_tab_header(tree) == (group, 1)
     # A right click on the x opens the menu of its tab.
     answer = read_intent(editor.projection, nothing,

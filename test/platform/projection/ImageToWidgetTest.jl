@@ -118,9 +118,10 @@ function test_image_to_widget()
         # The card of a dashboard is a `WidgetCard` over the view of its content.
         file = ImageFile("card.png", _itw_make_picture(400, 300))
         card() = WidgetCard(; title = "Chart", content = make_document_view(file))
-        # A card 300 wide has 9 px of padding on each side.
-        @test _itw_find(_itw_draw(card(), 300; height = 600), :image) == [(:image, 9, 35, 282, 212)]
-        @test _itw_find(_itw_draw(card(), 600; height = 600), :image) == [(:image, 9, 35, 400, 300)]
+        # A card 300 wide has 9 px of padding on each side, and its content begins
+        # under the band of its head and the line under that band.
+        @test _itw_find(_itw_draw(card(), 300; height = 600), :image) == [(:image, 9, 44, 282, 212)]
+        @test _itw_find(_itw_draw(card(), 600; height = 600), :image) == [(:image, 9, 44, 400, 300)]
     end
 
     @testset "Ctrl+1 in a tab 200 wide draws the picture 400 by 300 and Ctrl+0 fits it again" begin
