@@ -56,6 +56,8 @@ with no styles holds the plain values of the default theme.
     error_prompt_text::ThemeText = TextRole(:error_text; font_role = :code)
     "The typed text of an editable part of the composer."
     plain_color::ThemeColor = ColorRole(:text)
+    "The frame around the part of a draft that holds the keyboard, so a person sees where a key goes."
+    focus_ring::ThemeColor = ColorRole(:focus_ring)
     "The placeholder of an empty part, and the static words of a kind chooser."
     placeholder_color::ThemeColor = ColorRole(:text_faint)
     "The value of a kind chooser that names a known kind."
