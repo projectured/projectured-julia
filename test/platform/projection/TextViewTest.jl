@@ -5,6 +5,7 @@
 # printed with one IO map and read with real keys and a real click, as the editor
 # reads them.
 
+using ProjecturedKernel.ClockModule: set_clock_time!
 using ProjecturedKernel.EventModule: KeyPress
 using ProjecturedKernel.GestureModule: MouseClick
 using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
@@ -170,6 +171,33 @@ end
         _text_view_is_caret_live(iomap) && continue
         @test iomap.output.elements[3].color.alpha == 0
     end
+end
+
+@testset "The caret of the text that holds the keyboard blinks on the clock" begin
+    # A print with a clock: the caret of the live view turns with it, half the turn
+    # on and half off, and a print with no clock keeps a caret that stands still.
+    ticking = RecursiveProjection(TypeDispatchingProjection(Pair{Type,Any}[
+        VerticalLayout => VerticalLayoutToGraphicsCanvas(),
+        TextView       => TextViewToGraphicsCanvas(),
+        TextBlock      => TextBlockToGraphicsCanvas(; measure),
+    ]))
+    watched = TextView(content)
+    page = VerticalLayout([watched])
+    context = PrinterContext()
+    clock = context.clock
+    ticking_iomap = print_document(ticking, nothing, page, context)
+    view = only(_text_view_collect(ticking_iomap, TextViewToGraphicsCanvasIoMap))
+    replace_selection!(page, concat_references(@reference(page, children[1]),
+                                               make_flat_caret_reference(2)))
+    mark = view.output.elements[3]
+    lit = view.projection.caret_color
+    period = view.projection.blink_period
+    set_clock_time!(clock, 0.0)
+    @test mark.color == lit
+    set_clock_time!(clock, period * 0.75)
+    @test mark.color.alpha == 0
+    set_clock_time!(clock, period * 1.25)
+    @test mark.color == lit
 end
 
 @testset "A key moves the caret of the view" begin
