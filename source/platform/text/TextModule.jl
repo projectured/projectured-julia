@@ -25,6 +25,7 @@ module TextModule
 
 using ..CellModule
 using ..CellStructModule
+using ..ClockModule
 using ..CollectionModule
 using ..DocumentModule
 using ..DomainModule
