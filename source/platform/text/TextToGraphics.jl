@@ -768,7 +768,7 @@ function print_document(p::TextToGraphics, recursion, styled::TextBlock, ctx)
     overlay = Cell(@computation _layout_overlay(p, spacing, styled, _get_stored_path(selection_cell[]),
                                                 lines.block_font, lines.places))
     is_live = Cell(@computation _is_live_selection(selection_cell[]))
-    marks = _make_selection_marks(p, overlay, is_live, space, ctx === nothing ? nothing : ctx.clock)
+    marks = _make_selection_marks(p, overlay, is_live, space, ctx isa PrinterContext ? ctx.clock : nothing)
     # `highlight_offset` keeps its value of 1 — the rasterized-image click path
     # (`_find_caret_at_element_point`) indexes the coord_map past the single
     # leading highlight element (the highlight sub-canvas, holding the per-row
