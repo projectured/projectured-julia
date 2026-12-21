@@ -84,6 +84,7 @@ find_first_baseline(iomap::TextToGraphicsIoMap) = unwrap_cell(iomap.first_baseli
     dormant_highlight_color::StyleColor
     highlight_radius::Int
     plain_color::StyleColor
+    blink_period::Float64       # seconds of one turn of the caret: half on, half off
 end
 
 """
@@ -104,7 +105,8 @@ one, and else at the default. The projection does not change: the IO map of the
 print carries the spacing that the print used.
 """
 function TextToGraphics(; start_x::Int=0, start_y::Int=0, measure::TextMeasure,
-                        line_spacing = SingleSpacing(), theme = nothing)
+                        line_spacing = SingleSpacing(), theme = nothing,
+                        blink_period = 1.0)
     TextToGraphics(start_x, start_y, measure, line_spacing,
                    get_text_style(theme, :caret),
                    get_text_style(theme, :dormant_caret),
@@ -112,7 +114,7 @@ function TextToGraphics(; start_x::Int=0, start_y::Int=0, measure::TextMeasure,
                    get_text_style(theme, :highlight),
                    get_text_style(theme, :dormant_highlight),
                    get_text_style(theme, :highlight_radius),
-                   _get_plain_text_color(theme))
+                   _get_plain_text_color(theme), Float64(blink_period))
 end
 
 # The colour of the plain text of `theme`: a cell that reads the scaled theme with
@@ -766,7 +768,7 @@ function print_document(p::TextToGraphics, recursion, styled::TextBlock, ctx)
     overlay = Cell(@computation _layout_overlay(p, spacing, styled, _get_stored_path(selection_cell[]),
                                                 lines.block_font, lines.places))
     is_live = Cell(@computation _is_live_selection(selection_cell[]))
-    marks = _make_selection_marks(p, overlay, is_live, space)
+    marks = _make_selection_marks(p, overlay, is_live, space, ctx === nothing ? nothing : ctx.clock)
     # `highlight_offset` keeps its value of 1 — the rasterized-image click path
     # (`_find_caret_at_element_point`) indexes the coord_map past the single
     # leading highlight element (the highlight sub-canvas, holding the per-row
@@ -794,7 +796,7 @@ end
 # `is_live` whether the selection is the live one. `p` gives their colors, their
 # width and the radius of the band, and they stand inside `space`, the space
 # around the text.
-function _make_selection_marks(p, overlay::Cell, is_live::Cell, space)
+function _make_selection_marks(p, overlay::Cell, is_live::Cell, space, clock = nothing)
     space_left, space_top, _, _ = space
     # Persistent overlay elements. Their geometry cells read the selection-
     # dependent `overlay`; a zero width hides them when inactive (the renderer
@@ -803,10 +805,18 @@ function _make_selection_marks(p, overlay::Cell, is_live::Cell, space)
     dormant_caret_color = p.dormant_caret_color
     caret_width = Int32(p.caret_width)
     cursor_rect = GraphicsRect(0, 0, 0, 0; color = caret_color)
-    # A dormant caret is drawn muted: the pane it belongs to still remembers where
-    # the caret is, and shows it, but the keyboard is not on it.
-    set_cell_computation!(getfield(cursor_rect, :color),
-                       () -> is_live[] ? caret_color : dormant_caret_color)
+    # The caret of the text that holds the keyboard blinks, so a person finds it
+    # among the words. It turns on `clock`, the animation clock of the editor, and
+    # reads that clock only while it blinks: a window with no caret of its own runs
+    # no animation and sleeps between its frames. A dormant caret is drawn in the
+    # dormant colour, which the theme leaves clear.
+    blink_period = p.blink_period
+    set_cell_computation!(getfield(cursor_rect, :color), function ()
+        is_live[] || return dormant_caret_color
+        (clock === nothing || blink_period <= 0) && return caret_color
+        turn = get_reactive_clock_time(clock) / blink_period
+        (turn - floor(turn)) < 0.5 ? caret_color : color_transparent
+    end)
     set_cell_computation!(getfield(cursor_rect, :x),
                           () -> (g = overlay[].cursor; g === nothing ? Int32(0) : Int32(g[1] + space_left)))
     set_cell_computation!(getfield(cursor_rect, :y),
