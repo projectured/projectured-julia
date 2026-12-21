@@ -103,15 +103,17 @@ line.
     highlight_color::StyleColor
     dormant_highlight_color::StyleColor
     highlight_radius::Int
+    blink_period::Float64       # seconds of one turn of the caret: half on, half off
 end
 
-TextViewToGraphicsCanvas(; theme = nothing) =
+TextViewToGraphicsCanvas(; theme = nothing, blink_period = 1.0) =
     TextViewToGraphicsCanvas(get_text_style(theme, :caret),
                              get_text_style(theme, :dormant_caret),
                              get_text_style(theme, :caret_width),
                              get_text_style(theme, :highlight),
                              get_text_style(theme, :dormant_highlight),
-                             get_text_style(theme, :highlight_radius))
+                             get_text_style(theme, :highlight_radius),
+                             Float64(blink_period))
 
 """
     TextViewToGraphicsCanvasIoMap
@@ -150,7 +152,8 @@ function print_document(p::TextViewToGraphicsCanvas, recursion, view::TextView, 
         _compute_selection_marks(layout.lines, _map_to_layout(layout, _get_stored_path(selection_cell[])))
     end))
     is_live = Cell(@computation _is_live_selection(selection_cell[]) && is_live_place(ctx))
-    marks = _make_selection_marks(p, overlay, is_live, ctx === nothing ? (0, 0, 0, 0) : ctx.space)
+    marks = _make_selection_marks(p, overlay, is_live, ctx === nothing ? (0, 0, 0, 0) : ctx.space,
+                                  ctx isa PrinterContext ? ctx.clock : nothing)
     drawing = Cell(@computation content[].output)
     elements = CellVector(Cell[Cell(marks.band), drawing, Cell(marks.caret)])
     canvas = GraphicsCanvas(Cell(Int32(0)), Cell(Int32(0)),
