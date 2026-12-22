@@ -1,17 +1,17 @@
 # The editor moves to Giulia
 
 > **Status (2026-12-17):** approved by the owner, after a discussion on 2026-12-16 and 2026-12-17. The owner decided
-> the points of section 2. The other choices are proposals of the assistant, which the owner approved with the plan. No
-> step started.
+> the points of section 2. The other choices are proposals of the assistant, which the owner approved with the plan. On
+> 2026-12-22 the owner accepted the changes of the converter, which are the rows 7 to 12 of section 2. No step started.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
-plan names three plans that are there, in `plan/pending/`:
+plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
 
 | Short name | File | State |
 |---|---|---|
 | the compiler | `the-compiler-compiles-itself.md` | in work |
-| the bound database | `the-program-is-a-bound-database.md` | approved, not started |
-| the macros | `the-macros-are-a-program-of-their-own.md` | approved, not started |
+| the bound database | `the-program-is-a-bound-database.md` | done |
+| the macros | `the-macros-are-a-program-of-their-own.md` | approved, step 1 (the probe) done |
 
 ## 1. The goal
 
@@ -35,6 +35,18 @@ commits, and 259 of them changed `source/`.
 | 4 | Background tasks run as in Julia: tasks and threads in one process, with shared memory. | the owner, 2026-12-17 |
 | 5 | The update of a live program is explicit work of the agent. Section 6 has the rule. | the owner, 2026-12-17 |
 | 6 | Each test is deterministic by itself. The tests change in Julia before the port. | the owner, 2026-12-17; [a test gives the same result each time](a-test-gives-the-same-result-each-time.md) |
+| 7 | A program makes the port, and it runs again when the editor or Giulia changes. It can port a part of the editor. It shows what is hard to port, and it can also serve other Julia programs. | the owner, 2026-12-22 |
+
+The rows 8 to 12 are proposals of the assistant for row 7. The owner accepted them on 2026-12-22. Section 3 has their
+rules.
+
+| | Proposal | Rejected |
+|---|---|---|
+| 8 | The report has all reasons why Giulia refuses a definition. | Only the first reason. The next one then shows only after Giulia has the first feature, and nobody sees which change helps most. |
+| 9 | The converter also works on a part that we choose by its tests, and the report counts three things. | Only the share of the accepted methods. It can be high while almost nothing runs. |
+| 10 | A replacement holds a hash of the Julia definition that it replaces. | A list without a hash. The editor changes each day, and an old replacement then hides a change. |
+| 11 | The converter is a general program. The rules of the editor are in files of their own. | One program with the rules of the editor inside. Each other Julia program then needs a copy. |
+| 12 | The report comes before the language steps. | The converter after six language steps. Its report can help to choose these steps. |
 
 **Rejected:**
 
@@ -45,7 +57,7 @@ commits, and 259 of them changed `source/`.
 ## 3. The way: one source until the switch
 
 **The Julia sources stay the only source until step 6.** A converter reads them and makes the Giulia program. Nobody
-edits the converted program.
+edits the converted program. So we can delete its store and make it again after each change of the editor or of Giulia.
 
 When Giulia does not accept a form, there are three ways. The first one that works is the right one:
 
@@ -55,6 +67,12 @@ When Giulia does not accept a form, there are three ways. The first one that wor
 3. **A replacement:** a definition that Giulia has in a form of its own, such as the read of a file or the body of a
    lock. The converter has a list of them, each one with its reason. Both forms must pass the same tests.
 
+**The converter does not guess.** If it has no exact rule for a form, it refuses the definition and reports it.
+
+**A replacement can get old.** Each one holds a hash of the Julia definition that it replaces, without its comments. If
+the hash differs, the converter does not use the replacement. It refuses the definition, and the report lists the
+replacement as old.
+
 About 700 of the 3,500 macro calls need a new form, because a macro call of Giulia contains only ordinary code. This is
 the first way: the macro in Julia accepts the new form too, so the source changes once.
 
@@ -62,6 +80,53 @@ the first way: the macro in Julia accepts the new form too, so the source change
 modules and stores the thing itself. So the converter asks Julia, and it keeps a table from each Julia definition to its
 number in Giulia. The numbers stay the same from run to run. Names that two modules share are then no problem. On
 2026-12-10, these were 2 of about 11,100 public names and 207 of about 8,300 private ones.
+
+**Until Giulia has macros, the converted program is only for tests.** The converter then expands the macros with Julia,
+and the expanded code is hard to read. The switch needs a program with its macros.
+
+### The report
+
+**The report has all reasons for each refused definition.** An example:
+
+```julia
+function get_total(items)
+    return sum(item -> item.size, items)
+end
+```
+
+On 2026-12-22, Giulia lacks three things for this function: the closure, the field of a value with an unknown type, and
+the function `sum`. The converter finds the reasons itself, with a table of the forms and functions that Giulia lacks. It
+also gives each definition to Giulia, so a table that is old or not complete shows as a difference.
+
+For each reason, the report has three numbers:
+
+| Number | What it helps to decide |
+|---|---|
+| the methods that need it | how much of the editor waits for it |
+| the methods that need only it | what we gain at once when Giulia gets it |
+| the places in the sources | few places are a reason to change the editor, and many places are a reason to change Giulia |
+
+**The report counts three things,** for each package and for the part that we chose:
+
+1. the methods that Giulia accepts;
+2. the methods that can run, because Giulia also accepts all that they need;
+3. the tests that give the result of Julia.
+
+**We choose a part by its tests.** We name some tests, and the converter takes each definition that they reach. Step 1
+decides how it finds them: by the names that the code uses, or by the lines that ran in Julia. The first part is the
+cells with their tests.
+
+### The general program and the rules of the editor
+
+The converter has two parts:
+
+- **The general program** knows Julia and Giulia. It has no name of the editor, and a test checks this.
+- **The rules of the editor** are files with data and code for this repository only: the list of the packages, the chosen
+  parts, the replacements, and the table of the numbers.
+
+Another Julia program needs only its own rules. The first use can be the Julia packages whose code step 5 takes. The
+general program is a Julia program, because it asks Julia for the names and the macros. It stays in this repository, in
+a folder of its own, because the repository of Giulia gives up its Julia code.
 
 ## 4. What the language needs
 
@@ -157,15 +222,27 @@ steps, in its section 16. The owner agreed to three rules:
   come before that plan.
 - The large proof at the end of each language plan comes after the JSON editor.
 
-So step 1 starts small, with the cells and their tests only. Of the 459 checks of the cells, 350 need only the first
-language steps. The others need the print, the search for free memory, tasks, or new code while the test runs.
+**The report comes first (accepted by the owner, 2026-12-22).** Part 1 of step 1 waits for no language step, because it
+reads Giulia as it is. It starts on the word of the owner. The order of the language steps stays, until the owner
+changes it after a look at the report.
 
-- [ ] **Step 1: the converter.** A Julia program in this repository. It reads the sources and puts each definition that
-  Giulia accepts into the branch `editor` of a store. It lists each other one with its first reason. It runs once a day,
-  and the report has the share of the accepted methods for each package.
-  *Done when* it runs for all packages, two runs on one commit give the same program, and the report agrees with section 4
-  to 3 points, or names the cause.
-  *Needs* step 4 of the plan of the bound database.
+The converted program starts small, with the cells and their tests only. Of the 459 checks of the cells, 350 need only
+the first language steps. The others need the print, the search for free memory, tasks, or new code while the test runs.
+
+- [ ] **Step 1: the converter,** with the rules of section 3. It has three parts:
+  - [ ] **Part 1: the report.** The general program reads the sources of all packages, and lists each definition that
+    Giulia refuses with all its reasons. It counts the accepted methods and the methods that can run.
+    *Done when* the report covers all packages and agrees with section 4 to 3 points, or names the cause. For each
+    definition, the table of the reasons and Giulia must also agree: both accept it, or both refuse it.
+  - [ ] **Part 2: the program.** The converter puts each accepted definition into the branch `editor` of a store. It has
+    the replacements with their hashes, and it can take a part that we choose by its tests.
+    *Done when* two runs on one commit into two empty stores give the same program, a changed Julia definition makes its
+    replacement old in the report, and a small Julia program that is not the editor goes through with rules of its own.
+  - [ ] **Part 3: the daily run.** The converter runs once a day, runs the tests that can run in both languages, and
+    compares the report with that of the day before.
+    *Done when* it ran on seven days in a row, and each report has the three counts of section 3.
+
+  *Needs* the plan of the bound database, which is done.
 - [ ] **Step 2: the language.** The plans A to E of section 4 and the plan of the macros. Each one has its own steps and
   its own approval by the owner.
   *Done when* all six are done. Steps 3 and 4 below start earlier, as soon as the plans that they need are done.
@@ -183,7 +260,7 @@ language steps. The others need the print, the search for free memory, tasks, or
   *Done when*, for each part, each test suite gives the results of Julia, and each difference has a reason that the owner
   accepted.
 - [ ] **Step 6: the switch.** The database becomes the source. This repository then holds the text form that the database
-  writes. The converter and the Julia sources go.
+  writes. The rules of the editor and the Julia sources go. The owner decides then where the general program stays.
   *Done when* three things are true: all suites agree for seven days in a row, the owner worked with the Giulia editor,
   and each program that stands on this editor has a plan of its own. **The owner gives the word for the switch.**
 
@@ -222,7 +299,7 @@ must be equal after each daily run, for the part that Giulia accepts:
 
 1. the outcome of each test;
 2. the document and the printed result after random key presses, for each example of the gallery that runs in both;
-3. the list of the replacements and the list in the repository.
+3. the list of the replacements and the list in the repository, with no old replacement in use.
 
 A difference stops the work on new code until its cause is known.
 
@@ -243,7 +320,9 @@ A difference stops the work on new code until its cause is known.
 - **A daily report that nobody reads.** The share of the accepted methods must not go down. A change that uses a new
   feature of Julia shows in the report of the next day.
 - **The replacements grow.** Each one is code that exists two times. The report counts them, and step 4 looks at the
-  list.
+  list. Each change of a replaced Julia definition also needs work on its replacement.
+- **The general program grows for programs that nobody ports.** It gets a rule only when the editor or a named program
+  needs it.
 - **The order of threads.** Julia has no fixed order, and a test in Giulia has one. A test that depends on the order can
   differ between the languages. Such a difference needs a reason and not only a second run. [The plan of the
   tests](a-test-gives-the-same-result-each-time.md) removes such tests before step 5.
