@@ -1,0 +1,30 @@
+"A small program for the tests of the converter."
+module SampleProgram
+
+"Defines a function that reads one field of a `Label`."
+macro define_reader(name)
+    return esc(:($(Symbol(:read_, name))(label::Label) = label.$name))
+end
+
+struct Label
+    size::Int
+    text::String
+end
+
+abstract type Shape end
+
+struct Box <: Shape
+    width::Int
+end
+
+mutable struct Holder{T}
+    value::T
+end
+
+const LIMIT = 10
+const TABLE = Dict{String, Int}()
+const SecondName = Label
+
+include("SampleMethods.jl")
+
+end # module

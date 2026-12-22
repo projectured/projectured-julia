@@ -1,0 +1,34 @@
+# The rules of the projectured editor for the converter. The last value of the file is the
+# `ProgramRules`, which the file that includes it must have.
+#
+# The packages of the program are those that hold its code. The packages of the tests,
+# the examples and the builds are not in the list.
+
+const EDITOR_ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
+const EDITOR_PREFIX = "Projectured"
+const LEAF_SUFFIXES = ("Test", "Example", "Repl", "Build")
+
+"The names of the packages whose entry includes code of `source/`, with the kernel and the platform first."
+function find_editor_packages()
+    is_code(name) = startswith(name, EDITOR_PREFIX) && !any(suffix -> endswith(name, suffix), LEAF_SUFFIXES)
+    names = filter(is_code, readdir(joinpath(EDITOR_ROOT, "package")))
+    first_names = ["ProjecturedKernel", "ProjecturedPlatform"]
+    return [first_names; filter(name -> !(name in first_names), names)]
+end
+
+for name in find_editor_packages()
+    @eval import $(Symbol(name))
+end
+
+"The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`."
+function find_editor_area(path::String)
+    parts = splitpath(path)
+    parts[1] == "source" || return "package"
+    return length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[2]
+end
+
+ProgramRules(
+    "the projectured editor", EDITOR_ROOT,
+    Module[getglobal(Main, Symbol(name)) for name in find_editor_packages()],
+    String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in find_editor_packages()],
+    find_editor_area)

@@ -1,0 +1,155 @@
+# Reads the files of the packages in the order of a load, and gives each definition
+# with the module that evaluates it.
+
+"""
+What the converter must know about one program.
+
+- `packages`: the root modules of the program. They are loaded.
+- `entries`: the first file of each package, in the order of `packages`.
+- `root`: the folder of the program. A file outside of it is no source of the program.
+- `area_of`: gives the part of the report for the path of a file, relative to `root`.
+"""
+struct ProgramRules
+    name::String
+    root::String
+    packages::Vector{Module}
+    entries::Vector{String}
+    area_of::Function
+end
+
+"""
+One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,
+`:abstract_type`, `:constant` or `:other`. `written` is the form of the source, and
+`form` is the form without macros of the program. `macro_name` names the macro that
+made the definition, and it is `nothing` for a definition that a person wrote.
+"""
+struct Definition
+    kind::Symbol
+    owner::Module
+    file::String
+    line::Int
+    written::Any
+    form::Any
+    macro_name::Union{Symbol, Nothing}
+end
+
+get_head(x) = x isa Expr ? x.head : nothing
+
+"The name of the macro that a call names, such as `@doc` for `Core.@doc`."
+function get_macro_name(callee)
+    callee isa Symbol && return callee
+    callee isa GlobalRef && return callee.name
+    get_head(callee) === :. && return get_macro_name(callee.args[end])
+    callee isa QuoteNode && return get_macro_name(callee.value)
+    return Symbol(string(callee))
+end
+
+function is_signature(x)
+    while get_head(x) === :where || get_head(x) === :(::) && length(x.args) == 2
+        x = x.args[1]
+    end
+    return get_head(x) === :call
+end
+
+is_short_method(x) = get_head(x) === :(=) && is_signature(x.args[1])
+
+mutable struct DefinitionReader
+    rules::ProgramRules
+    definitions::Vector{Definition}
+    failures::Vector{String}            # each form that the reader can not read, with its place
+end
+
+"The definitions of all packages of the program, and what the reader could not read."
+function read_program_definitions(rules::ProgramRules)
+    reader = DefinitionReader(rules, Definition[], String[])
+    for (package, entry) in zip(rules.packages, rules.entries)
+        read_file!(reader, parentmodule(package), entry)
+    end
+    return reader
+end
+
+function read_file!(reader::DefinitionReader, owner::Module, path::String)
+    path = normpath(path)
+    startswith(path, reader.rules.root) || return nothing
+    form = Meta.parseall(read(path, String); filename = path)
+    read_forms!(reader, owner, path, form.args, nothing, 1)
+    return nothing
+end
+
+function read_forms!(reader::DefinitionReader, owner::Module, path::String, forms, macro_name, line::Int)
+    for form in forms
+        form isa LineNumberNode && macro_name === nothing && (line = form.line)
+        read_form!(reader, owner, path, form, macro_name, line)
+    end
+    return nothing
+end
+
+function read_form!(reader::DefinitionReader, owner::Module, path::String, form, macro_name, line::Int)
+    form isa Expr || return nothing
+    head = form.head
+    if head in (:toplevel, :block)
+        read_forms!(reader, owner, path, form.args, macro_name, line)
+    elseif head === :module
+        inner = Base.invokelatest(getglobal, owner === Main || !isdefined(owner, form.args[2]) ? find_package(reader, form.args[2]) : owner, form.args[2])
+        read_forms!(reader, inner, path, form.args[3].args, nothing, line)
+    elseif head in (:using, :import, :export, :public, :meta, :incomplete)
+        nothing
+    elseif head === :call && form.args[1] === :include
+        read_file!(reader, owner, joinpath(dirname(path), compute_static_path(owner, path, form.args[end])))
+    elseif head === :macrocall
+        read_macro_call!(reader, owner, path, form, macro_name, line)
+    else
+        push!(reader.definitions, make_definition(reader, owner, path, form, macro_name, line))
+    end
+    return nothing
+end
+
+function find_package(reader::DefinitionReader, name::Symbol)
+    package = only(package for package in reader.rules.packages if nameof(package) === name)
+    holder = Module(:Holder)
+    Core.eval(holder, :(const $name = $package))
+    return holder
+end
+
+"The value of the path of an `include`. The path can use `@__DIR__` and the constants of the module."
+function compute_static_path(owner::Module, path::String, expression)
+    expression isa String && return expression
+    replace_folder(x) = get_head(x) === :macrocall && get_macro_name(x.args[1]) === Symbol("@__DIR__") ? dirname(path) :
+                        x isa Expr ? Expr(x.head, map(replace_folder, x.args)...) : x
+    return Core.eval(owner, replace_folder(expression))::String
+end
+
+function read_macro_call!(reader::DefinitionReader, owner::Module, path::String, form::Expr, macro_name, line::Int)
+    name = get_macro_name(form.args[1])
+    if name in HINT_MACROS
+        for inner in form.args[3:end]
+            get_head(inner) === :block ? read_forms!(reader, owner, path, inner.args, macro_name, line) :
+            inner isa Expr && !(get_head(inner) in (:., :string, :tuple)) &&
+                (name !== Symbol("@doc") || is_definition(inner)) && read_form!(reader, owner, path, inner, macro_name, line)
+        end
+        return nothing
+    end
+    if name !== Symbol("@kwdef") && !is_own_macro(reader.rules, owner, form.args[1])
+        push!(reader.definitions, Definition(:other, owner, path, line, form, expand_macros(reader.rules, owner, form), macro_name))
+        return nothing
+    end
+    expanded = try
+        Base.invokelatest(macroexpand, owner, form)
+    catch exception
+        push!(reader.failures, string(path, ":", line, ": ", name, ": ", first(sprint(showerror, exception), 200)))
+        push!(reader.definitions, Definition(:other, owner, path, line, form, Expr(:call, UnexpandedMacro(name)), something(macro_name, name)))
+        return nothing
+    end
+    read_form!(reader, owner, path, remove_hints(expanded), something(macro_name, name), line)
+    return nothing
+end
+
+is_definition(x) = get_head(x) in (:function, :struct, :abstract, :const, :macrocall, :block, :module, :primitive, :macro) || is_short_method(x) || get_head(x) === :(=)
+
+function make_definition(reader::DefinitionReader, owner::Module, path::String, form::Expr, macro_name, line::Int)
+    kind = form.head === :function ? (length(form.args) == 1 && !is_signature(form.args[1]) ? :function_name : :method) :
+           is_short_method(form) ? :method : form.head === :struct ? :struct : form.head === :abstract ? :abstract_type :
+           form.head === :const ? :constant : form.head === :macro ? :macro : :other
+    expanded = kind === :macro ? form : expand_macros(reader.rules, owner, form)
+    return Definition(kind, owner, path, line, form, expanded, macro_name)
+end

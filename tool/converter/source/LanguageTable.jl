@@ -1,0 +1,207 @@
+# What Giulia has, and the reasons for what it does not have.
+#
+# The table follows documentation/package/compiler/language.md of the repository of
+# Giulia. The report gives each definition to Giulia too, so a row that is old or
+# that is missing shows as a difference.
+
+"""
+Why Giulia refuses a definition. `kind` is a row of `REASON_ROWS`. `detail` names the
+function, the type or the macro that is missing, and it is empty for a form.
+"""
+struct Reason
+    kind::Symbol
+    detail::String
+end
+
+Reason(kind::Symbol) = Reason(kind, "")
+
+"""
+One kind of reason: the words of the report, and the plan of Giulia that brings the
+feature. The names of the plans are those of the plan of the port. Three other values
+say that no plan brings it:
+
+- `the converter`: Giulia has a form for it, and the converter does not write it yet.
+- `a rule of Giulia`: the plans of Giulia say that the language refuses it.
+- `no plan`: no plan names it.
+"""
+struct ReasonRow
+    text::String
+    plan::String
+end
+
+const REASON_ROWS = Dict{Symbol, ReasonRow}(
+    :closure => ReasonRow("a closure or a local function", "B, step 3"),
+    :call_of_value => ReasonRow("the call of a value", "B, step 3"),
+    :function_as_value => ReasonRow("a function as a value", "B, step 3"),
+    :type_assertion => ReasonRow("the type of a value or of a variable, `value::Type`", "B, step 3"),
+    :type_parameter => ReasonRow("a type parameter", "B, step 4"),
+    :type_as_value => ReasonRow("a union or a computed type as a value", "B, step 4"),
+    :type_as_argument => ReasonRow("an argument with the type `Type{T}`", "B, step 4"),
+    :tuple => ReasonRow("a tuple", "A, step 2"),
+    :named_tuple => ReasonRow("a named tuple", "A, step 2"),
+    :destructuring => ReasonRow("an assignment to several names", "A, step 2"),
+    :variable_arguments => ReasonRow("a variable number of arguments", "A, step 3"),
+    :splat => ReasonRow("`f(items...)`", "A, step 3"),
+    :interpolation => ReasonRow("a text with values inside", "A, step 4"),
+    :comprehension => ReasonRow("a list from a rule", "A, step 4"),
+    :broadcast => ReasonRow("a call with a point, `f.(items)`", "A, step 4"),
+    :regular_expression => ReasonRow("a regular expression", "A, step 4"),
+    :range => ReasonRow("a range as a value", "A, step 4"),
+    :range_with_step => ReasonRow("a loop over a range with a step", "A, step 4"),
+    :end_in_index => ReasonRow("`end` in an index", "A, step 4"),
+    :typed_list => ReasonRow("a list with a written type, `Type[a, b]`", "A, step 4"),
+    :many_indices => ReasonRow("an index with several parts, or a matrix", "A, step 4"),
+    :library_function => ReasonRow("a function of the library of Julia", "A, step 5"),
+    :library_type => ReasonRow("a type of the library of Julia", "A, step 5"),
+    :library_value => ReasonRow("a value of the library of Julia", "A, step 5"),
+    :library_macro => ReasonRow("a macro of the library of Julia", "A, step 5"),
+    :library_supertype => ReasonRow("a type below a type of the library of Julia", "A, step 5"),
+    :dictionary => ReasonRow("a dictionary or a set", "C, step 4"),
+    :weak_reference => ReasonRow("a weak reference", "C, step 4"),
+    :scoped_value => ReasonRow("a scoped value", "C, step 4"),
+    :computed_constant => ReasonRow("a constant with a computed value", "no plan"),
+    :global_state => ReasonRow("a global variable", "a rule of Giulia"),
+    :open_field => ReasonRow("a field of a value with an open type", "D"),
+    :open_operation => ReasonRow("an operation, an index or `length` of a value with an open type", "a rule of Giulia"),
+    :open_argument => ReasonRow("a value with an open type for a keyword with a smaller type", "no plan"),
+    :open_keywords => ReasonRow("a call with keywords on a value with an open type", "no plan"),
+    :value_operation => ReasonRow("an operation on a type that has it only in Julia, such as `==` of two structs", "A, step 5"),
+    :converted_value => ReasonRow("a value that Julia converts to the type of a field", "a rule of Giulia"),
+    :type_of_variable => ReasonRow("a variable or a result with values of two types", "a rule of Giulia"),
+    :result_type => ReasonRow("a method that calls itself, without a written result type", "the converter"),
+    :field_by_name => ReasonRow("a field whose name is a value, or a question about the fields of a type", "D"),
+    :task => ReasonRow("a task, a lock or a timer", "E"),
+    :file_or_process => ReasonRow("a file, a process or the network", "E"),
+    :c_call => ReasonRow("a call of C", "E"),
+    :own_macro => ReasonRow("a macro of the program", "macros"),
+    :unexpanded_macro => ReasonRow("a macro that does not expand after the load", "macros"),
+    :code_as_value => ReasonRow("code as a value", "macros"),
+    :evaluation => ReasonRow("`eval`", "no plan"),
+    :reflection => ReasonRow("a question about types or methods", "no plan"),
+    :method_of_library => ReasonRow("a method of a function of the library of Julia", "A, step 5"),
+    :method_of_language => ReasonRow("a method of an operator, of an index or of another function of the language", "no plan"),
+    :method_of_abstract_type => ReasonRow("a method with the name of an abstract type", "no plan"),
+    :method_of_value => ReasonRow("a method of a value, `(object::Type)(...)`", "no plan"),
+    :empty_index => ReasonRow("`object[]`", "no plan"),
+    :module_as_value => ReasonRow("a module as a value", "a rule of Giulia"),
+    :condition_in_value => ReasonRow("an `if` inside a value", "the converter"),
+    :block_in_value => ReasonRow("a block, a `let` or a `try` inside a value", "the converter"),
+    :assignment_in_value => ReasonRow("an assignment inside a value", "the converter"),
+    :jump_in_value => ReasonRow("a `return`, `break` or `continue` inside a value", "the converter"),
+    :try_in_value => ReasonRow("a `try` that gives a variable its value", "the converter"),
+    :let_block => ReasonRow("a `let` block", "the converter"),
+    :chained_comparison => ReasonRow("a chained comparison with a call in the middle", "the converter"),
+    :compound_assignment => ReasonRow("`+=` with a call on its left side", "the converter"),
+    :break_of_two_loops => ReasonRow("a `break` in a loop over two lists", "the converter"),
+    :top_level_code => ReasonRow("code at the top level", "the converter"),
+    :other_form => ReasonRow("another form of Julia", "the converter"),
+)
+
+get_reason_text(reason::Reason) =
+    isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
+
+"""
+The reasons that only the checker of Giulia finds, because they need the types of all
+values. Each row has the form of the message and the kind of the reason.
+"""
+const MESSAGE_ROWS = Pair{Regex, Symbol}[
+    r"^the field \S+ needs a value of an exact type" => :open_field,
+    r"^a call with keywords needs a value of an exact type" => :open_keywords,
+    r"needs a value of an exact type" => :open_operation,
+    r"takes values of (one|an) exact type" => :open_operation,
+    r" has no field |^the result of |^\S+ is Union\{" => :type_of_variable,
+    r"^the keyword \S+ of " => :open_argument,
+    r"calls itself (and|through) " => :result_type,
+    r"^field \S+ needs " => :converted_value,
+    r" needs | compares no struct " => :value_operation,
+]
+
+"The messages that say only that another definition is not there."
+const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets "
+
+"The types of Julia that Giulia has, with their names there."
+const GIULIA_TYPES = Dict{Any, String}(
+    Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",
+    UInt64 => "UInt64", UInt32 => "UInt32", UInt16 => "UInt16", UInt8 => "UInt8",
+    Float64 => "Float64", Float32 => "Float32", Char => "Char", Symbol => "Symbol",
+    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType",
+    Any => "Any", Exception => "Exception", ErrorException => "ErrorException",
+    Ptr{UInt8} => "Ptr{UInt8}")
+
+"The operators of Julia that Giulia has. The number is the count of the values."
+const GIULIA_OPERATORS = Dict{Any, String}(
+    (+) => "+", (-) => "-", (*) => "*", (/) => "/", (^) => "^", (<) => "<", (>) => ">",
+    (<=) => "<=", (>=) => ">=", (==) => "==", (!=) => "!=", (===) => "===", (!==) => "!==",
+    (&) => "&", (|) => "|", (<<) => "<<", (>>>) => ">>>")
+
+"The functions of Julia that Giulia has."
+const GIULIA_FUNCTIONS = Dict{Any, String}(
+    length => "length", push! => "push!", pop! => "pop!", copy => "copy",
+    codeunit => "codeunit", ncodeunits => "ncodeunits", div => "div", rem => "rem",
+    xor => "xor", typeof => "typeof", error => "error", objectid => "objectid",
+    sqrt => "sqrt", round => "round", reinterpret => "reinterpret", throw => "throw",
+    rethrow => "rethrow", GC.gc => "GC.gc")
+
+"The functions of Julia that belong to a feature with a plan of its own."
+const FUNCTION_REASONS = Dict{Symbol, Symbol}()
+
+for (kind, names) in (
+        :reflection => (:hasmethod, :methods, :which, :supertype, :subtypes, :nameof, :parentmodule, :isabstracttype,
+                        :isconcretetype, :ismutable, :ismutabletype, :isstructtype, :names, :typename,
+                        :unwrap_unionall, :return_types, :code_typed, :methodswith, :invoke, :invokelatest,
+                        :getglobal, :moduleroot, :typeintersect, :typejoin,
+                        :rewrap_unionall, :pkgdir, :pathof),
+        :field_by_name => (:getfield, :setfield!, :getproperty, :setproperty!, :fieldnames, :fieldtype, :fieldtypes,
+                           :fieldcount, :fieldname, :nfields, :hasfield, :hasproperty, :propertynames, :isdefined),
+        :evaluation => (:eval, :include_string, :parseall, :evalfile, :include),
+        :task => (:schedule, :wait, :notify, :yield, :lock, :unlock, :trylock, :islocked, :current_task,
+                  :task_local_storage, :istaskdone, :istaskfailed, :istaskstarted, :fetch, :put!, :take!, :bind,
+                  :errormonitor, :threadid, :nthreads, :sleep, :timedwait, :maybe_wait),
+        :scoped_value => (:with, :with_logger),
+        :file_or_process => (:open, :read, :readdir, :readline, :readlines, :eachline, :mkpath, :mkdir, :rm, :cp,
+                             :mv, :isfile, :isdir, :stat, :lstat, :mtime, :run, :pipeline, :joinpath, :pwd,
+                             :homedir, :tempname, :tempdir, :mktempdir, :mktemp, :close, :flush, :ispath, :islink,
+                             :watch_folder, :watch_file, :abspath, :realpath, :normpath, :dirname, :basename,
+                             :splitext, :splitdir, :splitpath, :relpath, :isabspath, :expanduser, :kill, :getpid,
+                             :filesize, :touch, :readchomp, :process_running, :process_exited, :connect, :listen),
+        :weak_reference => (:finalizer, :finalize)), name in names
+    FUNCTION_REASONS[name] = kind
+end
+
+"The functions of Julia whose place the language takes, so that no library can give them a method."
+const LANGUAGE_FUNCTIONS = Set{Any}([keys(GIULIA_OPERATORS)..., keys(GIULIA_FUNCTIONS)..., getindex, setindex!, convert])
+
+"The types of Julia that belong to a feature with a plan of its own."
+const TYPE_REASONS = Dict{Symbol, Symbol}(
+    :Dict => :dictionary, :Set => :dictionary, :IdDict => :dictionary, :IdSet => :dictionary,
+    :WeakKeyDict => :weak_reference, :WeakRef => :weak_reference, :BitSet => :dictionary,
+    :AbstractDict => :dictionary, :AbstractSet => :dictionary, :ImmutableDict => :dictionary,
+    :Tuple => :tuple, :NTuple => :tuple, :NamedTuple => :named_tuple, :Regex => :regular_expression,
+    :RegexMatch => :regular_expression, :Function => :function_as_value, :ScopedValue => :scoped_value,
+    :Channel => :task, :ReentrantLock => :task, :Condition => :task, :GenericCondition => :task, :Event => :task,
+    :Timer => :task, :Task => :task, :Semaphore => :task, :AbstractLock => :task, :Atomic => :task,
+    :Process => :file_or_process, :Cmd => :file_or_process, :TCPSocket => :file_or_process,
+    :IOStream => :file_or_process, :Module => :module_as_value, :Expr => :code_as_value,
+    :LineNumberNode => :code_as_value, :QuoteNode => :code_as_value, :GlobalRef => :code_as_value,
+    :Method => :reflection, :TypeVar => :reflection, :UnionAll => :reflection, :UnitRange => :range,
+    :StepRange => :range, :AbstractRange => :range, :AbstractUnitRange => :range)
+
+"The macros of Julia whose call only gives a hint to the compiler. The converter takes the code inside."
+const HINT_MACROS = Set{Symbol}(Symbol.((
+    "@inline", "@noinline", "@nospecialize", "@specialize", "@inbounds", "@propagate_inbounds",
+    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__")))
+
+"The macros of Julia that belong to a feature with a plan of its own."
+const MACRO_REASONS = Dict{Symbol, Symbol}(
+    Symbol("@async") => :task, Symbol("@spawn") => :task, Symbol("@lock") => :task, Symbol("@sync") => :task,
+    Symbol("@atomic") => :task, Symbol("@atomicswap") => :task, Symbol("@atomicreplace") => :task,
+    Symbol("@threads") => :task, Symbol("@r_str") => :regular_expression, Symbol("@ccall") => :c_call,
+    Symbol("@cfunction") => :c_call, Symbol("@eval") => :evaluation, Symbol("@invoke") => :reflection,
+    Symbol("@invokelatest") => :reflection, Symbol("@generated") => :evaluation, Symbol("@cmd") => :file_or_process)
+
+"The words that no name of a program can be."
+const RESERVED_NAMES = Set{String}(split(
+    "baremodule begin break catch const continue do else elseif end export false finally for function global if import let " *
+    "local macro module quote return struct true try using while new requires provides declares isa in where nothing Inf NaN " *
+    "Inf32 NaN32 length push! pop! copy codeunit ncodeunits div rem xor typeof error fix_address! free_address! objectid " *
+    "hasmethod reinterpret sqrt round ccall throw rethrow Int Any Vector Ptr Union Cvoid"))

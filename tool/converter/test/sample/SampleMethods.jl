@@ -1,0 +1,32 @@
+function get_total(items)
+    return sum(item -> item.size, items)
+end
+
+get_area(box::Box) = box.width * box.width
+
+function describe(label::Union{Nothing, SecondName})
+    isnothing(label) && return "none"
+    return label.size > LIMIT ? "large" : "small"
+end
+
+function choose(count::Int)
+    result = if count > 1
+        "many"
+    else
+        "one"
+    end
+    count += 1
+    return result
+end
+
+@define_reader size
+
+measure(box::Box) = get_area(box)
+measure(name::String) = get(TABLE, name, 0)
+measure_any(value) = measure(value)
+measure_total(items) = get_total(items)
+measure_box(box::Box) = get_area(box)
+
+open_holder(holder::Holder{T}) where {T} = holder.value
+get_label_type() = Label
+Shape(width::Int) = Box(width)

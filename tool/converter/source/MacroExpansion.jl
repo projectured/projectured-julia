@@ -1,0 +1,73 @@
+# Expands the macros of the program with Julia. A macro of a library stays as a mark,
+# so the report names it and does not show the code that it makes.
+
+"Stands in the place of a macro of a library. The other parts of the call follow it."
+struct LibraryMacro
+    name::Symbol
+end
+
+"Stands in the place of a macro that does not expand after the load of its module."
+struct UnexpandedMacro
+    name::Symbol
+end
+
+"The module at the root of `owner`."
+function find_root_module(owner::Module)
+    while parentmodule(owner) !== owner && parentmodule(owner) !== Main
+        owner = parentmodule(owner)
+    end
+    return owner
+end
+
+is_own_module(rules::ProgramRules, owner::Module) = find_root_module(owner) in rules.packages
+
+function is_own_macro(rules::ProgramRules, owner::Module, callee)
+    value = try
+        Base.invokelatest(Core.eval, owner, callee)
+    catch
+        return false
+    end
+    return value isa Function && is_own_module(rules, parentmodule(value))
+end
+
+"The form without the macros of the program, or with a mark when a macro does not expand."
+function expand_macros(rules::ProgramRules, owner::Module, form)
+    marked = mark_library_macros(rules, owner, form)
+    has_macro_call(marked) || return marked
+    expanded = try
+        Base.invokelatest(macroexpand, owner, marked)
+    catch
+        return replace_macro_calls(marked)
+    end
+    return remove_hints(expanded)
+end
+
+has_macro_call(x) = x isa Expr && (x.head === :macrocall || x.head !== :quote && any(has_macro_call, x.args))
+
+replace_macro_calls(x) = !(x isa Expr) ? x : x.head === :macrocall ? Expr(:call, UnexpandedMacro(get_macro_name(x.args[1]))) :
+                         Expr(x.head, map(replace_macro_calls, x.args)...)
+
+function mark_library_macros(rules::ProgramRules, owner::Module, x)
+    x isa Expr || return x
+    x.head === :quote && return x
+    if x.head === :macrocall
+        name = get_macro_name(x.args[1])
+        arguments = Any[mark_library_macros(rules, owner, argument) for argument in x.args[3:end]]
+        is_own_macro(rules, owner, x.args[1]) && return Expr(:macrocall, x.args[1], x.args[2], arguments...)
+        name in HINT_MACROS && !isempty(arguments) && return arguments[end]
+        name === Symbol("@raw_str") && return arguments[1]
+        return Expr(:call, LibraryMacro(name), arguments...)
+    end
+    return Expr(x.head, Any[mark_library_macros(rules, owner, argument) for argument in x.args]...)
+end
+
+"The form without the notes that a macro leaves for the compiler of Julia."
+function remove_hints(x)
+    x isa Expr || return x
+    x.head in (:quote, :inert) && return x
+    arguments = Any[remove_hints(argument) for argument in x.args if !is_hint(argument)]
+    x.head === :escape && return arguments[1]
+    return Expr(x.head, arguments...)
+end
+
+is_hint(x) = get_head(x) in (:meta, :inbounds, :loopinfo, :aliasscope, :popaliasscope, :inline, :noinline)
