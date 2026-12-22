@@ -51,7 +51,7 @@ rules of the rows 8 to 12, and [section 7](#the-declarations-of-sdl) has those o
 | 10 | A replacement holds a hash of the Julia definition that it replaces. | A list without a hash. The editor changes each day, and an old replacement then hides a change. |
 | 11 | The converter is a general program. The rules of the editor are in files of their own. | One program with the rules of the editor inside. Each other Julia program then needs a copy. |
 | 12 | The report comes before the language steps. | The converter after six language steps. Its report can help to choose these steps. |
-| 13 | The converter takes the declarations of SDL that the editor uses from the Julia package `SimpleDirectMediaLayer`. | Declarations that we write by hand: we must keep them equal to the package until the switch. All declarations from the C headers: more work, and the editor uses less than a tenth of the functions. |
+| 13 | The converter takes the declarations of SDL that the editor uses from the Julia package `SimpleDirectMediaLayer`. | Declarations that we write by hand: we must keep them equal to the package until the switch. All declarations from the C headers: more work, and the editor uses less than a tenth of the functions. *The branches `sdl3-port` and `sdl3-jll` replace this package with one of our own. Section 7 has both cases.* |
 
 **Rejected:**
 
@@ -293,7 +293,7 @@ Giulia can call C, but it can not load a Julia package. Step 5 needs one of thes
 
 | Package | Used by | Way |
 |---|---|---|
-| SimpleDirectMediaLayer | the window | the converter takes the declarations that the editor uses, and they call the C library |
+| SimpleDirectMediaLayer, or ProjecturedSDL3Library when the branches for SDL 3 land | the window | the converter takes the declarations that the editor uses, and they call the C library |
 | X11, FFMPEG, the ODBC driver | the window, the video, ODBC | call the C library |
 | HTTP, JSON3 | the web backend, the models, the language server, MCP | the converter takes the code, or a C library takes its place |
 | ModelContextProtocol, AgentClientProtocol, ClaudeCodeACP | the MCP server, the agents | the converter takes the code |
@@ -339,6 +339,22 @@ Nobody tested this way. It needs work at these points:
   of the system. A comparison with Julia must use the same files on both sides, because another version can draw a text in
   another way. **Open:** how a release of the Giulia editor gets these files.
 - **The licence.** The package has the MIT licence, so its notice stays with the declarations.
+
+**When the branches for SDL 3 land.** The branches `sdl3-port` and `sdl3-jll` move the SDL backend to SDL 3. On 2026-12-22 they
+are not on `main`, and nobody decided whether they land. There the backend uses `ProjecturedSDL3Library`, a package of this
+repository, and its file `Sdl3Api.jl` has the declarations. Clang.jl makes this file from the C headers. The way stays the
+same: the converter takes the declarations that the editor uses. These points change:
+
+- The converter reads a package of the editor there, so the rules need no foreign package. It must still take only the used
+  definitions, because the file has 1,468 functions and 179 structs. The counts in the table above are only for
+  SimpleDirectMediaLayer.
+- An enumeration is a plain integer there, such as `const SDL_BlendMode = Uint32`. So it needs no replacement.
+- A call has the form `@ccall libsdl3.SDL_RenderFillRect(renderer::Ptr{SDL_Renderer}, rect::Ptr{SDL_FRect})::Bool`. So the
+  converter must write the macro `@ccall`.
+- The library files are those of SDL3, SDL3_ttf and SDL3_image.
+
+The parameters without a type and the need for `Ref` stay. The method of `getproperty` for `SDL_Event` stays too, and the event
+holds 128 bytes there.
 
 ## 8. The measures of step 4
 
