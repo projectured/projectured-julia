@@ -334,6 +334,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             end, name...) end)
         name = get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure))
         @test startswith(name, "SampleProgram.measure(box::Box, count = 1; scale = ") && endswith(name, ", name...)") && !occursin('\n', name)
+        # The file of a record has one space between two words, and so has the name of a definition.
+        form = :(function measure(box::Box; prefix = " a  text") end)
+        @test get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
         @test count_day(first_day, "").methods == 21 && count_day(first_day, "").accepted == 14
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 

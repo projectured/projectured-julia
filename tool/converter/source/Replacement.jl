@@ -63,7 +63,7 @@ end
 """
 The name of a definition: its module and its name, and for a method also the arguments as the
 source has them. A method without a name of its own, such as the call of a struct, has the
-text in front of its arguments as its name. The name is one line.
+text in front of its arguments as its name. The name is one line, with one space between two words.
 """
 function get_definition_name(names::ProgramNames, definition::Definition, thing::Union{Thing, Nothing})
     definition.kind === :method || return get_thing_key(names, thing)
@@ -72,11 +72,11 @@ function get_definition_name(names::ProgramNames, definition::Definition, thing:
     is_keywords(argument) = get_head(argument) === :parameters
     keywords = [print_plain(keyword) for argument in call.args[2:end] if is_keywords(argument) for keyword in argument.args]
     values = [print_plain(argument) for argument in call.args[2:end] if !is_keywords(argument)]
-    return string(name, "(", join(values, ", "), isempty(keywords) ? "" : string("; ", join(keywords, ", ")), ")")
+    return replace(string(name, "(", join(values, ", "), isempty(keywords) ? "" : string("; ", join(keywords, ", ")), ")"), r"\s+" => " ")
 end
 
-"The text of an argument on one line."
-print_plain(x) = get_head(x) === :kw ? string(print_plain(x.args[1]), " = ", print_plain(x.args[2])) : replace(sprint(print, remove_lines(x)), r"\s+" => " ")
+"The text of an argument."
+print_plain(x) = get_head(x) === :kw ? string(print_plain(x.args[1]), " = ", print_plain(x.args[2])) : sprint(print, remove_lines(x))
 
 remove_lines(x) = x isa Expr ? Expr(x.head, Any[remove_lines(part) for part in x.args if !(part isa LineNumberNode)]...) : x
 

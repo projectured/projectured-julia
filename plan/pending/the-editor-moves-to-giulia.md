@@ -6,7 +6,7 @@
 > the report, is done (2026-12-22). Section 12 has its results, and section 13 has what the owner decided about the features
 > that no plan of Giulia had. Part 2 of step 1, the program, is done too (2026-12-22). Section 14 has its design, its results
 > and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
-> ran on seven days in a row.
+> ran on seven days in a row. Since 2026-12-22 the converted program starts with the library of Giulia (section 16).
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -703,7 +703,32 @@ The command ran on this machine with one commit of the editor (9461a49b1) and tw
   `get_link_target(link::ReferencedDocument)`. The Julia sources can get these types.
 - **Giulia does not check code that can never run.** It accepts a method that calls a missing function there. The report names no
   difference when Giulia says for another method that this function is not there.
-- **Giulia has a library now,** with functions for texts and numbers such as `isempty`, `max` and `startswith`. It is a program that another
-  program takes with a merge. The converter does not take it yet, so its report still counts these functions as missing. This is
-  the next work on the converter. The report can not say yet how many methods gain, because the library has `isempty` only for a text, and `max` only
-  for two kinds of numbers.
+- **Giulia has a library now,** with functions for texts and numbers such as `isempty`, `max` and `startswith`. The numbers of the
+  table above are without it. Section 16 has the work that takes it.
+
+## 16. The library of Giulia
+
+**The result (2026-12-22):** RESULT
+
+### The design
+
+These points are proposals of the assistant:
+
+- **The converter reads the library from the checkout of Giulia,** in its folder `library`. No table of the converter names a function of the
+  library. The library grows with step 5 of plan A, and the daily run takes its new functions without a change here.
+- **The program starts with the library.** The store loads the library into a branch, and the program of the converter begins as a copy of this
+  branch. So the branch `editor` has the library too, and the things of the library keep their numbers there.
+- **A function of the library is one that `Base` exports with the same name.** The library also has helpers, such as `is_continuation`. The
+  converter does not call them, because no function of Julia has their names.
+- **An equal name gets the name of its module as an ending,** as two equal names of the editor do. Giulia could show such names with a number behind them,
+  but then the text of a definition would depend on numbers. Today no definition of the editor has such a name.
+- **The editor can add a method to a function of the library.** It does so for `isempty`, with eight methods. The number of such a method follows from the number of
+  the function and from the types.
+- **A call that the library does not take has a reason of its own.** The library has fewer kinds of values than Julia. The converter
+  finds a wrong count of values and a keyword that is not there, such as in `floor(Int, x)`. The checker of Giulia finds the types. It says the same thing
+  when a method of the editor is missing, so the converter asks Julia whether a method of the editor takes these types.
+- **A wrong method of the editor for `isempty` blocks no other definition,** because most calls of `isempty` take a method of the library.
+
+### What it found
+
+FOUND
