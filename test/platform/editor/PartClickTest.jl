@@ -39,7 +39,7 @@ using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOper
     ShowSelectionOperation, WrappingOperation, find_document_path, get_mouse_target,
     get_wrapped_operation
 using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep
-using ProjecturedKernel.SelectionModule: get_selection, replace_selection!
+using ProjecturedKernel.SelectionModule: clear_selection!, get_selection, replace_selection!
 using ProjecturedPlatform.GraphicsModule: BoxPlace, GraphicsCanvas, GraphicsDocument,
     GraphicsPointerShape, GraphicsRect, GraphicsText, GraphicsTheme, GraphicsViewport,
     RegionReferenceStep, compute_child_box_place, compute_node_box, find_reference_box
@@ -413,11 +413,14 @@ function _pc_double_press!(session, x, y, modifiers)
 end
 
 # A move into (x, y) from outside the window, so the part under the point is
-# entered anew: the mouse target that it leaves at the root.
-function _pc_move!(session, x, y)
+# entered anew: the mouse target that it leaves at the root. With `again`, a second
+# move at the point follows: a part that is drawn only under the pointer, such as a
+# button of a chart, takes no move before it is drawn.
+function _pc_move!(session, x, y; again::Bool = false)
     session.clock[] += 10.0
     _pc_send!(session, MouseMove(-1, -1; time = session.clock[]))
     _pc_send!(session, MouseMove(x, y; time = session.clock[] + 0.01))
+    again && _pc_send!(session, MouseMove(x, y; time = session.clock[] + 0.02))
     _pc_strip_types(get_mouse_target(session.editor.document))
 end
 
@@ -448,8 +451,13 @@ function _pc_goes_through_menu(path)
     false
 end
 
-_pc_select!(session, path) =
-    evaluate_operation(session.editor, ReplaceSelectionOperation(annotate_reference_types(session.editor.document, path)))
+# Select `path`, and clear the selection before it, so no document keeps a place
+# of an earlier press: a tab gives the place that its content keeps back on a click.
+function _pc_select!(session, path)
+    document = session.editor.document
+    clear_selection!(document)
+    evaluate_operation(session.editor, ReplaceSelectionOperation(annotate_reference_types(document, path)))
+end
 
 _pc_count!(session, key) = (session.counts[key] = get(session.counts, key, 0) + 1)
 
@@ -484,13 +492,31 @@ end
 _pc_is_caret_at_edge(box, caret_x) =
     caret_x !== nothing && (abs(caret_x - box.x) <= 1 || abs(caret_x - (box.x + box.width)) <= 1)
 
-# The checks at the centre of `element`.
-function _pc_check_point!(session, element)
-    base = session.base
+# The checks at the centre of `element`. A part that is drawn only under the
+# pointer can cover the centre, as the close button covers the end of the name of a
+# tab. Then the checks run at the start of `element` too, so its own answers count.
+# `rest` holds the texts that the window draws with the pointer outside it.
+function _pc_check_element!(session, element, rest)
     x, y = _pc_get_center(element.box)
-    top = _pc_find_top(session.elements, x, y)
-    top === nothing && return nothing
-    drawing = _pc_find_drawing_parts(session.parts, top, x + session.window_box.x, y + session.window_box.y)
+    is_covered = _pc_check_point!(session, x, y, rest)
+    is_covered && _pc_check_point!(session, element.box.x + min(2, element.box.width ÷ 2), y, rest)
+    nothing
+end
+
+# The checks at (x, y), on what the window draws when the pointer is there. Answer
+# whether a part that is drawn only under the pointer covers the point.
+function _pc_check_point!(session, x, y, rest)
+    base = session.base
+    _pc_select!(session, base)
+    _pc_move!(session, x, y)
+    layout = _pc_get_text_layout(session)
+    is_drawn_anew = layout != rest
+    elements, parts = is_drawn_anew ? _pc_collect_drawing(session) : (session.elements, session.parts)
+    top = _pc_find_top(elements, x, y)
+    top === nothing && return false
+    top_at_rest = _pc_find_top(session.elements, x, y)
+    is_covered = top_at_rest === nothing || top.box != top_at_rest.box
+    drawing = _pc_find_drawing_parts(parts, top, x + session.window_box.x, y + session.window_box.y)
     # A part whose image is coarser than the part, such as an open page that maps
     # to the canvas of its whole tabbed pane, also holds the point; the deepest
     # part sets the depth.
@@ -504,8 +530,6 @@ function _pc_check_point!(session, element)
     # A plain click does what the part does: it acts, as a control does on the
     # click, which is the release, chooses a part, or puts the caret (D9). On a
     # text it must do something.
-    _pc_select!(session, base)
-    layout = _pc_get_text_layout(session)
     plain = _pc_press!(session, x, y, ModifierKeys())
     # A press that moves what is drawn, as an option of a toggle group does, acted.
     acted = _pc_is_action(plain.up) || _pc_get_text_layout(session) != layout
@@ -574,7 +598,7 @@ function _pc_check_point!(session, element)
     # A move names the part that the Alt+double click selects, or the character
     # under the point in it, and on a control, whose plain click acts, the control
     # around it, which then lights.
-    target = _pc_move!(session, x, y)
+    target = _pc_move!(session, x, y; again = is_drawn_anew)
     _pc_count!(session, :moves)
     if target === nothing
         push!(session.failures, "$at: a move names no part under the pointer")
@@ -585,7 +609,15 @@ function _pc_check_point!(session, element)
         push!(session.failures, "$at: a move names $(format(target)), not $(format(whole)), " *
                                 "the part of the Alt+double click")
     end
-    nothing
+    is_covered
+end
+
+# The elements that the window draws now, and the parts of the document with the
+# nodes that draw them.
+function _pc_collect_drawing(session)
+    output = _pc_read_value(get_iomap_output(session.editor.iomap))
+    (_pc_collect_window_elements(output, session.window_box),
+     _pc_collect_parts(session.editor, session.document, session.base, output))
 end
 
 """
@@ -594,8 +626,9 @@ end
 
 Build an editor on `document` and `projection` as the app builds it, and press a
 plain click, an Alt+click, an Alt+double click and a move at the centre of each element that it draws
-for `document`, at most `limit` of them. Answer one line for each answer that is
-not at the innermost part under the point. `counts` gets the number of the
+for `document`, at most `limit` of them. The pointer is at the point before the first
+press, so a part that is drawn only under the pointer answers there. Answer one line
+for each answer that is not at the innermost part under the point. `counts` gets the number of the
 points, the carets, the whole selections and the moves that the walk checked, so
 a caller can assert that it checked something.
 
@@ -638,7 +671,7 @@ function walk_part_clicks(document, projection; width = 1200, height = 800, limi
             end
         end
         try
-            _pc_check_point!(session, element)
+            _pc_check_element!(session, element, layout)
         catch exception
             push!(failures, throws(exception))
             _pc_count!(session, :throws)
