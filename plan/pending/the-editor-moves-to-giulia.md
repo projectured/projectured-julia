@@ -268,7 +268,8 @@ while the test runs, a docstring, or a measure of time.
   ran, 2026-12-17).
   *Done when* 1,000 random key presses give the same document and the same printed result as in Julia, and the measures 1
   to 4 of section 8 are done. **If a limit does not hold, the plan stops for a decision of the owner.**
-  *Needs* step 3, steps 2 to 4 of D, more of the library of A, and a window through C libraries. It does not need the macros:
+  *Needs* step 3, steps 2 to 4 of D, step 3 of A for the methods with any number of arguments
+  ([section 13](#what-the-probe-of-the-operations-showed)), more of the library of A, and a window through C libraries. It does not need the macros:
   until their plan is done, the converter expands them with Julia.
 - [ ] **Step 5: the rest,** in four parts: the kernel, the platform, the domains, and the backends with the adapters.
   *Done when*, for each part, each test suite gives the results of Julia, and each difference has a reason that the owner
@@ -447,6 +448,27 @@ that it names this plan in place of "no plan".
 | `invokelatest(f, x)` | the converter writes `f(x)` | the converter |
 
 After that plan, Giulia can accept about 98 % of the methods. This is a sum from the report of section 12, and not a measure.
+
+### What the probe of the operations showed
+
+Step 1 of that plan is a probe. It read the loaded editor without its adapters on 2026-12-22 (51c97d7f6). The editor has 269 methods for the
+functions of the operations, such as `getindex`, `length`, `==` and `push!`. Each of them keeps the rule of the plan: at one place or more, it
+takes only types of the editor. Two facts change the work of the port:
+
+- **154 of the 269 methods take any number of arguments.** The macros of `ForwardProtocol.jl` write them, for the cell vectors and for the documents
+  of JSON, YAML, Markdown and RST. So they also need step 3 of plan A, the arguments with tuples. Step 4 of this plan, the JSON editor, needs
+  them.
+- **Seven types get operations from the library of Julia,** because they lie below a collection of Julia. Giulia has no such type above them, so
+  the port must write these methods for each type:
+
+| Types | Below | The operations of the library that the port must write |
+|---|---|---|
+| `ImmutableList`, `HiddenElements`, `DocumentMatches`, `ChartDateColumn`, `_WorkspaceFileChoices` | `AbstractVector` | `length`, `==`, `copy`, `isless`, and an index with a range |
+| `ImmutableTable` | `AbstractDict` | `==`, `copy` and `getindex` |
+| `ImmutableSet` | `AbstractSet` | `==`, `<` and `<=` |
+
+The three enums `LayoutDirection`, `SqlTokenKind` and `_CellState` need `isless` in the same way. The port writes only the methods that the
+editor calls. The report of part 1 does not count these missing methods, because no text of the editor has them.
 
 ### What the converter does
 
