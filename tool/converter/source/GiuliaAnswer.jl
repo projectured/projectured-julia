@@ -49,13 +49,17 @@ function ask_giulia(program::ConvertedProgram, giulia_file::String)
     return answer
 end
 
-"Start a server with a new store, call `ask` with the file of its command, and stop the server."
+"""
+Start a server with a new store, call `ask` with the file of its command, and stop the
+server. The server gives each new thing a random key, and the order of its checks follows
+the keys. So a fixed seed is necessary for two reports with the same numbers.
+"""
 function run_giulia_server(ask, giulia_file::String)
     mktempdir() do parent
         for attempt in 1:5
             folder = joinpath(parent, string("store-", attempt))
             output = Pipe()
-            server = run(pipeline(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)); stdout = output, stderr = output); wait = false)
+            server = run(pipeline(addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => "1"); stdout = output, stderr = output); wait = false)
             close(output.in)
             try
                 lines = String[]
