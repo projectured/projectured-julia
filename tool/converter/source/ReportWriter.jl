@@ -60,12 +60,16 @@ function count_reasons(key_of, reasons, indices)
     return sort!(collect(counts); by = row -> (-row[2][1], string(row[1])))
 end
 
+"The reasons of each definition, and the definitions that are accepted and that can run, with the lower and the upper limit."
+function find_states(program::ConvertedProgram, answer::GiuliaAnswer)
+    reasons = join_reasons(program, answer)
+    good = Set(index for index in eachindex(program.definitions) if isempty(reasons[index]))
+    return (; reasons, good, lower = find_runnable(program, good; needs_all = true), upper = find_runnable(program, good; needs_all = false))
+end
+
 function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     definitions = program.definitions
-    reasons = join_reasons(program, answer)
-    good = Set(index for index in eachindex(definitions) if isempty(reasons[index]))
-    upper = find_runnable(program, good; needs_all = false)
-    lower = find_runnable(program, good; needs_all = true)
+    reasons, good, lower, upper = find_states(program, answer)
     written = findall(is_written_method, definitions)
     root = program.names.rules.root
     println(io, "# What Giulia accepts of ", program.part === nothing ? "" : string("the part `", program.part, "` of "), program.names.rules.name, "\n")
@@ -111,7 +115,7 @@ function write_tests(io::IO, program::ConvertedProgram, good, lower, upper)
     origins = program.names.tests
     by_origin = Dict{Symbol, Vector{Int}}()
     for (index, converted) in enumerate(program.definitions)
-        converted.thing !== nothing && haskey(origins, converted.thing) && push!(get!(by_origin, origins[converted.thing], Int[]), index)
+        converted.thing !== nothing && haskey(origins, converted.thing) && push!(get!(by_origin, origins[converted.thing].name, Int[]), index)
     end
     isempty(by_origin) && return nothing
     println(io, "## The tests\n")
@@ -139,20 +143,21 @@ function write_stored_program(io::IO, program::ConvertedProgram, answer::GiuliaA
     return nothing
 end
 
+"The message of Giulia against the text of a replacement, or `nothing`."
+function find_replacement_refusal(program::ConvertedProgram, answer::GiuliaAnswer, use::ReplacementUse)
+    index = findfirst(converted -> converted.thing == use.thing && converted.text == use.replacement.text, program.definitions)
+    verdict = index === nothing ? nothing : get(answer.verdicts, index, nothing)
+    return verdict === nothing || verdict.outcome !== :refused ? nothing : verdict.message
+end
+
 "What the run found about each replacement of the rules. Without replacements, nothing."
 function write_replacements(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     isempty(program.replacements) && return nothing
     println(io, "## The replacements\n")
     println(io, "A replacement is a definition that Giulia has in a form of its own. An old one replaces a definition that changed. The converter does not use it, and refuses the definition. A person then compares both forms, and writes the hash of today into the replacement.\n")
-    "The message of Giulia against the text of a replacement, or `nothing`."
-    function find_refusal(use)
-        index = findfirst(converted -> converted.thing == use.thing && converted.text == use.replacement.text, program.definitions)
-        verdict = index === nothing ? nothing : get(answer.verdicts, index, nothing)
-        return verdict === nothing || verdict.outcome !== :refused ? nothing : verdict.message
-    end
     states = Dict(:used => "used", :old => "**old**", :unknown => "**no definition has this name**")
     rows = map(program.replacements) do use
-        refusal = use.state === :used ? find_refusal(use) : nothing
+        refusal = use.state === :used ? find_replacement_refusal(program, answer, use) : nothing
         state = refusal === nothing ? states[use.state] : string("**refused by Giulia**: ", refusal)
         (string("`", use.replacement.definition, "`"), state, isempty(use.hash) ? "-" : string("`", use.hash, "`"), use.replacement.reason, string("`", use.replacement.place, "`"))
     end
@@ -222,15 +227,22 @@ end
 The differences between the table and Giulia: a refusal of Giulia without a row, and a
 refusal of the table for a definition that Giulia accepts. A row that is a limit of the
 converter says nothing about Giulia, so it gives no difference.
+
+Giulia does not check code that can never run, so it can accept a method that calls a
+missing function there. When it says for another definition that this function is not there,
+the row of the table is right, and the method gives no difference.
 """
 function find_differences(program::ConvertedProgram, answer::GiuliaAnswer)
     differences = Tuple{Int, String}[]
+    missing_names = Set(found[1] for verdict in values(answer.verdicts) for found in (match(MISSING_FUNCTION, verdict.message),) if found !== nothing)
+    is_missing(reason) = reason.kind === :library_function && reason.detail in missing_names
     for (index, verdict) in sort!(collect(answer.verdicts); by = first)
         converted = program.definitions[index]
         if is_accepted(converted)
             verdict.outcome === :refused && find_message_kind(verdict.message) === nothing && push!(differences, (index, verdict.message))
         elseif verdict.outcome === :accepted && !any(reason -> get_plan(reason.kind) == "the converter", keys(converted.reasons))
-            push!(differences, (index, string("Giulia accepts it, and the table has: ", join(sort!([get_reason_text(reason) for reason in keys(converted.reasons)]), ", "))))
+            texts = sort!([get_reason_text(reason) for reason in keys(converted.reasons) if !is_missing(reason)])
+            isempty(texts) || push!(differences, (index, string("Giulia accepts it, and the table has: ", join(texts, ", "))))
         end
     end
     return differences

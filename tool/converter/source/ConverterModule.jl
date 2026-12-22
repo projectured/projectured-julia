@@ -26,15 +26,20 @@ The work has these steps, one fragment or more for each:
   the methods that can run, compare the answer with the table, and write the report.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
   definition the same number in each run, and put the program into a branch of a store.
+- [`TestOutcome.jl`](TestOutcome.jl), [`DayRecord.jl`](DayRecord.jl) and
+  [`DayReport.jl`](DayReport.jl) — run the tests in both languages, keep the result of a run,
+  and compare it with the run before.
 
 The packages of the program must be loaded, because the converter asks Julia what a
 name means and what a macro makes.
 """
 module ConverterModule
 
+import Test
+using Dates: today
 using SHA: sha256
 
-export ProgramRules, ProgramPart, convert_program, ask_giulia, write_report, put_program_into_store
+export ProgramRules, ProgramPart, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports
 
 include("LanguageTable.jl")
 include("DefinitionReader.jl")
@@ -51,5 +56,8 @@ include("RunnableCount.jl")
 include("ReportWriter.jl")
 include("ThingNumber.jl")
 include("StoreProgram.jl")
+include("TestOutcome.jl")
+include("DayRecord.jl")
+include("DayReport.jl")
 
 end # module

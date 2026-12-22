@@ -1,0 +1,111 @@
+# Runs the tests of a part in both languages, and compares their outcomes.
+#
+# Julia runs the test functions of the program as they are. A test set of the type
+# `RecordedTestSet` gives its type to each test set that runs inside of it, so the converter
+# knows the outcome of each test set. In Giulia, a test set can be a test of its own. The
+# outcome of such a test belongs to the checks of its test set, and the checks of the function
+# around it are those that stayed there.
+
+"A test set that keeps the count of its checks and the test sets inside of it. It prints nothing and throws nothing."
+mutable struct RecordedTestSet <: Test.AbstractTestSet
+    title::String
+    passed::Int
+    failed::Int
+    fault::String                       # the first check that failed
+    sets::Vector{RecordedTestSet}
+end
+
+RecordedTestSet(title::AbstractString; options...) = RecordedTestSet(title, 0, 0, "", RecordedTestSet[])
+
+Test.record(set::RecordedTestSet, inner::RecordedTestSet) = (push!(set.sets, inner); inner)
+Test.record(set::RecordedTestSet, result::Test.Broken) = result
+Test.record(set::RecordedTestSet, result::Test.Pass) = (set.passed += 1; result)
+function Test.record(set::RecordedTestSet, result::Test.Result)
+    set.failed += 1
+    isempty(set.fault) && (set.fault = first(replace(sprint(show, result), r"\s+" => " "), 300))
+    return result
+end
+
+function Test.finish(set::RecordedTestSet)
+    parent = Test.get_testset_depth() > 0 ? Test.get_testset() : nothing
+    parent isa RecordedTestSet && Test.record(parent, set)
+    return set
+end
+
+"""
+One test of Giulia, with what both languages say about it.
+
+- `part`, `name`, `origin`: the part of the program, the name of the test in Giulia, and the
+  test function of the program in Julia.
+- `julia`: `passed`, `failed`, or `absent` when Julia ran no such test set.
+- `giulia`: `waits` when Giulia can not run the test yet, else `passed`, or the outcome that
+  Giulia gives to a test that does not pass.
+- `checks`: the count of the checks that Julia ran for it.
+- `fault`: what went wrong, in the language where something did.
+"""
+struct TestRow
+    part::String
+    name::String
+    origin::String
+    julia::String
+    giulia::String
+    checks::Int
+    fault::String
+end
+
+can_giulia_run(row::TestRow) = row.giulia != "waits"
+is_same_outcome(row::TestRow) = can_giulia_run(row) && row.julia != "absent" && (row.julia == "passed") == (row.giulia == "passed")
+
+"The rows for all tests of a part of the program. `answer` is what `giulia test` said about the program in a store."
+function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaAnswer, answer)
+    origins = program.names.tests
+    things = [converted.thing for converted in program.definitions if converted.thing !== nothing && haskey(origins, converted.thing)]
+    kept = Set(program.definitions[index].thing for index in giulia_answer.kept)
+    paths = Dict{Thing, Set{Vector{Union{String, Nothing}}}}()
+    get_function(thing) = (thing[1], origins[thing].name)
+    foreach(thing -> push!(get!(() -> Set(), paths, get_function(thing)), origins[thing].titles), things)
+    records = Dict(test => run_julia_test(test) for test in sort!(collect(keys(paths)); by = string))
+    problems = Dict(entry["test"] => entry for entry in answer["problems"])
+    blocked = Set(entry["test"] for entry in answer["blocked"])
+    rows = map(things) do thing
+        test, origin = get_function(thing), origins[thing]
+        name = string(get_name(program.names, thing), "()")
+        julia, checks, fault = find_julia_outcome(records[test], origin.titles, paths[test])
+        problem = get(problems, name, nothing)
+        giulia = !(thing in kept) || name in blocked ? "waits" : problem === nothing ? "passed" : problem["outcome"]
+        problem === nothing || (fault = first(replace(string(problem), r"\s+" => " "), 300))
+        TestRow(something(program.part, ""), name, string(origin.name), julia, giulia, checks, fault)
+    end
+    passed = count(row -> row.giulia == "passed", rows)
+    passed == answer["passed"] || error("Giulia says that ", answer["passed"], " tests passed, and the converter finds ", passed)
+    return rows
+end
+
+"Run a test function of the program, and give the test set with all test sets that ran inside of it."
+run_julia_test(test::Thing) = Test.@testset RecordedTestSet "$(test[2])" begin
+    Base.invokelatest(Base.invokelatest(getglobal, test...))
+end
+
+"""
+The outcome in Julia of the checks in the test sets at `titles`, the count of these checks, and
+the first one that failed. `paths` has the titles of each test that comes from the same
+function. The checks of an inner test set with a test of its own belong to that test.
+"""
+function find_julia_outcome(record::RecordedTestSet, titles, paths)
+    sets = [record]
+    for title in titles
+        sets = [inner for set in sets for inner in set.sets if title === nothing || inner.title == title]
+    end
+    isempty(sets) && return "absent", 0, "Julia ran no such test set"
+    passed, failed, fault = 0, 0, ""
+    function add_checks(set, path)
+        passed += set.passed; failed += set.failed
+        isempty(fault) && (fault = set.fault)
+        for inner in set.sets
+            inner_path = [path; inner.title]
+            inner_path in paths || add_checks(inner, inner_path)
+        end
+    end
+    foreach(set -> add_checks(set, titles), sets)
+    return failed == 0 ? "passed" : "failed", passed + failed, fault
+end

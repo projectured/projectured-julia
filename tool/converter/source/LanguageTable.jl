@@ -128,6 +128,9 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 "The messages that say only that another definition is not there."
 const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets "
 
+"The message that a function is not there, with its name."
+const MISSING_FUNCTION = r"^there is no function or struct (\S+)$"
+
 "The types of Julia that Giulia has, with their names there."
 const GIULIA_TYPES = Dict{Any, String}(
     Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",

@@ -22,12 +22,12 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
         kind === :other && continue
         if thing !== nothing && is_own_thing(program.names, thing)
             push!(get!(by_thing, thing, Int[]), index)
-            get(program.names.tests, thing, thing[2]) in tests && push!(roots, index)
+            get_test_name(program.names, thing) in tests && push!(roots, index)
         elseif kind === :method
             push!(without_name, index)                      # a method of a function of a library, or of a value
         end
     end
-    found_names = Set(get(program.names.tests, definitions[index].thing, definitions[index].thing[2]) for index in roots)
+    found_names = Set(get_test_name(program.names, definitions[index].thing) for index in roots)
     issubset(tests, found_names) || error("the program has no test with the name ", join(setdiff(tests, found_names), ", "))
     part = Set(roots); reached = Set{Thing}(); signatures = Dict{Int, Any}()
     get_signature(index) = get!(() -> compute_signature_type(definitions[index].definition), signatures, index)
@@ -49,6 +49,9 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
         isempty(waiting) && return sort!(collect(part))
     end
 end
+
+"The function of the program in Julia that a test comes from, and the name of each other thing."
+get_test_name(names::ProgramNames, thing::Thing) = haskey(names.tests, thing) ? names.tests[thing].name : thing[2]
 
 "The types of the arguments of a method as one tuple type of Julia, or `Any` when Julia can not compute it after the load."
 function compute_signature_type(definition::Definition)

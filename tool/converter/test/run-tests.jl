@@ -10,7 +10,10 @@ include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
 using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_runnable, find_differences, read_json, compute_slot, sort_unions,
     find_message_kind, REASON_ROWS, MESSAGE_ROWS, compute_long_number, rewrite_type, split_types, give_long_numbers!, compute_files_hash,
-    compute_definition_hash, read_replacements, run_giulia_server, ask_command, write_replacements, says_missing, write_stand_in, add_ending
+    compute_definition_hash, read_replacements, run_giulia_server, ask_command, write_replacements, says_missing, write_stand_in, add_ending,
+    TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
+    write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults,
+    Definition, get_definition_name
 
 const SAMPLE_RULES = include(joinpath(@__DIR__, "sample", "SampleRules.jl"))
 const SAMPLE = convert_program(SAMPLE_RULES)
@@ -32,6 +35,27 @@ function convert_changed_sample(change, file::String)
         write(path, text)
         return convert_program(make_sample_rules(root), "boxes")
     end
+end
+
+"A test function of Julia with a check that fails, for the outcomes of its test sets."
+module FailingTest
+    using Test
+    function test_outcomes()
+        @testset "outer" begin
+            @test true
+            @testset "good" begin
+                @test 1 == 1
+                @test 2 == 2
+            end
+            @testset "bad" begin
+                @test 1 == 2
+            end
+            @testset "round $number" for number in 1:3
+                @test number > 0
+            end
+        end
+    end
+    test_stopped() = (@testset "first" begin @test true end; error("a stop"))
 end
 
 "The verdicts of a Giulia that accepts each definition that the table accepts."
@@ -217,6 +241,96 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts[only(find_indices(:measure_box))] = GiuliaVerdict(:refused, "another message")
         verdicts[only(find_indices(:get_total))] = GiuliaVerdict(:accepted, "")
         @test length(find_differences(SAMPLE, answer)) == 2
+        # Giulia checks no code that never runs. Another definition proves that the function is not there.
+        size_index = only(index for index in find_indices(:get_label_size) if SAMPLE.definitions[index].definition.kind === :method)
+        original = SAMPLE.definitions[size_index]
+        refused = typeof(original)(original.definition, original.thing, original.counts, original.text, Dict(Reason(:library_function, "sizeof") => 1), original.needs)
+        program = typeof(SAMPLE)(SAMPLE.names, [refused, refused], String[], nothing, [])
+        is_different(others) = !isempty(find_differences(program, GiuliaAnswer("0000000", merge(Dict(1 => GiuliaVerdict(:accepted, "")), others), String[])))
+        @test is_different(Dict())
+        @test !is_different(Dict(2 => GiuliaVerdict(:unknown, "there is no function or struct sizeof")))
+    end
+
+    @testset "the outcomes of the tests in Julia" begin
+        record = run_julia_test((FailingTest, :test_outcomes))
+        paths = Set([["outer"], ["outer", "good"], ["outer", "bad"]])
+        # The function keeps its own check and the test sets of the loop. The others have tests of their own.
+        @test find_julia_outcome(record, ["outer"], paths) == ("passed", 4, "")
+        @test find_julia_outcome(record, [nothing], Set([[nothing]]))[1:2] == ("failed", 7)
+        @test find_julia_outcome(record, ["outer", "good"], paths) == ("passed", 2, "")
+        outcome, checks, fault = find_julia_outcome(record, ["outer", "bad"], paths)
+        @test outcome == "failed" && checks == 1 && occursin("1 == 2", fault)
+        @test find_julia_outcome(record, ["outer", "gone"], paths)[1] == "absent"
+        # An error outside of a check stops the function, and the test sets before it keep their outcome.
+        stopped = run_julia_test((FailingTest, :test_stopped))
+        @test find_julia_outcome(stopped, ["first"], Set([["first"]]))[1] == "passed"
+        @test find_julia_outcome(stopped, String[], Set([String[]]))[1] == "failed"
+    end
+
+    @testset "the tests in both languages" begin
+        origins = BOXES.names.tests
+        @test origins[(SampleTest, :test_boxes_a_set_that_can_stand_alone)].titles == ["boxes", "a set that can stand alone"]
+        kept = findall(converted -> is_accepted(converted) && haskey(origins, converted.thing), BOXES.definitions)
+        answer = GiuliaAnswer("0000000", make_verdicts(BOXES), String[], kept, [])
+        rows = compare_test_outcomes(BOXES, answer, Dict("passed" => 2, "problems" => [Dict("test" => "test_labels()", "outcome" => "failed")],
+            "blocked" => [Dict("test" => "test_boxes_a_set_with_a_form_that_Giulia_does_not_have()")]))
+        @test [(row.name, row.julia, row.giulia, row.checks) for row in rows] == [("test_boxes()", "passed", "passed", 3),
+            ("test_boxes_a_set_that_can_stand_alone()", "passed", "passed", 2), ("test_boxes_a_set_with_a_form_that_Giulia_does_not_have()", "passed", "waits", 1),
+            ("test_labels()", "passed", "failed", 4)]
+        @test map(is_same_outcome, rows) == [true, true, false, false]
+        @test only(find_test_faults(rows)) == "The test `test_labels()` gives `failed` in Giulia and `passed` in Julia: " * last(rows).fault
+        @test_throws ErrorException compare_test_outcomes(BOXES, answer, Dict("passed" => 2, "problems" => [], "blocked" => []))
+    end
+
+    @testset "two runs" begin
+        make_rows(program) = make_definition_rows(program, GiuliaAnswer("0000000", make_verdicts(program), String[]))
+        test_row(giulia) = TestRow("boxes", "test_labels()", "test_labels", "passed", giulia, 4, "")
+        make_record(day, rows, giulia) = DayRecord(day, "1111111", "0000000", "1.13.0", rows, [test_row(giulia)])
+        rows = [make_rows(SAMPLE); make_rows(BOXES)]
+        first_day = make_record("2026-01-01", rows, "waits")
+        text = sprint(write_day_record, first_day)
+        @test sprint(write_day_record, read_day_record(IOBuffer(text))) == text
+        call_of_struct = Definition(:method, SampleProgram, "", 1, :((box::Box)(x) = x), :((box::Box)(x) = x), nothing)
+        @test get_definition_name(SAMPLE.names, call_of_struct, nothing) == "SampleProgram.(box::Box)(x)"
+        form = :(function measure(box::Box, count = 1; scale = x -> begin
+                x
+            end, name...) end)
+        name = get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure))
+        @test startswith(name, "SampleProgram.measure(box::Box, count = 1; scale = ") && endswith(name, ", name...)") && !occursin('\n', name)
+        @test count_day(first_day, "").methods == 16 && count_day(first_day, "").accepted == 10
+        @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
+
+        # Nothing changed: the report has the counts and no name.
+        report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
+        same = report(make_record("2026-01-02", rows, "waits"), first_day)
+        @test occursin("| the whole program | methods | 16 | 16 | 0 |", same) && occursin("Nothing.", same)
+        @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
+        @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
+
+        # A definition that Giulia refuses now has its own list when its Julia code is the same.
+        change(row; name = row.name, hash = row.hash, is_accepted = row.is_accepted) =
+            typeof(row)(row.part, row.kind, name, row.area, hash, is_accepted, row.can_run, is_accepted ? "" : "a reason")
+        accepted = findall(row -> row.part == "" && row.is_accepted && row.kind == "method", rows)
+        changed = copy(rows)
+        changed[accepted[1]] = change(rows[accepted[1]]; is_accepted = false)
+        changed[accepted[2]] = change(rows[accepted[2]]; is_accepted = false, hash = "another")
+        changed[accepted[3]] = change(rows[accepted[3]]; name = "SampleProgram.a_new_name()")
+        second = report(make_record("2026-01-02", changed, "passed"), first_day)
+        @test occursin("| **no longer accepted, with the same Julia code** | 1 |", second)
+        @test occursin("No longer accepted, with the same Julia code:\n\n- `$(rows[accepted[1]].name)`: a reason\n", second)
+        @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
+        @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
+        @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
+        @test occursin("| | **accepted by Giulia** | 8 (50.0 %) | 10 (62.5 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
+    end
+
+    @testset "the replacements that need a person" begin
+        make_use(state) = ReplacementUse(only(SAMPLE.replacements).replacement, state, "", nothing)
+        @test isempty(find_replacement_faults([make_use(:used), make_use(:unknown)]))      # only the part has the definition
+        @test only(find_replacement_faults([make_use(:old), make_use(:old), make_use(:unknown)])) ==
+            "The replacement of `SampleProgram.get_label_size(label::Label)` is older than its definition"
+        @test endswith(only(find_replacement_faults([make_use(:unknown)])), "has no definition")
     end
 
     @testset "the general program names no program" begin
@@ -236,6 +350,25 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test answer.verdicts[only(find_indices(:get_total))].outcome === :refused
         end
 
+        @testset "the run of a day" begin
+            mktempdir() do parent
+                before, folder = joinpath(parent, "before"), joinpath(parent, "day")
+                # The run before had one definition less, and its tests waited.
+                mkpath(before)
+                rows = make_definition_rows(SAMPLE, GiuliaAnswer("0000000", make_verdicts(SAMPLE), String[]))
+                filter!(row -> row.name != "SampleProgram.get_area(box::Box)", rows)
+                old_record = DayRecord("2026-01-01", "1111111", "0000000", "1.13.0", rows, [TestRow("boxes", "test_labels()", "test_labels", "passed", "waits", 4, "")])
+                open(io -> write_day_record(io, old_record), joinpath(before, "day-record.tsv"), "w")
+                @test isempty(write_day_reports(SAMPLE_RULES, abspath(ARGS[1]), folder, before))
+                @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "report-boxes.md", "report.md"]
+                counts = count_day(open(read_day_record, joinpath(folder, "day-record.tsv")), "boxes")
+                @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (4, 3, 3, 10, 9)
+                report = read(joinpath(folder, "day-report.md"), String)
+                @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.get_area(box::Box)`\n", report)
+                @test occursin("- `test_labels()` of the part `boxes`", report) && occursin("Nothing.", report)
+            end
+        end
+
         @testset "the program in a store" begin
             giulia_file = abspath(ARGS[1])
             read_files(folder) = Dict(relpath(joinpath(root, file), folder) => read(joinpath(root, file), String)
@@ -245,9 +378,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             function store_program(program, parent, store)
                 folder = mktempdir(parent)
                 ask_giulia(program, giulia_file; folder = joinpath(folder, "program"))
-                put_program_into_store(program, joinpath(folder, "program"), giulia_file, store)
                 results = Ref{Any}()
                 run_giulia_server(giulia_file, store) do command
+                    put_program_into_store(program, joinpath(folder, "program"), giulia_file, store)
                     ask_command(command, ["save", "program", joinpath(folder, "saved")])
                     results[] = ask_command(command, ["test", "program"])
                 end

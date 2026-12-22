@@ -60,12 +60,23 @@ function read_replacements(files::Vector{String})
     return replacements
 end
 
-"The name of a definition: its module and its name, and for a method also the arguments as the source has them."
-function get_definition_name(names::ProgramNames, definition::Definition, thing::Thing)
+"""
+The name of a definition: its module and its name, and for a method also the arguments as the
+source has them. A method without a name of its own, such as the call of a struct, has the
+text in front of its arguments as its name. The name is one line.
+"""
+function get_definition_name(names::ProgramNames, definition::Definition, thing::Union{Thing, Nothing})
     definition.kind === :method || return get_thing_key(names, thing)
-    arguments = [sprint(print, remove_lines(argument)) for argument in get_signature_call(definition.form.args[1]).args[2:end]]
-    return string(get_thing_key(names, thing), "(", join(arguments, ", "), ")")
+    call = get_signature_call(definition.form.args[1])
+    name = thing === nothing ? string(join(filter(!=(:Main), fullname(definition.owner)), "."), ".(", print_plain(call.args[1]), ")") : get_thing_key(names, thing)
+    is_keywords(argument) = get_head(argument) === :parameters
+    keywords = [print_plain(keyword) for argument in call.args[2:end] if is_keywords(argument) for keyword in argument.args]
+    values = [print_plain(argument) for argument in call.args[2:end] if !is_keywords(argument)]
+    return string(name, "(", join(values, ", "), isempty(keywords) ? "" : string("; ", join(keywords, ", ")), ")")
 end
+
+"The text of an argument on one line."
+print_plain(x) = get_head(x) === :kw ? string(print_plain(x.args[1]), " = ", print_plain(x.args[2])) : replace(sprint(print, remove_lines(x)), r"\s+" => " ")
 
 remove_lines(x) = x isa Expr ? Expr(x.head, Any[remove_lines(part) for part in x.args if !(part isa LineNumberNode)]...) : x
 

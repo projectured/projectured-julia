@@ -1085,6 +1085,10 @@ pull request, except a push that changes only `plan/`:
   to Codecov. SDL draws with `SDL_VIDEODRIVER=offscreen`, because the runner
   has no display.
 
+A second workflow, [converter.yml](../../.github/workflows/converter.yml), runs once a day and tests
+nothing of the editor: it converts the sources to Giulia. The
+[converter guide](converter-guide.md#the-daily-run) has it.
+
 To run one suite as CI runs it:
 
 ```bash

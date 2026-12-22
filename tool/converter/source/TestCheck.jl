@@ -37,23 +37,26 @@ get_statements(x) = get_head(x) === :block ? Any[part for part in x.args if !(pa
 
 """
 The definitions with a function of its own for each test set that can have one, and the
-tests: the function of the program in Julia that each one comes from.
+tests: the place in the program in Julia that each one comes from.
 """
 function split_tests(rules::ProgramRules, definitions::Vector{Definition})
-    result = Definition[]; tests = Dict{Thing, Symbol}()
+    result = Definition[]; tests = Dict{Thing, TestOrigin}()
     for definition in definitions
         is_test_function(definition) ? append!(result, split_test!(tests, rules, definition)) : push!(result, definition)
     end
     return result, tests
 end
 
-function split_test!(tests::Dict{Thing, Symbol}, rules::ProgramRules, definition::Definition)
+function split_test!(tests::Dict{Thing, TestOrigin}, rules::ProgramRules, definition::Definition)
     name = get_signature_call(definition.form.args[1]).args[1]
     statements = get_statements(definition.form.args[2])
+    titles = Union{String, Nothing}[]
     while length(statements) == 1 && is_test_set(statements[1]) && get_head(read_test_set(statements[1])[2]) === :block
-        statements = get_statements(read_test_set(statements[1])[2])
+        title, body = read_test_set(statements[1])
+        push!(titles, title)
+        statements = get_statements(body)
     end
-    found = Pair{Symbol, Vector{Any}}[]
+    found = Tuple{Symbol, TestOrigin, Vector{Any}}[]
     names = Set{Symbol}()
     function make_name(title)
         words = strip(replace(title, r"[^A-Za-z0-9]+" => "_"), '_')
@@ -63,11 +66,11 @@ function split_test!(tests::Dict{Thing, Symbol}, rules::ProgramRules, definition
         push!(names, Symbol(made))
         return Symbol(made)
     end
-    take_test_sets!(found, make_name, rules, name, statements)
+    take_test_sets!(found, make_name, rules, name, TestOrigin(name, titles), statements)
     made = Definition[]
-    for (made_name, parts) in found
+    for (made_name, origin, parts) in found
         any(has_checks, parts) || continue
-        tests[(definition.owner, made_name)] = name
+        tests[(definition.owner, made_name)] = origin
         form = Expr(:function, Expr(:call, made_name), Expr(:block, parts...))
         push!(made, Definition(:method, definition.owner, definition.file, definition.line, form, form, definition.macro_name))
     end
@@ -75,16 +78,16 @@ function split_test!(tests::Dict{Thing, Symbol}, rules::ProgramRules, definition
 end
 
 "Put the statements of a test into `found` under `name`, and each test set that can stand alone under a name of its own."
-function take_test_sets!(found, make_name, rules::ProgramRules, name::Symbol, statements)
+function take_test_sets!(found, make_name, rules::ProgramRules, name::Symbol, origin::TestOrigin, statements)
     kept = Any[]
-    push!(found, name => kept)
+    push!(found, (name, origin, kept))
     own = find_variables(rules, Expr(:block, filter(!is_test_set, statements)...))
     has_effect = false                                      # whether a statement can have changed something outside of the function
     for statement in statements
         if is_test_set(statement) && !has_effect
             title, body = read_test_set(statement)
             if title !== nothing && get_head(body) === :block && isdisjoint(find_names(body), own)
-                take_test_sets!(found, make_name, rules, make_name(title), get_statements(body))
+                take_test_sets!(found, make_name, rules, make_name(title), TestOrigin(origin.name, [origin.titles; title]), get_statements(body))
                 continue
             end
         end

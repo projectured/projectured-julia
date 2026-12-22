@@ -1,0 +1,81 @@
+# The daily run of the converter: what the newest Giulia accepts of the newest editor, and the
+# tests that can run in both languages. The converter guide says how to read the report, and
+# what a red run means (documentation/guide/converter-guide.md).
+name: Converter
+
+on:
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read            # the reports of the run before
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  report:
+    name: The report of the day
+    # Giulia needs LLVM 20 to 23, and this image has the package of LLVM 22.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      SDL_VIDEODRIVER: offscreen   # SDL draws into memory; the runner has no display
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # environment/all names these four packages by the folders beside this repository.
+      - name: The packages beside the repository
+        run: |
+          for name in AutoIntegration AgentClientProtocol ClaudeCodeACP ModelContextProtocol; do
+            git clone -q --depth 1 "https://github.com/projectured/$name.jl" "../$name.jl"
+          done
+      - name: The newest Giulia
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libsqlite3-0 libllvm22
+          git clone -q --depth 1 https://github.com/projectured/giulia ../giulia
+          cd ../giulia
+          sh runtime/compile.sh giulia
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - name: Instantiate
+        run: julia --project=environment/all -e 'using Pkg; Pkg.instantiate(; allow_autoprecomp = false)'
+      - name: The run before
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in $(gh run list --workflow converter.yml --branch main --limit 20 --json databaseId --jq '.[].databaseId'); do
+            if [ "$run" != "$GITHUB_RUN_ID" ] && gh run download "$run" --name converter-day --dir before; then
+              echo "compares with the run $run"
+              break
+            fi
+          done
+      # `environment/worktree` compiles each package with no recorded calls. The converter
+      # asks the packages what a name means, and it runs few of their functions.
+      - name: The reports
+        id: reports
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+        run: >-
+          julia --startup-file=no --project=environment/all tool/converter/write-day.jl
+          tool/converter/rule/EditorRules.jl ../giulia/giulia day $([ -f before/day-record.tsv ] && echo before)
+      - name: The summary
+        if: ${{ !cancelled() }}
+        run: if [ -f day/day-report.md ]; then head -c 900000 day/day-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+      # A red run keeps its record too, so the next run compares with it.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('day/day-record.tsv') != '' }}
+        with:
+          name: converter-day
+          path: day
+          retention-days: 90
+      # The daily run is also where a change of Giulia shows that breaks the converter.
+      - name: The tests of the converter
+        if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
+        run: julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia

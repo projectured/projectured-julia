@@ -4,13 +4,16 @@
 
 `tool/converter` reads the sources of a Julia program and writes each definition in
 the language of Giulia. Giulia is a language and a store for programs that agents
-write, in the repository `projectured/giulia`. The tool has two commands:
+write, in the repository `projectured/giulia`. The tool has three commands:
 
 - `write-report.jl` writes a report: what Giulia accepts, what it refuses, and all
   reasons for each refusal.
 - `write-program.jl` also puts each accepted definition into a branch of a store.
+- `write-day.jl` does both for the whole program and for each part of it, runs the tests in
+  Julia and in Giulia, and compares the result with the run before. It runs once a day on
+  GitHub.
 
-Both change no source file. Nobody edits a converted program, because the next run
+They change no source file. Nobody edits a converted program, because the next run
 takes its place.
 
 ## Write the report
@@ -101,6 +104,56 @@ The hash is that of the Julia definition without its comments. When the definiti
 changes, its replacement is old: the converter does not use it, refuses the definition,
 and the report shows it. Compare both forms, correct the replacement, and write the new hash.
 
+## The daily run
+
+[converter.yml](../../.github/workflows/converter.yml) runs `write-day.jl` each night at 02:47 UTC
+with the newest `main` of this repository and of Giulia. The page of a run shows the day report:
+
+```bash
+gh run list --workflow converter.yml --limit 7      # the last seven runs
+gh run view --web <run>                             # the day report of one run
+gh run download <run> --name converter-day --dir day   # all its files
+gh workflow run converter.yml                       # start a run now
+```
+
+| File | What it has |
+|---|---|
+| `day-report.md` | what needs a person, the counts, and what changed since the run before |
+| `report.md`, `report-cells.md` | the reports about the whole program and about each part |
+| `day-record.tsv` | a row for each definition and for each test; the next run reads it |
+
+The day report has three counts for the whole program and for each part:
+
+1. the methods that Giulia accepts;
+2. the methods that can run;
+3. the tests that give the result of Julia. Only a part has tests.
+
+**The tests run in both languages.** Julia runs the test functions as they are, and the converter
+records the outcome of each test set. Giulia runs the tests of the converted program. A test that
+Giulia can not run yet waits, and it is no fault.
+
+**A run is red when something needs a person.** GitHub then sends a mail. The day report names each case:
+
+| Case | What to do |
+|---|---|
+| A test has one outcome in Julia and another one in Giulia. | Find the cause before you write new code. It is a fault of the converter, of Giulia, or of a replacement. |
+| A replacement is older than its definition, has no definition, or Giulia refuses it. | Compare both forms, as [Replace a definition](#replace-a-definition) says. |
+| The table and Giulia differ. | Correct the row in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl). |
+| The converter can not read a form, or Giulia gives an error without a definition. | Correct the converter. |
+| A step before or after the reports fails. | Read its log. A new version of Giulia can break a test of the converter. |
+
+A change of the counts makes no run red. Look at the list "no longer accepted, with the same Julia
+code": it shows a change of Giulia or of the converter. That is not always a fault, because Giulia finds
+new reasons in a method when it knows more about the program.
+
+To make a day report on your machine, give the command a folder, and the folder of an older run. It
+needs about 3 minutes and 5 GB of memory:
+
+```bash
+julia --project=environment/all tool/converter/write-day.jl \
+  tool/converter/rule/EditorRules.jl ../giulia/giulia day [before]
+```
+
 ## Read the report
 
 | Word | What it says |
@@ -164,5 +217,5 @@ julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
 ```
 
 The tests use the small program in `tool/converter/test/sample`. With the last argument
-they need about 40 seconds, and they also put the program into two stores and run its tests in Giulia.
-Without it, they start no server of Giulia.
+they need about 90 seconds, and they also put the program into stores and run its tests in Giulia.
+Without it, they start no server of Giulia. The daily run also runs them.

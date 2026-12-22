@@ -24,18 +24,28 @@ struct Meaning
 end
 
 """
+The place in the program in Julia that a test of Giulia comes from: the test function, and the
+titles of the test sets around the checks, from the outermost one on. A title is `nothing`
+when it is no plain text.
+"""
+struct TestOrigin
+    name::Symbol
+    titles::Vector{Union{String, Nothing}}
+end
+
+"""
 The names of the things of one program in Giulia, and what the converter asked Julia before.
-`tests` has the function of the program in Julia that each test comes from.
+`tests` has the place in the program in Julia that each test comes from.
 """
 struct ProgramNames
     rules::ProgramRules
     names::Dict{Thing, String}
     meanings::Dict{Thing, Meaning}
     own_modules::Dict{Module, Bool}
-    tests::Dict{Thing, Symbol}
+    tests::Dict{Thing, TestOrigin}
 end
 
-ProgramNames(rules::ProgramRules, tests = Dict{Thing, Symbol}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests)
+ProgramNames(rules::ProgramRules, tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests)
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -53,10 +63,10 @@ end
 The names of all things that the definitions make. Two things with one name get the name of
 their module behind it, then the names of all modules around them, and then a number.
 """
-function make_program_names(rules::ProgramRules, definitions::Vector{Definition}, tests::Dict{Thing, Symbol})
+function make_program_names(rules::ProgramRules, definitions::Vector{Definition}, tests::Dict{Thing, TestOrigin})
     names = ProgramNames(rules, tests)
     # Julia does not know the function of a test set, so its name has a meaning before the first question.
-    foreach(((thing, origin),) -> thing[2] === origin || (names.meanings[thing] = Meaning(:function, thing, nothing)), tests)
+    foreach(((thing, origin),) -> thing[2] === origin.name || (names.meanings[thing] = Meaning(:function, thing, nothing)), tests)
     things = Thing[]; seen = Set{Thing}()
     for definition in definitions
         thing = find_defined_thing(names, definition)
