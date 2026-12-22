@@ -4,7 +4,7 @@
 # and its pixels are compared with a full paint. The test counts the work of each
 # frame: the boxes that it copies, the leaves that it draws, and the elements,
 # records and guards of its walk, and the graphics that stay in view and that a
-# move enters, which a window twice as tall does not double, and which a notch
+# move enters, which a window about twice as tall does not double, and which a notch
 # deep in a table does not raise. When the table moves the head of its rows, its
 # list is built no further than at its top. The counts hold on a busy machine,
 # where a time does not.
@@ -66,6 +66,18 @@ function _sw_make_data_frame_editor(backend; height::Int = _SW_HEIGHT)
     frame = DataFrames.DataFrame(id = 1:1000, name = ["row $k" for k in 1:1000], value = [k / 7 for k in 1:1000])
     build_editor(ProjecturedDataFrames.DataFrameView(frame); backend,
                  window = (; title = "Data", width = _SW_WIDTH, height), tabs = (; title = "Data"))
+end
+
+# The height of a window that is about twice as high as the window that `backend`
+# drew, and whose lower edge cuts the content at the same place. A notch enters the
+# graphics that the edges cut, so only two windows that cut the same graphics enter
+# as many. The content repeats itself down the window, and the texts that match
+# `pattern` stand one in each repetition, so the window grows by whole repetitions.
+function _sw_compute_tall_height(backend, pattern::Regex)
+    canvas = last(rendered_output(backend)).windows[1].content
+    places = sort!(unique(y for (text, _, y) in _app_drawn_at(canvas) if occursin(pattern, text)))
+    period = places[2] - places[1]
+    _SW_HEIGHT + period * round(Int, _SW_HEIGHT / period)
 end
 
 # True when the notches of `frames` enter at most 10% more kept graphics in all
@@ -195,10 +207,11 @@ function test_scroll_work()
         # notch, where a record of the moved content wrote 860 and made 504.
         @test all(f -> f.work[2] <= 80 && f.work[3] <= 60, frames)
         @test isempty(unlaid)
-        # A window twice as high enters no more of what stays in view.
+        # A window about twice as high enters no more of what stays in view.
+        tall_height = _sw_compute_tall_height(long_backend, r"^value_\d+$")
         tall_backend = HeadlessBackend()
-        tall = _sw_make_julia_editor(tall_backend, 800; height = 2 * _SW_HEIGHT)
-        tall_frames, _ = _sw_scroll(tall, tall_backend, :ProjecturEd, 700, 500; height = 2 * _SW_HEIGHT)
+        tall = _sw_make_julia_editor(tall_backend, 800; height = tall_height)
+        tall_frames, _ = _sw_scroll(tall, tall_backend, :ProjecturEd, 700, 500; height = tall_height)
         @test all(f -> f.same, tall_frames)
         @test _sw_enters_as_few(tall_frames, frames)
     end
@@ -215,9 +228,10 @@ function test_scroll_work()
         # makes 14 to 20 records and 6 to 8 guards.
         @test all(f -> f.work[2] <= 40 && f.work[3] <= 20, frames)
         @test isempty(unlaid)
+        tall_height = _sw_compute_tall_height(backend, r"^[df]\d+")
         tall_backend = HeadlessBackend()
-        tall_frames, _ = _sw_scroll(_sw_make_files_editor(tall_backend; height = 2 * _SW_HEIGHT), tall_backend,
-                                    :Files, 300, 500; height = 2 * _SW_HEIGHT)
+        tall_frames, _ = _sw_scroll(_sw_make_files_editor(tall_backend; height = tall_height), tall_backend,
+                                    :Files, 300, 500; height = tall_height)
         @test all(f -> f.same, tall_frames)
         @test _sw_enters_as_few(tall_frames, frames)
     end
