@@ -1,6 +1,6 @@
 # What Giulia accepts of the projectured editor
 
-Made by `tool/converter` from the commit `3d214da3a` of the program and the commit `b650c912` of Giulia.
+Made by `tool/converter` from the commit `c8d2d67b2` of the program and the commit `b650c912` of Giulia.
 
 - **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.
 - **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.
@@ -40,8 +40,8 @@ The plan *operations* is `an-operation-is-a-call-of-a-function.md`. Four rows ar
 | Plan | Methods that need it | Methods that need only it | Accepted after it | Without the library |
 |---|---:|---:|---:|---:|
 | today |  |  | 23.1 % | 33.2 % |
-| A | 9378 | 3438 | 44.8 % | 44.8 % |
-| B | 4519 | 723 | 56.7 % | 56.7 % |
+| A | 9379 | 3438 | 44.8 % | 44.8 % |
+| B | 4519 | 722 | 56.7 % | 56.7 % |
 | C | 769 | 83 | 59.1 % | 59.1 % |
 | D | 2355 | 423 | 67.1 % | 67.1 % |
 | operations | 3369 | 495 | 84.6 % | 84.6 % |
@@ -59,11 +59,11 @@ The checker of Giulia gives its first error only, and only for a definition that
 | Reason | Plan | Methods that need it | Methods that need only it | Places |
 |---|---|---:|---:|---:|
 | a function of the library of Julia | A, step 5 | 5382 | 523 | 13626 |
-| a type of the library of Julia | A, step 5 | 3838 | 549 | 7145 |
+| a type of the library of Julia | A, step 5 | 3841 | 549 | 7151 |
 | a closure or a local function | B, step 3 | 2477 | 106 | 6020 |
 | a tuple | A, step 2 | 2452 | 271 | 4905 |
-| a type parameter | B, step 4 | 1946 | 395 | 6296 |
 | an assignment to several names | A, step 2 | 1810 | 94 | 3042 |
+| a type parameter | B, step 4 | 1429 | 154 | 5683 |
 | a field of a value with an open type | D | 1364 | 299 | 3854 |
 | a list from a rule | A, step 4 | 1309 | 78 | 1912 |
 | a field whose name is a value, or a question about the fields of a type | D | 1129 | 108 | 1938 |
@@ -76,6 +76,7 @@ The checker of Giulia gives its first error only, and only for a definition that
 | a function as a value | B, step 3 | 845 | 49 | 1084 |
 | `f(items...)` | A, step 3 | 831 | 33 | 1328 |
 | a dictionary or a set | C, step 4 | 745 | 81 | 1144 |
+| an argument or a field with the type `Type{T}` | B, step 4 | 589 | 233 | 622 |
 | a range as a value | A, step 4 | 537 | 7 | 769 |
 | a text with values inside | A, step 4 | 429 | 58 | 727 |
 | a named tuple | A, step 2 | 410 | 16 | 611 |
@@ -110,7 +111,6 @@ The checker of Giulia gives its first error only, and only for a definition that
 | a block, a `let` or a `try` inside a value | the converter | 17 | 0 | 21 |
 | `hasmethod` | the converter | 17 | 0 | 18 |
 | a method of a value, `(object::Type)(...)` | no plan | 16 | 2 | 16 |
-| an argument with the type `Type{T}` | B, step 4 | 14 | 0 | 15 |
 | an assignment inside a value | the converter | 11 | 2 | 12 |
 | another form of Julia | the converter | 9 | 2 | 9 |
 | a variable or a result with values of two types | a rule of Giulia | 9 | 9 | 9 |
@@ -220,7 +220,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 
 ## Types of Julia
 
-178 names. The table has the 40 that most methods need.
+179 names. The table has the 40 that most methods need.
 
 | Name | Methods that need it | Methods that need only it | Places |
 |---|---:|---:|---:|
@@ -255,6 +255,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `AbstractChar` | 6 | 0 | 6 |
 | `Dates.Date` | 6 | 0 | 10 |
 | `IndexLinear` | 6 | 0 | 6 |
+| `Union` | 6 | 0 | 6 |
 | `VersionNumber` | 6 | 0 | 12 |
 | `SimpleDirectMediaLayer.LibSDL2.SDL_FRect` | 5 | 0 | 9 |
 | `TaskFailedException` | 5 | 0 | 5 |
@@ -263,7 +264,6 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `InterruptException` | 4 | 2 | 4 |
 | `JSON3.Object` | 4 | 0 | 5 |
 | `Returns` | 4 | 0 | 5 |
-| `SimpleDirectMediaLayer.LibSDL2.SDL_Event` | 4 | 0 | 4 |
 
 ## Macros, values and methods of Julia
 
@@ -364,7 +364,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `kernel/event` | 36 | 8 | 22.2 % | 3 | 8 | a type of the library of Julia (22) |
 | `kernel/fault` | 55 | 24 | 43.6 % | 19 | 19 | a function of the library of Julia (19) |
 | `kernel/feed` | 2 | 2 | 100.0 % | 2 | 2 | - |
-| `kernel/gesture` | 110 | 22 | 20.0 % | 14 | 14 | a type parameter (28) |
+| `kernel/gesture` | 110 | 22 | 20.0 % | 14 | 14 | a type of the library of Julia (25) |
 | `kernel/immutable` | 29 | 0 | 0.0 % | 0 | 0 | a function of the library of Julia (13) |
 | `kernel/intent` | 13 | 8 | 61.5 % | 8 | 8 | a function of the library of Julia (3) |
 | `kernel/iomap` | 7 | 0 | 0.0 % | 0 | 0 | a function of the library of Julia (3) |
@@ -388,11 +388,11 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `platform/component` | 1 | 0 | 0.0 % | 0 | 0 | a function of the library of Julia (1) |
 | `platform/conversation` | 365 | 125 | 34.2 % | 20 | 21 | a function of the library of Julia (112) |
 | `platform/display` | 34 | 5 | 14.7 % | 0 | 0 | a closure or a local function (15) |
-| `platform/domain` | 129 | 31 | 24.0 % | 16 | 17 | a type parameter (47) |
+| `platform/domain` | 129 | 31 | 24.0 % | 16 | 17 | an argument or a field with the type `Type{T}` (42) |
 | `platform/dragging` | 15 | 6 | 40.0 % | 0 | 1 | a tuple (4) |
 | `platform/dragtracking` | 30 | 11 | 36.7 % | 4 | 4 | a tuple (7) |
 | `platform/explorer` | 210 | 37 | 17.6 % | 2 | 3 | a function of the library of Julia (63) |
-| `platform/fault` | 53 | 21 | 39.6 % | 3 | 3 | a type parameter (13) |
+| `platform/fault` | 53 | 21 | 39.6 % | 3 | 3 | a type of the library of Julia (10) |
 | `platform/filechange` | 32 | 8 | 25.0 % | 1 | 1 | a closure or a local function (16) |
 | `platform/fileformat` | 143 | 38 | 26.6 % | 10 | 10 | a type of the library of Julia (45) |
 | `platform/filesystem` | 209 | 43 | 20.6 % | 1 | 1 | a function of the library of Julia (70) |
@@ -403,7 +403,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `platform/graphics` | 151 | 34 | 22.5 % | 9 | 11 | a type of the library of Julia (39) |
 | `platform/help` | 72 | 12 | 16.7 % | 0 | 0 | a function of the library of Julia (30) |
 | `platform/inspector` | 27 | 17 | 63.0 % | 4 | 4 | a type of the library of Julia (4) |
-| `platform/layout` | 297 | 54 | 18.2 % | 11 | 12 | a type parameter (94) |
+| `platform/layout` | 297 | 54 | 18.2 % | 11 | 12 | `object[]` (93) |
 | `platform/link` | 69 | 41 | 59.4 % | 4 | 4 | a function of the library of Julia (12) |
 | `platform/log` | 37 | 5 | 13.5 % | 0 | 0 | a function of the library of Julia (13) |
 | `platform/mcplog` | 30 | 5 | 16.7 % | 0 | 0 | a type of the library of Julia (12) |
@@ -446,7 +446,7 @@ The converter gives to Giulia each definition that the table accepts, and also t
 | Definitions | Sent | Accepted by Giulia | Blocked by an error of another definition | Refused by Giulia | Refused because another definition is not there |
 |---|---:|---:|---:|---:|---:|
 | accepted by the table | 8040 | 5066 | 320 | 287 | 2367 |
-| refused by the table | 17309 | 9 | 39 | 15549 | 1712 |
+| refused by the table | 17314 | 9 | 39 | 15641 | 1625 |
 
 Differences without a cause: 0.
 

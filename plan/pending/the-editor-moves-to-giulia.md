@@ -714,7 +714,7 @@ machine uses Julia 1.14. So it showed two faults of the converter that no run he
 - **A type as a value, `Type{T}`.** Julia 1.14 represents such a type in another way than 1.13. Here the converter gave these methods the reason
   "a type parameter". On GitHub it gave the right reason, but its example text was `DataType`, which Giulia accepts. So the table and
   Giulia differed for 20 methods. Now both versions give the reason "an argument or a field with the type `Type{T}`", and Giulia refuses the text.
-  The part `cells` also had 17 definitions here that it did not have on GitHub, and three were missing. Now it has the same definitions in both
+  The report counts 589 methods with this reason, and step 4 of plan B brings the feature. The part `cells` also had 17 definitions here that it did not have on GitHub, and three were missing. Now it has the same definitions in both
   versions. So the cells have 225 methods, and not 231 as in the table above and in section 14.
 - **The names that a macro makes.** Julia puts a counter into them, such as in `#9#value`. The converter removed such a number only at the end of
   a name. So 189 methods had another hash on GitHub, and a replacement of such a method could look old after a change somewhere else.
