@@ -1,12 +1,12 @@
 """
     ConverterModule
 
-Reads the sources of a Julia program and says which of its definitions the language
-Giulia accepts, with all reasons for each definition that it refuses. This is the
-general part of the converter, and it names no program that it reads.
-A program gives its own rules as a `ProgramRules`.
+Reads the sources of a Julia program, writes its definitions in the language Giulia, and
+puts each one that Giulia accepts into a branch of a store. A report has all reasons for each
+definition that Giulia refuses. This is the general part of the converter, and it names no
+program that it reads. A program gives its own rules as a `ProgramRules`.
 
-The work has five steps, one fragment for each:
+The work has these steps, one fragment or more for each:
 
 - [`DefinitionReader.jl`](DefinitionReader.jl) — reads the files of the packages in
   the order of a load, and gives each definition with the module that evaluates it.
@@ -17,16 +17,24 @@ The work has five steps, one fragment for each:
 - [`TypeText.jl`](TypeText.jl), [`ValueText.jl`](ValueText.jl),
   [`StatementText.jl`](StatementText.jl) and [`DefinitionText.jl`](DefinitionText.jl)
   — write a definition in the language of Giulia, and collect the reasons on the way.
+- [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
+  function of its own.
+- [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
+- [`TestPart.jl`](TestPart.jl) — takes the part of the program that some tests reach.
 - [`GiuliaAnswer.jl`](GiuliaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
   [`ReportWriter.jl`](ReportWriter.jl) — give the text to a new store of Giulia, count
   the methods that can run, compare the answer with the table, and write the report.
+- [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
+  definition the same number in each run, and put the program into a branch of a store.
 
 The packages of the program must be loaded, because the converter asks Julia what a
 name means and what a macro makes.
 """
 module ConverterModule
 
-export ProgramRules, convert_program, ask_giulia, write_report
+using SHA: sha256
+
+export ProgramRules, ProgramPart, convert_program, ask_giulia, write_report, put_program_into_store
 
 include("LanguageTable.jl")
 include("DefinitionReader.jl")
@@ -34,9 +42,14 @@ include("MacroExpansion.jl")
 include("TypeText.jl")
 include("ValueText.jl")
 include("StatementText.jl")
+include("TestCheck.jl")
+include("Replacement.jl")
 include("DefinitionText.jl")
+include("TestPart.jl")
 include("GiuliaAnswer.jl")
 include("RunnableCount.jl")
 include("ReportWriter.jl")
+include("ThingNumber.jl")
+include("StoreProgram.jl")
 
 end # module

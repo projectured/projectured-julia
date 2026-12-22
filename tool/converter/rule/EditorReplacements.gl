@@ -1,0 +1,5 @@
+# The replacements of the projectured editor. documentation/guide/converter-guide.md says how to write one.
+
+# replaces ProjecturedKernel.CellModule._CELL_WRITER_CHECK_ENABLED hash 467c85e1d22899e3
+# A program of Giulia has no preferences, so the check of the writer has its default, which is on.
+const _CELL_WRITER_CHECK_ENABLED = true

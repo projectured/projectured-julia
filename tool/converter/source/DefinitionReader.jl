@@ -2,12 +2,29 @@
 # with the module that evaluates it.
 
 """
+A part of a program, which its tests choose: the converter takes the tests and each
+definition that they reach.
+
+- `tests`: the names of the test functions.
+- `packages`, `entries`: the packages with the tests, as in `ProgramRules`. The program
+  does not have them in its own list.
+"""
+struct ProgramPart
+    tests::Vector{Symbol}
+    packages::Vector{Module}
+    entries::Vector{String}
+end
+
+"""
 What the converter must know about one program.
 
 - `packages`: the root modules of the program. They are loaded.
 - `entries`: the first file of each package, in the order of `packages`.
 - `root`: the folder of the program. A file outside of it is no source of the program.
 - `area_of`: gives the part of the report for the path of a file, relative to `root`.
+- `branch`: the branch of a store that gets the program.
+- `parts`: the parts of the program that a run can take, by their names.
+- `replacements`: the files with the replacements.
 """
 struct ProgramRules
     name::String
@@ -15,7 +32,17 @@ struct ProgramRules
     packages::Vector{Module}
     entries::Vector{String}
     area_of::Function
+    branch::String
+    parts::Dict{String, ProgramPart}
+    replacements::Vector{String}
 end
+
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements)
+
+"The rules for the program together with the packages of the tests of one part."
+add_test_packages(rules::ProgramRules, part::ProgramPart) =
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements)
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,

@@ -2,7 +2,7 @@
 # `ProgramRules`, which the file that includes it must have.
 #
 # The packages of the program are those that hold its code. The packages of the tests,
-# the examples and the builds are not in the list.
+# the examples and the builds are not in the list. A part names those that its tests need.
 
 const EDITOR_ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
 const EDITOR_PREFIX = "Projectured"
@@ -20,15 +20,30 @@ for name in find_editor_packages()
     @eval import $(Symbol(name))
 end
 
-"The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`."
+"The packages with the tests and the examples of the kernel."
+const KERNEL_TEST_PACKAGES = ["ProjecturedKernelExample", "ProjecturedKernelTest"]
+
+for name in KERNEL_TEST_PACKAGES
+    @eval import $(Symbol(name))
+end
+
+get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
+get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
+
+"The parts of the editor that a run can take, by the tests that choose them."
+const EDITOR_PARTS = Dict(
+    "cells" => ProgramPart(
+        [:test_cell, :test_cell_example, :test_cell_fault_scope, :test_cell_writer_check, :test_untracked_cell],
+        get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES)))
+
+"The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, and `test/kernel/cell` for its tests."
 function find_editor_area(path::String)
     parts = splitpath(path)
+    parts[1] in ("test", "example") && return joinpath(parts[1:end-1]...)
     parts[1] == "source" || return "package"
     return length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[2]
 end
 
 ProgramRules(
-    "the projectured editor", EDITOR_ROOT,
-    Module[getglobal(Main, Symbol(name)) for name in find_editor_packages()],
-    String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in find_editor_packages()],
-    find_editor_area)
+    "the projectured editor", EDITOR_ROOT, get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
+    branch = "editor", parts = EDITOR_PARTS, replacements = [joinpath(@__DIR__, "EditorReplacements.gl")])

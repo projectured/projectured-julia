@@ -16,27 +16,62 @@ end
 
 is_accepted(converted::ConvertedDefinition) = isempty(converted.reasons)
 
-"The definitions of a program, converted, in the order of a load."
+"""
+The definitions of a program, converted, in the order of a load. `part` is the name of the
+part of the program that they are, or `nothing` for the whole program. `replacements` says
+what the run found about each replacement of the rules.
+"""
 struct ConvertedProgram
     names::ProgramNames
     definitions::Vector{ConvertedDefinition}
     failures::Vector{String}
+    part::Union{String, Nothing}
+    replacements::Vector{ReplacementUse}
 end
 
-function convert_program(rules::ProgramRules)
+"""
+Convert a whole program, or the part `part_name` of its rules: the tests of the part and each
+definition that they reach.
+"""
+function convert_program(rules::ProgramRules, part_name::Union{String, Nothing} = nothing)
+    if part_name !== nothing
+        haskey(rules.parts, part_name) || error("the rules have no part ", part_name, "; they have ", join(sort!(collect(keys(rules.parts))), ", "))
+        part = rules.parts[part_name]
+        rules = add_test_packages(rules, part)
+    end
     reader = read_program_definitions(rules)
-    names = make_program_names(rules, reader.definitions)
+    definitions, tests = split_tests(rules, reader.definitions)
+    names = make_program_names(rules, definitions, tests)
+    replaced, uses = match_replacements(names, definitions, read_replacements(rules.replacements))
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
-    for definition in reader.definitions
+    for (index, definition) in enumerate(definitions)
         if definition.kind === :function_name
             thing = find_defined_thing(names, definition)
             thing in declared && continue
             thing === nothing || push!(declared, thing)
         end
-        is_second_name(names, definition) || definition.kind === :macro || push!(converted, convert_definition(names, definition))
+        (is_second_name(names, definition) || definition.kind === :macro) && continue
+        result = convert_definition(names, definition)
+        push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
     end
-    return ConvertedProgram(names, converted, reader.failures)
+    program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
+    part_name === nothing && return program
+    return ConvertedProgram(names, converted[find_test_part(program, part.tests)], reader.failures, part_name, uses)
+end
+
+"The definition with the text of its replacement. An old replacement is not used, and the definition is refused."
+function use_replacement(names::ProgramNames, converted::ConvertedDefinition, use::ReplacementUse)
+    if use.state === :old
+        reasons = merge(converted.reasons, Dict(Reason(:old_replacement) => 1))
+        return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs)
+    end
+    text = use.replacement.text
+    replaced = ConvertedDefinition(converted.definition, converted.thing, converted.counts, text, Dict{Reason, Int}(), find_named_things(names, text))
+    name = get_name(names, converted.thing)
+    first(eachsplit(compute_slot(replaced), '(')) == name || error(use.replacement.place, ": the text must define ", name)
+    delete!(replaced.needs, Need(converted.thing, -1))
+    return replaced
 end
 
 function get_signature_call(signature)
@@ -233,7 +268,9 @@ function write_method!(c::Conversion, form::Expr, thing)
     has_open_keywords(c, signature.args[2:end]) && add_reason!(c, :open_keywords)
     result = result_type === nothing ? "" : string("::", write_type!(c, result_type))
     write_line!(c, string("function ", name, "(", arguments, ")", result, variables))
-    length(form.args) == 2 ? write_block!(c, form.args[2], :return) : write_block!(c, nothing, :return)
+    is_test = thing !== nothing && haskey(c.names.tests, thing)
+    write_block!(c, length(form.args) == 2 ? form.args[2] : nothing, is_test ? nothing : :return)
+    is_test && write_line!(c, "    return true")
     write_line!(c, "end")
     return counts
 end

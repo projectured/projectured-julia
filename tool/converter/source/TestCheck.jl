@@ -1,0 +1,172 @@
+# The tests of a program: the macros `@test`, `@test_throws` and `@testset` of Julia.
+#
+# In Giulia, a function without an argument whose name starts with `test_` is a test, and it
+# gives `true`. So a check that fails throws an error with the text of the check, and a
+# function with checks gives `true` at its end. Julia goes on after a check that fails, and
+# Giulia does not. The outcome of the test is the same.
+#
+# A test set that uses no variable of the function around it becomes a test of its own. So
+# one form that Giulia does not have refuses one test set, and not the whole function.
+
+const CHECK_MACROS = (Symbol("@test"), Symbol("@test_throws"))
+const TEST_SET_MACRO = Symbol("@testset")
+
+is_test_mark(x) = get_head(x) === :call && x.args[1] isa LibraryMacro && (x.args[1].name in CHECK_MACROS || x.args[1].name === TEST_SET_MACRO)
+is_test_set(x) = is_test_mark(x) && x.args[1].name === TEST_SET_MACRO
+has_checks(x) = x isa Expr && (is_test_mark(x) && !is_test_set(x) || any(has_checks, x.args))
+
+"The count of the checks in the code of a test."
+count_checks(x)::Int = !(x isa Expr) ? 0 : is_test_mark(x) && !is_test_set(x) ? 1 : sum(count_checks, x.args; init = 0)
+
+function is_test_function(definition::Definition)
+    definition.kind === :method || return false
+    call = get_signature_call(definition.form.args[1])
+    return get_head(call) === :call && length(call.args) == 1 && call.args[1] isa Symbol && startswith(string(call.args[1]), "test_") && has_checks(definition.form.args[2])
+end
+
+"The title of a test set, and its body. The title is `nothing` when it is no plain text, and the body when the set has options."
+function read_test_set(x::Expr)
+    is_title(argument) = argument isa String || get_head(argument) === :string
+    titles = filter(is_title, x.args[2:end])
+    bodies = filter(!is_title, x.args[2:end])
+    title = length(titles) == 1 && titles[1] isa String ? titles[1] : nothing
+    return title, length(bodies) == 1 && get_head(bodies[1]) in (:block, :for) ? bodies[1] : nothing
+end
+
+get_statements(x) = get_head(x) === :block ? Any[part for part in x.args if !(part isa LineNumberNode || part isa String)] : Any[x]
+
+"""
+The definitions with a function of its own for each test set that can have one, and the
+tests: the function of the program in Julia that each one comes from.
+"""
+function split_tests(rules::ProgramRules, definitions::Vector{Definition})
+    result = Definition[]; tests = Dict{Thing, Symbol}()
+    for definition in definitions
+        is_test_function(definition) ? append!(result, split_test!(tests, rules, definition)) : push!(result, definition)
+    end
+    return result, tests
+end
+
+function split_test!(tests::Dict{Thing, Symbol}, rules::ProgramRules, definition::Definition)
+    name = get_signature_call(definition.form.args[1]).args[1]
+    statements = get_statements(definition.form.args[2])
+    while length(statements) == 1 && is_test_set(statements[1]) && get_head(read_test_set(statements[1])[2]) === :block
+        statements = get_statements(read_test_set(statements[1])[2])
+    end
+    found = Pair{Symbol, Vector{Any}}[]
+    names = Set{Symbol}()
+    function make_name(title)
+        words = strip(replace(title, r"[^A-Za-z0-9]+" => "_"), '_')
+        plain = string(name, "_", words)
+        is_free(text) = !(Symbol(text) in names) && !Base.invokelatest(isdefined, definition.owner, Symbol(text))
+        made = is_free(plain) ? plain : first(string(plain, "_", number) for number in Iterators.countfrom(2) if is_free(string(plain, "_", number)))
+        push!(names, Symbol(made))
+        return Symbol(made)
+    end
+    take_test_sets!(found, make_name, rules, name, statements)
+    made = Definition[]
+    for (made_name, parts) in found
+        any(has_checks, parts) || continue
+        tests[(definition.owner, made_name)] = name
+        form = Expr(:function, Expr(:call, made_name), Expr(:block, parts...))
+        push!(made, Definition(:method, definition.owner, definition.file, definition.line, form, form, definition.macro_name))
+    end
+    return made
+end
+
+"Put the statements of a test into `found` under `name`, and each test set that can stand alone under a name of its own."
+function take_test_sets!(found, make_name, rules::ProgramRules, name::Symbol, statements)
+    kept = Any[]
+    push!(found, name => kept)
+    own = find_variables(rules, Expr(:block, filter(!is_test_set, statements)...))
+    has_effect = false                                      # whether a statement can have changed something outside of the function
+    for statement in statements
+        if is_test_set(statement) && !has_effect
+            title, body = read_test_set(statement)
+            if title !== nothing && get_head(body) === :block && isdisjoint(find_names(body), own)
+                take_test_sets!(found, make_name, rules, make_name(title), get_statements(body))
+                continue
+            end
+        end
+        has_effect = has_effect || has_outside_effect(statement, own)
+        push!(kept, statement)
+    end
+    return nothing
+end
+
+"The variables that some code makes, also those of its closures."
+function find_variables(rules::ProgramRules, x)
+    c = Conversion(ProgramNames(rules), Main)
+    collect_locals!(c, x)
+    return Set{Symbol}(keys(c.locals))
+end
+
+find_names(x) = x isa Symbol ? Set((x,)) : x isa Expr ? union!(Set{Symbol}(), map(find_names, x.args)...) : Set{Symbol}()
+
+"""
+Whether a statement between the checks can change something that is no variable of the
+function, such as a setting. A test set behind such a statement stays in the function.
+"""
+function has_outside_effect(statement, own::Set{Symbol})
+    is_test_mark(statement) && return false
+    is_variable = get_head(statement) === :(=) && statement.args[1] isa Symbol
+    code = is_variable ? statement.args[2] : statement
+    is_change(name) = endswith(string(name), "!") && name !== :!
+    return isdisjoint(find_names(code), own) && (!is_variable || any(is_change, find_names(code)))
+end
+
+# ── the text of a check ─────────────────────────────────────────────────────
+
+function write_test_mark!(c::Conversion, x::Expr, goal::Goal)
+    is_test_set(x) ? write_test_set!(c, x) : x.args[1].name === Symbol("@test") ? write_check!(c, x) : write_throw_check!(c, x)
+    return write_goal!(c, "nothing", goal)
+end
+
+function write_check!(c::Conversion, x::Expr)
+    length(x.args) == 2 || add_reason!(c, :other_form, "a check with an option")
+    write_line!(c, string("if !", write_part!(c, x.args[2])))
+    write_check_error!(c, x.args[2])
+    return nothing
+end
+
+"The error of a check that fails, and the end of its `if`."
+function write_check_error!(c::Conversion, x)
+    text = replace(sprint(print, remove_lines(x)), r"##?(\w+)#\d+" => s"\1", r"\s+" => " ")
+    text = length(text) > 100 ? string(first(text, 100), "...") : text
+    c.depth += 1
+    write_line!(c, string("error(", write_text!(c, string("this check failed: ", text)), ")"))
+    c.depth -= 1
+    write_line!(c, "end")
+    return nothing
+end
+
+"`@test_throws Type code` runs the code in a `try`, and asks the exception for its type."
+function write_throw_check!(c::Conversion, x::Expr)
+    if length(x.args) != 3 || !is_type_name(c, x.args[2])
+        add_reason!(c, :other_form, "a check of an exception by its text")
+        foreach(part -> write_hidden!(c, part), x.args[2:end])
+        return nothing
+    end
+    is_right, exception = make_temporary!(c), make_temporary!(c)
+    write_line!(c, string(is_right, " = false"))
+    write_line!(c, "try")
+    write_block!(c, x.args[3], nothing)
+    write_line!(c, string("catch ", exception))
+    write_line!(c, string("    ", is_right, " = (", exception, " isa ", write_type!(c, x.args[2]), ")"))
+    write_line!(c, "end")
+    write_line!(c, string("if !", is_right))
+    write_check_error!(c, x.args[3])
+    return nothing
+end
+
+"A test set that stays in its function. Its variables are its own in Julia, so a set that makes some is not written yet."
+function write_test_set!(c::Conversion, x::Expr)
+    _, body = read_test_set(x)
+    if body === nothing
+        add_reason!(c, :other_form, "a test set with options")
+        foreach(part -> write_hidden!(c, part), x.args[2:end])
+        return nothing
+    end
+    get_head(body) === :block && !isempty(find_variables(c.names.rules, body)) && add_reason!(c, :let_block)
+    return write_statement!(c, body, nothing)
+end

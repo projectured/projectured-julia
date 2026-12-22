@@ -3,8 +3,11 @@
 # The main numbers count the methods that a person wrote. A macro can make many methods
 # from one line, so its methods have a row of their own in the first table.
 
-"The order in which the report adds the plans of Giulia. The last three are no plans."
-const PLAN_ORDER = ["A", "B", "C", "D", "macros", "E", "the converter", "a rule of Giulia", "no plan"]
+"The order in which the report adds the plans of Giulia. The last four are no plans."
+const PLAN_ORDER = ["A", "B", "C", "D", "operations", "macros", "E", "the converter", "another form", "a rule of Giulia", "no plan"]
+
+"The rows of `PLAN_ORDER` that stay when Giulia has all its plans and the converter writes each form."
+const REST_ORDER = ["another form", "a rule of Giulia", "no plan"]
 
 "The plan of a reason without its step: `B` for `B, step 3`."
 get_plan(kind::Symbol) = String(first(eachsplit(REASON_ROWS[kind].plan, ", step")))
@@ -65,11 +68,15 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     lower = find_runnable(program, good; needs_all = true)
     written = findall(is_written_method, definitions)
     root = program.names.rules.root
-    println(io, "# What Giulia accepts of ", program.names.rules.name, "\n")
+    println(io, "# What Giulia accepts of ", program.part === nothing ? "" : string("the part `", program.part, "` of "), program.names.rules.name, "\n")
     println(io, "Made by `tool/converter` from the commit `", readchomp(`git -C $root rev-parse --short HEAD`), "` of the program and the commit `", answer.version, "` of Giulia.\n")
     println(io, "- **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.")
     println(io, "- **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.\n")
+    program.part === nothing || println(io, "The part has its tests and each definition that they reach by the names in the code. All numbers are about these definitions.\n")
     write_kinds(io, definitions, good, lower, upper)
+    write_tests(io, program, good, lower, upper)
+    write_stored_program(io, program, answer)
+    write_replacements(io, program, answer)
     write_plans(io, reasons, written)
     write_reasons(io, reasons, written)
     write_rest(io, program, reasons, written)
@@ -99,10 +106,64 @@ function write_kinds(io::IO, definitions, good, lower, upper)
     end)
 end
 
+"The tests, by the function of the program in Julia that they come from. Without tests, nothing."
+function write_tests(io::IO, program::ConvertedProgram, good, lower, upper)
+    origins = program.names.tests
+    by_origin = Dict{Symbol, Vector{Int}}()
+    for (index, converted) in enumerate(program.definitions)
+        converted.thing !== nothing && haskey(origins, converted.thing) && push!(get!(by_origin, origins[converted.thing], Int[]), index)
+    end
+    isempty(by_origin) && return nothing
+    println(io, "## The tests\n")
+    println(io, "A test set that uses no variable of the function around it is a test of its own in Giulia. So one function of Julia gives several tests.\n")
+    sum_checks(indices) = sum(index -> count_checks(program.definitions[index].definition.form), indices; init = 0)
+    make_row(name, indices) = (name, length(indices), count(in(good), indices), sum_checks(indices), sum_checks(filter(in(good), indices)),
+        sum_checks(filter(in(lower), indices)), sum_checks(filter(in(upper), indices)))
+    rows = Any[make_row(string("`", name, "`"), indices) for (name, indices) in sort!(collect(by_origin); by = pair -> string(first(pair)))]
+    push!(rows, make_row("all", reduce(vcat, values(by_origin))))
+    write_table(io, ["Function of Julia", "Tests", "Accepted", "Checks", "Checks in the accepted tests", "In tests that can run, lower limit", "Upper limit"], rows)
+    return nothing
+end
+
+"The definitions that the branch of a store gets, and the accepted ones that it does not get."
+function write_stored_program(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
+    isempty(answer.kept) && return nothing
+    kept = Set(answer.kept)
+    left_out = [index for (index, converted) in enumerate(program.definitions) if is_accepted(converted) && !(index in kept) && !(haskey(answer.verdicts, index) && answer.verdicts[index].outcome === :refused)]
+    println(io, "## The program in the store\n")
+    println(io, "- Definitions in the branch `", program.names.rules.branch, "`: ", length(kept), ".")
+    println(io, "- Types that Giulia does not accept yet, with an abstract type in their place: ", length(answer.stand_ins),
+        ". So Giulia can check the methods that name them. No value has such a type.")
+    println(io, "- Accepted definitions that stay out: ", length(left_out),
+        ". A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.\n")
+    return nothing
+end
+
+"What the run found about each replacement of the rules. Without replacements, nothing."
+function write_replacements(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
+    isempty(program.replacements) && return nothing
+    println(io, "## The replacements\n")
+    println(io, "A replacement is a definition that Giulia has in a form of its own. An old one replaces a definition that changed. The converter does not use it, and refuses the definition. A person then compares both forms, and writes the hash of today into the replacement.\n")
+    "The message of Giulia against the text of a replacement, or `nothing`."
+    function find_refusal(use)
+        index = findfirst(converted -> converted.thing == use.thing && converted.text == use.replacement.text, program.definitions)
+        verdict = index === nothing ? nothing : get(answer.verdicts, index, nothing)
+        return verdict === nothing || verdict.outcome !== :refused ? nothing : verdict.message
+    end
+    states = Dict(:used => "used", :old => "**old**", :unknown => "**no definition has this name**")
+    rows = map(program.replacements) do use
+        refusal = use.state === :used ? find_refusal(use) : nothing
+        state = refusal === nothing ? states[use.state] : string("**refused by Giulia**: ", refusal)
+        (string("`", use.replacement.definition, "`"), state, isempty(use.hash) ? "-" : string("`", use.hash, "`"), use.replacement.reason, string("`", use.replacement.place, "`"))
+    end
+    write_table(io, ["Definition", "State", "Hash of today", "Reason", "Place"], rows; numbers = 1:0)
+    return nothing
+end
+
 function write_plans(io::IO, reasons, written)
     println(io, "## The plans of Giulia\n")
     println(io, "The last two columns give the share of the written methods that are accepted when Giulia has this plan and each one above it. The last column does not count the missing functions, types, values and macros of Julia.\n")
-    println(io, "Three rows are no plans. *The converter*: Giulia has a form for it, and the converter does not write it yet. *A rule of Giulia*: the plans say that the language refuses it, so the program or the rule must change. *No plan*: no plan names it.\n")
+    println(io, "The plan *operations* is `an-operation-is-a-call-of-a-function.md`. Four rows are no plans. *The converter*: Giulia has a form for it, and the converter does not write it yet. *Another form*: the program gets another form at these places, or a replacement. *A rule of Giulia*: the plans say that the language refuses it, so the program or the rule must change. *No plan*: no plan names it.\n")
     counts = Dict(count_reasons(reason -> get_plan(reason.kind), reasons, written))
     is_library(kind) = startswith(string(kind), "library_") || kind === :method_of_library
     share(plans, ignores_library) = format_share(count(index -> all(reason -> get_plan(reason.kind) in plans || ignores_library && is_library(reason.kind), keys(reasons[index])), written), length(written))
@@ -133,7 +194,7 @@ end
 function write_rest(io::IO, program::ConvertedProgram, reasons, written)
     println(io, "## What stays when all plans are done\n")
     println(io, "The numbers count only the reasons of this table, as if Giulia had all its plans and the converter wrote each form. Each row names up to three methods, and first those with the fewest reasons.\n")
-    rest = [filter(row -> get_plan(first(row).kind) in ("a rule of Giulia", "no plan"), found) for found in reasons]
+    rest = [filter(row -> get_plan(first(row).kind) in REST_ORDER, found) for found in reasons]
     root = program.names.rules.root
     show_place(index) = (definition = program.definitions[index].definition; string("`", relpath(definition.file, root), ":", definition.line, "`"))
     rows = map(count_reasons(reason -> reason.kind, rest, written)) do (kind, (need, only, _))

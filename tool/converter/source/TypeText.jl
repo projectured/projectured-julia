@@ -23,13 +23,19 @@ struct Meaning
     value::Any
 end
 
-"The names of the things of one program in Giulia, and what the converter asked Julia before."
+"""
+The names of the things of one program in Giulia, and what the converter asked Julia before.
+`tests` has the function of the program in Julia that each test comes from.
+"""
 struct ProgramNames
     rules::ProgramRules
     names::Dict{Thing, String}
     meanings::Dict{Thing, Meaning}
     own_modules::Dict{Module, Bool}
+    tests::Dict{Thing, Symbol}
 end
+
+ProgramNames(rules::ProgramRules, tests = Dict{Thing, Symbol}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests)
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -43,24 +49,51 @@ function make_plain_name(name::Symbol)
     return isempty(text) || isdigit(text[1]) || all(==('_'), text) ? string("name", text) : text
 end
 
-"The names of all things that the definitions make. Two things with one name get the name of their module."
-function make_program_names(rules::ProgramRules, definitions::Vector{Definition})
-    names = ProgramNames(rules, Dict(), Dict(), Dict())
+"""
+The names of all things that the definitions make. Two things with one name get the name of
+their module behind it, then the names of all modules around them, and then a number.
+"""
+function make_program_names(rules::ProgramRules, definitions::Vector{Definition}, tests::Dict{Thing, Symbol})
+    names = ProgramNames(rules, tests)
+    # Julia does not know the function of a test set, so its name has a meaning before the first question.
+    foreach(((thing, origin),) -> thing[2] === origin || (names.meanings[thing] = Meaning(:function, thing, nothing)), tests)
     things = Thing[]; seen = Set{Thing}()
     for definition in definitions
         thing = find_defined_thing(names, definition)
         thing === nothing || thing in seen || !is_own_thing(names, thing) || (push!(seen, thing); push!(things, thing))
     end
-    counts = Dict{String, Int}()
-    for thing in things; plain = make_plain_name(thing[2]); counts[plain] = get(counts, plain, 0) + 1; end
-    for thing in things
-        plain = make_plain_name(thing[2])
-        names.names[thing] = counts[plain] > 1 || plain in RESERVED_NAMES ? string(plain, "_", nameof(thing[1])) : plain
+    foreach(thing -> names.names[thing] = make_plain_name(thing[2]), things)
+    for make_ending in (nameof, owner -> join(filter(!=(:Main), fullname(owner)), "_"))
+        counts = Dict{String, Int}()
+        foreach(name -> counts[name] = get(counts, name, 0) + 1, values(names.names))
+        for thing in things
+            name = names.names[thing]
+            counts[name] > 1 || name in RESERVED_NAMES || continue
+            names.names[thing] = add_ending(make_plain_name(thing[2]), make_ending(thing[1]))
+        end
     end
+    # A macro can give a module many things with one name and a number that differs from run to run. They get their place in the order of the load.
+    seen = Dict{String, Int}()
+    for thing in things
+        name = names.names[thing]
+        seen[name] = get(seen, name, 0) + 1
+        seen[name] == 1 || (names.names[thing] = add_ending(name, seen[name]))
+    end
+    allunique(values(names.names)) || error("two things of the program get one name in Giulia")
     return names
 end
 
-get_name(names::ProgramNames, thing::Thing) = get(() -> make_plain_name(thing[2]), names.names, thing)
+"A name with an ending that makes it different from another one. A `!` stays the last letter."
+add_ending(name::String, ending) = endswith(name, '!') ? string(chop(name), "_", ending, "!") : string(name, "_", ending)
+
+function get_name(names::ProgramNames, thing::Thing)
+    haskey(names.names, thing) && return names.names[thing]
+    name = make_plain_name(thing[2])
+    is_own_thing(names, thing) || return name
+    # A type that a macro of a library made, such as `@enum`, has no definition. An abstract type stands for it, so its name is one of the program too.
+    name in values(names.names) && (name = add_ending(name, nameof(thing[1])))
+    return names.names[thing] = name
+end
 
 function find_meaning(names::ProgramNames, owner::Module, name::Symbol)
     return get!(names.meanings, (owner, name)) do

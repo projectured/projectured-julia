@@ -1,0 +1,97 @@
+# Takes the part of a program that some tests choose.
+#
+# The converter follows the names in the code from the tests on. It does not take the lines
+# that ran in Julia, because Giulia checks a whole method: a method that no test runs is
+# still necessary when a method of the part names it.
+#
+# A name reaches each method of a function, but a method can run only when each of its
+# arguments can have a value. A type of the program has a value only when some code of the
+# part names the type. So a method with an argument of another type stays out, until the
+# part reaches this type.
+
+"""
+The definitions that the tests `tests` reach, by their places in the program. `tests` are the
+names of functions of the program in Julia, and a test set with a function of its own
+belongs to the function that had it.
+"""
+function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
+    definitions = program.definitions
+    by_thing = Dict{Thing, Vector{Int}}(); without_name = Int[]; roots = Int[]
+    for (index, converted) in enumerate(definitions)
+        thing, kind = converted.thing, converted.definition.kind
+        kind === :other && continue
+        if thing !== nothing && is_own_thing(program.names, thing)
+            push!(get!(by_thing, thing, Int[]), index)
+            get(program.names.tests, thing, thing[2]) in tests && push!(roots, index)
+        elseif kind === :method
+            push!(without_name, index)                      # a method of a function of a library, or of a value
+        end
+    end
+    found_names = Set(get(program.names.tests, definitions[index].thing, definitions[index].thing[2]) for index in roots)
+    issubset(tests, found_names) || error("the program has no test with the name ", join(setdiff(tests, found_names), ", "))
+    part = Set(roots); reached = Set{Thing}(); signatures = Dict{Int, Any}()
+    get_signature(index) = get!(() -> compute_signature_type(definitions[index].definition), signatures, index)
+    can_run(index) = definitions[index].definition.kind !== :method || can_have_value(program.names, get_signature(index), reached)
+    waiting = copy(roots)
+    while true
+        while !isempty(waiting)
+            for need in definitions[pop!(waiting)].needs
+                need.thing in reached && continue
+                push!(reached, need.thing)
+            end
+        end
+        for thing in reached, index in get(by_thing, thing, ())
+            index in part || !can_run(index) || (push!(part, index); push!(waiting, index))
+        end
+        for index in without_name
+            index in part || !names_own_type(program.names, get_signature(index)) || !can_run(index) || (push!(part, index); push!(waiting, index))
+        end
+        isempty(waiting) && return sort!(collect(part))
+    end
+end
+
+"The types of the arguments of a method as one tuple type of Julia, or `Any` when Julia can not compute it after the load."
+function compute_signature_type(definition::Definition)
+    signature = definition.form.args[1]
+    bounds = Any[]
+    while get_head(signature) in (:where, :(::)) && signature.args[1] isa Expr
+        get_head(signature) === :where && append!(bounds, signature.args[2:end])
+        signature = signature.args[1]
+    end
+    get_head(signature) === :call || return Any
+    get_type(argument) = get_head(argument) === :kw ? get_type(argument.args[1]) : get_head(argument) === :... ? get_type(argument.args[1]) :
+        get_head(argument) === :(::) ? argument.args[end] : :Any
+    types = Any[get_type(argument) for argument in signature.args[2:end] if get_head(argument) !== :parameters]
+    callee = signature.args[1]
+    get_head(callee) === :(::) && push!(types, callee.args[end])
+    tuple = Expr(:curly, GlobalRef(Core, :Tuple), types...)
+    return try
+        Base.invokelatest(Core.eval, definition.owner, isempty(bounds) ? tuple : Expr(:where, tuple, reverse(bounds)...))
+    catch
+        Any
+    end
+end
+
+"Whether a value of a type can exist, when only the types `reached` of the program have values."
+function can_have_value(names::ProgramNames, type, reached::Set{Thing}, depth::Int = 0)
+    type isa TypeVar && return depth > 8 || can_have_value(names, type.ub, reached, depth + 1)
+    type isa Core.TypeofVararg && return true
+    type isa Type || return true
+    plain = Base.unwrap_unionall(type)
+    plain isa Union && return any(member -> can_have_value(names, member, reached, depth), Base.uniontypes(plain))
+    plain isa DataType || return true
+    thing = (plain.name.module, plain.name.name)
+    is_own_thing(names, thing) && !(thing in reached) && return false
+    return all(parameter -> can_have_value(names, parameter, reached, depth + 1), plain.parameters)
+end
+
+"Whether a type names a type of the program."
+function names_own_type(names::ProgramNames, type, depth::Int = 0)
+    type isa TypeVar && return depth <= 8 && names_own_type(names, type.ub, depth + 1)
+    type isa Core.TypeofVararg && return isdefined(type, :T) && names_own_type(names, type.T, depth)
+    type isa Type || return false
+    plain = Base.unwrap_unionall(type)
+    plain isa Union && return any(member -> names_own_type(names, member, depth), Base.uniontypes(plain))
+    plain isa DataType || return false
+    return is_own_thing(names, (plain.name.module, plain.name.name)) || any(parameter -> names_own_type(names, parameter, depth + 1), plain.parameters)
+end

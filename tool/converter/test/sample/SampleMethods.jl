@@ -32,3 +32,12 @@ measure_box(box::Box) = get_area(box)
 open_holder(holder::Holder{T}) where {T} = holder.value
 get_label_type() = Label
 Shape(width::Int) = Box(width)
+
+# The size of the text in bytes.
+function get_label_size(label::Label)
+    # A comment changes no hash.
+    return sizeof(label.text)
+end
+
+call_newest(box::Box) = Base.invokelatest(get_area, box) + @invokelatest(get_area(box))
+call_default(box::Box) = @invoke measure(box::Box)

@@ -16,7 +16,8 @@ What Giulia says about one definition:
 - `:blocked`, when it has no error of its own and needs a definition with an error, also
   through other definitions. The checker of Giulia does not know the types behind such a
   call.
-- `:unknown`, when Giulia only says that another definition is not there.
+- `:unknown`, when Giulia only says that another definition is not there. A method that
+  reads a field of a missing struct is such a case too.
 """
 struct GiuliaVerdict
     outcome::Symbol
@@ -24,93 +25,134 @@ struct GiuliaVerdict
 end
 
 """
-What Giulia says about a program. `verdicts` has an entry for each definition that the
-converter sent, by its index. `version` names the version of Giulia. `lost` has each
-error whose definition the converter did not find.
+What Giulia says about a program.
+
+- `version`: the version of Giulia.
+- `verdicts`: an entry for each definition that the converter sent, by its index.
+- `lost`: each error whose definition the converter did not find.
+- `kept`: the definitions that the program in a store has, by their indices.
+- `stand_ins`: the types that an abstract type stands for in this program.
 """
 struct GiuliaAnswer
     version::String
     verdicts::Dict{Int, GiuliaVerdict}
     lost::Vector{String}
+    kept::Vector{Int}
+    stand_ins::Vector{Thing}
 end
+
+GiuliaAnswer(version, verdicts, lost) = GiuliaAnswer(version, verdicts, lost, Int[], Thing[])
 
 """
 Give the program to a new store of Giulia. `giulia_file` is the file `giulia` that a
 checkout of Giulia builds in its root folder.
 
-The first request has the definitions that the table accepts. The second one has the
-refused methods too, to find a row of the table that is old. No request has a method
-with the name of an abstract type, because Giulia then refuses the text as a whole.
+First come the definitions that the table accepts. The converter takes away what the
+checker refuses, until Giulia refuses none of them. This is the program for a store, and
+with `folder`, `giulia save` writes its files there. Another request has the refused methods
+too, to find a row of the table that is old. No request has a method with the name of an
+abstract type, because Giulia then refuses the text as a whole.
 """
-function ask_giulia(program::ConvertedProgram, giulia_file::String)
+function ask_giulia(program::ConvertedProgram, giulia_file::String; folder::Union{String, Nothing} = nothing)
     version = readchomp(`git -C $(dirname(giulia_file)) rev-parse --short HEAD`)
     answer = GiuliaAnswer(version, Dict(), [])
-    run_giulia_server(command -> judge_program!(answer, program, command), giulia_file)
+    mktempdir() do parent
+        for attempt in 1:5
+            is_started = run_giulia_server(command -> judge_program!(answer, program, command, folder), giulia_file, joinpath(parent, string("store-", attempt)))
+            is_started && return nothing
+        end
+        error("the server of Giulia does not start")
+    end
     return answer
 end
 
 """
-Start a server with a new store, call `ask` with the file of its command, and stop the
-server. The server gives each new thing a random key, and the order of its checks follows
-the keys. So a fixed seed is necessary for two reports with the same numbers.
+Start a server for the store in `folder`, call `ask` with the file of its command, and stop
+the server. The result is `false` when the server does not start. The server gives each new
+thing a random key, and the order of its checks follows the keys. So a fixed seed is
+necessary for two reports with the same numbers.
 """
-function run_giulia_server(ask, giulia_file::String)
-    mktempdir() do parent
-        for attempt in 1:5
-            folder = joinpath(parent, string("store-", attempt))
-            output = Pipe()
-            server = run(pipeline(addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => "1"); stdout = output, stderr = output); wait = false)
-            close(output.in)
-            try
-                lines = String[]
-                while !eof(output)
-                    push!(lines, readline(output))
-                    occursin("The server is ready", lines[end]) && return ask(joinpath(folder, "giulia"))
-                end
-                attempt == 5 && error("the server of Giulia does not start: ", join(lines, " "))
-            finally
-                kill(server); wait(server)
-            end
+function run_giulia_server(ask, giulia_file::String, folder::String)
+    output = Pipe()
+    server = run(pipeline(addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => "1"); stdout = output, stderr = output); wait = false)
+    close(output.in)
+    try
+        while !eof(output)
+            occursin("The server is ready", readline(output)) || continue
+            ask(joinpath(folder, "giulia"))
+            return true
         end
+        return false
+    finally
+        kill(server); wait(server)
     end
 end
 
-function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command::String)
+"The branch of the new store with the program of the last request."
+const TRIAL_BRANCH = "trial"
+
+function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command::String, folder)
     verdicts = answer.verdicts
     can_send(converted) = !isempty(converted.text) && converted.definition.kind !== :other &&
         !any(reason -> reason.kind === :method_of_abstract_type, keys(converted.reasons))
     accepted = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && is_accepted(converted)]
-    judge_definitions!(answer, program, accepted, accepted, command)
-    good = filter(index -> haskey(verdicts, index) && verdicts[index].outcome in (:accepted, :blocked), accepted)
+    kept, stand_ins = judge_definitions!(answer, program, accepted, accepted, command; keeps_refused = false)
+    append!(answer.kept, kept)
+    append!(answer.stand_ins, sort!(collect(stand_ins); by = thing -> get_thing_key(program.names, thing)))
+    folder === nothing || ask_command(command, ["save", TRIAL_BRANCH, folder])
+    good = filter(index -> verdicts[index].outcome in (:accepted, :blocked), kept)
     refused = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && !is_accepted(converted) && converted.definition.kind === :method]
-    judge_definitions!(answer, program, refused, [good; refused], command)
+    judge_definitions!(answer, program, refused, [good; refused], command; keeps_refused = true)
     return nothing
 end
 
-"Send the definitions `indices`, and write down the verdict of Giulia for each one of `judged`."
-function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String)
+"""
+Send the definitions `indices`, and write down the verdict of Giulia for each one of
+`judged`. The result has the definitions of the last text and the types that an abstract
+type stands for in it.
+
+The reader of Giulia stores nothing when it refuses a definition, so the converter sends the
+text again without it. Without `keeps_refused`, it also does so for a definition that the
+checker refuses.
+"""
+function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool)
     judged = Set(judged); verdicts = result.verdicts
-    indices = keep_first_slots(program, sort(indices))
-    stand_ins = find_missing_types(program, indices)
-    type_names = find_type_names(program, indices, stand_ins)
-    indices = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], type_names), indices)
-    for _ in 1:8
-        text, places = join_texts(program, indices, stand_ins)
+    indices = keep_last_slots(program, indices)
+    for _ in 1:20
+        stand_ins = find_missing_types(program, indices)
+        type_names = find_type_names(program, indices, stand_ins)
+        sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], type_names), indices)
+        text, places = join_texts(program, sent, stand_ins)
         answer = send_text(command, text)
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
-        errors = find_errors!(result.lost, program, indices, places, answer["errors"])
+        struct_names = Set{String}(get_name(program.names, thing) for thing in stand_ins if !isabstracttype(get_julia_type(program.names, thing)))
+        is_missing(message) = says_missing(message, struct_names)
+        errors = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
         for (index, message) in errors
-            index in judged && (verdicts[index] = GiuliaVerdict(occursin(NEED_MESSAGES, message) ? :unknown : :refused, message))
+            index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
         end
-        if haskey(answer, "program")
-            blocked = find_blocked(program, indices, keys(errors))
-            foreach(index -> index in judged && get!(verdicts, index, GiuliaVerdict(index in blocked ? :blocked : :accepted, "")), indices)
-            return verdicts
+        refused = Set(index for (index, message) in errors if !haskey(answer, "program") || !is_missing(message))
+        if haskey(answer, "program") && (keeps_refused || isempty(refused))
+            blocked = find_blocked(program, sent, keys(errors))
+            foreach(index -> index in judged && !haskey(errors, index) && (verdicts[index] = GiuliaVerdict(index in blocked ? :blocked : :accepted, "")), sent)
+            return sent, stand_ins
         end
-        isempty(errors) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
-        filter!(index -> !haskey(errors, index), indices)
+        isempty(refused) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
+        indices = filter(index -> !(index in refused), indices)
     end
-    error("Giulia still refuses the text after eight rounds")
+    error("Giulia still refuses the text after twenty rounds")
+end
+
+"""
+Whether a message of Giulia only says that another definition is not there. `struct_names`
+are the structs that an abstract type stands for. An abstract type has no fields, and it can
+have more than one struct below it. So Giulia says about a field of such a value, and about
+a call with keywords, what it says about a value with an open type.
+"""
+function says_missing(message::String, struct_names::Set{String})
+    occursin(NEED_MESSAGES, message) && return true
+    found = match(r"^(the field \S+|a call with keywords) needs a value of an exact type, .* gives (\w+!?);", message)
+    return found !== nothing && found[2] in struct_names
 end
 
 "The definitions of `indices` that need one of `wrong`, also through other definitions."
@@ -136,6 +178,8 @@ The types of the program that `indices` need and do not define. An abstract type
 for each of them, so that Giulia can check the rest of a definition. A method with the
 name of such a type is not sent, because the server of Giulia fails on a method of a
 struct that has an error.
+
+The type above such a type is in the result too when the text does not define it.
 """
 function find_missing_types(program::ConvertedProgram, indices::Vector{Int})
     defined = Set(program.definitions[index].thing for index in indices if program.definitions[index].definition.kind in (:struct, :abstract_type))
@@ -147,7 +191,30 @@ function find_missing_types(program::ConvertedProgram, indices::Vector{Int})
         thing = converted.thing
         thing === nothing || !is_own_thing(program.names, thing) || !is_type(thing) || thing in defined || push!(things, thing)
     end
+    waiting = collect(things)
+    while !isempty(waiting)
+        above = find_type_above(program.names, pop!(waiting))
+        above === nothing || !is_own_thing(program.names, above) || above in defined || above in things || (push!(things, above); push!(waiting, above))
+    end
     return things
+end
+
+"The type that stands above a type in Julia, or `nothing` when it is `Any`."
+function find_type_above(names::ProgramNames, thing::Thing)
+    above = supertype(get_julia_type(names, thing))
+    return above === Any ? nothing : (above.name.module, above.name.name)
+end
+
+get_julia_type(names::ProgramNames, thing::Thing) = Base.unwrap_unionall(find_meaning(names, thing...).value)
+
+"""
+The text of the abstract type that stands for a type. The type above it stays, so that Giulia
+finds the methods for it. A type of a library goes away there, except `Exception`.
+"""
+function write_stand_in(names::ProgramNames, thing::Thing)
+    above = find_type_above(names, thing)
+    ending = above === nothing ? "" : is_own_thing(names, above) ? string(" <: ", get_name(names, above)) : above[2] === :Exception ? " <: Exception" : ""
+    return string("abstract type ", get_name(names, thing), ending, " end")
 end
 
 "The names of all types that a text with the definitions `indices` has."
@@ -179,9 +246,9 @@ function join_texts(program::ConvertedProgram, indices::Vector{Int}, stand_ins =
         push!(get!(by_file, file, Int[]), index)
     end
     io = IOBuffer(); places = Tuple{Int, Int}[]
-    print(io, "# group stand-ins.gl\n\n"); line = 3
-    for name in sort!([get_name(program.names, thing) for thing in stand_ins])
-        print(io, "abstract type ", name, " end\n\n"); line += 2
+    print(io, "# group stand-ins.gl\n# Each of these types stands for a type of the program that Giulia does not accept yet.\n\n"); line = 4
+    for text in sort!([write_stand_in(program.names, thing) for thing in stand_ins])
+        print(io, text, "\n\n"); line += 2
     end
     for file in files
         print(io, "# group ", get_group_name(program, file), "\n\n"); line += 2
@@ -196,25 +263,26 @@ end
 
 get_group_name(program::ConvertedProgram, file::String) = replace(relpath(file, program.names.rules.root), r"^source/" => "", r"\.jl$" => ".gl")
 
+"Send a command to a server of Giulia, and return its answer. The exit code says no more than the answer."
+ask_command(command::String, arguments; input = "") = read_json(read(pipeline(ignorestatus(`$command $arguments`); stdin = IOBuffer(input)), String))
+
 """
-Give a text to Giulia as a whole program, and return its answer. The text goes into a
-new branch, which starts from the empty program of the store and goes away after the
-answer. So no request sees a definition of an earlier one.
+Give a text to Giulia as a whole program, and return its answer. The text goes into the
+trial branch, which starts from the empty program of the store each time. So no request sees
+a definition of an earlier one.
 """
 function send_text(command::String, text::String)
-    ask(arguments; input = "") = read(pipeline(ignorestatus(`$command $arguments`); stdin = IOBuffer(input)), String)
-    ask(["branch", "trial", "main"])
-    number = read_json(ask(["list", "trial"]))["program"]
-    answer = ask(["set", "trial", "--from", string(number), "--whole"]; input = text)
-    ask(["delete-branch", "trial"])
-    return read_json(answer)
+    ask_command(command, ["delete-branch", TRIAL_BRANCH])
+    number = ask_command(command, ["branch", TRIAL_BRANCH, "main"])["program"]
+    return ask_command(command, ["set", TRIAL_BRANCH, "--from", string(number), "--whole"]; input = text)
 end
 
 """
-The first error of each definition that is more than a definition that is not there. The reader of Giulia names a line of the text, and
-its checker names the slot of a definition. An error without a definition goes to `lost`.
+The first error of each definition that is more than a definition that is not there, as
+`is_missing` says of a message. The reader of Giulia names a line of the text, and its
+checker names the slot of a definition. An error without a definition goes to `lost`.
 """
-function find_errors!(lost::Vector{String}, program::ConvertedProgram, indices, places, entries)
+function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgram, indices, places, entries)
     errors = Dict{Int, String}()
     slots = nothing
     for entry in entries
@@ -227,8 +295,9 @@ function find_errors!(lost::Vector{String}, program::ConvertedProgram, indices, 
         end
         message = entry["message"]
         if index === nothing
-            push!(lost, string(get(entry, "slot", ""), ": ", message))
-        elseif !haskey(errors, index) || occursin(NEED_MESSAGES, errors[index]) && !occursin(NEED_MESSAGES, message)
+            text = string(get(entry, "slot", ""), ": ", message)
+            text in lost || push!(lost, text)
+        elseif !haskey(errors, index) || is_missing(errors[index]) && !is_missing(message)
             errors[index] = message
         end
     end
@@ -240,13 +309,13 @@ function make_slot_table(program::ConvertedProgram, indices)
     table = Dict{String, Int}()
     for index in indices
         slot = compute_slot(program.definitions[index])
-        haskey(table, slot) || (table[slot] = index)
+        table[slot] = index
     end
     return table
 end
 
-"One definition for each slot, because a text of Giulia defines a slot one time. The later ones get no verdict."
-keep_first_slots(program::ConvertedProgram, indices) = sort!(collect(values(make_slot_table(program, indices))))
+"The last definition of each slot, because a text of Giulia defines a slot one time. Julia keeps the last one too. The others get no verdict."
+keep_last_slots(program::ConvertedProgram, indices) = sort!(collect(values(make_slot_table(program, sort(indices)))))
 
 function compute_slot(converted::ConvertedDefinition)
     head = first(eachsplit(converted.text, '\n'))

@@ -7,18 +7,32 @@
 
 using Test
 include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
-include(joinpath(@__DIR__, "sample", "SampleProgram.jl"))
-using .ConverterModule: ConverterModule, ProgramRules, GiuliaAnswer, GiuliaVerdict, Reason, convert_program, ask_giulia,
-    write_report, is_accepted, find_runnable, find_differences, read_json, compute_slot, sort_unions, find_message_kind, REASON_ROWS, MESSAGE_ROWS
+using .ConverterModule
+using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_runnable, find_differences, read_json, compute_slot, sort_unions,
+    find_message_kind, REASON_ROWS, MESSAGE_ROWS, compute_long_number, rewrite_type, split_types, give_long_numbers!, compute_files_hash,
+    compute_definition_hash, read_replacements, run_giulia_server, ask_command, write_replacements, says_missing, write_stand_in, add_ending
 
-const SAMPLE_ROOT = joinpath(@__DIR__, "sample")
-const SAMPLE_RULES = ProgramRules("the sample program", SAMPLE_ROOT, Module[SampleProgram],
-    [joinpath(SAMPLE_ROOT, "SampleProgram.jl")], path -> first(splitext(basename(path))))
+const SAMPLE_RULES = include(joinpath(@__DIR__, "sample", "SampleRules.jl"))
 const SAMPLE = convert_program(SAMPLE_RULES)
+const BOXES = convert_program(SAMPLE_RULES, "boxes")
 
-find_indices(name::Symbol) = findall(converted -> converted.thing !== nothing && converted.thing[2] === name, SAMPLE.definitions)
-get_sample(name::Symbol) = SAMPLE.definitions[only(find_indices(name))]
+find_indices(name::Symbol, program = SAMPLE) = findall(converted -> converted.thing !== nothing && converted.thing[2] === name, program.definitions)
+get_sample(name::Symbol, program = SAMPLE) = program.definitions[only(find_indices(name, program))]
 get_kinds(converted) = sort!([reason.kind for reason in keys(converted.reasons)])
+
+"The sample program from a copy of its files, after `change` got the text of one of them."
+function convert_changed_sample(change, file::String)
+    return mktempdir() do folder
+        root = joinpath(folder, "sample")
+        cp(SAMPLE_RULES.root, root)
+        path = joinpath(root, file)
+        old = read(path, String)
+        text = change(old)
+        text == old && error("the change has no effect on ", file)
+        write(path, text)
+        return convert_program(make_sample_rules(root), "boxes")
+    end
+end
 
 "The verdicts of a Giulia that accepts each definition that the table accepts."
 make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, converted) in enumerate(program.definitions) if is_accepted(converted))
@@ -65,6 +79,93 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 return result
             end"""
         @test isempty(find_indices(:SecondName))
+        # The newest method is the only one in Giulia, and `invoke` gets the types of all arguments.
+        @test get_sample(:call_newest).text == "function call_newest(box::Box)\n    return (get_area(box) + get_area(box))\nend"
+        @test occursin("invoke(measure, Tuple{Box}, box)", get_sample(:call_default).text)
+    end
+
+    @testset "a part of the program" begin
+        names = [converted.thing[2] for converted in BOXES.definitions]
+        @test issubset([:Box, :Shape, :LIMIT, :get_area, :describe, :get_label_size, :Square], names)
+        @test isdisjoint([:choose, :measure_any, :call_newest, :test_other, :Triangle], names)
+        # The part has the method for a `Square`, and not the one for a `Triangle`, which has no value there.
+        @test [compute_slot(BOXES.definitions[index]) for index in find_indices(:get_area, BOXES)] == ["get_area(Box)", "get_area(Square)"]
+        @test_throws ErrorException convert_program(SAMPLE_RULES, "no part")
+    end
+
+    @testset "the tests of a program" begin
+        # A set with a variable of the function stays in it, and each other set is a test of its own.
+        tests = filter(converted -> haskey(BOXES.names.tests, converted.thing), BOXES.definitions)
+        @test [converted.thing[2] for converted in tests] == [:test_boxes, :test_boxes_a_set_that_can_stand_alone,
+            :test_boxes_a_set_with_a_form_that_Giulia_does_not_have, :test_labels]
+        @test get_sample(:test_boxes_a_set_that_can_stand_alone, BOXES).text == """
+            function test_boxes_a_set_that_can_stand_alone()
+                small = Box(1)
+                if !(get_area(small) == 1)
+                    error("this check failed: get_area(small) == 1")
+                end
+                if !(get_area(Square(2)) == 4)
+                    error("this check failed: get_area(Square(2)) == 4")
+                end
+                return true
+            end"""
+        @test occursin("this check failed: box.width == 3", get_sample(:test_boxes, BOXES).text)
+        @test occursin("isa ErrorException)", get_sample(:test_labels, BOXES).text)
+        @test all(is_accepted, tests)
+    end
+
+    @testset "the numbers of the definitions" begin
+        number = compute_long_number("SampleProgram.Box")
+        @test occursin(r"^[a-z][0-9a-z]{9}$", number)
+        @test number == compute_long_number("SampleProgram.Box") != compute_long_number("SampleProgram.Label")
+        @test add_ending("get_area", :SampleTest) == "get_area_SampleTest"
+        @test add_ending("grow!", :SampleTest) == "grow_SampleTest!"
+        @test split_types("Int, Union{A,Vector{B}}, C") == ["Int", "Union{A,Vector{B}}", "C"]
+        @test split_types("") == []
+        # Giulia sorts the types of a union by the long numbers, and `Nothing` is the first.
+        @test rewrite_type(short -> string("~", 9 - short), "Vector{Union{1,2,Nothing}}") == ("Vector{Union{Nothing,~7,~8}}", "Vector{Union{Nothing,2,1}}")
+        mktempdir() do folder
+            write(joinpath(folder, "SampleProgram.gl"), "struct Label₇\n    size₈\n    text₉::String\nend\n\nfunction describe₁₀(a, label::Union{Nothing,Label})\n    return 1\nend\n")
+            write(joinpath(folder, "numbers"), "5 aaaaaaaaaa SampleProgram.gl\n7 bbbbbbbbbb\n8 cccccccccc\n9 dddddddddd\n10 eeeeeeeeee\n10(Any, Union{Nothing,7}) ffffffffff\n")
+            write(joinpath(folder, "hash"), "old\n")
+            give_long_numbers!(SAMPLE.names, folder)
+            numbers = Dict(split(line, r" (?=[0-9a-z]{10}( |$))"; limit = 2) for line in eachline(joinpath(folder, "numbers")))
+            @test numbers["5"] == "aaaaaaaaaa SampleProgram.gl"                 # a group keeps the number that comes from its name
+            @test numbers["7"] == compute_long_number("SampleProgram.Label")
+            @test numbers["8"] == compute_long_number("SampleProgram.Label.size")
+            @test numbers["10(Any, Union{Nothing,7})"] == compute_long_number("SampleProgram.describe(Any,Union{Nothing,SampleProgram.Label})")
+            @test strip(read(joinpath(folder, "hash"), String)) == compute_files_hash(folder)
+        end
+    end
+
+    @testset "a replacement" begin
+        get_use(program) = only(program.replacements)
+        @test get_use(BOXES).state === :used
+        @test get_sample(:get_label_size, BOXES).text == "function get_label_size(label::Label)\n    return ncodeunits(label.text)\nend"
+        @test is_accepted(get_sample(:get_label_size, BOXES))
+        # A comment changes no hash. A changed definition makes its replacement old, and the converter refuses the definition.
+        same = convert_changed_sample(text -> replace(text, "A comment changes no hash." => "Another comment."), "SampleMethods.jl")
+        @test get_use(same).state === :used
+        changed = convert_changed_sample(text -> replace(text, "sizeof(label.text)" => "sizeof(label.text) + 1"), "SampleMethods.jl")
+        @test get_use(changed).state === :old && get_use(changed).hash != get_use(BOXES).hash
+        @test Reason(:old_replacement) in keys(get_sample(:get_label_size, changed).reasons)
+        @test occursin("+ 1", get_sample(:get_label_size, changed).text)
+        gone = convert_changed_sample(text -> replace(text, "get_label_size(label::Label)" => "get_label_size(label)"), "SampleMethods.jl")
+        @test get_use(gone).state === :unknown
+        report = sprint(write_replacements, changed, GiuliaAnswer("0000000", make_verdicts(changed), String[]))
+        @test occursin("| `SampleProgram.get_label_size(label::Label)` | **old** | `$(get_use(changed).hash)` |", report)
+        # Giulia can refuse the text of a replacement too.
+        verdicts = make_verdicts(BOXES)
+        @test occursin("| used |", sprint(write_replacements, BOXES, GiuliaAnswer("0000000", verdicts, String[])))
+        verdicts[only(find_indices(:get_label_size, BOXES))] = GiuliaVerdict(:refused, "a message")
+        @test occursin("| **refused by Giulia**: a message |", sprint(write_replacements, BOXES, GiuliaAnswer("0000000", verdicts, String[])))
+        mktempdir() do folder
+            path = joinpath(folder, "Wrong.gl")
+            for text in ("# replaces a.b\n# a reason\nconst b = 1\n", "# replaces a.b hash 1\nconst b = 1\n", "# replaces a.b hash 1\n# a reason\n")
+                write(path, text)
+                @test_throws ErrorException read_replacements([path])
+            end
+        end
     end
 
     @testset "a macro of the program" begin
@@ -93,6 +194,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test compute_slot(get_sample(:Box)) == "Box"
         @test find_message_kind("the field size needs a value of an exact type, item gives Any; test it with `isa` first") === :open_field
         @test find_message_kind("another message") === nothing
+        # An abstract type stands for a missing struct, and it has no fields. So the message says only that the struct is not there.
+        @test says_missing("there is no function or struct sizeof", Set{String}())
+        message = "the field size needs a value of an exact type, label gives Label; test it with `isa` first"
+        @test says_missing(message, Set(["Label"])) && !says_missing(message, Set(["Box"]))
+        @test !says_missing("`==` needs a value of an exact type, label gives Label; test it with `isa` first", Set(["Label"]))
+        @test write_stand_in(SAMPLE.names, (SampleProgram, :Box)) == "abstract type Box <: Shape end"
+        @test write_stand_in(SAMPLE.names, (SampleProgram, :Holder)) == "abstract type Holder end"
         @test all(row -> haskey(REASON_ROWS, last(row)), MESSAGE_ROWS)
     end
 
@@ -100,7 +208,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 13 | 8 | 61.5 % |", report)
+        @test occursin("| methods that a person wrote | 16 | 10 | 62.5 % |", report)
         @test occursin("| a closure or a local function | B, step 3 | 1 | 0 | 1 |", report)
         @test occursin("| `sum` | 1 | 0 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -126,6 +234,40 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test isempty(find_differences(SAMPLE, answer))
             @test all(index -> answer.verdicts[index].outcome !== :refused, findall(is_accepted, SAMPLE.definitions))
             @test answer.verdicts[only(find_indices(:get_total))].outcome === :refused
+        end
+
+        @testset "the program in a store" begin
+            giulia_file = abspath(ARGS[1])
+            read_files(folder) = Dict(relpath(joinpath(root, file), folder) => read(joinpath(root, file), String)
+                for (root, _, files) in walkdir(folder) for file in files if !occursin(".git", root))
+            get_long_numbers(files) = Set(match(r" ([a-z][0-9a-z]{9})( |$)", line)[1] for line in eachsplit(strip(files["numbers"]), "\n"))
+            "Put a program into a store, and give the files that the store writes for its branch, and the results of its tests."
+            function store_program(program, parent, store)
+                folder = mktempdir(parent)
+                ask_giulia(program, giulia_file; folder = joinpath(folder, "program"))
+                put_program_into_store(program, joinpath(folder, "program"), giulia_file, store)
+                results = Ref{Any}()
+                run_giulia_server(giulia_file, store) do command
+                    ask_command(command, ["save", "program", joinpath(folder, "saved")])
+                    results[] = ask_command(command, ["test", "program"])
+                end
+                return read_files(joinpath(folder, "saved")), results[]
+            end
+            mktempdir() do parent
+                # Two empty stores get the same program, also with the same numbers.
+                programs = [BOXES, convert_program(SAMPLE_RULES, "boxes")]
+                (first_files, results), (second_files, _) = asyncmap(store_program, programs, [parent, parent], [joinpath(parent, "first"), joinpath(parent, "second")])
+                @test first_files == second_files
+                @test occursin("stand-ins.gl", join(keys(first_files), " "))
+                # The tests of the program run in Giulia. One waits for a type parameter.
+                @test results["passed"] == 3 && isempty(results["problems"])
+                @test [entry["test"] for entry in results["blocked"]] == ["test_boxes_a_set_with_a_form_that_Giulia_does_not_have()"]
+                # The next program takes the place of the one before, and a definition that stays keeps its number.
+                changed = convert_changed_sample(text -> replace(text, "return \"none\"" => "return \"nothing\""), "SampleMethods.jl")
+                changed_files, _ = store_program(changed, parent, joinpath(parent, "first"))
+                @test changed_files != first_files
+                @test get_long_numbers(changed_files) == get_long_numbers(first_files)
+            end
         end
     end
 end

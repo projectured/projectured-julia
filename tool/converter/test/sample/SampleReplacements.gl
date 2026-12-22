@@ -1,0 +1,8 @@
+# The replacements of the sample program.
+
+# replaces SampleProgram.get_label_size(label::Label) hash 6f603876adc2e159
+# Giulia has no `sizeof`.
+# Its `ncodeunits` gives the same number.
+function get_label_size(label::Label)
+    return ncodeunits(label.text)
+end

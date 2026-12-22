@@ -163,7 +163,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :many_indices, "[1 2]", items...)
     head === :<: && return add_form!(c, :reflection, "(A <: B)", detail = "<:")
-    head === :isdefined && return add_form!(c, :reflection, "@isdefined(a)", detail = "@isdefined")
+    head === :isdefined && return add_form!(c, :other_form, "@isdefined(a)", detail = "@isdefined")
     head === :new && return string("new(", join(write_values!(c, items[2:end]), ", "), ")")
     head === :global && return add_form!(c, :global_state, "0")
     startswith(string(head), ".") && return add_form!(c, :broadcast, "f.(items)", items...)
@@ -284,6 +284,11 @@ function write_call!(c::Conversion, x::Expr)::String
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)
     if callee isa LibraryMacro
+        if length(arguments) == 1 && get_head(arguments[1]) === :call
+            # Each call of Giulia runs the newest code, so `invokelatest` is only a call.
+            callee.name === Symbol("@invokelatest") && return write_value!(c, arguments[1])
+            callee.name === Symbol("@invoke") && return write_invoke!(c, arguments[1].args[1], split_typed_arguments(arguments[1].args[2:end])...)
+        end
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)
         kind in (:regular_expression, :c_call) || callee.name in (Symbol("@b_str"), Symbol("@v_str"), Symbol("@big_str")) || foreach(argument -> write_hidden!(c, argument), arguments)
@@ -307,6 +312,13 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(callee isa Symbol && haskey(c.locals, callee) ? c.locals[callee] : "value", "(", write_arguments!(c, arguments), ")")
     end
     kind, thing = meaning.kind, meaning.thing
+    is_options(argument) = get_head(argument) === :parameters
+    if meaning.value === Base.invokelatest
+        values = filter(!is_options, arguments)
+        return write_value!(c, Expr(:call, values[1], filter(is_options, arguments)..., values[2:end]...))
+    elseif meaning.value === invoke && length(arguments) >= 2 && !is_options(arguments[1]) && get_head(arguments[2]) === :curly
+        return write_invoke!(c, arguments[1], arguments[2].args[2:end], arguments[3:end])
+    end
     meaning.value === Symbol && length(arguments) != 1 && return add_form!(c, :library_function, "Symbol(1, 2)", arguments...; detail = "Symbol with several values")
     if meaning.value === String && !(length(arguments) == 1 && get_head(arguments[1]) === :call && arguments[1].args[1] === :copy)
         return add_form!(c, :library_function, "String(value)", arguments...; detail = "String")
@@ -325,6 +337,22 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(get_name(c.names, thing), "(", write_arguments!(c, arguments), ")")
     end
     return write_library_call!(c, meaning, arguments)
+end
+
+"The types and the values of the arguments of `@invoke f(a::Int, b)`. An argument without a type gives `typeof(b)`."
+function split_typed_arguments(arguments)
+    is_typed(argument) = get_head(argument) === :(::) && length(argument.args) == 2
+    types = Any[is_typed(argument) ? argument.args[2] : Expr(:call, GlobalRef(Core, :typeof), argument) for argument in arguments if !(get_head(argument) in (:parameters, :kw))]
+    return types, Any[is_typed(argument) ? argument.args[1] : argument for argument in arguments]
+end
+
+function write_invoke!(c::Conversion, callee, types, arguments)
+    add_reason!(c, :invoke)
+    meaning = find_global(c, callee)
+    name = meaning === nothing || meaning.kind !== :function || !is_own_thing(c.names, meaning.thing) ? write_value!(c, callee) :
+        (add_need!(c, meaning.thing, length(types)); get_name(c.names, meaning.thing))
+    texts = [get_head(type) === :call ? write_value!(c, type) : write_type!(c, type) for type in types]
+    return string("invoke(", name, ", Tuple{", join(texts, ", "), "}, ", write_arguments!(c, arguments), ")")
 end
 
 "The functions of the language that take a value with an open type."
