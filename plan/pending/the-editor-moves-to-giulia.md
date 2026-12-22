@@ -34,7 +34,7 @@ commits, and 259 of them changed `source/`.
 | 2 | A macro is a step without side effects, as a projection. The macros are a program of their own. | the owner, 2026-12-16 and 2026-12-17; the plan of the macros |
 | 3 | The program is data in a database. Git holds a text form of it. | the owner, 2026-12-16; the plan of the bound database |
 | 4 | Background tasks run as in Julia: tasks and threads in one process, with shared memory. | the owner, 2026-12-17 |
-| 5 | The update of a live program is explicit work of the agent. Section 6 has the rule. | the owner, 2026-12-17 |
+| 5 | The update of a live program is explicit work of the agent. Section 6 has the rule. The system converts the values of a changed struct, when the agent asks for it. | the owner, 2026-12-17; the owner, 2026-12-22, for the conversion |
 | 6 | Each test is deterministic by itself. The tests change in Julia before the port. | the owner, 2026-12-17; [a test gives the same result each time](a-test-gives-the-same-result-each-time.md) |
 | 7 | A program makes the port, and it runs again when the editor or Giulia changes. It can port a part of the editor. It shows what is hard to port, and it can also serve other Julia programs. | the owner, 2026-12-22 |
 
@@ -134,6 +134,10 @@ a folder of its own, because the repository of Giulia gives up its Julia code.
 Counted in `source/` on 2026-12-17, with 15,729 methods. A method counts when the language has each feature that it uses.
 The count reads the syntax only. The last column is the thin chain of step 4.
 
+**Do not plan with the shares of this table.** It counts no missing function of Julia, and it takes each row as if Giulia
+accepted every use of the feature. The converter counted both on 2026-12-22: Giulia accepts 77.6 % of the methods after all
+plans that existed on that day, and not 99.9 %. Section 12 has the reasons.
+
 | The language has | Methods of the editor | Methods of the thin chain |
 |---|---|---|
 | numbers, texts, structs, loops | 9 % | 10 % |
@@ -192,23 +196,23 @@ Giulia gets the tasks of Julia, with the same syntax and the same meaning. The e
 
 ## 6. The update of a running editor
 
-A running program can get new versions of its structs and functions. The agent does this in five steps:
+A running program can get new versions of its structs and functions. The agent asks for the update, and nothing occurs
+without a request. [A plan of Giulia](https://github.com/projectured/giulia/blob/main/plan/pending/a-live-program-takes-a-changed-struct.md) has
+the design, which the owner approved on 2026-12-22:
 
-1. It stops the tasks.
-2. It saves what it needs into a generic form: numbers, texts, lists, and names with values. This form is in memory or
-   in a file.
-3. It asks for the update.
-4. It makes the new data from the generic form.
-5. It starts the tasks again.
+1. The agent asks for the update. When no live value is old and no task runs a changed function, the update takes effect at
+   once, and the window stays open.
+2. Else the answer is a list, and nothing changes: which fields the system copies, which it drops, which need a value, and
+   which tasks must end.
+3. The agent asks again, with an expression for each field that needs a value. The window closes for a moment, because the
+   system makes a copy of the process for the way back.
+4. The system copies each field that stayed, the expressions give the rest, and each reference gets the new value. When a part
+   fails, the program continues as before the update.
 
-**The system does only two things.** It checks two conditions, and then it applies the new versions:
-
-- **No instance of an old struct exists.** A closure is an instance too. If there is one, the update is refused, and the
-  answer says where it is, such as `editor.tabs[3].document`.
-- **No stack of any task has a frame of a function whose machine code changes.**
-
-It converts nothing, and it makes no cell invalid without a request. So a computed cell can still have a value from old
-code after an update. The agent makes such a cell invalid, or leaves it out in step 2.
+- **A closure is a value of a struct too.** A cell holds the closure of its computation. When the variables of this closure
+  changed, the editor must make the views again, because no expression can read an old closure.
+- **The system makes no cell invalid without a request.** So a computed cell can still have a value from old code after an
+  update. The agent makes such a cell invalid with ordinary code of the same request.
 
 Tests do not need this. A test makes its state with code, in a new process.
 
@@ -231,7 +235,8 @@ reads Giulia as it is. It starts on the word of the owner. The order of the lang
 changes it after a look at the report.
 
 The converted program starts small, with the cells and their tests only. Of the 459 checks of the cells, 350 need only
-the first language steps. The others need the print, the search for free memory, tasks, or new code while the test runs.
+the first language steps. Of the others, 47 need the print, 23 the search for free memory, 26 tasks, and 13 need new code
+while the test runs, a docstring, or a measure of time.
 
 - [ ] **Step 1: the converter,** with the rules of section 3. It has three parts:
   - [x] **Part 1: the report** (2026-12-22, section 12). The general program reads the sources of all packages, and lists each definition that
@@ -251,20 +256,26 @@ the first language steps. The others need the print, the search for free memory,
   its own approval by the owner.
   *Done when* all six are done. Steps 3 and 4 below start earlier, as soon as the plans that they need are done.
 - [ ] **Step 3: the cells.** `source/kernel/cell` has 1,820 lines, and its tests have 1,658.
-  *Done when* each test of the cells gives the result of Julia. For 10,000 random graphs of cells with random writes, the
-  values and the number of computations must also be equal.
-  *Needs* A, B and C.
+  *Done when* 420 of the 459 checks of the cells give the result of Julia: the 350, the 47 with the print and the 23 with the
+  search. The 26 with tasks follow when plan E has its tasks. Each of the other 13 has a reason that the owner accepted, or
+  another form in both languages. For 10,000 random graphs of cells with random writes, the values and the number of
+  computations must also be equal.
+  *Needs* the steps of A, B and C that section 16 of the plan of the calls names.
 - [ ] **Step 4: the thin chain.** A JSON document in a window, from a key press to the new picture. In Julia, 572 methods
   with 4,124 lines run for this, without the window, the loop and the code that macros make (measured by the lines that
   ran, 2026-12-17).
   *Done when* 1,000 random key presses give the same document and the same printed result as in Julia, and the measures 1
   to 4 of section 8 are done. **If a limit does not hold, the plan stops for a decision of the owner.**
-  *Needs* A to E and the macros.
+  *Needs* step 3, steps 2 to 4 of D, more of the library of A, and a window through C libraries. It does not need the macros:
+  until their plan is done, the converter expands them with Julia.
 - [ ] **Step 5: the rest,** in four parts: the kernel, the platform, the domains, and the backends with the adapters.
   *Done when*, for each part, each test suite gives the results of Julia, and each difference has a reason that the owner
   accepted.
+  *Needs* A to E and the macros.
 - [ ] **Step 6: the switch.** The database becomes the source. This repository then holds the text form that the database
   writes. The rules of the editor and the Julia sources go. The owner decides then where the general program stays.
+  Only after this step can an agent develop the editor from within. Before it, the converter makes the program again each day,
+  so an edit in the Giulia editor would be lost.
   *Done when* three things are true: all suites agree for seven days in a row, the owner worked with the Giulia editor,
   and each program that stands on this editor has a plan of its own. **The owner gives the word for the switch.**
 
