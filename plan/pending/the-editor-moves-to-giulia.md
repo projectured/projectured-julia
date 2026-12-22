@@ -253,9 +253,10 @@ while the test runs, a docstring, or a measure of time.
     *Done when* it ran on seven days in a row, and each report has the three counts of section 3.
 
   *Needs* the plan of the bound database, which is done.
-- [ ] **Step 2: the language.** The plans A to E of section 4 and the plan of the macros. Each one has its own steps and
-  its own approval by the owner.
-  *Done when* all six are done. Steps 3 and 4 below start earlier, as soon as the plans that they need are done.
+- [ ] **Step 2: the language.** The plans A to E of section 4, the plan of the operations of
+  [section 13](#13-the-features-that-no-plan-had), and the plan of the macros. Each one has its own steps and its own
+  approval by the owner.
+  *Done when* all seven are done. Steps 3 and 4 below start earlier, as soon as the plans that they need are done.
 - [ ] **Step 3: the cells.** `source/kernel/cell` has 1,820 lines, and its tests have 1,658.
   *Done when* 420 of the 459 checks of the cells give the result of Julia: the 350, the 47 with the print and the 23 with the
   search. The 26 with tasks follow when plan E has its tasks. Each of the other 13 has a reason that the owner accepted, or
@@ -423,12 +424,15 @@ finds each one, and also each call of a value. The call of a value alone makes 0
   elements is 0", and the store then refuses each later edit:
   - a struct with an error, and beside it a method with the name of the struct;
   - `(e isa Unknown) && (e.head === 1)`, where the program has no type `Unknown`.
+- **In the checker of Giulia:** when methods call each other without a written result type, the random keys decide which of them get
+  the error. So one text can give 4,409 errors in one run and 4,428 in the next one.
 
 ## 13. The features that no plan had
 
 The owner decided on 2026-12-22 about each feature of the table in section 12. Most of them come into the language, and the plan
-`an-operation-is-a-call-of-a-function.md` of the Giulia repository has their design and their steps. That plan is written, and not
-approved yet. After its approval, it is one of the plans of step 2, and the table of the converter names it in place of "no plan".
+`an-operation-is-a-call-of-a-function.md` of the Giulia repository has their design and their steps. The owner
+approved that plan on 2026-12-22, and it is one of the plans of step 2. Part 2 of step 1 changes the table of the converter, so
+that it names this plan in place of "no plan".
 
 | Feature | Decision of the owner | Where |
 |---|---|---|
@@ -436,6 +440,7 @@ approved yet. After its approval, it is one of the plans of step 2, and the tabl
 | a keyword with a default value, and an argument with an open type | a call with keywords selects its method when the program runs | Giulia |
 | an operation, an index or `length` of a value with an open type | operations are functions with methods, and they select when the program runs | Giulia |
 | two kinds of numbers in one operation | Giulia converts them as Julia does | Giulia |
+| a number that goes into a place with a type, such as a field or an element of an array | Giulia converts it as Julia does | Giulia |
 | the name of a type, the type above it, and its kind | as in Julia | Giulia |
 | `methods(f)` | one function gives the types for which a function has a method | Giulia and the editor |
 | `invoke` | as in Julia | Giulia |
@@ -469,5 +474,3 @@ form in both languages. These are proposals of the assistant:
 | `parentmodule`, `moduleroot`, `names(module)` | about 40 | the text for a person has only the name of the type; the tools that read the Julia program ask the store |
 | `invoke_in_world`, `get_world_counter` | 10 | none is necessary, because a program of Giulia has one version |
 | `typename`, `unwrap_unionall` | 47 | decided with the type parameters, step 4 of plan B |
-- **In the checker of Giulia:** when methods call each other without a written result type, the random keys decide which of them get
-  the error. So one text can give 4,409 errors in one run and 4,428 in the next one.
