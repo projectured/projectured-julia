@@ -1,6 +1,6 @@
 # What Giulia accepts of the part `cells` of the projectured editor
 
-Made by `tool/converter` from the commit `51c97d7f6` of the program and the commit `dad8fde` of Giulia.
+Made by `tool/converter` from the commit `3d214da3a` of the program and the commit `b650c912` of Giulia.
 
 - **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.
 - **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.
@@ -11,7 +11,7 @@ The part has its tests and each definition that they reach by the names in the c
 
 | Definitions | All | Accepted | Share | Can run, lower limit | Can run, upper limit |
 |---|---:|---:|---:|---:|---:|
-| methods that a person wrote | 231 | 32 | 13.9 % | 6 | 6 |
+| methods that a person wrote | 231 | 34 | 14.7 % | 6 | 6 |
 | methods that a macro of the program made | 2 | 0 | 0.0 % | 0 | 0 |
 | structs | 24 | 7 | 29.2 % | 3 | 3 |
 | abstract types | 2 | 1 | 50.0 % | 1 | 1 |
@@ -34,7 +34,7 @@ A test set that uses no variable of the function around it is a test of its own 
 
 ## The program in the store
 
-- Definitions in the branch `editor`: 55.
+- Definitions in the branch `editor`: 57.
 - Types that Giulia does not accept yet, with an abstract type in their place: 8. So Giulia can check the methods that name them. No value has such a type.
 - Accepted definitions that stay out: 2. A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.
 
@@ -54,11 +54,11 @@ The plan *operations* is `an-operation-is-a-call-of-a-function.md`. Four rows ar
 
 | Plan | Methods that need it | Methods that need only it | Accepted after it | Without the library |
 |---|---:|---:|---:|---:|
-| today |  |  | 13.9 % | 20.3 % |
-| A | 124 | 20 | 22.5 % | 22.5 % |
+| today |  |  | 14.7 % | 20.3 % |
+| A | 117 | 18 | 22.5 % | 22.5 % |
 | B | 144 | 19 | 36.8 % | 36.8 % |
 | C | 11 | 2 | 40.7 % | 40.7 % |
-| D | 18 | 1 | 43.3 % | 43.3 % |
+| D | 18 | 2 | 43.3 % | 43.3 % |
 | operations | 112 | 10 | 82.7 % | 82.7 % |
 | macros | 2 | 0 | 82.7 % | 82.7 % |
 | E | 24 | 3 | 92.6 % | 92.6 % |
@@ -76,13 +76,13 @@ The checker of Giulia gives its first error only, and only for a definition that
 | a type parameter | B, step 4 | 113 | 13 | 361 |
 | `object[]` | operations, step 2 | 98 | 3 | 577 |
 | a closure or a local function | B, step 3 | 94 | 0 | 272 |
-| a function of the library of Julia | A, step 5 | 79 | 5 | 176 |
+| a function of the library of Julia | A, step 5 | 65 | 3 | 148 |
 | a type of the library of Julia | A, step 5 | 42 | 2 | 61 |
 | a task, a lock or a timer | E | 24 | 3 | 57 |
 | a function as a value | B, step 3 | 21 | 2 | 29 |
 | a method of a function of the library of Julia | A, step 5 | 16 | 1 | 16 |
 | an assignment to several names | A, step 2 | 15 | 0 | 19 |
-| a field whose name is a value, or a question about the fields of a type | D | 14 | 1 | 21 |
+| a field whose name is a value, or a question about the fields of a type | D | 14 | 2 | 21 |
 | a method of an operator, of an index or of another function of the language | operations, step 2 | 14 | 6 | 14 |
 | a tuple | A, step 2 | 14 | 1 | 27 |
 | the type of a value or of a variable, `value::Type` | B, step 3 | 13 | 0 | 13 |
@@ -96,7 +96,7 @@ The checker of Giulia gives its first error only, and only for a definition that
 | a `try` that gives a variable its value | the converter | 5 | 0 | 7 |
 | a question about the methods or the modules of the program | another form | 4 | 0 | 7 |
 | a question about a type, such as its name or the type above it | operations, step 6 | 4 | 0 | 4 |
-| `end` in an index | A, step 4 | 3 | 0 | 4 |
+| `end` in an index | A, step 4 | 3 | 2 | 4 |
 | `eval` | no plan | 3 | 0 | 7 |
 | a module as a value | a rule of Giulia | 3 | 0 | 4 |
 | a block, a `let` or a `try` inside a value | the converter | 2 | 0 | 2 |
@@ -124,11 +124,10 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 
 ## Functions of Julia
 
-50 names. The table has the 50 that most methods need.
+42 names. The table has the 42 that most methods need.
 
 | Name | Methods that need it | Methods that need only it | Places |
 |---|---:|---:|---:|
-| `isempty` | 18 | 2 | 21 |
 | `print` | 10 | 0 | 18 |
 | `eachindex` | 9 | 1 | 10 |
 | `peek` | 9 | 0 | 12 |
@@ -165,18 +164,11 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `hasdoc` | 1 | 0 | 1 |
 | `isbits` | 1 | 1 | 1 |
 | `isbitstype` | 1 | 0 | 1 |
-| `isodd` | 1 | 0 | 1 |
-| `join` | 1 | 0 | 1 |
-| `max` | 1 | 0 | 1 |
-| `min` | 1 | 0 | 1 |
-| `occursin` | 1 | 0 | 1 |
 | `popfirst!` | 1 | 0 | 1 |
 | `println` | 1 | 0 | 6 |
 | `size` | 1 | 0 | 1 |
 | `sort!` | 1 | 0 | 1 |
-| `startswith` | 1 | 0 | 1 |
 | `time_ns` | 1 | 0 | 2 |
-| `uppercase` | 1 | 0 | 1 |
 | `vcat` | 1 | 0 | 1 |
 
 ## Types of Julia
@@ -221,7 +213,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | Part | Methods | Accepted | Share | Can run, lower limit | Can run, upper limit | Most frequent reason |
 |---|---:|---:|---:|---:|---:|---|
 | `example/kernel` | 2 | 0 | 0.0 % | 0 | 0 | a type of the library of Julia (2) |
-| `kernel/cell` | 101 | 27 | 26.7 % | 2 | 2 | a function of the library of Julia (35) |
+| `kernel/cell` | 101 | 29 | 28.7 % | 2 | 2 | a function of the library of Julia (30) |
 | `kernel/fault` | 4 | 2 | 50.0 % | 2 | 2 | a type of the library of Julia (2) |
 | `kernel/immutable` | 5 | 0 | 0.0 % | 0 | 0 | a function of the library of Julia (2) |
 | `kernel/struct` | 6 | 0 | 0.0 % | 0 | 0 | a type parameter (4) |
@@ -235,8 +227,8 @@ The converter gives to Giulia each definition that the table accepts, and also t
 
 | Definitions | Sent | Accepted by Giulia | Blocked by an error of another definition | Refused by Giulia | Refused because another definition is not there |
 |---|---:|---:|---:|---:|---:|
-| accepted by the table | 55 | 41 | 1 | 0 | 13 |
-| refused by the table | 173 | 0 | 1 | 150 | 22 |
+| accepted by the table | 57 | 41 | 1 | 0 | 15 |
+| refused by the table | 171 | 0 | 0 | 150 | 21 |
 
 Differences without a cause: 0.
 

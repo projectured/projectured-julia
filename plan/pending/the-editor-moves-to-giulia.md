@@ -708,7 +708,9 @@ The command ran on this machine with one commit of the editor (9461a49b1) and tw
 
 ## 16. The library of Giulia
 
-**The result (2026-12-22):** RESULT
+**The result (2026-12-22):** the converted program calls the functions of the library, and Giulia accepts 111 more methods of the editor. The gain
+is small, because most methods that call such a function also wait for something else.
+[converter-guide.md](../../documentation/guide/converter-guide.md#the-library-of-giulia) says how it works.
 
 ### The design
 
@@ -725,10 +727,28 @@ These points are proposals of the assistant:
 - **The editor can add a method to a function of the library.** It does so for `isempty`, with eight methods. The number of such a method follows from the number of
   the function and from the types.
 - **A call that the library does not take has a reason of its own.** The library has fewer kinds of values than Julia. The converter
-  finds a wrong count of values and a keyword that is not there, such as in `floor(Int, x)`. The checker of Giulia finds the types. It says the same thing
+  finds a wrong count of values, such as in `floor(Int, x)`, and a keyword that is not there. The checker of Giulia finds the types. It says the same thing
   when a method of the editor is missing, so the converter asks Julia whether a method of the editor takes these types.
 - **A wrong method of the editor for `isempty` blocks no other definition,** because most calls of `isempty` take a method of the library.
 
 ### What it found
 
-FOUND
+Both columns are for one commit of the editor and one of Giulia (b650c912), whose library has 29 functions with a name of Julia.
+
+| | Without the library | With the library |
+|---|---:|---:|
+| methods of the editor that Giulia accepts, of 15,812 | 3,536 (22.4 %) | 3,647 (23.1 %) |
+| methods that can run | 786 to 887 | 802 to 907 |
+| methods that call a function that Giulia does not have | 6,106 | 5,382 |
+| methods of the cells that Giulia accepts, of 231 | 32 | 34 |
+| methods of the cells that can run | 6 | 6 |
+
+- **The next functions that help most** are `String` (1,188 methods need it), `string` (745), `in` (482), `get` (436), `collect` (433) and
+  `first` (411). The cells need others: `print` (10 of their methods), `eachindex` (9), `peek` (9) and `foreach` (7).
+- **Values that the library does not take:** `floor` and `ceil` with two values, such as `floor(Int, x)`, in 23 and 29 methods, `isempty` of a list, and
+  `max` and `min` of four values. The numbers for the lists are lower limits: Giulia looks at the types only in a method that has no other reason, and it found
+  11 such methods. The sources call `isempty` in about 1,700 lines, for texts and for lists.
+- **Three methods are no longer accepted.** Giulia knows more about them now, so it sees that they call themselves without a written result type. An example is
+  `get_wrapped_document(x::ReferencedDocument)`.
+- **The daily run had a fault:** a method whose default text starts with a space was new and gone in each run. The name of a definition now has
+  one space between two words.
