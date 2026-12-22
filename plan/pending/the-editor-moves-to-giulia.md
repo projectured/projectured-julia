@@ -5,7 +5,8 @@
 > 2026-12-22 the owner accepted the changes of the converter, which are the rows 7 to 12 of section 2. Part 1 of step 1,
 > the report, is done (2026-12-22). Section 12 has its results, and section 13 has what the owner decided about the features
 > that no plan of Giulia had. Part 2 of step 1, the program, is done too (2026-12-22). Section 14 has its design, its results
-> and a correction of the numbers of part 1.
+> and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
+> ran on seven days in a row.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -250,7 +251,7 @@ while the test runs, a docstring, or a measure of time.
     the replacements with their hashes, and it can take a part that we choose by its tests.
     *Done when* two runs on one commit into two empty stores give the same program, a changed Julia definition makes its
     replacement old in the report, and a small Julia program that is not the editor goes through with rules of its own.
-  - [ ] **Part 3: the daily run.** The converter runs once a day, runs the tests that can run in both languages, and
+  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the seven days are open). The converter runs once a day, runs the tests that can run in both languages, and
     compares the report with that of the day before.
     *Done when* it ran on seven days in a row, and each report has the three counts of section 3.
 
@@ -363,7 +364,8 @@ must be equal after each daily run, for the part that Giulia accepts:
 2. the document and the printed result after random key presses, for each example of the gallery that runs in both;
 3. the list of the replacements and the list in the repository, with no old replacement in use.
 
-A difference stops the work on new code until its cause is known.
+A difference stops the work on new code until its cause is known. The daily run of section 15 compares the first and the third
+one. The second one comes with step 4, because no example runs in Giulia before.
 
 ## 10. Not in this plan
 
@@ -639,3 +641,53 @@ for it. Three answers are possible, and step 3 must choose one:
 
 *The recommendation of the assistant:* the first one, because it needs no change of the language and of the order of the
 plans. The replacement goes away when plan E has its tasks. The check of the writer can then be off in Giulia until that day.
+
+## 15. The daily run of part 3
+
+**The result (2026-12-22):** the command `write-day.jl` makes the reports of a day, and the workflow
+[converter.yml](../../.github/workflows/converter.yml) runs it each night on GitHub with the newest `main` of both repositories.
+[converter-guide.md](../../documentation/guide/converter-guide.md#the-daily-run) says how to read a report and what to do when a run is red.
+The part is done when the workflow ran on seven days in a row.
+
+### The design
+
+These points are proposals of the assistant:
+
+- **It runs on GitHub, and not with a timer on this machine.** GitHub compiles the packages in about 20 minutes and costs nothing here.
+  The machine is often full, and its nights are for measures that need quiet. The night run of Giulia works in the same way.
+- **Each run writes a record,** `day-record.tsv`, with a row for each definition and for each test. The next run reads it, so the report names each
+  definition that changed. GitHub keeps the files of a run for 90 days.
+- **The definitions come from the names.** A row has the name with the arguments and the hash of the Julia code. So the
+  report can say if a definition changed its state because its Julia code changed, or because Giulia or the converter did.
+- **Julia runs the test functions as they are.** A test set of another type records the outcome of each test set in it. So the check
+  does not depend on how the converter splits a test, and it knows how many checks ran.
+- **A run is red only when something needs a person:** a test with two outcomes, a replacement that is old, that has no definition or that
+  Giulia refuses, a difference between the table and Giulia, a form that the converter can not read, and a failed test of the converter.
+  GitHub then sends a mail to the person who changed the time of the workflow last. A lower count makes no run red, because each day changes the
+  sources, and a report that is red each day finds no reader. The first table of the report shows each change of the counts.
+- **The workflow opens no issue.** The night run of Giulia does. Here, the guard of the development cycle opens an issue only after a
+  person says yes, and this run keeps to that.
+- **The tests of the converter run after the reports,** because no other workflow runs them.
+
+### What the first runs found
+
+The command ran on this machine with one commit of the editor (9461a49b1) and two commits of Giulia: dad8fde of the afternoon and
+31dec16 of the evening. A run needs 2.5 to 4 minutes on the busy machine, and 5 GB of memory.
+
+| | The whole editor | The cells |
+|---|---:|---:|
+| methods that a person wrote | 15,812 | 231 |
+| accepted by Giulia | 3,536 (22.4 %), 8 less than in the afternoon | 32 (13.9 %) |
+| can run | 786 to 887 | 6 |
+| tests that give the result of Julia | - | 1 of 90 |
+| checks in these tests | - | 1 of 459 |
+
+- **Eleven methods are no longer accepted, and three others are.** Giulia now selects a method for an open value when the program
+  runs. So it sees that these methods can call themselves, and it asks for a written result type. An example is
+  `get_link_target(link::ReferencedDocument)`. The Julia sources can get these types.
+- **Giulia does not check code that can never run.** It accepts a method that calls a missing function there. The report names no
+  difference when Giulia says for another method that this function is not there.
+- **Giulia has a library now,** with functions for texts and numbers such as `isempty`, `max` and `startswith`. It is a program that another
+  program takes with a merge. The converter does not take it yet, so its report still counts these functions as missing. This is
+  the next work on the converter. The report can not say yet how many methods gain, because the library has `isempty` only for a text, and `max` only
+  for two kinds of numbers.
