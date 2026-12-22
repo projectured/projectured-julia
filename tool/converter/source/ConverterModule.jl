@@ -14,6 +14,7 @@ The work has these steps, one fragment or more for each:
   Julia, and marks each macro of a library.
 - [`LanguageTable.jl`](LanguageTable.jl) — what Giulia has, and the reasons for what
   it does not have.
+- [`GiuliaLibrary.jl`](GiuliaLibrary.jl) — the functions of Julia that the library of Giulia has.
 - [`TypeText.jl`](TypeText.jl), [`ValueText.jl`](ValueText.jl),
   [`StatementText.jl`](StatementText.jl) and [`DefinitionText.jl`](DefinitionText.jl)
   — write a definition in the language of Giulia, and collect the reasons on the way.
@@ -39,11 +40,12 @@ import Test
 using Dates: today
 using SHA: sha256
 
-export ProgramRules, ProgramPart, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports
+export ProgramRules, ProgramPart, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports
 
 include("LanguageTable.jl")
 include("DefinitionReader.jl")
 include("MacroExpansion.jl")
+include("GiuliaLibrary.jl")
 include("TypeText.jl")
 include("ValueText.jl")
 include("StatementText.jl")

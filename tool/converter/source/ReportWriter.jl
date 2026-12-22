@@ -29,8 +29,16 @@ function join_reasons(program::ConvertedProgram, answer::GiuliaAnswer)
     return map(enumerate(program.definitions)) do (index, converted)
         verdict = get(answer.verdicts, index, nothing)
         is_accepted(converted) && verdict !== nothing && verdict.outcome === :refused || return converted.reasons
-        return Dict(Reason(something(find_message_kind(verdict.message), :other_form)) => 1)
+        return Dict(something(find_message_reason(program, verdict.message), Reason(:other_form)) => 1)
     end
+end
+
+"The reason that a message of Giulia gives, or `nothing` when neither the library nor a row has it."
+function find_message_reason(program::ConvertedProgram, message::String)
+    gap = find_library_gap(program, message)
+    gap === nothing || return Reason(:library_method, gap)
+    kind = find_message_kind(message)
+    return kind === nothing ? nothing : Reason(kind)
 end
 
 "The kind of the reason that a message of Giulia gives, or `nothing` when no row has the message."
@@ -85,6 +93,7 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_reasons(io, reasons, written)
     write_rest(io, program, reasons, written)
     write_details(io, "Functions of Julia", (:library_function,), reasons, written, 60)
+    write_details(io, "Values that the library of Giulia does not take", (:library_method,), reasons, written, 60)
     write_details(io, "Types of Julia", (:library_type, :library_supertype), reasons, written, 40)
     write_details(io, "Macros, values and methods of Julia", (:library_macro, :library_value, :method_of_library, :method_of_language), reasons, written, 40)
     write_areas(io, program, reasons, written, good, lower, upper)
@@ -190,6 +199,7 @@ end
 function write_details(io::IO, title::String, kinds, reasons, written, limit::Int)
     rows = count_reasons(reason -> reason.kind in kinds ? reason.detail : reason, reasons, written)
     filter!(row -> row[1] isa String, rows)
+    isempty(rows) && return nothing
     println(io, "## ", title, "\n")
     println(io, length(rows), " names. The table has the ", min(limit, length(rows)), " that most methods need.\n")
     write_table(io, ["Name", "Methods that need it", "Methods that need only it", "Places"], [(string("`", replace(name, "|" => "\\|"), "`"), count...) for (name, count) in first(rows, limit)])
@@ -239,7 +249,7 @@ function find_differences(program::ConvertedProgram, answer::GiuliaAnswer)
     for (index, verdict) in sort!(collect(answer.verdicts); by = first)
         converted = program.definitions[index]
         if is_accepted(converted)
-            verdict.outcome === :refused && find_message_kind(verdict.message) === nothing && push!(differences, (index, verdict.message))
+            verdict.outcome === :refused && find_message_reason(program, verdict.message) === nothing && push!(differences, (index, verdict.message))
         elseif verdict.outcome === :accepted && !any(reason -> get_plan(reason.kind) == "the converter", keys(converted.reasons))
             texts = sort!([get_reason_text(reason) for reason in keys(converted.reasons) if !is_missing(reason)])
             isempty(texts) || push!(differences, (index, string("Giulia accepts it, and the table has: ", join(texts, ", "))))

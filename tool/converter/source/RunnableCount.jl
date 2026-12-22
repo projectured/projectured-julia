@@ -3,7 +3,7 @@
 """
 Which definitions of `good` can run. A definition can run when each thing that it needs
 is there: a type and a constant with its definition, and a function with a method for
-the count of the values of the call.
+the count of the values of the call. The library of Giulia is always there.
 
 A call selects its method by types, and the converter reads only the count of the
 values. So there are two counts. With `needs_all`, each method with this count must be
@@ -26,8 +26,9 @@ function find_runnable(program::ConvertedProgram, good::Set{Int}; needs_all::Boo
         end
         need.count == -1 && haskey(types, need.thing) && return true        # a use of the type calls no method
         fitting = [index for index in get(methods, need.thing, ()) if need.count == -1 || need.count in program.definitions[index].counts]
-        isempty(fitting) && return haskey(types, need.thing) || haskey(constants, need.thing)
-        return needs_all ? all(in(runnable), fitting) : any(in(runnable), fitting) || haskey(types, need.thing)
+        is_without_method = haskey(types, need.thing) || !is_own_thing(program.names, need.thing)
+        isempty(fitting) && return is_without_method || haskey(constants, need.thing)
+        return needs_all ? all(in(runnable), fitting) : any(in(runnable), fitting) || is_without_method
     end
     while true
         stopped = [index for index in runnable if !all(is_there, program.definitions[index].needs)]

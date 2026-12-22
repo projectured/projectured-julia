@@ -1,8 +1,9 @@
 # What Giulia has, and the reasons for what it does not have.
 #
 # The table follows documentation/package/compiler/language.md of the repository of
-# Giulia. The report gives each definition to Giulia too, so a row that is old or
-# that is missing shows as a difference.
+# Giulia. It has only the language: `GiuliaLibrary.jl` reads what the library of Giulia
+# has. The report gives each definition to Giulia too, so a row that is old or that is
+# missing shows as a difference.
 
 """
 Why Giulia refuses a definition. `kind` is a row of `REASON_ROWS`. `detail` names the
@@ -55,6 +56,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_list => ReasonRow("a list `[a, b]` of values with an open type", "no plan"),
     :many_indices => ReasonRow("an index with several parts, or a matrix", "A, step 4"),
     :library_function => ReasonRow("a function of the library of Julia", "A, step 5"),
+    :library_method => ReasonRow("a function of the library of Giulia with values that it does not take", "A, step 5"),
     :library_type => ReasonRow("a type of the library of Julia", "A, step 5"),
     :library_value => ReasonRow("a value of the library of Julia", "A, step 5"),
     :library_macro => ReasonRow("a macro of the library of Julia", "A, step 5"),

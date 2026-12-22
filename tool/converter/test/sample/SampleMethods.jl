@@ -39,5 +39,12 @@ function get_label_size(label::Label)
     return sizeof(label.text)
 end
 
+# These call functions that the library of Giulia has, and `is_continuation` has the name of a helper there.
+Base.isempty(texts::Texts) = length(texts.items) == 0
+get_width(text::String) = isempty(text) ? 0 : max(ncodeunits(text), LIMIT)
+get_largest(a::Int, b::Int, c::Int, d::Int) = max(a, b, c, d)
+get_mixed(a::Int, b::Float64) = max(a, b)
+is_continuation(label::Label) = isempty(label.text) || isempty(Texts(["a"]))
+
 call_newest(box::Box) = Base.invokelatest(get_area, box) + @invokelatest(get_area(box))
 call_default(box::Box) = @invoke measure(box::Box)

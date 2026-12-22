@@ -3,10 +3,11 @@
 # The converter starts a server of Giulia with a new store for each report, because a
 # fault of the server can leave a store that refuses each later edit.
 #
-# The command `giulia set <branch> --from <program> --whole` takes the whole program as
-# one text. When the reader of Giulia refuses a definition, it stores nothing and names
-# each such definition. So the converter sends the program again without them, and the
-# checker of Giulia then says what it refuses.
+# The store first gets the library of Giulia, and the program starts with it. The command
+# `giulia set <branch> --from <program>` takes all definitions of the program as one text.
+# When the reader of Giulia refuses a definition, it stores nothing and names each such
+# definition. So the converter sends the program again without them, and the checker of
+# Giulia then says what it refuses.
 
 """
 What Giulia says about one definition:
@@ -91,7 +92,20 @@ end
 "The branch of the new store with the program of the last request."
 const TRIAL_BRANCH = "trial"
 
+"The branch of the new store with the library of Giulia."
+const LIBRARY_BRANCH = "library"
+
+"Put the library of Giulia into the store. Giulia takes the files of its last commit, so other files in the folder are an error."
+function load_library(command::String, library::GiuliaLibrary)
+    isempty(library.folder) && return nothing
+    isempty(readchomp(`git -C $(library.folder) status --porcelain .`)) || error("the library of Giulia in ", library.folder, " has changes without a commit")
+    answer = ask_command(command, ["load", library.folder, LIBRARY_BRANCH])
+    haskey(answer, "program") && isempty(answer["errors"]) || error("the store does not take the library of Giulia: ", first(string(answer), 1000))
+    return nothing
+end
+
 function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command::String, folder)
+    load_library(command, program.names.library)
     verdicts = answer.verdicts
     can_send(converted) = !isempty(converted.text) && converted.definition.kind !== :other &&
         !any(reason -> reason.kind === :method_of_abstract_type, keys(converted.reasons))
@@ -123,10 +137,10 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         type_names = find_type_names(program, indices, stand_ins)
         sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], type_names), indices)
         text, places = join_texts(program, sent, stand_ins)
-        answer = send_text(command, text)
+        answer = send_text(command, text, isempty(program.names.library.folder) ? "main" : LIBRARY_BRANCH)
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
         struct_names = Set{String}(get_name(program.names, thing) for thing in stand_ins if !isabstracttype(get_julia_type(program.names, thing)))
-        is_missing(message) = says_missing(message, struct_names)
+        is_missing(message) = says_missing(message, struct_names) && find_library_gap(program, message) === nothing
         errors = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
         for (index, message) in errors
             index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
@@ -155,7 +169,36 @@ function says_missing(message::String, struct_names::Set{String})
     return found !== nothing && found[2] in struct_names
 end
 
-"The definitions of `indices` that need one of `wrong`, also through other definitions."
+"""
+The call that no method of the library of Giulia takes, such as `isempty(Vector{Int})`, or
+`nothing` when the message says something else. In Julia the program can have a method for this
+call. Giulia did not get this method then, so the message says nothing about the library.
+"""
+function find_library_gap(program::ConvertedProgram, message::String)
+    found = match(r"^there is no ((\w+!?)\((.*)\)); ", message)
+    found !== nothing && haskey(program.names.library.functions, found[2]) || return nothing
+    types = [find_julia_type(program.names, part) for part in split_types(found[3])]
+    return has_own_method(program.names, getglobal(Base, Symbol(found[2])), types) ? nothing : String(found[1])
+end
+
+"The type of Julia for a type in a message of Giulia, such as `Vector{Box}`, or `Any` when the converter does not know it."
+function find_julia_type(names::ProgramNames, text::AbstractString)
+    type = findfirst(==(text), GIULIA_TYPES)
+    type === nothing || return type
+    parts = match(r"^(Vector|Union)\{(.*)\}$", text)
+    if parts !== nothing
+        types = [find_julia_type(names, part) for part in split_types(parts[2])]
+        return parts[1] == "Union" ? Union{types...} : Vector{only(types)}
+    end
+    thing = findfirst(==(text), names.names)
+    return thing === nothing ? Any : find_meaning(names, thing...).value
+end
+
+"""
+The definitions of `indices` that need one of `wrong`, also through other definitions. A wrong
+method of a function of the library blocks nothing, because most calls of such a function take
+a method of the library.
+"""
 function find_blocked(program::ConvertedProgram, indices, wrong)
     users = Dict{Thing, Vector{Tuple{Int, Int}}}()
     for index in indices, need in program.definitions[index].needs
@@ -164,7 +207,7 @@ function find_blocked(program::ConvertedProgram, indices, wrong)
     blocked = Set{Int}(); waiting = collect(Int, wrong)
     while !isempty(waiting)
         converted = program.definitions[pop!(waiting)]
-        converted.thing === nothing && continue
+        converted.thing !== nothing && is_own_thing(program.names, converted.thing) || continue
         for (user, count) in get(users, converted.thing, ())
             can_call = converted.definition.kind !== :method || count == -1 || count in converted.counts
             can_call && !(user in blocked) && !(user in wrong) && (push!(blocked, user); push!(waiting, user))
@@ -267,14 +310,14 @@ get_group_name(program::ConvertedProgram, file::String) = replace(relpath(file, 
 ask_command(command::String, arguments; input = "") = read_json(read(pipeline(ignorestatus(`$command $arguments`); stdin = IOBuffer(input)), String))
 
 """
-Give a text to Giulia as a whole program, and return its answer. The text goes into the
-trial branch, which starts from the empty program of the store each time. So no request sees
-a definition of an earlier one.
+Give the definitions of a program to Giulia as one text, and return its answer. The text goes
+into the trial branch, which starts from the branch `start` each time: that of the library, or
+the empty branch `main`. So no request sees a definition of an earlier one.
 """
-function send_text(command::String, text::String)
+function send_text(command::String, text::String, start::String)
     ask_command(command, ["delete-branch", TRIAL_BRANCH])
-    number = ask_command(command, ["branch", TRIAL_BRANCH, "main"])["program"]
-    return ask_command(command, ["set", TRIAL_BRANCH, "--from", string(number), "--whole"]; input = text)
+    number = ask_command(command, ["branch", TRIAL_BRANCH, start])["program"]
+    return ask_command(command, ["set", TRIAL_BRANCH, "--from", string(number)]; input = text)
 end
 
 """
@@ -336,8 +379,12 @@ end
 sort_unions(slot::AbstractString) = replace(slot, r"Union\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}" => found -> string("Union{", join(sort(split(chop(found, head = 6, tail = 1), ',')), ","), "}"))
 
 "The positional arguments at the start of `text`, which begins behind the `(` of a signature."
-function split_arguments(text)
-    arguments = String[]; depth = 0; start = 1; in_text = false
+split_arguments(text) = first(split_signature(text))
+
+"The positional arguments at the start of `text`, which begins behind the `(` of a signature, and the arguments behind the `;`."
+function split_signature(text)
+    positional = String[]; named = String[]; arguments = positional
+    depth = 0; start = 1; in_text = false
     for (index, letter) in pairs(text)
         if in_text
             letter == '"' && text[prevind(text, index)] != '\\' && (in_text = false)
@@ -348,13 +395,14 @@ function split_arguments(text)
         elseif depth == 0 && letter in (',', ')', ';')
             part = strip(text[start:prevind(text, index)])
             isempty(part) || push!(arguments, part)
-            letter == ',' || break
+            letter == ')' && break
+            letter == ';' && (arguments = named)
             start = nextind(text, index)
         elseif letter in (')', '}', ']')
             depth -= 1
         end
     end
-    return arguments
+    return positional, named
 end
 
 # ── JSON ────────────────────────────────────────────────────────────────────

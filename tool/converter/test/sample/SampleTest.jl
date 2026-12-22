@@ -3,7 +3,7 @@ module SampleTest
 
 using Test
 using ..SampleProgram
-using ..SampleProgram: Box, Holder, Label, describe, get_area, get_label_size, measure_box
+using ..SampleProgram: Box, Holder, Label, Texts, describe, get_area, get_label_size, get_width, is_continuation, measure_box
 
 "A type that only the tests have, below a type of the program."
 struct Square <: SampleProgram.Shape
@@ -46,6 +46,13 @@ function test_labels()
     @test describe(Label(20, "x")) == "large"
     @test get_label_size(Label(1, "abc")) == 3
     @test_throws ErrorException error("a fault")
+end
+
+function test_library()
+    @test get_width("") == 0
+    @test get_width("a long line of text") == 19
+    @test isempty(Texts(String[])) && !isempty(Texts(["a"]))
+    @test is_continuation(Label(1, "")) && !is_continuation(Label(1, "a"))
 end
 
 function test_other()

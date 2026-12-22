@@ -31,9 +31,9 @@ end
 
 """
 Convert a whole program, or the part `part_name` of its rules: the tests of the part and each
-definition that they reach.
+definition that they reach. The program calls the functions of `library`, the library of Giulia.
 """
-function convert_program(rules::ProgramRules, part_name::Union{String, Nothing} = nothing)
+function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name::Union{String, Nothing} = nothing)
     if part_name !== nothing
         haskey(rules.parts, part_name) || error("the rules have no part ", part_name, "; they have ", join(sort!(collect(keys(rules.parts))), ", "))
         part = rules.parts[part_name]
@@ -41,7 +41,7 @@ function convert_program(rules::ProgramRules, part_name::Union{String, Nothing} 
     end
     reader = read_program_definitions(rules)
     definitions, tests = split_tests(rules, reader.definitions)
-    names = make_program_names(rules, definitions, tests)
+    names = make_program_names(rules, library, definitions, tests)
     replaced, uses = match_replacements(names, definitions, read_replacements(rules.replacements))
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
@@ -304,7 +304,9 @@ function write_method_name!(c::Conversion, callee, thing)
         return "unknown_function"
     end
     if !is_own_thing(c.names, thing)
-        value = find_meaning(c.names, thing...).value
+        meaning = find_meaning(c.names, thing...)
+        is_library_function(c.names, meaning) && return get_name(c.names, thing)
+        value = meaning.value
         kind = value in LANGUAGE_FUNCTIONS ? :method_of_language : get(FUNCTION_REASONS, thing[2], :nothing) === :field_by_name ? :field_by_name : :method_of_library
         add_reason!(c, kind, get_label(thing))
         return string("Base.", make_plain_name(thing[2]))

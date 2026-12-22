@@ -1,0 +1,13 @@
+# A part of the library of Giulia, for the tests that run without a checkout of Giulia.
+
+const LARGEST_INT₃₆ = 9223372036854775807
+
+function isempty₆(text::String)
+    return ncodeunits(text) == 0
+end
+
+# A helper of the library, which no function of Julia has the name of.
+function is_continuation₉(text::String, index::Int)
+    byte = Int(codeunit(text, index))
+    return byte >= 128 && byte <= 191
+end

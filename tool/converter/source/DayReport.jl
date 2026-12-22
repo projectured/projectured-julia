@@ -36,7 +36,7 @@ end
 
 "Write the report for one part of the rules, or for the whole program when `part` is `nothing`, and give what the run of the day needs of it."
 function run_part(rules::ProgramRules, part::Union{String, Nothing}, giulia_file::String, folder::String)
-    program = convert_program(rules, part)
+    program = convert_program(rules, read_giulia_library(giulia_file), part)
     return mktempdir() do parent
         files, store = joinpath(parent, "program"), joinpath(parent, "store")
         answer = ask_giulia(program, giulia_file; folder = files)

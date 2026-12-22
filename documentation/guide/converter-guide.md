@@ -16,6 +16,29 @@ write, in the repository `projectured/giulia`. The tool has three commands:
 They change no source file. Nobody edits a converted program, because the next run
 takes its place.
 
+## The library of Giulia
+
+A converted program starts with the library of Giulia, which has functions of Julia such as
+`isempty`, `max` and `startswith`. The converter reads its files in the folder `library` of the
+checkout. So when the library gets a new function, the next run uses it, and the converter
+needs no change.
+
+- **A call** of a function that `Base` exports goes to the function of the library with the same name.
+- **A method** that the program adds to such a function, such as `Base.isempty(texts::Texts)`,
+  becomes a method of the function of the library.
+- **An equal name.** The library also has helpers with names of their own. A thing of the program
+  with the name of a thing in the library gets the name of its module behind its own name.
+- **The numbers.** The things of the library keep their numbers in the store.
+
+The library takes fewer kinds of values than Julia. For example, it has `isempty` for a text and not
+for a list. The part "Values that the library of Giulia does not take" of the report names each such call.
+The converter finds a wrong count of values itself, and it finds a keyword that the library
+does not have. Only the checker of Giulia has the types of the values, and it checks only a method that
+has no other reason. So the numbers of the calls with types are lower limits.
+
+Giulia takes the library from the last commit of the checkout. When the folder `library` has a
+change without a commit, the tool stops.
+
 ## Write the report
 
 1. Build Giulia, as the `README.md` of its repository says. The build puts the file
@@ -218,4 +241,5 @@ julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
 
 The tests use the small program in `tool/converter/test/sample`. With the last argument
 they need about 90 seconds, and they also put the program into stores and run its tests in Giulia.
-Without it, they start no server of Giulia. The daily run also runs them.
+Without it, they start no server of Giulia, and the sample gets the small library in
+`tool/converter/test/library`. The daily run also runs them.

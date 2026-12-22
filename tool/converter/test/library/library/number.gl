@@ -1,0 +1,10 @@
+function max₂₃(a::Int, b::Int)
+    if a < b
+        return b
+    end
+    return a
+end
+
+function max₂₃(a::Int, b::Int, c::Int)
+    return max(max(a, b), c)
+end

@@ -35,7 +35,8 @@ end
 
 """
 The names of the things of one program in Giulia, and what the converter asked Julia before.
-`tests` has the place in the program in Julia that each test comes from.
+`tests` has the place in the program in Julia that each test comes from, and `library` is the
+library of Giulia that the program starts with.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -43,12 +44,23 @@ struct ProgramNames
     meanings::Dict{Thing, Meaning}
     own_modules::Dict{Module, Bool}
     tests::Dict{Thing, TestOrigin}
+    library::GiuliaLibrary
 end
 
-ProgramNames(rules::ProgramRules, tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests)
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library)
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
+
+"Whether a global name of the program means a function that the library of Giulia has: a function that `Base` exports, with the same name."
+function is_library_function(names::ProgramNames, meaning::Meaning)
+    name = meaning.thing[2]
+    return meaning.kind === :function && haskey(names.library.functions, string(name)) && Base.isexported(Base, name) && getglobal(Base, name) === meaning.value
+end
+
+"Whether the program gives a function of Julia a method that can take values of the types `types`."
+has_own_method(names::ProgramNames, value::Function, types) =
+    any(method -> is_own_module(names, method.module), Base.invokelatest(methods, value, Tuple{types...}))
 
 "One name for Giulia, which takes ASCII letters, digits, `_` and `!` only."
 function make_plain_name(name::Symbol)
@@ -61,10 +73,11 @@ end
 
 """
 The names of all things that the definitions make. Two things with one name get the name of
-their module behind it, then the names of all modules around them, and then a number.
+their module behind it, then the names of all modules around them, and then a number. So does
+a thing with the name of a thing in the library of Giulia.
 """
-function make_program_names(rules::ProgramRules, definitions::Vector{Definition}, tests::Dict{Thing, TestOrigin})
-    names = ProgramNames(rules, tests)
+function make_program_names(rules::ProgramRules, library::GiuliaLibrary, definitions::Vector{Definition}, tests::Dict{Thing, TestOrigin})
+    names = ProgramNames(rules, library, tests)
     # Julia does not know the function of a test set, so its name has a meaning before the first question.
     foreach(((thing, origin),) -> thing[2] === origin.name || (names.meanings[thing] = Meaning(:function, thing, nothing)), tests)
     things = Thing[]; seen = Set{Thing}()
@@ -78,7 +91,7 @@ function make_program_names(rules::ProgramRules, definitions::Vector{Definition}
         foreach(name -> counts[name] = get(counts, name, 0) + 1, values(names.names))
         for thing in things
             name = names.names[thing]
-            counts[name] > 1 || name in RESERVED_NAMES || continue
+            counts[name] > 1 || is_reserved(names, name) || continue
             names.names[thing] = add_ending(make_plain_name(thing[2]), make_ending(thing[1]))
         end
     end
@@ -96,12 +109,15 @@ end
 "A name with an ending that makes it different from another one. A `!` stays the last letter."
 add_ending(name::String, ending) = endswith(name, '!') ? string(chop(name), "_", ending, "!") : string(name, "_", ending)
 
+"Whether the language or the library of Giulia has a thing with this name."
+is_reserved(names::ProgramNames, name::String) = name in RESERVED_NAMES || name in names.library.names
+
 function get_name(names::ProgramNames, thing::Thing)
     haskey(names.names, thing) && return names.names[thing]
     name = make_plain_name(thing[2])
     is_own_thing(names, thing) || return name
     # A type that a macro of a library made, such as `@enum`, has no definition. An abstract type stands for it, so its name is one of the program too.
-    name in values(names.names) && (name = add_ending(name, nameof(thing[1])))
+    (is_reserved(names, name) || name in values(names.names)) && (name = add_ending(name, nameof(thing[1])))
     return names.names[thing] = name
 end
 

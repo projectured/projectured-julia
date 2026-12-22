@@ -86,7 +86,7 @@ function write_global!(c::Conversion, meaning::Meaning)
     is_own = is_own_thing(c.names, thing)
     if kind === :function
         add_reason!(c, :function_as_value)
-        is_own ? add_need!(c, thing) : haskey(GIULIA_FUNCTIONS, meaning.value) || haskey(GIULIA_OPERATORS, meaning.value) || add_library_reason!(c, thing)
+        is_own || is_library_function(c.names, meaning) ? add_need!(c, thing) : haskey(GIULIA_FUNCTIONS, meaning.value) || haskey(GIULIA_OPERATORS, meaning.value) || add_library_reason!(c, thing)
         return get_name(c.names, thing)
     end
     is_own || return write_library_value!(c, meaning)
@@ -384,8 +384,30 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif haskey(GIULIA_FUNCTIONS, value)
         return string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")")
     end
-    add_library_reason!(c, thing)
+    is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
     return string(make_plain_name(thing[2]), "(", write_arguments!(c, arguments), ")")
+end
+
+"""
+Write down what a call of a function in the library of Giulia needs. A count of values or a
+keyword that no method there takes is a reason, except when the program has a method for it.
+"""
+function add_library_need!(c::Conversion, meaning::Meaning, arguments)
+    thing = meaning.thing
+    found = c.names.library.functions[string(thing[2])]
+    count = count_values(arguments)
+    add_need!(c, thing, count)
+    count == -1 || count in found.counts || has_own_method(c.names, meaning.value, fill(Any, count)) || add_reason!(c, :library_method, string(thing[2], " with ", count, count == 1 ? " value" : " values"))
+    keywords = [keyword for argument in arguments for keyword in (get_head(argument) === :parameters ? argument.args : (argument,)) if get_head(keyword) === :kw || get_head(argument) === :parameters]
+    all(keyword -> get_keyword_name(keyword) in found.keywords, keywords) || has_own_method(c.names, meaning.value, (Vararg{Any},)) || add_reason!(c, :library_method, string(thing[2], " with keywords"))
+    return nothing
+end
+
+"The name of a keyword in a call, or `nothing` for a list of keywords with `...`."
+function get_keyword_name(x)
+    get_head(x) === :... && return nothing
+    name = get_head(x) === :kw ? x.args[1] : get_head(x) === :. ? x.args[2].value : x
+    return string(name)
 end
 
 is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothing && meaning.kind in (:type, :type_value))

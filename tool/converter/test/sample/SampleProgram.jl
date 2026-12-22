@@ -17,6 +17,11 @@ struct Box <: Shape
     width::Int
 end
 
+"A list of texts, which has its own method of `isempty`."
+struct Texts
+    items::Vector{String}
+end
+
 mutable struct Holder{T}
     value::T
 end

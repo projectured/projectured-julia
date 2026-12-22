@@ -20,7 +20,7 @@ const PROGRAM_RULES = include(abspath(ARGS[1]))
 
 mktempdir() do parent
     giulia_file, store = abspath(ARGS[2]), abspath(ARGS[3])
-    program = convert_program(PROGRAM_RULES, length(ARGS) == 5 ? ARGS[5] : nothing)
+    program = convert_program(PROGRAM_RULES, read_giulia_library(giulia_file), length(ARGS) == 5 ? ARGS[5] : nothing)
     println("converted ", length(program.definitions), " definitions")
     folder = joinpath(parent, "program")
     answer = ask_giulia(program, giulia_file; folder)

@@ -37,7 +37,8 @@ read_short_number(digits::AbstractString) = foldl((sum, digit) -> 10 * sum + (di
 
 """
 The key of each short number in the texts of the groups. A definition starts at the first
-column, and each field of a struct has a line of its own.
+column, and each field of a struct has a line of its own. The things of the library of Giulia
+have no key here.
 """
 function collect_number_keys(names::ProgramNames, folder::String)
     things = Dict(name => thing for (thing, name) in names.names)
@@ -46,8 +47,10 @@ function collect_number_keys(names::ProgramNames, folder::String)
         endswith(file, ".gl") || continue
         owner = nothing                                     # the key of the struct whose fields follow
         for line in eachline(joinpath(root, file))
-            definition = match(r"^(mutable struct|struct|abstract type|const|function) ([A-Za-z0-9_!]+)([₀-₉]+)", line)
-            if definition !== nothing
+            definition = match(DEFINITION_HEAD, line)
+            if definition !== nothing && definition[2] in names.library.names
+                owner = nothing
+            elseif definition !== nothing
                 haskey(things, definition[2]) || error("no Julia definition has the name ", definition[2])
                 key = get_thing_key(names, things[definition[2]])
                 keys[read_short_number(definition[3])] = key
@@ -91,15 +94,21 @@ function split_types(text::AbstractString)
     return parts
 end
 
-"Write the long numbers of the Julia definitions into the files of a program that `giulia save` wrote."
+"""
+Write the long numbers of the Julia definitions into the files of a program that `giulia save`
+wrote. The things and the methods of the library of Giulia keep their long numbers, and such a
+number is the key of its thing.
+"""
 function give_long_numbers!(names::ProgramNames, folder::String)
     keys = collect_number_keys(names, folder)
     path = joinpath(folder, "numbers")
     lines = [match(r"^(\d+)(?:\((.*)\))? (\w+)( .+)?$", line) for line in eachline(path)]
+    is_kept(line) = line[3] in names.library.long_numbers
     for line in lines
+        line[2] === nothing && is_kept(line) && (keys[parse(Int, line[1])] = line[3])
         line[4] === nothing && !haskey(keys, parse(Int, line[1])) && error("the files have no definition with the number ", line[1])
     end
-    long_numbers = Dict(number => compute_long_number(key) for (number, key) in keys)
+    long_numbers = Dict(number => key in names.library.long_numbers ? key : compute_long_number(key) for (number, key) in keys)
     text = IOBuffer(); used = Set{String}(); methods = String[]
     function write_number!(io, start, number)
         number in used && error("two things have the long number ", number)
@@ -113,6 +122,8 @@ function give_long_numbers!(names::ProgramNames, folder::String)
             flush_methods!()
             # The long number of a group comes from its name in Giulia too.
             line[4] === nothing ? write_number!(text, number, long_numbers[number]) : println(text, line.match)
+        elseif is_kept(line)
+            push!(methods, string(line.match, "\n"))
         else
             types = split_types(line[2])
             shown = join([last(rewrite_type(short -> string("~", long_numbers[short]), type)) for type in types], ", ")

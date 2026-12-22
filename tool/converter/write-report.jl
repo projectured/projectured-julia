@@ -15,7 +15,7 @@ using .ConverterModule
 length(ARGS) == 3 || error("write-report.jl takes three arguments: <rules> <giulia> <report>")
 const PROGRAM_RULES = include(abspath(ARGS[1]))
 
-let program = convert_program(PROGRAM_RULES)
+let program = convert_program(PROGRAM_RULES, read_giulia_library(ARGS[2]))
     println("converted ", length(program.definitions), " definitions")
     answer = ask_giulia(program, abspath(ARGS[2]))
     println("Giulia answered for ", length(answer.verdicts), " definitions")
