@@ -82,6 +82,8 @@ function can_have_value(names::ProgramNames, type, reached::Set{Thing}, depth::I
     type isa Type || return true
     plain = Base.unwrap_unionall(type)
     plain isa Union && return any(member -> can_have_value(names, member, reached, depth), Base.uniontypes(plain))
+    inside = find_type_inside(plain)
+    inside === nothing || return can_have_value(names, inside, reached, depth + 1)
     plain isa DataType || return true
     thing = (plain.name.module, plain.name.name)
     is_own_thing(names, thing) && !(thing in reached) && return false
@@ -95,6 +97,8 @@ function names_own_type(names::ProgramNames, type, depth::Int = 0)
     type isa Type || return false
     plain = Base.unwrap_unionall(type)
     plain isa Union && return any(member -> names_own_type(names, member, depth), Base.uniontypes(plain))
+    inside = find_type_inside(plain)
+    inside === nothing || return names_own_type(names, inside, depth + 1)
     plain isa DataType || return false
     return is_own_thing(names, (plain.name.module, plain.name.name)) || any(parameter -> names_own_type(names, parameter, depth + 1), plain.parameters)
 end

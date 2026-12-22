@@ -39,6 +39,11 @@ function get_label_size(label::Label)
     return sizeof(label.text)
 end
 
+@define_double get_double
+make_shape(::Type{Box}, width::Int) = Box(width)
+make_any(type::Type{<:Shape}, width::Int) = make_shape(type, width)
+is_type(value::Union{Type, Int}) = !(value isa Int)
+
 # These call functions that the library of Giulia has, and `is_continuation` has the name of a helper there.
 Base.isempty(texts::Texts) = length(texts.items) == 0
 get_width(text::String) = isempty(text) ? 0 : max(ncodeunits(text), LIMIT)

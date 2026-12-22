@@ -62,9 +62,12 @@ end
 has_own_method(names::ProgramNames, value::Function, types) =
     any(method -> is_own_module(names, method.module), Base.invokelatest(methods, value, Tuple{types...}))
 
-"One name for Giulia, which takes ASCII letters, digits, `_` and `!` only."
+"""
+One name for Giulia, which takes ASCII letters, digits, `_` and `!` only. A name that a macro made,
+such as `#9#value` or `##value#9`, loses its number, which differs from run to run.
+"""
 function make_plain_name(name::Symbol)
-    text = string(name)
+    text = replace(string(name), r"^#\d+#" => "")
     startswith(text, "##") && (text = replace(text[3:end], r"#\d+$" => ""))
     text = join(isascii(c) && (isletter(c) || isdigit(c) || c == '_' || c == '!') ? c : string("_U", string(UInt32(c), base = 16)) for c in text)
     text = replace(text, r"_U23" => "_")
@@ -233,11 +236,16 @@ function write_type_value!(c::Conversion, value)
     value isa TypeVar && (add_reason!(c, :type_parameter); return "TypeParameter")
     value isa Type || (add_reason!(c, :other_form, "a value in the place of a type"); return "NoType")
     plain = Base.unwrap_unionall(value)
+    inside = find_type_inside(plain)
+    if inside !== nothing
+        add_reason!(c, :type_as_argument)
+        add_parameter_needs!(c, inside)
+        return "Type{TypeParameter}"
+    end
     plain isa DataType || (add_reason!(c, :type_parameter); return "TypeParameter")
     if value isa DataType && value <: Vector && value !== Union{}
         return string("Vector{", write_type_value!(c, eltype(value)), "}")
     end
-    value isa DataType && value <: Type && (add_reason!(c, :type_as_argument); return "DataType")
     value isa DataType && value <: Function && (add_reason!(c, :function_as_value); return "Function")
     thing = (plain.name.module, plain.name.name)
     is_plain = plain.name.wrapper === value
@@ -249,13 +257,26 @@ function write_type_value!(c::Conversion, value)
     end
     add_reason!(c, get(TYPE_REASONS, thing[2], :library_type), get_label(thing))
     is_plain || for parameter in plain.parameters
-        parameter isa Type && !(parameter isa DataType && parameter <: Type) && parameter !== Any && add_parameter_needs!(c, parameter)
+        parameter isa Type && add_parameter_needs!(c, parameter)
     end
     return string(make_plain_name(thing[2]), is_plain ? "" : "{TypeParameter}")
 end
 
+"""
+The `T` of a type `Type{T}`, which can be a variable, or `nothing` for each other type. Since
+Julia 1.14, such a type is no `DataType`, and it has `T` as a field.
+"""
+function find_type_inside(type)
+    plain = Base.unwrap_unionall(type)
+    plain isa DataType && return plain.name.wrapper === Type ? plain.parameters[1] : nothing
+    return plain isa Type && !(plain isa Union) && hasproperty(plain, :T) ? plain.T : nothing
+end
+
 function add_parameter_needs!(c::Conversion, value)
+    value isa TypeVar && return add_parameter_needs!(c, value.ub)
     plain = Base.unwrap_unionall(value)
+    inside = find_type_inside(plain)
+    inside === nothing || return add_parameter_needs!(c, inside)
     plain isa Union && return foreach(part -> add_parameter_needs!(c, part), Base.uniontypes(plain))
     plain isa DataType || return nothing
     thing = (plain.name.module, plain.name.name)

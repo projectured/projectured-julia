@@ -92,7 +92,7 @@ function print_code(io::IO, x)
         foreach(part -> (print(io, " "); print_code(io, part)), parts)
         print(io, ")")
     elseif x isa Union{Symbol, GlobalRef}
-        print(io, replace(string(x), r"#\d+$" => ""))
+        print(io, replace(string(x), r"#\d+(?=#|$)" => ""))
     elseif x isa Union{LibraryMacro, UnexpandedMacro}
         print(io, x.name)
     elseif x isa QuoteNode

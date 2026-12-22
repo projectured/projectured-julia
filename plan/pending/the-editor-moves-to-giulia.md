@@ -706,6 +706,21 @@ The command ran on this machine with one commit of the editor (9461a49b1) and tw
 - **Giulia has a library now,** with functions for texts and numbers such as `isempty`, `max` and `startswith`. The numbers of the
   table above are without it. Section 16 has the work that takes it.
 
+### What the first run on GitHub found
+
+The run of 2026-12-22 (51165666676) was red. It made all reports, and the tests of the converter passed. It uses Julia 1.13.5, and this
+machine uses Julia 1.14. So it showed two faults of the converter that no run here can show:
+
+- **A type as a value, `Type{T}`.** Julia 1.14 represents such a type in another way than 1.13. Here the converter gave these methods the reason
+  "a type parameter". On GitHub it gave the right reason, but its example text was `DataType`, which Giulia accepts. So the table and
+  Giulia differed for 20 methods. Now both versions give the reason "an argument or a field with the type `Type{T}`", and Giulia refuses the text.
+  The part `cells` also had 17 definitions here that it did not have on GitHub, and three were missing. Now it has the same definitions in both
+  versions. So the cells have 225 methods, and not 231 as in the table above and in section 14.
+- **The names that a macro makes.** Julia puts a counter into them, such as in `#9#value`. The converter removed such a number only at the end of
+  a name. So 189 methods had another hash on GitHub, and a replacement of such a method could look old after a change somewhere else.
+
+The tests of the converter now cover both, and they pass with Julia 1.12, which represents `Type{T}` as 1.13 does.
+
 ## 16. The library of Giulia
 
 **The result (2026-12-22):** the converted program calls the functions of the library, and Giulia accepts 111 more methods of the editor. The gain
@@ -740,7 +755,7 @@ Both columns are for one commit of the editor and one of Giulia (b650c912), whos
 | methods of the editor that Giulia accepts, of 15,812 | 3,536 (22.4 %) | 3,647 (23.1 %) |
 | methods that can run | 786 to 887 | 802 to 907 |
 | methods that call a function that Giulia does not have | 6,106 | 5,382 |
-| methods of the cells that Giulia accepts, of 231 | 32 | 34 |
+| methods of the cells that Giulia accepts, of 225 | 32 | 34 |
 | methods of the cells that can run | 6 | 6 |
 
 - **The next functions that help most** are `String` (1,188 methods need it), `string` (745), `in` (482), `get` (436), `collect` (433) and

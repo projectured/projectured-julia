@@ -14,7 +14,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     compute_definition_hash, read_replacements, run_giulia_server, ask_command, write_replacements, says_missing, write_stand_in, add_ending,
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults,
-    Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, join_reasons, split_signature, GiuliaLibrary
+    Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary
 
 const SMALL_LIBRARY = read_library_files(joinpath(@__DIR__, "library"))
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
@@ -75,6 +75,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_kinds(SAMPLE.definitions[last(find_indices(:Shape))]) == [:method_of_abstract_type]
         @test get_kinds(get_sample(:measure_scaled)) == [:open_keywords]
         @test get_sample(:measure_scaled).definition.line == 27         # the line of the method, and not of its docstring
+        # A type as a value has another form in Julia 1.14, and it has the same reason there.
+        @test [get_kinds(get_sample(name)) for name in (:make_shape, :make_any, :is_type)] == fill([:type_as_argument], 3)
+        @test get_sample(:make_any).text == "function make_any(type::Type{TypeParameter}, width::Int)\n    return make_shape(type, width)\nend"
+        @test [find_type_inside(type) for type in (Type{Int}, Type{Union{}}, Int, Vector{Type{Int}}, Union{Type{Int}, Nothing}, Union{})] == [Int, Union{}, nothing, nothing, nothing, nothing]
+        @test find_type_inside(Type{<:SampleProgram.Shape}).ub === SampleProgram.Shape
         @test isempty(SAMPLE.failures)
     end
 
@@ -145,6 +150,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The part has the method for a `Square`, and not the one for a `Triangle`, which has no value there.
         @test [compute_slot(BOXES.definitions[index]) for index in find_indices(:get_area, BOXES)] == ["get_area(Box)", "get_area(Square)"]
         @test_throws ErrorException convert_program(SAMPLE_RULES, LIBRARY, "no part")
+        for type in (Type{SampleProgram.Box}, Type{<:SampleProgram.Box})
+            @test names_own_type(SAMPLE.names, Tuple{type}) && !names_own_type(SAMPLE.names, Tuple{Type{Int}})
+            @test !can_have_value(SAMPLE.names, Tuple{type}, Set{ConverterModule.Thing}()) && can_have_value(SAMPLE.names, Tuple{type}, Set([(SampleProgram, :Box)]))
+        end
     end
 
     @testset "the tests of a program" begin
@@ -233,6 +242,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         made = get_sample(:read_size)
         @test made.definition.macro_name === Symbol("@define_reader")
         @test made.text == "function read_size(label::Label)\n    return label.size\nend"
+        # Julia gives the variable of a macro a name with a number that differs from run to run.
+        @test get_sample(:get_double).text == "function get_double(number::Int)\n    value = (number + number)\n    return value\nend"
+        hash_code(code) = compute_definition_hash(Definition(:method, SampleProgram, "", 1, code, code, nothing))
+        @test hash_code(:(f() = $(Symbol("#9#value")) + $(Symbol("##size#7")))) == hash_code(:(f() = $(Symbol("#12#value")) + $(Symbol("##size#8")))) != hash_code(:(f() = other + size))
     end
 
     @testset "the methods that can run" begin
@@ -269,7 +282,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 21 | 14 | 66.7 % |", report)
+        @test occursin("| methods that a person wrote | 24 | 14 | 58.3 % |", report)
         @test occursin("| a closure or a local function | B, step 3 | 1 | 0 | 1 |", report)
         @test occursin("| `sum` | 1 | 0 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -337,13 +350,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 21 && count_day(first_day, "").accepted == 14
+        @test count_day(first_day, "").methods == 24 && count_day(first_day, "").accepted == 14
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 21 | 21 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 24 | 24 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -361,7 +374,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 12 (57.1 %) | 14 (66.7 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 12 (50.0 %) | 14 (58.3 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 

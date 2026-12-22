@@ -6,6 +6,14 @@ macro define_reader(name)
     return esc(:($(Symbol(:read_, name))(label::Label) = label.$name))
 end
 
+"Defines a function whose variable gets its name from the macro."
+macro define_double(name)
+    return :(function $(esc(name))(number::Int)
+        value = number + number
+        return value
+    end)
+end
+
 struct Label
     size::Int
     text::String
