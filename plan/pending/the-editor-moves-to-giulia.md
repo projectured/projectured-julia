@@ -3,7 +3,8 @@
 > **Status (2026-12-17):** approved by the owner, after a discussion on 2026-12-16 and 2026-12-17. The owner decided
 > the points of section 2. The other choices are proposals of the assistant, which the owner approved with the plan. On
 > 2026-12-22 the owner accepted the changes of the converter, which are the rows 7 to 12 of section 2. Part 1 of step 1,
-> the report, is done (2026-12-22). Section 12 has its results.
+> the report, is done (2026-12-22). Section 12 has its results, and section 13 has what the owner decided about the features
+> that no plan of Giulia had.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -380,8 +381,7 @@ Each row adds one plan to those above it. The number is the share of the written
   feature brings more than 644.
 - **The library is the widest need.** 6,109 methods call a missing function of Julia, and 529 functions are missing. `isempty` alone is in 1,287 methods.
 
-These numbers are for a decision of the owner: a new plan for Giulia, or a change of the editor. This plan does not
-decide it.
+Section 13 has what the owner decided about these four features.
 
 ### The design
 
@@ -423,5 +423,51 @@ finds each one, and also each call of a value. The call of a value alone makes 0
   elements is 0", and the store then refuses each later edit:
   - a struct with an error, and beside it a method with the name of the struct;
   - `(e isa Unknown) && (e.head === 1)`, where the program has no type `Unknown`.
+
+## 13. The features that no plan had
+
+The owner decided on 2026-12-22 about each feature of the table in section 12. Most of them come into the language, and the plan
+`an-operation-is-a-call-of-a-function.md` of the Giulia repository has their design and their steps. That plan is written, and not
+approved yet. After its approval, it is one of the plans of step 2, and the table of the converter names it in place of "no plan".
+
+| Feature | Decision of the owner | Where |
+|---|---|---|
+| `object[]` | brackets on a struct call `getindex` and `setindex!` | Giulia |
+| a keyword with a default value, and an argument with an open type | a call with keywords selects its method when the program runs | Giulia |
+| an operation, an index or `length` of a value with an open type | operations are functions with methods, and they select when the program runs | Giulia |
+| two kinds of numbers in one operation | Giulia converts them as Julia does | Giulia |
+| the name of a type, the type above it, and its kind | as in Julia | Giulia |
+| `methods(f)` | one function gives the types for which a function has a method | Giulia and the editor |
+| `invoke` | as in Julia | Giulia |
+| `invokelatest(f, x)` | the converter writes `f(x)` | the converter |
+
+After that plan, Giulia can accept about 98 % of the methods. This is a sum from the report of section 12, and not a measure.
+
+### What the converter does
+
+The counts are from the text of `source/` on 2026-12-22.
+
+- **`invokelatest(f, x)` becomes `f(x)`,** also in its macro form, at about 104 places. Each call of Giulia goes through the program table, so
+  it runs the newest code. This rule belongs to the general program, because it is right for each Julia program.
+- **`@invoke f(a::T, b)` becomes `invoke(f, Tuple{T, typeof(b)}, a, b)`,** at 20 places.
+
+### What changes in the editor
+
+- **One function takes the place of the loops over `methods(f)`.** The editor has 16 such loops, and 14 of them collect the types or
+  the keys of one argument: the file formats, the settings, the backends and others. They become calls of one function of the
+  kernel. Its draft name in the plan of Giulia is `list_argument_types(f, place)`. In Julia, its body is the loop of today. In Giulia, the
+  language has it. This makes the editor simpler in Julia too, so it can come at any time before step 5.
+
+### What needs another form
+
+Giulia has no modules, and its store holds the program and its documentation. So some places get a replacement, or another
+form in both languages. These are proposals of the assistant:
+
+| Form | Places | Other form |
+|---|---:|---|
+| `which(f, types)`, to see if a type has its own method and not only the default | 4 | a function that answers this question, with a method for each type |
+| `parentmodule`, `moduleroot`, `names(module)` | about 40 | the text for a person has only the name of the type; the tools that read the Julia program ask the store |
+| `invoke_in_world`, `get_world_counter` | 10 | none is necessary, because a program of Giulia has one version |
+| `typename`, `unwrap_unionall` | 47 | decided with the type parameters, step 4 of plan B |
 - **In the checker of Giulia:** when methods call each other without a written result type, the random keys decide which of them get
   the error. So one text can give 4,409 errors in one run and 4,428 in the next one.
