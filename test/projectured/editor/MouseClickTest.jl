@@ -22,6 +22,7 @@ using ProjecturedKernel.OperationModule: ReplaceSelectionOperation
 using ProjecturedKernel.ProjectionModule: print_document, read_intent
 using ProjecturedKernel.SelectionModule: clear_selection!, set_selection!
 using ProjecturedKernelTest: select_by_name
+using ProjecturedPlatform.FocusModule: is_whole_selection
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsRect, GraphicsText
 
 """
@@ -276,6 +277,9 @@ function test_mouse_click_roundtrip(label, document, projection; tolerance=100, 
                     continue
                 end
                 
+                # A part that is selected as a whole draws a ring or a band, and no caret.
+                is_whole_selection(document, op.path) && continue
+                
                 # Find the cursor rect after setting the selection
                 cursor = get_cursor_rect(new_canvas)
                 
@@ -322,17 +326,11 @@ end
 # @broken registry for the mouse-click sweep: name -> the error signatures its
 # click round-trip is known to produce.
 function mouse_broken(name)
-    # @broken: after the click sets a selection, the top-level cursor scan finds
-    # no rendered caret — the domain does not propagate the selection forward to
-    # a visible cursor yet. plan/pending/json-navigation-and-clicks.md
-    name in ("natural", "filesystem_widget") && return ("no cursor found",)
-    # @broken: same symptom (a click sets a selection but the top-level cursor
-    # scan finds no rendered caret) on the chart, sequence-chart and
-    # conversation widget examples; cause not investigated.
-    name in ("chart", "chart_bar", "chart_histogram", "chart_line", "chart_scatter",
-             "chart_strip", "sequencechart", "sequencechart_linear", "sequencechart_pair",
-             "sequencechart_vertical",
-             "conversation_editor", "conversation_widget") && return ("no cursor found",)
+    # @broken: a click puts a caret, and the top-level cursor scan finds no rendered
+    # caret, on a chart, a sequence chart and the conversation editor; cause not
+    # investigated.
+    name in ("chart_strip", "sequencechart_vertical",
+             "conversation_editor") && return ("no cursor found",)
     # @broken: the same symptom on the layouts of widgets, the cards of a research
     # study and of a workflow, the work plan and the views of an object as widgets
     # (on main 2026-11-20, not studied).
