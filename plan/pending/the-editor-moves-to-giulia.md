@@ -40,8 +40,8 @@ commits, and 259 of them changed `source/`.
 | 6 | Each test is deterministic by itself. The tests change in Julia before the port. | the owner, 2026-12-17; [a test gives the same result each time](a-test-gives-the-same-result-each-time.md) |
 | 7 | A program makes the port, and it runs again when the editor or Giulia changes. It can port a part of the editor. It shows what is hard to port, and it can also serve other Julia programs. | the owner, 2026-12-22 |
 
-The rows 8 to 12 are proposals of the assistant for row 7. The owner accepted them on 2026-12-22. Section 3 has their
-rules.
+The rows 8 to 13 are proposals of the assistant for row 7. The owner accepted them on 2026-12-22. Section 3 has the
+rules of the rows 8 to 12, and [section 7](#the-declarations-of-sdl) has those of row 13.
 
 | | Proposal | Rejected |
 |---|---|---|
@@ -50,6 +50,7 @@ rules.
 | 10 | A replacement holds a hash of the Julia definition that it replaces. | A list without a hash. The editor changes each day, and an old replacement then hides a change. |
 | 11 | The converter is a general program. The rules of the editor are in files of their own. | One program with the rules of the editor inside. Each other Julia program then needs a copy. |
 | 12 | The report comes before the language steps. | The converter after six language steps. Its report can help to choose these steps. |
+| 13 | The converter takes the declarations of SDL that the editor uses from the Julia package `SimpleDirectMediaLayer`. | Declarations that we write by hand: we must keep them equal to the package until the switch. All declarations from the C headers: more work, and the editor uses less than a tenth of the functions. |
 
 **Rejected:**
 
@@ -271,7 +272,8 @@ while the test runs, a docstring, or a measure of time.
   *Done when* 1,000 random key presses give the same document and the same printed result as in Julia, and the measures 1
   to 4 of section 8 are done. **If a limit does not hold, the plan stops for a decision of the owner.**
   *Needs* step 3, steps 2 to 4 of D, step 3 of A for the methods with any number of arguments
-  ([section 13](#what-the-probe-of-the-operations-showed)), more of the library of A, and a window through C libraries. It does not need the macros:
+  ([section 13](#what-the-probe-of-the-operations-showed)), more of the library of A, and a window through C libraries,
+  with [the declarations of SDL](#the-declarations-of-sdl) that this window uses. It does not need the macros:
   until their plan is done, the converter expands them with Julia.
 - [ ] **Step 5: the rest,** in four parts: the kernel, the platform, the domains, and the backends with the adapters.
   *Done when*, for each part, each test suite gives the results of Julia, and each difference has a reason that the owner
@@ -290,12 +292,52 @@ Giulia can call C, but it can not load a Julia package. Step 5 needs one of thes
 
 | Package | Used by | Way |
 |---|---|---|
-| SDL, X11, FFMPEG, the ODBC driver | the window, the video, ODBC | call the C library |
+| SimpleDirectMediaLayer | the window | the converter takes the declarations that the editor uses, and they call the C library |
+| X11, FFMPEG, the ODBC driver | the window, the video, ODBC | call the C library |
 | HTTP, JSON3 | the web backend, the models, the language server, MCP | the converter takes the code, or a C library takes its place |
 | ModelContextProtocol, AgentClientProtocol, ClaudeCodeACP | the MCP server, the agents | the converter takes the code |
 | DataFrames, Tulip, MathOptInterface | two adapters | open: take the code, use a Julia process, or leave the adapter out |
 
 The owner decides the last row before the adapters start.
+
+### The declarations of SDL
+
+The Julia package `SimpleDirectMediaLayer` declares the functions, the structs and the constants of SDL. A tool made most of
+it from the C headers, and almost each function is one call of C:
+
+```julia
+function SDL_RenderFillRect(renderer, rect)
+    ccall((:SDL_RenderFillRect, libsdl2), Cint, (Ptr{SDL_Renderer}, Ptr{SDL_Rect}), renderer, rect)
+end
+```
+
+**The converter takes the used part of the package** (accepted by the owner, 2026-12-22). The names stay the same, so the
+calls in the SDL backend stay the same. The Julia editor keeps the package without a change. After the switch, the
+declarations are ordinary code of the editor.
+
+| In the package, version 0.5.0 | All | Used in `source/`, commit 9461a49b1 |
+|---|---:|---:|
+| functions | 1,118 | 92 |
+| structs | 98 | 19 |
+
+A search of the text counted them, without comments and docstrings. The tests of the backend are not in the count.
+
+Nobody tested this way. It needs work at these points:
+
+- **The converter reads only the packages of the editor.** The rules of the editor must also name a package of which the
+  converter takes only the definitions that the program uses.
+- **A parameter without a type.** The functions of the package have such parameters, and in Giulia they have the type `Any`.
+  The first test must show whether a `ccall` of Giulia takes such a value and converts it as Julia does.
+- **An enumeration.** The package makes its enumerations with the macro `@cenum`, and it uses them as types in a `ccall`.
+  Giulia accepts only numbers, `Bool` and addresses there. A replacement can make each enumeration a number.
+- **The event.** `SDL_Event` holds 56 bytes, and a method of `getproperty` reads each kind of event from them. The backend
+  must read the event from the memory of C with `unsafe_load`, or the method needs a replacement.
+- **The language.** Giulia needs `Ref`, which is step 4 of
+  [a program opens a window](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-opens-a-window.md).
+- **The library files.** In Julia, packages bring the files of SDL2, SDL2_ttf and SDL2_image. A program of Giulia takes the files
+  of the system. A comparison with Julia must use the same files on both sides, because another version can draw a text in
+  another way. **Open:** how a release of the Giulia editor gets these files.
+- **The licence.** The package has the MIT licence, so its notice stays with the declarations.
 
 ## 8. The measures of step 4
 
