@@ -23,6 +23,8 @@ end
 
 measure(box::Box) = get_area(box)
 measure(name::String) = get(TABLE, name, 0)
+"The area with a keyword, and an argument with an open type."
+measure_scaled(value; scale::Int = 1) = scale
 measure_any(value) = measure(value)
 measure_total(items) = get_total(items)
 measure_box(box::Box) = get_area(box)

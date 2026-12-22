@@ -3,7 +3,7 @@
 
 Reads the sources of a Julia program and says which of its definitions the language
 Giulia accepts, with all reasons for each definition that it refuses. This is the
-general part of the converter: it knows Julia and Giulia, and it names no program.
+general part of the converter, and it names no program that it reads.
 A program gives its own rules as a `ProgramRules`.
 
 The work has five steps, one fragment for each:

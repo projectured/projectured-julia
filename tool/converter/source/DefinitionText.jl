@@ -230,11 +230,25 @@ function write_method!(c::Conversion, form::Expr, thing)
     length(form.args) == 2 && collect_locals!(c, form.args[2])
     name = write_method_name!(c, signature.args[1], thing)
     arguments, counts = write_signature!(c, signature.args[2:end])
+    has_open_keywords(c, signature.args[2:end]) && add_reason!(c, :open_keywords)
     result = result_type === nothing ? "" : string("::", write_type!(c, result_type))
     write_line!(c, string("function ", name, "(", arguments, ")", result, variables))
     length(form.args) == 2 ? write_block!(c, form.args[2], :return) : write_block!(c, nothing, :return)
     write_line!(c, "end")
     return counts
+end
+
+"""
+Whether a signature has a keyword with a default value, and also an argument with an open
+type. Giulia makes a method for the default values, and this method calls the written one
+with keywords.
+"""
+function has_open_keywords(c::Conversion, arguments)
+    any(argument -> get_head(argument) === :parameters && any(keyword -> get_head(keyword) === :kw, argument.args), arguments) || return false
+    return any(arguments) do argument
+        get_head(argument) === :kw && (argument = argument.args[1])
+        argument isa Symbol || get_head(argument) === :(::) && is_open_type(c, argument.args[end])
+    end
 end
 
 function write_bound!(c::Conversion, bound)

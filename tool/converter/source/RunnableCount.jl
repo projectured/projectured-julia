@@ -5,7 +5,7 @@ Which definitions of `good` can run. A definition can run when each thing that i
 is there: a type and a constant with its definition, and a function with a method for
 the count of the values of the call.
 
-A call selects its method by types, and the converter knows only the count of the
+A call selects its method by types, and the converter reads only the count of the
 values. So there are two counts. With `needs_all`, each method with this count must be
 able to run, and the result is a lower limit. Without it, one such method is enough, and
 the result is an upper limit.

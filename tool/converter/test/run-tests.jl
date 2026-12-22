@@ -32,6 +32,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_kinds(get_sample(:open_holder)) == [:type_parameter]
         @test get_kinds(get_sample(:TABLE)) == [:computed_constant, :dictionary]
         @test get_kinds(SAMPLE.definitions[last(find_indices(:Shape))]) == [:method_of_abstract_type]
+        @test get_kinds(get_sample(:measure_scaled)) == [:open_keywords]
+        @test get_sample(:measure_scaled).definition.line == 27         # the line of the method, and not of its docstring
         @test isempty(SAMPLE.failures)
     end
 
@@ -98,9 +100,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 12 | 8 | 66.7 % |", report)
+        @test occursin("| methods that a person wrote | 13 | 8 | 61.5 % |", report)
         @test occursin("| a closure or a local function | B, step 3 | 1 | 0 | 1 |", report)
         @test occursin("| `sum` | 1 | 0 | 1 |", report)
+        @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
         @test occursin("Differences without a cause: 0.", report)
         # A refusal without a row is a difference, and so is a refused method that Giulia accepts.
         verdicts[only(find_indices(:measure_box))] = GiuliaVerdict(:refused, "another message")

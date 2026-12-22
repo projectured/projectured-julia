@@ -150,6 +150,9 @@ function make_definition(reader::DefinitionReader, owner::Module, path::String, 
     kind = form.head === :function ? (length(form.args) == 1 && !is_signature(form.args[1]) ? :function_name : :method) :
            is_short_method(form) ? :method : form.head === :struct ? :struct : form.head === :abstract ? :abstract_type :
            form.head === :const ? :constant : form.head === :macro ? :macro : :other
+    if macro_name === nothing && kind === :method && length(form.args) == 2 && get_head(form.args[2]) === :block && form.args[2].args[1] isa LineNumberNode
+        line = form.args[2].args[1].line                    # a docstring gives its own line to the definition behind it
+    end
     expanded = kind === :macro ? form : expand_macros(reader.rules, owner, form)
     return Definition(kind, owner, path, line, form, expanded, macro_name)
 end

@@ -68,14 +68,14 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     println(io, "# What Giulia accepts of ", program.names.rules.name, "\n")
     println(io, "Made by `tool/converter` from the commit `", readchomp(`git -C $root rev-parse --short HEAD`), "` of the program and the commit `", answer.version, "` of Giulia.\n")
     println(io, "- **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.")
-    println(io, "- **Can run**: the definition is accepted, and so is all that it needs. The converter does not know which method a call selects, so this number has a lower and an upper limit.\n")
+    println(io, "- **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.\n")
     write_kinds(io, definitions, good, lower, upper)
     write_plans(io, reasons, written)
     write_reasons(io, reasons, written)
+    write_rest(io, program, reasons, written)
     write_details(io, "Functions of Julia", (:library_function,), reasons, written, 60)
     write_details(io, "Types of Julia", (:library_type, :library_supertype), reasons, written, 40)
     write_details(io, "Macros, values and methods of Julia", (:library_macro, :library_value, :method_of_library, :method_of_language), reasons, written, 40)
-    write_places(io, program, reasons, written)
     write_areas(io, program, reasons, written, good, lower, upper)
     write_comparison(io, program, answer)
     write_failures(io, program, answer)
@@ -129,18 +129,18 @@ function write_details(io::IO, title::String, kinds, reasons, written, limit::In
     write_table(io, ["Name", "Methods that need it", "Methods that need only it", "Places"], [(string("`", replace(name, "|" => "\\|"), "`"), count...) for (name, count) in first(rows, limit)])
 end
 
-"For each reason that no plan of Giulia covers, some places. They show what to change in the program or in Giulia."
-function write_places(io::IO, program::ConvertedProgram, reasons, written)
-    println(io, "## Places of the reasons without a plan\n")
-    println(io, "Each row has up to three methods, and first those that have no other reason.\n")
-    places = Dict{Symbol, Vector{Tuple{Int, Int}}}()
-    for index in written, kind in unique(reason.kind for reason in keys(reasons[index]))
-        get_plan(kind) in ("no plan", "a rule of Giulia", "the converter") && push!(get!(places, kind, Tuple{Int, Int}[]), (length(reasons[index]), index))
-    end
+"What stays refused when all plans of Giulia are done, with some places. It shows what to change in the program or in Giulia."
+function write_rest(io::IO, program::ConvertedProgram, reasons, written)
+    println(io, "## What stays when all plans are done\n")
+    println(io, "The numbers count only the reasons of this table, as if Giulia had all its plans and the converter wrote each form. Each row names up to three methods, and first those with the fewest reasons.\n")
+    rest = [filter(row -> get_plan(first(row).kind) in ("a rule of Giulia", "no plan"), found) for found in reasons]
     root = program.names.rules.root
     show_place(index) = (definition = program.definitions[index].definition; string("`", relpath(definition.file, root), ":", definition.line, "`"))
-    rows = [(REASON_ROWS[kind].text, join([show_place(index) for (_, index) in first(sort(list), 3)], ", ")) for (kind, list) in sort!(collect(places); by = row -> (-length(row[2]), row[1]))]
-    write_table(io, ["Reason", "Methods"], rows; numbers = ())
+    rows = map(count_reasons(reason -> reason.kind, rest, written)) do (kind, (need, only, _))
+        users = sort!([index for index in written if any(reason -> reason.kind === kind, keys(rest[index]))]; by = index -> (length(reasons[index]), index))
+        (REASON_ROWS[kind].text, REASON_ROWS[kind].plan, need, only, join(map(show_place, first(users, 3)), ", "))
+    end
+    write_table(io, ["Reason", "Why it stays", "Methods that need it", "Methods that need only it", "Examples"], rows; numbers = 3:4)
 end
 
 function write_areas(io::IO, program::ConvertedProgram, reasons, written, good, lower, upper)

@@ -64,7 +64,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_field => ReasonRow("a field of a value with an open type", "D"),
     :open_operation => ReasonRow("an operation, an index or `length` of a value with an open type", "a rule of Giulia"),
     :open_argument => ReasonRow("a value with an open type for a keyword with a smaller type", "no plan"),
-    :open_keywords => ReasonRow("a call with keywords on a value with an open type", "no plan"),
+    :open_keywords => ReasonRow("a method or a call with keywords, and an argument with an open type", "no plan"),
     :value_operation => ReasonRow("an operation on a type that has it only in Julia, such as `==` of two structs", "A, step 5"),
     :converted_value => ReasonRow("a value that Julia converts to the type of a field", "a rule of Giulia"),
     :type_of_variable => ReasonRow("a variable or a result with values of two types", "a rule of Giulia"),
