@@ -2,7 +2,8 @@
 
 > **Status (2026-12-17):** approved by the owner, after a discussion on 2026-12-16 and 2026-12-17. The owner decided
 > the points of section 2. The other choices are proposals of the assistant, which the owner approved with the plan. On
-> 2026-12-22 the owner accepted the changes of the converter, which are the rows 7 to 12 of section 2. No step started.
+> 2026-12-22 the owner accepted the changes of the converter, which are the rows 7 to 12 of section 2. Part 1 of step 1,
+> the report, is done (2026-12-22). Section 12 has its results.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -147,6 +148,9 @@ The count reads the syntax only. The last column is the thin chain of step 4.
 | + tasks and locks | 99.9 % | 100 % |
 | + `eval` | 100 % | 100 % |
 
+The report of step 1 gives the numbers of today, with the missing functions of Julia:
+[editor-report.md](../../tool/converter/editor-report.md). Section 12 compares the two counts.
+
 With only the first row, no slice of the editor fits completely. So the language grows first, and then the code moves.
 
 **The library is a part of this work.** The sources name 521 functions of `Base`, and the thin chain names 157. The
@@ -230,7 +234,7 @@ The converted program starts small, with the cells and their tests only. Of the 
 the first language steps. The others need the print, the search for free memory, tasks, or new code while the test runs.
 
 - [ ] **Step 1: the converter,** with the rules of section 3. It has three parts:
-  - [ ] **Part 1: the report.** The general program reads the sources of all packages, and lists each definition that
+  - [x] **Part 1: the report** (2026-12-22, section 12). The general program reads the sources of all packages, and lists each definition that
     Giulia refuses with all its reasons. It counts the accepted methods and the methods that can run.
     *Done when* the report covers all packages and agrees with section 4 to 3 points, or names the cause. For each
     definition, the table of the reasons and Giulia must also agree: both accept it, or both refuse it.
@@ -326,3 +330,87 @@ A difference stops the work on new code until its cause is known.
 - **The order of threads.** Julia has no fixed order, and a test in Giulia has one. A test that depends on the order can
   differ between the languages. Such a difference needs a reason and not only a second run. [The plan of the
   tests](a-test-gives-the-same-result-each-time.md) removes such tests before step 5.
+
+## 12. The report of part 1
+
+**The result (2026-12-22):** Giulia accepts 2,547 of the 15,812 written methods, which is 16.1 %. 784 to 881 methods can run.
+The report covers all packages, and the reader refused no file. For each definition that both sides judged, the table of
+the converter and Giulia agree, or the difference has a cause. The full report is
+[editor-report.md](../../tool/converter/editor-report.md), and
+[converter-guide.md](../../documentation/guide/converter-guide.md) says how to make it again. One run needs about 45
+seconds, and two runs on one commit give the same numbers.
+
+### What the plans of Giulia bring
+
+Each row adds one plan to those above it. The number is the share of the written methods that Giulia then accepts.
+
+| Giulia has | Share |
+|---|---:|
+| what it has today | 16.1 % |
+| + A, values and the library | 38.9 % |
+| + B, types and functions | 50.6 % |
+| + C, memory and faults | 53.0 % |
+| + D, fields by name | 67.1 % |
+| + the macros | 68.6 % |
+| + E, the outside | 71.9 % |
+| + the forms that the converter does not write yet | 77.6 % |
+
+- **22.4 % of the methods stay refused after all plans.** Four reasons make most of them. Each of the first three alone
+  stops more than 800 methods:
+
+  | Reason | Methods that need it | Places | In the plans of Giulia |
+  |---|---:|---:|---|
+  | `object[]`, the read of a cell | 1,096 | 2,973 | no plan names it |
+  | a method with a default value for a keyword and an argument with an open type | 987 | 987 | a limit of today, without a plan |
+  | an operation, an index or `length` of a value with an open type | 977 | 2,562 | plan B refuses it on purpose |
+  | a question about types or methods, such as `nameof` or `supertype` | 531 | 738 | no plan names it |
+
+- **The field of a value with an open type brings the most at once.** 1,261 methods need only this feature of plan D. No other single
+  feature brings more than 644.
+- **The library is the widest need.** 6,109 methods call a missing function of Julia, and 529 functions are missing. `isempty` alone is in 1,287 methods.
+
+These numbers are for a decision of the owner: a new plan for Giulia, or a change of the editor. This plan does not
+decide it.
+
+### The design
+
+- **The table has two sorts of rows.** The converter finds most reasons in the form of the code. Some need the types of all
+  values, so only the checker of Giulia finds them. For these, the table has the form of the message.
+- **The converter writes a text also for a refused definition.** Giulia then judges the same code, and this finds a row
+  that is old. The converted text shows a form that is refused for the same cause.
+- **An abstract type stands for each type that is missing.** Without it, one refused struct hides the errors of all methods that name it.
+- **"Can run" has two limits,** because the converter counts the values of a call, but does not find its method.
+- **Each report has a new store.** A fault of the server can leave a store that refuses each later edit.
+- **The seed of the server is fixed.** The server gives random keys to new things, and the order of its checks follows the keys.
+- **Three labels stand in the place of a plan:** the converter does not write the form yet, a rule of Giulia refuses it, or no
+  plan names it.
+
+### The comparison with section 4
+
+Section 4 counts each feature, also those that Giulia has today. The table of the converter counts only what is missing. So the rows
+before "abstract types" can not agree. Without the library, the other rows differ by 3.1 points or less:
+
+| The language has | Section 4 | The converter |
+|---|---:|---:|
+| + abstract types, and the selection of a method | 60 % | 56.9 % |
+| + closures | 72 % | 69.1 % |
+| + type parameters | 79 % | 76.8 % |
+| + dictionaries, `@computation`, `try` | 84 % | 81.9 % |
+| + fields by name | 93 % | 91.2 % |
+| + macros | 95 % | 94.6 % |
+| + files, processes, regular expressions | 98 % | 97.4 % |
+| + tasks and locks | 99.9 % | 99.9 % |
+
+*The cause of the 3.1 points:* section 4 finds a function as a value only in a call of a known function, such as `map`. The converter
+finds each one, and also each call of a value. The call of a value alone makes 0.9 points.
+
+### Faults that the work found
+
+- **In the editor:** the macro `@_printer_only` in `source/platform/widget/WidgetToGraphics.jl` writes its four functions without `esc`. So Julia
+  gives them hidden names, and the 28 methods of its 7 uses have no effect. The general methods run in their place.
+- **In the server of Giulia** (commit 90bac91), two programs stop a request with "the index 1 is outside, the number of
+  elements is 0", and the store then refuses each later edit:
+  - a struct with an error, and beside it a method with the name of the struct;
+  - `(e isa Unknown) && (e.head === 1)`, where the program has no type `Unknown`.
+- **In the checker of Giulia:** when methods call each other without a written result type, the random keys decide which of them get
+  the error. So one text can give 4,409 errors in one run and 4,428 in the next one.
