@@ -90,7 +90,7 @@ In the order of the chain. The kind is the one in the document's header.
 | [testing-guide.md](guide/testing-guide.md) | procedure | Which test covers my change, and how do I read the summary? |
 | [development-cycle-guide.md](guide/development-cycle-guide.md) | procedure | Where does the time of a change go from its first edit to `main`, and what does the guard of the cycle find? |
 | [agent-record-guide.md](guide/agent-record-guide.md) | procedure | How do I record what the agents do, with the time, the processor time and the memory of each command? |
-| [converter-guide.md](guide/converter-guide.md) | procedure | Which parts of the sources does the language Giulia accept, and what is missing for the others? |
+| [converter-guide.md](guide/converter-guide.md) | procedure | Which parts of the sources does the language Giulia accept, what is missing for the others, and how does a store of Giulia get them? |
 | [new-domain-guide.md](guide/new-domain-guide.md) | procedure | How do I add a domain: documents, projection, reader, example, test? |
 | [build-guide.md](guide/build-guide.md) | procedure | How do I build a native binary, and what does it need to run elsewhere? |
 | [release-guide.md](guide/release-guide.md) | procedure | How do I release the packages to the registry, check the release as a new user, and publish it? |

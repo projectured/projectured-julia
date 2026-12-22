@@ -4,7 +4,8 @@
 > the points of section 2. The other choices are proposals of the assistant, which the owner approved with the plan. On
 > 2026-12-22 the owner accepted the changes of the converter, which are the rows 7 to 12 of section 2. Part 1 of step 1,
 > the report, is done (2026-12-22). Section 12 has its results, and section 13 has what the owner decided about the features
-> that no plan of Giulia had.
+> that no plan of Giulia had. Part 2 of step 1, the program, is done too (2026-12-22). Section 14 has its design, its results
+> and a correction of the numbers of part 1.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -79,8 +80,8 @@ About 700 of the 3,500 macro calls need a new form, because a macro call of Giul
 the first way: the macro in Julia accepts the new form too, so the source changes once.
 
 **The converter binds the names.** Julia knows which definition a name means, because it has modules. Giulia has no
-modules and stores the thing itself. So the converter asks Julia, and it keeps a table from each Julia definition to its
-number in Giulia. The numbers stay the same from run to run. Names that two modules share are then no problem. On
+modules and stores the thing itself. So the converter asks Julia, and it computes the number of each definition in Giulia
+from its name in Julia (section 14). The numbers stay the same from run to run. Names that two modules share are then no problem. On
 2026-12-10, these were 2 of about 11,100 public names and 207 of about 8,300 private ones.
 
 **Until Giulia has macros, the converted program is only for tests.** The converter then expands the macros with Julia,
@@ -116,7 +117,7 @@ For each reason, the report has three numbers:
 
 **We choose a part by its tests.** We name some tests, and the converter takes each definition that they reach. Step 1
 decides how it finds them: by the names that the code uses, or by the lines that ran in Julia. The first part is the
-cells with their tests.
+cells with their tests. Part 2 of step 1 decided for the names (section 14).
 
 ### The general program and the rules of the editor
 
@@ -124,7 +125,7 @@ The converter has two parts:
 
 - **The general program** knows Julia and Giulia. It has no name of the editor, and a test checks this.
 - **The rules of the editor** are files with data and code for this repository only: the list of the packages, the chosen
-  parts, the replacements, and the table of the numbers.
+  parts, and the replacements.
 
 Another Julia program needs only its own rules. The first use can be the Julia packages whose code step 5 takes. The
 general program is a Julia program, because it asks Julia for the names and the macros. It stays in this repository, in
@@ -137,7 +138,7 @@ The count reads the syntax only. The last column is the thin chain of step 4.
 
 **Do not plan with the shares of this table.** It counts no missing function of Julia, and it takes each row as if Giulia
 accepted every use of the feature. The converter counted both on 2026-12-22: Giulia accepts 77.6 % of the methods after all
-plans that existed on that day, and not 99.9 %. Section 12 has the reasons.
+plans that existed on that day, and not 99.9 %. Section 12 has the reasons, and section 14 corrects the numbers of today.
 
 | The language has | Methods of the editor | Methods of the thin chain |
 |---|---|---|
@@ -244,7 +245,7 @@ while the test runs, a docstring, or a measure of time.
     Giulia refuses with all its reasons. It counts the accepted methods and the methods that can run.
     *Done when* the report covers all packages and agrees with section 4 to 3 points, or names the cause. For each
     definition, the table of the reasons and Giulia must also agree: both accept it, or both refuse it.
-  - [ ] **Part 2: the program.** The converter puts each accepted definition into the branch `editor` of a store. It has
+  - [x] **Part 2: the program** (2026-12-22, section 14). The converter puts each accepted definition into the branch `editor` of a store. It has
     the replacements with their hashes, and it can take a part that we choose by its tests.
     *Done when* two runs on one commit into two empty stores give the same program, a changed Julia definition makes its
     replacement old in the report, and a small Julia program that is not the editor goes through with rules of its own.
@@ -262,7 +263,8 @@ while the test runs, a docstring, or a measure of time.
   search. The 26 with tasks follow when plan E has its tasks. Each of the other 13 has a reason that the owner accepted, or
   another form in both languages. For 10,000 random graphs of cells with random writes, the values and the number of
   computations must also be equal.
-  *Needs* the steps of A, B and C that section 16 of the plan of the calls names.
+  *Needs* the steps of A, B and C that section 16 of the plan of the calls names, step 2 of the plan of the operations for
+  `c[]`, and an answer for the three needs that [section 14](#what-the-cells-wait-for) found.
 - [ ] **Step 4: the thin chain.** A JSON document in a window, from a key press to the new picture. In Julia, 572 methods
   with 4,124 lines run for this, without the window, the loop and the code that macros make (measured by the lines that
   ran, 2026-12-17).
@@ -346,6 +348,10 @@ A difference stops the work on new code until its cause is known.
   tests](a-test-gives-the-same-result-each-time.md) removes such tests before step 5.
 
 ## 12. The report of part 1
+
+**Part 2 corrected these numbers (2026-12-22).** Giulia accepts 22.4 % of the methods, and not 16.1 %. The rows before
+"D, fields by name" are about 6 points too low, and the bullet about the field of a value with an open type is wrong.
+[Section 14](#the-correction-of-the-report) has the cause and the new table.
 
 **The result (2026-12-22):** Giulia accepts 2,547 of the 15,812 written methods, which is 16.1 %. 784 to 881 methods can run.
 The report covers all packages, and the reader refused no file. For each definition that both sides judged, the table of
@@ -432,8 +438,7 @@ finds each one, and also each call of a value. The call of a value alone makes 0
 
 The owner decided on 2026-12-22 about each feature of the table in section 12. Most of them come into the language, and the plan
 `an-operation-is-a-call-of-a-function.md` of the Giulia repository has their design and their steps. The owner
-approved that plan on 2026-12-22, and it is one of the plans of step 2. Part 2 of step 1 changes the table of the converter, so
-that it names this plan in place of "no plan".
+approved that plan on 2026-12-22, and it is one of the plans of step 2. The table of the converter names it as "operations".
 
 | Feature | Decision of the owner | Where |
 |---|---|---|
@@ -496,3 +501,99 @@ form in both languages. These are proposals of the assistant:
 | `parentmodule`, `moduleroot`, `names(module)` | about 40 | the text for a person has only the name of the type; the tools that read the Julia program ask the store |
 | `invoke_in_world`, `get_world_counter` | 10 | none is necessary, because a program of Giulia has one version |
 | `typename`, `unwrap_unionall` | 47 | decided with the type parameters, step 4 of plan B |
+
+## 14. The program of part 2
+
+**The result (2026-12-22):** the command `write-program.jl` puts the converted program into the branch `editor` of a store.
+[converter-guide.md](../../documentation/guide/converter-guide.md) says how to use it.
+
+| | The whole editor | The cells with their tests |
+|---|---:|---:|
+| definitions in the sources | 36,381 | 280 |
+| definitions in the branch | 7,650 | 55 |
+| types with an abstract type in their place | 1,469 | 8 |
+| time of a run, with the report | about 90 s | about 45 s |
+
+The three conditions of part 2 hold:
+
+- **Two runs into two empty stores give the same program.** This is true for the whole editor, the cells and the sample program. The files
+  are equal, also the file with the numbers of the definitions.
+- **A changed Julia definition makes its replacement old in the report.** The tests of the converter change a copy of the
+  sample program. A changed comment changes no hash.
+- **The sample program goes through with rules of its own,** in `tool/converter/test/sample/SampleRules.jl`. Three of its
+  four converted tests run in Giulia and pass. The other one waits for type parameters.
+
+**The cells are not complete.** Giulia accepts 32 of their 231 methods today. Of the 90 tests that the converter makes of
+their five test functions, one runs in Giulia, and it passes. The others wait for the plans of step 2.
+
+### The design
+
+These choices are proposals of the assistant.
+
+- **The number of a definition comes from the name of its Julia definition.** Giulia finds a thing by a long number, which is
+  random for a new thing. The converter computes it as a hash of the name with its modules, and for a method also of the
+  types of its arguments. So no file with a table is necessary. A definition keeps its number in each store, also when the
+  program around it changes, and the store keeps its results.
+- **The program goes into the store as files.** A text for `giulia set` can not give a number to a new thing. So the
+  converter first makes the program in a temporary store, and removes what Giulia refuses. It then writes the
+  files with `giulia save`, puts its own numbers in, and reads them with `giulia load`.
+- **The old program goes away last.** The new program first gets a branch of its own, `editor-incoming`. Only when it is in the
+  store does it take the place of the branch `editor`.
+- **An abstract type stands for each missing type,** in the group `stand-ins.gl`, below the same type as in Julia. No value has
+  such a type.
+- **The names in the code choose a part, and not the lines that ran.** Giulia checks a whole method, so a method that no
+  test runs is still necessary. A method stays out when no code of the part can make a value for one of its arguments.
+- **A test set becomes a test of its own** when it uses no variable of the function around it. Without this rule, one missing form
+  refuses the 331 checks of `test_cell` together. A check that fails throws an error with its text.
+- **A replacement names its Julia definition with the types of its arguments,** and it stands in a file of the language of
+  Giulia. The editor has one: the preference that turns the check of the writer on.
+- **Of two definitions with the same name and types, the last one goes in,** as in Julia.
+- **Four labels stand in the place of a plan.** The new one is "another form": the program gets another form there, as section 13 says.
+
+### The correction of the report
+
+An abstract type has no fields. When it stood for the struct `FaultStore`, Giulia refused `store.wake` with the same message as for a
+value with an open type. Part 1 gave this reason to plan D. But the method only waits for its struct, as another
+method waits for a function that is not there. The converter now makes this difference.
+
+| Giulia has | Part 1 | Now |
+|---|---:|---:|
+| what it has today | 16.1 % | 22.4 % |
+| + A, values and the library | 38.9 % | 45.0 % |
+| + B, types and functions | 50.6 % | 56.8 % |
+| + C, memory and faults | 53.0 % | 59.2 % |
+| + D, fields by name | 67.1 % | 67.3 % |
+| + the operations | no plan | 84.7 % |
+| + the macros | 68.6 % | 86.3 % |
+| + E, the outside | 71.9 % | 90.3 % |
+| + the forms that the converter does not write yet | 77.6 % | 98.8 % |
+
+- **Plan D brings less at once.** 412 methods need only this plan, and not 1,378. The field of a
+  value with an open type is the only reason of 293 methods, and not of 1,261.
+- **The library brings the most at once.** 656 methods need only a missing function of Julia, and 522 only a missing type.
+- **The new numbers are an upper limit.** Giulia can find another reason in a method when its struct is there.
+- **The comparison with section 4 changes sides.** The rows before "fields by name" rise by about 6 points. They were 3 points below
+  section 4, and they are now 3 to 4 points above it. The cause is this upper limit.
+- **After all plans, 1.2 % of the methods stay.** Most of them ask about the methods or the modules of the program, which section 13
+  answers with another form.
+
+### What the cells wait for
+
+[cells-report.md](../../tool/converter/cells-report.md) has all reasons. The plans that section 16 of the plan of the calls names do
+not give the cells everything. Three needs come in addition to `c[]`. All of them are in `source/kernel/cell`:
+
+| Need | Methods | Where | Plan |
+|---|---:|---|---|
+| the store of the task, `task_local_storage` | 3 | `_get_computing_stack`, `run_without_cell_tracking`, `find_cell_fault_scope` | E |
+| locks, atomic fields and the current task | 9, and 2 structs | `CellWriterCheck.jl` | E |
+| `isdefined(cell, :value)` | 2 | `_recompute!`, `_is_same_plain_value` | D |
+
+**Each computed cell uses the first row.** So the 350 checks of section 7 that need only the first language steps also wait
+for it. Three answers are possible, and step 3 must choose one:
+
+1. a replacement for a program with one task, which keeps the stack of the computations in a global value;
+2. the part of plan E with the store of the task comes earlier;
+3. the Julia source gets another form.
+
+*The recommendation of the assistant:* the first one, because it needs no change of the language and of the order of the
+plans. The replacement goes away when plan E has its tasks. The check of the writer can then be off in Giulia until that day.
