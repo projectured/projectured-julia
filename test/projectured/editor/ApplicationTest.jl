@@ -1809,13 +1809,14 @@ function test_application()
                         content = make_application_content_projections(; measure)))
                 iomap = print_document(composed, scene)
                 # The pixel of the button, found the way a hand finds it: by
-                # pressing. The toolbar is a band near the top of the window.
+                # pressing. The toolbar follows the menu bar on the first row of
+                # the window, and Explorer is its first button.
                 action_at(x, y) = begin
                     operation = _app_plain(_app_fire(composed, iomap,
                                                      MouseClick(:left, x, y, ModifierKeys(); time = 0.0)))
                     operation isa RunCommandOperation ? operation.command.type : nothing
                 end
-                row = findfirst(y -> action_at(12, y) === Explorer, 0:2:120)
+                row = findfirst(y -> any(x -> action_at(x, y) === Explorer, 0:12:600), 0:2:120)
                 @test row !== nothing
                 y = (0:2:120)[row]
                 column = findfirst(x -> action_at(x, y) === MessageLog, 0:3:600)

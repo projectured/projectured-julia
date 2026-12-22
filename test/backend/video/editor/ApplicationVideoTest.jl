@@ -228,10 +228,10 @@ end
 @testset "at a zoom the frame shows the window larger, and a click lands where the frame shows" begin
     width, height = 480, 360
     # The Evaluator button of the toolbar, the third after Explorer and Files, is
-    # at (68, 43) in the window, so a frame at a zoom of 1.5 shows it at (102, 65).
+    # at (215, 15) in the window, so a frame at a zoom of 1.5 shows it at (322, 22).
     takes = map((1.0, 1.5)) do zoom
         opened = Ref(false)
-        timeline = Any[(event = MouseClick(:left, 102, 65, 1, ModifierKeys(); time = 0.0), hold = 0.6),
+        timeline = Any[(event = MouseClick(:left, 322, 22, 1, ModifierKeys(); time = 0.0), hold = 0.6),
                        (await = editor -> (opened[] = find_pane("Evaluator"; editor) !== nothing;
                                            true), hold = 1.0)]
         filename = tempname() * ".mp4"
@@ -247,7 +247,7 @@ end
     @test !takes[1].opened
     @test takes[2].opened
     # The menu text at the top left is half as tall again: the rows of its dark
-    # pixels, in a box that holds "File" and ends above the toolbar.
+    # pixels, in a box that holds "File" and ends before the toolbar.
     function text_rows(frame)
         rows = [y for y in 1:32 if any(x -> sum(frame[y, x]) < 300, 1:40)]
         isempty(rows) ? 0 : maximum(rows) - minimum(rows) + 1

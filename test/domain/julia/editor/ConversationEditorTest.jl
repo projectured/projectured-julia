@@ -79,7 +79,7 @@ function test_conversation_editor()
             _ce_apply!(ComposerInsertPartOperation(turn))
             proj = ConversationComposerToWidget()
             io = print_document(proj, turn)
-            body = io.output.children[1].content
+            body = io.output.children[1].child.content
             @test get_flat_string(body) == "first\nsecond"
             @test body.elements[1].elements[1].font == proj.message_text.font
             place = ConcreteReference(FieldReferenceStep("parts"),
