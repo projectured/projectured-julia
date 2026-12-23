@@ -6,7 +6,9 @@
 > the report, is done (2026-12-22). Section 12 has its results, and section 13 has what the owner decided about the features
 > that no plan of Giulia had. Part 2 of step 1, the program, is done too (2026-12-22). Section 14 has its design, its results
 > and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
-> ran on seven days in a row. Since 2026-12-22 the converted program starts with the library of Giulia (section 16).
+> ran on seven days in a row without a red run. The first night run, on 2026-12-23, was red, so the seven days start again. Since
+> 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
+> Giulia accepts 32.5 % of the methods.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -251,7 +253,7 @@ while the test runs, a docstring, or a measure of time.
     the replacements with their hashes, and it can take a part that we choose by its tests.
     *Done when* two runs on one commit into two empty stores give the same program, a changed Julia definition makes its
     replacement old in the report, and a small Julia program that is not the editor goes through with rules of its own.
-  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the seven days are open). The converter runs once a day, runs the tests that can run in both languages, and
+  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the night run of 2026-12-23 was red, so the seven days start again). The converter runs once a day, runs the tests that can run in both languages, and
     compares the report with that of the day before.
     *Done when* it ran on seven days in a row, and each report has the three counts of section 3.
 
@@ -721,6 +723,17 @@ machine uses Julia 1.14. So it showed two faults of the converter that no run he
 
 The tests of the converter now cover both, and they pass with Julia 1.12, which represents `Type{T}` as 1.13 does.
 
+### What the first night run found
+
+The run of 2026-12-23 (51294605054) was red. In the night before it, Giulia got operations, calls and fields with values of open types, and other
+forms. [Section 17](#17-the-language-of-2026-12-23) has the work that follows them. The run showed two faults of the converter:
+
+- **Two methods got one slot.** Giulia writes `f(items::Vector{T}) where {T}` and `f(x::T) where {T}` as two slots. The converter wrote
+  `f(Any)` for both in its own table. So Giulia refused the whole text, and the report had no verdict for any definition.
+- **An answer with left-out entries looked complete.** Since this night, an answer of Giulia shows a limited number of errors and says how many it left out. The
+  converter read no such line, so a definition whose error was left out counted as accepted. Now it asks with `--all`, and an answer that is not complete stops the
+  run. The counts of the runs before are right, because their version of Giulia had no such limit.
+
 ## 16. The library of Giulia
 
 **The result (2026-12-22):** the converted program calls the functions of the library, and Giulia accepts 111 more methods of the editor. The gain
@@ -767,3 +780,53 @@ Both columns are for one commit of the editor and one of Giulia (b650c912), whos
   `get_wrapped_document(x::ReferencedDocument)`.
 - **The daily run had a fault:** a method whose default text starts with a space was new and gone in each run. The name of a definition now has
   one space between two words.
+
+## 17. The language of 2026-12-23
+
+**The result:** Giulia accepts 5,143 of the 15,812 methods (32.5 %), and 3,657 (23.1 %) in the run before. The converter follows the language with its
+table, and it writes no new form yet. [converter-guide.md](../../documentation/guide/converter-guide.md#follow-the-language) says how to follow
+the next change.
+
+| | Giulia da9d7bb, 2026-12-22 | Giulia 7ac756d4, 2026-12-23 |
+|---|---:|---:|
+| methods of the editor that Giulia accepts, of 15,812 | 3,657 (23.1 %) | 5,143 (32.5 %) |
+| methods that can run | 802 to 910 | 1,119 to 1,265 |
+| methods of the cells that Giulia accepts, of 225 | 34 | 53 |
+| methods of the cells that can run | 6 | 10 |
+| tests of the cells that give the result of Julia, of 90 | 1 | 1 |
+
+These features gave the most. A method can have more than one of these reasons before:
+
+| Reason that went away | Methods that Giulia accepts now | It was their only reason |
+|---|---:|---:|
+| a type above the types of the language, such as `AbstractString` and `Number` | 408 | 276 |
+| a field of a value with an open type | 357 | 234 |
+| keywords, and an argument with an open type | 206 | 142 |
+| an operation of a value with an open type | 151 | 53 |
+| a list with a written type, `Type[a, b]` | 146 | 105 |
+
+### The design
+
+These points are proposals of the assistant:
+
+- **A row of the table can say "the converter".** Giulia then has the form, and the converter writes only an example that stands for it. So the definition stays
+  refused, and the report shows how much work waits in the converter and not in the language. Eleven rows changed to this.
+- **The converter asks Giulia which functions are missing.** It sends one small function with a call for each name. A method without an error is no
+  proof, because Giulia does not check the code after an error in a method of an operation.
+- **A definition gets the slot that Giulia gives it,** also with type parameters, with a method of `Base.length` or `Base.:(==)`, and with a method of a value.
+- **A message of the checker names its plan.** A loop over a value with an open type waits for step 4 of plan C. A text from such a value and `*` of two
+  texts wait for step 4 of plan A.
+
+### What it found
+
+- **The converter is now the largest reason.** 6,189 methods need a form that Giulia has and the converter does not write. For 1,631 of them it is the only
+  reason, so the share can grow from 32.5 % to 42.8 % at most without a change of Giulia. The largest forms are closures (2,477 methods), tuples (2,452), an assignment to several
+  names (1,810), an `if` inside a value (935), a text with values (429) and a named tuple (410).
+- **The cells wait for type parameters.** 104 of their 225 methods need them, and 94 need a closure. So the converter work alone brings only six more methods of the
+  cells.
+- **79 methods have no other reason than one without a plan.** 64 of them use an operation that Giulia does not have for a value with an open type, such as `push!(items, x)` with an
+  `items::Any`. The other forms are the call of a value with keywords (25 methods), `eval` (21) and the type of a function (10).
+- **13 methods are no longer accepted.** Giulia knows more about them now. Seven use the value of a function that gives none, four call themselves without a
+  written result type, and the result of two has values of two types.
+- **A fault of Giulia.** An argument without a name and with a default value stopped the server with "the index 0 is outside". The converter does not write this
+  form and gives it a reason. The session that works on the server has the small case.
