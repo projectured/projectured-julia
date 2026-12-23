@@ -238,14 +238,13 @@ The differences between the table and Giulia: a refusal of Giulia without a row,
 refusal of the table for a definition that Giulia accepts. A row that is a limit of the
 converter says nothing about Giulia, so it gives no difference.
 
-Giulia does not check code that can never run, so it can accept a method that calls a
-missing function there. When it says for another definition that this function is not there,
-the row of the table is right, and the method gives no difference.
+Giulia does not check each call of a method that it accepts, such as one in code that can
+never run. So a call of a missing function gives no difference, and neither does a call that no
+method of the library takes: the converter reads the library from its files.
 """
 function find_differences(program::ConvertedProgram, answer::GiuliaAnswer)
     differences = Tuple{Int, String}[]
-    missing_names = Set(found[1] for verdict in values(answer.verdicts) for found in (match(MISSING_FUNCTION, verdict.message),) if found !== nothing)
-    is_missing(reason) = reason.kind === :library_function && reason.detail in missing_names
+    is_missing(reason) = reason.kind === :library_method || reason.kind === :library_function && reason.detail in answer.missing_functions
     for (index, verdict) in sort!(collect(answer.verdicts); by = first)
         converted = program.definitions[index]
         if is_accepted(converted)

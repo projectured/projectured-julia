@@ -53,3 +53,15 @@ is_continuation(label::Label) = isempty(label.text) || isempty(Texts(["a"]))
 
 call_newest(box::Box) = Base.invokelatest(get_area, box) + @invokelatest(get_area(box))
 call_default(box::Box) = @invoke measure(box::Box)
+
+# These use forms of the language with values of open types, and methods of its functions for the types of the program.
+Base.length(texts::Texts) = length(texts.items)
+Base.getindex(texts::Texts, index::Int) = texts.items[index]
+Base.:(==)(a::Box, b::Box) = a.width == b.width
+get_first(items) = items[1]
+get_size(label) = label.size + 1
+call_action(action::Function, box::Box) = action(box)::Int
+call_get_area(box::Box) = call_action(get_area, box)
+make_boxes(width::Integer) = Shape[Box(width)]
+add_box!(box::Box) = push!(make_boxes(1), box)
+get_distance(a, b) = a == b ? 0.0 : hypot(a, b)

@@ -33,6 +33,7 @@ What Giulia says about a program.
 - `lost`: each error whose definition the converter did not find.
 - `kept`: the definitions that the program in a store has, by their indices.
 - `stand_ins`: the types that an abstract type stands for in this program.
+- `missing_functions`: the functions of Julia that the table refuses and that Giulia does not have.
 """
 struct GiuliaAnswer
     version::String
@@ -40,9 +41,10 @@ struct GiuliaAnswer
     lost::Vector{String}
     kept::Vector{Int}
     stand_ins::Vector{Thing}
+    missing_functions::Set{String}
 end
 
-GiuliaAnswer(version, verdicts, lost) = GiuliaAnswer(version, verdicts, lost, Int[], Thing[])
+GiuliaAnswer(version, verdicts, lost) = GiuliaAnswer(version, verdicts, lost, Int[], Thing[], Set())
 
 """
 Give the program to a new store of Giulia. `giulia_file` is the file `giulia` that a
@@ -117,8 +119,34 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     good = filter(index -> verdicts[index].outcome in (:accepted, :blocked), kept)
     refused = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && !is_accepted(converted) && converted.definition.kind === :method]
     judge_definitions!(answer, program, refused, [good; refused], command; keeps_refused = true)
+    is_function(reason) = reason.kind === :library_function && occursin(r"^\w+!?$", reason.detail)
+    names = unique(reason.detail for converted in program.definitions for reason in keys(converted.reasons) if is_function(reason))
+    union!(answer.missing_functions, find_missing_functions(program, sort!(names), command))
     return nothing
 end
+
+"""
+The functions of `names` that Giulia does not have. A method without an error proves nothing
+about the functions that it calls: when an operation has an error in one of its own methods,
+Giulia does not check what follows. So a text with one call of each function asks for them.
+"""
+function find_missing_functions(program::ConvertedProgram, names::Vector{String}, command::String)
+    while !isempty(names)
+        text = join(string("function ask_", index, "()\n    return ", name, "()\nend\n\n") for (index, name) in enumerate(names))
+        answer = send_text(command, text, get_start_branch(program))
+        haskey(answer, "errors") || error("Giulia refuses the question for its functions: ", first(string(answer), 1000))
+        if haskey(answer, "program")
+            return [found[1] for entry in answer["errors"] for found in (match(MISSING_FUNCTION, entry["message"]),) if found !== nothing]
+        end
+        # The reader refuses such a call of a function that it knows.
+        known = Set(div(entry["line"] - 1, 4) + 1 for entry in answer["errors"])
+        names = names[filter(!in(known), eachindex(names))]
+    end
+    return String[]
+end
+
+"The branch from which each trial starts."
+get_start_branch(program::ConvertedProgram) = isempty(program.names.library.folder) ? "main" : LIBRARY_BRANCH
 
 """
 Send the definitions `indices`, and write down the verdict of Giulia for each one of
@@ -137,10 +165,9 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         type_names = find_type_names(program, indices, stand_ins)
         sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], type_names), indices)
         text, places = join_texts(program, sent, stand_ins)
-        answer = send_text(command, text, isempty(program.names.library.folder) ? "main" : LIBRARY_BRANCH)
+        answer = send_text(command, text, get_start_branch(program))
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
-        struct_names = Set{String}(get_name(program.names, thing) for thing in stand_ins if !isabstracttype(get_julia_type(program.names, thing)))
-        is_missing(message) = says_missing(message, struct_names) && find_library_gap(program, message) === nothing
+        is_missing(message) = occursin(NEED_MESSAGES, message) && find_library_gap(program, message) === nothing
         errors = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
         for (index, message) in errors
             index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
@@ -155,18 +182,6 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         indices = filter(index -> !(index in refused), indices)
     end
     error("Giulia still refuses the text after twenty rounds")
-end
-
-"""
-Whether a message of Giulia only says that another definition is not there. `struct_names`
-are the structs that an abstract type stands for. An abstract type has no fields, and it can
-have more than one struct below it. So Giulia says about a field of such a value, and about
-a call with keywords, what it says about a value with an open type.
-"""
-function says_missing(message::String, struct_names::Set{String})
-    occursin(NEED_MESSAGES, message) && return true
-    found = match(r"^(the field \S+|a call with keywords) needs a value of an exact type, .* gives (\w+!?);", message)
-    return found !== nothing && found[2] in struct_names
 end
 
 """
@@ -252,11 +267,12 @@ get_julia_type(names::ProgramNames, thing::Thing) = Base.unwrap_unionall(find_me
 
 """
 The text of the abstract type that stands for a type. The type above it stays, so that Giulia
-finds the methods for it. A type of a library goes away there, except `Exception`.
+finds the methods for it. A type above it that Giulia does not have goes away.
 """
 function write_stand_in(names::ProgramNames, thing::Thing)
     above = find_type_above(names, thing)
-    ending = above === nothing ? "" : is_own_thing(names, above) ? string(" <: ", get_name(names, above)) : above[2] === :Exception ? " <: Exception" : ""
+    name = above === nothing ? "" : is_own_thing(names, above) ? get_name(names, above) : get(GIULIA_TYPES, supertype(get_julia_type(names, thing)), "")
+    ending = isempty(name) ? "" : string(" <: ", name)
     return string("abstract type ", get_name(names, thing), ending, " end")
 end
 
@@ -306,8 +322,16 @@ end
 
 get_group_name(program::ConvertedProgram, file::String) = replace(relpath(file, program.names.rules.root), r"^source/" => "", r"\.jl$" => ".gl")
 
-"Send a command to a server of Giulia, and return its answer. The exit code says no more than the answer."
-ask_command(command::String, arguments; input = "") = read_json(read(pipeline(ignorestatus(`$command $arguments`); stdin = IOBuffer(input)), String))
+"""
+Send a command to a server of Giulia, and return its answer. The exit code says no more than
+the answer. The lists of an answer have a limit, and `--all` gives each entry. An answer that
+leaves entries out is an error here, because a definition without a message counts as accepted.
+"""
+function ask_command(command::String, arguments; input = "")
+    answer = read_json(read(pipeline(ignorestatus(`$command $arguments`); stdin = IOBuffer(input)), String))
+    haskey(answer, "left_out") && error("the answer of `giulia ", join(arguments, ' '), "` is not complete: ", answer["left_out"])
+    return answer
+end
 
 """
 Give the definitions of a program to Giulia as one text, and return its answer. The text goes
@@ -317,7 +341,7 @@ the empty branch `main`. So no request sees a definition of an earlier one.
 function send_text(command::String, text::String, start::String)
     ask_command(command, ["delete-branch", TRIAL_BRANCH])
     number = ask_command(command, ["branch", TRIAL_BRANCH, start])["program"]
-    return ask_command(command, ["set", TRIAL_BRANCH, "--from", string(number)]; input = text)
+    return ask_command(command, ["set", TRIAL_BRANCH, "--from", string(number), "--all"]; input = text)
 end
 
 """
@@ -331,7 +355,9 @@ function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgra
     for entry in entries
         if haskey(entry, "slot")
             slots === nothing && (slots = make_slot_table(program, indices))
-            index = get(slots, sort_unions(replace(entry["slot"], " " => "")), nothing)
+            slot = sort_unions(replace(entry["slot"], " " => ""))
+            # A method inside a struct belongs to the definition of the struct.
+            index = get(() -> get(slots, first(eachsplit(slot, '(')), nothing), slots, slot)
         else
             position = searchsortedlast(places, (entry["line"], typemax(Int)))
             index = position == 0 ? nothing : places[position][2]
@@ -364,15 +390,41 @@ function compute_slot(converted::ConvertedDefinition)
     head = first(eachsplit(converted.text, '\n'))
     kind = converted.definition.kind
     kind === :method || return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const|function) " => ""), ' ')))
-    name = match(r"^function ([^(]+)\(", head)
-    name === nothing && return head
+    name = match(r"^function (?:Base\.)?(?::\(([^()\w]+)\)|([^(]+))\(", head)
+    if name === nothing
+        name = match(r"^function \(\w+::([^)]+)\)\(", head)      # a method of a value has the slot `(::Box)(Int)`
+        name === nothing && return head
+        label = string("(::", name[1], ")")
+    else
+        label = something(name[1], name[2])
+    end
     types = String[]
     for argument in split_arguments(head[length(name.match)+1:end])
         argument = first(split(argument, " = "))
         position = findfirst("::", argument)
         push!(types, position === nothing ? "Any" : argument[last(position)+1:end])
     end
-    return sort_unions(replace(string(name[1], "(", join(types, ","), ")"), " " => ""))
+    types = replace.(types, " " => "")
+    endswith(head, TYPE_VARIABLES) && (types = write_slot_parameters(types))
+    return sort_unions(string(label, "(", join(types, ","), ")"))
+end
+
+"""
+The types of a method with type parameters, as Giulia writes them in a slot. A type that takes
+the same values has the place of a parameter: `Any` for `T` and for `Union{Nothing,T}`, and
+`Box` for `Box{T}`. When no type of the text can do that, the parameter gets a number. All
+parameters have one name in the text of the converter, so the number is always 1.
+"""
+function write_slot_parameters(types::Vector{String})
+    parameter = r"\bTypeParameter\b"
+    sum(type -> count(parameter, type), types; init = 0) > 1 && return replace.(types, parameter => "#1")
+    return map(types) do type
+        union = match(r"^Union\{(.*)\}$", type)
+        parts = union === nothing ? [type] : split_types(union[1])
+        "TypeParameter" in parts && return "Any"
+        parts = [replace(part, r"^(\w+!?)\{TypeParameter\}$" => s"\1", parameter => "#1") for part in parts]
+        return union === nothing ? only(parts) : string("Union{", join(parts, ","), "}")
+    end
 end
 
 "Giulia writes the types of a union in an order of its own, so the converter sorts them on both sides."

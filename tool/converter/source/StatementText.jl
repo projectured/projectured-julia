@@ -97,9 +97,15 @@ end
 "A call as a statement, or a value that the method gives back. A call that throws gives no value."
 function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
     is_throw(c, x) && return write_line!(c, write_value!(c, x))
-    if x.head === :call && goal !== nothing && is_push(c, x) && x.args[2] isa Symbol
-        write_line!(c, write_value!(c, x))
-        return write_goal!(c, write_value!(c, x.args[2]), goal)
+    if x.head === :call && goal !== nothing && is_push(c, x)
+        list = write_value!(c, x.args[2])
+        if !(x.args[2] isa Symbol)
+            temporary = make_temporary!(c)
+            write_line!(c, string(temporary, " = ", list))
+            list = temporary
+        end
+        write_line!(c, string("push!(", join([list; write_values!(c, x.args[3:end])], ", "), ")"))
+        return write_goal!(c, list, goal)
     end
     text = write_value!(c, x)
     goal === nothing || return write_goal!(c, text, goal)

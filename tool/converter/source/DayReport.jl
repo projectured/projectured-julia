@@ -44,7 +44,7 @@ function run_part(rules::ProgramRules, part::Union{String, Nothing}, giulia_file
         tests = TestRow[]
         is_started = run_giulia_server(giulia_file, store) do command
             put_program_into_store(program, files, giulia_file, store)
-            part === nothing || append!(tests, compare_test_outcomes(program, answer, ask_command(command, ["test", rules.branch])))
+            part === nothing || append!(tests, compare_test_outcomes(program, answer, ask_command(command, ["test", rules.branch, "--all"])))
         end
         is_started || error("the server of Giulia does not start for ", get_part_label(part))
         return (; giulia_version = answer.version, definitions = make_definition_rows(program, answer), tests,

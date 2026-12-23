@@ -161,7 +161,7 @@ Giulia can not run yet waits, and it is no fault.
 |---|---|
 | A test has one outcome in Julia and another one in Giulia. | Find the cause before you write new code. It is a fault of the converter, of Giulia, or of a replacement. |
 | A replacement is older than its definition, has no definition, or Giulia refuses it. | Compare both forms, as [Replace a definition](#replace-a-definition) says. |
-| The table and Giulia differ. | Correct the row in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl). |
+| The table and Giulia differ. | Correct the table, as [Follow the language](#follow-the-language) says. |
 | The converter can not read a form, or Giulia gives an error without a definition. | Correct the converter. |
 | A step before or after the reports fails. | Read its log. A new version of Giulia can break a test of the converter. |
 
@@ -170,12 +170,34 @@ code": it shows a change of Giulia or of the converter. That is not always a fau
 new reasons in a method when it knows more about the program.
 
 To make a day report on your machine, give the command a folder, and the folder of an older run. It
-needs about 3 minutes and 5 GB of memory:
+needs about 5 minutes and 6 GB of memory:
 
 ```bash
 julia --project=environment/all tool/converter/write-day.jl \
   tool/converter/rule/EditorRules.jl ../giulia/giulia day [before]
 ```
+
+### Follow the language
+
+The language of Giulia grows, so a row of the table gets old. The part "The table against Giulia" of a report
+names each difference with an example. All rows are in
+[LanguageTable.jl](../../tool/converter/source/LanguageTable.jl). First write the form in a small text and ask Giulia
+for its answer. Then there are four cases:
+
+| What Giulia does | What to change |
+|---|---|
+| It accepts the form, and the converter already writes the right text. | Remove the reason from the code of the converter, and its row from the table. |
+| It accepts the form, and the converter writes only an example that stands for it. | Write `the converter` as the plan of the row. The definition stays refused until the converter writes the form. |
+| It has a function, an operator or a type more. | Add it to `GIULIA_FUNCTIONS`, `GIULIA_OPERATORS` or `GIULIA_TYPES`. |
+| Its checker refuses a definition with a message that no row knows. | Add the form of the message to `MESSAGE_ROWS`. |
+
+The functions of the library need no change, because the converter reads them from the checkout.
+
+**One wrong definition can make many differences.** When Giulia refuses the whole text, the report has no
+verdict for its definitions. So look first at the errors without a definition. To find the cause of a large number of
+differences, give the text to Giulia in parts.
+
+**An answer of Giulia has a limit.** The converter asks with `--all`, and it stops when an answer still leaves entries out.
 
 ## Read the report
 
@@ -206,8 +228,8 @@ The part "The tests" is only in the report of a part. It counts the tests and th
 checks for each test function of Julia.
 
 The part "The table against Giulia" gives both sides the same definitions. A difference
-without a cause says that a row of the table is old or missing. The table is in
-[LanguageTable.jl](../../tool/converter/source/LanguageTable.jl).
+without a cause says that a row of the table is old or missing. [Follow the language](#follow-the-language) says
+how to correct it.
 
 ## Use it for another program
 

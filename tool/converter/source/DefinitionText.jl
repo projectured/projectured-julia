@@ -196,32 +196,6 @@ function collect_argument!(c::Conversion, argument)
     return nothing
 end
 
-"Find the arguments with an open type that the body neither tests nor changes, also those of the closures inside."
-function collect_open_names!(c::Conversion, arguments, body)
-    closed = Set{Symbol}()
-    visit(x) = x isa Expr && begin
-        if x.head === :(=) && x.args[1] isa Symbol || haskey(COMPOUND_OPERATORS, x.head) && x.args[1] isa Symbol
-            push!(closed, x.args[1])
-        elseif x.head === :call && x.args[1] in (:isa, :(===), :(!==), :isnothing, :typeof, :(==), :!) || x.head in (:comparison, :for, :generator, :tuple)
-            foreach(part -> part isa Symbol && push!(closed, part), x.args)
-        end
-        x.head === :-> && add_arguments(get_head(x.args[1]) === :tuple ? x.args[1].args : x.args[1:1])
-        foreach(visit, x.args)
-    end
-    function add_arguments(parts)
-        for part in parts
-            get_head(part) === :parameters && (add_arguments(part.args); continue)
-            get_head(part) === :kw && (part = part.args[1])
-            part isa Symbol ? push!(c.open_names, part) :
-            get_head(part) === :(::) && length(part.args) == 2 && part.args[1] isa Symbol && is_open_type(c, part.args[2]) && push!(c.open_names, part.args[1])
-        end
-    end
-    add_arguments(arguments)
-    visit(body)
-    setdiff!(c.open_names, closed)
-    return nothing
-end
-
 "Collect the variables of the default values, such as that of a list from a rule."
 function collect_defaults!(c::Conversion, argument)
     get_head(argument) === :parameters && return foreach(part -> collect_defaults!(c, part), argument.args)
@@ -238,6 +212,9 @@ end
 
 # ── a method ────────────────────────────────────────────────────────────────
 
+"The end of the first line of a method with type parameters. The converter writes one name for all of them."
+const TYPE_VARIABLES = " where {TypeParameter}"
+
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
     signature = form.args[1]
@@ -245,7 +222,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     while get_head(signature) in (:where, :(::))
         if signature.head === :where
             add_reason!(c, :type_parameter)
-            variables = " where {TypeParameter}"
+            variables = TYPE_VARIABLES
             collect_type_variables!(c, signature)
             foreach(bound -> write_bound!(c, bound), signature.args[2:end])
         else
@@ -260,12 +237,10 @@ function write_method!(c::Conversion, form::Expr, thing)
     end
     foreach(argument -> collect_argument!(c, argument), signature.args[2:end])
     get_head(signature.args[1]) === :(::) && collect_argument!(c, signature.args[1])
-    length(form.args) == 2 && collect_open_names!(c, signature.args[2:end], form.args[2])
     foreach(argument -> collect_defaults!(c, argument), signature.args[2:end])
     length(form.args) == 2 && collect_locals!(c, form.args[2])
     name = write_method_name!(c, signature.args[1], thing)
     arguments, counts = write_signature!(c, signature.args[2:end])
-    has_open_keywords(c, signature.args[2:end]) && add_reason!(c, :open_keywords)
     result = result_type === nothing ? "" : string("::", write_type!(c, result_type))
     write_line!(c, string("function ", name, "(", arguments, ")", result, variables))
     is_test = thing !== nothing && haskey(c.names.tests, thing)
@@ -273,19 +248,6 @@ function write_method!(c::Conversion, form::Expr, thing)
     is_test && write_line!(c, "    return true")
     write_line!(c, "end")
     return counts
-end
-
-"""
-Whether a signature has a keyword with a default value, and also an argument with an open
-type. Giulia makes a method for the default values, and this method calls the written one
-with keywords.
-"""
-function has_open_keywords(c::Conversion, arguments)
-    any(argument -> get_head(argument) === :parameters && any(keyword -> get_head(keyword) === :kw, argument.args), arguments) || return false
-    return any(arguments) do argument
-        get_head(argument) === :kw && (argument = argument.args[1])
-        argument isa Symbol || get_head(argument) === :(::) && is_open_type(c, argument.args[end])
-    end
 end
 
 function write_bound!(c::Conversion, bound)
@@ -307,6 +269,7 @@ function write_method_name!(c::Conversion, callee, thing)
         meaning = find_meaning(c.names, thing...)
         is_library_function(c.names, meaning) && return get_name(c.names, thing)
         value = meaning.value
+        value in OWN_METHOD_FUNCTIONS && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
         kind = value in LANGUAGE_FUNCTIONS ? :method_of_language : get(FUNCTION_REASONS, thing[2], :nothing) === :field_by_name ? :field_by_name : :method_of_library
         add_reason!(c, kind, get_label(thing))
         return string("Base.", make_plain_name(thing[2]))
@@ -343,17 +306,22 @@ function write_signature_parts!(c::Conversion, signature)
     return nothing
 end
 
+"Whether an argument with a type has no name, as `::Int` and `_::Int`."
+is_unnamed(argument::Expr) = length(argument.args) == 1 || all(==('_'), string(argument.args[1]))
+
 function write_argument!(c::Conversion, argument)::String
     argument isa Symbol && return all(==('_'), string(argument)) ? "::Any" : get_local_name!(c, argument)
     head = get_head(argument)
     if head === :kw || head === :(=)
-        return string(write_argument!(c, argument.args[1]), " = ", write_value!(c, argument.args[2]))
+        named = argument.args[1]
+        get_head(named) === :(::) && is_unnamed(named) && add_reason!(c, :other_form, "a default value of an argument without a name")
+        return string(write_argument!(c, named), " = ", write_value!(c, argument.args[2]))
     elseif head === :...
         add_reason!(c, :variable_arguments)
         return string(write_argument!(c, argument.args[1]), "...")
     elseif head === :(::)
         type = write_type!(c, argument.args[end])
-        return length(argument.args) == 1 || all(==('_'), string(argument.args[1])) ? string("::", type) : string(write_argument!(c, argument.args[1]), "::", type)
+        return is_unnamed(argument) ? string("::", type) : string(write_argument!(c, argument.args[1]), "::", type)
     elseif head === :tuple
         add_reason!(c, :destructuring)
         return "(first, second)"

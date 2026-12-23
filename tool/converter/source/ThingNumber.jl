@@ -102,11 +102,13 @@ number is the key of its thing.
 function give_long_numbers!(names::ProgramNames, folder::String)
     keys = collect_number_keys(names, folder)
     path = joinpath(folder, "numbers")
-    lines = [match(r"^(\d+)(?:\((.*)\))? (\w+)( .+)?$", line) for line in eachline(path)]
+    # A thing has a number at the start of its line. A method of a function of the language has the name of the function there.
+    lines = [match(r"^(\d+|[^\s\d(][^\s(]*)(?:\((.*)\))? (\w+)( .+)?$", line) for line in eachline(path)]
+    is_language_method(line) = !isdigit(first(line[1]))
     is_kept(line) = line[3] in names.library.long_numbers
     for line in lines
         line[2] === nothing && is_kept(line) && (keys[parse(Int, line[1])] = line[3])
-        line[4] === nothing && !haskey(keys, parse(Int, line[1])) && error("the files have no definition with the number ", line[1])
+        line[4] === nothing && !is_language_method(line) && !haskey(keys, parse(Int, line[1])) && error("the files have no definition with the number ", line[1])
     end
     long_numbers = Dict(number => key in names.library.long_numbers ? key : compute_long_number(key) for (number, key) in keys)
     text = IOBuffer(); used = Set{String}(); methods = String[]
@@ -117,9 +119,9 @@ function give_long_numbers!(names::ProgramNames, folder::String)
     end
     flush_methods!() = (foreach(line -> print(text, line), sort!(methods)); empty!(methods))
     for line in lines
-        number = parse(Int, line[1])
         if line[2] === nothing
             flush_methods!()
+            number = parse(Int, line[1])
             # The long number of a group comes from its name in Giulia too.
             line[4] === nothing ? write_number!(text, number, long_numbers[number]) : println(text, line.match)
         elseif is_kept(line)
@@ -128,7 +130,8 @@ function give_long_numbers!(names::ProgramNames, folder::String)
             types = split_types(line[2])
             shown = join([last(rewrite_type(short -> string("~", long_numbers[short]), type)) for type in types], ", ")
             key = join([first(rewrite_type(short -> keys[short], type)) for type in types], ",")
-            push!(methods, sprint(write_number!, string(number, "(", shown, ")"), compute_long_number(string(keys[number], "(", key, ")"))))
+            name = is_language_method(line) ? string("Base.", line[1]) : keys[parse(Int, line[1])]
+            push!(methods, sprint(write_number!, string(line[1], "(", shown, ")"), compute_long_number(string(name, "(", key, ")"))))
         end
     end
     flush_methods!()

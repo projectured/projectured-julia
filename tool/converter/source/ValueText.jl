@@ -85,8 +85,12 @@ function write_global!(c::Conversion, meaning::Meaning)
     kind === :unknown && (add_reason!(c, :other_form, string("the unknown name ", thing[2])); return make_plain_name(thing[2]))
     is_own = is_own_thing(c.names, thing)
     if kind === :function
-        add_reason!(c, :function_as_value)
-        is_own || is_library_function(c.names, meaning) ? add_need!(c, thing) : haskey(GIULIA_FUNCTIONS, meaning.value) || haskey(GIULIA_OPERATORS, meaning.value) || add_library_reason!(c, thing)
+        if is_own || is_library_function(c.names, meaning)
+            add_need!(c, thing)
+            return get_name(c.names, thing)
+        end
+        meaning.value in OWN_METHOD_FUNCTIONS && return string(thing[2])
+        haskey(GIULIA_FUNCTIONS, meaning.value) || haskey(GIULIA_OPERATORS, meaning.value) ? add_reason!(c, :function_as_value) : add_library_reason!(c, thing)
         return get_name(c.names, thing)
     end
     is_own || return write_library_value!(c, meaning)
@@ -133,7 +137,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :string && return add_form!(c, :interpolation, "\"\$(value)\"", items...)
     head === :tuple && return write_tuple!(c, items)
     head === :parameters && return add_form!(c, :named_tuple, "(; a = 1)")
-    head === :(::) && return length(items) == 2 ? (add_reason!(c, :type_assertion); string("(", write_value!(c, items[1]), "::", write_type!(c, items[2]), ")")) : add_form!(c, :other_form, "0", detail = "`::Type` as a value")
+    head === :(::) && return length(items) == 2 ? string("(", write_value!(c, items[1]), "::", write_type!(c, items[2]), ")") : add_form!(c, :other_form, "0", detail = "`::Type` as a value")
     head === :curly && return get_head(x.args[1]) === nothing && x.args[1] === :Union ? (add_reason!(c, :type_as_value); write_type!(c, x)) : write_type!(c, x)
     head in (:->, :function, :do) && return write_closure!(c, x)
     head in (:comprehension, :generator, :typed_comprehension, :flatten, :filter) && return write_comprehension!(c, x)
@@ -161,7 +165,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :kw && return write_value!(c, items[2])
     head === :... && return add_form!(c, :splat, "f(items...)", items[1])
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
-    head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :many_indices, "[1 2]", items...)
+    head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
     head === :<: && return add_form!(c, :reflection, "(A <: B)", detail = "<:")
     head === :isdefined && return add_form!(c, :other_form, "@isdefined(a)", detail = "@isdefined")
     head === :new && return string("new(", join(write_values!(c, items[2:end]), ", "), ")")
@@ -199,7 +203,6 @@ function write_dot!(c::Conversion, x::Expr)
     meaning = find_global(c, x)
     meaning === nothing || return write_global!(c, meaning)
     field = items[2]
-    items[1] in c.open_names && add_reason!(c, :open_field)
     field isa QuoteNode && field.value isa Symbol && return string(write_value!(c, items[1]), ".", make_plain_name(field.value))
     return add_form!(c, :field_by_name, "getfield(value, name)", items[1])
 end
@@ -209,12 +212,10 @@ function write_index!(c::Conversion, x::Expr)
     meaning = find_global(c, target)
     if meaning !== nothing && meaning.kind in (:type, :type_value) || get_head(target) === :curly
         text = write_type!(c, target)
-        isempty(indices) || add_reason!(c, :typed_list)
         return string(text, "[", join(write_values!(c, indices), ", "), "]")
     end
     base = write_value!(c, target)
-    target in c.open_names && !isempty(indices) && add_reason!(c, :open_operation, "[]")
-    isempty(indices) && return add_form!(c, :empty_index, string(base, "[]"))
+    isempty(indices) && return string(base, "[]")
     if length(indices) > 1
         return add_form!(c, :many_indices, string(base, "[1, 1]"), filter(index -> !mentions_name(index, (:end, :begin)), indices)...)
     end
@@ -307,9 +308,7 @@ function write_call!(c::Conversion, x::Expr)::String
     end
     meaning = find_global(c, callee)
     if meaning === nothing
-        callee isa Symbol && callee in c.type_variables ? add_reason!(c, :type_parameter) : add_reason!(c, :call_of_value)
-        callee isa Symbol || write_value!(c, callee)
-        return string(callee isa Symbol && haskey(c.locals, callee) ? c.locals[callee] : "value", "(", write_arguments!(c, arguments), ")")
+        return write_value_call!(c, callee, arguments)
     end
     kind, thing = meaning.kind, meaning.thing
     is_options(argument) = get_head(argument) === :parameters
@@ -329,14 +328,19 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(text, "(", write_arguments!(c, arguments), ")")
     end
     if kind !== :function
-        kind === :unknown ? add_reason!(c, :other_form, string("the unknown name ", thing[2])) : add_reason!(c, :call_of_value)
-        return string(make_plain_name(thing[2]), "(", write_arguments!(c, arguments), ")")
+        return write_value_call!(c, callee, arguments)
     end
     if is_own_thing(c.names, thing)
         add_need!(c, thing, count_values(arguments))
         return string(get_name(c.names, thing), "(", write_arguments!(c, arguments), ")")
     end
     return write_library_call!(c, meaning, arguments)
+end
+
+"The call of a value that is no function with a name, such as `action(x)` or `cell.compute(x)`."
+function write_value_call!(c::Conversion, callee, arguments)
+    any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :call_of_value)
+    return string(write_value!(c, callee), "(", write_arguments!(c, arguments), ")")
 end
 
 "The types and the values of the arguments of `@invoke f(a::Int, b)`. An argument without a type gives `typeof(b)`."
@@ -347,7 +351,6 @@ function split_typed_arguments(arguments)
 end
 
 function write_invoke!(c::Conversion, callee, types, arguments)
-    add_reason!(c, :invoke)
     meaning = find_global(c, callee)
     name = meaning === nothing || meaning.kind !== :function || !is_own_thing(c.names, meaning.thing) ? write_value!(c, callee) :
         (add_need!(c, meaning.thing, length(types)); get_name(c.names, meaning.thing))
@@ -355,17 +358,12 @@ function write_invoke!(c::Conversion, callee, types, arguments)
     return string("invoke(", name, ", Tuple{", join(texts, ", "), "}, ", write_arguments!(c, arguments), ")")
 end
 
-"The functions of the language that take a value with an open type."
-const OPEN_FUNCTIONS = (===, !==, typeof, throw, objectid)
-
 "The count of the values that select a method, or -1 when a call gives a list with `...`."
 count_values(arguments) = any(argument -> get_head(argument) === :..., arguments) ? -1 : count(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
 
 function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     value, thing = meaning.value, meaning.thing
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
-    (haskey(GIULIA_OPERATORS, value) || haskey(GIULIA_FUNCTIONS, value)) && !(value in OPEN_FUNCTIONS) &&
-        any(argument -> argument in c.open_names, value === push! ? arguments[1:1] : arguments) && add_reason!(c, :open_operation, thing[2])
     if value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value === (isa) && length(arguments) == 2
@@ -382,6 +380,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value === error && length(arguments) != 1
         return add_form!(c, :library_function, "error(1, 2)", arguments...; detail = "error with several values")
     elseif haskey(GIULIA_FUNCTIONS, value)
+        any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :library_function, string(thing[2], " with keywords"))
         return string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")")
     end
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)

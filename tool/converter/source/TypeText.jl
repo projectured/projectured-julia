@@ -153,10 +153,9 @@ mutable struct Conversion
     lines::Vector{String}
     depth::Int
     temporary_count::Int
-    open_names::Set{Symbol}             # arguments with an open type that no code tests or changes
 end
 
-Conversion(names::ProgramNames, owner::Module) = Conversion(names, owner, Dict(), Set(), Dict(), Set(), String[], 0, 0, Set())
+Conversion(names::ProgramNames, owner::Module) = Conversion(names, owner, Dict(), Set(), Dict(), Set(), String[], 0, 0)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
@@ -208,19 +207,6 @@ function write_type!(c::Conversion, x)
     return write_type_value!(c, value)
 end
 
-"Whether a value of the written type `x` can have more than one type. A type with a variable counts as exact."
-function is_open_type(c::Conversion, x)
-    mentions_name(x, c.type_variables) && return false
-    value = try
-        Base.invokelatest(Core.eval, c.owner, x)
-    catch
-        return false
-    end
-    value isa Union && return true
-    plain = value isa Type ? Base.unwrap_unionall(value) : nothing
-    return plain isa DataType && isabstracttype(plain) && !(value <: Type)
-end
-
 function write_type_parts!(c::Conversion, x)
     get_head(x) in (:curly, :<:, :>:, :where) || return x isa Symbol && !(x in c.type_variables) || get_head(x) === :. ? (write_type!(c, x); nothing) : nothing
     foreach(part -> write_type_parts!(c, part), x.args)
@@ -246,8 +232,11 @@ function write_type_value!(c::Conversion, value)
     if value isa DataType && value <: Vector && value !== Union{}
         return string("Vector{", write_type_value!(c, eltype(value)), "}")
     end
-    value isa DataType && value <: Function && (add_reason!(c, :function_as_value); return "Function")
     thing = (plain.name.module, plain.name.name)
+    if value isa DataType && value <: Function && find_meaning(c.names, thing...).kind !== :type
+        add_reason!(c, :function_as_value)                                # the type of one function has no name
+        return "Function"
+    end
     is_plain = plain.name.wrapper === value
     if is_own_thing(c.names, thing)
         add_need!(c, thing)
