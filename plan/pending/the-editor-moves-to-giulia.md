@@ -43,6 +43,8 @@ commits, and 259 of them changed `source/`.
 | 5 | The update of a live program is explicit work of the agent. Section 6 has the rule. The system converts the values of a changed struct, when the agent asks for it. | the owner, 2026-12-17; the owner, 2026-12-22, for the conversion |
 | 6 | Each test is deterministic by itself. The tests change in Julia before the port. | the owner, 2026-12-17; [a test gives the same result each time](a-test-gives-the-same-result-each-time.md) |
 | 7 | A program makes the port, and it runs again when the editor or Giulia changes. It can port a part of the editor. It shows what is hard to port, and it can also serve other Julia programs. | the owner, 2026-12-22 |
+| 14 | The converter puts a scoped value in place of the store of the task, which holds the list of the cells that compute now. The Julia source stays as it is. Section 20 has the form. | the owner, 2026-12-24 |
+| 15 | Giulia gets `new{typeof(a), typeof(b)}(a, b)` with step 4 of its plan B. The macro of the documents stays as it is. | the owner, 2026-12-24 |
 
 The rows 8 to 13 are proposals of the assistant for row 7. The owner accepted them on 2026-12-22. Section 3 has the
 rules of the rows 8 to 12, and [section 7](#the-declarations-of-sdl) has those of row 13.
@@ -652,14 +654,13 @@ not give the cells everything. Three needs come in addition to `c[]`. All of the
 | `isdefined(cell, :value)` | 2 | `_recompute!`, `_is_same_plain_value` | D |
 
 **Each computed cell uses the first row.** So the 350 checks of section 7 that need only the first language steps also wait
-for it. Three answers are possible, and step 3 must choose one:
+for it. Three answers were possible, and the owner chose the first one on 2026-12-24:
 
 1. a replacement in the converter, which keeps the stack of the computations in a scoped value;
 2. the part of plan E with the store of the task comes earlier;
 3. the Julia source gets another form.
 
-*The recommendation of the assistant:* the first one, because it needs no change of the language and of the order of the
-plans. Section 20 has its form.
+The first one needs no change of the language and of the order of the plans. Section 20 has its form.
 
 ## 15. The daily run of part 3
 
@@ -978,8 +979,8 @@ such a struct, so the program of the editor needs the repair. The counts do not 
 methods then get a refusal that goes away with step 4 of plan D.
 
 **What the documents need.** 691 of the 2,980 structs of the editor wait for the same two forms. The macro of the documents writes `new{typeof(a), typeof(b)}(a, b)`,
-and Giulia takes no computed type in braces. It also writes `getfield(document, 1)`, which comes with plan D. The first form has no plan yet. An answer needs a decision of
-the owner: a form in Giulia, or another text of the macro.
+and Giulia takes no computed type in braces. It also writes `getfield(document, 1)`, which comes with plan D. The owner decided on 2026-12-24 that Giulia
+gets the first form with step 4 of plan B, because only the run knows these types. *Rejected:* another text of the macro.
 
 ## 20. What the cells need to run
 
@@ -1034,14 +1035,14 @@ The other things that a reactive cell needs:
 
 ### The store of the task
 
-Section 14 has the three possible answers. Step 3 must choose one, and the question is open for the owner since 2026-12-24.
+Section 14 has the three possible answers. The owner decided on 2026-12-24 that the converter puts a scoped value in place of the store of the task. The other points are proposals of the assistant:
 
 - **Giulia has no global value that can change,** so a replacement needs a scoped value. This corrects the first text of section 14. Plan E of Giulia also says that the uses of `task_local_storage` in the
   editor become scoped values.
 - **Four definitions get a replacement:** `_get_computing_stack`, `run_without_cell_tracking`, `find_cell_fault_scope` and `_recompute!`. The last one must open the scope, because a scoped value changes only inside a `with`.
 - **The list must know its task.** A new task of Giulia gets the scoped values of its maker, and in Julia its list is empty. Without this rule, a read in the new task writes down the computation of its maker as the reader.
 
-*The recommendation of the assistant* is this replacement. *Rejected:* `task_local_storage` in the library of Giulia, because it needs plan C and plan E and is against plan E. *Rejected:* another form of the
+*Rejected:* `task_local_storage` in the library of Giulia, because it needs plan C and plan E and is against plan E. *Rejected:* another form of the
 Julia source, because each computation would then open a scope in Julia too.
 
 ### The tasks
