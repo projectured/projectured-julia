@@ -202,15 +202,18 @@ end
 
 """
 Whether a message says only that another definition of the program is not there. An index on a
-value whose type the program defines needs a method of the program, so a message about such an
-index says that Giulia did not get this method.
+value whose type the program defines needs a method of the program, and so does a field that an
+own `getproperty` reads. A message about them says that Giulia did not get this method.
 """
 function misses_definition(program::ConvertedProgram, message::String)
     occursin(NEED_MESSAGES, message) && return find_library_gap(program, message) === nothing
-    found = match(r"^an index needs a value of an exact type, .* gives (\S+); ", message)
-    found === nothing && return false
-    type = Base.unwrap_unionall(find_julia_type(program.names, found[1]))
-    return type isa DataType && is_own_thing(program.names, (parentmodule(type), nameof(type)))
+    index = match(r"^an index needs a value of an exact type, .* gives (\S+); ", message)
+    field = match(r"^(.+) has no field \S+$", message)
+    index === nothing && field === nothing && return false
+    type = find_julia_type(program.names, something(index, field)[1])
+    plain = Base.unwrap_unionall(type)
+    is_own = plain isa DataType && is_own_thing(program.names, (parentmodule(plain), nameof(plain)))
+    return is_own && (field === nothing || has_own_getproperty(program.names, type))
 end
 
 """

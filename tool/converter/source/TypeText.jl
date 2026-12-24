@@ -37,7 +37,7 @@ end
 The names of the things of one program in Giulia, and what the converter asked Julia before.
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
 library of Giulia that the program starts with. `stopping` has the functions of the program that
-never give a value.
+never give a value, and `property_names` the fields of its structs that have an own `getproperty`.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -47,9 +47,10 @@ struct ProgramNames
     tests::Dict{Thing, TestOrigin}
     library::GiuliaLibrary
     stopping::Set{Thing}
+    property_names::Set{Symbol}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -63,6 +64,25 @@ end
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
 has_own_method(names::ProgramNames, value::Function, types) =
     any(method -> is_own_module(names, method.module), Base.invokelatest(methods, value, Tuple{types...}))
+
+"""
+Whether the program has a method of `getproperty` for the struct `type`. Then `object.name` calls
+this method in Julia, and Giulia reads the field. So the field gets another name in Giulia, and
+such a read finds no field, until Giulia takes the method.
+"""
+has_own_getproperty(names::ProgramNames, type::Type) = isstructtype(Base.unwrap_unionall(type)) && has_own_method(names, getproperty, (type, Symbol))
+
+const FIELD_ENDING = "_field"
+
+"Write down the names of the fields that an own `getproperty` of the program can read."
+function collect_property_names!(names::ProgramNames)
+    for method in Base.invokelatest(methods, getproperty)
+        is_own_module(names, method.module) || continue
+        type = Base.unwrap_unionall(Base.unwrap_unionall(method.sig).parameters[2])
+        type isa DataType && isstructtype(type) && union!(names.property_names, fieldnames(type))
+    end
+    return nothing
+end
 
 """
 One name for Giulia, which takes ASCII letters, digits, `_` and `!` only. A name that a macro made,

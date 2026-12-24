@@ -45,6 +45,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     definitions, tests = split_tests(rules, reader.definitions)
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)
+    collect_property_names!(names)
     replaced, uses = match_replacements(names, definitions, read_replacements(rules.replacements))
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
@@ -383,9 +384,10 @@ function write_struct!(c::Conversion, form::Expr, thing)
     write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", write_type_head!(c, form.args[2], thing)))
     c.depth += 1
     inner = Any[]
+    ending = thing !== nothing && has_own_getproperty(c.names, find_meaning(c.names, thing...).value) ? FIELD_ENDING : ""
     collect_field(field) = get_head(field) === :block ? foreach(collect_field, field.args) :
         field isa LineNumberNode || field isa String ? nothing :
-        get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field)
+        get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field, ending)
     foreach(collect_field, form.args[3].args)
     for method in inner
         write_method!(c, method, thing)
@@ -394,13 +396,13 @@ function write_struct!(c::Conversion, form::Expr, thing)
     write_line!(c, "end")
 end
 
-function write_field!(c::Conversion, field)
+function write_field!(c::Conversion, field, ending::String)
     while get_head(field) in (:const, :atomic); field = field.args[1]; end
-    field isa Symbol && return write_line!(c, string(make_plain_name(field), "::Any"))
-    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", write_type!(c, field.args[2])))
+    field isa Symbol && return write_line!(c, string(make_plain_name(field), ending, "::Any"))
+    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), ending, "::", write_type!(c, field.args[2])))
     if get_head(field) === :call && field.args[1] isa LibraryMacro
         add_reason!(c, get(MACRO_REASONS, field.args[1].name, :library_macro), field.args[1].name)
-        return write_field!(c, field.args[end])
+        return write_field!(c, field.args[end], ending)
     end
     add_reason!(c, :other_form, "a field")
     return nothing

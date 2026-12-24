@@ -65,3 +65,8 @@ call_get_area(box::Box) = call_action(get_area, box)
 make_boxes(width::Integer) = Shape[Box(width)]
 add_box!(box::Box) = push!(make_boxes(1), box)
 get_distance(a, b) = a == b ? 0.0 : hypot(a, b)
+
+# A field of a `Gauge` holds a list, and a reader of `level` gets its first value.
+Base.getproperty(gauge::Gauge, name::Symbol) = getfield(gauge, name)[1]
+get_gauge_level(gauge::Gauge) = gauge.level
+get_any_level(value) = value.level

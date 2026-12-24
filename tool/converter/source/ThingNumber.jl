@@ -46,6 +46,7 @@ function collect_number_keys(names::ProgramNames, folder::String)
     for (root, _, files) in walkdir(folder), file in files
         endswith(file, ".gl") || continue
         owner = nothing                                     # the key of the struct whose fields follow
+        ending = ""                                         # what the names of these fields have more than in Julia
         for line in eachline(joinpath(root, file))
             definition = match(DEFINITION_HEAD, line)
             if definition !== nothing && definition[2] in names.library.names
@@ -55,9 +56,10 @@ function collect_number_keys(names::ProgramNames, folder::String)
                 key = get_thing_key(names, things[definition[2]])
                 keys[read_short_number(definition[3])] = key
                 owner = endswith(definition[1], "struct") ? key : nothing
+                owner === nothing || (ending = has_own_getproperty(names, find_meaning(names, things[definition[2]]...).value) ? FIELD_ENDING : "")
             elseif owner !== nothing
                 field = match(r"^    ([A-Za-z0-9_!]+)([₀-₉]+)(?:::| = |$)", line)
-                field === nothing ? (owner = nothing) : (keys[read_short_number(field[2])] = string(owner, ".", field[1]))
+                field === nothing ? (owner = nothing) : (keys[read_short_number(field[2])] = string(owner, ".", chopsuffix(field[1], ending)))
             end
         end
     end

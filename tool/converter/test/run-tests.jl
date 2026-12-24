@@ -15,7 +15,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
-    convert_definition, write_other_form!, tests_missing_type, misses_definition
+    convert_definition, write_other_form!, tests_missing_type, misses_definition, Need
 
 const SMALL_LIBRARY = read_library_files(joinpath(@__DIR__, "library"))
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
@@ -131,7 +131,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # `push!` gives no value in Giulia, so its list gets a name.
         @test get_sample(:add_box!).text == "function add_box!(box::Box)\n    temporary_1 = make_boxes(1)\n    push!(temporary_1, box)\n    return temporary_1\nend"
         # A method of a function of the language has the name of the function in its slot, without the `Base.` of its text.
-        methods = [converted for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && converted.thing[2] !== :isempty]
+        methods = [converted for converted in SAMPLE.definitions if converted.thing !== nothing && converted.thing[1] === Base && !(converted.thing[2] in (:isempty, :getproperty))]
         @test all(is_accepted, methods)
         @test [compute_slot(converted) for converted in methods] == ["length(Texts)", "getindex(Texts,Int)", "==(Box,Box)"]
         @test startswith(methods[3].text, "function Base.:(==)(a::Box, b::Box)\n")
@@ -221,6 +221,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test misses_index("Texts") && misses_index("Holder{Int}") && !misses_index("Any") && !misses_index("Vector{Texts}")
         @test find_julia_type(SAMPLE.names, "Vector{Union{Int,Box}}") == Vector{Union{Int, SampleProgram.Box}} && find_julia_type(SAMPLE.names, "Unknown") === Any
         @test find_library_gap(SAMPLE, "there is no get_area(Int); get_area exists as get_area(Box)") === nothing
+        # Giulia takes no own `getproperty` yet, so a read of such a field must find no field, and not the list that the field holds.
+        @test get_sample(:Gauge).text == "struct Gauge\n    level_field::Vector{Int}\nend" && get_sample(:Box).text == "struct Box <: Shape\n    width::Int\nend"
+        @test all(name -> Need((Base, :getproperty), 2) in get_sample(name).needs, (:get_gauge_level, :get_any_level)) && !(Need((Base, :getproperty), 2) in get_sample(:measure_box).needs)
+        @test misses_definition(SAMPLE, "Gauge has no field level") && !misses_definition(SAMPLE, "Box has no field level")
         # Without the library, the same functions are missing, and the helper has no name there.
         without = convert_program(SAMPLE_RULES, GiuliaLibrary())
         @test get_kinds(get_sample(:get_width, without)) == [:library_function, :library_function]
@@ -380,6 +384,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test compute_method_slot("function " * line) == slot && normalize_slot(slot) == slot
         end
         @test find_message_kind("`for` needs a value of an exact type, item gives Any; test it with `isa` first") === :open_loop
+        @test find_message_kind("the type Holder as a value is not in the language yet: step 4 of a plan gives it") === :type_as_value
         @test find_message_kind("`string` needs a value of an exact type, item gives Any; test it with `isa` first") === :open_text
         @test find_message_kind("length needs a value of an exact type, item gives Any; test it with `isa` first") === :open_operation
         @test find_message_kind("`*` needs two numbers, it gets String and String") === :text_operation
@@ -408,7 +413,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 106 | 97 | 91.5 % |", report)
+        @test occursin("| methods that a person wrote | 109 | 99 | 90.8 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `sum` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -478,13 +483,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 106 && count_day(first_day, "").accepted == 97
+        @test count_day(first_day, "").methods == 109 && count_day(first_day, "").accepted == 99
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 106 | 106 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 109 | 109 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -502,7 +507,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 95 (89.6 %) | 97 (91.5 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 97 (89.0 %) | 99 (90.8 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -531,6 +536,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test [index for index in findall(is_accepted, SAMPLE.definitions) if answer.verdicts[index].outcome === :refused] == find_indices(:get_mixed)
             @test join_reasons(SAMPLE, answer)[only(find_indices(:get_mixed))] == Dict(Reason(:library_method, "max(Int, Float64)") => 1)
             @test answer.verdicts[only(find_indices(:get_total))].outcome === :unknown          # it calls `sum`
+            @test all(name -> answer.verdicts[only(find_indices(name))].outcome === :unknown, (:get_gauge_level, :get_any_level))
         end
 
         @testset "the run of a day" begin

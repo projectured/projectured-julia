@@ -36,6 +36,11 @@ mutable struct Holder{T}
     value::T
 end
 
+"A struct with its own `getproperty`."
+struct Gauge
+    level::Vector{Int}
+end
+
 const LIMIT = 10
 const TABLE = Dict{String, Int}()
 const SecondName = Label

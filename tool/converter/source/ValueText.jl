@@ -279,7 +279,10 @@ function write_dot!(c::Conversion, x::Expr)
     meaning = find_global(c, x)
     meaning === nothing || return write_global!(c, meaning)
     field = items[2]
-    field isa QuoteNode && field.value isa Symbol && return string(write_value!(c, items[1]), ".", make_plain_name(field.value))
+    if field isa QuoteNode && field.value isa Symbol
+        field.value in c.names.property_names && add_need!(c, (Base, :getproperty), 2)
+        return string(write_value!(c, items[1]), ".", make_plain_name(field.value))
+    end
     return add_form!(c, :field_by_name, "getfield(value, name)", items[1])
 end
 
