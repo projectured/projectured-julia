@@ -1041,7 +1041,7 @@ The scope of `ismutable` can have any type. The tests give structs that are muta
 | The forms that Giulia has | Tests of 90 that can run |
 |---|---:|
 | those of today | 1 |
-| and the seven forms | 43 |
+| and the seven forms | 40 |
 | and a call of a method with type parameters for a value of an open type (B, part 3 of step 4) | 46 |
 | and `Ref` | 56 |
 | and `peek` | 59 |
@@ -1063,7 +1063,7 @@ The owner decided on 2026-12-24 that Giulia gets a field without a value.
 ### The definitions and the tests behind the numbers
 
 **How the count works.** A script takes the verdicts of Giulia 39fd2f2b. It adds a set of forms, and then each definition whose reasons are all in the set counts as accepted. A test can run when each definition that it needs is accepted,
-and so on through all that they need. A definition with `x[]` also needs the method that reads a reactive cell, and one with `x[] = value` needs the method that writes one. The numbers are upper limits, because the checker gives only
+and so on through all that they need. A definition with `x[]` also needs the method that reads a reactive cell, and one with `x[] = value` needs the method that writes one. An own method takes the write of a computation, `x[] = @computation …`. The numbers are upper limits, because the checker gives only
 its first error for a definition, and the converter does not follow the call of a closure or of a value.
 
 *A proposal of the assistant:* the report of the converter gets the rule for `x[]` too. Today its column "can run" does not have it.
@@ -1120,10 +1120,9 @@ The other definitions of the part use six more forms, and a read does not reach 
 - `collect(T, items)` and `collect(items)` with an open type, in `ImmutableList`
 - `size(items)` with a `Vector{T}`, in `ImmutableList`
 
-**The 43 tests that can run with the seven forms:**
+**The 40 tests that can run with the seven forms:**
 
-- **`test_cell`, 17 tests:** a MutableCell rejects a written Computation; a computation that reads a provisional cell is provisional up the chain; a cycle through a check throws
-  CellCycleException; a failure that a provisional value caused is provisional also for the reader that catches it; a new computation makes a reader that is valid invalid; a new computation of
+- **`test_cell`, 14 tests:** a computation that reads a provisional cell is provisional up the chain; a failure that a provisional value caused is provisional also for the reader that catches it; a new computation of
   a failed cell runs at the next read; a new computed cell holds nothing until its first read; a typed cell keeps its value until the first read of a
   new computation; a value that stays the same but becomes final reaches the readers; a write of its own cell inside a run makes the cell final; a write that does not convert leaves a typed
   computed cell as it was; an exception in a check reaches the computation of the reader; get cell value type; has dependent cells; is computed cell; make similar cell keeps the kind and the

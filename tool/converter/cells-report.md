@@ -1,6 +1,6 @@
 # What Giulia accepts of the part `cells` of the projectured editor
 
-Made by `tool/converter` from the commit `55de27442` of the program and the commit `39fd2f2b` of Giulia.
+Made by `tool/converter` from the commit `6c2a1b944` of the program and the commit `39fd2f2b` of Giulia.
 
 - **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.
 - **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.
@@ -11,9 +11,9 @@ The part has its tests and each definition that they reach by the names in the c
 
 | Definitions | All | Accepted | Share | Can run, lower limit | Can run, upper limit |
 |---|---:|---:|---:|---:|---:|
-| methods that a person wrote | 225 | 113 | 50.2 % | 18 | 28 |
+| methods that a person wrote | 225 | 114 | 50.7 % | 18 | 29 |
 | methods that a macro of the program made | 8 | 6 | 75.0 % | 6 | 6 |
-| structs | 18 | 13 | 72.2 % | 9 | 9 |
+| structs | 18 | 14 | 77.8 % | 9 | 9 |
 | abstract types | 1 | 1 | 100.0 % | 1 | 1 |
 | constants | 11 | 9 | 81.8 % | 7 | 7 |
 | functions without a method | 11 | 11 | 100.0 % | 11 | 11 |
@@ -34,9 +34,9 @@ A test set that uses no variable of the function around it is a test of its own 
 
 ## The program in the store
 
-- Definitions in the branch `editor`: 149.
-- Types that Giulia does not accept yet, with an abstract type in their place: 5. So Giulia can check the methods that name them. No value has such a type.
-- Accepted definitions that stay out: 4. A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.
+- Definitions in the branch `editor`: 154.
+- Types that Giulia does not accept yet, with an abstract type in their place: 3. So Giulia can check the methods that name them. No value has such a type.
+- Accepted definitions that stay out: 1. A later definition has the same name and types, a method has the name of a type that Giulia does not accept, or the code asks a value for a type that is not there.
 
 ## The replacements
 
@@ -51,6 +51,7 @@ A replacement is a definition that Giulia has in a form of its own. An old one r
 | `ProjecturedKernel.CellModule._bring_up_to_date!(c::ReactiveCell, in_check::Bool = false)` | used | `22b4c99f6661de86` | A scoped value changes only inside a `with`, so the first cell that computes in a task opens the scope. Each cell that computes inside it uses the same list. | `EditorReplacements.gl:30` |
 | `ProjecturedKernel.CellModule.find_cell_fault_scope()` | used | `3a93503f0a5a1a83` | It takes the list of the cells from the scoped value, and makes no entry in a store. | `EditorReplacements.gl:49` |
 | `ProjecturedKernel.CellModule._run_computation(f)` | used | `1e2dbf25e72fc4e3` | Each call in Giulia takes the newest method, so a computation needs no second run in a newer world. | `EditorReplacements.gl:63` |
+| `ProjecturedKernel.CellModule.(scoped::_FaultScopedComputation)()` | used | `b6b91026a77d7ffd` | Each call in Giulia takes the newest method, so a `MethodError` is always a fault. The Julia code first asks whether its world is older than the newest method. | `EditorReplacements.gl:69` |
 
 ## The plans of Giulia
 
@@ -60,16 +61,16 @@ The plan *operations* is `an-operation-is-a-call-of-a-function.md`. Four rows ar
 
 | Plan | Methods that need it | Methods that need only it | Accepted after it | Without the library |
 |---|---:|---:|---:|---:|
-| today |  |  | 50.2 % | 77.8 % |
-| A | 90 | 69 | 80.9 % | 80.9 % |
-| B | 9 | 6 | 84.4 % | 84.4 % |
-| C | 1 | 0 | 84.9 % | 84.9 % |
-| D | 14 | 9 | 90.2 % | 90.2 % |
-| operations | 4 | 1 | 91.1 % | 91.1 % |
-| macros | 2 | 0 | 91.1 % | 91.1 % |
-| E | 13 | 5 | 96.9 % | 96.9 % |
-| the converter | 0 | 0 | 96.9 % | 96.9 % |
-| another form | 3 | 0 | 97.3 % | 97.3 % |
+| today |  |  | 50.7 % | 78.2 % |
+| A | 88 | 71 | 82.2 % | 82.2 % |
+| B | 10 | 7 | 86.2 % | 86.2 % |
+| C | 1 | 0 | 86.7 % | 86.7 % |
+| D | 14 | 9 | 92.0 % | 92.0 % |
+| operations | 4 | 1 | 92.9 % | 92.9 % |
+| macros | 2 | 0 | 92.9 % | 92.9 % |
+| E | 10 | 5 | 97.3 % | 97.3 % |
+| the converter | 0 | 0 | 97.3 % | 97.3 % |
+| another form | 2 | 0 | 97.3 % | 97.3 % |
 | a rule of Giulia | 4 | 0 | 98.7 % | 98.7 % |
 | no plan | 3 | 0 | 100.0 % | 100.0 % |
 
@@ -79,12 +80,12 @@ The checker of Giulia gives its first error only, and only for a definition that
 
 | Reason | Plan | Methods that need it | Methods that need only it | Places |
 |---|---|---:|---:|---:|
-| a function of the library of Julia | A, step 5 | 59 | 25 | 129 |
+| a function of the library of Julia | A, step 5 | 57 | 25 | 127 |
 | a type of the library of Julia | A, step 5 | 32 | 13 | 45 |
 | a method of a function of the library of Julia | A, step 5 | 16 | 4 | 16 |
 | a field whose name is a value, or a question about the fields of a type | D | 14 | 9 | 20 |
-| a task, a lock or a timer | E | 13 | 5 | 16 |
-| a list from a rule | A, step 4 | 10 | 1 | 17 |
+| a list from a rule | A, step 4 | 10 | 2 | 17 |
+| a task, a lock or a timer | E | 10 | 5 | 11 |
 | a macro of the library of Julia | A, step 5 | 7 | 1 | 9 |
 | an argument or a field with the type `Type{T}` | B, step 4 | 7 | 4 | 7 |
 | a range as a value | A, step 4 | 6 | 0 | 9 |
@@ -92,9 +93,9 @@ The checker of Giulia gives its first error only, and only for a definition that
 | a question about a type, such as its name or the type above it | operations, step 6 | 4 | 1 | 4 |
 | `eval` | no plan | 3 | 0 | 7 |
 | a module as a value | a rule of Giulia | 3 | 0 | 4 |
-| a question about the methods or the modules of the program | another form | 3 | 0 | 6 |
+| a value with an open type in a call or a test that needs a type with parameters | B, step 4 | 3 | 3 | 3 |
 | code as a value | macros | 2 | 0 | 4 |
-| a value with an open type in a call or a test that needs a type with parameters | B, step 4 | 2 | 2 | 2 |
+| a question about the methods or the modules of the program | another form | 2 | 0 | 5 |
 | a dictionary or a set | C, step 4 | 1 | 0 | 1 |
 | a value of the library of Julia | A, step 5 | 1 | 0 | 1 |
 | a matrix | A, step 4 | 1 | 0 | 1 |
@@ -109,12 +110,12 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 |---|---|---:|---:|---|
 | `eval` | no plan | 3 | 0 | `test/kernel/cell/CellTest.jl:55`, `test/kernel/cell/CellFaultScopeTest.jl:47`, `example/kernel/Walkthrough.jl:15` |
 | a module as a value | a rule of Giulia | 3 | 2 | `test/kernel/cell/CellTest.jl:55`, `example/kernel/CellExample.jl:75`, `example/kernel/Walkthrough.jl:15` |
-| a question about the methods or the modules of the program | another form | 3 | 1 | `source/kernel/cell/CellFaultScope.jl:95`, `test/kernel/cell/CellTest.jl:55`, `test/kernel/cell/CellFaultScopeTest.jl:47` |
+| a question about the methods or the modules of the program | another form | 2 | 0 | `test/kernel/cell/CellTest.jl:55`, `test/kernel/cell/CellFaultScopeTest.jl:47` |
 | a method of a function of the language that takes none | a rule of Giulia | 1 | 1 | `source/kernel/immutable/ImmutableList.jl:28` |
 
 ## Functions of Julia
 
-37 names. The table has the 37 that most methods need.
+35 names. The table has the 35 that most methods need.
 
 | Name | Methods that need it | Methods that need only it | Places |
 |---|---:|---:|---:|
@@ -124,7 +125,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `foreach` | 7 | 0 | 9 |
 | `show` | 5 | 0 | 5 |
 | `sum` | 5 | 0 | 7 |
-| `any` | 4 | 2 | 4 |
+| `any` | 4 | 3 | 4 |
 | `showerror` | 4 | 0 | 5 |
 | `sprint` | 4 | 1 | 6 |
 | `all` | 3 | 0 | 3 |
@@ -140,7 +141,6 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `Serialization.serialize_type` | 1 | 0 | 1 |
 | `String` | 1 | 0 | 1 |
 | `_expr` | 1 | 0 | 3 |
-| `convert` | 1 | 1 | 1 |
 | `count` | 1 | 0 | 1 |
 | `findfirst` | 1 | 1 | 1 |
 | `fullname` | 1 | 0 | 1 |
@@ -153,7 +153,6 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `println` | 1 | 0 | 6 |
 | `size` | 1 | 0 | 1 |
 | `sort!` | 1 | 0 | 1 |
-| `tls_world_age` | 1 | 0 | 1 |
 | `vcat` | 1 | 0 | 1 |
 
 ## Values that the library of Giulia does not take
@@ -205,7 +204,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | Part | Methods | Accepted | Share | Can run, lower limit | Can run, upper limit | Most frequent reason |
 |---|---:|---:|---:|---:|---:|---|
 | `example/kernel` | 2 | 0 | 0.0 % | 0 | 0 | a type of the library of Julia (2) |
-| `kernel/cell` | 101 | 60 | 59.4 % | 13 | 22 | a function of the library of Julia (27) |
+| `kernel/cell` | 101 | 61 | 60.4 % | 13 | 23 | a function of the library of Julia (25) |
 | `kernel/fault` | 4 | 3 | 75.0 % | 3 | 3 | a type of the library of Julia (1) |
 | `kernel/immutable` | 7 | 2 | 28.6 % | 0 | 0 | a type of the library of Julia (3) |
 | `kernel/struct` | 6 | 0 | 0.0 % | 0 | 0 | an argument or a field with the type `Type{T}` (4) |
@@ -218,8 +217,8 @@ The converter gives to Giulia each definition that the table accepts, and also t
 
 | Definitions | Sent | Accepted by Giulia | Blocked by an error of another definition | Refused by Giulia | Refused because another definition is not there |
 |---|---:|---:|---:|---:|---:|
-| accepted by the table | 157 | 66 | 27 | 8 | 56 |
-| refused by the table | 102 | 0 | 0 | 57 | 45 |
+| accepted by the table | 164 | 67 | 36 | 10 | 51 |
+| refused by the table | 100 | 0 | 0 | 59 | 41 |
 
 Differences without a cause: 0.
 
