@@ -25,6 +25,7 @@ The work has these steps, one fragment or more for each:
   function of its own.
 - [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
 - [`TestPart.jl`](TestPart.jl) — takes the part of the program that some tests reach.
+- [`SlotName.jl`](SlotName.jl) — finds the name that Giulia gives a method.
 - [`GiuliaAnswer.jl`](GiuliaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
   [`ReportWriter.jl`](ReportWriter.jl) — give the text to a new store of Giulia, count
   the methods that can run, compare the answer with the table, and write the report.
@@ -60,6 +61,7 @@ include("TestCheck.jl")
 include("Replacement.jl")
 include("DefinitionText.jl")
 include("TestPart.jl")
+include("SlotName.jl")
 include("GiuliaAnswer.jl")
 include("RunnableCount.jl")
 include("ReportWriter.jl")

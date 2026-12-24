@@ -168,7 +168,7 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         text, places = join_texts(program, sent, stand_ins)
         answer = send_text(command, text, get_start_branch(program))
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
-        is_missing(message) = occursin(NEED_MESSAGES, message) && find_library_gap(program, message) === nothing
+        is_missing(message) = misses_definition(program, message)
         errors = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
         for (index, message) in errors
             index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
@@ -201,6 +201,19 @@ function write_other_form!(program::ConvertedProgram, index::Int, message::Strin
 end
 
 """
+Whether a message says only that another definition of the program is not there. An index on a
+value whose type the program defines needs a method of the program, so a message about such an
+index says that Giulia did not get this method.
+"""
+function misses_definition(program::ConvertedProgram, message::String)
+    occursin(NEED_MESSAGES, message) && return find_library_gap(program, message) === nothing
+    found = match(r"^an index needs a value of an exact type, .* gives (\S+); ", message)
+    found === nothing && return false
+    type = Base.unwrap_unionall(find_julia_type(program.names, found[1]))
+    return type isa DataType && is_own_thing(program.names, (parentmodule(type), nameof(type)))
+end
+
+"""
 The call that no method of the library of Giulia takes, such as `isempty(Vector{Int})`, or
 `nothing` when the message says something else. In Julia the program can have a method for this
 call. Giulia did not get this method then, so the message says nothing about the library.
@@ -221,8 +234,16 @@ function find_julia_type(names::ProgramNames, text::AbstractString)
         types = [find_julia_type(names, part) for part in split_types(parts[2])]
         return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : Vector{only(types)}
     end
-    thing = findfirst(==(text), names.names)
-    return thing === nothing ? Any : find_meaning(names, thing...).value
+    head, types... = split(text, r"[{}]"; limit = 2)
+    thing = findfirst(==(head), names.names)
+    thing === nothing && return Any
+    value = find_meaning(names, thing...).value
+    isempty(types) && return value
+    return try
+        value{(find_julia_type(names, part) for part in split_types(chop(types[1])))...}
+    catch
+        Any                                                     # an unknown type, such as `Box{#1 {Any}}`
+    end
 end
 
 """
@@ -286,15 +307,21 @@ The text of the abstract type that stands for a type. The type above it stays, s
 finds the methods for it. A type above it that Giulia does not have goes away.
 """
 function write_stand_in(names::ProgramNames, thing::Thing)
-    above = find_type_above(names, thing)
-    name = above === nothing ? "" : is_own_thing(names, above) ? get_name(names, above) : get(GIULIA_TYPES, supertype(get_julia_type(names, thing)), "")
-    ending = isempty(name) ? "" : string(" <: ", name)
-    return string("abstract type ", get_name(names, thing), ending, " end")
+    c = Conversion(names, thing[1])
+    value = find_meaning(names, thing...).value
+    foreach(variable -> c.type_variables[variable.name] = variable, find_own_variables(value))
+    parameters = [make_plain_name(variable.name) for variable in find_own_variables(value)]
+    head = string("abstract type ", get_name(names, thing), isempty(parameters) ? "" : string("{", join(parameters, ","), "}"))
+    above = supertype(get_julia_type(names, thing))
+    owner = find_type_above(names, thing)
+    (owner === nothing || !is_own_thing(names, owner) && !haskey(GIULIA_TYPES, above)) && return string(head, " end")
+    text = write_type_value!(c, above)
+    return string(head, " <: ", isempty(c.reasons) ? text : get_name(names, owner), " end")
 end
 
 "The names of all types that a text with the definitions `indices` has."
 function find_type_names(program::ConvertedProgram, indices, stand_ins)
-    names = Set{String}(["Vector", "Union", "Tuple", "NamedTuple", "Type", "Ptr", "Cvoid", "TypeParameter"])
+    names = Set{String}(["Vector", "Union", "Tuple", "NamedTuple", "Type", "Ptr", "Cvoid"])
     foreach(name -> push!(names, first(eachsplit(name, '{'))), values(GIULIA_TYPES))
     foreach(thing -> push!(names, get_name(program.names, thing)), stand_ins)
     for index in indices
@@ -309,8 +336,11 @@ Whether a definition asks `value isa Name` for a type that the text does not hav
 a definition is not sent, because the server of Giulia fails on a field of the value
 after the test.
 """
-tests_missing_type(converted::ConvertedDefinition, type_names) =
-    any(test -> any(name -> !(name.match in type_names), eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", converted.text))
+function tests_missing_type(converted::ConvertedDefinition, type_names)
+    parameters = [first(eachsplit(parameter, "<:")) for parameter in find_type_parameters(first(eachsplit(converted.text, '\n')))]
+    is_known(name) = name in type_names || name in parameters
+    return any(test -> any(name -> !is_known(name.match), eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", converted.text))
+end
 
 "One text with a group for each file, and the first line of each definition in it."
 function join_texts(program::ConvertedProgram, indices::Vector{Int}, stand_ins = Set{Thing}())
@@ -373,7 +403,7 @@ function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgra
             slots === nothing && (slots = make_slot_table(program, indices))
             slot = normalize_slot(entry["slot"])
             # A method inside a struct belongs to the definition of the struct.
-            index = get(() -> get(slots, first(eachsplit(slot, '(')), nothing), slots, slot)
+            index = get(() -> get(slots, first(eachsplit(slot, r"[({]")), nothing), slots, slot)
         else
             position = searchsortedlast(places, (entry["line"], typemax(Int)))
             index = position == 0 ? nothing : places[position][2]
@@ -404,66 +434,8 @@ keep_last_slots(program::ConvertedProgram, indices) = sort!(collect(values(make_
 
 function compute_slot(converted::ConvertedDefinition)
     head = first(eachsplit(converted.text, '\n'))
-    kind = converted.definition.kind
-    kind === :method || return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const|function) " => ""), ' ')))
-    name = match(r"^function (?:Base\.)?(?::\(([^()\w]+)\)|\(\w*(::[^)]+)\)|([^(]+))\(", head)
-    name === nothing && return head
-    # A method of a value has the slot `(::Box)(Int)`.
-    label = name[2] === nothing ? something(name[1], name[3]) : string("(", name[2], ")")
-    types = String[]
-    for argument in split_arguments(head[length(name.match)+1:end])
-        argument = first(split(argument, " = "))
-        position = findfirst("::", argument)
-        push!(types, position === nothing ? "Any" : argument[last(position)+1:end])
-    end
-    endswith(head, TYPE_VARIABLES) && (types = write_slot_parameters(replace.(types, " " => "")))
-    return normalize_slot(string(label, "(", join(types, ","), ")"))
-end
-
-"""
-The types of a method with type parameters, as Giulia writes them in a slot. A type that takes
-the same values has the place of a parameter: `Any` for `T` and for `Union{Nothing,T}`, and
-`Box` for `Box{T}`. When no type of the text can do that, the parameter gets a number. All
-parameters have one name in the text of the converter, so the number is always 1.
-"""
-function write_slot_parameters(types::Vector{String})
-    parameter = r"\bTypeParameter\b"
-    sum(type -> count(parameter, type), types; init = 0) > 1 && return replace.(types, parameter => "#1")
-    return map(types) do type
-        union = match(r"^Union\{(.*)\}$", type)
-        parts = union === nothing ? [type] : split_types(union[1])
-        "TypeParameter" in parts && return "Any"
-        parts = [replace(part, r"^(\w+!?)\{TypeParameter\}$" => s"\1", parameter => "#1") for part in parts]
-        return union === nothing ? only(parts) : string("Union{", join(parts, ","), "}")
-    end
-end
-
-"""
-The slot of a method in one form, for the text of the converter and for that of Giulia. The
-types of a union stand in the order of their names, and a part of a tuple without a written
-type has the type `Any`.
-"""
-function normalize_slot(slot::AbstractString)
-    found = match(r"^(\(.*?\)|[^(]+)\((.*)\)$", slot)
-    found === nothing && return String(slot)
-    return string(replace(found[1], " " => ""), "(", join(map(normalize_type, split_types(found[2])), ","), ")")
-end
-
-function normalize_type(text::AbstractString)
-    head = findfirst('{', text)
-    head === nothing && return String(text)
-    name = text[1:head-1]
-    parts = split_types(chop(text, head = head, tail = 1))
-    if name == "@NamedTuple"
-        parts = map(parts) do part
-            label, type = occursin("::", part) ? split(part, "::"; limit = 2) : (part, "Any")
-            return string(label, "::", normalize_type(type))
-        end
-    else
-        parts = map(normalize_type, parts)
-    end
-    name == "Union" && sort!(parts)
-    return string(name, "{", join(parts, ","), "}")
+    converted.definition.kind === :method && return compute_method_slot(head)
+    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const|function) " => ""), r"[ {]")))
 end
 
 "The positional arguments at the start of `text`, which begins behind the `(` of a signature."

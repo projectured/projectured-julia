@@ -37,7 +37,10 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :call_of_value => ReasonRow("the call of a value with keywords", "no plan"),
     :function_as_value => ReasonRow("the type of a function, or a function of the language that is no value", "no plan"),
     :type_assertion => ReasonRow("a variable with a written type", "the converter"),
-    :type_parameter => ReasonRow("a type parameter", "B, step 4"),
+    :type_parameter => ReasonRow("a type parameter in a form that Giulia does not have", "B, step 4"),
+    :value_parameter => ReasonRow("a type with a value in its braces", "B, step 4"),
+    :open_type_parameter => ReasonRow("a value with an open type in a call or a test that needs a type with parameters", "B, step 4"),
+    :field_without_value => ReasonRow("a `new` that leaves a field without a value", "no plan"),
     :type_as_value => ReasonRow("a union or a computed type as a value", "B, step 4"),
     :type_as_argument => ReasonRow("an argument or a field with the type `Type{T}`", "B, step 4"),
     :open_tuple => ReasonRow("the type of a tuple with any number of parts", "A, step 3"),
@@ -106,6 +109,10 @@ The reasons that only the checker of Giulia finds, because they need the types o
 values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
+    r" is not in the language yet: part 3 of step 4 " => :open_type_parameter,
+    r"^the type (Type|Val)\b.* is not in the language yet: " => :type_as_argument,
+    r" without a type, and this place uses it|^the value of a keyword gives |^`new` needs a type for each type parameter " => :type_parameter,
+    r" takes only a type below | accept the same calls, and Julia | the default constructor| in braces, because | gives types to a type that has a limit " => :type_parameter,
     r"^`for` needs a value of an exact type" => :open_loop,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
     r"^only a tuple or an array gives its parts, " => :open_parts,

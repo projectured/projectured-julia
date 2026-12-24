@@ -255,3 +255,47 @@ stop_first(text::String) = throw(ErrorException(text))
 "These two call each other, so Giulia needs a written result type."
 count_even(n::Int) = n == 0 ? "even" : count_odd(n - 1)
 count_odd(n::Int) = n == 0 ? "odd" : count_even(n - 1)
+
+# ── type parameters ──
+
+abstract type Shelf{T} end
+
+"A shelf with a key, for the things of one type."
+mutable struct Drawer{K, T} <: Shelf{T}
+    key::K
+    items::Vector{T}
+    last_item::Union{Nothing, T}
+    Drawer{K, T}(key) where {K, T} = new{K, T}(key, T[], nothing)
+end
+
+Drawer(key::K, item::T) where {K, T} = put_item!(Drawer{K, T}(key), item)
+const OpenDrawer = Drawer{Int, Any}
+
+function put_item!(drawer::Drawer{K, T}, item::T) where {K, T}
+    push!(drawer.items, item)
+    drawer.last_item = item
+    return drawer
+end
+
+(drawer::Drawer{Int, T})(place::Int) where {T} = drawer.items[place]
+get_item_type(::Shelf{T}) where {T} = T
+can_hold(::Shelf{T}, value) where {T} = value isa T
+is_text_shelf(shelf) = shelf isa Shelf{String}
+count_pair(a::T, b::T) where {T <: Shape} = length(T[a, b])
+
+function fill_drawer(text::String)
+    drawer = put_item!(Drawer(1, text), "b")
+    return string(drawer.key, drawer(1), drawer(2), length(drawer.items), drawer.last_item::String)
+end
+
+function compare_shelves()
+    texts = Drawer(1, "a"); values = OpenDrawer(2)
+    put_item!(values, nothing)
+    return (is_text_shelf(texts), is_text_shelf(values), can_hold(texts, 1), can_hold(values, 1), get_item_type(texts) === String)
+end
+
+"A value that comes after its owner. Giulia has no field without a value."
+mutable struct LateValue{T}
+    value::T
+    LateValue{T}() where {T} = new{T}()
+end

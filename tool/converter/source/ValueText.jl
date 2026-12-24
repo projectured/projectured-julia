@@ -112,7 +112,7 @@ end
 
 function write_name!(c::Conversion, name::Symbol)
     haskey(c.locals, name) && return c.locals[name]
-    name in c.type_variables && (add_reason!(c, :type_parameter); return "TypeParameter")
+    haskey(c.type_variables, name) && return make_plain_name(name)
     return write_global!(c, find_global(c, name))
 end
 
@@ -211,7 +211,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
     head === :<: && return add_form!(c, :reflection, "(A <: B)", detail = "<:")
     head === :isdefined && return add_form!(c, :other_form, "@isdefined(a)", detail = "@isdefined")
-    head === :new && return string("new(", join(write_values!(c, items[2:end]), ", "), ")")
+    head === :new && return write_new!(c, "new", items[2:end])
     head === :global && return add_form!(c, :global_state, "0")
     startswith(string(head), ".") && return add_form!(c, :broadcast, "f.(items)", items...)
     if head === :macrocall
@@ -362,10 +362,11 @@ function write_call!(c::Conversion, x::Expr)::String
     callee === :(:) && return add_form!(c, :range, "(1:2)", arguments...)
     callee isa Symbol && startswith(string(callee), ".") && callee !== :.. && callee !== :(...) && Base.isoperator(callee) && return add_form!(c, :broadcast, "(a .+ b)", arguments...)
     callee === :ccall && return add_form!(c, :c_call, "@ccall f()::Cint", detail = "ccall")
-    callee === :new && !haskey(c.locals, :new) && return string("new(", write_arguments!(c, arguments), ")")
-    get_head(callee) === :curly && callee.args[1] === :new && return add_form!(c, :type_parameter, "new()", arguments...)
+    callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
+    get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
     if get_head(callee) === :curly
         type = write_type!(c, callee)
+        startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_value!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
         startswith(type, "Vector{") && add_reason!(c, :library_function, "Vector{T}")
         return string(type, "(", write_arguments!(c, arguments), ")")
@@ -401,6 +402,12 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(get_name(c.names, thing), "(", write_arguments!(c, arguments), ")")
     end
     return write_library_call!(c, meaning, arguments)
+end
+
+"A `new` with fewer values than the struct has fields leaves the last fields without a value."
+function write_new!(c::Conversion, name::String, arguments)
+    count_values(arguments) in (-1, c.field_count) || add_reason!(c, :field_without_value)
+    return string(name, "(", write_arguments!(c, arguments), ")")
 end
 
 "The call of a value that is no function with a name, such as `action(x)` or `cell.compute(x)`."

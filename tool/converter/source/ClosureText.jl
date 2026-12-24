@@ -33,7 +33,7 @@ function check_closure_form!(c::Conversion, signature, is_local::Bool)
     while get_head(signature) === :where || get_head(signature) === :(::) && get_head(signature.args[1]) in (:call, :tuple, :where)
         if signature.head === :where
             add_reason!(c, :type_parameter)
-            collect_type_variables!(c, signature)
+            write_type_parameters!(c, signature.args[2:end])
         elseif !is_local
             write_type!(c, signature.args[2])
             add_reason!(c, :closure_form, "a written result type")

@@ -64,23 +64,6 @@ function collect_number_keys(names::ProgramNames, folder::String)
     return keys
 end
 
-"""
-The text of a type in the file `numbers`, such as `Vector{Union{12,Int}}`, in two forms: with
-the text of `number_of` in the place of each short number, and as it stands. Giulia sorts the
-types of a union by the first form, with `Nothing` before all others.
-"""
-function rewrite_type(number_of, text::AbstractString)
-    head = findfirst('{', text)
-    if head === nothing
-        return all(isdigit, text) ? number_of(parse(Int, text)) : String(text), String(text)
-    end
-    name = text[1:head-1]
-    parts = [rewrite_type(number_of, part) for part in split_types(chop(text, head = head, tail = 1))]
-    name == "Union" && sort!(parts; by = part -> (first(part) != "Nothing", first(part)))
-    join_form(place) = string(name, "{", join([part[place] for part in parts], ","), "}")
-    return join_form(1), join_form(2)
-end
-
 "The types of a list such as `Int, Union{Int,String}`, without the spaces around them."
 function split_types(text::AbstractString)
     parts = SubString{String}[]; depth = 0; start = 1
@@ -95,6 +78,13 @@ function split_types(text::AbstractString)
 end
 
 """
+A line of the file `numbers`: `12 k3f9a2m7qd` for a thing, `50 a7w3k9p2ds motion.gl` for a group,
+`12(Int, 7) p8w4c6t1xz` for a method, and `12{#1}(Int) r4t8m2x6cv` for a method of a type in
+braces. A method of a function of the language has the name of the function in place of a number.
+"""
+const NUMBER_LINE = r"^(?<owner>\d+|[^\s\d({][^\s({]*)(?:(?<braces>\{[^(]*\})?\((?<types>.*)\))? (?<long>\w+)(?: (?<file>.+))?$"
+
+"""
 Write the long numbers of the Julia definitions into the files of a program that `giulia save`
 wrote. The things and the methods of the library of Giulia keep their long numbers, and such a
 number is the key of its thing.
@@ -102,15 +92,19 @@ number is the key of its thing.
 function give_long_numbers!(names::ProgramNames, folder::String)
     keys = collect_number_keys(names, folder)
     path = joinpath(folder, "numbers")
-    # A thing has a number at the start of its line. A method of a function of the language has the name of the function there.
-    lines = [match(r"^(\d+|[^\s\d(][^\s(]*)(?:\((.*)\))? (\w+)( .+)?$", line) for line in eachline(path)]
-    is_language_method(line) = !isdigit(first(line[1]))
-    is_kept(line) = line[3] in names.library.long_numbers
+    lines = map(eachline(path)) do line
+        found = match(NUMBER_LINE, line)
+        found === nothing && error("the file `numbers` has a line of an unknown form: ", line)
+        return found
+    end
+    is_language_method(line) = !isdigit(first(line["owner"]))
+    is_kept(line) = line["long"] in names.library.long_numbers
     for line in lines
-        line[2] === nothing && is_kept(line) && (keys[parse(Int, line[1])] = line[3])
-        line[4] === nothing && !is_language_method(line) && !haskey(keys, parse(Int, line[1])) && error("the files have no definition with the number ", line[1])
+        line["types"] === nothing && is_kept(line) && (keys[parse(Int, line["owner"])] = line["long"])
+        line["file"] === nothing && !is_language_method(line) && !haskey(keys, parse(Int, line["owner"])) && error("the files have no definition with the number ", line["owner"])
     end
     long_numbers = Dict(number => key in names.library.long_numbers ? key : compute_long_number(key) for (number, key) in keys)
+    short_numbers = Dict(long => short for (short, long) in long_numbers)
     text = IOBuffer(); used = Set{String}(); methods = String[]
     function write_number!(io, start, number)
         number in used && error("two things have the long number ", number)
@@ -119,19 +113,23 @@ function give_long_numbers!(names::ProgramNames, folder::String)
     end
     flush_methods!() = (foreach(line -> print(text, line), sort!(methods)); empty!(methods))
     for line in lines
-        if line[2] === nothing
+        if line["types"] === nothing
             flush_methods!()
-            number = parse(Int, line[1])
+            number = parse(Int, line["owner"])
             # The long number of a group comes from its name in Giulia too.
-            line[4] === nothing ? write_number!(text, number, long_numbers[number]) : println(text, line.match)
+            line["file"] === nothing ? write_number!(text, number, long_numbers[number]) : println(text, line.match)
         elseif is_kept(line)
             push!(methods, string(line.match, "\n"))
         else
-            types = split_types(line[2])
-            shown = join([last(rewrite_type(short -> string("~", long_numbers[short]), type)) for type in types], ", ")
-            key = join([first(rewrite_type(short -> keys[short], type)) for type in types], ",")
-            name = is_language_method(line) ? string("Base.", line[1]) : keys[parse(Int, line[1])]
-            push!(methods, sprint(write_number!, string(line[1], "(", shown, ")"), compute_long_number(string(name, "(", key, ")"))))
+            owner = is_language_method(line) ? string("Base.", line["owner"]) : keys[parse(Int, line["owner"])]
+            # A method of a type in braces, such as `Box{Int}(value)`, has the type before its arguments.
+            made = line["braces"] === nothing ? String[] : [string(line["owner"], line["braces"])]
+            types = [made; split_types(line["types"])]
+            write_line(start, types, separator) = string(isempty(made) ? start : first(types), "(", join(types[length(made)+1:end], separator), ")")
+            sorted = rename_slot_types(short -> string("~", long_numbers[short]), types)
+            shown = [replace(type, r"~\w+" => number -> string(short_numbers[number[2:end]])) for type in sorted]
+            key = write_line(owner, rename_slot_types(short -> keys[short], types), ",")
+            push!(methods, sprint(write_number!, write_line(line["owner"], shown, ", "), compute_long_number(key)))
         end
     end
     flush_methods!()

@@ -181,27 +181,44 @@ has_return(x) = x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.hea
 
 # ── a method ────────────────────────────────────────────────────────────────
 
-"Write down the type parameters that a signature or the head of a struct names."
-function collect_type_variables!(c::Conversion, signature)
-    for bound in signature.args[2:end]
-        name = bound isa Symbol ? bound : get_head(bound) in (:<:, :>:) ? bound.args[1] : get_head(bound) === :comparison ? bound.args[3] : nothing
-        name isa Symbol && push!(c.type_variables, name)
+"""
+Write down the type parameters that a signature or the head of a struct names, and give their
+texts, such as `T<:Item`. A limit can name a type parameter before it.
+"""
+function write_type_parameters!(c::Conversion, bounds)
+    return map(bounds) do bound
+        name, lower, upper = split_bound(bound)
+        name isa Symbol || (add_reason!(c, :type_parameter); return "T")
+        limits = map((lower, upper)) do limit
+            limit === nothing && return nothing
+            value = compute_type(c, limit)
+            value isa Union{Type, TypeVar} && return value
+            add_reason!(c, :type_as_value)
+            return nothing
+        end
+        limits[1] === nothing || add_reason!(c, :type_parameter)                 # Giulia has no limit from below
+        text = limits[2] === nothing ? "" : string("<:", write_type_value!(c, limits[2]))
+        c.type_variables[name] = TypeVar(name, something(limits[1], Union{}), something(limits[2], Any))
+        return string(make_plain_name(name), text == "<:Any" ? "" : text)
     end
 end
 
-"The end of the first line of a method with type parameters. The converter writes one name for all of them."
-const TYPE_VARIABLES = " where {TypeParameter}"
+"The name of a type parameter, and the code of its limits: `T`, `T<:Upper`, `T>:Lower` or `Lower<:T<:Upper`."
+function split_bound(bound)
+    get_head(bound) === :<: && return bound.args[1], nothing, bound.args[2]
+    get_head(bound) === :>: && return bound.args[1], bound.args[2], nothing
+    get_head(bound) === :comparison && return bound.args[3], bound.args[1], bound.args[5]
+    return bound, nothing, nothing
+end
 
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
     signature = form.args[1]
-    result_type = nothing; variables = ""
+    result_type = nothing; parameters = String[]
+    set_field_count!(c, thing)
     while get_head(signature) in (:where, :(::))
         if signature.head === :where
-            add_reason!(c, :type_parameter)
-            variables = TYPE_VARIABLES
-            collect_type_variables!(c, signature)
-            foreach(bound -> write_bound!(c, bound), signature.args[2:end])
+            append!(parameters, write_type_parameters!(c, signature.args[2:end]))
         else
             length(signature.args) == 2 && signature.args[1] isa Expr || break
             result_type = signature.args[2]
@@ -222,7 +239,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         name = write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
         result = result_type === nothing ? write_missing_result!(c, thing, signature) : string("::", write_type!(c, result_type))
-        write_line!(c, string("function ", name, "(", arguments, ")", result, variables))
+        write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         append!(c.lines, indent_lines(start))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         write_block!(c, body, is_test ? nothing : :return)
@@ -253,8 +270,11 @@ function write_missing_result!(c::Conversion, thing, signature)
     return string("::", text)
 end
 
-function write_bound!(c::Conversion, bound)
-    get_head(bound) in (:<:, :>:) && write_type!(c, bound.args[2])
+"The count of the fields that a `new` in a method of the type `thing` gives values."
+function set_field_count!(c::Conversion, thing)
+    thing === nothing && return nothing
+    value = find_meaning(c.names, thing...).value
+    value isa Type && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)))
     return nothing
 end
 
@@ -263,7 +283,6 @@ function write_method_name!(c::Conversion, callee, thing)
         value = length(callee.args) == 2 && !is_unused_name(callee.args[1]) ? c.locals[callee.args[1]] : ""
         return string("(", value, "::", write_type!(c, callee.args[end]), ")")
     end
-    get_head(callee) === :curly && add_reason!(c, :type_parameter)
     if thing === nothing
         add_reason!(c, :other_form, "a method of an unknown function")
         return "unknown_function"
@@ -278,6 +297,7 @@ function write_method_name!(c::Conversion, callee, thing)
         return string("Base.", make_plain_name(thing[2]))
     end
     find_meaning(c.names, thing...).kind === :type && isabstracttype(find_meaning(c.names, thing...).value) && add_reason!(c, :method_of_abstract_type)
+    get_head(callee) === :curly && return write_type!(c, callee)
     return get_name(c.names, thing)
 end
 
@@ -336,21 +356,18 @@ function write_type_head!(c::Conversion, head, thing)
     if get_head(head) === :<:
         supertype_form = head.args[2]
         head = head.args[1]
-        get_head(head) === :curly && collect_type_variables!(c, head)
+        get_head(head) === :curly && (variables = write_head_parameters!(c, head))
         supertype = string(" <: ", write_supertype!(c, supertype_form))
-    end
-    if get_head(head) === :curly
-        collect_type_variables!(c, head)
-        add_reason!(c, :type_parameter)
-        variables = "{TypeParameter}"
-        foreach(bound -> write_bound!(c, bound), head.args[2:end])
+    elseif get_head(head) === :curly
+        variables = write_head_parameters!(c, head)
     end
     return string(thing === nothing ? "Unknown" : get_name(c.names, thing), variables, supertype)
 end
 
+write_head_parameters!(c::Conversion, head) = string("{", join(write_type_parameters!(c, head.args[2:end]), ", "), "}")
+
 function write_supertype!(c::Conversion, form)
-    mentions_name(form, c.type_variables) && return write_type!(c, form)
-    value = Base.invokelatest(Core.eval, c.owner, form)
+    value = compute_type(c, form)
     plain = Base.unwrap_unionall(value)
     thing = (plain.name.module, plain.name.name)
     value === Any || haskey(GIULIA_TYPES, value) || is_own_thing(c.names, thing) || add_reason!(c, :library_supertype, get_label(thing))

@@ -78,9 +78,10 @@ function write_tuple_type!(c::Conversion, value)
     elseif !(value isa DataType)
         add_reason!(c, :type_parameter)
         add_parameter_needs!(c, Base.unwrap_unionall(value))
-        return value <: NamedTuple ? "NamedTuple" : "Tuple{TypeParameter}"
+        return value <: NamedTuple ? "NamedTuple" : "Tuple{Any}"
     elseif value <: NamedTuple
         names, types = value.parameters
+        names isa Tuple && types isa DataType || (add_reason!(c, :type_parameter); return "NamedTuple")
         parts = [string(make_plain_name(name), "::", write_type_value!(c, type)) for (name, type) in zip(names, types.parameters)]
         return string("@NamedTuple{", join(parts, ","), "}")
     elseif any(part -> part isa Core.TypeofVararg, value.parameters)

@@ -149,7 +149,7 @@ mutable struct Conversion
     names::ProgramNames
     owner::Module
     locals::Dict{Symbol, String}
-    type_variables::Set{Symbol}
+    type_variables::Dict{Symbol, TypeVar}       # the type parameters of the definition
     reasons::Dict{Reason, Int}
     needs::Set{Need}
     lines::Vector{String}
@@ -159,10 +159,11 @@ mutable struct Conversion
     shared_names::Set{Symbol}                   # the variables that a closure assigns
     local_functions::Set{String}
     forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
+    field_count::Int                            # the count of the fields that a `new` gives values
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
-    Conversion(names, owner, Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), Set(), forms)
+    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), Set(), forms, 0)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
@@ -182,7 +183,7 @@ name, a `GlobalRef`, or a path such as `Base.length`.
 """
 function find_global(c::Conversion, x)
     x isa GlobalRef && return find_meaning(c.names, x.mod, x.name)
-    x isa Symbol && return haskey(c.locals, x) || x in c.type_variables ? nothing : find_meaning(c.names, c.owner, x)
+    x isa Symbol && return haskey(c.locals, x) || haskey(c.type_variables, x) ? nothing : find_meaning(c.names, c.owner, x)
     if get_head(x) === :. && length(x.args) == 2 && x.args[2] isa QuoteNode && x.args[2].value isa Symbol
         holder = x.args[1] isa Module ? Meaning(:module, (x.args[1], nameof(x.args[1])), x.args[1]) : find_global(c, x.args[1])
         holder !== nothing && holder.kind === :module && return find_meaning(c.names, holder.value, x.args[2].value)
@@ -199,27 +200,24 @@ mentions_name(x, names) = x isa Symbol ? x in names : x isa Expr && any(part -> 
 
 "The text of a type that the code names."
 function write_type!(c::Conversion, x)
-    if mentions_name(x, c.type_variables)
-        add_reason!(c, :type_parameter)
-        write_type_parts!(c, x)
-        return "TypeParameter"
-    end
-    if mentions_name(x, keys(c.locals)) && !(x isa Expr && x.head === :.)
-        add_reason!(c, :type_as_value)
-        return "TypeValue"
-    end
-    value = try
-        Base.invokelatest(Core.eval, c.owner, x)
-    catch
-        add_reason!(c, :type_as_value)
-        return "TypeValue"
-    end
-    return write_type_value!(c, value)
+    value = mentions_name(x, keys(c.locals)) && !(x isa Expr && x.head === :.) ? nothing : compute_type(c, x)
+    value === nothing || return write_type_value!(c, value)
+    add_reason!(c, :type_as_value)
+    return "TypeValue"
 end
 
-function write_type_parts!(c::Conversion, x)
-    get_head(x) in (:curly, :<:, :>:, :where) || return x isa Symbol && !(x in c.type_variables) || get_head(x) === :. ? (write_type!(c, x); nothing) : nothing
-    foreach(part -> write_type_parts!(c, part), x.args)
+"""
+The type that the code `x` names, or `nothing` when Julia can not compute it. A
+type parameter stands for its type variable in the value.
+"""
+function compute_type(c::Conversion, x)
+    bindings = [Expr(:(=), name, variable) for (name, variable) in c.type_variables if mentions_name(x, (name,))]
+    code = isempty(bindings) ? x : Expr(:let, Expr(:block, bindings...), x)
+    return try
+        Base.invokelatest(Core.eval, c.owner, code)
+    catch
+        nothing
+    end
 end
 
 function write_type_value!(c::Conversion, value)
@@ -229,37 +227,63 @@ function write_type_value!(c::Conversion, value)
         return string("Union{", join([write_type_value!(c, part) for part in Base.uniontypes(value)], ","), "}")
     end
     value isa Core.TypeofVararg && (add_reason!(c, :variable_arguments); return "Vararg")
-    value isa TypeVar && (add_reason!(c, :type_parameter); return "TypeParameter")
+    value isa TypeVar && return write_type_variable!(c, value)
     value isa Type || (add_reason!(c, :other_form, "a value in the place of a type"); return "NoType")
     plain = Base.unwrap_unionall(value)
     inside = find_type_inside(plain)
     if inside !== nothing
         add_reason!(c, :type_as_argument)
-        add_parameter_needs!(c, inside)
-        return "Type{TypeParameter}"
+        inside isa TypeVar && inside.ub === Any && value === Type && return "Type"
+        return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
-    plain isa DataType || (add_reason!(c, :type_parameter); return "TypeParameter")
-    if value isa DataType && value <: Vector && value !== Union{}
-        return string("Vector{", write_type_value!(c, eltype(value)), "}")
-    end
+    # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
+    plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
     thing = (plain.name.module, plain.name.name)
     if value isa DataType && value <: Function && find_meaning(c.names, thing...).kind !== :type
         add_reason!(c, :function_as_value)                                # the type of one function has no name
         return "Function"
     end
     is_plain = plain.name.wrapper === value
-    if is_own_thing(c.names, thing)
-        add_need!(c, thing)
-        is_plain && return get_name(c.names, thing)
-        add_reason!(c, :type_parameter)
-        return string(get_name(c.names, thing), "{TypeParameter}")
+    is_vector = plain.name.wrapper === Array && plain.parameters[2] === 1
+    if is_vector || is_own_thing(c.names, thing)
+        is_vector || add_need!(c, thing)
+        name = is_vector ? "Vector" : get_name(c.names, thing)
+        is_plain && return name
+        own = find_own_variables(value)
+        parts = [write_type_part!(c, part, own) for part in (is_vector ? plain.parameters[1:1] : plain.parameters)]
+        # Each type has one text: `Slot{Int,<:Any}` is `Slot{Int}`.
+        while !isempty(parts) && parts[end] == "<:Any"; pop!(parts); end
+        return isempty(parts) ? name : string(name, "{", join(parts, ","), "}")
     end
     add_reason!(c, get(TYPE_REASONS, thing[2], :library_type), get_label(thing))
     is_plain || for parameter in plain.parameters
         parameter isa Type && add_parameter_needs!(c, parameter)
     end
-    return string(make_plain_name(thing[2]), is_plain ? "" : "{TypeParameter}")
+    return string(make_plain_name(thing[2]), is_plain ? "" : "{Any}")
+end
+
+"The type variables that the type itself has in front, as `T` in `Vector{T} where T`."
+find_own_variables(value) = (found = TypeVar[]; while value isa UnionAll; push!(found, value.var); value = value.body; end; found)
+
+"A type in braces. A type variable of the type itself is a limit there, such as `<:Item`."
+function write_type_part!(c::Conversion, part, own::Vector{TypeVar})
+    if part isa TypeVar && part in own
+        part.lb === Union{} || add_reason!(c, :type_parameter)
+        return string("<:", write_type_value!(c, part.ub))
+    end
+    part isa Union{Type, TypeVar} || return (add_reason!(c, :value_parameter); "Any")
+    # A variable of the type itself stands deeper, as in `Vector{Box{T}} where T`.
+    part isa Type && any(variable -> Base.has_typevar(part, variable), own) && add_reason!(c, :type_parameter)
+    return write_type_value!(c, part)
+end
+
+"The name of a type parameter of the definition."
+function write_type_variable!(c::Conversion, variable::TypeVar)
+    name = findfirst(==(variable), c.type_variables)
+    name === nothing || return make_plain_name(name)
+    add_reason!(c, :type_parameter)
+    return "Any"
 end
 
 """

@@ -126,6 +126,12 @@ function test_forms()
         @test SampleProgram.count_even(3) == "odd"
         @test SampleProgram.find_shape(2) == Box(2) && (SampleProgram.find_shape(1)::Label).size == 1
     end
+
+    @testset "type parameters" begin
+        @test SampleProgram.fill_drawer("a") == "1ab2b"
+        @test SampleProgram.compare_shelves() == (true, false, false, true, true)
+        @test SampleProgram.count_pair(Box(1), Box(2)) == 2
+    end
 end
 
 end # module
