@@ -196,8 +196,14 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         write_parts!(c, target, text)
         return write_goal!(c, text, goal)
     end
-    # Julia computes the value first, and then the place.
-    text, place = write_values!(c, Any[value, target])
+    if head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing
+        # Julia computes the object of a field first, and then the value.
+        object, text = write_values!(c, Any[target.args[1], value])
+        place = string(object, ".", make_plain_name(target.args[2].value))
+    else
+        # For an element, Julia computes the value first, and then the list and the index.
+        text, place = write_values!(c, Any[value, target])
+    end
     goal === nothing || is_simple(value) || (text = keep_value!(c, text))
     write_line!(c, string(place, " = ", text))
     return write_goal!(c, text, goal)

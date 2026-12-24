@@ -502,34 +502,41 @@ is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothi
 write_operand!(c::Conversion, x) = write_value!(c, x)
 
 """
-The text of the arguments of a call. Julia computes the values in their order, and then those of
-the keywords. With `callee`, the text is that of the whole call, whose function is a value too.
+The text of the arguments of a call. Julia computes them in the order of the text, and those
+behind a `;` last. Giulia writes each keyword behind the other arguments, so the value of a
+keyword that Julia computes before one of them gets a variable. With `callee`, the text is that
+of the whole call, whose function is a value too.
 """
 function write_arguments!(c::Conversion, arguments; callee = nothing)
-    values = callee === nothing ? Any[] : Any[callee]
-    named = Any[]; names = String[]; lists = Set{Int}()     # the places of the values with `...`
-    for argument in arguments
-        if get_head(argument) === :parameters || get_head(argument) === :kw
-            for keyword in (get_head(argument) === :kw ? (argument,) : argument.args)
-                name, value = split_keyword(keyword)
-                name === nothing && add_reason!(c, get_head(keyword) === :... ? :splat : :named_tuple)
-                push!(named, value)
-                push!(names, name === nothing ? "" : string(make_plain_name(name), " = "))
-            end
-        elseif get_head(argument) === :...
-            add_reason!(c, :splat)
-            push!(values, argument.args[1])
-            push!(lists, length(values))
-        else
-            push!(values, argument)
-        end
+    items = callee === nothing ? Any[] : Any[callee]        # the values, in the order of the run
+    endings = Dict{Int, String}(); names = Dict{Int, String}()          # by the places of the items
+    function add_keyword!(keyword)
+        name, value = split_keyword(keyword)
+        name === nothing && add_reason!(c, get_head(keyword) === :... ? :splat : :named_tuple)
+        push!(items, value)
+        names[length(items)] = name === nothing ? "" : string(make_plain_name(name), " = ")
+        name === nothing && (endings[length(items)] = "...")
     end
-    texts = write_values!(c, [values; named])
-    foreach(place -> texts[place] = string(texts[place], "..."), lists)
-    rest = [name == "" ? string(text, "...") : string(name, text) for (name, text) in zip(names, texts[length(values)+1:end])]
+    for argument in arguments
+        head = get_head(argument)
+        (head === :parameters || argument isa LineNumberNode) && continue
+        head === :kw && (add_keyword!(argument); continue)
+        head === :... && add_reason!(c, :splat)
+        push!(items, head === :... ? argument.args[1] : argument)
+        head === :... && (endings[length(items)] = "...")
+    end
+    last_value = something(findlast(place -> !haskey(names, place), eachindex(items)), 0)
+    foreach(argument -> get_head(argument) === :parameters && foreach(add_keyword!, argument.args), arguments)
+    place = 0
+    texts = write_in_order!(c, items) do item
+        place += 1
+        text = write_value!(c, item)
+        return haskey(names, place) && place < last_value && item isa Expr ? keep_value!(c, text) : text
+    end
+    texts = [string(get(names, place, ""), text, get(endings, place, "")) for (place, text) in enumerate(texts)]
     first_place = callee === nothing ? 1 : 2
-    text = join(texts[first_place:length(values)], ", ")
-    isempty(rest) || (text = string(text, "; ", join(rest, ", ")))
+    text = join((texts[place] for place in first_place:length(texts) if !haskey(names, place)), ", ")
+    isempty(names) || (text = string(text, "; ", join((texts[place] for place in sort!(collect(keys(names)))), ", ")))
     return callee === nothing ? text : string(texts[1], "(", text, ")")
 end
 

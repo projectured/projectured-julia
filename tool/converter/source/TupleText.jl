@@ -28,9 +28,12 @@ function write_parts!(c::Conversion, target::Expr, text::String)
         return write_named_parts!(c, target.head === :parameters ? target.args : target.args[1].args, text)
     end
     inner = Pair{String, Expr}[]
-    names = write_in_order!(c, target.args) do part
-        return write_part_target!(c, inner, part)
+    names, lines = capture_lines!(c) do
+        return write_in_order!(part -> write_part_target!(c, inner, part), c, target.args)
     end
+    # Julia computes the value before the places.
+    isempty(lines) || (text = keep_value!(c, text))
+    append!(c.lines, lines)
     if :by_index in c.forms
         list = occursin(r"^\w+$", text) ? text : keep_value!(c, text)
         foreach(((place, name),) -> name == "_" || write_line!(c, string(name, " = ", list, "[", place, "]")), enumerate(names))

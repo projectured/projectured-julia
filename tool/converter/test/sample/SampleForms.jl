@@ -84,6 +84,42 @@ function keep_order(is_large::Bool)
     return string(join_letters(letters), total)
 end
 
+"The keywords run after the other arguments, also when one of them needs lines."
+function keep_keyword_order(is_large::Bool)
+    letters = String[]
+    text = join_all(note!(letters, "a", "p"); left = note!(letters, "b", "q"), right = (is_large ? note!(letters, "c", "r") : "s"))
+    more = join_all(left = note!(letters, "d", "t"), right = "u", note!(letters, "e", "v"))
+    return string(text, more, join_letters(letters))
+end
+
+join_all(text; left = "", right = "") = string(left::String, text::String, right::String)
+
+mutable struct Counter
+    count::Int
+    items::Vector{Int}
+end
+
+"The order of the value and of its place on the left side."
+function keep_place_order(counter::Counter)
+    letters = String[]
+    (note!(letters, "a", counter.items)::Vector{Int})[note!(letters, "b", 1)::Int] = note!(letters, "c", 5)::Int
+    (note!(letters, "d", counter)::Counter).count = note!(letters, "e", 6)::Int
+    counter.items[note!(letters, "f", 2)::Int] += note!(letters, "g", 7)::Int
+    (note!(letters, "h", counter)::Counter).count += note!(letters, "i", 8)::Int
+    counter.items[note!(letters, "j", 1)::Int], (note!(letters, "k", counter)::Counter).count = note!(letters, "l", 1)::Int, note!(letters, "m", 2)::Int
+    last_value = counter.items[note!(letters, "n", 2)::Int] = note!(letters, "o", 3)::Int
+    return string(join_letters(letters), last_value, counter.count, counter.items[1], counter.items[2])
+end
+
+"The place on the left side needs lines, and the value still runs first."
+function keep_parts_order(items::Vector{Int})
+    letters = String[]
+    items[(place = note!(letters, "a", 1)::Int; place + 1)], rest = make_parts(letters)
+    return string(join_letters(letters), items[2], place, rest)
+end
+
+make_parts(letters::Vector{String}) = (note!(letters, "b", 8)::Int, 9)
+
 "The right side of `&&` runs only when the left side is true."
 function keep_condition(is_large::Bool)
     letters = String[]

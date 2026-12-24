@@ -88,6 +88,10 @@ function test_forms()
     @testset "values with lines" begin
         @test SampleProgram.keep_order(true) == "abcd11"
         @test SampleProgram.keep_order(false) == "abd5"
+        @test SampleProgram.keep_keyword_order(true) == "qprtvuabcde"
+        @test SampleProgram.keep_keyword_order(false) == "qpstvuabde"
+        @test SampleProgram.keep_place_order(SampleProgram.Counter(1, [1, 2])) == "cabdefghilmjkon3213"
+        @test SampleProgram.keep_parts_order([1, 2]) == "ba819"
         @test SampleProgram.keep_condition(true) == "truetruea"
         @test SampleProgram.keep_condition(false) == "falsetrueb"
         @test SampleProgram.keep_variable(2) == (5, 52)
