@@ -81,6 +81,15 @@ Giulia refuses it with one of these messages, the converter writes the other for
 
 `ANSWER_FORMS` in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl) has the list of these forms.
 
+Two texts look different from the Julia code, and both keep its meaning:
+
+- **A second name of a type.** For `const IntBox = Box{Int}`, each use of `IntBox` has the text
+  `Box{Int}`, and so has the name of a method such as `IntBox(size)`.
+- **A field with the ending `_field`.** The struct has its own `getproperty` in Julia, so
+  `clock.time` calls this method. Giulia takes no such method yet, and it reads the field. With the
+  name `time_field`, the read finds no field and gives no wrong value. The report counts the method
+  as accepted, but not as one that can run.
+
 ## Put the program into a store
 
 ```bash

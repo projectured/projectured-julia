@@ -892,3 +892,47 @@ refuses the text of some methods, and one text has a variable of the method wher
 pass, and none fails. Most of the methods that Giulia refuses read a variable that can have no value, where Julia throws an error at the run.
 
 The script is not in the repository. It stays a tool of this step until the owner decides about it.
+
+## 19. The types with parameters
+
+> **Status:** in work since 2026-12-24, on the word of the owner. The branch is `converter-exact-types`, which starts at `converter-forms`. It needs the
+> commit cfcf3a96 of Giulia, on the branch `exact-types`. The daily run uses `main` of Giulia, so this branch lands after that commit is on `main`.
+
+- [x] The text of structs, methods, calls and tests with type parameters, and their slots.
+- [x] The numbers of the methods in the store, which have type parameters too.
+- [x] A sample with results: five functions of tests with 59 checks run in Julia and in Giulia with equal results.
+- [x] Each area of the editor through the checker of Giulia, one by one. It loses no error.
+- [ ] The complete tests of the converter with this commit of Giulia.
+- [ ] The whole report and the report of the cells, with the new numbers here.
+
+### The design
+
+These points are proposals of the assistant:
+
+- **Julia computes each type.** The converter gives the code of a type to Julia, with a type variable for each type parameter, and writes the value. So a
+  second name, such as `const IntBox = Box{Int}`, needs no rule of its own. Without this, the converter would read the code of a type with rules that repeat those of Julia.
+- **Each type has one text.** `Slot{Int,<:Item}` is `Slot{Int}` when the declaration has this limit. Giulia refuses a limit in the braces of a call, and two texts
+  of one type would be two slots.
+- **A slot has the form of Giulia.** The messages of Giulia name a slot such as `put!(Box{#1}, #1)`. [SlotName.jl](../../tool/converter/source/SlotName.jl) finds it with the rules of `TypeParameter.gl` in the compiler
+  of Giulia. The tests have a list of slots that Giulia gave.
+- **A method on a second name belongs to the type.** The method `IntBox(size)` has the name `Box{Int}` in the text, because each call has the type there.
+- **`new` with fewer values than fields has a reason of its own**, "a `new` that leaves a field without a value". The owner decided that Giulia gets this form.
+- **A field that an own `getproperty` reads has another name in Giulia.** About 1,300 types of the editor have such a method, and `clock.time` gives the value in the cell. Giulia
+  takes such a method with step 4 of plan D. Until then, `clock.time` would give the cell without a message. With the name `time_field`, the read finds no field, and the method waits for a definition
+  that is not there. It counts as accepted and not as one that can run. *Rejected:* a reason against each such method. Its text is right already, and
+  the converter does not know the types of all objects.
+
+### What it found
+
+| Fault | What it did |
+|---|---|
+| A method on a second name kept this name. | No call found the method, and Giulia refused the whole text of the platform. |
+| `push!(drawer.items, a, b)` left a line `drawer.items`. | Giulia refused the method. |
+| An index on a value of the program whose method is not there counted as a rule of Giulia. | One method of the cells had the wrong reason. |
+
+**A limit of the count.** Giulia finds the type of `x.width` for an open `x` from the structs with such a field. A field with another name is not among them, so the type can be too narrow. A few
+methods then get a refusal that goes away with step 4 of plan D.
+
+**What the documents need.** 691 of the 2,977 structs of the editor wait for the same two forms. The macro of the documents writes `new{typeof(a), typeof(b)}(a, b)`,
+and Giulia takes no computed type in braces. It also writes `getfield(document, 1)`, which comes with plan D. The first form has no plan yet. An answer needs a decision of
+the owner: a form in Giulia, or another text of the macro.
