@@ -162,6 +162,18 @@ The hash is that of the Julia definition without its comments. When the definiti
 changes, its replacement is old: the converter does not use it, refuses the definition,
 and the report shows it. Compare both forms, correct the replacement, and write the new hash.
 
+A replacement can need a constant that the Julia program does not have. For example, Giulia
+has no store of a task, and a scoped value takes its place. Add the constant with its name, and without a hash:
+
+```
+# adds SampleProgram._OPEN_SECTIONS
+# Giulia has no store of a task. So a scoped value has the names of the sections, together with their task.
+const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(nothing)
+```
+
+The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
+value only with `return`, also in the text of a replacement.
+
 ## The daily run
 
 [converter.yml](../../.github/workflows/converter.yml) runs `write-day.jl` each night at 02:47 UTC

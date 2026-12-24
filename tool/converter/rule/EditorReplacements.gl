@@ -21,7 +21,7 @@ end
 # replaces ProjecturedKernel.CellModule.run_without_cell_tracking(f) hash 15920881109f278d
 # The scoped value gets an empty list while `f` runs, as the store of the task does in Julia.
 function run_without_cell_tracking(f)
-    if isempty(_get_computing_stack())
+    if length(_get_computing_stack()) == 0
         return f()
     end
     return with(f, _COMPUTING_STACK => (current_task(), ReactiveCell[]))
@@ -51,8 +51,11 @@ end
 function find_cell_fault_scope()
     current = _FAULT_SCOPE[]
     stack = _get_computing_stack()
-    if !isempty(stack) && (current === nothing || stack !== current[2] || length(stack) > current[3])
+    if length(stack) > 0 && (current === nothing || stack !== current[2] || length(stack) > current[3])
         return _get_computation_fault_scope(stack[end].computation)
     end
-    return current === nothing ? nothing : current[1]
+    if current === nothing
+        return nothing
+    end
+    return current[1]
 end

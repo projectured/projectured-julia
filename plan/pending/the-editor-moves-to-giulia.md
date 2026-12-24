@@ -984,7 +984,7 @@ gets the first form with step 4 of plan B, because only the run knows these type
 
 ## 20. What the cells need to run
 
-> **Status:** done on 2026-12-24 on the branch `converter-exact-types`. It waits for the land.
+> **Status:** done on 2026-12-24 on the branch `converter-exact-types`, but for the store of the task. That part is on the branch `converter-task-store`, which starts there.
 
 A method that is accepted can still wait for another definition. So this section asks which forms let the tests of the cells run, and not only which forms let Giulia accept more methods.
 
@@ -1009,15 +1009,17 @@ definitions of the editor need one of them. Nothing in the report named them. Th
 
 ### The forms on the path of a reactive cell
 
-These numbers count the tests that can run when Giulia has a set of forms, with Giulia cfcf3a96. They are upper limits, because the converter does not know which method `c[]` selects.
+These numbers count the tests that can run when Giulia has a set of forms, with Giulia cfcf3a96. They are upper limits, because the converter does not know which method `c[]` selects. The store of the
+task has its replacements here.
 
 | The forms that Giulia has | Accepted methods of 225 | Tests of 90 that can run |
 |---|---:|---:|
-| those of cfcf3a96 | 111 | 1 |
+| those of cfcf3a96 | 112 | 1 |
 | and the print, fields by their names, `Ref`, `peek`, the functions for arrays, and tasks | 177 | 2 |
-| and all others but five: a `new` without a value, `convert`, a computed constant, `eval` and code as a value, and a few single functions | 214 | 4 |
-| and a `new` that leaves a field without a value | 214 | 74 |
-| and `convert` | 215 | 85 |
+| and five more: `Type{T}`, a type below a type of the library, a list from a rule, a matrix, and a question about a type | 190 | 2 |
+| and a `new` that leaves a field without a value | 190 | 51 |
+| and the functions of the library with more kinds of values, such as `isempty` of an array | 195 | 66 |
+| and `convert` | 196 | 77 |
 
 So **a field without a value comes first**. The struct `ReactiveCell` has `new{T}()`, and nearly each test makes such a cell. The owner decided on 2026-12-24 that Giulia gets this form. Its design is in section 18 of
 plan D, on the branch `names-as-values` of Giulia, and waits for an approval.
@@ -1026,7 +1028,6 @@ The other things that a reactive cell needs:
 
 | Need | Where |
 |---|---|
-| the store of the task | `_get_computing_stack`, `run_without_cell_tracking`, `find_cell_fault_scope` |
 | `eachindex` and `foreach` | the lists of the readers and of the dependencies, such as `_invalidate_dependents!` |
 | `isdefined(cell, :value)` | `_recompute!`, `_is_same_plain_value` |
 | locks, atomic fields and the current task | `CellWriterCheck.jl` |
@@ -1039,11 +1040,21 @@ Section 14 has the three possible answers. The owner decided on 2026-12-24 that 
 
 - **Giulia has no global value that can change,** so a replacement needs a scoped value. This corrects the first text of section 14. Plan E of Giulia also says that the uses of `task_local_storage` in the
   editor become scoped values.
-- **Four definitions get a replacement:** `_get_computing_stack`, `run_without_cell_tracking`, `find_cell_fault_scope` and `_recompute!`. The last one must open the scope, because a scoped value changes only inside a `with`.
+- **Four definitions have a replacement:** `_get_computing_stack`, `run_without_cell_tracking`, `find_cell_fault_scope` and `_bring_up_to_date!`. A scoped value changes only inside a `with`, so the first cell that computes in a task
+  opens the scope in `_bring_up_to_date!`. *Rejected:* a replacement of `_recompute!`, which has 55 lines. A person then compares both forms after each change of it. `_bring_up_to_date!` has 5 lines, and `_recompute!` runs only inside the scope.
+- **The scoped value is an added constant.** Julia has no definition for it, so the file with the replacements has a second form, `# adds <constant>`. The program must not have a constant with this name.
 - **The list must know its task.** A new task of Giulia gets the scoped values of its maker, and in Julia its list is empty. Without this rule, a read in the new task writes down the computation of its maker as the reader.
 
 *Rejected:* `task_local_storage` in the library of Giulia, because it needs plan C and plan E and is against plan E. *Rejected:* another form of the
 Julia source, because each computation would then open a scope in Julia too.
+
+- [x] The four replacements and the added constant. Giulia refuses none of them. Two wait for the struct `ReactiveCell`, which needs a `new` that leaves a field without a value.
+- [x] A sample with the same form, `use_sections`: a section inside a section, and a new task that has no section. Julia and Giulia give the same result.
+- [ ] The tests of the cells with these replacements in Giulia. They can run when Giulia has a field without a value.
+
+Giulia now knows the type of the list. So it refuses two methods that it accepted before, `_record_read!` and `is_computation_running`: they call `isempty` for an array, which comes with part 5.2 of plan A.
+
+**A cost.** `_get_computing_stack` makes a new empty list for each read outside of a computation. In Julia, a task makes it one time. Step 3 must measure this.
 
 ### The tasks
 
