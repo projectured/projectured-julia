@@ -897,14 +897,14 @@ The script is not in the repository. It stays a tool of this step until the owne
 ## 19. The types with parameters
 
 > **Status:** in work since 2026-12-24, on the word of the owner. The branch is `converter-exact-types`, which starts at `converter-forms`. It needs the
-> commit cfcf3a96 of Giulia, on the branch `exact-types`. The daily run uses `main` of Giulia, so this branch lands after that commit is on `main`.
+> commit cfcf3a96 of Giulia, on the branch `exact-types`. The daily run uses `main` of Giulia, so this branch lands after that commit and the repair of `giulia save` are on `main`.
 
 - [x] The text of structs, methods, calls and tests with type parameters, and their slots.
 - [x] The numbers of the methods in the store, which have type parameters too.
 - [x] A sample with results: five functions of tests with 59 checks run in Julia and in Giulia with equal results.
 - [x] Each area of the editor through the checker of Giulia, one by one. It loses no error.
-- [ ] The complete tests of the converter with this commit of Giulia. The first two runs, on 2026-12-24 with Julia 1.14 and 1.12, had 239 checks that pass, 3 that fail and
-  2 with an error. One cause was an old expectation of a test, which is corrected. The other is a fault of Giulia, which the next part describes. So the runs come again with its repair.
+- [x] The complete tests of the converter, with Julia 1.14 and 1.12: 264 of 264 checks pass in both (2026-12-24). They ran with the commit 8de747e8 of Giulia, which is cfcf3a96 with the
+  repair of `giulia save`. Without this repair, `giulia save` writes files that `giulia load` refuses.
 - [x] The whole report and the report of the cells, with the new numbers here.
 
 ### The numbers
@@ -927,6 +927,7 @@ The converter wrote these reports from the commit f9d0c0a96: [editor-report.md](
 
 - **The lower limit of the methods that can run is smaller than before, and the count is now more exact.** The converter did not know of 120 names that have no definition (section 20), so
   the count before was too high.
+- **The order of the checks does not change the numbers.** Two runs of `platform/widget` with two seeds of Giulia gave the same verdict for each definition.
 - **The largest reason is now the library.** 4,988 methods call a function of the library of Julia that Giulia does not have, and it is the only reason of 1,857 of them.
 
 The forms that stop the most methods are in this table. "Alone" counts the methods that need only this form. "Together" counts the accepted methods when Giulia has this form and each one above it.
@@ -971,12 +972,12 @@ These points are proposals of the assistant:
 | An index on a value of the program whose method is not there counted as a rule of Giulia. | One method of the cells had the wrong reason. |
 
 **A fault of Giulia.** `giulia save` writes a struct with type parameters and an inner method, such as `Box{T}(value) where {T}`, without its `{T}`. `giulia load` then refuses the files. Each cell is
-such a struct, so the program of the editor needs the repair. The counts do not depend on it, because they come from the checker. The repair is in work in Giulia, on the branch `saved-parameters`.
+such a struct, so the program of the editor needs the repair. The counts do not depend on it, because they come from the checker. The repair is on the branch `saved-parameters` of Giulia, and the complete tests pass with it. So this branch lands after that repair.
 
 **A limit of the count.** Giulia finds the type of `x.width` for an open `x` from the structs with such a field. A field with another name is not among them, so the type can be too narrow. A few
 methods then get a refusal that goes away with step 4 of plan D.
 
-**What the documents need.** 691 of the 2,977 structs of the editor wait for the same two forms. The macro of the documents writes `new{typeof(a), typeof(b)}(a, b)`,
+**What the documents need.** 691 of the 2,980 structs of the editor wait for the same two forms. The macro of the documents writes `new{typeof(a), typeof(b)}(a, b)`,
 and Giulia takes no computed type in braces. It also writes `getfield(document, 1)`, which comes with plan D. The first form has no plan yet. An answer needs a decision of
 the owner: a form in Giulia, or another text of the macro.
 
