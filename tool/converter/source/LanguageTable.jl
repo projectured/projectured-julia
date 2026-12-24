@@ -91,6 +91,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :reflection => ReasonRow("a question about a type, such as its name or the type above it", "operations, step 6"),
     :question_for_method => ReasonRow("`hasmethod` of a function or with types that only the run knows", "no plan"),
     :program_question => ReasonRow("a question about the methods or the modules of the program", "another form"),
+    :outside_catch => ReasonRow("`rethrow()` or `catch_backtrace()` outside of a `catch` block", "another form"),
     :method_of_library => ReasonRow("a method of a function of the library of Julia", "A, step 5"),
     :method_of_language => ReasonRow("a method of a function of the language that takes none", "a rule of Giulia"),
     :method_of_abstract_type => ReasonRow("a method with the name of an abstract type", "no plan"),
@@ -107,7 +108,7 @@ get_reason_text(reason::Reason) =
     isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
 
 """
-The reasons that only the checker of Giulia finds, because they need the types of all
+The reasons that Giulia finds and the table does not. Most of them need the types of all
 values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
@@ -132,6 +133,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only the run knows whether .* by the types in a tuple" => :open_tuple_call,
     r"only a variable, a field or an element can get a value" => :global_state,
     r"^a path reads \S+ before it has a value$" => :closure_before_value,
+    r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^field \S+ needs " => :converted_value,
     r"^`[*^]` needs .*, it gets String" => :text_operation,
     r" needs | compares no struct " => :value_operation,

@@ -617,6 +617,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                     problems = ask_command(command, ["test", TRIAL_BRANCH, "--all"])["problems"]
                     isempty(problems) && error("Giulia has each form of `MissingForms.gl` now: find another example of a stop at a form that it does not have")
                     @test [problem["test"] => problem["reason"] for problem in problems if get_giulia_outcome(problem) != "waits"] == []
+                    for name in ("rethrow", "catch_backtrace")
+                        errors = send_text(command, "function read_outside(count::Int)\n    $name()\n    return count\nend\n", "main")["errors"]
+                        @test find_message_kind(first(errors)["message"]) === :outside_catch
+                    end
                 end
             end
         end

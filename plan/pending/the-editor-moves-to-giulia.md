@@ -1154,7 +1154,10 @@ Julia source, because each computation would then open a scope in Julia too.
 - [x] The four replacements and the added constant. Giulia refuses none of them. Two wait for the struct `ReactiveCell`, which needs a `new` that leaves a field without a value.
 - [x] A sample with the same form, `use_sections`: a section inside a section, and a new task that has no section. Julia and Giulia give the same result.
 - [x] A replacement for `_run_computation`. Julia runs a computation again in the newest world, and each call in Giulia takes the newest method. The owner decided this for such places on 2026-12-22.
-- [x] The complete tests of the converter with Julia 1.14 and 1.12: 269 of 269 checks pass in both, with Giulia 39fd2f2b.
+- [x] The complete tests of the converter with Julia 1.14 and 1.12: 275 of 275 checks pass in both, with Giulia 39fd2f2b.
+- [x] The whole report with these replacements (Giulia 39fd2f2b): 6,892 of 15,813 methods are accepted (43.6 %), and 1,098 to 1,595 can run. Giulia refuses no replacement. It showed one difference: `record_paint_fault!` in
+  `FaultBarriers.jl:78` calls `catch_backtrace()` outside of a `catch` block. Julia allows this, because its caller is in a `catch`. The table has this reason now.
+- [ ] Another form for `record_paint_fault!`. A proposal of the assistant: the renderer gives it the list of the calls as an argument, as `_keep_held_fault!` gets it.
 - [ ] The tests of the cells with these replacements in Giulia. They can run when Giulia has the eight forms above.
 - [ ] The call of a computation that has a fault scope, `(scoped::_FaultScopedComputation)()` in `CellFaultScope.jl`. It asks for the worlds of Julia, which Giulia does not have, so it needs a replacement.
   The converter can not replace it yet: a replacement finds its definition by the name, and this method has none. Most of the 18 tests of `test_cell_fault_scope` call it. So the number 47 above is an upper limit for them too.
