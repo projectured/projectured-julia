@@ -200,7 +200,9 @@ The day report has three counts for the whole program and for each part:
 
 **The tests run in both languages.** Julia runs the test functions as they are, and the converter
 records the outcome of each test set. Giulia runs the tests of the converted program. A test that
-Giulia can not run yet waits, and it is no fault.
+Giulia can not run yet waits, and it is no fault. This is also so for a test that starts and then
+stops at a form that "is not in the language yet", as Giulia says: Giulia selects the method for a
+value of an open type only when the program runs.
 
 **A run is red when something needs a person.** GitHub then sends a mail. The day report names each case:
 

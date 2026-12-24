@@ -39,7 +39,7 @@ One test of Giulia, with what both languages say about it.
   test function of the program in Julia.
 - `julia`: `passed`, `failed`, or `absent` when Julia ran no such test set.
 - `giulia`: `waits` when Giulia can not run the test yet, else `passed`, or the outcome that
-  Giulia gives to a test that does not pass.
+  Giulia gives to a test that does not pass. `get_giulia_outcome` says when a stop is a wait.
 - `checks`: the count of the checks that Julia ran for it.
 - `fault`: what went wrong, in the language where something did.
 """
@@ -54,6 +54,17 @@ struct TestRow
 end
 
 can_giulia_run(row::TestRow) = row.giulia != "waits"
+
+"What Giulia says about a form that its plans give and that it does not have yet."
+const MISSING_FORM_MESSAGE = r" is not in the language yet: "
+
+"""
+The outcome of a test that did not pass, from its entry in the answer of `giulia test`. Giulia
+selects the method for a value of an open type when the program runs. So a test can start and
+then stop at a form that Giulia does not have yet. Such a test waits, as one that can not start.
+"""
+get_giulia_outcome(problem) =
+    problem["outcome"] == "stopped" && occursin(MISSING_FORM_MESSAGE, get(problem, "reason", "")) ? "waits" : problem["outcome"]
 is_same_outcome(row::TestRow) = can_giulia_run(row) && row.julia != "absent" && (row.julia == "passed") == (row.giulia == "passed")
 
 "The rows for all tests of a part of the program. `answer` is what `giulia test` said about the program in a store."
@@ -72,7 +83,7 @@ function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaA
         name = string(get_name(program.names, thing), "()")
         julia, checks, fault = find_julia_outcome(records[test], origin.titles, paths[test])
         problem = get(problems, name, nothing)
-        giulia = !(thing in kept) || name in blocked ? "waits" : problem === nothing ? "passed" : problem["outcome"]
+        giulia = !(thing in kept) || name in blocked ? "waits" : problem === nothing ? "passed" : get_giulia_outcome(problem)
         problem === nothing || (fault = first(replace(string(problem), r"\s+" => " "), 300))
         TestRow(something(program.part, ""), name, string(origin.name), julia, giulia, checks, fault)
     end

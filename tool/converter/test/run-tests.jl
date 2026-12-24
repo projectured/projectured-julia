@@ -500,6 +500,14 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test map(is_same_outcome, rows) == [true, true, false, false, true]
         @test only(find_test_faults(rows)) == "The test `test_labels()` gives `failed` in Giulia and `passed` in Julia: " * rows[4].fault
         @test_throws ErrorException compare_test_outcomes(BOXES, answer, Dict("passed" => 2, "problems" => [], "blocked" => []))
+
+        # A test that stops at a form that Giulia does not have yet waits, and each other stop is a fault.
+        compare_stop(reason) = only(row for row in compare_test_outcomes(BOXES, answer, Dict("passed" => 4, "blocked" => [],
+            "problems" => [Dict("test" => "test_labels()", "outcome" => "stopped", "reason" => reason)])) if row.name == "test_labels()")
+        waiting = compare_stop("the selection of Box{#1}(Function) for a value of the type Any is not in the language yet: part 3 of a plan gives it")
+        @test waiting.giulia == "waits" && occursin("the selection of Box", waiting.fault) && isempty(find_test_faults([waiting]))
+        stopped = compare_stop("the index 4 is not in the array")
+        @test stopped.giulia == "stopped" && length(find_test_faults([stopped])) == 1
     end
 
     @testset "two runs" begin
