@@ -69,6 +69,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | an argument `(a, b)` of a method, and a tuple inside a tuple, as in `(a, b), c = value` | A variable for the tuple, and then `a, b = temporary_1`. |
 | `(; width, height) = box` | `width = box.width` and `height = box.height` |
 | a loop whose condition needs lines | `while true` with a `break` |
+| an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. |
+| `(::typeof(f))(value) = …` | A method of `f`. |
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 
 Some forms depend on the types, which only the checker of Giulia knows. The converter first writes the plain form. When
@@ -257,6 +259,11 @@ A few reasons have no plan of Giulia. Their column says one of four things: the 
 does not write the form yet, the program needs another form, a rule of Giulia refuses the form, or
 no plan names it. The plan *operations* is `an-operation-is-a-call-of-a-function.md` in the
 repository of Giulia.
+
+The part "What the converter could not read" must be empty. It names each form that the converter
+can not read, and each name of the program that no definition gives. A macro of a library can
+make such a name. A definition that needs it would never count as one that can run. The daily run is red in both
+cases.
 
 The part "The tests" is only in the report of a part. It counts the tests and their
 checks for each test function of Julia.

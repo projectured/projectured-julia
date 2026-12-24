@@ -940,3 +940,56 @@ methods then get a refusal that goes away with step 4 of plan D.
 **What the documents need.** 691 of the 2,977 structs of the editor wait for the same two forms. The macro of the documents writes `new{typeof(a), typeof(b)}(a, b)`,
 and Giulia takes no computed type in braces. It also writes `getfield(document, 1)`, which comes with plan D. The first form has no plan yet. An answer needs a decision of
 the owner: a form in Giulia, or another text of the macro.
+
+## 20. What the cells need to run
+
+> **Status:** done on 2026-12-24 on the branch `converter-exact-types`, but for the numbers of the two reports.
+
+A method that is accepted can still wait for another definition. So this section asks which forms let the tests of the cells run, and not only which forms let Giulia accept more methods.
+
+### The names without a definition
+
+The first answer was wrong. With each form of the list in Giulia, only 5 of the 90 tests of the cells could run. The cause was in the converter: 120 names of the program had no definition, and 4,207
+definitions of the editor need one of them. Nothing in the report named them. There were four causes:
+
+| Form | Names | What the converter does now |
+|---|---|---|
+| `@enum`, at three places, one of them the state of a reactive cell | the type and its values | A struct with the number, and a function for each value. |
+| `(::typeof(f))(…) = …`, which the macro of the documents writes, and `typeof(f)` as the type of an argument | the functions such as `get_document_family` | A method of `f`, and a need for `f`. |
+| a function with `@doc` in the code of a macro, as `@theme` writes it | 42 functions such as `get_widget_style` | It reads the definition that `@doc` puts into an `if`. |
+| `@static if` at the top level | one function | Julia chooses the branch. |
+
+- [x] Each name of the editor has a definition.
+- [x] A name without a definition goes into the part of the report with the forms that the converter can not read. So the daily run is red when a new macro makes such a name. This is a proposal of the assistant.
+- [x] The enumeration runs in Giulia with the results of Julia, in a small program.
+- [ ] The numbers of the two reports.
+
+**A limit.** Giulia prints a value of an enumeration as a struct, and Julia prints its name. The method for the print comes when Giulia takes own `show` methods.
+
+### The forms on the path of a reactive cell
+
+These numbers count the tests that can run when Giulia has a set of forms, with Giulia cfcf3a96. They are upper limits, because the converter does not know which method `c[]` selects.
+
+| The forms that Giulia has | Accepted methods of 225 | Tests of 90 that can run |
+|---|---:|---:|
+| those of cfcf3a96 | 109 | 1 |
+| and the print, fields by their names, `Ref`, `peek`, the functions for arrays, and tasks | 177 | 2 |
+| and all others but five: a `new` without a value, `convert`, a computed constant, `eval` and code as a value, and a few single functions | 214 | 4 |
+| and a `new` that leaves a field without a value | 214 | 74 |
+| and `convert` | 215 | 85 |
+
+So **a field without a value comes first**. The struct `ReactiveCell` has `new{T}()`, and nearly each test makes such a cell. The owner decided on 2026-12-24 that Giulia gets this form. Its design is in section 18 of
+plan D, on the branch `names-as-values` of Giulia, and waits for an approval.
+
+The other things that a reactive cell needs:
+
+| Need | Where |
+|---|---|
+| the store of the task | `_get_computing_stack`, `run_without_cell_tracking`, `find_cell_fault_scope` |
+| `eachindex` and `foreach` | the lists of the readers and of the dependencies, such as `_invalidate_dependents!` |
+| `isdefined(cell, :value)` | `_recompute!`, `_is_same_plain_value` |
+| locks, atomic fields and the current task | `CellWriterCheck.jl` |
+| `convert(T, value)` | the constructor of `UntrackedCell` |
+| `*` of two texts | the message of `mark_computation_provisional!` |
+
+Section 14 has the three possible answers for the store of the task. Step 3 must choose one.
