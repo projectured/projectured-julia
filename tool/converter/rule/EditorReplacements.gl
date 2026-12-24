@@ -59,3 +59,9 @@ function find_cell_fault_scope()
     end
     return current[1]
 end
+
+# replaces ProjecturedKernel.CellModule._run_computation(f) hash 1e2dbf25e72fc4e3
+# Each call in Giulia takes the newest method, so a computation needs no second run in a newer world.
+function _run_computation(f)
+    return f()
+end

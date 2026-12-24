@@ -8,8 +8,7 @@
 > and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
 > ran on seven days in a row without a red run. The first night run, on 2026-12-23, was red, so the seven days start again. Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
-> Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, which are not on `main` of Giulia
-> yet, Giulia accepts 43.5 % of the methods.
+> Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, Giulia accepts 43.5 % of the methods.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -835,7 +834,7 @@ These points are proposals of the assistant:
 
 ## 18. The forms that Giulia has in another way
 
-> **Status:** in work since 2026-12-24, on the word of the owner. The branch is `converter-forms`.
+> **Status:** done and on `main` since 2026-12-24, but for one new count.
 
 The owner agreed on 2026-12-24 to two pieces of work: first the cause of the noise in the count, and then the forms that Giulia has and the converter
 did not write, with closures, tuples and assignments to several names first. The owner also decided that Giulia gets fields without a value, such as
@@ -897,8 +896,8 @@ The script is not in the repository. It stays a tool of this step until the owne
 
 ## 19. The types with parameters
 
-> **Status:** in work since 2026-12-24, on the word of the owner. The branch is `converter-exact-types`, which starts at `converter-forms`. It needs the
-> commit cfcf3a96 of Giulia, on the branch `exact-types`. The daily run uses `main` of Giulia, so this branch lands after that commit and the repair of `giulia save` are on `main`.
+> **Status:** done and on `main` since 2026-12-24, on the word of the owner. It needs the types with parameters of Giulia and the repair of `giulia save`, which are on `main` of
+> Giulia since the same day (39fd2f2b).
 
 - [x] The text of structs, methods, calls and tests with type parameters, and their slots.
 - [x] The numbers of the methods in the store, which have type parameters too.
@@ -973,7 +972,7 @@ These points are proposals of the assistant:
 | An index on a value of the program whose method is not there counted as a rule of Giulia. | One method of the cells had the wrong reason. |
 
 **A fault of Giulia.** `giulia save` writes a struct with type parameters and an inner method, such as `Box{T}(value) where {T}`, without its `{T}`. `giulia load` then refuses the files. Each cell is
-such a struct, so the program of the editor needs the repair. The counts do not depend on it, because they come from the checker. The repair is on the branch `saved-parameters` of Giulia, and the complete tests pass with it. So this branch lands after that repair.
+such a struct, so the program of the editor needs the repair. The counts do not depend on it, because they come from the checker. The repair is on `main` of Giulia since 2026-12-24.
 
 **A limit of the count.** Giulia finds the type of `x.width` for an open `x` from the structs with such a field. A field with another name is not among them, so the type can be too narrow. A few
 methods then get a refusal that goes away with step 4 of plan D.
@@ -984,7 +983,7 @@ gets the first form with step 4 of plan B, because only the run knows these type
 
 ## 20. What the cells need to run
 
-> **Status:** done on 2026-12-24 on the branch `converter-exact-types`, but for the store of the task. That part is on the branch `converter-task-store`, which starts there.
+> **Status:** done on 2026-12-24 and on `main`, but for the store of the task. That part is on the branch `converter-task-store`.
 
 A method that is accepted can still wait for another definition. So this section asks which forms let the tests of the cells run, and not only which forms let Giulia accept more methods.
 
@@ -1009,30 +1008,39 @@ definitions of the editor need one of them. Nothing in the report named them. Th
 
 ### The forms on the path of a reactive cell
 
-These numbers count the tests that can run when Giulia has a set of forms, with Giulia cfcf3a96. They are upper limits, because the converter does not know which method `c[]` selects. The store of the
-task has its replacements here.
+**Eight forms come together.** A read of a reactive cell reaches 78 definitions, and on 2026-12-24 Giulia 39fd2f2b does not accept 28 of them. Without any one of these eight forms, only 2 of the 90 tests of
+the cells can run:
 
-| The forms that Giulia has | Accepted methods of 225 | Tests of 90 that can run |
-|---|---:|---:|
-| those of cfcf3a96 | 112 | 1 |
-| and the print, fields by their names, `Ref`, `peek`, the functions for arrays, and tasks | 177 | 2 |
-| and five more: `Type{T}`, a type below a type of the library, a list from a rule, a matrix, and a question about a type | 190 | 2 |
-| and a `new` that leaves a field without a value | 190 | 51 |
-| and the functions of the library with more kinds of values, such as `isempty` of an array | 195 | 66 |
-| and `convert` | 196 | 77 |
+| The form | Where the cells use it | Plan of Giulia |
+|---|---|---|
+| a `new` that leaves a field without a value | the struct `ReactiveCell` | D, step 7 |
+| `isdefined(cell, :value)` | `_recompute!`, `_is_same_plain_value` | D, step 3, the branch `names-as-values` |
+| `ismutable(value)` | `_capture_fault_scope`, for each computation | the operations, step 6 |
+| functions for arrays: `isempty`, `eachindex`, `in`, `any`, `foreach`, `findfirst`, `empty!`, `resize!`, `sort!` | the lists of the readers and of the dependencies | A, part 5.2 |
+| `isbits(value)` | `_is_plain_value` | A, step 5 |
+| `IdSet` | `_remove_repeated_dependencies!` | C, step 4 |
+| `@atomic` | the struct `CellWriterCheck` | E, step 5 |
+| a field with the type `Type{T}` | the struct `ForeignCellWriteException` | B, step 4 |
 
-So **a field without a value comes first**. The struct `ReactiveCell` has `new{T}()`, and nearly each test makes such a cell. The owner decided on 2026-12-24 that Giulia gets this form. Its design is in section 18 of
-plan D, on the branch `names-as-values` of Giulia, and waits for an approval.
+The scope of `ismutable` can have any type. The tests give structs that are mutable, structs that are not, and symbols. Julia answers `true` for a symbol and for a text.
 
-The other things that a reactive cell needs:
+| The forms that Giulia has | Tests of 90 that can run |
+|---|---:|
+| those of today | 1 |
+| and the eight forms | 27 |
+| and `convert` | 47 |
+| and `Ref` | 58 |
+| and `peek` | 63 |
+| and the print | 67 |
+| and a matrix | 72 |
+| and a list from a rule | 76 |
 
-| Need | Where |
-|---|---|
-| `eachindex` and `foreach` | the lists of the readers and of the dependencies, such as `_invalidate_dependents!` |
-| `isdefined(cell, :value)` | `_recompute!`, `_is_same_plain_value` |
-| locks, atomic fields and the current task | `CellWriterCheck.jl` |
-| `convert(T, value)` | the constructor of `UntrackedCell` |
-| `*` of two texts | the message of `mark_computation_provisional!` |
+The numbers are upper limits. They count with the replacements of the store of the task and of `_run_computation`.
+
+**A correction.** The first table of this section said that 74 tests can run with a `new` without a value and other forms. The converter does not know which method `cell[]` selects, so that count did not have the read and
+the write of a reactive cell. A test that reads a cell now also needs their methods.
+
+The owner decided on 2026-12-24 that Giulia gets a field without a value.
 
 ### The store of the task
 
@@ -1050,7 +1058,9 @@ Julia source, because each computation would then open a scope in Julia too.
 
 - [x] The four replacements and the added constant. Giulia refuses none of them. Two wait for the struct `ReactiveCell`, which needs a `new` that leaves a field without a value.
 - [x] A sample with the same form, `use_sections`: a section inside a section, and a new task that has no section. Julia and Giulia give the same result.
-- [ ] The tests of the cells with these replacements in Giulia. They can run when Giulia has a field without a value.
+- [x] A replacement for `_run_computation`. Julia runs a computation again in the newest world, and each call in Giulia takes the newest method. The owner decided this for such places on 2026-12-22.
+- [x] The complete tests of the converter with Julia 1.14 and 1.12: 269 of 269 checks pass in both, with Giulia 39fd2f2b.
+- [ ] The tests of the cells with these replacements in Giulia. They can run when Giulia has the eight forms above.
 
 Giulia now knows the type of the list. So it refuses two methods that it accepted before, `_record_read!` and `is_computation_running`: they call `isempty` for an array, which comes with part 5.2 of plan A.
 
