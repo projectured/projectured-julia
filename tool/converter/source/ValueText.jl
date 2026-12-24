@@ -521,6 +521,9 @@ is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothi
 "A value behind a prefix operator. The text of an operator has its own parentheses."
 write_operand!(c::Conversion, x) = write_value!(c, x)
 
+"The name of a keyword in a call. A reserved name has the ending that `add_variable!` gives to the argument of the method."
+make_keyword_name(name::Symbol) = (text = make_plain_name(name); text in RESERVED_NAMES ? string(text, "_2") : text)
+
 """
 The text of the arguments of a call. Julia computes them in the order of the text, and those
 behind a `;` last. Giulia writes each keyword behind the other arguments, so the value of a
@@ -534,7 +537,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
         name, value = split_keyword(keyword)
         name === nothing && add_reason!(c, get_head(keyword) === :... ? :splat : :named_tuple)
         push!(items, value)
-        names[length(items)] = name === nothing ? "" : string(make_plain_name(name), " = ")
+        names[length(items)] = name === nothing ? "" : string(make_keyword_name(name), " = ")
         name === nothing && (endings[length(items)] = "...")
     end
     for argument in arguments

@@ -190,12 +190,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test get_sample(:LampState).text == "struct LampState\n    number::UInt8\nend"
         @test [get_sample(name).text for name in (:lamp_on, :lamp_broken)] == [string("function ", name, "()\n    return LampState(UInt8(", number, "))\nend") for (name, number) in ("lamp_on" => 4, "lamp_broken" => 5)]
         @test occursin("if (lamp.state === lamp_broken())\n        return lamp_broken()\n", get_sample(:press_switch!).text)
+        # A keyword with a reserved name has the same other name in the method and in each call.
+        @test startswith(get_sample(:repeat_letter).text, "function repeat_letter(letter::String; length_2::Int = 2)\n")
+        @test occursin("repeat_letter(\"b\"; length_2 = 3)", get_sample(:repeat_twice).text)
+        # The empty union is below each type, and it is none of them.
+        @test Reason(:library_type, "Union{}") in keys(get_sample(:get_empty_type).reasons) && !occursin("Tuple", get_sample(:get_empty_type).text)
         # A docstring in the code of a macro leaves the function, and a method of the type of a function is one of the function.
         @test get_sample(:double_square).definition.macro_name === Symbol("@define_power")
         @test count(converted -> converted.definition.kind === :method, SAMPLE.definitions[find_indices(:apply_power)]) == 1
         @test length(find_indices(:count_versions)) == 1 && get_sample(:count_versions).definition.macro_name === nothing
         power = get_sample(:get_power)
-        @test get_kinds(power) == [:function_as_value] && Need((SAMPLE_RULES.packages[1], :double_square), -1) in power.needs
+        @test startswith(power.text, "function get_power(::typeof(double_square))\n") && get_kinds(power) == [:function_as_value] && Need((SAMPLE_RULES.packages[1], :double_square), -1) in power.needs
         @test isempty(find_lost_names(SAMPLE.names, SAMPLE.definitions))
         @test only(find_lost_names(SAMPLE.names, filter(converted -> converted.thing === nothing || converted.thing[2] !== :lamp_on, SAMPLE.definitions))) ==
             "no definition gives the name Main.SampleProgram.lamp_on, which SampleForms.jl:$(get_sample(:press_switch!).definition.line) needs"
@@ -435,7 +440,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 117 | 106 | 90.6 % |", report)
+        @test occursin("| methods that a person wrote | 120 | 108 | 90.0 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `sum` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -505,13 +510,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 117 && count_day(first_day, "").accepted == 106
+        @test count_day(first_day, "").methods == 120 && count_day(first_day, "").accepted == 108
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 117 | 117 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 120 | 120 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -529,7 +534,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 104 (88.9 %) | 106 (90.6 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 106 (88.3 %) | 108 (90.0 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 

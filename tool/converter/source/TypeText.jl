@@ -252,8 +252,8 @@ function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
     library_name = find_library_type(c.names, value)
     library_name === nothing || return library_name
+    value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")      # it lies below each type, so it stands before the other tests
     if value isa Union
-        value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")
         return string("Union{", join([write_type_value!(c, part) for part in Base.uniontypes(value)], ","), "}")
     end
     value isa Core.TypeofVararg && (add_reason!(c, :variable_arguments); return "Vararg")
@@ -274,7 +274,7 @@ function write_type_value!(c::Conversion, value)
         add_reason!(c, :function_as_value)                                # the type of one function has no name
         named = is_function_type(value) ? (parentmodule(value.instance), nameof(value.instance)) : nothing
         named !== nothing && is_own_thing(c.names, named) && add_need!(c, named)
-        return "Function"
+        return string("typeof(", make_plain_name(named === nothing ? thing[2] : named[2]), ")")
     end
     is_plain = plain.name.wrapper === value
     is_vector = plain.name.wrapper === Array && plain.parameters[2] === 1

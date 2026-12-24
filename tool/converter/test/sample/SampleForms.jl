@@ -395,3 +395,17 @@ function start_later(task::Task)
     wait(task)
     return istaskdone(task)
 end
+
+# ── names ──
+
+"The keyword has the name of a function of Giulia."
+function repeat_letter(letter::String; length::Int = 2)
+    text = ""
+    for _ in 1:length
+        text = string(text, letter)
+    end
+    return text
+end
+
+repeat_twice() = string(repeat_letter("a"), repeat_letter("b"; length = 3))
+get_empty_type() = Union{}

@@ -142,6 +142,10 @@ function test_forms()
         @test SampleProgram.start_later(Task(() -> 5))
     end
 
+    @testset "names" begin
+        @test SampleProgram.repeat_twice() == "aabbb"
+    end
+
     @testset "definitions of a macro" begin
         @test SampleProgram.use_lamp() == (true, true, true)
         @test SampleProgram.double_square(3) == 18
