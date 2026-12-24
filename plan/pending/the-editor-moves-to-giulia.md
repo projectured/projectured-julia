@@ -1190,6 +1190,9 @@ Julia source, because each computation would then open a scope in Julia too.
 - [x] The complete tests of the converter with Julia 1.14 and 1.12: 275 of 275 checks pass in both, with Giulia 39fd2f2b.
 - [x] The whole report with these replacements (Giulia 39fd2f2b): 6,892 of 15,813 methods are accepted (43.6 %), and 1,098 to 1,595 can run. Giulia refuses no replacement. It showed one difference: `record_paint_fault!` in
   `FaultBarriers.jl:78` calls `catch_backtrace()` outside of a `catch` block. Julia allows this, because its caller is in a `catch`. The table has this reason now.
+- [x] The whole report with the forms for `convert` and `@atomic` and the replacement of the call of a computation (Giulia 39fd2f2b): 6,898 of 15,813 methods are accepted (43.6 %), 1,100 to 1,591 can run, and there is no difference.
+  Giulia refuses no replacement. The count of the accepted structs went from 2,075 to 1,666. The converter makes 411 structs with the call `UntrackedCell{T}(value)` for a value of an open type, and most of them are projections. Before, Giulia did
+  not have `UntrackedCell`, so it could not check this call, and the report counted the structs as accepted. Now Giulia says that the call needs part 3 of step 4 of plan B. So this part is worth about 400 structs.
 - [ ] Another form for `record_paint_fault!`. A proposal of the assistant: the renderer gives it the list of the calls as an argument, as `_keep_held_fault!` gets it.
 - [ ] The tests of the cells with these replacements in Giulia. They can run when Giulia has the seven forms above.
 - [x] The call of a computation that has a fault scope, `(scoped::_FaultScopedComputation)()` in `CellFaultScope.jl`. The owner decided on 2026-12-24 that the converter can replace a method without a name, and that this method gets a replacement.
