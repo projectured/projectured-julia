@@ -1035,7 +1035,7 @@ today can run, of the 90 tests of the cells:
 | `isbits(value)` | `_is_plain_value` | A, step 5 |
 | `IdSet` | `_remove_repeated_dependencies!` | C, step 4 |
 | `@atomic` | the struct `CellWriterCheck` | E, step 5 |
-| a field with the type `Type{T}` | the struct `ForeignCellWriteException` | B, step 4 |
+| a field that holds a type as a value, `cell_type::Type`; its only value is `typeof(c)` | the struct `ForeignCellWriteException` | B, step 4 |
 
 The scope of `ismutable` can have any type. The tests give structs that are mutable, structs that are not, and symbols. Julia answers `true` for a symbol and for a text.
 
@@ -1089,7 +1089,7 @@ its first error for a definition, and the converter does not follow the call of 
 | `_sweep_dependents!` | `ReactiveCell.jl:853` | `eachindex`, `resize!` |
 | `_remove_dependent!` | `ReactiveCell.jl:873` | `findfirst` |
 | `_move_dependency_place!` | `ReactiveCell.jl:896` | `eachindex` |
-| `ForeignCellWriteException` | `CellWriterCheck.jl:10` | a field with the type `Type{T}` |
+| `ForeignCellWriteException` | `CellWriterCheck.jl:10` | a field that holds a type as a value |
 | `CellWriterCheck` | `CellWriterCheck.jl:30` | `@atomic` |
 | `_is_cell_writer` | `CellWriterCheck.jl:145` | `@atomic`, `any` |
 | `_find_reader_writer_check` | `CellWriterCheck.jl:158` | `eachindex` |
@@ -1193,7 +1193,7 @@ Julia source, because each computation would then open a scope in Julia too.
 - [ ] Another form for `record_paint_fault!`. A proposal of the assistant: the renderer gives it the list of the calls as an argument, as `_keep_held_fault!` gets it.
 - [ ] The tests of the cells with these replacements in Giulia. They can run when Giulia has the eight forms above.
 - [ ] The call of a computation that has a fault scope, `(scoped::_FaultScopedComputation)()` in `CellFaultScope.jl`. It asks for the worlds of Julia, which Giulia does not have, so it needs a replacement.
-  The converter can not replace it yet: a replacement finds its definition by the name, and this method has none. Of the 45 tests above, 14 call it, so only 31 of them can run without this replacement.
+  The converter can not replace it yet: `match_replacements` in `Replacement.jl` leaves out each method without a name of its own. Of the 45 tests above, 14 call it, so only 31 of them can run without this replacement.
 
 Giulia now knows the type of the list. So it refuses two methods that it accepted before, `_record_read!` and `is_computation_running`: they call `isempty` for an array, which comes with part 5.2 of plan A.
 
