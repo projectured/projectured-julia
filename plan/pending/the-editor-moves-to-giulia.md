@@ -8,7 +8,8 @@
 > and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
 > ran on seven days in a row without a red run. The first night run, on 2026-12-23, was red, so the seven days start again. Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
-> Giulia accepts 32.5 % of the methods.
+> Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, which are not on `main` of Giulia
+> yet, Giulia accepts 43.5 % of the methods.
 
 Giulia is a language, a compiler and a store for programs that agents write. Its repository is `projectured/giulia`. This
 plan names three plans that are there, in `plan/pending/` and `plan/done/` (state of 2026-12-22):
@@ -845,8 +846,8 @@ did not write, with closures, tuples and assignments to several names first. The
 - [x] Texts with values, `end` in an index, an index with many parts, a range with a step, scoped values, `hasmethod`, methods of a value.
 - [x] A comparison of random methods with their converted text.
 - [x] The tests of the converter, with Julia 1.14 and 1.12: 223 of 223 pass in both (2026-12-24, with Giulia aa2bcbf3).
-- [ ] The whole report and the report of the cells, with the new numbers here.
-- [ ] A new count when the types with parameters, such as `Box{Int}`, are on `main` of Giulia.
+- [x] The whole report and the report of the cells. Section 19 has the numbers, because its branch contains this work.
+- [ ] A new count when the types with parameters, such as `Box{Int}`, are on `main` of Giulia. The first daily run after that land makes it.
 
 ### The noise in the count
 
@@ -904,8 +905,46 @@ The script is not in the repository. It stays a tool of this step until the owne
 - [x] Each area of the editor through the checker of Giulia, one by one. It loses no error.
 - [ ] The complete tests of the converter with this commit of Giulia. The first two runs, on 2026-12-24 with Julia 1.14 and 1.12, had 239 checks that pass, 3 that fail and
   2 with an error. One cause was an old expectation of a test, which is corrected. The other is a fault of Giulia, which the next part describes. So the runs come again with its repair.
-- [ ] The whole report and the report of the cells, with the new numbers here.
+- [x] The whole report and the report of the cells, with the new numbers here.
 
+### The numbers
+
+Giulia cfcf3a96 accepts 6,881 of the 15,802 methods of the editor (43.5 %). `main` of Giulia with the converter before this work accepts 5,143 of 15,812 (32.5 %).
+
+| | `main` of Giulia, 7ac756d4 | Giulia cfcf3a96 with this branch |
+|---|---:|---:|
+| methods that a person wrote and Giulia accepts | 5,143 (32.5 %) | 6,881 (43.5 %) |
+| methods that can run | 1,119 to 1,265 | 1,097 to 1,594 |
+| methods that a macro made and Giulia accepts | 3,544 of 15,055 | 7,373 of 15,106 |
+| structs that Giulia accepts, of 2,980 | 1,278 | 2,073 |
+| methods that need a form that only the converter lacks | 6,189 | 53 |
+| methods of the cells that Giulia accepts, of 225 | 53 | 111 |
+| methods of the cells that can run | 10 | 17 to 27 |
+| tests of the cells that Giulia accepts, of 90 | 2 | 40 |
+| tests of the cells that can run | 1 | 1 |
+
+The converter wrote these reports from the commit f9d0c0a96: [editor-report.md](../../tool/converter/editor-report.md) and [cells-report.md](../../tool/converter/cells-report.md).
+
+- **The lower limit of the methods that can run is smaller than before, and the count is now more exact.** The converter did not know of 120 names that have no definition (section 20), so
+  the count before was too high.
+- **The largest reason is now the library.** 4,988 methods call a function of the library of Julia that Giulia does not have, and it is the only reason of 1,857 of them.
+
+The forms that stop the most methods are in this table. "Alone" counts the methods that need only this form. "Together" counts the accepted methods when Giulia has this form and each one above it.
+
+| The form | Plan of Giulia | Methods that need it | Alone | Together |
+|---|---|---:|---:|---:|
+| functions for arrays, and functions that take a function, such as `any` and `filter` | A, part 5.2 | 2,732 | 706 | 7,587 |
+| `getfield`, `isdefined`, `fieldnames`, `hasfield` | D, step 3, the branch `names-as-values` | 964 | 421 | 8,075 |
+| a dictionary or a set, and their functions | C, step 4 | 1,180 | 334 | 8,527 |
+| a list from a rule | A, step 4 | 1,305 | 241 | 9,019 |
+| other functions of the library, such as `something` | A, step 5 | 1,363 | 313 | 9,539 |
+| `String(value)` for a text or a symbol | A, step 5, which does not name it yet | 1,186 | 267 | 9,969 |
+| an argument or a field with the type `Type{T}` | B, step 4 | 589 | 316 | 10,334 |
+| `f(items...)` | A, step 3 | 831 | 168 | 10,701 |
+| `Pair` as a type | A, step 5 | 677 | 138 | 11,050 |
+| a range as a value | A, step 4 | 541 | 44 | 11,379 |
+
+The converter does not write `String(value)` as `string(value)`, because the two give different results for an array of bytes. So the form is a proposal for Giulia.
 ### The design
 
 These points are proposals of the assistant:
@@ -943,7 +982,7 @@ the owner: a form in Giulia, or another text of the macro.
 
 ## 20. What the cells need to run
 
-> **Status:** done on 2026-12-24 on the branch `converter-exact-types`, but for the numbers of the two reports.
+> **Status:** done on 2026-12-24 on the branch `converter-exact-types`. It waits for the land.
 
 A method that is accepted can still wait for another definition. So this section asks which forms let the tests of the cells run, and not only which forms let Giulia accept more methods.
 
@@ -962,7 +1001,7 @@ definitions of the editor need one of them. Nothing in the report named them. Th
 - [x] Each name of the editor has a definition.
 - [x] A name without a definition goes into the part of the report with the forms that the converter can not read. So the daily run is red when a new macro makes such a name. This is a proposal of the assistant.
 - [x] The enumeration runs in Giulia with the results of Julia, in a small program.
-- [ ] The numbers of the two reports.
+- [x] The numbers of the two reports. They are in section 19.
 
 **A limit.** Giulia prints a value of an enumeration as a struct, and Julia prints its name. The method for the print comes when Giulia takes own `show` methods.
 
@@ -972,7 +1011,7 @@ These numbers count the tests that can run when Giulia has a set of forms, with 
 
 | The forms that Giulia has | Accepted methods of 225 | Tests of 90 that can run |
 |---|---:|---:|
-| those of cfcf3a96 | 109 | 1 |
+| those of cfcf3a96 | 111 | 1 |
 | and the print, fields by their names, `Ref`, `peek`, the functions for arrays, and tasks | 177 | 2 |
 | and all others but five: a `new` without a value, `convert`, a computed constant, `eval` and code as a value, and a few single functions | 214 | 4 |
 | and a `new` that leaves a field without a value | 214 | 74 |
