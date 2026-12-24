@@ -1008,7 +1008,7 @@ definitions of the editor need one of them. Nothing in the report named them. Th
 
 ### The forms on the path of a reactive cell
 
-**Eight forms come together.** A read of a reactive cell reaches 78 definitions, and on 2026-12-24 Giulia 39fd2f2b does not accept 28 of them. Without any one of these eight forms, only 2 of the 90 tests of
+**Eight forms come together.** A read of a reactive cell reaches 78 definitions, and on 2026-12-24 Giulia 39fd2f2b did not accept 28 of them, before the replacement of `_run_computation`. Without any one of these eight forms, only 2 of the 90 tests of
 the cells can run:
 
 | The form | Where the cells use it | Plan of Giulia |
