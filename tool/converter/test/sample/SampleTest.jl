@@ -140,6 +140,7 @@ function test_forms()
         @test SampleProgram.add_in_tasks([1, 2]) == (3, 6)
         @test SampleProgram.read_with_lock(ReentrantLock(), number -> number + 1) == (2, false)
         @test SampleProgram.start_later(Task(() -> 5))
+        @test SampleProgram.use_sections() == ("a/b/", "", "")
     end
 
     @testset "names" begin

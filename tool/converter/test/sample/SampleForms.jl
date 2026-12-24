@@ -396,6 +396,40 @@ function start_later(task::Task)
     return istaskdone(task)
 end
 
+# ── the store of the task ──
+
+"The names of the sections that run now in this task. Giulia has no store of a task, so three replacements use a scoped value."
+get_open_sections() = get!(() -> String[], task_local_storage(), :sample_sections)::Vector{String}
+
+function run_in_section(body::Function, name::String)
+    sections = get_open_sections()
+    push!(sections, name)
+    try
+        return body()
+    finally
+        pop!(sections)
+    end
+end
+
+function describe_sections()
+    text = ""
+    for name in get_open_sections()
+        text = string(text, name, "/")
+    end
+    return text
+end
+
+"A section inside a section has both names, and a new task has none."
+function use_sections()
+    inside = run_in_section("a") do
+        run_in_section(describe_sections, "b")
+    end
+    in_task = run_in_section("a") do
+        fetch(@async describe_sections())
+    end
+    return (inside::String, in_task::String, describe_sections())
+end
+
 # ── names ──
 
 "The keyword has the name of a function of Giulia."

@@ -42,11 +42,13 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         rules = add_test_packages(rules, part)
     end
     reader = read_program_definitions(rules)
+    replacements = read_replacements(rules.replacements)
+    append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
     definitions, tests = split_tests(rules, reader.definitions)
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
-    replaced, uses = match_replacements(names, definitions, read_replacements(rules.replacements))
+    replaced, uses = match_replacements(names, definitions, replacements)
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
     for (index, definition) in enumerate(definitions)
@@ -89,7 +91,7 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
     text = use.replacement.text
     replaced = ConvertedDefinition(converted.definition, converted.thing, converted.counts, text, Dict{Reason, Int}(), find_named_things(names, text), Set([:replacement]))
     name = get_name(names, converted.thing)
-    first(eachsplit(compute_slot(replaced), '(')) == name || error(use.replacement.place, ": the text must define ", name)
+    first(eachsplit(compute_slot(replaced), '(')) == name || error(get_place(use.replacement), ": the text must define ", name)
     delete!(replaced.needs, Need(converted.thing, -1))
     return replaced
 end

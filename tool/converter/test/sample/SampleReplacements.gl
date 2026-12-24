@@ -6,3 +6,35 @@
 function get_label_size(label::Label)
     return ncodeunits(label.text)
 end
+
+# adds SampleProgram._OPEN_SECTIONS
+# Giulia has no store of a task. So a scoped value has the names of the sections, together with their task.
+const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(nothing)
+
+# replaces SampleProgram.get_open_sections() hash 2e3072a75f6fe05d
+# A new task gets the scoped values of its maker, so the names of another task count as none.
+function get_open_sections()
+    current = _OPEN_SECTIONS[]
+    if current === nothing || current[1] !== current_task()
+        return String[]
+    end
+    return current[2]
+end
+
+# replaces SampleProgram.run_in_section(body::Function, name::String) hash 5dd0a1b099cd4ef4
+# A scoped value changes only inside a `with`, so the first section of a task opens the scope.
+function run_in_section(body::Function, name::String)::Any
+    current = _OPEN_SECTIONS[]
+    if current === nothing || current[1] !== current_task()
+        return with(_OPEN_SECTIONS => (current_task(), String[])) do
+            return run_in_section(body, name)
+        end
+    end
+    sections = current[2]
+    push!(sections, name)
+    try
+        return body()
+    finally
+        pop!(sections)
+    end
+end

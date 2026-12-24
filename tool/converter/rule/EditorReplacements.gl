@@ -3,3 +3,56 @@
 # replaces ProjecturedKernel.CellModule._CELL_WRITER_CHECK_ENABLED hash 467c85e1d22899e3
 # A program of Giulia has no preferences, so the check of the writer has its default, which is on.
 const _CELL_WRITER_CHECK_ENABLED = true
+
+# adds ProjecturedKernel.CellModule._COMPUTING_STACK
+# Giulia has no store of a task. So a scoped value has the list of the cells that compute now, together with the task that computes them.
+const _COMPUTING_STACK = ScopedValue{Union{Nothing,Tuple{Task,Vector{ReactiveCell}}}}(nothing)
+
+# replaces ProjecturedKernel.CellModule._get_computing_stack() hash c6d13d0b8f7a9768
+# A new task gets the scoped values of its maker, and in Julia it starts with an empty list. So the list of another task counts as an empty one.
+function _get_computing_stack()
+    current = _COMPUTING_STACK[]
+    if current === nothing || current[1] !== current_task()
+        return ReactiveCell[]
+    end
+    return current[2]
+end
+
+# replaces ProjecturedKernel.CellModule.run_without_cell_tracking(f) hash 15920881109f278d
+# The scoped value gets an empty list while `f` runs, as the store of the task does in Julia.
+function run_without_cell_tracking(f)
+    if isempty(_get_computing_stack())
+        return f()
+    end
+    return with(f, _COMPUTING_STACK => (current_task(), ReactiveCell[]))
+end
+
+# replaces ProjecturedKernel.CellModule._bring_up_to_date!(c::ReactiveCell, in_check::Bool = false) hash 22b4c99f6661de86
+# A scoped value changes only inside a `with`, so the first cell that computes in a task opens the scope. Each cell that computes inside it uses the same list.
+function _bring_up_to_date!(c::ReactiveCell, in_check::Bool = false)::Nothing
+    current = _COMPUTING_STACK[]
+    if current === nothing || current[1] !== current_task()
+        return with(_COMPUTING_STACK => (current_task(), ReactiveCell[])) do
+            return _bring_up_to_date!(c, in_check)
+        end
+    end
+    if c.state === _MAYBE_INVALID() && _check_dependencies!(c, in_check)
+        return nothing
+    end
+    if c.state === _CHECKING()
+        throw(CellCycleException(c))
+    end
+    _recompute!(c)
+    return nothing
+end
+
+# replaces ProjecturedKernel.CellModule.find_cell_fault_scope() hash 3a93503f0a5a1a83
+# It takes the list of the cells from the scoped value, and makes no entry in a store.
+function find_cell_fault_scope()
+    current = _FAULT_SCOPE[]
+    stack = _get_computing_stack()
+    if !isempty(stack) && (current === nothing || stack !== current[2] || length(stack) > current[3])
+        return _get_computation_fault_scope(stack[end].computation)
+    end
+    return current === nothing ? nothing : current[1]
+end

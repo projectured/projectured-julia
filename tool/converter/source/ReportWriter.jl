@@ -163,12 +163,12 @@ end
 function write_replacements(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     isempty(program.replacements) && return nothing
     println(io, "## The replacements\n")
-    println(io, "A replacement is a definition that Giulia has in a form of its own. An old one replaces a definition that changed. The converter does not use it, and refuses the definition. A person then compares both forms, and writes the hash of today into the replacement.\n")
+    println(io, "A replacement is a definition that Giulia has in a form of its own. An old one replaces a definition that changed. The converter does not use it, and refuses the definition. A person then compares both forms, and writes the hash of today into the replacement. An added constant is one that only the replacements need.\n")
     states = Dict(:used => "used", :old => "**old**", :unknown => "**no definition has this name**")
     rows = map(program.replacements) do use
         refusal = use.state === :used ? find_replacement_refusal(program, answer, use) : nothing
-        state = refusal === nothing ? states[use.state] : string("**refused by Giulia**: ", refusal)
-        (string("`", use.replacement.definition, "`"), state, isempty(use.hash) ? "-" : string("`", use.hash, "`"), use.replacement.reason, string("`", use.replacement.place, "`"))
+        state = refusal === nothing ? is_added(use.replacement) && use.state === :used ? "added" : states[use.state] : string("**refused by Giulia**: ", refusal)
+        (string("`", use.replacement.definition, "`"), state, isempty(use.hash) ? "-" : string("`", use.hash, "`"), use.replacement.reason, string("`", get_place(use.replacement), "`"))
     end
     write_table(io, ["Definition", "State", "Hash of today", "Reason", "Place"], rows; numbers = 1:0)
     return nothing

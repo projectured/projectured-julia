@@ -13,22 +13,36 @@
 # The hash is that of the Julia definition without its comments, and after the macros of the
 # program. When the definition changes, the replacement is old, and the converter refuses the
 # definition until a person looks at both.
+#
+# A replacement can need a constant that the Julia program does not have, such as a scoped
+# value. An added constant has a name of the program and no hash:
+#
+#     # adds SampleProgram._OPEN_SECTIONS
+#     # Giulia has no store of a task.
+#     const _OPEN_SECTIONS = ScopedValue{Union{Nothing, Vector{String}}}(nothing)
 
 """
 A replacement. `definition` names the Julia definition that it replaces, as
-`get_definition_name` gives it, and `place` is its file with the line.
+`get_definition_name` gives it, or the constant that it adds. `hash` is empty for an added
+constant.
 """
 struct Replacement
     definition::String
     hash::String
     reason::String
     text::String
-    place::String
+    file::String
+    line::Int
 end
+
+"Whether the replacement is a constant that the Julia program does not have."
+is_added(replacement::Replacement) = isempty(replacement.hash)
+get_place(replacement::Replacement) = string(basename(replacement.file), ":", replacement.line)
 
 """
 What a run found about a replacement. `state` is `:used`, `:old` when the Julia definition
-has another hash now, or `:unknown` when no definition of the run has the name. `hash` is
+has another hash now, or `:unknown` when no definition of the run has the name. An added
+constant is `:unknown` when the run has no module with its name. `hash` is
 the hash of today, and `index` is the place of the definition in the program.
 """
 struct ReplacementUse
@@ -42,18 +56,18 @@ function read_replacements(files::Vector{String})
     replacements = Replacement[]
     for file in files
         lines = readlines(file)
-        starts = findall(line -> startswith(line, "# replaces "), lines)
+        starts = findall(line -> startswith(line, r"# (replaces|adds) "), lines)
         for (position, start) in enumerate(starts)
             stop = position == length(starts) ? length(lines) : starts[position+1] - 1
             place = string(basename(file), ":", start)
-            head = match(r"^# replaces (.+) hash (\S+)$", lines[start])
-            head === nothing && error(place, ": write `# replaces <definition> hash <hash>`")
+            head = something(match(r"^# replaces (.+) hash (\S+)$", lines[start]), match(r"^# adds (\S+)()$", lines[start]), Some(nothing))
+            head === nothing && error(place, ": write `# replaces <definition> hash <hash>` or `# adds <constant>`")
             first_line = something(findfirst(line -> !startswith(line, "#"), lines[start+1:stop]), stop - start + 1) + start
             reason = join([strip(line[2:end]) for line in lines[start+1:first_line-1]], " ")
             text = strip(join(lines[first_line:stop], "\n"))
             isempty(reason) && error(place, ": a replacement needs its reason")
             isempty(text) && error(place, ": a replacement needs a definition in Giulia")
-            push!(replacements, Replacement(head[1], head[2], reason, text, place))
+            push!(replacements, Replacement(head[1], head[2], reason, text, file, start))
         end
     end
     allunique(replacement.definition for replacement in replacements) || error("two replacements have one definition")
@@ -102,6 +116,25 @@ function print_code(io::IO, x)
     end
 end
 
+"""
+The definitions of the added constants. Each one has the module of a definition of the program, and a
+value that `use_replacement` puts its text in place of. So the constant gets its name in Giulia
+as each other one does.
+"""
+function make_added_definitions(definitions::Vector{Definition}, replacements::Vector{Replacement})
+    owners = Dict(join(filter(!=(:Main), fullname(owner)), ".") => owner for owner in unique(definition.owner for definition in definitions))
+    added = Definition[]
+    for replacement in filter(is_added, replacements)
+        path, name = match(r"^(?:(.*)\.)?([^.]+)$", replacement.definition)
+        owner = get(owners, path, nothing)
+        owner === nothing && continue
+        isdefined(owner, Symbol(name)) && error(get_place(replacement), ": the program has ", replacement.definition, " already")
+        form = Expr(:const, Expr(:(=), Symbol(name), nothing))
+        push!(added, Definition(:constant, owner, replacement.file, replacement.line, form, form, nothing))
+    end
+    return added
+end
+
 "The replacement of each definition that has one, by the place of the definition, and what the run found about each replacement."
 function match_replacements(names::ProgramNames, definitions::Vector{Definition}, replacements::Vector{Replacement})
     found = Dict{Int, ReplacementUse}(); uses = ReplacementUse[]
@@ -114,13 +147,13 @@ function match_replacements(names::ProgramNames, definitions::Vector{Definition}
     end
     for replacement in replacements
         indices = get(places, replacement.definition, Int[])
-        length(indices) > 1 && error(replacement.place, ": ", length(indices), " definitions have the name ", replacement.definition)
+        length(indices) > 1 && error(get_place(replacement), ": ", length(indices), " definitions have the name ", replacement.definition)
         if isempty(indices)
             push!(uses, ReplacementUse(replacement, :unknown, "", nothing))
             continue
         end
         definition = definitions[only(indices)]
-        hash = compute_definition_hash(definition)
+        hash = is_added(replacement) ? "" : compute_definition_hash(definition)
         use = ReplacementUse(replacement, hash == replacement.hash ? :used : :old, hash, find_defined_thing(names, definition))
         found[only(indices)] = use
         push!(uses, use)

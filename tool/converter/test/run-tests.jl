@@ -13,7 +13,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     find_message_kind, REASON_ROWS, MESSAGE_ROWS, compute_long_number, rename_slot_types, split_types, give_long_numbers!, compute_files_hash,
     compute_definition_hash, read_replacements, run_giulia_server, ask_command, write_replacements, NEED_MESSAGES, compute_method_slot, write_stand_in, add_ending,
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
-    write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults,
+    write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     convert_definition, write_other_form!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need
 
@@ -341,7 +341,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
     end
 
     @testset "a replacement" begin
-        get_use(program) = only(program.replacements)
+        get_use(program, name = "SampleProgram.get_label_size(label::Label)") = only(filter(use -> use.replacement.definition == name, program.replacements))
         @test get_use(BOXES).state === :used
         @test get_sample(:get_label_size, BOXES).text == "function get_label_size(label::Label)\n    return ncodeunits(label.text)\nend"
         @test is_accepted(get_sample(:get_label_size, BOXES))
@@ -367,7 +367,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 write(path, text)
                 @test_throws ErrorException read_replacements([path])
             end
+            # An added constant has the module of the program, and a name that Julia does not have there.
+            write(path, "# adds SampleProgram.LEVEL\n# a reason\nconst LEVEL = 1\n# adds Other.LEVEL\n# a reason\nconst LEVEL = 1\n")
+            known, other = read_replacements([path])
+            definitions = [converted.definition for converted in SAMPLE.definitions]
+            @test_throws "the program has SampleProgram.LEVEL already" make_added_definitions(definitions, [known])
+            @test isempty(make_added_definitions(definitions, [other]))
         end
+        added = get_use(FORMS, "SampleProgram._OPEN_SECTIONS")
+        @test added.state === :used && added.hash == ""
+        @test startswith(get_sample(:_OPEN_SECTIONS, FORMS).text, "const _OPEN_SECTIONS = ScopedValue{") && is_accepted(get_sample(:_OPEN_SECTIONS, FORMS))
+        @test occursin("| `SampleProgram._OPEN_SECTIONS` | added | - |", sprint(write_replacements, FORMS, GiuliaAnswer("0000000", make_verdicts(FORMS), String[])))
     end
 
     @testset "a macro of the program" begin
@@ -440,7 +450,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 120 | 108 | 90.0 % |", report)
+        @test occursin("| methods that a person wrote | 124 | 112 | 90.3 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `sum` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -510,13 +520,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 120 && count_day(first_day, "").accepted == 108
+        @test count_day(first_day, "").methods == 124 && count_day(first_day, "").accepted == 112
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 120 | 120 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 124 | 124 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -534,12 +544,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 106 (88.3 %) | 108 (90.0 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 110 (88.7 %) | 112 (90.3 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
     @testset "the replacements that need a person" begin
-        make_use(state) = ReplacementUse(only(SAMPLE.replacements).replacement, state, "", nothing)
+        make_use(state) = ReplacementUse(first(SAMPLE.replacements).replacement, state, "", nothing)
         @test isempty(find_replacement_faults([make_use(:used), make_use(:unknown)]))      # only the part has the definition
         @test only(find_replacement_faults([make_use(:old), make_use(:old), make_use(:unknown)])) ==
             "The replacement of `SampleProgram.get_label_size(label::Label)` is older than its definition"
@@ -579,7 +589,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "report-boxes.md", "report-forms.md", "report.md"]
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
-                @test counts.tests == counts.same == 8 && counts.checks == counts.same_checks == 66        # each form gives the result of Julia
+                @test counts.tests == counts.same == 8 && counts.checks == counts.same_checks == 67        # each form gives the result of Julia
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)
