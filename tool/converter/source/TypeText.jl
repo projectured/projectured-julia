@@ -295,6 +295,16 @@ function count_needed_parameters(value)
     return something(findfirst(has_same_values, 0:count), count + 1) - 1
 end
 
+"A type before the arguments of a call or of a method. Giulia takes no limit in its braces there."
+function write_called_type!(c::Conversion, value)
+    value isa Type || (add_reason!(c, :type_as_value); return "TypeValue")
+    plain = Base.unwrap_unionall(value)
+    if value isa UnionAll && plain isa DataType && is_own_thing(c.names, (plain.name.module, plain.name.name))
+        any(in(find_own_variables(value)), plain.parameters[1:count_needed_parameters(value)]) && add_reason!(c, :type_parameter)
+    end
+    return write_type_value!(c, value)
+end
+
 "A type in braces. A type variable of the type itself is a limit there, such as `<:Item`."
 function write_type_part!(c::Conversion, part, own::Vector{TypeVar})
     if part isa TypeVar && part in own

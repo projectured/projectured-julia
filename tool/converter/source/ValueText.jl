@@ -368,7 +368,7 @@ function write_call!(c::Conversion, x::Expr)::String
     callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
     get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
     if get_head(callee) === :curly
-        type = write_type!(c, callee)
+        type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
         startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_value!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
         startswith(type, "Vector{") && add_reason!(c, :library_function, "Vector{T}")
@@ -393,9 +393,7 @@ function write_call!(c::Conversion, x::Expr)::String
         return add_form!(c, :library_function, "String(value)", arguments...; detail = "String")
     end
     if kind === :type || kind === :type_value
-        text = write_type_value!(c, meaning.value)
-        kind === :type && is_own_thing(c.names, thing) && add_need!(c, thing, count_values(arguments))
-        return string(text, "(", write_arguments!(c, arguments), ")")
+        return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, arguments), ")")
     end
     if kind !== :function
         return write_value_call!(c, callee, arguments)
@@ -405,6 +403,14 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(get_name(c.names, thing), "(", write_arguments!(c, arguments), ")")
     end
     return write_library_call!(c, meaning, arguments)
+end
+
+"The type that a call makes a value of. The call needs a method of this type."
+function write_constructor!(c::Conversion, value, arguments)
+    plain = Base.unwrap_unionall(value)
+    thing = plain isa DataType ? (plain.name.module, plain.name.name) : nothing
+    thing === nothing || !is_own_thing(c.names, thing) || add_need!(c, thing, count_values(arguments))
+    return write_called_type!(c, value)
 end
 
 "A `new` with fewer values than the struct has fields leaves the last fields without a value."

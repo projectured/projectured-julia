@@ -131,6 +131,7 @@ function test_forms()
         @test SampleProgram.fill_drawer("a") == "1ab2b"
         @test SampleProgram.compare_shelves() == (true, false, false, true, true)
         @test SampleProgram.count_pair(Box(1), Box(2)) == 2
+        @test length(SampleProgram.OpenDrawer(1, "a", nothing).items) == 2
         @test SampleProgram.get_first_width(SampleProgram.double_shape(Box(4))) == 4
     end
 end

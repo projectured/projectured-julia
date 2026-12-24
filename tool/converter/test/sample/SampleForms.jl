@@ -271,6 +271,12 @@ end
 Drawer(key::K, item::T) where {K, T} = put_item!(Drawer{K, T}(key), item)
 const OpenDrawer = Drawer{Int, Any}
 
+function OpenDrawer(key::Int, first_item, last_item)
+    drawer = OpenDrawer(key)
+    push!(drawer.items, first_item, last_item)
+    return drawer
+end
+
 function put_item!(drawer::Drawer{K, T}, item::T) where {K, T}
     push!(drawer.items, item)
     drawer.last_item = item

@@ -94,7 +94,8 @@ function find_defined_thing(names::ProgramNames, definition::Definition)
         callee = get_head(call) === :call ? call.args[1] : call
         get_head(callee) === :curly && (callee = callee.args[1])
         meaning = find_global(c, callee)
-        return meaning === nothing || meaning.kind === :unknown ? nothing : meaning.thing
+        (meaning === nothing || meaning.kind === :unknown) && return nothing
+        return something(find_named_type(meaning), meaning.thing)
     elseif kind === :struct || kind === :abstract_type
         head = kind === :struct ? form.args[2] : form.args[1]
         while get_head(head) in (:<:, :curly); head = head.args[1]; end
@@ -105,6 +106,13 @@ function find_defined_thing(names::ProgramNames, definition::Definition)
         return name === nothing ? nothing : (definition.owner, name)
     end
     return nothing
+end
+
+"The struct or the abstract type that a second name such as `IntBox = Box{Int}` means, or `nothing` for each other name."
+function find_named_type(meaning::Union{Meaning, Nothing})
+    meaning === nothing && return nothing
+    plain = meaning.kind === :type_value ? Base.unwrap_unionall(meaning.value) : nothing
+    return plain isa DataType ? (plain.name.module, plain.name.name) : nothing
 end
 
 function find_constant_name(form)
@@ -298,7 +306,9 @@ function write_method_name!(c::Conversion, callee, thing)
         return string("Base.", make_plain_name(thing[2]))
     end
     find_meaning(c.names, thing...).kind === :type && isabstracttype(find_meaning(c.names, thing...).value) && add_reason!(c, :method_of_abstract_type)
-    get_head(callee) === :curly && return write_type!(c, callee)
+    get_head(callee) === :curly && return write_called_type!(c, compute_type(c, callee))
+    meaning = find_global(c, callee)
+    find_named_type(meaning) === nothing || return write_called_type!(c, meaning.value)
     return get_name(c.names, thing)
 end
 
