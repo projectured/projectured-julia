@@ -15,7 +15,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
-    convert_definition, write_other_form!
+    convert_definition, write_other_form!, tests_missing_type
 
 const SMALL_LIBRARY = read_library_files(joinpath(@__DIR__, "library"))
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
@@ -183,6 +183,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The second forms, which an answer of Giulia asks for.
         convert_again(name, form) = convert_definition(SAMPLE.names, get_sample(name).definition, Set([form])).text
         @test startswith(convert_again(:count_even, :result_type), "function count_even(n::Int)::String\n")
+        @test startswith(convert_again(:find_shape, :result_type), "function find_shape(size::Int)::Union{Nothing,Box,Label}\n")
         @test startswith(convert_again(:apply, :result_type), "function apply(action::Function, value)::Any\n")
         @test occursin("a = value[1]\n    b = value[2]\n", convert_again(:take_open, :by_index))
         @test occursin("for temporary_1 in values\n        a = temporary_1[1]\n        b = temporary_1[2]\n", convert_again(:sum_pairs, :by_index))
@@ -363,13 +364,19 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test find_message_kind("`*` needs two numbers, it gets String and String") === :text_operation
         @test find_message_kind("`-` needs two numbers, it gets Char and Int") === :value_operation
         @test find_message_kind("chosen is Box, Label gives Label") === :type_of_variable
-        @test find_message_kind("push! gives no value") === :no_value
+        @test find_message_kind("push! gives no value") === find_message_kind("make(Any) gives no value; a method that can fit has no `return` with a value") === :no_value
+        @test find_message_kind("the result of find_shape(Int) is Box, Label gives Label") === :open_result
+        @test find_message_kind("a text takes numbers, `Bool`, `Char`, `String`, `Symbol` and `nothing`, typeof gives DataType") === :text_value
         @test find_message_kind("only a tuple or an array gives its parts, value gives Any; test it with `isa` first") === :open_parts
         @test find_message_kind("a text needs a value of an exact type, value gives Any; test it with `isa` first") === :open_text
         @test find_message_kind("another message") === nothing
         # An abstract type stands for a missing struct, and it has no fields. So the message says only that the struct is not there.
         says_missing(message) = occursin(NEED_MESSAGES, message)
         @test says_missing("there is no function or struct sizeof") && says_missing("a value of Label can be no struct with a field size")
+        @test says_missing("refresh! is no function")
+        @test find_message_kind("found gives Tuple{Int,Any}, which has no part 3") === :type_of_variable
+        needs_type(text) = tests_missing_type(typeof(get_sample(:swap))(get_sample(:swap).definition, nothing, 1:1, text, Dict(), Set(), Set()), Set(["Tuple", "NamedTuple", "Int"]))
+        @test !needs_type("if (value isa @NamedTuple{a::Int,b::Tuple{Int,Int}})") && needs_type("if (value isa Tuple{Int,Box})")
         @test !says_missing("`==` needs a value of an exact type, label gives Label; test it with `isa` first")
         @test write_stand_in(SAMPLE.names, (SampleProgram, :Box)) == "abstract type Box <: Shape end"
         @test write_stand_in(SAMPLE.names, (SampleProgram, :Holder)) == "abstract type Holder end"
@@ -380,7 +387,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 82 | 72 | 87.8 % |", report)
+        @test occursin("| methods that a person wrote | 83 | 73 | 88.0 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `sum` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -450,13 +457,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 82 && count_day(first_day, "").accepted == 72
+        @test count_day(first_day, "").methods == 83 && count_day(first_day, "").accepted == 73
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 82 | 82 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 83 | 83 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -474,7 +481,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 70 (85.4 %) | 72 (87.8 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 71 (85.5 %) | 73 (88.0 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -518,7 +525,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "report-boxes.md", "report-forms.md", "report.md"]
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
-                @test counts.tests == counts.same == 4 && counts.checks == counts.same_checks == 44        # each form gives the result of Julia
+                @test counts.tests == counts.same == 4 && counts.checks == counts.same_checks == 45        # each form gives the result of Julia
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)

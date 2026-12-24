@@ -73,11 +73,12 @@ end
 Start a server for the store in `folder`, call `ask` with the file of its command, and stop
 the server. The result is `false` when the server does not start. The server gives each new
 thing a random key, and the order of its checks follows the keys. So a fixed seed is
-necessary for two reports with the same numbers.
+necessary for two reports with the same numbers. The variable `GIULIA_SEED` of the
+environment gives another seed, to test that the numbers do not depend on the order.
 """
 function run_giulia_server(ask, giulia_file::String, folder::String)
     output = Pipe()
-    server = run(pipeline(addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => "1"); stdout = output, stderr = output); wait = false)
+    server = run(pipeline(addenv(Cmd(`$giulia_file start $folder`; dir = dirname(giulia_file)), "GIULIA_SEED" => get(ENV, "GIULIA_SEED", "1")); stdout = output, stderr = output); wait = false)
     close(output.in)
     try
         while !eof(output)
@@ -293,7 +294,7 @@ end
 
 "The names of all types that a text with the definitions `indices` has."
 function find_type_names(program::ConvertedProgram, indices, stand_ins)
-    names = Set{String}(["Vector", "Union", "Type", "Ptr", "Cvoid", "TypeParameter"])
+    names = Set{String}(["Vector", "Union", "Tuple", "NamedTuple", "Type", "Ptr", "Cvoid", "TypeParameter"])
     foreach(name -> push!(names, first(eachsplit(name, '{'))), values(GIULIA_TYPES))
     foreach(thing -> push!(names, get_name(program.names, thing)), stand_ins)
     for index in indices
@@ -309,7 +310,7 @@ a definition is not sent, because the server of Giulia fails on a field of the v
 after the test.
 """
 tests_missing_type(converted::ConvertedDefinition, type_names) =
-    any(test -> any(name -> !(name.match in type_names), eachmatch(r"\w+", test[1])), eachmatch(r" isa ([^()]+)\)", converted.text))
+    any(test -> any(name -> !(name.match in type_names), eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", converted.text))
 
 "One text with a group for each file, and the first line of each definition in it."
 function join_texts(program::ConvertedProgram, indices::Vector{Int}, stand_ins = Set{Thing}())

@@ -115,6 +115,7 @@ function test_forms()
         @test SampleProgram.stop_or_give(3) == 3
         @test_throws ErrorException SampleProgram.stop_or_give(1)
         @test SampleProgram.count_even(3) == "odd"
+        @test SampleProgram.find_shape(2) == Box(2) && (SampleProgram.find_shape(1)::Label).size == 1
     end
 end
 

@@ -41,6 +41,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :type_as_value => ReasonRow("a union or a computed type as a value", "B, step 4"),
     :type_as_argument => ReasonRow("an argument or a field with the type `Type{T}`", "B, step 4"),
     :open_tuple => ReasonRow("the type of a tuple with any number of parts", "A, step 3"),
+    :open_tuple_call => ReasonRow("a call that selects its method by a tuple in a value with an open type", "A, step 3"),
     :named_tuple => ReasonRow("a named tuple or a keyword whose name is a value", "no plan"),
     :open_parts => ReasonRow("parts of a value with an open type, in an assignment to several names", "the converter"),
     :variable_arguments => ReasonRow("a variable number of arguments", "A, step 3"),
@@ -67,9 +68,11 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
+    :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
     :converted_value => ReasonRow("a value that does not fit the type of its place", "no plan"),
-    :type_of_variable => ReasonRow("a variable or a result with values of two types", "a rule of Giulia"),
+    :type_of_variable => ReasonRow("a variable with values of two types", "a rule of Giulia"),
+    :open_result => ReasonRow("a method with results of two types, whose result type Julia does not know", "a rule of Giulia"),
     :no_value => ReasonRow("the value of a function that gives none", "a rule of Giulia"),
     :result_type => ReasonRow("a method that calls itself, without a written result type", "the converter"),
     :field_by_name => ReasonRow("a field whose name is a value, or a question about the fields of a type", "D"),
@@ -107,11 +110,15 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
     r"^only a tuple or an array gives its parts, " => :open_parts,
     r"needs a value of an exact type" => :open_operation,
-    r" has no field |^the result of |^\S+ is .+, .+ gives " => :type_of_variable,
+    r"^the result of " => :open_result,
+    r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
     r"^an array takes the type of its values, " => :open_list,
     r"calls itself (and|through) " => :result_type,
     r" takes no values yet: " => :library_type,
-    r" gives no value$" => :no_value,
+    r" gives no value(;|$)" => :no_value,
+    r"^(`string`|a text) takes " => :text_value,
+    r", which has no part \d+$" => :type_of_variable,
+    r"^only the run knows whether .* by the types in a tuple" => :open_tuple_call,
     r"only a variable, a field or an element can get a value" => :global_state,
     r"^field \S+ needs " => :converted_value,
     r"^`[*^]` needs .*, it gets String" => :text_operation,
@@ -119,14 +126,15 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
-const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_parts => :by_index)
+const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index)
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
 missing struct, and it has no fields. So Giulia says about a field of such a value that no struct
-has it. A call can also give a keyword that only a missing method has.
+has it. A call can also give a keyword that only a missing method has, and `hasmethod` can ask
+for a missing function.
 """
-const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword "
+const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$"
 
 "The message that a function is not there, with its name."
 const MISSING_FUNCTION = r"^there is no function or struct (\S+)$"
@@ -234,6 +242,6 @@ const MACRO_REASONS = Dict{Symbol, Symbol}(
 "The words that no name of a program can be."
 const RESERVED_NAMES = Set{String}(split(
     "baremodule begin break catch const continue do else elseif end export false finally for function global if import let " *
-    "local macro module quote return struct true try using while new requires provides declares isa in where nothing Inf NaN " *
+    "local macro module quote return struct true try using while new requires provides declares keeps maintains restrictions isa in where nothing Inf NaN " *
     "Inf32 NaN32 length push! pop! copy codeunit ncodeunits div rem xor typeof error fix_address! free_address! objectid " *
-    "hasmethod reinterpret sqrt round ccall throw rethrow Int Any Vector Ptr Union Cvoid"))
+    "hasmethod reinterpret sqrt round ccall cglobal throw rethrow Int Any Vector Tuple NamedTuple Ptr Union Cvoid"))
