@@ -843,6 +843,7 @@ did not write, with closures, tuples and assignments to several names first. The
 - [x] Closures and local functions, tuples and named tuples, an assignment to several names.
 - [x] Values that need lines of their own: an `if`, a `let`, a `try`, a block or an assignment inside a value, and a chain of comparisons.
 - [x] Texts with values, `end` in an index, an index with many parts, a range with a step, scoped values, `hasmethod`, methods of a value.
+- [x] A comparison of random methods with their converted text.
 - [ ] The tests of the converter, with Julia 1.14 and 1.12.
 - [ ] The whole report and the report of the cells, with the new numbers here.
 - [ ] A new count when the types with parameters, such as `Box{Int}`, are on `main` of Giulia.
@@ -871,3 +872,23 @@ These points are proposals of the assistant:
   of their own. Giulia joins two variables with one name in some of these cases, so the second one gets a number, as `x_2`.
 - **A sample with results proves the forms.** [SampleForms.jl](../../tool/converter/test/sample/SampleForms.jl) has a function for each form, and its result shows a wrong order or a wrong variable. The tests run in
   Julia and in Giulia, and the daily run compares them. A test of the text alone does not find such a fault.
+
+### The check with random methods
+
+On 2026-12-24 a script made about 24,000 random methods of Julia with assignments, loops, closures, `let`, `try`, tuples, keywords and places on the left side. Each
+method writes down the order of its steps. The script compared the result of a method with the result of its converted text, without the optimizer of Julia. This found
+faults that the sample did not show, and the sample now has a method for each one:
+
+| Form | The fault before |
+|---|---|
+| `object().field += value` | The text computed the object two times. |
+| `a = object.field = value` | Julia computes the value first, and then it sets the places from right to left. The text computed the object first. |
+| `for a in x, b in y` with an assignment to `a` | Julia gives `a` its value again for each `b`. The text kept the new value. |
+| Three variables with one name, one inside the other | The third one could take the name of the first one. |
+| `(y -> (z = y + 1; z * x))(3)` | A `function` with lines had no parentheses in front of its arguments, and Giulia refuses that. |
+
+The last 7,200 methods ran with all corrections. Each one that the table accepts gives the result of Julia, with two kinds of exceptions that are no fault of the converter: the lowering of Julia 1.14
+refuses the text of some methods, and one text has a variable of the method where Julia has a variable of the loop. In Giulia, 1,241 methods of five runs
+pass, and none fails. Most of the methods that Giulia refuses read a variable that can have no value, where Julia throws an error at the run.
+
+The script is not in the repository. It stays a tool of this step until the owner decides about it.
