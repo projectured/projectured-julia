@@ -537,7 +537,9 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
     first_place = callee === nothing ? 1 : 2
     text = join((texts[place] for place in first_place:length(texts) if !haskey(names, place)), ", ")
     isempty(names) || (text = string(text, "; ", join((texts[place] for place in sort!(collect(keys(names)))), ", ")))
-    return callee === nothing ? text : string(texts[1], "(", text, ")")
+    callee === nothing && return text
+    # A `function` with lines of its own needs parentheses before its arguments.
+    return string(startswith(texts[1], "function ") ? string("(", texts[1], ")") : texts[1], "(", text, ")")
 end
 
 """

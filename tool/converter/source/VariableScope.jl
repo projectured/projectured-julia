@@ -131,7 +131,11 @@ function add_variable!(c::Conversion, name::Symbol, kind::Symbol)
         return can_share ? get(c.variable_kinds, text, kind) === kind : !haskey(c.variable_kinds, text)
     end
     text = is_free(plain) ? plain : first(string(plain, "_", number) for number in Iterators.countfrom(2) if is_free(string(plain, "_", number)))
-    kind === :argument || (c.variable_kinds[text] = kind)
+    if kind !== :argument
+        c.variable_kinds[text] = kind
+        # The variable that this one hides has its value again after the scope, so its name stays taken.
+        haskey(c.locals, name) && (c.locals[gensym(name)] = c.locals[name])
+    end
     return c.locals[name] = text
 end
 

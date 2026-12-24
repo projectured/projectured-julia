@@ -59,6 +59,9 @@ function call_local(count::Int)
     return double(count) + walk(count)
 end
 
+"A call of a closure that has lines of its own."
+call_at_once(x::Int) = (y -> (z = y + 1; z * x))(3)::Int
+
 take_apart(pairs::Vector{Tuple{Int, Int}}) = apply_two(((a, b)::Tuple{Int, Int}, c) -> a * b + c, pairs[1], 5)
 ignore_value(value) = apply(_ -> 7, value)
 default_action(value::Int; action = x -> (y = x; y + 1)) = action(value)::Int
@@ -111,6 +114,16 @@ function keep_place_order(counter::Counter)
     return string(join_letters(letters), last_value, counter.count, counter.items[1], counter.items[2])
 end
 
+"The object on the left side runs one time, and before the value."
+function keep_object(counter::Counter)
+    letters = String[]
+    find_counter!(letters, counter).count += 2
+    result = find_counter!(letters, counter).count = note!(letters, "v", counter.count + 1)::Int
+    return string(join_letters(letters), result)
+end
+
+find_counter!(letters::Vector{String}, counter::Counter) = (push!(letters, "x"); counter)
+
 "The place on the left side needs lines, and the value still runs first."
 function keep_parts_order(items::Vector{Int})
     letters = String[]
@@ -152,6 +165,31 @@ function read_until(items::Vector{Int}, last::Int)
         count += item
     end
     return count
+end
+
+"The first variable gets its value again for each value of the second."
+function change_outer_variable(count::Int)
+    total = 0
+    for a in 1:count, b in a:count
+        total += 10a + b
+        a = 5
+    end
+    return total
+end
+
+"Four variables have the name `value`, and each one keeps its own value."
+function hide_twice(count::Int)
+    value = 1; total = 0
+    for value in 1:count
+        for value in 3:4
+            for _ in 1:1
+                local value = 9
+                total += value
+            end
+        end
+        total += 100value
+    end
+    return (total, value)
 end
 
 function find_divisor(x::Int, y::Int)

@@ -91,6 +91,10 @@ function test_forms()
         @test SampleProgram.keep_keyword_order(true) == "qprtvuabcde"
         @test SampleProgram.keep_keyword_order(false) == "qpstvuabde"
         @test SampleProgram.keep_place_order(SampleProgram.Counter(1, [1, 2])) == "cabdefghilmjkon3213"
+        @test SampleProgram.keep_object(SampleProgram.Counter(1, [1, 2])) == "xvx4"
+        @test SampleProgram.call_at_once(2) == 8
+        @test SampleProgram.change_outer_variable(2) == 45
+        @test SampleProgram.hide_twice(2) == (336, 1)
         @test SampleProgram.keep_parts_order([1, 2]) == "ba819"
         @test SampleProgram.keep_condition(true) == "truetruea"
         @test SampleProgram.keep_condition(false) == "falsetrueb"

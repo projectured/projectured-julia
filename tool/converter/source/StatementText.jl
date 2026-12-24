@@ -57,7 +57,9 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :break || head === :continue
         write_line!(c, string(head))
     elseif head === :(=)
-        write_assignment!(c, items[1], items[2], goal)
+        is_place(target) = !(target isa Symbol) && !is_signature(target)
+        targets, value = split_chain(x)
+        length(targets) > 1 && any(is_place, targets) ? write_chain!(c, targets, value, goal) : write_assignment!(c, items[1], items[2], goal)
     elseif haskey(COMPOUND_OPERATORS, head)
         place = make_simple_place!(c, items[1])
         write_assignment!(c, place, Expr(:call, COMPOUND_OPERATORS[head], place, items[2]), goal)
@@ -175,6 +177,24 @@ function write_while!(c::Conversion, condition, body)
     return nothing
 end
 
+"The left sides of `a = b = value`, and the value."
+function split_chain(x::Expr)
+    targets, value = Any[x.args[1]], x.args[2]
+    while get_head(value) === :(=) && !is_local_function(value)
+        push!(targets, value.args[1])
+        value = value.args[2]
+    end
+    return targets, value
+end
+
+"Julia computes the value of `a = list[1] = value` first, and then it sets the places from right to left."
+function write_chain!(c::Conversion, targets, value, goal::Goal)
+    name = make_variable!(c)
+    write_assignment!(c, name, value, nothing)
+    foreach(target -> write_assignment!(c, target, name, nothing), reverse(targets))
+    return write_goal!(c, c.locals[name], goal)
+end
+
 function write_assignment!(c::Conversion, target, value, goal::Goal)
     if target isa Symbol
         is_unused_name(target) && return write_statement!(c, value, goal)
@@ -196,15 +216,16 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         write_parts!(c, target, text)
         return write_goal!(c, text, goal)
     end
+    # The goal and the place use the value, so it gets a variable when it is no simple one.
+    write_part!(item) = (text = write_value!(c, item); item === value && goal !== nothing && !is_simple(value) ? keep_value!(c, text) : text)
     if head === :. && length(target.args) == 2 && target.args[2] isa QuoteNode && target.args[2].value isa Symbol && find_global(c, target) === nothing
         # Julia computes the object of a field first, and then the value.
-        object, text = write_values!(c, Any[target.args[1], value])
+        object, text = write_in_order!(write_part!, c, Any[target.args[1], value])
         place = string(object, ".", make_plain_name(target.args[2].value))
     else
         # For an element, Julia computes the value first, and then the list and the index.
-        text, place = write_values!(c, Any[value, target])
+        text, place = write_in_order!(write_part!, c, Any[value, target])
     end
-    goal === nothing || is_simple(value) || (text = keep_value!(c, text))
     write_line!(c, string(place, " = ", text))
     return write_goal!(c, text, goal)
 end
@@ -212,13 +233,16 @@ end
 "The name of a variable that gets a value. A global variable has a reason."
 write_target_name!(c::Conversion, name::Symbol) = haskey(c.locals, name) ? c.locals[name] : write_global_target!(c, name)
 
+"Whether `x` is a simple value, or a sum such as `index + 1`, which can run two times."
+is_simple_index(c::Conversion, x) = is_simple(x) || get_head(x) === :call && all(is_simple, x.args[2:end]) &&
+    (meaning = find_global(c, x.args[1]); meaning !== nothing && meaning.value in (+, -, *, length))
+
 "The left side of `+=`, whose parts run one time in Julia. Each part that is no simple value gets a variable."
 function make_simple_place!(c::Conversion, place)
     get_head(place) in (:ref, :.) && !is_simple(place) || return place
     parts = place.head === :. ? 1 : length(place.args)
-    is_index(x) = is_simple(x) || get_head(x) === :call && all(is_simple, x.args)
     values = map(place.args[1:parts]) do part
-        is_index(part) && return part
+        is_simple_index(c, part) && return part
         name = make_variable!(c)
         write_statement!(c, Expr(:(=), name, part), nothing)
         return name
@@ -238,9 +262,20 @@ function write_loop!(c::Conversion, iteration, body)
     return nothing
 end
 
-"The loop over the first list of `parts`, with the loops over the others inside."
-function write_loop_part!(c::Conversion, parts, body)
-    isempty(parts) && return write_in_scope!(() -> write_statement!(c, body, nothing), c, :block, body)
+"""
+The loop over the first list of `parts`, with the loops over the others inside. `outer` has the
+variables of the loops around the last one. In `for a in x, b in y`, Julia gives `a` its value
+again for each `b`, so a body that assigns `a` gets a copy of it.
+"""
+function write_loop_part!(c::Conversion, parts, body; outer = Symbol[])
+    if isempty(parts)
+        changed = intersect(outer, find_scope_names(body; is_deep = true).assigned)
+        values = [write_target_name!(c, name) for name in changed]
+        return write_in_scope!(c, :block, body; arguments = changed) do
+            foreach((name, value) -> write_line!(c, string(c.locals[name], " = ", value)), changed, values)
+            write_statement!(c, body, nothing)
+        end
+    end
     target, values = parts[1].args
     text = write_iterated!(c, values)
     write_in_scope!(c, :block; arguments = find_target_names(target)) do
@@ -258,7 +293,8 @@ function write_loop_part!(c::Conversion, parts, body)
         write_line!(c, string("for ", name, " in ", text))
         c.depth += 1
         foreach(((temporary, part),) -> write_parts!(c, part, temporary), inner)
-        write_loop_part!(c, parts[2:end], body)
+        names = filter(name -> !is_unused_name(name), find_target_names(target))
+        write_loop_part!(c, parts[2:end], body; outer = length(parts) == 1 ? setdiff(outer, names) : union(outer, names))
         c.depth -= 1
         write_line!(c, "end")
     end
