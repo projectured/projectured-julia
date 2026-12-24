@@ -1023,13 +1023,13 @@ definitions of the editor need one of them. Nothing in the report named them. Th
 
 ### The forms on the path of a reactive cell
 
-**Eight forms come together.** A read of a reactive cell reaches 78 definitions, and on 2026-12-24 Giulia 39fd2f2b did not accept 28 of them, before the replacement of `_run_computation`. Without any one of these eight forms, only 2 of the 90 tests of
-the cells can run:
+**Eight forms come together.** A read of a reactive cell reaches 78 definitions, and on 2026-12-24 Giulia 39fd2f2b did not accept 28 of them, before the replacement of `_run_computation`. Without any one of these eight forms, only the one test of
+today can run, of the 90 tests of the cells:
 
 | The form | Where the cells use it | Plan of Giulia |
 |---|---|---|
 | a `new` that leaves a field without a value | the struct `ReactiveCell` | D, step 7 |
-| `isdefined(cell, :value)` | `_recompute!`, `_is_same_plain_value` | D, step 3, the branch `names-as-values` |
+| `isdefined(cell, :value)`, and with it `getfield` and `fieldnames` | `_recompute!`, `_is_same_plain_value` | D, step 3, the branch `names-as-values` |
 | `ismutable(value)` | `_capture_fault_scope`, for each computation | the operations, step 6 |
 | functions for arrays: `isempty`, `eachindex`, `in`, `any`, `foreach`, `findfirst`, `empty!`, `resize!`, `sort!` | the lists of the readers and of the dependencies | A, part 5.2 |
 | `isbits(value)` | `_is_plain_value` | A, step 5 |
@@ -1039,18 +1039,22 @@ the cells can run:
 
 The scope of `ismutable` can have any type. The tests give structs that are mutable, structs that are not, and symbols. Julia answers `true` for a symbol and for a text.
 
-| The forms that Giulia has | Tests of 90 that can run |
-|---|---:|
-| those of today | 1 |
-| and the eight forms | 27 |
-| and `convert` | 47 |
-| and `Ref` | 58 |
-| and `peek` | 63 |
-| and the print | 67 |
-| and a matrix | 72 |
-| and a list from a rule | 76 |
+| The forms that Giulia has | Tests of 90 that can run | Without a replacement of `(scoped::_FaultScopedComputation)()` |
+|---|---:|---:|
+| those of today | 1 | 1 |
+| and the eight forms | 26 | 14 |
+| and `convert` | 45 | 31 |
+| and `Ref` | 55 | 41 |
+| and `peek` | 58 | 44 |
+| and the print | 61 | 47 |
+| and a matrix, a list from a rule and other functions for arrays | 68 | 54 |
+| and `@spawn` | 75 | 55 |
 
-The numbers are upper limits. They count with the replacements of the store of the task and of `_run_computation`.
+The numbers are upper limits. They count with the replacements of the store of the task and of `_run_computation`. The last column leaves out each test that calls a computation with a fault scope. A run of the tests in Julia
+gives these tests, because the converter does not follow the call of a value.
+
+**A correction of the numbers.** This table first said 27 and 47. The count had `@spawn`, `Task` and `@atomic` in one group, so it took `@spawn` as given with `@atomic`. Two of the 47 tests use `Threads.@spawn`: "a read on
+another task records no reader" and "with no owner nothing is checked". Ten of the 90 tests need `@spawn`, and one of them also needs `Channel{Nothing}`.
 
 **A correction.** The first table of this section said that 74 tests can run with a `new` without a value and other forms. The converter does not know which method `cell[]` selects, so that count did not have the read and
 the write of a reactive cell. A test that reads a cell now also needs their methods.
@@ -1119,11 +1123,11 @@ The other definitions of the part use six more forms, and a read does not reach 
 - `collect(T, items)` and `collect(items)` with an open type, in `ImmutableList`
 - `size(items)` with a `Vector{T}`, in `ImmutableList`
 
-**The 47 tests that can run with the eight forms and `convert`:**
+**The 45 tests that can run with the eight forms and `convert`:**
 
-- **`test_cell`, 19 tests:** a MutableCell rejects a written Computation; a computation that reads a provisional cell is provisional up the chain; a cycle through a check throws
+- **`test_cell`, 18 tests:** a MutableCell rejects a written Computation; a computation that reads a provisional cell is provisional up the chain; a cycle through a check throws
   CellCycleException; a failure that a provisional value caused is provisional also for the reader that catches it; a new computation makes a reader that is valid invalid; a new computation of
-  a failed cell runs at the next read; a new computed cell holds nothing until its first read; a read on another task records no reader; a typed cell keeps its value until the first read of a
+  a failed cell runs at the next read; a new computed cell holds nothing until its first read; a typed cell keeps its value until the first read of a
   new computation; a value that stays the same but becomes final reaches the readers; a write of its own cell inside a run makes the cell final; a write that does not convert leaves a typed
   computed cell as it was; an exception in a check reaches the computation of the reader; get cell value type; has dependent cells; is computed cell; make similar cell keeps the kind and the
   value type; mark computation provisional needs a computation that records its reads; set cell value.
@@ -1133,9 +1137,38 @@ The other definitions of the part use six more forms, and a read does not reach 
   stays and takes the fault; a scope set inside a running computation takes its place; a scope that does not take the fault lets it go on; a scope that is not mutable stays; a scope with no
   method takes no fault; an interrupt passes every scope; an untracked cell hands its fault to its scope; find cell fault scope answers the scope of a computation made now; the innermost
   computation that throws hands the fault to its scope; the value comes back when the computation works.
-- **`test_cell_writer_check`, 2 tests:** the checks of the function itself; with no owner nothing is checked.
+- **`test_cell_writer_check`, 1 test:** the checks of the function itself.
 - **`test_untracked_cell`, 8 tests:** a cell that computes inside keeps its own dependencies; a computation runs at each read; a read deep inside the computation records no edge; a reader
   records no edge; a struct of untracked cells; an untracked cell inside an untracked cell; run without cell tracking outside a computation; the stack comes back after an error.
+
+### The conversion of a value
+
+**Two definitions of the cells call `convert(T, value)`:** the write of a reactive cell and the constructor of `UntrackedCell`. A run of the four test functions of the cells in Julia shows each call. The type `T` is `Any`, `Int` or `Float64`. For `Any`,
+the value stays as it is. For `Int` and `Float64`, the value is a number. The write of `2.5` into an `Int` gives the `InexactError` that a test expects. No test of the cells reaches one of the ten own methods of `convert` that the editor has.
+
+**Giulia has a form for this today.** A place with a type changes a number into its type, also for a value of an open type. These two forms give the result of Julia in ten small tests with Giulia 39fd2f2b. The types were `Int`, `Any`, `String`, `Symbol`,
+`Union{Nothing,Int}`, `Vector{Int}` and an own struct, and two tests expect the `InexactError` and the `MethodError`:
+
+- `T[value][1]`, an array with one element
+- `Converted{T}(value).value`, a struct with one field, which the converter must add to the program
+
+A call of a function with the result `::T` does not work yet: the selection of a method with type parameters for a value of the type `Any` comes with part 3 of step 4 of plan B. `name::T = value` is no form of Giulia.
+
+*A proposal of the assistant:* the converter writes `convert(T, value)` as `T[value][1]`. Then the tests of the cells need no change of Giulia for `convert`. It costs one array for each write of a cell, until Giulia has `convert` as a function. A value
+that Julia changes with an own method, or an array of another type, stops the run or throws. So no wrong result can hide. The JSON editor needs the own methods, and the owner decides about them before it.
+
+- [ ] The owner decides about this form of `convert`.
+
+### The atomic fields
+
+*A proposal of the session "Giulia tasks":* the converter writes `@atomic x` with one argument as `x`, for the field, the read and the write. Then Giulia needs seven forms for the cells, and not eight.
+
+- **It is right while all tasks of a program run on one thread.** With threads, which are step 5 of plan E, the plain form is a race. So a check must ask Giulia for `@atomic`, and fail when Giulia has it. Then the converter writes the real form.
+- **`mark_library_macros` is the right place.** It already changes `@async` and `@lock`, and it sees the field, the read and the write.
+- **`@atomic x.count += value()` must stay refused.** In Julia, ten tasks whose `value()` waits give 10 with `@atomic` and 1 without it. The editor has no such use: its 25 lines with `@atomic` are 4 fields, plain reads and plain writes.
+- **The value of a write differs:** `@atomic x.count = 2` gives `2.0` for a field `Float64`, and `x.count = 2` gives `2`. None of the 4 fields is a number, so this does not reach the editor.
+
+- [ ] The owner decides about this form of `@atomic`.
 
 ### The store of the task
 
@@ -1160,7 +1193,7 @@ Julia source, because each computation would then open a scope in Julia too.
 - [ ] Another form for `record_paint_fault!`. A proposal of the assistant: the renderer gives it the list of the calls as an argument, as `_keep_held_fault!` gets it.
 - [ ] The tests of the cells with these replacements in Giulia. They can run when Giulia has the eight forms above.
 - [ ] The call of a computation that has a fault scope, `(scoped::_FaultScopedComputation)()` in `CellFaultScope.jl`. It asks for the worlds of Julia, which Giulia does not have, so it needs a replacement.
-  The converter can not replace it yet: a replacement finds its definition by the name, and this method has none. Most of the 18 tests of `test_cell_fault_scope` call it. So the number 47 above is an upper limit for them too.
+  The converter can not replace it yet: a replacement finds its definition by the name, and this method has none. Of the 45 tests above, 14 call it, so only 31 of them can run without this replacement.
 
 Giulia now knows the type of the list. So it refuses two methods that it accepted before, `_record_read!` and `is_computation_running`: they call `isempty` for an array, which comes with part 5.2 of plan A.
 
