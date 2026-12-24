@@ -1079,8 +1079,9 @@ pull request, except a push that changes only `plan/`:
   example `test_json()` in `package/ProjecturedJSONTest`. A suite that uses a
   package that its `Project.toml` does not name fails there, and passes in
   `environment/all`, where AutoIntegration finds every trigger as a direct
-  dependency. Two jobs run the umbrella's suite: `test_integration()` and
-  `test_repository()`.
+  dependency. Six jobs run the umbrella's suite: `test_integration()` in five
+  groups of parts, so that each job ends before its limit of 180 minutes, and
+  `test_repository()`. The jobs select their parts by name with `only` and `skip`.
 - Each job collects the coverage of the files of this repository and sends it
   to Codecov. SDL draws with `SDL_VIDEODRIVER=offscreen`, because the runner
   has no display.
