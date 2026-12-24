@@ -1,0 +1,33 @@
+# A lock for the tasks, as in the library of Giulia. The bodies are shorter.
+
+mutable struct ReentrantLock₄₀
+    is_locked::Bool
+    function ReentrantLock()
+        return new(false)
+    end
+end
+
+function islocked₄₁(owned::ReentrantLock)::Bool
+    return owned.is_locked
+end
+
+function lock₄₂(owned::ReentrantLock)
+    owned.is_locked = true
+end
+
+function lock₄₂(action::Function, owned::ReentrantLock)
+    lock(owned)
+    try
+        return action()
+    finally
+        unlock(owned)
+    end
+end
+
+function unlock₄₃(owned::ReentrantLock)
+    owned.is_locked = false
+end
+
+function istaskdone₄₄(task::Task)::Bool
+    return task.state !== :runnable
+end

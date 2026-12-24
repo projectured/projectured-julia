@@ -653,12 +653,12 @@ not give the cells everything. Three needs come in addition to `c[]`. All of the
 **Each computed cell uses the first row.** So the 350 checks of section 7 that need only the first language steps also wait
 for it. Three answers are possible, and step 3 must choose one:
 
-1. a replacement for a program with one task, which keeps the stack of the computations in a global value;
+1. a replacement in the converter, which keeps the stack of the computations in a scoped value;
 2. the part of plan E with the store of the task comes earlier;
 3. the Julia source gets another form.
 
 *The recommendation of the assistant:* the first one, because it needs no change of the language and of the order of the
-plans. The replacement goes away when plan E has its tasks. The check of the writer can then be off in Giulia until that day.
+plans. Section 20 has its form.
 
 ## 15. The daily run of part 3
 
@@ -992,4 +992,24 @@ The other things that a reactive cell needs:
 | `convert(T, value)` | the constructor of `UntrackedCell` |
 | `*` of two texts | the message of `mark_computation_provisional!` |
 
-Section 14 has the three possible answers for the store of the task. Step 3 must choose one.
+### The store of the task
+
+Section 14 has the three possible answers. Step 3 must choose one, and the question is open for the owner since 2026-12-24.
+
+- **Giulia has no global value that can change,** so a replacement needs a scoped value. This corrects the first text of section 14. Plan E of Giulia also says that the uses of `task_local_storage` in the
+  editor become scoped values.
+- **Four definitions get a replacement:** `_get_computing_stack`, `run_without_cell_tracking`, `find_cell_fault_scope` and `_recompute!`. The last one must open the scope, because a scoped value changes only inside a `with`.
+- **The list must know its task.** A new task of Giulia gets the scoped values of its maker, and in Julia its list is empty. Without this rule, a read in the new task writes down the computation of its maker as the reader.
+
+*The recommendation of the assistant* is this replacement. *Rejected:* `task_local_storage` in the library of Giulia, because it needs plan C and plan E and is against plan E. *Rejected:* another form of the
+Julia source, because each computation would then open a scope in Julia too.
+
+### The tasks
+
+The table of the converter was old here. `main` of Giulia has `Task`, `@async` and `errormonitor` in the language, and locks, conditions, events and timers in its library. The converter now writes them:
+
+- `@async value` becomes `schedule(Task(function () … end))`, which has the same meaning in Julia.
+- `@lock owned value` becomes the `try` with `finally` that Julia makes of it.
+- A type of Julia that the library of Giulia has, such as `ReentrantLock`, keeps its name. `Threads.Condition` is `LockedCondition` there.
+
+`@spawn`, `@atomic` and `Threads.Atomic` wait for step 5 of plan E, and `Channel{T}` for the type of its values.

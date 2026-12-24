@@ -223,6 +223,7 @@ call. Giulia did not get this method then, so the message says nothing about the
 """
 function find_library_gap(program::ConvertedProgram, message::String)
     found = match(r"^there is no ((\w+!?)\((.*)\)); ", message)
+    found !== nothing && found[2] in program.names.library.types && return String(found[1])
     found !== nothing && haskey(program.names.library.functions, found[2]) || return nothing
     types = [find_julia_type(program.names, part) for part in split_types(found[3])]
     return has_own_method(program.names, getglobal(Base, Symbol(found[2])), types) ? nothing : String(found[1])

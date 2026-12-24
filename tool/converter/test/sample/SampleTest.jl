@@ -136,6 +136,12 @@ function test_forms()
         @test SampleProgram.get_first_width(SampleProgram.double_shape(Box(4))) == 4
     end
 
+    @testset "tasks" begin
+        @test SampleProgram.add_in_tasks([1, 2]) == (3, 6)
+        @test SampleProgram.read_with_lock(ReentrantLock(), number -> number + 1) == (2, false)
+        @test SampleProgram.start_later(Task(() -> 5))
+    end
+
     @testset "definitions of a macro" begin
         @test SampleProgram.use_lamp() == (true, true, true)
         @test SampleProgram.double_square(3) == 18

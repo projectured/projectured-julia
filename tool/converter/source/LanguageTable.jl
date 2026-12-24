@@ -166,7 +166,11 @@ const GIULIA_TYPES = Dict{Any, String}(
     MethodError => "MethodError", UndefKeywordError => "UndefKeywordError",
     StackOverflowError => "StackOverflowError", FieldError => "FieldError", TypeError => "TypeError",
     UndefRefError => "UndefRefError", OverflowError => "OverflowError", InterruptException => "InterruptException",
+    Task => "Task", TaskFailedException => "TaskFailedException", Base.Condition => "Base.Condition",
     Ptr{UInt8} => "Ptr{UInt8}")
+
+"The types of Julia that the library of Giulia has with another name, because a definition there has no module."
+const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition")
 
 "The operators of Julia that Giulia has. The number is the count of the values."
 const GIULIA_OPERATORS = Dict{Any, String}(
@@ -183,7 +187,7 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     rethrow => "rethrow", GC.gc => "GC.gc", popfirst! => "popfirst!", isless => "isless", string => "string",
     parse => "parse", tryparse => "tryparse", time => "time", time_ns => "time_ns", sleep => "sleep",
     yield => "yield", current_task => "current_task", schedule => "schedule", wait => "wait", fetch => "fetch",
-    notify => "notify")
+    notify => "notify", errormonitor => "errormonitor")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
 const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc])

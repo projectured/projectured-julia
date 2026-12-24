@@ -362,3 +362,36 @@ end
 
 "A method for the type of one function. Giulia has no name for such a type."
 get_power(::typeof(double_square)) = 2
+
+# ── tasks ──
+
+"The sum of the numbers and the sum of their doubles, with a task for each number."
+function add_in_tasks(numbers::Vector{Int})
+    total = 0
+    owned = ReentrantLock()
+    tasks = Task[]
+    for number in numbers
+        push!(tasks, @async begin
+            lock(owned) do
+                total += number
+            end
+            number * 2
+        end)
+    end
+    doubled = 0
+    for task in tasks
+        doubled += fetch(task)::Int
+    end
+    return (total, doubled)
+end
+
+function read_with_lock(owned::ReentrantLock, action::Function)
+    value = @lock owned action(1)
+    return (value::Int, islocked(owned))
+end
+
+function start_later(task::Task)
+    schedule(task)
+    wait(task)
+    return istaskdone(task)
+end

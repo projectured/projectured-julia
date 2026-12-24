@@ -23,16 +23,18 @@ The library of a checkout of Giulia.
 - `folder`: its files, or an empty text for a program without a library.
 - `names`: the names of all its things. A thing of the program with such a name gets another one.
 - `functions`: its functions by their names.
+- `types`: the names of its structs.
 - `long_numbers`: the long numbers of its things and of its methods, which stay as they are.
 """
 struct GiuliaLibrary
     folder::String
     names::Set{String}
     functions::Dict{String, LibraryFunction}
+    types::Set{String}
     long_numbers::Set{String}
 end
 
-GiuliaLibrary() = GiuliaLibrary("", Set(), Dict(), Set())
+GiuliaLibrary() = GiuliaLibrary("", Set(), Dict(), Set(), Set())
 
 "The start of a definition in the files of a program: its kind, its name and its short number."
 const DEFINITION_HEAD = r"^(mutable struct|struct|abstract type|const|function) ([A-Za-z0-9_!]+)([₀-₉]+)"
@@ -42,13 +44,14 @@ read_giulia_library(giulia_file::String) = read_library_files(joinpath(dirname(a
 
 "Read a library from its folder, which has the files that `giulia save` writes for a program."
 function read_library_files(folder::String)
-    library = GiuliaLibrary(folder, Set(), Dict(), Set())
+    library = GiuliaLibrary(folder, Set(), Dict(), Set(), Set())
     for (root, _, files) in walkdir(folder), file in files
         endswith(file, ".gl") || continue
         for line in eachline(joinpath(root, file))
             head = match(DEFINITION_HEAD, line)
             head === nothing && continue
             push!(library.names, head[2])
+            head[1] in ("struct", "mutable struct") && push!(library.types, head[2])
             head[1] == "function" && add_library_method!(get!(LibraryFunction, library.functions, head[2]), line[ncodeunits(head.match)+1:end])
         end
     end

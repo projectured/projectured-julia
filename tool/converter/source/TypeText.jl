@@ -61,6 +61,14 @@ function is_library_function(names::ProgramNames, meaning::Meaning)
     return meaning.kind === :function && haskey(names.library.functions, string(name)) && Base.isexported(Base, name) && getglobal(Base, name) === meaning.value
 end
 
+"The name of a type of Julia that the library of Giulia has too, or `nothing`."
+function find_library_type(names::ProgramNames, value)
+    name = get(LIBRARY_TYPE_NAMES, value) do
+        value isa DataType && isempty(value.parameters) && find_root_module(parentmodule(value)) === Base ? string(nameof(value)) : ""
+    end
+    return name in names.library.types ? name : nothing
+end
+
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
 has_own_method(names::ProgramNames, value::Function, types) =
     any(method -> is_own_module(names, method.module), Base.invokelatest(methods, value, Tuple{types...}))
@@ -242,6 +250,8 @@ end
 
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
+    library_name = find_library_type(c.names, value)
+    library_name === nothing || return library_name
     if value isa Union
         value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")
         return string("Union{", join([write_type_value!(c, part) for part in Base.uniontypes(value)], ","), "}")
