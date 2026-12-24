@@ -430,6 +430,16 @@ function use_sections()
     return (inside::String, in_task::String, describe_sections())
 end
 
+"Whether the `catch` gets the list of the calls that waited at the throw."
+function has_waiting_calls()
+    try
+        stop_first("a stop")
+    catch
+        calls = catch_backtrace()
+        return calls !== nothing
+    end
+end
+
 # ── names ──
 
 "The keyword has the name of a function of Giulia."

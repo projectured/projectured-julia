@@ -1042,6 +1042,86 @@ the write of a reactive cell. A test that reads a cell now also needs their meth
 
 The owner decided on 2026-12-24 that Giulia gets a field without a value.
 
+### The definitions and the tests behind the numbers
+
+**How the count works.** A script takes the verdicts of Giulia 39fd2f2b. It adds a set of forms, and then each definition whose reasons are all in the set counts as accepted. A test can run when each definition that it needs is accepted,
+and so on through all that they need. A definition with `x[]` also needs the method that reads a reactive cell, and one with `x[] = value` needs the method that writes one. The numbers are upper limits, because the checker gives only
+its first error for a definition, and the converter does not follow the call of a closure or of a value.
+
+*A proposal of the assistant:* the report of the converter gets the rule for `x[]` too. Today its column "can run" does not have it.
+
+**The definitions that a read of a reactive cell reaches and that Giulia did not accept.** `_run_computation` has a replacement now.
+
+| Definition | Place | What Giulia does not have |
+|---|---|---|
+| `is_fault_exception` | `FaultDefaults.jl:21` | `OutOfMemoryError` |
+| `ReactiveCell` | `ReactiveCell.jl:46` | a `new` without a value |
+| `_remove_repeated_dependencies!` | `ReactiveCell.jl:163` | `in`, `sort!`, `IdSet`, `eachindex`, `resize!`, `foreach` |
+| `_record_read!` | `ReactiveCell.jl:366` | `isempty(Vector{ReactiveCell})` |
+| `_check_dependencies!` | `ReactiveCell.jl:394` | `eachindex` |
+| `_recompute!` | `ReactiveCell.jl:435` | `isdefined` |
+| `_invalidate_dependents!` | `ReactiveCell.jl:501` | `eachindex` |
+| `_mark_readers_maybe_invalid!` | `ReactiveCell.jl:523` | `eachindex` |
+| `_invalidate_maybe_invalid_readers!` | `ReactiveCell.jl:543` | `eachindex` |
+| `Base.setindex!` | `ReactiveCell.jl:572` | `convert` |
+| `_is_same_plain_value` | `ReactiveCell.jl:589` | `isdefined` |
+| `_is_plain_value` | `ReactiveCell.jl:593` | `isbits` |
+| `_detach_upstream!` | `ReactiveCell.jl:798` | `empty!` |
+| `_sweep_dependents!` | `ReactiveCell.jl:853` | `eachindex`, `resize!` |
+| `_remove_dependent!` | `ReactiveCell.jl:873` | `findfirst` |
+| `_move_dependency_place!` | `ReactiveCell.jl:896` | `eachindex` |
+| `ForeignCellWriteException` | `CellWriterCheck.jl:10` | a field with the type `Type{T}` |
+| `CellWriterCheck` | `CellWriterCheck.jl:30` | `@atomic` |
+| `_is_cell_writer` | `CellWriterCheck.jl:145` | `@atomic`, `any` |
+| `_find_reader_writer_check` | `CellWriterCheck.jl:158` | `eachindex` |
+| `_find_distant_writer_check` | `CellWriterCheck.jl:180` | `eachindex` |
+| `_record_foreign_write!` | `CellWriterCheck.jl:206` | `any` |
+| `_capture_fault_scope` | `CellFaultScope.jl:160` | `ismutable` |
+| `UntrackedCell` | `UntrackedCell.jl:3` | `convert` |
+| `_write_cell_struct_field!` | `CellStruct.jl:75` | `getfield`, `nameof` |
+| `Base.getproperty` | `UntrackedCellTest.jl:10` | `getfield`, `getproperty` |
+| `Base.setproperty!` | `UntrackedCellTest.jl:10` | `setproperty!` |
+
+**The functions for arrays, with the types of their arguments:**
+
+| Function | Types in the cells |
+|---|---|
+| `eachindex(items)`, only as the range of a `for` | `Vector{WeakRef}`, `Vector{_Dependency}` |
+| `isempty(items)` | `Vector{ReactiveCell}`, `Vector{WeakRef}`, `Vector{Task}` |
+| `any(f, items)` | a closure and `Vector{Task}` or `Vector{ForeignCellWriteException}` |
+| `foreach(f, items)` | a closure and `Vector{_Dependency}` |
+| `findfirst(f, items)` | a closure and `Vector{WeakRef}`; the result is an `Int` or `nothing` |
+| `empty!(items)` | `Vector{_Dependency}` |
+| `resize!(items, count)`, only to a smaller length | `Vector{_Dependency}`, `Vector{WeakRef}` |
+| `sort!(items; by, rev = true)` | `Vector{_Dependency}`, with a closure that gives an `Int` |
+| `value in items` | an `AbstractCell` and an `IdSet{AbstractCell}` |
+
+The other definitions of the part use six more forms, and a read does not reach them:
+
+- `task in tasks` with a `Vector{Task}`, in `add_cell_writer!`
+- `copy(writes)` and `empty!(writes)` with a `Vector{ForeignCellWriteException}`, in `take_foreign_cell_writes!`
+- `any(f, dependents)` with a closure and a `Vector{WeakRef}`, in `has_dependent_cells`
+- `collect(T, items)` and `collect(items)` with an open type, in `ImmutableList`
+- `size(items)` with a `Vector{T}`, in `ImmutableList`
+
+**The 47 tests that can run with the eight forms and `convert`:**
+
+- **`test_cell`, 19 tests:** a MutableCell rejects a written Computation; a computation that reads a provisional cell is provisional up the chain; a cycle through a check throws
+  CellCycleException; a failure that a provisional value caused is provisional also for the reader that catches it; a new computation makes a reader that is valid invalid; a new computation of
+  a failed cell runs at the next read; a new computed cell holds nothing until its first read; a read on another task records no reader; a typed cell keeps its value until the first read of a
+  new computation; a value that stays the same but becomes final reaches the readers; a write of its own cell inside a run makes the cell final; a write that does not convert leaves a typed
+  computed cell as it was; an exception in a check reaches the computation of the reader; get cell value type; has dependent cells; is computed cell; make similar cell keeps the kind and the
+  value type; mark computation provisional needs a computation that records its reads; set cell value.
+- **`test_cell_fault_scope`, 18 tests:** a computation given to a cell that exists keeps the scope; a computation made by a running computation takes its scope; a computation made in a scope
+  keeps it; a computation made in an untracked run inside a computation takes its scope; a computation made in an untracked run takes the scope that runs; a computation outside every scope
+  throws as before; a computation whose scope is gone makes its cells with no scope; a mutable scope that nothing holds goes the fault goes to the reader; a mutable scope that something holds
+  stays and takes the fault; a scope set inside a running computation takes its place; a scope that does not take the fault lets it go on; a scope that is not mutable stays; a scope with no
+  method takes no fault; an interrupt passes every scope; an untracked cell hands its fault to its scope; find cell fault scope answers the scope of a computation made now; the innermost
+  computation that throws hands the fault to its scope; the value comes back when the computation works.
+- **`test_cell_writer_check`, 2 tests:** the checks of the function itself; with no owner nothing is checked.
+- **`test_untracked_cell`, 8 tests:** a cell that computes inside keeps its own dependencies; a computation runs at each read; a read deep inside the computation records no edge; a reader
+  records no edge; a struct of untracked cells; an untracked cell inside an untracked cell; run without cell tracking outside a computation; the stack comes back after an error.
+
 ### The store of the task
 
 Section 14 has the three possible answers. The owner decided on 2026-12-24 that the converter puts a scoped value in place of the store of the task. The other points are proposals of the assistant:
@@ -1061,6 +1141,8 @@ Julia source, because each computation would then open a scope in Julia too.
 - [x] A replacement for `_run_computation`. Julia runs a computation again in the newest world, and each call in Giulia takes the newest method. The owner decided this for such places on 2026-12-22.
 - [x] The complete tests of the converter with Julia 1.14 and 1.12: 269 of 269 checks pass in both, with Giulia 39fd2f2b.
 - [ ] The tests of the cells with these replacements in Giulia. They can run when Giulia has the eight forms above.
+- [ ] The call of a computation that has a fault scope, `(scoped::_FaultScopedComputation)()` in `CellFaultScope.jl`. It asks for the worlds of Julia, which Giulia does not have, so it needs a replacement.
+  The converter can not replace it yet: a replacement finds its definition by the name, and this method has none. Most of the 18 tests of `test_cell_fault_scope` call it. So the number 47 above is an upper limit for them too.
 
 Giulia now knows the type of the list. So it refuses two methods that it accepted before, `_record_read!` and `is_computation_running`: they call `isempty` for an array, which comes with part 5.2 of plan A.
 

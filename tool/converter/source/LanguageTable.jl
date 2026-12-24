@@ -187,7 +187,7 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     rethrow => "rethrow", GC.gc => "GC.gc", popfirst! => "popfirst!", isless => "isless", string => "string",
     parse => "parse", tryparse => "tryparse", time => "time", time_ns => "time_ns", sleep => "sleep",
     yield => "yield", current_task => "current_task", schedule => "schedule", wait => "wait", fetch => "fetch",
-    notify => "notify", errormonitor => "errormonitor")
+    notify => "notify", errormonitor => "errormonitor", catch_backtrace => "catch_backtrace")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
 const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc])
