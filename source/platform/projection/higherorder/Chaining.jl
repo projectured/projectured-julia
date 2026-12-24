@@ -47,11 +47,11 @@ source propagate through each layer only when (and as far as) needed.
     sdl_texts = print_document(seq, json_doc)
 """
 struct ChainingProjection <: Projection
-    projections::Vector{Any}
-    ChainingProjection(projections::Vector{Any}) = new(projections)
+    projections::Vector{Projection}
+    ChainingProjection(projections::AbstractVector) = new(projections)
 end
 
-ChainingProjection(ps...) = ChainingProjection(collect(Any, ps))
+ChainingProjection(ps...) = ChainingProjection(collect(Projection, ps))
 
 """
     print_document(seq::ChainingProjection, recursion, input, ctx) -> output

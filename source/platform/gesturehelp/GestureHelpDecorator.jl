@@ -71,7 +71,7 @@ window of id `id` carrying the collected `GestureMap`. Pass a shared `state` to
 keep the toggle stable when the decorator is rebuilt each frame.
 """
 struct GestureHelpDecoratorProjection <: Projection
-    inner::Any
+    inner::Projection
     state::GestureHelpState
     id::Symbol
     title::String

@@ -40,14 +40,14 @@ a dispatch table that sends a document back into the outer recursion.
                               Any          => NestingProjection())
 """
 struct NestingProjection <: Projection
-    elements::Vector{Any}
+    elements::Vector{Projection}
     recursion::Any
 end
 
 NestingProjection(first_elem::Projection, rest...; recursion=nothing) =
-    NestingProjection(Any[first_elem, rest...], recursion)
+    NestingProjection(Projection[first_elem, rest...], recursion)
 
-NestingProjection(; recursion=nothing) = NestingProjection(Any[], recursion)
+NestingProjection(; recursion=nothing) = NestingProjection(Projection[], recursion)
 
 function print_document(np::NestingProjection, recursion, input, ctx)
     effective = np.recursion !== nothing ? np.recursion : recursion

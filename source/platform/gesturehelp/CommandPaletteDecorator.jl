@@ -58,7 +58,7 @@ list. The list opens in the context menu window, so the editor needs the
 `context_menu` wrapper, which `build_editor` has by default.
 """
 struct CommandPaletteDecoratorProjection <: Projection
-    inner::Any
+    inner::Projection
 end
 
 CommandPaletteDecoratorProjection(; inner) = CommandPaletteDecoratorProjection(inner)

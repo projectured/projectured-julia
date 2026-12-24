@@ -32,7 +32,7 @@ of the wheel, or a key that types no character ends the run, also when the
 filter keeps no entry of it, so the text typed after it is an entry of its own.
 """
 struct GestureLogRecordingProjection <: Projection
-    inner::Any
+    inner::Projection
     log::GestureLog
     filter::Any
     fold_typing::Bool

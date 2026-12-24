@@ -46,18 +46,18 @@ own, so a position where nothing can change costs nothing.
     end)
 """
 struct ReferenceDispatchingProjection <: Projection
-    default::Any
-    dispatch::Vector{Pair{Any, Any}}
+    default::Union{Nothing, Projection}
+    dispatch::Vector{Pair{Any, Projection}}
     cases::Any
     reads_context::Bool
     applies::Any          # `nothing`, or `context -> Bool`: whether the choice can change
 end
 
 ReferenceDispatchingProjection(default, pairs::Pair...) =
-    ReferenceDispatchingProjection(default, collect(Pair{Any, Any}, pairs), nothing, false, nothing)
+    ReferenceDispatchingProjection(default, collect(Pair{Any, Projection}, pairs), nothing, false, nothing)
 
 ReferenceDispatchingProjection(f::Function; reads_context::Bool = false, applies = nothing, default = nothing) =
-    ReferenceDispatchingProjection(default, Pair{Any, Any}[], f, reads_context, applies)
+    ReferenceDispatchingProjection(default, Pair{Any, Projection}[], f, reads_context, applies)
 
 # ── Projection interface ──────────────────────────────────────────────────
 

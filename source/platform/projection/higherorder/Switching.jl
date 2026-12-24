@@ -38,12 +38,12 @@ call, so the active branch can be changed at any time by writing to the cell:
     result = print_document(ap, xml_doc)    # uses XmlToSyntax
 """
 struct SwitchingProjection <: Projection
-    projections::Vector{Any}
+    projections::Vector{Projection}
     index::Cell
-    SwitchingProjection(projections::Vector{Any}, index::Cell) = new(projections, index)
+    SwitchingProjection(projections::AbstractVector, index::Cell) = new(projections, index)
 end
 
-SwitchingProjection(projections::Vector{Any}, index::Int=1) =
+SwitchingProjection(projections::AbstractVector, index::Int=1) =
     SwitchingProjection(projections, Cell(index))
 
 """

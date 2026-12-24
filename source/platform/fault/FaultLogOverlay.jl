@@ -73,9 +73,9 @@ printer takes it from the available size of the printer context, which the
 window level sets. Without one the panel stays at the top left.
 """
 struct FaultLogOverlayProjection <: Projection
-    inner::Any
+    inner::Projection
     log::FaultLog
-    content::Any
+    content::Projection
     anchor::Symbol
     margin::Int
     padding::Int

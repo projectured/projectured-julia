@@ -35,7 +35,7 @@ before `inner`'s reader sees it. Printing and reference mapping are transparent
 passthroughs to `inner`.
 """
 struct WindowInputUnwrappingProjection <: Projection
-    inner::Any
+    inner::Projection
 end
 
 WindowInputUnwrappingProjection(; inner) = WindowInputUnwrappingProjection(inner)

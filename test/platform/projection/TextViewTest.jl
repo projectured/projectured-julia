@@ -248,7 +248,7 @@ end
     # A path of the view can not name that field of the content: the field of the
     # view has the same name.
     clash = TextViewClashView(TextViewClashContent("x"))
-    @test_throws ArgumentError print_document(ViewingProjection(nothing), nothing, clash, nothing)
+    @test_throws ArgumentError print_document(ViewingProjection(IdentityProjection()), nothing, clash, nothing)
 end
 
 end

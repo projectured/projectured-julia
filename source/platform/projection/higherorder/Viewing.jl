@@ -526,7 +526,7 @@ operation from the next stage goes back through the readers of the content print
 because a path of the view is the path of its content.
 """
 struct ViewingProjection <: Projection
-    content::Any
+    content::Projection
 end
 
 """

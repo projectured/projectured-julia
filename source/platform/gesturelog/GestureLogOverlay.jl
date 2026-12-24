@@ -67,9 +67,9 @@ window level sets. Without an available size the panel stays at the top left
 corner.
 """
 struct GestureLogOverlayProjection <: Projection
-    inner::Any
+    inner::Projection
     log::GestureLog
-    content::Any
+    content::Projection
     anchor::Symbol
     margin::Int
     padding::Int

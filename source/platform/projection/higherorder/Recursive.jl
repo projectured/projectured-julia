@@ -25,7 +25,7 @@ back through this same wrapper.
     result = print_document(rp, json_doc)
 """
 struct RecursiveProjection <: Projection
-    child::Any
+    child::Projection
 end
 
 function print_document(rp::RecursiveProjection, recursion, input, ctx)

@@ -25,7 +25,7 @@ Wraps `inner` (a projection over `ScreenDocument`, typically
 the reader side.
 """
 struct WindowManagingProjection <: Projection
-    inner::Any
+    inner::Projection
 end
 
 WindowManagingProjection(; inner) = WindowManagingProjection(inner)

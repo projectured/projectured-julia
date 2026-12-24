@@ -22,11 +22,11 @@ projection associated with the first predicate that returns `true`.
     result = print_document(pdp, node)  # dispatches on node.kind
 """
 struct PredicateDispatchingProjection <: Projection
-    dispatch::Vector{Pair{Any, Any}}
+    dispatch::Vector{Pair{Any, Projection}}
 end
 
 PredicateDispatchingProjection(pairs::Pair...) =
-    PredicateDispatchingProjection(collect(Pair{Any, Any}, pairs))
+    PredicateDispatchingProjection(collect(Pair{Any, Projection}, pairs))
 
 """
     print_document(pdp::PredicateDispatchingProjection, recursion, input, ctx) -> output

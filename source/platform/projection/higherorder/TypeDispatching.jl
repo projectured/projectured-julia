@@ -23,11 +23,11 @@ an abstract type, or a `Union` such as `Union{JsonNull,JsonBool}`.
     result = print_document(tdp, some_json_doc)  # uses JsonToSyntax
 """
 struct TypeDispatchingProjection <: Projection
-    dispatch::Vector{Pair{Type, Any}}
+    dispatch::Vector{Pair{Type, Projection}}
 end
 
 TypeDispatchingProjection(pairs::Pair...) =
-    TypeDispatchingProjection(collect(Pair{Type, Any}, pairs))
+    TypeDispatchingProjection(collect(Pair{Type, Projection}, pairs))
 
 """
     print_document(tdp::TypeDispatchingProjection, recursion, input, ctx) -> output

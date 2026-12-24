@@ -76,8 +76,8 @@ request to quit.
 See also `FaultReport`, `FaultLog` and the kernel's `FaultStore`.
 """
 struct FaultCatchingProjection <: Projection
-    inner::Any
-    substitute::Any
+    inner::Projection
+    substitute::Union{Nothing, Projection}
 end
 
 FaultCatchingProjection(; inner, substitute = nothing) =

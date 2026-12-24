@@ -22,7 +22,7 @@ The editor reaches it through `make_safe_mode_projection`, not by name.
 """
 struct FaultSafeModeProjection <: Projection
     log::FaultLog
-    content::Any
+    content::Projection
 end
 
 FaultSafeModeProjection(; log::FaultLog, content) = FaultSafeModeProjection(log, content)

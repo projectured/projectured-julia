@@ -23,7 +23,7 @@ for; any other content, such as one that an opener wrapped in a document of its
 own, prints through the recursion.
 """
 struct FileToContent <: Projection
-    content::Any
+    content::Union{Nothing, Projection}
     accepts::Any
 end
 
