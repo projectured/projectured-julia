@@ -586,7 +586,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 (first_files, results), (second_files, _) = asyncmap(store_program, programs, [parent, parent], [joinpath(parent, "first"), joinpath(parent, "second")])
                 @test first_files == second_files
                 @test occursin("stand-ins.gl", join(keys(first_files), " "))
-                # The tests of the program run in Giulia. One waits for a type parameter.
+                # The tests of the program run in Giulia. One waits for a `new` that leaves a field without a value.
                 @test results["passed"] == 4 && isempty(results["problems"])
                 @test [entry["test"] for entry in results["blocked"]] == ["test_boxes_a_set_with_a_form_that_Giulia_does_not_have()"]
                 # The next program takes the place of the one before, and a definition that stays keeps its number.

@@ -902,7 +902,8 @@ The script is not in the repository. It stays a tool of this step until the owne
 - [x] The numbers of the methods in the store, which have type parameters too.
 - [x] A sample with results: five functions of tests with 59 checks run in Julia and in Giulia with equal results.
 - [x] Each area of the editor through the checker of Giulia, one by one. It loses no error.
-- [ ] The complete tests of the converter with this commit of Giulia.
+- [ ] The complete tests of the converter with this commit of Giulia. The first two runs, on 2026-12-24 with Julia 1.14 and 1.12, had 239 checks that pass, 3 that fail and
+  2 with an error. One cause was an old expectation of a test, which is corrected. The other is a fault of Giulia, which the next part describes. So the runs come again with its repair.
 - [ ] The whole report and the report of the cells, with the new numbers here.
 
 ### The design
@@ -929,6 +930,9 @@ These points are proposals of the assistant:
 | A method on a second name kept this name. | No call found the method, and Giulia refused the whole text of the platform. |
 | `push!(drawer.items, a, b)` left a line `drawer.items`. | Giulia refused the method. |
 | An index on a value of the program whose method is not there counted as a rule of Giulia. | One method of the cells had the wrong reason. |
+
+**A fault of Giulia.** `giulia save` writes a struct with type parameters and an inner method, such as `Box{T}(value) where {T}`, without its `{T}`. `giulia load` then refuses the files. Each cell is
+such a struct, so the program of the editor needs the repair. The counts do not depend on it, because they come from the checker. The repair is in work in Giulia, on the branch `saved-parameters`.
 
 **A limit of the count.** Giulia finds the type of `x.width` for an open `x` from the structs with such a field. A field with another name is not among them, so the type can be too narrow. A few
 methods then get a refusal that goes away with step 4 of plan D.

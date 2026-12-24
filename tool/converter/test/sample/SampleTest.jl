@@ -3,7 +3,7 @@ module SampleTest
 
 using Test
 using ..SampleProgram
-using ..SampleProgram: Box, Holder, Label, Texts, describe, get_area, get_label_size, get_width, is_continuation, measure_box
+using ..SampleProgram: Box, Label, LateValue, Texts, describe, get_area, get_label_size, get_width, is_continuation, measure_box
 
 "A type that only the tests have, below a type of the program."
 struct Square <: SampleProgram.Shape
@@ -35,8 +35,9 @@ function test_boxes()
         end
 
         @testset "a set with a form that Giulia does not have" begin
-            holder = Holder(3)
-            @test holder.value == 3
+            late = LateValue{Int}()
+            late.value = 3
+            @test late.value == 3
         end
     end
 end
