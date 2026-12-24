@@ -251,10 +251,8 @@ function write_type_value!(c::Conversion, value)
         name = is_vector ? "Vector" : get_name(c.names, thing)
         is_plain && return name
         own = find_own_variables(value)
-        parts = [write_type_part!(c, part, own) for part in (is_vector ? plain.parameters[1:1] : plain.parameters)]
-        # Each type has one text: `Slot{Int,<:Any}` is `Slot{Int}`.
-        while !isempty(parts) && parts[end] == "<:Any"; pop!(parts); end
-        return isempty(parts) ? name : string(name, "{", join(parts, ","), "}")
+        parts = [write_type_part!(c, part, own) for part in plain.parameters[1:(is_vector ? 1 : count_needed_parameters(value))]]
+        return isempty(parts) || parts == ["<:Any"] ? name : string(name, "{", join(parts, ","), "}")
     end
     add_reason!(c, get(TYPE_REASONS, thing[2], :library_type), get_label(thing))
     is_plain || for parameter in plain.parameters
@@ -265,6 +263,17 @@ end
 
 "The type variables that the type itself has in front, as `T` in `Vector{T} where T`."
 find_own_variables(value) = (found = TypeVar[]; while value isa UnionAll; push!(found, value.var); value = value.body; end; found)
+
+"""
+The count of the types in braces that the text of a type needs. Those behind them have only the
+limits of the declaration: `Slot{Int,<:Item}` is `Slot{Int}` when it says `struct Slot{K,V<:Item}`.
+"""
+function count_needed_parameters(value)
+    plain = Base.unwrap_unionall(value)
+    wrapper = plain.name.wrapper; own = find_own_variables(value); count = length(plain.parameters)
+    has_same_values(count) = foldr(UnionAll, own; init = count == 0 ? wrapper : wrapper{plain.parameters[1:count]...}) == value
+    return something(findfirst(has_same_values, 0:count), count + 1) - 1
+end
 
 "A type in braces. A type variable of the type itself is a limit there, such as `<:Item`."
 function write_type_part!(c::Conversion, part, own::Vector{TypeVar})

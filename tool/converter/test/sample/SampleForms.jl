@@ -294,6 +294,16 @@ function compare_shelves()
     return (is_text_shelf(texts), is_text_shelf(values), can_hold(texts, 1), can_hold(values, 1), get_item_type(texts) === String)
 end
 
+"A pair of things. Its declaration limits both types."
+struct ShapePair{K <: Shape, V <: Shape}
+    first_shape::K
+    last_shape::V
+end
+
+ShapePair{K}(shape::K) where {K <: Shape} = ShapePair{K, K}(shape, shape)
+double_shape(box::Box) = ShapePair{Box}(box)
+get_first_width(pair::ShapePair{Box, <:Shape}) = pair.first_shape.width
+
 "A value that comes after its owner. Giulia has no field without a value."
 mutable struct LateValue{T}
     value::T
