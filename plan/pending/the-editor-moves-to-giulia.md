@@ -6,7 +6,7 @@
 > the report, is done (2026-12-22). Section 12 has its results, and section 13 has what the owner decided about the features
 > that no plan of Giulia had. Part 2 of step 1, the program, is done too (2026-12-22). Section 14 has its design, its results
 > and a correction of the numbers of part 1. Part 3, the daily run, is built (2026-12-22, section 15). It is done when it
-> ran on seven days in a row without a red run. The first night run, on 2026-12-23, was red, so the seven days start again. Since
+> ran on seven days in a row without a red run. The night runs of 2026-12-23 and 2026-12-24 were red, so the seven days start again. Since
 > 2026-12-22 the converted program starts with the library of Giulia (section 16). Section 17 has the language of 2026-12-23, with which
 > Giulia accepts 32.5 % of the methods. Sections 18 to 20 have the work of 2026-12-24. With the types with parameters, Giulia accepts 43.5 % of the methods.
 
@@ -255,7 +255,7 @@ while the test runs, a docstring, or a measure of time.
     the replacements with their hashes, and it can take a part that we choose by its tests.
     *Done when* two runs on one commit into two empty stores give the same program, a changed Julia definition makes its
     replacement old in the report, and a small Julia program that is not the editor goes through with rules of its own.
-  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the night run of 2026-12-23 was red, so the seven days start again). The converter runs once a day, runs the tests that can run in both languages, and
+  - [ ] **Part 3: the daily run** (built 2026-12-22, section 15; the night runs of 2026-12-23 and 2026-12-24 were red, so the seven days start again). The converter runs once a day, runs the tests that can run in both languages, and
     compares the report with that of the day before.
     *Done when* it ran on seven days in a row, and each report has the three counts of section 3.
 
@@ -735,6 +735,21 @@ forms. [Section 17](#17-the-language-of-2026-12-23) has the work that follows th
   converter read no such line, so a definition whose error was left out counted as accepted. Now it asks with `--all`, and an answer that is not complete stops the
   run. The counts of the runs before are right, because their version of Giulia had no such limit.
 
+### What the second night run found
+
+The run of 2026-12-24 (51555623371) was red, with the commit d107662f8 of the editor and Giulia bd4d3e0. The tests of the converter passed. One test of the
+cells had two outcomes, `test_cell_make_similar_cell_keeps_the_kind_and_the_value_type`: it passes in Julia, and it stopped in Giulia.
+
+- **The cause.** Giulia selects a method for a value of an open type only when the program runs. So its checker accepts the test, and the run then stops with the text
+  "the selection of `MutableCell{#1}(Computation)` for a value of the type `Any` is not in the language yet". The converter took each stop as a fault.
+- **The change.** A test that stops with "is not in the language yet" waits now, as a test that can not start does. Each other stop is still a fault. The record of the day keeps the text.
+- **The check.** The part `cells`, run as the daily run does it, with Giulia 39fd2f2b: no fault, 1 test passes and 89 wait.
+- **The text comes from Giulia.** The complete tests now run three small programs that stop in this way, `test/sample/MissingForms.gl`, and compare the texts. The first form of the rule knew only one of
+  the three texts. When Giulia changes a text, this check is red and shows the new one. When Giulia has all three forms, the check asks for another example. The coordinator of Giulia proposed this check.
+
+Giulia no longer accepts 163 methods with the same Julia code. 139 of them have two reasons that the types with parameters brought: 77 need a selection for a value with an open type in the braces, and
+62 use a type as a value. The plans of Giulia bring both. In the same run, Giulia accepts 2,001 definitions more.
+
 ## 16. The library of Giulia
 
 **The result (2026-12-22):** the converted program calls the functions of the library, and Giulia accepts 111 more methods of the editor. The gain
@@ -847,7 +862,7 @@ did not write, with closures, tuples and assignments to several names first. The
 - [x] A comparison of random methods with their converted text.
 - [x] The tests of the converter, with Julia 1.14 and 1.12: 223 of 223 pass in both (2026-12-24, with Giulia aa2bcbf3).
 - [x] The whole report and the report of the cells. Section 19 has the numbers, because its branch contains this work.
-- [ ] A new count when the types with parameters, such as `Box{Int}`, are on `main` of Giulia. The first daily run after that land makes it.
+- [x] A new count when the types with parameters, such as `Box{Int}`, are on `main` of Giulia. The daily run of 2026-12-24 made it, with Giulia bd4d3e0: 6,882 of 15,813 methods (43.5 %), and 1,097 to 1,594 can run.
 
 ### The noise in the count
 

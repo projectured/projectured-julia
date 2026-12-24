@@ -56,7 +56,7 @@ end
 can_giulia_run(row::TestRow) = row.giulia != "waits"
 
 "What Giulia says about a form that its plans give and that it does not have yet."
-const MISSING_FORM_MESSAGE = r" is not in the language yet: "
+const MISSING_FORM_MESSAGE = " is not in the language yet"
 
 """
 The outcome of a test that did not pass, from its entry in the answer of `giulia test`. Giulia

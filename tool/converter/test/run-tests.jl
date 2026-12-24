@@ -15,7 +15,8 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
-    convert_definition, write_other_form!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need
+    convert_definition, write_other_form!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need,
+    send_text, TRIAL_BRANCH, get_giulia_outcome
 
 const SMALL_LIBRARY = read_library_files(joinpath(@__DIR__, "library"))
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
@@ -603,6 +604,20 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 report = read(joinpath(folder, "day-report.md"), String)
                 @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.get_area(box::Box)`\n", report)
                 @test occursin("- `test_labels()` of the part `boxes`", report) && occursin("Nothing.", report)
+            end
+        end
+
+        # Each test of `MissingForms.gl` starts in Giulia, and then stops at a form that Giulia does not have yet. Its
+        # checker accepts them, because only the run knows the types of the values.
+        @testset "a stop at a form that Giulia does not have yet" begin
+            mktempdir() do store
+                run_giulia_server(abspath(ARGS[1]), store) do command
+                    answer = send_text(command, read(joinpath(@__DIR__, "sample", "MissingForms.gl"), String), "main")
+                    @test haskey(answer, "program") && get(answer, "errors", []) == []
+                    problems = ask_command(command, ["test", TRIAL_BRANCH, "--all"])["problems"]
+                    isempty(problems) && error("Giulia has each form of `MissingForms.gl` now: find another example of a stop at a form that it does not have")
+                    @test [problem["test"] => problem["reason"] for problem in problems if get_giulia_outcome(problem) != "waits"] == []
+                end
             end
         end
 

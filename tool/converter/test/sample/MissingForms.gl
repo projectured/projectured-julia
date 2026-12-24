@@ -1,0 +1,43 @@
+# A value of this type can be called, and its two methods differ only in the types of a tuple.
+struct Reader
+    limit::Int
+end
+
+function (reader::Reader)(pair::Tuple{Int,Int})
+    return reader.limit
+end
+
+function (reader::Reader)(pair::Tuple{Int,String})
+    return 0
+end
+
+function call_value(reader, pair)
+    return reader(pair)
+end
+
+function test_call_of_a_value_with_a_tuple()
+    return call_value(Reader(3), (1, 2)) == 3
+end
+
+function get_type(value)
+    return typeof(value)
+end
+
+function test_type_of_a_tuple()
+    return get_type((1, 2)) == get_type((3, 4))
+end
+
+struct Holder{T}
+    item::T
+end
+
+function hold_again(value::T, count::Int)::Int where {T}
+    if count == 0
+        return 0
+    end
+    return hold_again(Holder{T}(value), count - 1)
+end
+
+function test_types_inside_each_other()
+    return hold_again(1, 12) == 0
+end
