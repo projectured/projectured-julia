@@ -142,6 +142,21 @@ function test_forms()
         @test SampleProgram.start_later(Task(() -> 5))
         @test SampleProgram.use_sections() == ("a/b/", "", "")
         @test SampleProgram.has_waiting_calls()
+        @test SampleProgram.give_turn!(SampleProgram.Turn("a", 0), "b") == "ab"
+    end
+
+    @testset "conversions" begin
+        @test SampleProgram.change_value!(SampleProgram.Holder{Int}(1), 2.0) === 2
+        @test SampleProgram.change_value!(SampleProgram.Holder{Any}(1), 2.0) === 2.0
+        @test SampleProgram.change_value!(SampleProgram.Holder{Any}(1), "a") == "a"
+        @test SampleProgram.change_value!(SampleProgram.Holder{Union{Nothing, Int}}(nothing), 2.0) === 2
+        @test SampleProgram.keep_value(SampleProgram.Holder{Int}(1), 2.5)
+        @test SampleProgram.Kept{Int}(2.0).value === 2 && SampleProgram.Kept{String}("a").value == "a"
+        @test SampleProgram.get_real(3) === 3.0
+    end
+
+    @testset "the call of a value" begin
+        @test SampleProgram.measure_text(SampleProgram.Scale(3), "ab") == 6
     end
 
     @testset "names" begin

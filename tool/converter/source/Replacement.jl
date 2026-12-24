@@ -143,7 +143,7 @@ function match_replacements(names::ProgramNames, definitions::Vector{Definition}
     for (index, definition) in enumerate(definitions)
         definition.kind in (:method, :struct, :abstract_type, :constant) || continue
         thing = find_defined_thing(names, definition)
-        thing === nothing || push!(get!(places, get_definition_name(names, definition, thing), Int[]), index)
+        thing === nothing && definition.kind !== :method || push!(get!(places, get_definition_name(names, definition, thing), Int[]), index)
     end
     for replacement in replacements
         indices = get(places, replacement.definition, Int[])

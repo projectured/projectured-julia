@@ -59,11 +59,21 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # `@async value` is a task with a function without arguments, and `@lock` is a `try` with a `finally`.
         name === Symbol("@async") && length(arguments) == 1 && !has_interpolation(arguments[1]) &&
             return Expr(:call, GlobalRef(Base, :schedule), Expr(:call, GlobalRef(Core, :Task), Expr(:->, Expr(:tuple), Expr(:block, arguments[1]))))
+        # The tasks of a program share one thread, so a plain field gives what an atomic field gives.
+        name === Symbol("@atomic") && length(arguments) == 1 && is_plain_atomic(arguments[1]) && return arguments[1]
         name in (Symbol("@NamedTuple"), Symbol("@lock")) && return Base.invokelatest(macroexpand, owner, Expr(:macrocall, x.args[1], x.args[2], arguments...))
         return Expr(:call, LibraryMacro(name), arguments...)
     end
     return Expr(x.head, Any[mark_library_macros(rules, owner, argument) for argument in x.args]...)
 end
+
+"""
+Whether the form behind `@atomic` is the field of a struct, a read of a field or a write of a field. A
+change of a field, such as `x.count += value()`, is none of them: with `@atomic`, no other task runs
+between its read and its write.
+"""
+is_plain_atomic(x) = get_head(x) === :(::) || is_field(x) || get_head(x) === :(=) && is_field(x.args[1])
+is_field(x) = get_head(x) === :. && length(x.args) == 2 && x.args[2] isa QuoteNode
 
 "Whether a form has a value behind a dollar sign, which a macro computes before the code around it."
 has_interpolation(x) = x isa Expr && (x.head === :$ || !(x.head in (:quote, :inert)) && any(has_interpolation, x.args))

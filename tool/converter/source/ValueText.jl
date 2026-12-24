@@ -463,6 +463,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return foldl((left, right) -> string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")"), write_values!(c, arguments))
     elseif value in (round, reinterpret) && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
         return string(thing[2], "(", write_type!(c, arguments[1]), ", ", write_value!(c, arguments[2]), ")")
+    elseif value === convert && length(arguments) == 2 && !has_splat && names_type(c, arguments[1]) && !has_own_conversion(c, arguments[1])
+        # The element of a list with a type gets this type, as `convert` gives it.
+        return string(write_type!(c, arguments[1]), "[", write_value!(c, arguments[2]), "][1]")
     elseif value === error && length(arguments) != 1
         return string("error(string(", write_arguments!(c, arguments), "))")
     elseif value === hasmethod && length(arguments) == 2 && get_head(arguments[2]) === :curly
@@ -517,6 +520,21 @@ function add_library_need!(c::Conversion, meaning::Meaning, arguments)
 end
 
 is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothing && meaning.kind in (:type, :type_value))
+
+"Whether the code `x` names a type, also with types in braces, or a type parameter."
+names_type(c::Conversion, x) = is_type_name(c, x) || !mentions_name(x, keys(c.locals)) && (get_head(x) === :curly || x isa Symbol && haskey(c.type_variables, x))
+
+"""
+Whether the program has its own method of `convert` for the type that `x` names. A list of Giulia does
+not call it. A type parameter without a limit stands for each type, so it has none: for a type with a
+method of its own, the program throws the `MethodError` of `convert`.
+"""
+function has_own_conversion(c::Conversion, x)
+    type = compute_type(c, x)
+    type isa TypeVar && type.ub === Any && return false
+    target = foldl((body, variable) -> UnionAll(variable, body), values(c.type_variables); init = Type{type})
+    return has_own_method(c.names, convert, (target, Any))
+end
 
 "A value behind a prefix operator. The text of an operator has its own parentheses."
 write_operand!(c::Conversion, x) = write_value!(c, x)

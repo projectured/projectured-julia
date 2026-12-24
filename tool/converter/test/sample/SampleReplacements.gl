@@ -38,3 +38,9 @@ function run_in_section(body::Function, name::String)::Any
         pop!(sections)
     end
 end
+
+# replaces SampleProgram.(scale::Scale)(text::String) hash 347ae205a8914bb3
+# Giulia has no `sizeof`.
+function (scale::Scale)(text::String)
+    return scale.factor * ncodeunits(text)
+end

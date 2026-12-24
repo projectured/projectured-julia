@@ -341,7 +341,8 @@ a definition is not sent, because the server of Giulia fails on a field of the v
 after the test.
 """
 function tests_missing_type(converted::ConvertedDefinition, type_names)
-    parameters = [first(eachsplit(parameter, "<:")) for parameter in find_type_parameters(first(eachsplit(converted.text, '\n')))]
+    # A constructor inside a struct has type parameters of its own.
+    parameters = [first(eachsplit(parameter, "<:")) for line in eachsplit(converted.text, '\n') for parameter in find_type_parameters(line)]
     is_known(name) = name in type_names || name in parameters
     return any(test -> any(name -> !is_known(name.match), eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", converted.text))
 end

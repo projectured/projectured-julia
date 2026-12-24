@@ -71,6 +71,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | a loop whose condition needs lines | `while true` with a `break` |
 | an enumeration, such as `@enum State off on` | A struct `State` with the field `number`, and a function for each value. So a use of `on` is the call `on()`. |
 | `(::typeof(f))(value) = …` | A method of `f`. |
+| `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, the converter refuses the call. |
+| `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 
 Some forms depend on the types, which only the checker of Giulia knows. The converter first writes the plain form. When
@@ -153,7 +155,8 @@ end
 ```
 
 1. Write the name of the Julia definition with its modules. A method also needs its arguments, as
-   the source has them.
+   the source has them. The call of a value has the value in the place of the name, as in
+   `SampleProgram.(scale::Scale)(text::String)`.
 2. Write `?` as the hash, and write the reason on the next line.
 3. Run the tool. The report shows the hash of today, and it says that the replacement is old.
 4. Write this hash in the place of `?`.

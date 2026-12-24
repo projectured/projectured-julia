@@ -396,6 +396,21 @@ function start_later(task::Task)
     return istaskdone(task)
 end
 
+"A field that each task reads and writes at once."
+mutable struct Turn
+    @atomic name::String
+    @atomic count::Int
+end
+
+function give_turn!(turn::Turn, name::String)
+    before = @atomic turn.name
+    @atomic turn.name = name
+    return string(before, (@atomic turn.name))
+end
+
+"No other task runs between the read and the write of this change, so it has no plain form."
+add_turn!(turn::Turn, step::Function) = @atomic turn.count += step()
+
 # ── the store of the task ──
 
 "The names of the sections that run now in this task. Giulia has no store of a task, so three replacements use a scoped value."
@@ -439,6 +454,42 @@ function has_waiting_calls()
         return calls !== nothing
     end
 end
+
+# ── conversions ──
+
+function change_value!(holder::Holder{T}, value) where {T}
+    holder.value = convert(T, value)
+    return holder.value
+end
+
+"Whether a value that does not fit leaves the old one."
+function keep_value(holder::Holder{Int}, value::Float64)
+    try
+        change_value!(holder, value)
+    catch exception
+        return exception isa InexactError && holder.value === 1
+    end
+    return false
+end
+
+"The constructor has a type parameter of its own."
+struct Kept{T}
+    value::Any
+    Kept{T}(value) where {T} = new{T}(value isa T ? value : convert(T, value))
+end
+
+get_real(number) = convert(Float64, number)
+get_shapes(shapes) = convert(Vector{Shape}, shapes)
+Base.convert(::Type{Label}, text::String) = Label(length(text), text)
+make_label(text::String) = convert(Label, text)
+
+"The call of a `Scale` has no name, and Giulia has no `sizeof`. So the method has a replacement."
+struct Scale
+    factor::Int
+end
+
+(scale::Scale)(text::String) = scale.factor * sizeof(text)
+measure_text(scale::Scale, text::String) = scale(text)
 
 # ── names ──
 

@@ -65,3 +65,23 @@ end
 function _run_computation(f)
     return f()
 end
+
+# replaces ProjecturedKernel.CellModule.(scoped::_FaultScopedComputation)() hash b6b91026a77d7ffd
+# Each call in Giulia takes the newest method, so a `MethodError` is always a fault. The Julia code first asks whether its world is older than the newest method.
+function (scoped::_FaultScopedComputation)()
+    scope = _get_held_scope(scoped)
+    if scope === nothing
+        return scoped.computation()
+    end
+    try
+        return scoped.computation()
+    catch exception
+        if exception isa RecordedCellFaultException || !is_fault_exception(exception)
+            rethrow()
+        end
+        if !record_cell_fault!(scope, scoped.computation, exception; traceback = catch_backtrace())
+            rethrow()
+        end
+        throw(RecordedCellFaultException(exception, scope))
+    end
+end

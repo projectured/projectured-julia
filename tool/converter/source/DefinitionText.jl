@@ -90,6 +90,11 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
     end
     text = use.replacement.text
     replaced = ConvertedDefinition(converted.definition, converted.thing, converted.counts, text, Dict{Reason, Int}(), find_named_things(names, text), Set([:replacement]))
+    if converted.thing === nothing                 # the call of a value has its type and its arguments in the slot, and no name
+        slot = compute_slot(converted)
+        compute_slot(replaced) == slot || error(get_place(use.replacement), ": the text must define ", slot)
+        return replaced
+    end
     name = get_name(names, converted.thing)
     first(eachsplit(compute_slot(replaced), '(')) == name || error(get_place(use.replacement), ": the text must define ", name)
     delete!(replaced.needs, Need(converted.thing, -1))
