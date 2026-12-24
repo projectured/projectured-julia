@@ -103,7 +103,7 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
         find_global(c, x.args[1]).thing in c.names.stopping && write_line!(c, "error(\"a call that never gives a value gave one\")")
         return nothing
     end
-    if goal === nothing && x.head === :call && is_push(c, x)
+    if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
         return write_line!(c, string("push!(", write_arguments!(c, x.args[2:end]), ")"))
     end
     text = write_value!(c, x)

@@ -110,6 +110,7 @@ function test_forms()
     end
 
     @testset "other forms" begin
+        @test SampleProgram.push_all!([5], 7) == 6
         @test SampleProgram.raise_level() == 2 && SampleProgram.read_level() == 1
         @test SampleProgram.call_box(Box(2)) == 6
         @test SampleProgram.stop_or_give(3) == 3

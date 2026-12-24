@@ -457,7 +457,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         # `push!` gives no value in Giulia, and its list in Julia.
         texts = write_values!(c, arguments)
         list = is_simple(arguments[1]) ? texts[1] : keep_value!(c, texts[1])
-        write_line!(c, string("push!(", join([list; texts[2:end]], ", "), ")"))
+        write_push!(c, list, texts[2:end])
         return list
     elseif haskey(GIULIA_FUNCTIONS, value)
         any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :library_function, string(thing[2], " with keywords"))
@@ -466,6 +466,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
     return string(make_plain_name(thing[2]), "(", write_arguments!(c, arguments), ")")
 end
+
+"`push!` takes one value in Giulia, so each value gets a call."
+write_push!(c::Conversion, list::String, values) = foreach(value -> write_line!(c, string("push!(", list, ", ", value, ")")), values)
 
 is_pair(x) = get_head(x) === :call && length(x.args) == 3 && x.args[1] in (:(=>), GlobalRef(Base, :(=>)))
 

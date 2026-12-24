@@ -160,6 +160,8 @@ get_start(items::Vector{Int}) = items[begin]
 
 # ── other forms ──
 
+push_all!(items::Vector{Int}, more::Int) = (push!(items, more, more + 1, length(items)); length(push!(items, 1, 2)))
+
 "The result has two types, so Giulia needs a written result type."
 find_shape(size::Int) = size > 1 ? Box(size) : size == 1 ? Label(size, "one") : nothing
 
