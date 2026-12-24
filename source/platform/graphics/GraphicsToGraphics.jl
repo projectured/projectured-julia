@@ -9,7 +9,8 @@
 
 struct GraphicsToGraphics <: Projection end
 
-print_document(projection::GraphicsToGraphics, recursion, input::GraphicsDocument, ctx) =
+print_document(projection::GraphicsToGraphics, recursion, input::GraphicsDocument,
+               ctx::PrinterContext) =
     SimpleIoMap(projection, input, input)
 
 map_operation_backward(::GraphicsToGraphics, iomap::SimpleIoMap, operation) = operation

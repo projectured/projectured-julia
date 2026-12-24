@@ -2029,7 +2029,8 @@ _get_canvas_height(p::ChartPlotToGraphicsCanvas, ctx) =
         p.minimum_height)
 _canvas_size(p::ChartPlotToGraphicsCanvas, ctx) = (_get_canvas_width(p, ctx), _get_canvas_height(p, ctx))
 
-function print_document(p::ChartPlotToGraphicsCanvas, recursion, plot::ChartPlot, ctx)
+function print_document(p::ChartPlotToGraphicsCanvas, recursion, plot::ChartPlot,
+                        ctx::PrinterContext)
     t = unwrap_cell(p.style)
     geometry = Cell(@computation begin
         w, h = _canvas_size(p, ctx)

@@ -44,7 +44,8 @@ FindBarViewToWidget(; gap::Integer = get_widget_style(nothing, :section_gap)) =
 const _FIND_FIRST_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 const _FIND_SECOND_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
 
-function print_document(p::FindBarViewToWidget, recursion, view::FindBarView, ctx)
+function print_document(p::FindBarViewToWidget, recursion, view::FindBarView,
+                        ctx::PrinterContext)
     button = _make_find_bar_placement_button(view)
     row = HorizontalLayout(CellVector(@computation Any[view.bar, button]), Cell(:top), Cell(p.gap),
                            Cell(nothing), Cell(nothing), Cell(nothing))

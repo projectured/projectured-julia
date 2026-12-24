@@ -157,7 +157,8 @@ _julia_typed_color(p::JuliaInsertionToSyntaxLeaf, value::AbstractString) = begin
     state === :empty   ? p.value.color : p.found_color
 end
 
-function print_document(p::JuliaInsertionToSyntaxLeaf, recursion, ins::JuliaInsertion, ctx)
+function print_document(p::JuliaInsertionToSyntaxLeaf, recursion, ins::JuliaInsertion,
+                        ctx::PrinterContext)
     typed = TextString(Cell(@computation something(ins.value, "")),
                        Cell(p.value.font),
                        Cell(@computation _julia_typed_color(p, something(ins.value, ""))),

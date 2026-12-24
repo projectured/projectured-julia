@@ -81,7 +81,7 @@ function _build_mcp_call_block(p::McpLogToWidget, entry::McpCallEntry)
     VerticalLayout(parts; horizontal_align = :left, gap = p.gap, child_width = Fill)
 end
 
-function print_document(p::McpLogToWidget, recursion, log::McpLog, ctx)
+function print_document(p::McpLogToWidget, recursion, log::McpLog, ctx::PrinterContext)
     heading = WidgetLabel(() -> string(log.count, log.count == 1 ? " call · " : " calls · ",
                                        log.faults, log.faults == 1 ? " fault · " : " faults · ",
                                        _format_mcp_duration(log.held), " held the editor");

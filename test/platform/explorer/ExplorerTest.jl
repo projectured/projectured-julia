@@ -19,8 +19,8 @@ using ProjecturedKernel.GestureBindingModule: collect_command_keys, describe_com
 using ProjecturedKernel.GestureModule: KeyDownPattern, MouseClick, describe_gesture_pattern
 using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, WrappingOperation,
     find_document_path, get_wrapped_operation
-using ProjecturedKernel.ProjectionModule: Projection, ProjectionReferenceStep,
-    map_operation_backward, with_bounded_size, with_exact_size
+using ProjecturedKernel.ProjectionModule: PrinterContext, Projection,
+    ProjectionReferenceStep, map_operation_backward, with_bounded_size, with_exact_size
 using ProjecturedKernel.SelectionModule: get_selection
 using ProjecturedKernel.ToolModule: find_evaluation_editor, run_with_evaluation_editor
 using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
@@ -617,7 +617,7 @@ function test_explorer()
         @test !is_link_text_underlined(last(rendered_output(backend)), "notes.md")
         _nav_press!(editor, backend, MouseMove(on_page.x, on_page.y; time = 0.0))
         @test is_link_text_underlined(last(rendered_output(backend)), "notes.md")
-        page = print_document(FileSystemDirectoryToWidget(), nothing, folder, nothing).output
+        page = print_document(FileSystemDirectoryToWidget(), nothing, folder, PrinterContext()).output
         @test page isa VerticalLayout
         @test occursin("2 entries", page.children[1].content)
     end
@@ -645,14 +645,14 @@ function test_explorer()
     @testset "the filter, the kinds and the add items say what they do" begin
         content = _explorer_make()
         explorer = Explorer(content)
-        output = print_document(ExplorerToWidget(), nothing, explorer, nothing).output
+        output = print_document(ExplorerToWidget(), nothing, explorer, PrinterContext()).output
         texts = _find_widgets_below(output, WidgetText)
         field = _read_widget_note(first(text for text in texts if text.placeholder == "Filter"))
         @test field.title == "Filter" && !isempty(field.keys) && occursin("Escape", field.hint)
         add, kinds = _find_widgets_below(output, WidgetToolbarItem)
         @test first.(_read_widget_note(add).facts) == ["Kinds"]
         @test _read_widget_note(kinds).facts == ["Shown" => "every kind"]
-        page = print_document(ExplorerSectionToWidget(), nothing, content, nothing).output
+        page = print_document(ExplorerSectionToWidget(), nothing, content, PrinterContext()).output
         cards = _find_widgets_below(page, WidgetCard)
         @test length(cards) == 2
         @test _read_widget_note(cards[1]) === nothing
@@ -2054,7 +2054,7 @@ function test_explorer()
                 later_view = make_file_view(later)
                 evaluate_operation(editor, AcquireDocumentOperation(later_view))
                 @test _explorer_draw_file_view(editor, later_view) == 2
-                reading = print_document(FileViewToWidget(), nothing, later_view, nothing).output.children[1]
+                reading = print_document(FileViewToWidget(), nothing, later_view, PrinterContext()).output.children[1]
                 @test reading.child.content == "later.txt \u00b7 reading"
                 @test evaluate_operation(nothing, SaveFileOperation(later)) === false
                 @test read(later_path, String) == "later on disk\n"
@@ -2387,7 +2387,7 @@ end
 # of its file, in the evaluation of the editor.
 _explorer_draw_file_view(editor, view) =
     run_with_evaluation_editor(editor) do
-        length(print_document(FileViewToWidget(), nothing, view, nothing).output.children)
+        length(print_document(FileViewToWidget(), nothing, view, PrinterContext()).output.children)
     end
 
 # Whether `file` holds the text of every change that was reported.

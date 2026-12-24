@@ -28,7 +28,8 @@ function _format_record_table_line(record_table::RecordTable)
     string(count, count == 1 ? " record" : " records")
 end
 
-function print_document(p::RecordTableToWidget, recursion, record_table::RecordTable, ctx)
+function print_document(p::RecordTableToWidget, recursion, record_table::RecordTable,
+                        ctx::PrinterContext)
     line = WidgetLabel("")
     set_cell_computation!(line, () -> _format_record_table_line(record_table))
     output = GridLayout(Any[line, getfield(record_table, :table)[]], 1; vertical_gap = p.gap, column_policy = Fill,

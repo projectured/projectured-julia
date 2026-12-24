@@ -733,7 +733,7 @@ child that fits is the output itself. The cut matters for a child that is a layo
 a widget takes an exact size and cuts its content at its box itself.
 """
 function print_document(p::LayoutConstraintToGraphicsCanvas,
-                          recursion, doc::LayoutConstraint, ctx)
+                          recursion, doc::LayoutConstraint, ctx::PrinterContext)
     child = doc.child
     inner = recursion === nothing ?
             SimpleIoMap(nothing, child, child) :
@@ -1321,7 +1321,7 @@ function _hl_build(recursion, doc, ctx)
 end
 
 function print_document(p::HorizontalLayoutToGraphicsCanvas,
-                          recursion, doc::HorizontalLayout, ctx)
+                          recursion, doc::HorizontalLayout, ctx::PrinterContext)
     # The type of `children` says which layout this is: a list draws the
     # children a viewport shows, a vector draws them all.
     doc.children isa ListNode && return _print_layout_list(p, recursion, doc, ctx, :x)
@@ -1627,7 +1627,7 @@ function _vl_build(recursion, doc, ctx)
 end
 
 function print_document(p::VerticalLayoutToGraphicsCanvas,
-                          recursion, doc::VerticalLayout, ctx)
+                          recursion, doc::VerticalLayout, ctx::PrinterContext)
     # The type of `children` says which layout this is: a list draws the
     # children a viewport shows, a vector draws them all.
     doc.children isa ListNode && return _print_layout_list(p, recursion, doc, ctx, :y)
@@ -1887,7 +1887,7 @@ function _gl_child_y(i::Int, child_iomaps::Vector, places::Cell,
 end
 
 function print_document(p::GridLayoutToGraphicsCanvas,
-                          recursion, doc::GridLayout, ctx)
+                          recursion, doc::GridLayout, ctx::PrinterContext)
     # The type of `children` says which grid this is: a list of rows draws the
     # rows a viewport shows, a vector of cells draws them all. `nothing` is a
     # list with no rows, which can hold rows later.
@@ -2317,7 +2317,7 @@ function _fl_child_y(i::Int, child_iomaps::Vector, line_plan::Cell,
 end
 
 function print_document(p::FlowLayoutToGraphicsCanvas,
-                          recursion, doc::FlowLayout, ctx)
+                          recursion, doc::FlowLayout, ctx::PrinterContext)
     # Rebuild children + geometry inside one build cell (the H/V/Constraint sibling
     # pattern) so a structural edit to `doc.children` re-flows; the outer canvas's
     # extent + membership derive from `build[]` (PAR-STABLE-IOMAP-IDENTITY).
@@ -2514,7 +2514,7 @@ function _sl_child_y_cell(i::Int, child_iomaps::Vector, outer_h::Cell, valign::C
 end
 
 function print_document(p::StackLayoutToGraphicsCanvas,
-                          recursion, doc::StackLayout, ctx)
+                          recursion, doc::StackLayout, ctx::PrinterContext)
     halign = getfield(doc, :horizontal_align)
     valign = getfield(doc, :vertical_align)
     active_cell = getfield(doc, :active)
@@ -2766,7 +2766,7 @@ function _cl_build(solver, recursion, doc, ctx)
 end
 
 function print_document(p::ConstraintLayoutToGraphicsCanvas,
-                          recursion, doc::ConstraintLayout, ctx)
+                          recursion, doc::ConstraintLayout, ctx::PrinterContext)
     solver = p.solver
     build = Cell(@computation _cl_build(solver, recursion, doc, ctx))
     ring = make_layout_selection_ring(doc, () -> build[].entries, p.graphics_style)
@@ -2910,7 +2910,7 @@ function _place_anchored_outputs(entries, placed::IdDict{Any,Any})
 end
 
 function print_document(p::AnchoredLayoutToGraphicsCanvas, recursion,
-                        doc::AnchoredLayout, ctx)
+                        doc::AnchoredLayout, ctx::PrinterContext)
     build = Cell(@computation _al_build(recursion, doc, ctx))
     # `children[i]` is the entry after the content.
     ring = make_layout_selection_ring(doc, () -> build[].entries[2:end], p.graphics_style)
@@ -3098,7 +3098,8 @@ function _scroll_layout_build(recursion, doc::ScrollLayout, ctx)
     (entries = entries, extents = extents)
 end
 
-function print_document(p::ScrollLayoutToGraphicsCanvas, recursion, doc::ScrollLayout, ctx)
+function print_document(p::ScrollLayoutToGraphicsCanvas, recursion, doc::ScrollLayout,
+                        ctx::PrinterContext)
     build = Cell(@computation _scroll_layout_build(recursion, doc, ctx))
     placed = _make_placed_children_cell(build)
     outer = GraphicsCanvas(Cell(Int32(0)), Cell(Int32(0)),

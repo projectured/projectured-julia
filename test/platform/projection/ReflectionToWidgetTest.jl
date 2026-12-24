@@ -1,5 +1,6 @@
 using ProjecturedKernel.OperationModule: ReplaceViewStateOperation, get_mouse_target,
     get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedPlatform: WidgetModule
 using ProjecturedPlatform.StyleModule: FixedMeasure
 
@@ -69,7 +70,7 @@ projection = ReflectionToWidget()
 
 @testset "an unopened node is collapsed, and says how much is behind it" begin
     shadow = reflect_document(obj, policy)
-    iomap = print_document(projection, nothing, shadow, nothing)
+    iomap = print_document(projection, nothing, shadow, PrinterContext())
     tree = iomap.output
     labels = tree_labels(tree.roots[1])
 
@@ -84,7 +85,7 @@ end
 
 @testset "a chevron reaches the shadow and is swallowed" begin
     shadow = reflect_document(obj, policy)
-    iomap = print_document(projection, nothing, shadow, nothing)
+    iomap = print_document(projection, nothing, shadow, PrinterContext())
     marker = shadow.children[2].children
     @test marker isa AUnsyncedDocument
     @test !marker.requested
@@ -96,11 +97,11 @@ end
 # The acceptance test for the whole mechanism, end to end.
 @testset "expand, sync, and one more level appears" begin
     shadow = reflect_document(obj, policy)
-    iomap = print_document(projection, nothing, shadow, nothing)
+    iomap = print_document(projection, nothing, shadow, PrinterContext())
 
     apply_chevron!(projection, iomap, [1, 2])
     sync_reflection!(shadow, obj, policy)
-    labels = tree_labels(print_document(projection, nothing, shadow, nothing).output.roots[1])
+    labels = tree_labels(print_document(projection, nothing, shadow, PrinterContext()).output.roots[1])
 
     @test "a = 1" in labels                          # the level that was requested
     @test "b = x" in labels
@@ -112,7 +113,7 @@ end
 # printed tree must follow the sync by itself.
 @testset "the printed tree follows a sync" begin
     shadow = reflect_document(obj, policy)
-    iomap = print_document(projection, nothing, shadow, nothing)
+    iomap = print_document(projection, nothing, shadow, PrinterContext())
     @test !([1, 2] in iomap.output.expanded)
 
     apply_chevron!(projection, iomap, [1, 2])
@@ -129,16 +130,16 @@ end
 
 @testset "collapsing puts a marker back" begin
     shadow = reflect_document(obj, policy)
-    iomap = print_document(projection, nothing, shadow, nothing)
+    iomap = print_document(projection, nothing, shadow, PrinterContext())
     apply_chevron!(projection, iomap, [1, 2])
     sync_reflection!(shadow, obj, policy)
 
-    iomap = print_document(projection, nothing, shadow, nothing)
+    iomap = print_document(projection, nothing, shadow, PrinterContext())
     @test [1, 2] in iomap.output.expanded            # now open
 
     apply_chevron!(projection, iomap, [1, 2])
     sync_reflection!(shadow, obj, policy)
-    iomap = print_document(projection, nothing, shadow, nothing)
+    iomap = print_document(projection, nothing, shadow, PrinterContext())
 
     @test !([1, 2] in iomap.output.expanded)
     @test !("a = 1" in tree_labels(iomap.output.roots[1]))
@@ -150,11 +151,11 @@ end
 # summarised.
 @testset "the tail of a capped collection opens too" begin
     shadow = reflect_document(obj, policy)
-    iomap = print_document(projection, nothing, shadow, nothing)
+    iomap = print_document(projection, nothing, shadow, PrinterContext())
     apply_chevron!(projection, iomap, [1, 3])
     sync_reflection!(shadow, obj, policy)
 
-    labels = tree_labels(print_document(projection, nothing, shadow, nothing).output.roots[1])
+    labels = tree_labels(print_document(projection, nothing, shadow, PrinterContext()).output.roots[1])
     @test "1 = 1" in labels
     @test "4 = 4" in labels
     @test "96 items not loaded" in labels

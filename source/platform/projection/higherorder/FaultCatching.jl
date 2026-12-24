@@ -177,7 +177,7 @@ end
 
 # The output cell is new and nothing reads it yet, so the print writes it with no
 # reader to invalidate, as the template engine writes the cell of its IoMap.
-function print_document(p::FaultCatchingProjection, recursion, input, ctx)
+function print_document(p::FaultCatchingProjection, recursion, input, ctx::PrinterContext)
     enclosing = find_cell_fault_scope()
     barrier = FaultCatchingIoMap(p, input, Cell(nothing),
                                  get_property(ctx, :fault_store, nothing),

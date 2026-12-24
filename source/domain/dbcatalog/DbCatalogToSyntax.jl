@@ -29,7 +29,8 @@
     style::StyleText = get_db_catalog_style(nothing, :column_text)
 end
 
-function print_document(p::DbCatalogColumnToSyntaxLeaf, recursion, col::DbCatalogColumn, ctx)
+function print_document(p::DbCatalogColumnToSyntaxLeaf, recursion, col::DbCatalogColumn,
+                        ctx::PrinterContext)
     paths = make_output_path_cells(col, path -> map_reference_forward(p, nothing, path))
     SimpleIoMap(p, col, SyntaxLeaf(
         TextString(() -> " " * col.name * "::" * col.data_type, p.style);
@@ -205,7 +206,8 @@ end
     keyword::StyleText = get_db_catalog_style(nothing, :keyword_text)
 end
 
-function print_document(p::DbCatalogTableToSyntaxNode, recursion, table::DbCatalogTable, ctx)
+function print_document(p::DbCatalogTableToSyntaxNode, recursion, table::DbCatalogTable,
+                        ctx::PrinterContext)
     node, child_iomaps, iomap_cell = _catalog_syntax_node(
         p, recursion, ctx, table, p.name, p.keyword,
         "Columns", () -> " " * table.name, table.columns)
@@ -226,7 +228,8 @@ map_reference_backward(p::DbCatalogTableToSyntaxNode, iomap::ChildrenIoMap, ref)
     keyword::StyleText = get_db_catalog_style(nothing, :keyword_text)
 end
 
-function print_document(p::DbCatalogSchemaToSyntaxNode, recursion, schema::DbCatalogSchema, ctx)
+function print_document(p::DbCatalogSchemaToSyntaxNode, recursion, schema::DbCatalogSchema,
+                        ctx::PrinterContext)
     node, child_iomaps, iomap_cell = _catalog_syntax_node(
         p, recursion, ctx, schema, p.name, p.keyword,
         "Tables", () -> " " * schema.name, schema.tables)
@@ -247,7 +250,8 @@ map_reference_backward(p::DbCatalogSchemaToSyntaxNode, iomap::ChildrenIoMap, ref
     keyword::StyleText = get_db_catalog_style(nothing, :keyword_text)
 end
 
-function print_document(p::DbCatalogDatabaseToSyntaxNode, recursion, db::DbCatalogDatabase, ctx)
+function print_document(p::DbCatalogDatabaseToSyntaxNode, recursion, db::DbCatalogDatabase,
+                        ctx::PrinterContext)
     node, child_iomaps, iomap_cell = _catalog_syntax_node(
         p, recursion, ctx, db, p.name, p.keyword,
         "Schemas", () -> " " * db.name, db.schemas)
@@ -268,7 +272,8 @@ map_reference_backward(p::DbCatalogDatabaseToSyntaxNode, iomap::ChildrenIoMap, r
     keyword::StyleText = get_db_catalog_style(nothing, :keyword_text)
 end
 
-function print_document(p::DbCatalogRdbmsToSyntaxNode, recursion, rdbms::DbCatalogRdbms, ctx)
+function print_document(p::DbCatalogRdbmsToSyntaxNode, recursion, rdbms::DbCatalogRdbms,
+                        ctx::PrinterContext)
     node, child_iomaps, iomap_cell = _catalog_syntax_node(
         p, recursion, ctx, rdbms, p.name, p.keyword,
         "Databases", () -> " " * rdbms.host * ":" * string(rdbms.port), rdbms.databases)

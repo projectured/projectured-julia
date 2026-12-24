@@ -38,7 +38,8 @@ struct _Arrangement
     chains::IdDict{Any,Any}
 end
 
-function print_document(p::ArrangingProjection, recursion, input::ArrangementDocument, ctx)
+function print_document(p::ArrangingProjection, recursion, input::ArrangementDocument,
+                        ctx::PrinterContext)
     context = make_child_context(ctx, input, FieldReferenceStep("document"))
     context = with_property(context, :arrangement, _Arrangement(input, context.reference, IdDict{Any,Any}()))
     inner = make_reconciled_child_iomap_cell(() -> input.document, d -> print_child(recursion, d, context))
@@ -305,7 +306,8 @@ struct ArrangedChainingProjection <: Projection
     chain::ChainingProjection
 end
 
-function print_document(p::ArrangedChainingProjection, recursion, input, ctx)
+function print_document(p::ArrangedChainingProjection, recursion, input,
+                        ctx::PrinterContext)
     stages = p.chain.projections
     step_iomaps = Cell[]
     previous = Cell(input)

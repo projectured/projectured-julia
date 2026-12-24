@@ -39,7 +39,8 @@ function make_help_entry_projection(; theme = nothing, gap = get_widget_style(no
                       description = get_style(:description_text), muted = get_style(:muted_text))
 end
 
-function print_document(p::HelpEntryToWidget, recursion, entry::HelpEntry, context)
+function print_document(p::HelpEntryToWidget, recursion, entry::HelpEntry,
+                        context::PrinterContext)
     body = VerticalLayout(Any[]; gap = p.gap, child_width = Fill)
     set_cell_computation!(getfield(body.children, :elements),
                           () -> Cell[Cell(part) for part in _make_help_entry_parts(p, entry)])

@@ -107,7 +107,8 @@ end
 
 # ── Printer ──────────────────────────────────────────────────────────────────
 
-function print_document(p::FaultLogOverlayProjection, recursion, input, ctx)
+function print_document(p::FaultLogOverlayProjection, recursion, input,
+                        ctx::PrinterContext)
     inner_iomap = print_document(p.inner, recursion, input, ctx)
     # The log gets a context of its own: the panel takes the space it needs and
     # must not inherit the layout space of the content.

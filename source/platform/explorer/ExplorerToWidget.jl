@@ -77,7 +77,8 @@ _make_add_note() =
                 text = "Add an entry after the selected one.",
                 facts = ["Kinds" => join(first.(_collect_entry_kinds()), ", ")])
 
-function print_document(p::ExplorerToWidget, recursion, explorer::Explorer, context)
+function print_document(p::ExplorerToWidget, recursion, explorer::Explorer,
+                        context::PrinterContext)
     filter = getfield(explorer, :filter)[]
     field = WidgetText(""; width = _FILTER_FIELD_WIDTH, placeholder = "Filter", tooltip = _make_filter_field_note())
     set_cell_computation!(getfield(field, :content), () -> String(filter.text))

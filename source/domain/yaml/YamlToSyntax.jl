@@ -150,7 +150,8 @@ end
     marker_style::StyleText = get_yaml_style(nothing, :delimiter_text)
 end
 
-function print_document(p::YamlSequenceToBlockSyntaxNode, recursion, seq::YamlSequence, ctx)
+function print_document(p::YamlSequenceToBlockSyntaxNode, recursion, seq::YamlSequence,
+                        ctx::PrinterContext)
     child_iomaps = Cell(@computation([print_child(recursion, elem,
                                   make_child_context(ctx, FieldReferenceStep("elements"), ElementReferenceStep(i)))
                                for (i, elem) in enumerate(seq.elements)]))

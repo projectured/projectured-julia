@@ -41,7 +41,8 @@ AssistantWorkToWidget(theme::Union{ConversationTheme,ScaledConversationTheme}; w
 const _PAGE_COLUMN_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1),
                             ICFieldReferenceStep("child"), ICFieldReferenceStep("content"))
 
-function print_document(p::AssistantWorkToWidget, recursion, work::AssistantWork, context)
+function print_document(p::AssistantWorkToWidget, recursion, work::AssistantWork,
+                        context::PrinterContext)
     clock = context === nothing ? nothing : context.clock
     root, column = _make_page_column(p)
     iomap = ChildrenIoMap(p, work, root, Cell(Any[]))

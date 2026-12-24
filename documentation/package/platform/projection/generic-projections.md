@@ -81,7 +81,7 @@ when a backward reference points there.
 ## ReversingProjection
 
 ```julia
-print_document(::ReversingProjection, recursion, input, ctx)
+print_document(::ReversingProjection, recursion, input, ctx::PrinterContext)
 ```
 
 Reverses the elements. The reference map flips an index `i` to

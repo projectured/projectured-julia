@@ -66,7 +66,8 @@ mutable struct _SortedItems
     order::Vector{Int}
 end
 
-function print_document(p::PickingProjection, recursion, input::CellVector, ctx)
+function print_document(p::PickingProjection, recursion, input::CellVector,
+                        ctx::PrinterContext)
     rows = _make_picked_rows(p, input)
     # The output has the element type of the input, so a printer that draws a
     # collection of one kind of element draws the picked items as it draws them all.
@@ -76,7 +77,8 @@ function print_document(p::PickingProjection, recursion, input::CellVector, ctx)
     PickingIoMap(p, input, output, rows)
 end
 
-function print_document(p::PickingProjection, recursion, input::AbstractVector, ctx)
+function print_document(p::PickingProjection, recursion, input::AbstractVector,
+                        ctx::PrinterContext)
     rows = _make_picked_rows(p, input)
     PickingIoMap(p, input, Cell(@computation input[rows[]]), rows)
 end
@@ -103,7 +105,8 @@ end
 
 # A document that holds no items of its own passes through, with no rows, so a
 # recursion inside it can arrange the items where it prints them.
-print_document(p::PickingProjection, recursion, input, ctx) = PickingIoMap(p, input, input, Cell(nothing))
+print_document(p::PickingProjection, recursion, input, ctx::PrinterContext) =
+    PickingIoMap(p, input, input, Cell(nothing))
 
 # The path of the output for the path `path` of the input, or `nothing` for an
 # item that is not picked.

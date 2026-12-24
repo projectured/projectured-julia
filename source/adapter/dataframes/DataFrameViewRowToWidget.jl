@@ -35,7 +35,8 @@ make_data_frame_row_projection(; widget_theme = nothing) =
     DataFrameViewRowToWidget(; column_gap = get_widget_style(widget_theme, :form_column_gap),
                              row_gap = get_widget_style(widget_theme, :form_row_gap))
 
-function print_document(p::DataFrameViewRowToWidget, recursion, row::DataFrameViewRow, ctx)
+function print_document(p::DataFrameViewRowToWidget, recursion, row::DataFrameViewRow,
+                        ctx::PrinterContext)
     SimpleIoMap(p, row, Cell(@computation _make_row_page(p, row)))
 end
 

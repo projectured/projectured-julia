@@ -101,7 +101,8 @@ struct FsmDiagramToGraph <: Projection end
 end
 
 function print_document(p::FsmDiagramToGraph, recursion,
-                        diagram::Union{FsmDiagram, FsmNothing, FsmInsertion}, ctx)
+                        diagram::Union{FsmDiagram, FsmNothing, FsmInsertion},
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     machine = diagram isa FsmDiagram ? diagram.machine : nothing
 

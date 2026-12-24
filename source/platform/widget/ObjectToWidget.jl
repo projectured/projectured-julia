@@ -130,7 +130,7 @@ const _FORM_GRID_STEPS = (ICFieldReferenceStep("elements"), ICRangeReferenceStep
 
 # ── print_document ──────────────────────────────────────────────────────
 
-function print_document(p::ObjectToWidget, recursion, obj, ctx)
+function print_document(p::ObjectToWidget, recursion, obj, ctx::PrinterContext)
     # The fields of a plain root share one cell, so an edit through one shows in
     # the others.
     root = obj isa Document ? obj : Cell(obj)
@@ -145,7 +145,7 @@ function print_document(p::ObjectToWidget, recursion, obj, ctx)
 end
 
 # Two-argument convenience entry mirroring the editor's bare-call form.
-print_document(p::ObjectToWidget, obj) = print_document(p, nothing, obj, nothing)
+print_document(p::ObjectToWidget, obj) = print_document(p, nothing, obj, PrinterContext())
 
 # ── Reflection: which fields to show, and how to classify a value ───────────
 

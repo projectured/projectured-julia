@@ -60,7 +60,8 @@ end
 
 find_first_baseline(iomap::TextBlockToGraphicsCanvasIoMap) = unwrap_cell(iomap.first_baseline)
 
-function print_document(p::TextBlockToGraphicsCanvas, recursion, text::TextBlock, ctx)
+function print_document(p::TextBlockToGraphicsCanvas, recursion, text::TextBlock,
+                        ctx::PrinterContext)
     text.elements isa ListNode && throw(ArgumentError(
         "TextBlockToGraphicsCanvas draws a text of a vector of lines; " *
         "a text whose lines are a lazy list prints with TextToGraphics"))

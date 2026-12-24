@@ -175,7 +175,8 @@ end
 #   a range of one of these fields  →  that range of its span
 #   .open, .value, .close as a whole  →  the band of that span
 #   anything else  →  no cursor
-function print_document(p::SyntaxLeafToText, recursion, leaf::SyntaxLeaf, ctx)
+function print_document(p::SyntaxLeafToText, recursion, leaf::SyntaxLeaf,
+                        ctx::PrinterContext)
     # The state travels with the image: a dormant selection maps forward as a
     # dormant one, so the painter downstream can draw it pale.
     paths = make_output_path_cells(leaf, path -> begin
@@ -842,7 +843,8 @@ end
 # the lines of each child; the breaks are in the texts. The
 # output selection is composed by `_compose_node_selection` (forward-mapping
 # node.selection, then a first-descendant-cursor fallback). See those functions.
-function print_document(p::SyntaxCompoundToText, recursion, node::SyntaxCompound, ctx)
+function print_document(p::SyntaxCompoundToText, recursion, node::SyntaxCompound,
+                        ctx::PrinterContext)
     # Per-projection decorative cache (no module-global state): reused across
     # re-layouts so a structural edit keeps the identity of every unchanged ellipsis,
     # lit delimiter and line. Evict slots not seen this pass so the cache cannot grow
@@ -1800,7 +1802,7 @@ Convert a `ListNode(SyntaxDocument)` to a `TextBlock` whose elements are a
 (so a nested `SyntaxNode` renders exactly as it would standalone — with its own
 lines and indentation), and its lines follow each other in the list.
 """
-function print_document(p::SyntaxListToText, recursion, ln::ListNode, ctx)
+function print_document(p::SyntaxListToText, recursion, ln::ListNode, ctx::PrinterContext)
     cache = IdDict{ListNode, Any}()
     out_head = _syntax_list_to_text_node(ln, recursion, ctx, cache)
     SyntaxListToTextIoMap(p, ln, TextBlock(out_head, Cell(nothing)), cache)

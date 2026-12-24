@@ -67,7 +67,8 @@ const _PIVOT_ZONE_NAMES = ("Fields", "Columns", "Rows", "Cells", "Values")
 # How far a held press moves before it starts the drag of a badge, in pixels.
 const _PIVOT_DRAG_THRESHOLD = 5
 
-function print_document(p::PivotTableToWidget, recursion, pivot::PivotTable, ctx)
+function print_document(p::PivotTableToWidget, recursion, pivot::PivotTable,
+                        ctx::PrinterContext)
     bar = _make_pivot_bar(p, pivot)
     table = _make_pivot_table_widget(p, pivot)
     grid = GridLayout(Any[bar, table], 1; vertical_gap = p.zone_gap, column_policies = Any[Fill],
@@ -92,7 +93,7 @@ function print_document(p::PivotTableToWidget, recursion, pivot::PivotTable, ctx
     PivotTableToWidgetIoMap(p, pivot, grid, table)
 end
 
-print_document(p::PivotTableToWidget, pivot::PivotTable) = print_document(p, nothing, pivot, nothing)
+print_document(p::PivotTableToWidget, pivot::PivotTable) = print_document(p, nothing, pivot, PrinterContext())
 
 # ── The bar ──────────────────────────────────────────────────────────────────
 

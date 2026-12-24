@@ -30,7 +30,8 @@
     gap::Int = get_rst_style(nothing, :block_gap)
 end
 
-function print_document(p::RstRootToVerticalLayout, recursion, root::RstRoot, ctx)
+function print_document(p::RstRootToVerticalLayout, recursion, root::RstRoot,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(root, path -> begin
         iomap = iomap_cell[]
@@ -71,7 +72,8 @@ map_reference_backward(::RstRootToVerticalLayout, iomap, reference) =
     minor_title_color::StyleColor = get_rst_style(nothing, :minor_title_color)
 end
 
-function print_document(p::RstSectionToVerticalLayout, recursion, section::RstSection, ctx)
+function print_document(p::RstSectionToVerticalLayout, recursion, section::RstSection,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(section, path -> begin
         iomap = iomap_cell[]

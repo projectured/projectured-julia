@@ -4,6 +4,7 @@ using ProjecturedKernel.EventModule: KeyPress, MouseMove
 using ProjecturedKernel.GestureModule: MouseClick
 using ProjecturedKernel.OperationModule: CompoundOperation, WrappingOperation,
     evaluate_invertible_operation!, get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedKernelExample: HeadlessBackend, rendered_output
 using ProjecturedPlatform.DomainModule: get_document_decoration
 using ProjecturedPlatform.ExplorerModule: ExplorerSection
@@ -288,7 +289,7 @@ end
     hosts = sort([entry for entry in _nav_texts(backend) if entry[1] == "julialang.org"]; by = entry -> entry[3])
     @test length(hosts) == 2
     # Each widget of the page takes its paths from the widget that holds it.
-    page_iomap = print_document(UrlViewToWidget(), nothing, get_navigator_page_view(navigator), nothing)
+    page_iomap = print_document(UrlViewToWidget(), nothing, get_navigator_page_view(navigator), PrinterContext())
     @test isempty(collect_unwired_output_documents(page_iomap.output))
     # A click at the end of the host, and the keys that a person types. An editor
     # with no window makes no click of a press and a release, so the click is sent.

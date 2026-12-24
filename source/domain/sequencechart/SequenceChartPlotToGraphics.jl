@@ -1593,7 +1593,7 @@ _get_canvas_height(ctx, natural) =
 _canvas_size(ctx, natural) = (_get_canvas_width(ctx, natural), _get_canvas_height(ctx, natural))
 
 function print_document(p::SequenceChartPlotToGraphicsCanvas, recursion,
-                        plot::SequenceChartPlot, ctx)
+                        plot::SequenceChartPlot, ctx::PrinterContext)
     # Read once for the whole print: every helper below takes this tuple rather
     # than reading `p.style` again, so a theme costs one read per print, not one
     # per computed cell.

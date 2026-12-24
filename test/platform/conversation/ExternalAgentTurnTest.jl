@@ -1,3 +1,5 @@
+using ProjecturedKernel.ProjectionModule: PrinterContext
+
 """
     test_external_agent_turn()
 
@@ -182,7 +184,7 @@ function test_external_agent_turn()
 
         @testset "a picture is a card with its image, at most as high as the theme says" begin
             part = ConversationPart(ImageFile(joinpath(mktempdir(), "gone.png")))
-            card = print_document(ConversationPartToWidget(), nothing, part, nothing).output
+            card = print_document(ConversationPartToWidget(), nothing, part, PrinterContext()).output
             @test card isa WidgetCard
             @test card.title.content == "picture"
             constraint = only(card.content.children)

@@ -16,11 +16,13 @@ one costs.
     gap::Int = get_widget_style(nothing, :label_gap)
 end
 
-print_document(p::FileSystemDirectoryToWidget, recursion, folder::FileSystemDirectory, context) =
+print_document(p::FileSystemDirectoryToWidget, recursion, folder::FileSystemDirectory,
+               context::PrinterContext) =
     _print_folder_page(p, folder, folder, (), context)
 
 # A folder of a workspace shows its folder, and its links name the entries from it.
-print_document(p::FileSystemDirectoryToWidget, recursion, folder::WorkspaceFolder, context) =
+print_document(p::FileSystemDirectoryToWidget, recursion, folder::WorkspaceFolder,
+               context::PrinterContext) =
     _print_folder_page(p, folder, folder.directory, (FieldReferenceStep("directory"),), context)
 
 # The page of `directory` as `owner` shows it: a link names an entry by `steps`

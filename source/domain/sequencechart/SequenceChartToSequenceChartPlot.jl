@@ -33,7 +33,7 @@ end
 # so it gets a plot too rather than being special-cased into a second pipeline.
 function print_document(p::SequenceChartToSequenceChartPlot, recursion,
                         chart::Union{SequenceChart, SequenceChartNothing, SequenceChartInsertion},
-                        ctx)
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     toolbar_cell, time_cell, lane_cell = Cell(nothing), Cell(nothing), Cell(nothing)
     plot = SequenceChartPlot(

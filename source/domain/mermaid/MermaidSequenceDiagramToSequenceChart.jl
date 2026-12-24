@@ -142,7 +142,7 @@ function _collect_mermaid_sequence_parts(diagram)
 end
 
 function print_document(p::MermaidSequenceDiagramToSequenceChart, recursion,
-                        diagram::MermaidSequenceDiagram, ctx)
+                        diagram::MermaidSequenceDiagram, ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     places = Cell(@computation _collect_mermaid_sequence_parts(diagram))
     paths = make_output_path_cells(diagram, path -> begin

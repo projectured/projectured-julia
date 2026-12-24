@@ -29,7 +29,8 @@ end
 # An empty placeholder is still something the renderer has to draw (as an empty
 # diagram), so it gets a diagram too rather than a second pipeline.
 function print_document(p::ProcessToProcessDiagram, recursion,
-                        model::Union{ProcessModel, ProcessNothing, ProcessInsertion}, ctx)
+                        model::Union{ProcessModel, ProcessNothing, ProcessInsertion},
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     diagram = ProcessDiagram(
         Cell(model), Cell(nothing),

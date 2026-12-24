@@ -29,7 +29,7 @@ FocusCyclingProjection(; inner::Projection) = FocusCyclingProjection(inner)
     child_iomap::Any
 end
 
-function print_document(p::FocusCyclingProjection, recursion, input, ctx)
+function print_document(p::FocusCyclingProjection, recursion, input, ctx::PrinterContext)
     child_iomap = print_document(p.inner, recursion, input, ctx)
     FocusCyclingIoMap(p, input, Cell(@computation child_iomap.output), child_iomap)
 end

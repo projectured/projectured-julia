@@ -111,7 +111,8 @@ function _make_checker_background(canvas::GraphicsCanvas, color)
     rects
 end
 
-function print_document(p::GraphicsCanvasToGraphicsImage, recursion, canvas::GraphicsCanvas, ctx)
+function print_document(p::GraphicsCanvasToGraphicsImage, recursion, canvas::GraphicsCanvas,
+                        ctx::PrinterContext)
     p.image_count += 1
     bg_rects = _make_checker_background(canvas, _checker_colors[mod1(p.image_count, length(_checker_colors))])
     orig_cv = canvas.elements::CellVector

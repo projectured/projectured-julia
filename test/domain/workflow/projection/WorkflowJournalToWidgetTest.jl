@@ -1,7 +1,7 @@
 using ProjecturedKernel.GestureModule: MouseClick
 using ProjecturedKernel.IntentModule: Intent
 using ProjecturedKernel.OperationModule: evaluate_operation
-using ProjecturedKernel.ProjectionModule: print_document, read_intent
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document, read_intent
 using ProjecturedPlatform.WidgetModule: WidgetCard, WidgetLabel
 using ProjecturedWorkflow.WorkflowModule: WorkflowJournalToWidget,
     make_add_workflow_entry_operation, make_workflow_entry
@@ -33,7 +33,7 @@ function test_workflow_journal_to_widget()
     @testset "WorkflowJournalToWidget" begin
         @testset "a row for each entry, the newest first, under the label of its day" begin
             journal = make_workflow_journal_document_example()
-            iomap = print_document(WorkflowJournalToWidget(), nothing, journal, nothing)
+            iomap = print_document(WorkflowJournalToWidget(), nothing, journal, PrinterContext())
             rows = _get_journal_rows(iomap)
             @test length(rows) == 3
             @test rows[1] == ("Store a workflow as .pred with markers.", "How to store a workflow · decision")
@@ -43,7 +43,7 @@ function test_workflow_journal_to_widget()
 
         @testset "a kind keeps only its entries, and a new entry shows at the top" begin
             journal = make_workflow_journal_document_example()
-            iomap = print_document(WorkflowJournalToWidget(), nothing, journal, nothing)
+            iomap = print_document(WorkflowJournalToWidget(), nothing, journal, PrinterContext())
             journal.kind = :comment
             @test length(_get_journal_rows(iomap)) == 1
             journal.kind = :all

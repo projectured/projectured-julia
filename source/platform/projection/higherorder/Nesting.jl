@@ -35,7 +35,7 @@ a dispatch table that sends a document back into the outer recursion.
 # Example
 
     np = NestingProjection(outer_projection, inner_projection)
-    result = print_document(np, recursion, input, reference)
+    result = print_document(np, recursion, input, ctx)
     TypeDispatchingProjection(SomeDocument => some_projection,
                               Any          => NestingProjection())
 """
@@ -49,7 +49,7 @@ NestingProjection(first_elem::Projection, rest...; recursion=nothing) =
 
 NestingProjection(; recursion=nothing) = NestingProjection(Projection[], recursion)
 
-function print_document(np::NestingProjection, recursion, input, ctx)
+function print_document(np::NestingProjection, recursion, input, ctx::PrinterContext)
     effective = np.recursion !== nothing ? np.recursion : recursion
     if !isempty(np.elements)
         inner = NestingProjection(np.elements[2:end], effective)

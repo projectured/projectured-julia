@@ -21,7 +21,8 @@ end
 # The choices of the kind of entry that the table shows, in the order of the choice.
 const _JOURNAL_KINDS = (:all, :decision, :comment, :state, :link)
 
-function print_document(p::WorkflowJournalToWidget, recursion, journal::WorkflowJournal, ctx)
+function print_document(p::WorkflowJournalToWidget, recursion, journal::WorkflowJournal,
+                        ctx::PrinterContext)
     # The view is built again when the journal changes, and each build takes its part
     # of the paths of the journal. The map is made after the first build.
     iomap_cell = Cell(nothing)

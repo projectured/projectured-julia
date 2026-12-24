@@ -33,7 +33,7 @@ SelectionInspectorToText(; theme = nothing, reference_theme = nothing) =
     SelectionInspectorToText(make_reference_inspector_projection(; theme, reference_theme))
 
 function print_document(p::SelectionInspectorToText, recursion,
-                        input::SelectionInspector, ctx)
+                        input::SelectionInspector, ctx::PrinterContext)
     root = get_property(ctx, :root)
     # The inner print keeps the clock and the properties of the editor, and has a
     # free range on each axis.

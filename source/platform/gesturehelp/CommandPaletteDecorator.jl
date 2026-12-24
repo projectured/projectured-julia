@@ -72,7 +72,8 @@ end
 
 # ── Printer ────────────────────────────────────────────────────────────────
 
-function print_document(p::CommandPaletteDecoratorProjection, recursion, input, ctx)
+function print_document(p::CommandPaletteDecoratorProjection, recursion, input,
+                        ctx::PrinterContext)
     inner_iomap = print_document(p.inner, recursion, input, ctx)
     CommandPaletteDecoratorIoMap(p, input, Cell(@computation inner_iomap.output), inner_iomap)
 end

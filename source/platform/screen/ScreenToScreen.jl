@@ -39,7 +39,8 @@ end
 
 # ── Printer ─────────────────────────────────────────────────────────────────
 
-function print_document(p::ScreenToScreen, recursion, input::ScreenDocument, ctx)
+function print_document(p::ScreenToScreen, recursion, input::ScreenDocument,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     # Reconcile windows by identity so opening/closing a sibling reuses the
     # surviving windows' iomaps (PAR-STABLE-IOMAP-IDENTITY).
@@ -62,7 +63,7 @@ function print_document(p::ScreenToScreen, recursion, input::ScreenDocument, ctx
 end
 
 # A window printed on its own is on no screen, so it keeps no pointer shape.
-print_document(p::ScreenToScreen, recursion, input::WindowDocument, ctx) =
+print_document(p::ScreenToScreen, recursion, input::WindowDocument, ctx::PrinterContext) =
     _print_window(p, recursion, input, ctx, Cell(nothing), nothing)
 
 # The window `input` of a screen whose `pointer_shape` cell is `pointer_shape`, and

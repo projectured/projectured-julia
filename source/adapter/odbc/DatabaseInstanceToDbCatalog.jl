@@ -7,6 +7,7 @@ import ProjecturedDBCatalog.DbCatalogModule: DbCatalogRdbms, DbCatalogDatabase,
 import ProjecturedDatabase.DatabaseModule: get_db_catalog_databases, get_db_catalog_schemas,
                          get_db_catalog_tables, get_db_catalog_columns
 import ProjecturedKernel.IoMapModule: SimpleIoMap
+import ProjecturedKernel.ProjectionModule: PrinterContext
 import ProjecturedKernel.ProjectionModule: print_document, read_intent,
                               map_reference_forward, map_reference_backward, Projection
 import ProjecturedKernel.CellModule: Computation, @computation, set_cell_computation!
@@ -76,7 +77,7 @@ struct DatabaseInstanceToDbCatalog <: Projection
 end
 
 function print_document(p::DatabaseInstanceToDbCatalog,
-                          recursion, inst::DatabaseInstance, ctx)
+                          recursion, inst::DatabaseInstance, ctx::PrinterContext)
     rdbms = DbCatalogRdbms(inst.host, inst.port, _build_databases(p.pool, inst))
     iomap = SimpleIoMap(p, inst, rdbms)
     # Forward-project the DatabaseInstance's paths onto the freshly-built catalog

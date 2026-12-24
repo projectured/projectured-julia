@@ -239,7 +239,7 @@ end
 @testset "a graphics value draws as itself, not as a tree of its fields" begin
     circle = GraphicsCircle(10, 10, 10)
     @test print_natural(circle) === circle
-    iomap = print_document(GraphicsToGraphics(), nothing, circle, nothing)
+    iomap = print_document(GraphicsToGraphics(), nothing, circle, PrinterContext())
     @test read_intent(GraphicsToGraphics(), nothing, Intent(KeyPress('x'; time = 0.0)), iomap).operation === nothing
     toplevel = make_insertion_document(EvaluatorToplevel)
     toplevel.elements[1].form.value = "GraphicsCircle(10, 10, 10)"

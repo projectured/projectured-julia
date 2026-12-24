@@ -705,7 +705,8 @@ const _DRAFT_CARD_PRESS = GestureBinding(MouseClickPattern(:left; modifiers = Sy
                                                           EmptyReference()));
     description = "Type at the end", domain = "composer")
 
-function print_document(p::ConversationComposerToWidget, recursion, d::ConversationDraft, ctx)
+function print_document(p::ConversationComposerToWidget, recursion, d::ConversationDraft,
+                        ctx::PrinterContext)
     # The draft is always a user message, so it renders as just its stack of part
     # cards — no role/avatar header card around them. Reactive part list: the last
     # part is the active typein. The thunk recomputes on structural changes;

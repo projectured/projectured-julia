@@ -28,7 +28,8 @@ SelectionWalkingProjection(; inner::Projection) = SelectionWalkingProjection(inn
     child_iomap::Any
 end
 
-function print_document(p::SelectionWalkingProjection, recursion, input, ctx)
+function print_document(p::SelectionWalkingProjection, recursion, input,
+                        ctx::PrinterContext)
     child_iomap = print_document(p.inner, recursion, input, ctx)
     SelectionWalkingIoMap(p, input, Cell(@computation child_iomap.output), child_iomap)
 end

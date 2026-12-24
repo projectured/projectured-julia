@@ -7,7 +7,7 @@ struct ConstantProjection <: Projection
     output::Any
 end
 
-function print_document(p::ConstantProjection, recursion, input, ctx)
+function print_document(p::ConstantProjection, recursion, input, ctx::PrinterContext)
     SimpleIoMap(p, input, p.output)
 end
 

@@ -7,6 +7,7 @@
 # `TaskGroupTest.jl` and `TaskGroupToWidgetTest.jl`.
 
 using ProjecturedKernel.FeedModule: compute_wake_deadline, drain_changes!
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedPlatform.DomainModule: get_document_decoration
 using ProjecturedPlatform.NavigatorModule: Navigator, get_navigator_page
 using ProjecturedPlatform.RosterModule: Roster, collect_item_facets, compute_item_facet,
@@ -169,7 +170,7 @@ function test_system_process()
               "Processes of 100"
         tree = SystemProcessTree([100]; root = joinpath(_sysproc_write(_sysproc_processes()), "none"))
         @test get_document_title(tree) == "Processes of 100"
-        widget = print_document(DocumentTreeToWidgetTree(), nothing, DocumentTree(tree), nothing).output
+        widget = print_document(DocumentTreeToWidgetTree(), nothing, DocumentTree(tree), PrinterContext()).output
         @test widget.roots[1].label == "No /proc on this system: the processes can not be read."
         @test isempty(widget.roots[1].children)
         # A read of that folder answers no process.
@@ -198,7 +199,7 @@ function test_system_process()
 
     @testset "the buttons of the page say the signal that they send" begin
         process = SystemProcess(7, 1, "sleep 100", "/tmp", :sleeping, 1.0e9, nothing, 1024, 2, CellVector(), 0, nothing)
-        page = print_document(SystemProcessToWidget(), nothing, process, nothing).output
+        page = print_document(SystemProcessToWidget(), nothing, process, PrinterContext()).output
         buttons = _find_widgets_below(page, WidgetButton)
         note(label) = _read_widget_note(only(button for button in buttons if button.action.label == label))
         @test (note("Interrupt").title, occursin("SIGINT", note("Interrupt").text)) == ("Interrupt", true)

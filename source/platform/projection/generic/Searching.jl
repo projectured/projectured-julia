@@ -54,7 +54,7 @@ SearchingProjection(pattern::AbstractString; kw...) =
 
 # ── print_document ──────────────────────────────────────────────────────
 
-function print_document(p::SearchingProjection, recursion, input, ctx)
+function print_document(p::SearchingProjection, recursion, input, ctx::PrinterContext)
     # One reactive walk feeds both output and match_paths: reading the tree's
     # cells inside the closure makes the match set track structural edits.
     matches = Cell(@computation begin
@@ -76,7 +76,7 @@ end
 
 # Two-argument convenience entry mirroring the editor's bare-call form.
 print_document(p::SearchingProjection, input) =
-    print_document(p, nothing, input, nothing)
+    print_document(p, nothing, input, PrinterContext())
 
 # ── The recursive walk ────────────────────────────────────────────────────
 # Pre-order DFS over the three structural shapes the codebase uses, building the

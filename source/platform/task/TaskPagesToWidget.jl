@@ -151,7 +151,8 @@ function _build_output_stream(document, steps, shadow, field::Symbol, gap, color
     part
 end
 
-function print_document(p::TaskDocumentToWidgetPane, recursion, document::TaskDocument, ctx)
+function print_document(p::TaskDocumentToWidgetPane, recursion, document::TaskDocument,
+                        ctx::PrinterContext)
     task = getfield(document, :task)[]
     place = find_task_document_group(document)
     parts = Any[]
@@ -299,7 +300,8 @@ function _build_task_page_streams(p, document::TaskDocument)
     streams
 end
 
-function print_document(p::TaskExecutionToWidgetPane, recursion, shadow::ACTaskExecution, ctx)
+function print_document(p::TaskExecutionToWidgetPane, recursion, shadow::ACTaskExecution,
+                        ctx::PrinterContext)
     task = shadow.task
     state = _make_live_label(() -> begin
         result = shadow.result
@@ -361,7 +363,8 @@ end
 
 const _STREAM_PARTS = ("bar" => 1, "lines" => 2)
 
-function print_document(p::TaskStreamToWidget, recursion, stream::TaskStream, ctx)
+function print_document(p::TaskStreamToWidget, recursion, stream::TaskStream,
+                        ctx::PrinterContext)
     output = GridLayout(Any[stream.bar, stream.lines], 1; vertical_gap = p.gap, column_policy = Fill,
                         row_policies = Any[Content, Fill])
     iomap = SimpleIoMap(p, stream, output)
@@ -535,7 +538,8 @@ function _make_stream_row(p, task, field::Symbol, view::_StreamShown, k::Int, fo
                         p, find_task_output_mark(task, field, text), is_found)))])
 end
 
-function print_document(p::TaskStreamLinesToWidget, recursion, lines::TaskStreamLines, ctx)
+function print_document(p::TaskStreamLinesToWidget, recursion, lines::TaskStreamLines,
+                        ctx::PrinterContext)
     height = get_visible_height(ctx)
     step() = max(1, p.row_step)
     visible = Cell(@computation height === nothing ? 40 : max(1, Int(height[]) ÷ step() - 3))

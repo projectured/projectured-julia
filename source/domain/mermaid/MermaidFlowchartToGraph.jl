@@ -143,7 +143,7 @@ function _collect_mermaid_flowchart_groups(subgraphs, vertices, mention_paths)
 end
 
 function print_document(p::MermaidFlowchartToGraph, recursion,
-                        chart::MermaidFlowchart, ctx)
+                        chart::MermaidFlowchart, ctx::PrinterContext)
     _print_mermaid_graph(p, chart, Cell(@computation _collect_mermaid_flowchart_parts(chart)),
                          Cell(@computation chart.direction))
 end

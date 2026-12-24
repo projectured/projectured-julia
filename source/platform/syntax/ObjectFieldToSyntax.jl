@@ -39,7 +39,8 @@ ObjectFieldToSyntax(; theme = nothing,
                     field_name = get_syntax_style(theme, :field_name_text),
                     newlines::Bool = false) = ObjectFieldToSyntax(field_name, newlines)
 
-function print_document(p::ObjectFieldToSyntax, recursion, field::ObjectField, ctx)
+function print_document(p::ObjectFieldToSyntax, recursion, field::ObjectField,
+                        ctx::PrinterContext)
     name = get_object_field_name(field)
     # The value's path from THIS document is `object` followed by the field's own
     # path, so a child reference stays valid against the ObjectField.

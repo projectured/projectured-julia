@@ -58,7 +58,8 @@ end
 const _TERMINAL_INPUT_PREFIX = ImmutableList{Any}([ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3),
                                                    ICFieldReferenceStep("content")])
 
-function print_document(p::TerminalToWidget, recursion, terminal::TerminalDocument, ctx)
+function print_document(p::TerminalToWidget, recursion, terminal::TerminalDocument,
+                        ctx::PrinterContext)
     status = WidgetLabel(() -> _format_terminal_status(terminal.status); text_style = p.status_text)
     stop = WidgetButton("Stop"; tooltip = "Interrupt the program, and end it at a second press.",
                         action = _ -> stop_terminal!(terminal))

@@ -443,7 +443,8 @@ end
 # takes a caret, a range and the keys as the text of a label does.
 _math_field(name::String) = ConcreteReference(FieldReferenceStep(name), EmptyReference())
 
-function print_document(p::MathVariableToGraphics, recursion, doc::MathVariable, ctx)
+function print_document(p::MathVariableToGraphics, recursion, doc::MathVariable,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     _leaf_iomap(p, doc, () -> doc.name,
                 () -> compute_math_metrics(p.config, style).slanted, p.config.ink, p.config;
@@ -468,7 +469,8 @@ function _symbol_font(name::Symbol, m::MathMetrics)
     m.upright
 end
 
-function print_document(p::MathSymbolToGraphics, recursion, doc::MathSymbol, ctx)
+function print_document(p::MathSymbolToGraphics, recursion, doc::MathSymbol,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     _leaf_iomap(p, doc, () -> get_math_symbol_glyph(doc.name),
                 () -> _symbol_font(doc.name, compute_math_metrics(p.config, style)),
@@ -481,7 +483,8 @@ struct MathTextToGraphics <: MathProjection
 end
 MathTextToGraphics(c::MathConfig) = MathTextToGraphics(c, :display)
 
-function print_document(p::MathTextToGraphics, recursion, doc::MathText, ctx)
+function print_document(p::MathTextToGraphics, recursion, doc::MathText,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     _leaf_iomap(p, doc, () -> doc.content,
                 () -> compute_math_metrics(p.config, style).upright, p.config.ink, p.config;
@@ -494,14 +497,16 @@ struct MathNumberToGraphics <: MathProjection
 end
 MathNumberToGraphics(c::MathConfig) = MathNumberToGraphics(c, :display)
 
-function print_document(p::MathNumberToGraphics, recursion, doc::PrimitiveNumber, ctx)
+function print_document(p::MathNumberToGraphics, recursion, doc::PrimitiveNumber,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     _leaf_iomap(p, doc, () -> string(doc.value),
                 () -> compute_math_metrics(p.config, style).upright, p.config.ink, p.config;
                 part = _math_field("value"))
 end
 
-function print_document(p::MathNumberToGraphics, recursion, doc::PrimitiveString, ctx)
+function print_document(p::MathNumberToGraphics, recursion, doc::PrimitiveString,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     _leaf_iomap(p, doc, () -> string(doc.value),
                 () -> compute_math_metrics(p.config, style).upright, p.config.ink, p.config;
@@ -514,7 +519,8 @@ struct MathSpaceToGraphics <: MathProjection
 end
 MathSpaceToGraphics(c::MathConfig) = MathSpaceToGraphics(c, :display)
 
-function print_document(p::MathSpaceToGraphics, recursion, doc::MathSpace, ctx)
+function print_document(p::MathSpaceToGraphics, recursion, doc::MathSpace,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -537,7 +543,8 @@ MathInsertionToGraphics(c::MathConfig) = MathInsertionToGraphics(c, :display)
 
 # An empty slot is a box a reader can see and a mouse can hit — an invisible
 # slot is a slot nobody can fill.
-function print_document(p::MathInsertionToGraphics, recursion, doc::MathInsertion, ctx)
+function print_document(p::MathInsertionToGraphics, recursion, doc::MathInsertion,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -559,7 +566,8 @@ struct MathRowToGraphics <: MathProjection
 end
 MathRowToGraphics(c::MathConfig) = MathRowToGraphics(c, :display)
 
-function print_document(p::MathRowToGraphics, recursion, doc::MathRow, ctx)
+function print_document(p::MathRowToGraphics, recursion, doc::MathRow,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -584,7 +592,8 @@ struct MathBinaryOperationToGraphics <: MathProjection
 end
 MathBinaryOperationToGraphics(c::MathConfig) = MathBinaryOperationToGraphics(c, :display)
 
-function print_document(p::MathBinaryOperationToGraphics, recursion, doc::MathBinaryOperation, ctx)
+function print_document(p::MathBinaryOperationToGraphics, recursion, doc::MathBinaryOperation,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -607,7 +616,8 @@ struct MathUnaryOperationToGraphics <: MathProjection
 end
 MathUnaryOperationToGraphics(c::MathConfig) = MathUnaryOperationToGraphics(c, :display)
 
-function print_document(p::MathUnaryOperationToGraphics, recursion, doc::MathUnaryOperation, ctx)
+function print_document(p::MathUnaryOperationToGraphics, recursion, doc::MathUnaryOperation,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -630,7 +640,8 @@ struct MathAssignmentToGraphics <: MathProjection
 end
 MathAssignmentToGraphics(c::MathConfig) = MathAssignmentToGraphics(c, :display)
 
-function print_document(p::MathAssignmentToGraphics, recursion, doc::MathAssignment, ctx)
+function print_document(p::MathAssignmentToGraphics, recursion, doc::MathAssignment,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -768,7 +779,8 @@ struct MathParenthesizedToGraphics <: MathProjection
 end
 MathParenthesizedToGraphics(c::MathConfig) = MathParenthesizedToGraphics(c, :display)
 
-function print_document(p::MathParenthesizedToGraphics, recursion, doc::MathParenthesized, ctx)
+function print_document(p::MathParenthesizedToGraphics, recursion, doc::MathParenthesized,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -799,7 +811,8 @@ struct MathFractionToGraphics <: MathProjection
 end
 MathFractionToGraphics(c::MathConfig) = MathFractionToGraphics(c, :display)
 
-function print_document(p::MathFractionToGraphics, recursion, doc::MathFraction, ctx)
+function print_document(p::MathFractionToGraphics, recursion, doc::MathFraction,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -866,7 +879,8 @@ struct MathScriptToGraphics <: MathProjection
 end
 MathScriptToGraphics(c::MathConfig) = MathScriptToGraphics(c, :display)
 
-function print_document(p::MathScriptToGraphics, recursion, doc::MathScript, ctx)
+function print_document(p::MathScriptToGraphics, recursion, doc::MathScript,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -968,7 +982,8 @@ struct MathRadicalToGraphics <: MathProjection
 end
 MathRadicalToGraphics(c::MathConfig) = MathRadicalToGraphics(c, :display)
 
-function print_document(p::MathRadicalToGraphics, recursion, doc::MathRadical, ctx)
+function print_document(p::MathRadicalToGraphics, recursion, doc::MathRadical,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -1080,7 +1095,8 @@ function _limit_placement(doc, style::Symbol)
     style === :display ? :under_over : :side
 end
 
-function print_document(p::MathBigOperatorToGraphics, recursion, doc::MathBigOperator, ctx)
+function print_document(p::MathBigOperatorToGraphics, recursion, doc::MathBigOperator,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -1246,7 +1262,8 @@ MathDifferentialToGraphics(c::MathConfig) = MathDifferentialToGraphics(c, :displ
 
 _differential_glyph(kind::Symbol) = kind === :partial ? "∂" : "d"
 
-function print_document(p::MathDifferentialToGraphics, recursion, doc::MathDifferential, ctx)
+function print_document(p::MathDifferentialToGraphics, recursion, doc::MathDifferential,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -1268,7 +1285,8 @@ MathDerivativeToGraphics(c::MathConfig) = MathDerivativeToGraphics(c, :display)
 
 # `dQ/dt` is a fraction whose parts the projection introduces, so it is built
 # here rather than delegated: only `body` and `variable` are the document's.
-function print_document(p::MathDerivativeToGraphics, recursion, doc::MathDerivative, ctx)
+function print_document(p::MathDerivativeToGraphics, recursion, doc::MathDerivative,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -1365,7 +1383,8 @@ function _function_name_font(name::AbstractString, m::MathMetrics)
     (isascii(letter) && isletter(letter)) || 0x3B1 <= UInt32(letter) <= 0x3C9 ? m.slanted : m.upright
 end
 
-function print_document(p::MathFunctionToGraphics, recursion, doc::MathFunction, ctx)
+function print_document(p::MathFunctionToGraphics, recursion, doc::MathFunction,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -1460,7 +1479,8 @@ const _ACCENT_GLYPHS = ImmutableTable{Symbol, String}(
     :vec => "→", :widehat => "ˆ", :widetilde => "˜",
 )
 
-function print_document(p::MathAccentToGraphics, recursion, doc::MathAccent, ctx)
+function print_document(p::MathAccentToGraphics, recursion, doc::MathAccent,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -1616,7 +1636,8 @@ struct MathMatrixToGraphics <: MathProjection
 end
 MathMatrixToGraphics(c::MathConfig) = MathMatrixToGraphics(c, :display)
 
-function print_document(p::MathMatrixToGraphics, recursion, doc::MathMatrix, ctx)
+function print_document(p::MathMatrixToGraphics, recursion, doc::MathMatrix,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -1637,7 +1658,8 @@ struct MathCaseToGraphics <: MathProjection
 end
 MathCaseToGraphics(c::MathConfig) = MathCaseToGraphics(c, :display)
 
-function print_document(p::MathCaseToGraphics, recursion, doc::MathCase, ctx)
+function print_document(p::MathCaseToGraphics, recursion, doc::MathCase,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()
@@ -1664,7 +1686,8 @@ struct MathCasesToGraphics <: MathProjection
 end
 MathCasesToGraphics(c::MathConfig) = MathCasesToGraphics(c, :display)
 
-function print_document(p::MathCasesToGraphics, recursion, doc::MathCases, ctx)
+function print_document(p::MathCasesToGraphics, recursion, doc::MathCases,
+                        ctx::PrinterContext)
     style = _style_of(p, ctx)
     c = p.config
     build = Cell(Computation(function ()

@@ -104,7 +104,8 @@ end
 
 # ── Printer ──────────────────────────────────────────────────────────────────
 
-function print_document(p::UndoBufferToAnyProjection, recursion, input::_ShownBuffer, ctx)
+function print_document(p::UndoBufferToAnyProjection, recursion, input::_ShownBuffer,
+                        ctx::PrinterContext)
     # The child follows the `content` field by identity: a replacement of the document
     # that the buffer holds (`replace_wrapped_document!`) prints the new document, and
     # the same document keeps its print. The child of a view is the view of that

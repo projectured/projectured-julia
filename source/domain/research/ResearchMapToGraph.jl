@@ -57,7 +57,8 @@ end
     slots::Any
 end
 
-print_document(p::ResearchMapToGraph, recursion, research_map::ResearchMap, ctx) =
+print_document(p::ResearchMapToGraph, recursion, research_map::ResearchMap,
+               ctx::PrinterContext) =
     _make_research_map_iomap(p, research_map, () -> _build_research_graph(p, research_map))
 
 function _make_research_map_iomap(p, input, build)

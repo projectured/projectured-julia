@@ -544,7 +544,7 @@ view holds the place of its node ([`with_view_place_holder`](@ref)).
     is_place_held::Bool
 end
 
-function print_document(p::ViewingProjection, recursion, input, ctx)
+function print_document(p::ViewingProjection, recursion, input, ctx::PrinterContext)
     input isa ContentView || return print_document(p.content, recursion, input, ctx)
     view_recursion = ViewRecursion(input, recursion, ctx, IdDict{Any,Any}())
     viewed = getproperty(input, :viewed)
@@ -637,7 +637,7 @@ struct ViewRecursion <: Projection
     prints::IdDict{Any,Any}
 end
 
-function print_document(r::ViewRecursion, recursion, input, ctx)
+function print_document(r::ViewRecursion, recursion, input, ctx::PrinterContext)
     steps = _find_child_steps(r, ctx)
     child_view = steps === nothing ? nothing : _find_child_view(r, input, steps)
     child_view === nothing && return print_child(r.recursion, input, _make_part_context(r, ctx, steps))

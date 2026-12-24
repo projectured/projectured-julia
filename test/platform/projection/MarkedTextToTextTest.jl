@@ -6,6 +6,7 @@
 using ProjecturedKernel.DeviceModule: Display, Keyboard, Mouse
 using ProjecturedKernel.EditorModule: build_editor, run_frame!
 using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedKernel.SelectionModule: get_selection, set_selection!
 using ProjecturedKernelExample: HeadlessBackend, push_event!
 using ProjecturedPlatform.NaturalModule: NaturalToGraphics
@@ -30,7 +31,7 @@ _mt_color(role) = resolve_theme_color(ColorRole(role), Appearance())
 _mt_runs(line) = [(run.content, run.font_color) for run in line.elements]
 
 _mt_print(document; projection = MarkedTextToText()) =
-    print_document(projection, nothing, document, nothing)
+    print_document(projection, nothing, document, PrinterContext())
 
 function _mt_editor(document;
                     chain = ChainingProjection(MarkedTextToText(), TextToGraphics(; measure = FontFileMeasure())))

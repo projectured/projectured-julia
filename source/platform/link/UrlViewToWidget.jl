@@ -32,7 +32,8 @@ end
 const _URL_LINE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 const _URL_VIEW_STEP = ICFieldReferenceStep("url")
 
-function print_document(p::UrlViewToWidget, recursion, view::UrlView, context)
+function print_document(p::UrlViewToWidget, recursion, view::UrlView,
+                        context::PrinterContext)
     url = view.url
     line = UrlToSyntax(; host_style = get_syntax_style(p.syntax_theme, :typed_text),
                        piece_style = get_syntax_style(p.syntax_theme, :label_text))

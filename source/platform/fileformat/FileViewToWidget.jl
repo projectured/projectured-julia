@@ -60,7 +60,8 @@ const _FILE_VIEW_SCROLL_STEP = ICFieldReferenceStep("scroll")
 const _FILE_VIEW_FIRST_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 const _FILE_VIEW_SECOND_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2))
 
-function print_document(p::FileViewToWidget, recursion, view::FileView, ctx)
+function print_document(p::FileViewToWidget, recursion, view::FileView,
+                        ctx::PrinterContext)
     # The scroll pane fills the height that the band leaves, so a long file scrolls in
     # its scroll pane and the band stays.
     output = VerticalLayout(CellVector(@computation _arrange_file_view(p, view)), Cell(:left), Cell(0),

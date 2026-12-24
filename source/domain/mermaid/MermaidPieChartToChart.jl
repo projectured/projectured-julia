@@ -27,7 +27,7 @@ _format_mermaid_slice_label(pie, slice) =
     pie.show_data ? string(slice.label, " [", _format_mermaid_value(slice.value), "]") : slice.label
 
 function print_document(p::MermaidPieChartToChart, recursion,
-                        pie::MermaidPieChart, ctx)
+                        pie::MermaidPieChart, ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(pie, path -> begin
         iomap = iomap_cell[]

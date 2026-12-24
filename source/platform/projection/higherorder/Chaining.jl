@@ -69,7 +69,7 @@ time (the same timing the rest of the pipeline assumes), not lazily on the first
 reader/render access. Cells stay re-pullable, so a later structural change still
 recomputes only the affected stages; we just don't defer the *first* compute.
 """
-function print_document(seq::ChainingProjection, recursion, input, ctx)
+function print_document(seq::ChainingProjection, recursion, input, ctx::PrinterContext)
     step_iomaps = Cell[]
     out = Cell(input)                         # stage 1's input, as a (constant) cell
     for p in seq.projections

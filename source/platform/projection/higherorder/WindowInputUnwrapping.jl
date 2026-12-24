@@ -40,7 +40,8 @@ end
 
 WindowInputUnwrappingProjection(; inner) = WindowInputUnwrappingProjection(inner)
 
-function print_document(p::WindowInputUnwrappingProjection, recursion, input, ctx)
+function print_document(p::WindowInputUnwrappingProjection, recursion, input,
+                        ctx::PrinterContext)
     inner = print_document(p.inner, recursion, input, ctx)
     WindowInputUnwrappingIoMap(p, input, Cell(@computation inner.output), inner)
 end

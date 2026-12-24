@@ -468,7 +468,8 @@ end
 
 # ── Printer ──────────────────────────────────────────────────────────────────
 
-function print_document(p::DocumentTreeToWidgetTree, recursion, tree::DocumentTree, ctx)
+function print_document(p::DocumentTreeToWidgetTree, recursion, tree::DocumentTree,
+                        ctx::PrinterContext)
     root_entry = Cell(@computation _make_tree_entry(tree.root, [1]))
     # The paths of the widget, its selection and its mouse target, are the forward
     # images of those of the tree document: a node, or a part that the view drew.

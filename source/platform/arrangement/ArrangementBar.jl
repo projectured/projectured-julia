@@ -32,7 +32,8 @@ end
 
 get_arranged_wrap_steps(::ArrangementBarProjection) = (FieldReferenceStep("children"), ElementReferenceStep(2))
 
-function print_document(p::ArrangementBarProjection, recursion, input, ctx)
+function print_document(p::ArrangementBarProjection, recursion, input,
+                        ctx::PrinterContext)
     total = get_property(ctx, :arranged_count, nothing)
     chips = ArrangementChips(p.entry, 0, 0)
     set_cell_computation!(getfield(chips, :shown), () -> length(input))

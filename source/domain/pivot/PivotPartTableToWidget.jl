@@ -18,7 +18,8 @@ headers take the column font and the muted colour of the widget theme.
     header_color::StyleColor = get_widget_style(nothing, :muted_foreground)
 end
 
-function print_document(p::PivotPartTableToWidget, recursion, table::PivotPartTable, ctx)
+function print_document(p::PivotPartTableToWidget, recursion, table::PivotPartTable,
+                        ctx::PrinterContext)
     part = table.part
     columns = table.columns
     count = get_table_row_count(part)

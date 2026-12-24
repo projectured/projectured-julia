@@ -2,6 +2,8 @@
 # entries of the types, what a second build keeps, and the nodes of the tree
 # slice.
 
+using ProjecturedKernel.ProjectionModule: PrinterContext
+
 _help_tree_path(steps...) = extend_reference(EmptyReference(), steps...)
 _help_tree_steps(reference) = get_reference_steps(strip_reference_types(reference))
 _find_help_child(holder, name) = only(child for child in holder.children if child.name == name)
@@ -125,7 +127,7 @@ end
     k = findfirst(group -> group === platform, collect(list.children))
     h = findfirst(group -> group.name == "Help", collect(platform.children))
     projection = DocumentTreeToWidgetTree()
-    iomap = print_document(projection, nothing, DocumentTree(list), nothing)
+    iomap = print_document(projection, nothing, DocumentTree(list), PrinterContext())
     about = _help_tree_path(FieldReferenceStep("root"), FieldReferenceStep("children"), ElementReferenceStep(k),
                             FieldReferenceStep("children"), ElementReferenceStep(h),
                             FieldReferenceStep("children"), ElementReferenceStep(1))

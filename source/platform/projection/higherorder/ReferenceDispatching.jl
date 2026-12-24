@@ -100,7 +100,8 @@ Base.propertynames(iomap::ReferenceDispatchingIoMap, private::Bool = false) =
     unique((fieldnames(ReferenceDispatchingIoMap)...,
             propertynames(getfield(iomap, :inner_iomap)[], private)...))
 
-function print_document(rdp::ReferenceDispatchingProjection, recursion, input, ctx)
+function print_document(rdp::ReferenceDispatchingProjection, recursion, input,
+                        ctx::PrinterContext)
     if rdp.applies !== nothing && !rdp.applies(ctx)
         fixed = rdp.default === nothing ? _dispatch_proj(rdp, peek(ctx.reference), ctx) : rdp.default
         return print_document(fixed, recursion, input, ctx)

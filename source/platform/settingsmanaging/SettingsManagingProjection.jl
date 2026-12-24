@@ -36,7 +36,7 @@ const _CONTENT_STEPS = (ICFieldReferenceStep("content"),)
 # ── Printer (transparent) ─────────────────────────────────────────────────
 
 function print_document(p::SettingsManagingProjection, recursion, input::SettingsDocument,
-                        ctx)
+                        ctx::PrinterContext)
     child = make_reconciled_child_iomap_cell(() -> input.content,
                                   content -> print_document(p.inner, recursion, content, ctx))
     SettingsManagingIoMap(p, input, Cell(@computation child[].output), child)

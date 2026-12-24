@@ -44,7 +44,7 @@ WordWrapping(; max_width::Union{Nothing, Integer} = nothing, measure::TextMeasur
     output::TextBlock
 end
 
-function print_document(p::WordWrapping, recursion, text::TextBlock, ctx)
+function print_document(p::WordWrapping, recursion, text::TextBlock, ctx::PrinterContext)
     wrap_w_cell = _wrap_width_cell(p, ctx)
     measure_fn = p.measure
     # Each output line is made once and kept while its input line stays.

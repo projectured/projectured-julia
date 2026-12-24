@@ -20,7 +20,8 @@ struct RosterToGraphics <: Projection end
     inner_iomap::Any
 end
 
-function print_document(p::RosterToGraphics, recursion, roster::Roster, ctx)
+function print_document(p::RosterToGraphics, recursion, roster::Roster,
+                        ctx::PrinterContext)
     context = make_child_context(ctx, roster, FieldReferenceStep("rows"))
     context = with_property(context, :roster_columns, getfield(roster, :columns))
     context = with_property(context, :roster, roster)
@@ -167,7 +168,8 @@ end
 # and the width of its header at least.
 const _ROSTER_COLUMN_POLICY = SizePolicy(nothing, nothing, nothing, 1.0)
 
-function print_document(p::RosterRowsToWidget, recursion, rows::CellVector, ctx)
+function print_document(p::RosterRowsToWidget, recursion, rows::CellVector,
+                        ctx::PrinterContext)
     columns = _find_roster_columns(rows, ctx)
     made = IdDict{Any,Any}()
     entry = is_arranged_place(ctx) ? Cell(@computation find_arranged_entry(ctx)) : nothing

@@ -1,4 +1,5 @@
 using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedPlatform.GraphicsModule: BoxPlace, GraphicsArc, GraphicsCanvas,
     GraphicsCanvasToGraphicsImage, GraphicsCircle, GraphicsImage, GraphicsLine,
     GraphicsPolygon, GraphicsPolyline, GraphicsRect, GraphicsText, GraphicsViewport,
@@ -135,7 +136,7 @@ end
 @testset "IdentityProjection" begin
     canvas = GraphicsCanvas([GraphicsText("a", 0, 0; font = StyleFont("Ubuntu Mono", 20), measure = FontFileMeasure())])
     proj = IdentityProjection()
-    iomap = print_document(proj, nothing, canvas, nothing)
+    iomap = print_document(proj, nothing, canvas, PrinterContext())
     @test iomap.input === canvas
     @test iomap.output === canvas
 end

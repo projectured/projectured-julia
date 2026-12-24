@@ -21,6 +21,7 @@ import ProjecturedKernel.ToolModule: run_with_evaluation_editor
 
 using ProjecturedKernel.DeviceModule: Device
 using ProjecturedKernel.EditorModule: build_editor, run_frame!
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedKernelExample: HeadlessBackend
 using ProjecturedPlatform: FileChangeModule
 using ProjecturedPlatform.ClipboardModule: ClipboardCopyPolicy
@@ -591,7 +592,7 @@ function test_image()
             @test _wait_for_image_test_change(store)
             @test drain_file_changes!(; store) == 1
             draw_view!(shown) = run_with_evaluation_editor(editor) do
-                length(print_document(FileViewToWidget(), nothing, shown, nothing).output.children)
+                length(print_document(FileViewToWidget(), nothing, shown, PrinterContext()).output.children)
             end
             draw_view!(view)
             deadline = time() + 30

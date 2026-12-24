@@ -7,6 +7,7 @@ import ProjecturedKernel.EditorModule: read_rooted_operation, drain_operations!
 
 using ProjecturedKernel.DocumentModule: Document, get_document_title
 using ProjecturedKernel.IoMapModule: get_iomap_output
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedPlatform.NavigatorModule: Navigator, find_navigator_choices,
     get_navigator_page, make_navigator_choice_operation
 
@@ -65,7 +66,7 @@ function test_data_frame_row_page()
         view = DataFrameView(make_frame())
         row = view.rows[2]
         p = make_data_frame_row_projection()
-        iomap = print_document(p, nothing, row, nothing)
+        iomap = print_document(p, nothing, row, PrinterContext())
         form = iomap.output.children[1].content
         @test [label.content for label in form.children] == ["id", "102", "name", "b"]
         # The cell of column 2 is the value of the name, and a press there selects it.

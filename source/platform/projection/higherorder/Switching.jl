@@ -52,7 +52,7 @@ SwitchingProjection(projections::AbstractVector, index::Int=1) =
 Apply the projection at the current index, wrapping its IoMap so the reader
 knows which branch was active.
 """
-function print_document(ap::SwitchingProjection, recursion, input, ctx)
+function print_document(ap::SwitchingProjection, recursion, input, ctx::PrinterContext)
     # Reconcile the active branch by the reactive index: writing `ap.index`
     # rebuilds `inner` and re-derives `output` through the same iomap; a
     # same-index input change reuses the cached inner (which reacts on its own).

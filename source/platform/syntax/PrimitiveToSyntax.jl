@@ -45,7 +45,8 @@ function map_reference_backward(p::PrimitiveBoolToSyntaxLeaf, iomap::SimpleIoMap
     end
 end
 
-function print_document(p::PrimitiveBoolToSyntaxLeaf, recursion, b::PrimitiveBool, ctx)
+function print_document(p::PrimitiveBoolToSyntaxLeaf, recursion, b::PrimitiveBool,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(b, path -> begin
         iomap = iomap_cell[]
@@ -104,7 +105,8 @@ function map_reference_backward(p::PrimitiveNumberToSyntaxLeaf, iomap::SimpleIoM
     end
 end
 
-function print_document(p::PrimitiveNumberToSyntaxLeaf, recursion, n::PrimitiveNumber, ctx)
+function print_document(p::PrimitiveNumberToSyntaxLeaf, recursion, n::PrimitiveNumber,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(n, path -> begin
         iomap = iomap_cell[]
@@ -164,7 +166,8 @@ function map_reference_backward(p::PrimitiveStringToSyntaxLeaf, iomap::SimpleIoM
     end
 end
 
-function print_document(p::PrimitiveStringToSyntaxLeaf, recursion, s::PrimitiveString, ctx)
+function print_document(p::PrimitiveStringToSyntaxLeaf, recursion, s::PrimitiveString,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(s, path -> begin
         iomap = iomap_cell[]

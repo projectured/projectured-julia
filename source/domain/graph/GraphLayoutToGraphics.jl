@@ -460,7 +460,8 @@ end
     group_boxes::Cell       # (x, y, w, h) of the box of each group, as drawn, or nothing
 end
 
-function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::GraphLayout, ctx)
+function print_document(p::GraphLayoutToGraphicsCanvas, recursion, layout::GraphLayout,
+                        ctx::PrinterContext)
     style = unwrap_cell(p.style)
     # Recurse each vertex's content into a canvas, tracking its placed origin.
     child_iomaps = Cell(@computation begin

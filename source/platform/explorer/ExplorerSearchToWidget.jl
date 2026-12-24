@@ -16,7 +16,8 @@ search goes on while the page shows.
     gap::Int = get_widget_style(nothing, :section_gap)
 end
 
-function print_document(p::ExplorerSearchToWidget, recursion, search::ExplorerSearch, context)
+function print_document(p::ExplorerSearchToWidget, recursion, search::ExplorerSearch,
+                        context::PrinterContext)
     line = WidgetLabel(() -> _format_search_line(search, search.result))
     body = VerticalLayout(Any[]; gap = p.gap, child_width = Fill)
     set_cell_computation!(getfield(body.children, :elements), () -> begin

@@ -16,7 +16,7 @@ end
 NothingToSyntaxLeaf(; theme = nothing, style = get_syntax_style(theme, :nothing_text),
        include_selection::Bool = false) = NothingToSyntaxLeaf(style, include_selection)
 
-function print_document(p::NothingToSyntaxLeaf, recursion, ::Nothing, ctx)
+function print_document(p::NothingToSyntaxLeaf, recursion, ::Nothing, ctx::PrinterContext)
     leaf = SyntaxLeaf(TextString("nothing", p.style))
     SimpleIoMap(p, nothing, leaf)
 end
@@ -31,7 +31,7 @@ end
 BoolToSyntaxLeaf(; theme = nothing, style = get_syntax_style(theme, :reflected_bool_text),
        include_selection::Bool = false) = BoolToSyntaxLeaf(style, include_selection)
 
-function print_document(p::BoolToSyntaxLeaf, recursion, b::Bool, ctx)
+function print_document(p::BoolToSyntaxLeaf, recursion, b::Bool, ctx::PrinterContext)
     leaf = SyntaxLeaf(TextString(b ? "true" : "false", p.style))
     SimpleIoMap(p, b, leaf)
 end
@@ -46,7 +46,7 @@ end
 NumberToSyntaxLeaf(; theme = nothing, style = get_syntax_style(theme, :number_text),
        include_selection::Bool = false) = NumberToSyntaxLeaf(style, include_selection)
 
-function print_document(p::NumberToSyntaxLeaf, recursion, n::Number, ctx)
+function print_document(p::NumberToSyntaxLeaf, recursion, n::Number, ctx::PrinterContext)
     leaf = SyntaxLeaf(TextString(string(n), p.style))
     SimpleIoMap(p, n, leaf)
 end
@@ -66,7 +66,8 @@ function StringToSyntaxLeaf(; theme = nothing,
     StringToSyntaxLeaf(quote_style, value, include_selection)
 end
 
-function print_document(p::StringToSyntaxLeaf, recursion, s::AbstractString, ctx)
+function print_document(p::StringToSyntaxLeaf, recursion, s::AbstractString,
+                        ctx::PrinterContext)
     leaf = SyntaxLeaf(
         TextString(s, p.value);
         open=TextString("\"", p.quote_style),
@@ -84,7 +85,7 @@ end
 SymbolToSyntaxLeaf(; theme = nothing, style = get_syntax_style(theme, :symbol_text),
        include_selection::Bool = false) = SymbolToSyntaxLeaf(style, include_selection)
 
-function print_document(p::SymbolToSyntaxLeaf, recursion, s::Symbol, ctx)
+function print_document(p::SymbolToSyntaxLeaf, recursion, s::Symbol, ctx::PrinterContext)
     leaf = SyntaxLeaf(TextString(string(s), p.style))
     SimpleIoMap(p, s, leaf)
 end
@@ -104,7 +105,7 @@ function CharToSyntaxLeaf(; theme = nothing,
     CharToSyntaxLeaf(quote_style, value, include_selection)
 end
 
-function print_document(p::CharToSyntaxLeaf, recursion, c::Char, ctx)
+function print_document(p::CharToSyntaxLeaf, recursion, c::Char, ctx::PrinterContext)
     leaf = SyntaxLeaf(
         TextString(string(c), p.value);
         open=TextString("'", p.quote_style),
@@ -124,7 +125,7 @@ end
 TypeToSyntaxLeaf(; theme = nothing, style = get_syntax_style(theme, :type_name_text),
        include_selection::Bool = false) = TypeToSyntaxLeaf(style, include_selection)
 
-function print_document(p::TypeToSyntaxLeaf, recursion, t::Type, ctx)
+function print_document(p::TypeToSyntaxLeaf, recursion, t::Type, ctx::PrinterContext)
     leaf = SyntaxLeaf(TextString(string(t), p.style))
     SimpleIoMap(p, t, leaf)
 end
@@ -139,7 +140,7 @@ end
 CellToSyntax(; theme = nothing, cycle = get_syntax_style(theme, :note_text)) =
     CellToSyntax(cycle)
 
-function print_document(p::CellToSyntax, recursion, cell::Cell, ctx)
+function print_document(p::CellToSyntax, recursion, cell::Cell, ctx::PrinterContext)
     visited = get_property(ctx, :objects_seen, nothing)
     if visited !== nothing && haskey(visited, cell)
         cycle_leaf = SyntaxLeaf(TextString("⟨cycle: Cell⟩", p.cycle))
@@ -260,7 +261,7 @@ _is_slot_assigned(obj, i::Integer) = true
 _get_object_input(obj::AbstractCell) = obj isa Cell ? obj : Cell(obj)
 _get_object_input(obj) = obj
 
-function print_document(p::ObjectNodeToSyntaxNode, recursion, obj, ctx)
+function print_document(p::ObjectNodeToSyntaxNode, recursion, obj, ctx::PrinterContext)
     T = typeof(obj)
     # The root of the output holds the forward image of each path of `obj`, so a
     # selection of the object, or of a part that the view printed, is drawn. The

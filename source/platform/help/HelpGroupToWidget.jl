@@ -47,7 +47,8 @@ const _HELP_CHILDREN_STEP = ICFieldReferenceStep("children")
 
 const _HELP_TABLE_TOOLTIP = "A double press opens the page of a row, and a Ctrl+press opens it in a new tab."
 
-function print_document(p::HelpGroupToWidget, recursion, holder::_HelpPage, context)
+function print_document(p::HelpGroupToWidget, recursion, holder::_HelpPage,
+                        context::PrinterContext)
     line = WidgetLabel(""; text_style = p.line)
     set_cell_computation!(getfield(line, :content), () -> _format_help_line(holder))
     children = collect(holder.children)

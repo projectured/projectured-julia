@@ -34,7 +34,7 @@ FaultSafeModeProjection(; log::FaultLog, content) = FaultSafeModeProjection(log,
     inner_iomap::Any
 end
 
-function print_document(p::FaultSafeModeProjection, recursion, input, ctx)
+function print_document(p::FaultSafeModeProjection, recursion, input, ctx::PrinterContext)
     inner = print_document(p.content, nothing, p.log, ctx)
     FaultSafeModeIoMap(p, input, Cell(@computation inner.output), inner)
 end

@@ -37,7 +37,8 @@ TooltipContentToVerticalLayout(; theme = nothing, widget_theme = nothing) =
                                    get_widget_style(widget_theme, :control_padding), get_tooltip_style(theme, :layer_text),
                                    get_tooltip_style(theme, :minimum_size))
 
-function print_document(p::TooltipContentToVerticalLayout, recursion, content::TooltipContent, ctx)
+function print_document(p::TooltipContentToVerticalLayout, recursion, content::TooltipContent,
+                        ctx::PrinterContext)
     layers = content.layers
     count = length(layers)
     shown = clamp(content.shown, 1, max(1, count))

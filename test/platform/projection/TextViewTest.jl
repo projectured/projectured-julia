@@ -8,6 +8,7 @@
 using ProjecturedKernel.ClockModule: set_clock_time!
 using ProjecturedKernel.EventModule: KeyPress
 using ProjecturedKernel.GestureModule: MouseClick
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedKernel.SelectionModule: get_stored_selection, is_live_selection,
     replace_selection!
 using ProjecturedPlatform.GraphicsModule: GraphicsRect, GraphicsText
@@ -248,7 +249,7 @@ end
     # A path of the view can not name that field of the content: the field of the
     # view has the same name.
     clash = TextViewClashView(TextViewClashContent("x"))
-    @test_throws ArgumentError print_document(ViewingProjection(IdentityProjection()), nothing, clash, nothing)
+    @test_throws ArgumentError print_document(ViewingProjection(IdentityProjection()), nothing, clash, PrinterContext())
 end
 
 end

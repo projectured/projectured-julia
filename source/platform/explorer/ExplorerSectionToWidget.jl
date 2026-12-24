@@ -20,7 +20,8 @@ the field edits the title, which F2 on the node of the section reaches.
     limit::Int = 5
 end
 
-function print_document(p::ExplorerSectionToWidget, recursion, section::ExplorerSection, context)
+function print_document(p::ExplorerSectionToWidget, recursion, section::ExplorerSection,
+                        context::PrinterContext)
     body = VerticalLayout(Any[]; gap = p.gap, child_width = Fill)
     set_cell_computation!(getfield(body.children, :elements), () -> begin
         entries = section.entries

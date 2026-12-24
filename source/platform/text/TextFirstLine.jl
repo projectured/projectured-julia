@@ -33,7 +33,7 @@ end
 
 # ── Print ─────────────────────────────────────────────────────────────────────
 
-function print_document(p::TextFirstLine, recursion, text::TextBlock, ctx)
+function print_document(p::TextFirstLine, recursion, text::TextBlock, ctx::PrinterContext)
     elements_cv = CellVector(@computation _first_line(text))
     paths = make_output_path_cells(text, path ->
         _map_selection_over_runs(_make_first_line_runs(text, TextBlock(elements_cv, Cell(nothing))), text, path))

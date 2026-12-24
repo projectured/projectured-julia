@@ -50,7 +50,7 @@ the caret at its end; Backspace removes the last character of the text.
     style::StyleText = get_syntax_style(nothing, :typed_text)
 end
 
-print_document(p::ReferenceStepToSyntaxLeaf, recursion, step, ctx) =
+print_document(p::ReferenceStepToSyntaxLeaf, recursion, step, ctx::PrinterContext) =
     SimpleIoMap(p, step, SyntaxLeaf(TextString(_get_step_text(step), p.style)))
 
 map_reference_forward(::ReferenceStepToSyntaxLeaf, iomap, reference) =

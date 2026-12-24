@@ -47,7 +47,8 @@ end
 
 struct DbCatalogColumnToSql <: Projection end
 
-function print_document(p::DbCatalogColumnToSql, recursion, col::DbCatalogColumn, ctx)
+function print_document(p::DbCatalogColumnToSql, recursion, col::DbCatalogColumn,
+                        ctx::PrinterContext)
     SimpleIoMap(p, col, SqlColumnDefinition(SqlColumnName(col.name), col.data_type))
 end
 
@@ -60,7 +61,8 @@ map_operation_backward(::DbCatalogColumnToSql, iomap::SimpleIoMap, op) = nothing
 
 struct DbCatalogTableToSql <: Projection end
 
-function print_document(p::DbCatalogTableToSql, recursion, table::DbCatalogTable, ctx)
+function print_document(p::DbCatalogTableToSql, recursion, table::DbCatalogTable,
+                        ctx::PrinterContext)
     schema = get_property(ctx, SCHEMA_PROPERTY, nothing)
     table_name = schema === nothing ? SqlTableName(table.name) :
                                       SqlTableName(schema, table.name)
@@ -79,7 +81,8 @@ map_operation_backward(::DbCatalogTableToSql, iomap::SimpleIoMap, op) = nothing
 
 struct DbCatalogSchemaToSql <: Projection end
 
-function print_document(p::DbCatalogSchemaToSql, recursion, schema::DbCatalogSchema, ctx)
+function print_document(p::DbCatalogSchemaToSql, recursion, schema::DbCatalogSchema,
+                        ctx::PrinterContext)
     # Thread the schema name down so each table can schema-qualify its name.
     table_ctx = with_property(ctx, SCHEMA_PROPERTY, schema.name)
     stmts = Any[SqlCreateSchemaStatement(schema.name)]
@@ -98,7 +101,8 @@ map_operation_backward(::DbCatalogSchemaToSql, iomap::SimpleIoMap, op) = nothing
 
 struct DbCatalogDatabaseToSql <: Projection end
 
-function print_document(p::DbCatalogDatabaseToSql, recursion, db::DbCatalogDatabase, ctx)
+function print_document(p::DbCatalogDatabaseToSql, recursion, db::DbCatalogDatabase,
+                        ctx::PrinterContext)
     stmts = _flatten_statements(recursion, ctx, db.schemas)
     SimpleIoMap(p, db, SqlStatementList(stmts))
 end
@@ -112,7 +116,8 @@ map_operation_backward(::DbCatalogDatabaseToSql, iomap::SimpleIoMap, op) = nothi
 
 struct DbCatalogRdbmsToSql <: Projection end
 
-function print_document(p::DbCatalogRdbmsToSql, recursion, rdbms::DbCatalogRdbms, ctx)
+function print_document(p::DbCatalogRdbmsToSql, recursion, rdbms::DbCatalogRdbms,
+                        ctx::PrinterContext)
     stmts = _flatten_statements(recursion, ctx, rdbms.databases)
     SimpleIoMap(p, rdbms, SqlStatementList(stmts))
 end

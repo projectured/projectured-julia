@@ -62,7 +62,7 @@ get_child_iomaps(iomap::GestureTrackingIoMap) = Any[iomap.child_iomap]
 # ── Printer (transparent) ─────────────────────────────────────────────────
 
 function print_document(p::GestureTrackingProjection, recursion, input::GestureTrackingState,
-                        ctx)
+                        ctx::PrinterContext)
     child = make_reconciled_child_iomap_cell(() -> input.content,
                                   content -> print_document(p.inner, recursion, content, ctx))
     GestureTrackingIoMap(p, input, Cell(@computation child[].output), child)

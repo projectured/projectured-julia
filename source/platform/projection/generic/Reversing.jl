@@ -15,7 +15,7 @@ A generic projection that reverses the order of elements in the input collection
 """
 struct ReversingProjection <: Projection end
 
-function print_document(p::ReversingProjection, recursion, input, ctx)
+function print_document(p::ReversingProjection, recursion, input, ctx::PrinterContext)
     recursion = something(recursion, IdentityProjection())
     # Children are projected in input order and reconciled by identity, so a
     # structural edit rebuilds only moved slots (PAR-STABLE-IOMAP-IDENTITY).

@@ -18,7 +18,8 @@ row; it runs no code of the formula.
 """
 struct FormulaFormulaToLayout <: Projection end
 
-function print_document(p::FormulaFormulaToLayout, recursion, formula::FormulaFormula, ctx)
+function print_document(p::FormulaFormulaToLayout, recursion, formula::FormulaFormula,
+                        ctx::PrinterContext)
     name = formula.name
     code = formula.code
     value = _format_stored_formula_value(formula)
@@ -47,7 +48,8 @@ formula, each drawn by its own projection.
 """
 struct FormulaEnvironmentToLayout <: Projection end
 
-function print_document(p::FormulaEnvironmentToLayout, recursion, env::FormulaEnvironment, ctx)
+function print_document(p::FormulaEnvironmentToLayout, recursion, env::FormulaEnvironment,
+                        ctx::PrinterContext)
     root = VerticalLayout(Any[formula for formula in env.formulas])
     iomap = SimpleIoMap(p, env, root)
     follow_widget_output!(root, env, path -> map_reference_forward(p, iomap, path))

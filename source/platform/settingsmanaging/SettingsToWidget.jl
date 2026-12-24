@@ -58,7 +58,8 @@ end
 
 # ── Printer ───────────────────────────────────────────────────────────────
 
-function print_document(p::SettingsToWidget, recursion, settings::Settings, ctx)
+function print_document(p::SettingsToWidget, recursion, settings::Settings,
+                        ctx::PrinterContext)
     controls = Tuple{Any,Any,Symbol,Any}[]
     groups = get_settings_groups(settings)
     styles = (name = unwrap_cell(p.name_text), caption = unwrap_cell(p.caption))

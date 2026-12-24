@@ -743,7 +743,8 @@ The text takes the space that its slot gives (`PrinterContext.space`) as a box:
 its lines, its caret and its highlight stand inside the space, and its extent
 holds it. Its IO map carries the space for its readers.
 """
-function print_document(p::TextToGraphics, recursion, styled::TextBlock, ctx)
+function print_document(p::TextToGraphics, recursion, styled::TextBlock,
+                        ctx::PrinterContext)
     spacing = _get_line_spacing(p, ctx)
     # A lazy list of lines: a lazy list of line canvases
     if styled.elements isa ListNode

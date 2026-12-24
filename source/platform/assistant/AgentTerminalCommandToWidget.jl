@@ -43,7 +43,8 @@ AgentTerminalCommandToWidget(theme::Union{ConversationTheme,ScaledConversationTh
                            label_gap = get_widget_style(widget_theme, :label_gap),
                            section_gap = get_widget_style(widget_theme, :section_gap))
 
-function print_document(p::AgentTerminalCommandToWidget, recursion, command::AgentTerminalCommand, ctx)
+function print_document(p::AgentTerminalCommandToWidget, recursion, command::AgentTerminalCommand,
+                        ctx::PrinterContext)
     task = command.task
     header = Any[_make_terminal_command_title(p, command)]
     body = Any[]

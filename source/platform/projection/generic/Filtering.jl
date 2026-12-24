@@ -31,20 +31,22 @@ end
 FilteringProjection(; predicate::Function=Returns(true)) =
     FilteringProjection(predicate)
 
-function print_document(p::FilteringProjection, recursion, input::CellVector, ctx)
+function print_document(p::FilteringProjection, recursion, input::CellVector,
+                        ctx::PrinterContext)
     kept = Cell(@computation Int[i for i in 1:length(input) if p.predicate(input[i])])
     output = CellVector{eltype(input)}(@computation [input[i] for i in kept[]])
     set_output_path_computations!(output, input, identity)
     FilteringIoMap(p, input, output, kept)
 end
 
-function print_document(p::FilteringProjection, recursion, input::Vector{Cell}, ctx)
+function print_document(p::FilteringProjection, recursion, input::Vector{Cell},
+                        ctx::PrinterContext)
     kept_indices = Int[i for (i, c) in enumerate(input) if p.predicate(c)]
     output = Cell[input[i] for i in kept_indices]
     FilteringIoMap(p, input, output, kept_indices)
 end
 
-function print_document(p::FilteringProjection, recursion, input, ctx)
+function print_document(p::FilteringProjection, recursion, input, ctx::PrinterContext)
     kept_indices = findall(p.predicate, input)
     output = input[kept_indices]
     FilteringIoMap(p, input, output, kept_indices)

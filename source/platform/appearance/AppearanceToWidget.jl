@@ -228,7 +228,8 @@ end
 # parts build their pages with, so every control is a widget of the tab, and Tab
 # moves through them all: the scale and the colour settings each in a card with
 # its title and its summary, and each heading under its title.
-function print_document(p::AppearanceToWidget, recursion, appearance::Appearance, ctx)
+function print_document(p::AppearanceToWidget, recursion, appearance::Appearance,
+                        ctx::PrinterContext)
     (controls, tables) = _make_view_controls(appearance)
     theme = controls.theme
     groups = Any[_make_wired_row(Any[controls.button("Save", SaveAppearanceOperation(appearance)),

@@ -53,7 +53,8 @@ end
 
 AppearanceScaleToWidget(; appearance) = AppearanceScaleToWidget(appearance)
 
-print_document(p::AppearanceScaleToWidget, recursion, scale::AppearanceScale, ctx) =
+print_document(p::AppearanceScaleToWidget, recursion, scale::AppearanceScale,
+               ctx::PrinterContext) =
     _print_part_view(p, recursion, scale, ctx, controls -> _make_scale_body(controls, scale))
 
 """
@@ -71,7 +72,8 @@ end
 
 AppearanceColorsToWidget(; appearance) = AppearanceColorsToWidget(appearance)
 
-print_document(p::AppearanceColorsToWidget, recursion, colors::AppearanceColors, ctx) =
+print_document(p::AppearanceColorsToWidget, recursion, colors::AppearanceColors,
+               ctx::PrinterContext) =
     _print_part_view(p, recursion, colors, ctx, controls -> _make_colors_body(controls, colors))
 
 """
@@ -89,7 +91,7 @@ end
 
 ThemeGroupToWidget(; appearance) = ThemeGroupToWidget(appearance)
 
-print_document(p::ThemeGroupToWidget, recursion, group::ThemeGroup, ctx) =
+print_document(p::ThemeGroupToWidget, recursion, group::ThemeGroup, ctx::PrinterContext) =
     _print_part_view(p, recursion, group, ctx, controls -> _make_group_body(controls, group))
 
 """
@@ -107,7 +109,7 @@ end
 
 ThemeToWidget(; appearance) = ThemeToWidget(appearance)
 
-print_document(p::ThemeToWidget, recursion, theme::Theme, ctx) =
+print_document(p::ThemeToWidget, recursion, theme::Theme, ctx::PrinterContext) =
     _print_part_view(p, recursion, theme, ctx, controls -> _make_theme_body(controls, theme))
 
 # The print of the view `p` of `document`: `build(controls)` makes its widgets, and

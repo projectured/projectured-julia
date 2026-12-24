@@ -42,7 +42,7 @@ the pointer and a drag, and answers no other operation of the text domain.
     number::StyleText = unwrap_cell(get_text_style(nothing, :line_number_text))
 end
 
-function print_document(p::GitTextToText, recursion, text::GitText, ctx)
+function print_document(p::GitTextToText, recursion, text::GitText, ctx::PrinterContext)
     lines = getfield(text, :lines)
     paths = make_output_path_cells(text, path -> _forward_git_text(text, path))
     output = TextBlock(CellVector(@computation _make_git_text_block_lines(p, lines[])), paths.selection,
@@ -253,10 +253,12 @@ _get_page_pane_steps(::GitFileChangeToWidget) =
 _get_page_pane_steps(::GitFileRevisionToWidget) =
     (FieldReferenceStep("children"), RangeReferenceStep(1, 2), FieldReferenceStep("content"))
 
-print_document(p::GitFileChangeToWidget, recursion, change::GitFileChange, ctx) =
+print_document(p::GitFileChangeToWidget, recursion, change::GitFileChange,
+               ctx::PrinterContext) =
     _print_git_page(p, change, Any[], 0, false)
 
-function print_document(p::GitFileRevisionToWidget, recursion, file::GitFileRevision, ctx)
+function print_document(p::GitFileRevisionToWidget, recursion, file::GitFileRevision,
+                        ctx::PrinterContext)
     title = LayoutConstraint(WidgetLabel(string(file.path, " at ", file.revision); text_style = unwrap_cell(p.title));
                              height = Content)
     _print_git_page(p, file, Any[title], p.gap, true)
@@ -345,7 +347,8 @@ const _COMMIT_TREE_PLACE_STEPS = (_COMMIT_HOLDER_STEPS..., ICFieldReferenceStep(
 const _COMMIT_DIFF_PLACE_STEPS = (_COMMIT_SPLIT_STEPS..., ICFieldReferenceStep("elements"), ICRangeReferenceStep(1, 2),
                                   ICFieldReferenceStep("child"), ICFieldReferenceStep("content"))
 
-function print_document(p::GitCommitToWidget, recursion, commit::GitCommit, ctx)
+function print_document(p::GitCommitToWidget, recursion, commit::GitCommit,
+                        ctx::PrinterContext)
     heading = VerticalLayout(Any[]; horizontal_align = :left, gap = p.gap)
     set_cell_computation!(getfield(heading.children, :elements),
                           () -> Cell[Cell(widget) for widget in _build_commit_heading(p, commit)])
@@ -480,7 +483,8 @@ function _format_range_line(range::GitCommitRange)
     join(parts, " · ")
 end
 
-function print_document(p::GitCommitRangeToWidget, recursion, range::GitCommitRange, ctx)
+function print_document(p::GitCommitRangeToWidget, recursion, range::GitCommitRange,
+                        ctx::PrinterContext)
     line = WidgetLabel("")
     set_cell_computation!(line, () -> _format_range_line(range))
     # The one child of a layout whose child is the chosen commit, which follows the

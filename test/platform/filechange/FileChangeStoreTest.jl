@@ -6,6 +6,8 @@
 # file that a person edits keeps a history in its content, as the application keeps
 # one, and the history tells its edits.
 
+using ProjecturedKernel.ProjectionModule: PrinterContext
+
 # A text file in a folder of its own, whose content keeps a history.
 function _make_watched_text_file(text::AbstractString; wrap = UndoBuffer)
     folder = mktempdir()
@@ -50,7 +52,7 @@ end
 # of its file, in the evaluation of the editor.
 _draw_file_view(editor, view) =
     run_with_evaluation_editor(editor) do
-        length(print_document(FileViewToWidget(), nothing, view, nothing).output.children)
+        length(print_document(FileViewToWidget(), nothing, view, PrinterContext()).output.children)
     end
 
 # Whether `file` holds the text of every change that was reported.
@@ -590,7 +592,7 @@ function test_file_change_store()
                 # An open of the file finds the tab that shows it through its view.
                 @test get_document(open_file!(path; editor)) === get_document(tab)
                 # A rewrite loads the file once, and both views show it.
-                shown_children(view) = length(print_document(FileViewToWidget(), nothing, view, nothing).output.children)
+                shown_children(view) = length(print_document(FileViewToWidget(), nothing, view, PrinterContext()).output.children)
                 write(path, "two\n")
                 @test _wait_for_file_change(store)
                 @test drain_file_changes!(; store) == 1
@@ -636,7 +638,7 @@ function test_file_change_store()
                 _draw_file_view(editor, view)
                 @test _run_frames_until(editor, () -> _is_file_read(file))
                 @test _get_watched_text(file) == "two" && get_file_disk_state(file).band === nothing
-                @test length(print_document(FileViewToWidget(), nothing, view, nothing).output.children) == 1
+                @test length(print_document(FileViewToWidget(), nothing, view, PrinterContext()).output.children) == 1
                 # The person types a letter, and the next rewrite shows the band.
                 _edit_watched_text!(file, "two x\n")
                 @test has_unsaved_edits(get_file_content(file)) === true
@@ -646,7 +648,7 @@ function test_file_change_store()
                 _draw_file_view(editor, view)
                 @test _run_frames_until(editor, () -> _is_file_read(file))
                 @test get_file_disk_state(file).band isa FileBand && _get_watched_text(file) == "two x\n"
-                @test length(print_document(FileViewToWidget(), nothing, view, nothing).output.children) == 2
+                @test length(print_document(FileViewToWidget(), nothing, view, PrinterContext()).output.children) == 2
                 @test any(condition -> condition.name === :conflict,
                         ProjecturedPlatform.DomainModule.get_document_decoration(file).conditions)
             finally

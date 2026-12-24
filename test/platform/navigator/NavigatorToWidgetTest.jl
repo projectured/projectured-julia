@@ -10,7 +10,8 @@ import ProjecturedKernel.DeviceModule: Device, Keyboard, Mouse, Display
 using ProjecturedKernel.EditorModule: drain_operations!
 using ProjecturedKernel.EventModule: KeyPress, find_typed_character
 using ProjecturedKernel.GestureModule: MouseClick
-using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, make_introduced_reference
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    make_introduced_reference
 using ProjecturedKernel.SelectionModule: get_selection
 using ProjecturedPlatform.DomainModule: AcquireDocumentOperation, follow_content_selection!,
     is_following_content_selection
@@ -150,7 +151,7 @@ function test_navigator_to_widget()
     @testset "the grid holds the bar and the page" begin
         shelf = _nav_make_shelf()
         navigator = Navigator(shelf, @reference(shelf, books[2]))
-        iomap = print_document(make_navigator_projection(), nothing, navigator, nothing)
+        iomap = print_document(make_navigator_projection(), nothing, navigator, PrinterContext())
         output = iomap.output
         @test output isa GridLayout
         @test output.children[2].children[1] === shelf.books[2]
@@ -163,7 +164,7 @@ function test_navigator_to_widget()
         shelf = _nav_make_shelf()
         navigator = Navigator(shelf, @reference(shelf, books[1]))
         p = make_navigator_projection()
-        iomap = print_document(p, nothing, navigator, nothing)
+        iomap = print_document(p, nothing, navigator, PrinterContext())
         forward(path) = map_reference_forward(p, iomap, path)
         backward(path) = map_reference_backward(p, iomap, path)
         @test _nav_is(forward(@reference(navigator, content.books[1].chapters[2].title)),
@@ -202,7 +203,7 @@ function test_navigator_to_widget()
         view = follow_content_selection!(NavigatorTestRunsView(runs))
         navigator.page_view = NavigatorViewSlot(view)
         p = make_navigator_projection()
-        iomap = print_document(p, nothing, navigator, nothing)
+        iomap = print_document(p, nothing, navigator, PrinterContext())
         forward(path) = map_reference_forward(p, iomap, path)
         backward(path) = map_reference_backward(p, iomap, path)
         @test iomap.output.children[2].children[1] === view
@@ -342,7 +343,7 @@ function test_navigator_to_widget()
         navigator = Navigator(shelf, @reference(shelf, books[2].chapters[1]))
         navigator.address_draft.view = :types
         shelf.books[2].chapters = _nav_vector(NavigatorTestChapter[])
-        iomap = print_document(make_navigator_projection(), nothing, navigator, nothing)
+        iomap = print_document(make_navigator_projection(), nothing, navigator, PrinterContext())
         (address, mark, cut) = iomap.output.children[1].children[8:10]
         @test address isa WidgetLabel
         @test occursin("::NavigatorTestBook.chapters", address.content)

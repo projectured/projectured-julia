@@ -32,7 +32,7 @@ function test_research_map_to_graph()
         @testset "a vertex for each item and a labelled edge for each link" begin
             study = make_research_study_document_example()
             projection = ResearchMapToGraph()
-            iomap = print_document(projection, nothing, ResearchMap(study = study), nothing)
+            iomap = print_document(projection, nothing, ResearchMap(study = study), PrinterContext())
             graph = iomap.output
             @test graph isa GraphGraph
             items = _get_map_items(study, graph)
@@ -94,7 +94,7 @@ function test_research_map_to_graph()
         @testset "an edge follows a new link" begin
             study = make_research_study_document_example()
             projection = ResearchMapToGraph()
-            iomap = print_document(projection, nothing, ResearchMap(study = study), nothing)
+            iomap = print_document(projection, nothing, ResearchMap(study = study), PrinterContext())
             evidence = make_research_item(study, ResearchEvidence; time = "2026-10-22T09:00:00Z",
                                           statement = "At K = 12 the drop rate is 1.13 %.",
                                           basis = ["R1"], opposes = ["H1"])
@@ -110,7 +110,7 @@ function test_research_map_to_graph()
             study = make_research_study_document_example()
             projection = ResearchMapToGraph()
             research_map = ResearchMap(study = study)
-            iomap = print_document(projection, nothing, research_map, nothing)
+            iomap = print_document(projection, nothing, research_map, PrinterContext())
             forward = map_reference_forward(projection, iomap,
                 Reference(FieldReferenceStep("study"), FieldReferenceStep("hypotheses"),
                           RangeReferenceStep(0, 1), FieldReferenceStep("statement")))

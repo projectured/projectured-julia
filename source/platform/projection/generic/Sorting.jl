@@ -34,7 +34,8 @@ SortingProjection(; by::Function=identity, lt::Function=isless, rev::Bool=false)
     element_iomaps::Any
 end
 
-function print_document(p::SortingProjection, recursion, input::CellVector, ctx)
+function print_document(p::SortingProjection, recursion, input::CellVector,
+                        ctx::PrinterContext)
     recursion = something(recursion, IdentityProjection())
     # Children projected + reconciled in input order; index_map re-derives the
     # sorted permutation; output arranges child outputs by it — all reactive.
@@ -52,7 +53,8 @@ function print_document(p::SortingProjection, recursion, input::CellVector, ctx)
     SortingIoMap(p, input, output, index_map, child_iomaps)
 end
 
-function print_document(p::SortingProjection, recursion, input::Vector{Cell}, ctx)
+function print_document(p::SortingProjection, recursion, input::Vector{Cell},
+                        ctx::PrinterContext)
     recursion = something(recursion, IdentityProjection())
     n = length(input)
     perm = sortperm(1:n; by = i -> p.by(input[i]), lt=p.lt, rev=p.rev)
@@ -66,7 +68,7 @@ function print_document(p::SortingProjection, recursion, input::Vector{Cell}, ct
     SortingIoMap(p, input, output, perm, element_iomaps)
 end
 
-function print_document(p::SortingProjection, recursion, input, ctx)
+function print_document(p::SortingProjection, recursion, input, ctx::PrinterContext)
     recursion = something(recursion, IdentityProjection())
     n = length(input)
     perm = sortperm(1:n; by = i -> p.by(input[i]), lt=p.lt, rev=p.rev)

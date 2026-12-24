@@ -55,7 +55,7 @@ end
 
 # ── print_document ────────────────────────────────────────────────────────────
 
-function print_document(p::ReflectionToWidget, recursion, node, ctx)
+function print_document(p::ReflectionToWidget, recursion, node, ctx::PrinterContext)
     tree = Cell(@computation begin
         nodes = Dict{Vector{Int}, Any}()
         expanded = Set{Vector{Int}}()
@@ -80,7 +80,7 @@ function print_document(p::ReflectionToWidget, recursion, node, ctx)
     iomap
 end
 
-print_document(p::ReflectionToWidget, node) = print_document(p, nothing, node, nothing)
+print_document(p::ReflectionToWidget, node) = print_document(p, nothing, node, PrinterContext())
 
 function _tree_node(p::ReflectionToWidget, node, path::Vector{Int}, nodes, expanded)
     nodes[copy(path)] = node

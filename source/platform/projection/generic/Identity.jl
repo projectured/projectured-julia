@@ -4,7 +4,8 @@
 
 struct IdentityProjection <: Projection end
 
-function print_document(projection::IdentityProjection, recursion, input, ctx)
+function print_document(projection::IdentityProjection, recursion, input,
+                        ctx::PrinterContext)
     SimpleIoMap(projection, input, input)
 end
 

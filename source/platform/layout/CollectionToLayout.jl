@@ -23,7 +23,8 @@
     gap::Int = get_theme_value(GraphicsTheme, :collection_gap)
 end
 
-function print_document(p::CellVectorToVerticalLayout, recursion, cv::CellVector, ctx)
+function print_document(p::CellVectorToVerticalLayout, recursion, cv::CellVector,
+                        ctx::PrinterContext)
     # Reuse the input's element cells (no transform here — the layout renderer
     # recurses them). The deferred-iomap trick wires the output selection and the
     # part under the pointer.

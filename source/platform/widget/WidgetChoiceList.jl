@@ -140,7 +140,8 @@ make_graphics_projection(::Type{WidgetChoiceList}; measure, appearance) =
         WidgetChoiceListToWidget(; gap = get_widget_style(get_scaled_theme!(appearance, WidgetTheme), :line_gap)),
         GridLayoutToGraphicsCanvas())
 
-function print_document(p::WidgetChoiceListToWidget, recursion, list::WidgetChoiceList, ctx)
+function print_document(p::WidgetChoiceListToWidget, recursion, list::WidgetChoiceList,
+                        ctx::PrinterContext)
     width = list.fills_offer ? _get_choice_list_width(ctx) : nothing
     line = _make_choice_query_line(list)
     column = VerticalLayout(CellVector(@computation _make_choice_widgets(list, line, width, column)),

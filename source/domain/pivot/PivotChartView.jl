@@ -168,7 +168,8 @@ domain draws.
 """
 struct PivotChartCellToChart <: Projection end
 
-print_document(p::PivotChartCellToChart, recursion, cell::PivotChartCell, ctx) = SimpleIoMap(p, cell, cell.chart)
+print_document(p::PivotChartCellToChart, recursion, cell::PivotChartCell,
+               ctx::PrinterContext) = SimpleIoMap(p, cell, cell.chart)
 
 """
     make_pivot_chart_cell_projection(; measure, appearance = Appearance()) -> Projection

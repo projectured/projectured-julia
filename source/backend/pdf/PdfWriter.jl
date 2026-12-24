@@ -872,7 +872,8 @@ function GraphicsCanvasToPdfFile(filename::AbstractString;
                             NTuple{4,UInt8}(background), paginate)
 end
 
-function print_document(p::GraphicsCanvasToPdfFile, recursion, canvas::GraphicsCanvas, ctx)
+function print_document(p::GraphicsCanvasToPdfFile, recursion, canvas::GraphicsCanvas,
+                        ctx::PrinterContext)
     output = write_pdf(canvas, p.filename;
                        width = p.width, height = p.height,
                        background = p.background, paginate = p.paginate)

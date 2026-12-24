@@ -45,7 +45,8 @@ end
 
 # ── Printer ──────────────────────────────────────────────────────────────
 
-function print_document(p::ClipboardCollectionToAnyProjection, recursion, input::ClipboardCollection, ctx)
+function print_document(p::ClipboardCollectionToAnyProjection, recursion, input::ClipboardCollection,
+                        ctx::PrinterContext)
     content_iomap = print_child(recursion, input.content,
                         make_child_context(ctx, FieldReferenceStep("content")))
     # The elements vector is printed as one document, and only while it is on

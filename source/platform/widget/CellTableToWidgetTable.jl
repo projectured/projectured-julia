@@ -26,7 +26,8 @@ _to_doc(v)                 = PrimitiveString(string(v))
 
 struct CellTableToWidgetTable <: Projection end
 
-function print_document(p::CellTableToWidgetTable, recursion, ct::CellTable, ctx)
+function print_document(p::CellTableToWidgetTable, recursion, ct::CellTable,
+                        ctx::PrinterContext)
     nr, nc = size(ct)
     # The lazy `CellVector(f)` constructor wraps each item `f()` returns in its
     # own slot Cell, so the thunks return *raw* values (Documents / inner

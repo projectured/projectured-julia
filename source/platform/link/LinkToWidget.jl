@@ -19,7 +19,7 @@ Use it to draw a link type of a domain as a link of the platform.
 """
 struct LinkToWidget <: Projection end
 
-function print_document(p::LinkToWidget, recursion, link, context)
+function print_document(p::LinkToWidget, recursion, link, context::PrinterContext)
     content = get_link_content(link)
     face = content isa Document ? content : () -> format_link_label(link)
     widget = WidgetLink(face, EmptyReference(); tooltip = () -> describe_link(link),

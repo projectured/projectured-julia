@@ -75,7 +75,7 @@ AssistantToWidgetCard(; title::AbstractString = ASSISTANT_TITLE,
 end
 
 function print_document(projection::AssistantToWidgetSplitPane,
-                           recursion, a::Assistant, ctx)
+                           recursion, a::Assistant, ctx::PrinterContext)
     # Both children are WidgetScrollPanes whose `content` is the underlying
     # document. `WidgetScrollPaneToGraphicsCanvas.print_document` calls
     # `print_child(recursion, content, …)` directly, so the outer
@@ -152,7 +152,7 @@ The card's reader also hands a key that nothing below took to the composer's own
 table, which answers only the composer's keys, such as `Return`.
 """
 function print_document(p::AssistantToWidgetCard,
-                        recursion, a::Assistant, ctx)
+                        recursion, a::Assistant, ctx::PrinterContext)
     # Stick to the bottom: an evaluated cell lands at the end of the transcript,
     # and the reader should be looking at it rather than at where they started.
     # Each half authors its height and a width of 0, so it is as wide as the card,

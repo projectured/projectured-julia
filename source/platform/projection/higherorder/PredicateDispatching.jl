@@ -34,7 +34,8 @@ PredicateDispatchingProjection(pairs::Pair...) =
 Apply the projection whose predicate matches `input` first.
 Throws an error if no predicate matches.
 """
-function print_document(pdp::PredicateDispatchingProjection, recursion, input, ctx)
+function print_document(pdp::PredicateDispatchingProjection, recursion, input,
+                        ctx::PrinterContext)
     for (pred, proj) in pdp.dispatch
         if pred(input)
             return print_document(proj, recursion, input, ctx)

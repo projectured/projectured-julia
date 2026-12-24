@@ -108,7 +108,8 @@ end
     alias::StyleText = get_sql_style(nothing, :alias_text)
 end
 
-function print_document(p::SqlSubqueryFromItemToSyntaxNode, recursion, doc::SqlSubqueryFromItem, ctx)
+function print_document(p::SqlSubqueryFromItemToSyntaxNode, recursion, doc::SqlSubqueryFromItem,
+                        ctx::PrinterContext)
     subq_im = Cell(@computation(print_document(recursion, recursion, doc.subquery,
                                          make_child_context(ctx, FieldReferenceStep("subquery")))))
     child_iomaps_cell = Cell(@computation Any[subq_im[]])
@@ -201,7 +202,8 @@ end
     alias::StyleText = get_sql_style(nothing, :alias_text)
 end
 
-function print_document(p::SqlSelectItemToSyntaxNode, recursion, doc::SqlSelectItem, ctx)
+function print_document(p::SqlSelectItemToSyntaxNode, recursion, doc::SqlSelectItem,
+                        ctx::PrinterContext)
     expr_im = Cell(@computation(print_document(recursion, recursion, doc.expression,
                                          make_child_context(ctx, FieldReferenceStep("expression")))))
     child_iomaps_cell = Cell(@computation Any[expr_im[]])
@@ -273,7 +275,8 @@ map_operation_backward(::SqlSelectItemToSyntaxNode, iomap::ChildrenIoMap, op) = 
     plain::StyleText = get_sql_style(nothing, :plain_text)
 end
 
-function print_document(p::SqlSelectClauseToSyntaxNode, recursion, doc::SqlSelectClause, ctx)
+function print_document(p::SqlSelectClauseToSyntaxNode, recursion, doc::SqlSelectClause,
+                        ctx::PrinterContext)
     item_ims = Cell(@computation([
         print_document(recursion, recursion, item, make_child_context(ctx, ElementReferenceStep(i)))
         for (i, item) in enumerate(doc.items)]))
@@ -352,7 +355,8 @@ map_operation_backward(::SqlSelectClauseToSyntaxNode, iomap::ChildrenIoMap, op) 
     punctuation::StyleText = get_sql_style(nothing, :punctuation_text)
 end
 
-function print_document(p::SqlJoinedFromItemToSyntaxNode, recursion, doc::SqlJoinedFromItem, ctx)
+function print_document(p::SqlJoinedFromItemToSyntaxNode, recursion, doc::SqlJoinedFromItem,
+                        ctx::PrinterContext)
     projected = Cell(@computation begin
         jt = print_document(recursion, recursion, doc.join_type,
                               make_child_context(ctx, FieldReferenceStep("join_type")))
@@ -457,7 +461,8 @@ map_operation_backward(::SqlJoinedFromItemToSyntaxNode, iomap::ChildrenIoMap, op
     punctuation::StyleText = get_sql_style(nothing, :punctuation_text)
 end
 
-function print_document(p::SqlJoinOnConditionToSyntaxNode, recursion, doc::SqlJoinOnCondition, ctx)
+function print_document(p::SqlJoinOnConditionToSyntaxNode, recursion, doc::SqlJoinOnCondition,
+                        ctx::PrinterContext)
     expr_im = Cell(@computation(print_document(recursion, recursion, doc.expression,
                          make_child_context(ctx, FieldReferenceStep("expression")))))
     child_iomaps_cell = Cell(@computation Any[expr_im[]])
@@ -540,7 +545,8 @@ end
     punctuation::StyleText = get_sql_style(nothing, :punctuation_text)
 end
 
-function print_document(p::SqlFromItemToSyntaxNode, recursion, doc::SqlFromItem, ctx)
+function print_document(p::SqlFromItemToSyntaxNode, recursion, doc::SqlFromItem,
+                        ctx::PrinterContext)
     projected = Cell(@computation begin
         base = print_document(recursion, recursion, doc.base_item,
                                 make_child_context(ctx, FieldReferenceStep("base_item")))
@@ -639,7 +645,8 @@ map_operation_backward(::SqlFromItemToSyntaxNode, iomap::ChildrenIoMap, op) = no
     plain::StyleText = get_sql_style(nothing, :plain_text)
 end
 
-function print_document(p::SqlFromClauseToSyntaxNode, recursion, doc::SqlFromClause, ctx)
+function print_document(p::SqlFromClauseToSyntaxNode, recursion, doc::SqlFromClause,
+                        ctx::PrinterContext)
     item_ims = Cell(@computation([
         print_document(recursion, recursion, item, make_child_context(ctx, ElementReferenceStep(i)))
         for (i, item) in enumerate(doc.items)]))
@@ -709,7 +716,8 @@ map_operation_backward(::SqlFromClauseToSyntaxNode, iomap::ChildrenIoMap, op) = 
     keyword::StyleText = get_sql_style(nothing, :keyword_text)
 end
 
-function print_document(p::SqlWhereFilterConditionToSyntaxNode, recursion, doc::SqlWhereFilterCondition, ctx)
+function print_document(p::SqlWhereFilterConditionToSyntaxNode, recursion, doc::SqlWhereFilterCondition,
+                        ctx::PrinterContext)
     expr_im = Cell(@computation(print_document(recursion, recursion, doc.expression,
                          make_child_context(ctx, FieldReferenceStep("expression")))))
     child_iomaps_cell = Cell(@computation Any[expr_im[]])
@@ -772,7 +780,8 @@ map_operation_backward(::SqlWhereFilterConditionToSyntaxNode, iomap::ChildrenIoM
     punctuation::StyleText = get_sql_style(nothing, :punctuation_text)
 end
 
-function print_document(p::SqlWhereClauseToSyntaxNode, recursion, doc::SqlWhereClause, ctx)
+function print_document(p::SqlWhereClauseToSyntaxNode, recursion, doc::SqlWhereClause,
+                        ctx::PrinterContext)
     cond_im = Cell(@computation(doc.condition === nothing ? nothing :
         print_document(recursion, recursion, doc.condition,
                          make_child_context(ctx, FieldReferenceStep("condition")))))
@@ -894,7 +903,8 @@ end
     punctuation::StyleText = get_sql_style(nothing, :punctuation_text)
 end
 
-function print_document(p::SqlComparisonToSyntaxNode, recursion, doc::SqlComparison, ctx)
+function print_document(p::SqlComparisonToSyntaxNode, recursion, doc::SqlComparison,
+                        ctx::PrinterContext)
     projected = Cell(@computation begin
         left  = print_document(recursion, recursion, doc.left,
                                  make_child_context(ctx, FieldReferenceStep("left")))
@@ -981,7 +991,8 @@ SqlBooleanBinaryToSyntaxNode(keyword; theme = nothing,
                              punctuation = get_sql_style(theme, :punctuation_text)) =
     SqlBooleanBinaryToSyntaxNode(keyword, keyword_style, punctuation)
 
-function print_document(p::SqlBooleanBinaryToSyntaxNode, recursion, doc, ctx)
+function print_document(p::SqlBooleanBinaryToSyntaxNode, recursion, doc,
+                        ctx::PrinterContext)
     projected = Cell(@computation begin
         left  = print_document(recursion, recursion, doc.left,
                                  make_child_context(ctx, FieldReferenceStep("left")))
@@ -1065,7 +1076,8 @@ map_operation_backward(::SqlBooleanBinaryToSyntaxNode, iomap::ChildrenIoMap, op)
     punctuation::StyleText = get_sql_style(nothing, :punctuation_text)
 end
 
-function print_document(p::SqlNotToSyntaxNode, recursion, doc::SqlNot, ctx)
+function print_document(p::SqlNotToSyntaxNode, recursion, doc::SqlNot,
+                        ctx::PrinterContext)
     expr_im = Cell(@computation(print_document(recursion, recursion, doc.expression,
                                          make_child_context(ctx, FieldReferenceStep("expression")))))
     child_iomaps_cell = Cell(@computation Any[expr_im[]])
@@ -1146,7 +1158,8 @@ _get_printed_select_clauses(stmt::SqlSelectStatement) =
                                   ("where_clause", stmt.where_clause.condition !== nothing))
      if printed]
 
-function print_document(p::SqlSelectStatementToSyntaxNode, recursion, stmt::SqlSelectStatement, ctx)
+function print_document(p::SqlSelectStatementToSyntaxNode, recursion, stmt::SqlSelectStatement,
+                        ctx::PrinterContext)
     child_iomaps_cell = Cell(@computation(Any[
         print_document(recursion, recursion, getproperty(stmt, Symbol(name)),
                        make_child_context(ctx, FieldReferenceStep(name)))
@@ -1228,7 +1241,8 @@ end
     plain::StyleText = get_sql_style(nothing, :plain_text)
 end
 
-function print_document(p::SqlInsertStatementToSyntaxNode, recursion, stmt::SqlInsertStatement, ctx)
+function print_document(p::SqlInsertStatementToSyntaxNode, recursion, stmt::SqlInsertStatement,
+                        ctx::PrinterContext)
     projected = Cell(@computation begin
         table_im = print_document(recursion, recursion, stmt.table,
                                     make_child_context(ctx, FieldReferenceStep("table")))
@@ -1369,7 +1383,8 @@ map_operation_backward(::SqlInsertStatementToSyntaxNode, iomap::ChildrenIoMap, o
     punctuation::StyleText = get_sql_style(nothing, :punctuation_text)
 end
 
-function print_document(p::SqlUpdateAssignmentToSyntaxNode, recursion, doc::SqlUpdateAssignment, ctx)
+function print_document(p::SqlUpdateAssignmentToSyntaxNode, recursion, doc::SqlUpdateAssignment,
+                        ctx::PrinterContext)
     projected = Cell(@computation begin
         col_im = print_document(recursion, recursion, doc.column_name,
                                   make_child_context(ctx, FieldReferenceStep("column_name")))
@@ -1460,7 +1475,8 @@ map_operation_backward(::SqlUpdateAssignmentToSyntaxNode, iomap::ChildrenIoMap, 
     plain::StyleText = get_sql_style(nothing, :plain_text)
 end
 
-function print_document(p::SqlUpdateStatementToSyntaxNode, recursion, stmt::SqlUpdateStatement, ctx)
+function print_document(p::SqlUpdateStatementToSyntaxNode, recursion, stmt::SqlUpdateStatement,
+                        ctx::PrinterContext)
     projected = Cell(@computation begin
         table_im = print_document(recursion, recursion, stmt.table,
                                     make_child_context(ctx, FieldReferenceStep("table")))
@@ -1592,7 +1608,8 @@ map_operation_backward(::SqlUpdateStatementToSyntaxNode, iomap::ChildrenIoMap, o
     type::StyleText = get_sql_style(nothing, :type_text)
 end
 
-function print_document(p::SqlColumnDefinitionToSyntaxNode, recursion, doc::SqlColumnDefinition, ctx)
+function print_document(p::SqlColumnDefinitionToSyntaxNode, recursion, doc::SqlColumnDefinition,
+                        ctx::PrinterContext)
     col_im = Cell(@computation(print_document(recursion, recursion, doc.column_name,
                                         make_child_context(ctx, FieldReferenceStep("column_name")))))
     child_iomaps_cell = Cell(@computation Any[col_im[]])
@@ -1666,7 +1683,8 @@ map_operation_backward(::SqlColumnDefinitionToSyntaxNode, iomap::ChildrenIoMap, 
     plain::StyleText = get_sql_style(nothing, :plain_text)
 end
 
-function print_document(p::SqlCreateTableStatementToSyntaxNode, recursion, stmt::SqlCreateTableStatement, ctx)
+function print_document(p::SqlCreateTableStatementToSyntaxNode, recursion, stmt::SqlCreateTableStatement,
+                        ctx::PrinterContext)
     projected = Cell(@computation begin
         table_im = print_document(recursion, recursion, stmt.table_name,
                                     make_child_context(ctx, FieldReferenceStep("table_name")))
@@ -1778,7 +1796,8 @@ map_operation_backward(::SqlCreateTableStatementToSyntaxNode, iomap::ChildrenIoM
     name_style::StyleText = get_sql_style(nothing, :schema_text)
 end
 
-function print_document(p::SqlCreateSchemaStatementToSyntaxNode, recursion, stmt::SqlCreateSchemaStatement, ctx)
+function print_document(p::SqlCreateSchemaStatementToSyntaxNode, recursion, stmt::SqlCreateSchemaStatement,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(stmt, path -> begin
         im = iomap_cell[]
@@ -1848,7 +1867,8 @@ _get_closed_statement_path(path) = @reference_case path begin
     ::SyntaxNode.children[1].inner... => inner
 end
 
-function print_document(p::SqlStatementListToSyntaxNode, recursion, doc::SqlStatementList, ctx)
+function print_document(p::SqlStatementListToSyntaxNode, recursion, doc::SqlStatementList,
+                        ctx::PrinterContext)
     stmt_ims = Cell(@computation([
         print_document(recursion, recursion, s, make_child_context(ctx, ElementReferenceStep(i)))
         for (i, s) in enumerate(doc.statements)]))

@@ -36,7 +36,8 @@ _unwrap(c::Cell) = c[]
 
 # ── print_document ──────────────────────────────────────────────────────
 
-function print_document(p::CopyingProjection, recursion, input::CellVector, ctx)
+function print_document(p::CopyingProjection, recursion, input::CellVector,
+                        ctx::PrinterContext)
     children = make_reconciled_child_iomaps_cell(
         () -> input,
         (index, x) -> print_child(recursion, x,
@@ -48,7 +49,8 @@ end
 
 # ── ListNode path (lazy) ─────────────────────────────────────────────────
 
-function print_document(p::CopyingProjection, recursion, input::ListNode, ctx)
+function print_document(p::CopyingProjection, recursion, input::ListNode,
+                        ctx::PrinterContext)
     output_head = _map_node(p, input, recursion, ctx, 1)
     CopyingIoMap(p, input, output_head, nothing, nothing, recursion, ctx)
 end
@@ -80,7 +82,8 @@ end
 
 # ── Vector{Cell} and struct paths ─────────────────────────────────────────
 
-function print_document(p::CopyingProjection, recursion, input::Vector{Cell}, ctx)
+function print_document(p::CopyingProjection, recursion, input::Vector{Cell},
+                        ctx::PrinterContext)
     children = [print_child(recursion, c[],
                     make_child_context(ctx, ElementReferenceStep(i)))
                 for (i, c) in enumerate(input)]
@@ -89,7 +92,7 @@ function print_document(p::CopyingProjection, recursion, input::Vector{Cell}, ct
     CopyingIoMap(p, input, output, children, nothing, nothing, nothing)
 end
 
-function print_document(p::CopyingProjection, recursion, input, ctx)
+function print_document(p::CopyingProjection, recursion, input, ctx::PrinterContext)
     input isa Document || return CopyingIoMap(p, input, input, Any[], nothing, nothing, nothing)
     T = typeof(input)
     all_names = fieldnames(T)

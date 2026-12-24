@@ -1884,7 +1884,8 @@ function find_first_baseline(p::WidgetLabelToGraphicsCanvas, iomap::WidgetBoxIoM
     content_y + line.baseline
 end
 
-function print_document(p::WidgetLabelToGraphicsCanvas, recursion, w::WidgetLabel, ctx)
+function print_document(p::WidgetLabelToGraphicsCanvas, recursion, w::WidgetLabel,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -2177,7 +2178,8 @@ WidgetInsertionToGraphicsCanvas(theme; measure,
     WidgetInsertionToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color,
                                     padding_color, content_color, label_text)
 
-function print_document(p::WidgetInsertionToGraphicsCanvas, recursion, w::WidgetInsertion, ctx)
+function print_document(p::WidgetInsertionToGraphicsCanvas, recursion, w::WidgetInsertion,
+                        ctx::PrinterContext)
     content = "insert here"
     label = _get_part_text(w, :label_text, p.label_text)
     content_width, content_height = _text_size(p.measure, label.font, content)
@@ -2366,7 +2368,8 @@ function _get_inner_content_context(geometry::Cell, ctx)
                     height = Cell(@computation _get_inset_total(geometry[])[2]))
 end
 
-function print_document(p::WidgetTextToGraphicsCanvas, recursion, w::WidgetText, ctx)
+function print_document(p::WidgetTextToGraphicsCanvas, recursion, w::WidgetText,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     pos = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -2816,7 +2819,8 @@ function _push_mark_label!(elements::Vector, p, content, x::Int, y::Int)
                 label.style.color)
 end
 
-function print_document(p::WidgetCheckboxToGraphicsCanvas, recursion, w::WidgetCheckbox, ctx)
+function print_document(p::WidgetCheckboxToGraphicsCanvas, recursion, w::WidgetCheckbox,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetValueIoMap(p, w, _empty_canvas(), nothing, _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     slot = _print_value_slot(recursion, w, :content, ctx)
@@ -2910,7 +2914,8 @@ _button_label_content(w::WidgetButton) = _button_action(w).label
 # Icon (Stage 5): on the action, like the label.
 _button_icon(w::WidgetButton) = _button_action(w).icon
 
-function print_document(p::WidgetButtonToGraphicsCanvas, recursion, w::WidgetButton, ctx)
+function print_document(p::WidgetButtonToGraphicsCanvas, recursion, w::WidgetButton,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -3146,7 +3151,8 @@ end
 # keeps the child for itself and gives it no event, so a press on the face is a
 # press on the link, and the link is the part under the pointer. A line under the
 # face and the hand pointer say that a press opens it, while the link is enabled.
-function print_document(p::WidgetLinkToGraphicsCanvas, recursion, w::WidgetLink, ctx)
+function print_document(p::WidgetLinkToGraphicsCanvas, recursion, w::WidgetLink,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -3268,7 +3274,8 @@ function _get_overlay_content_context(geometry::Cell, ctx)
     with_bounded_size(inner; width = inner.maximum_width, height = inner.maximum_height)
 end
 
-function print_document(p::WidgetTooltipToGraphicsCanvas, recursion, w::WidgetTooltip, ctx)
+function print_document(p::WidgetTooltipToGraphicsCanvas, recursion, w::WidgetTooltip,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetChildrenIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY)
     pos = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -3360,7 +3367,8 @@ end
 ProjectionModule.get_child_iomaps(iomap::WidgetContextMenuToGraphicsCanvasIoMap) =
     _collect_child_iomaps(iomap.child_iomap)
 
-function print_document(p::WidgetContextMenuToGraphicsCanvas, recursion, w::WidgetContextMenu, ctx)
+function print_document(p::WidgetContextMenuToGraphicsCanvas, recursion, w::WidgetContextMenu,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     w.child isa Document || return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -3523,7 +3531,8 @@ end
 ProjectionModule.get_child_iomaps(iomap::WidgetDialogToGraphicsCanvasIoMap) =
     _collect_child_iomaps(iomap.content_entry, iomap.button_entries...)
 
-function print_document(p::WidgetDialogToGraphicsCanvas, recursion, w::WidgetDialog, ctx)
+function print_document(p::WidgetDialogToGraphicsCanvas, recursion, w::WidgetDialog,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     # A dialog fills its window, as a shell does, so it takes no space around it.
     box = _compute_box_geometry(p, w, _NO_SPACE)
@@ -3759,7 +3768,8 @@ _menu_item_icon(w::WidgetMenuItem) = _menu_item_command(w).icon
 # the menu on a bar, and `nothing` for a command.
 _get_menu_item_variant(w::WidgetMenuItem) = w.submenu === nothing ? nothing : :submenu
 
-function print_document(p::WidgetMenuItemToGraphicsCanvas, recursion, w::WidgetMenuItem, ctx)
+function print_document(p::WidgetMenuItemToGraphicsCanvas, recursion, w::WidgetMenuItem,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     space = _get_given_space(ctx)
     geometry = Cell(@computation _compute_box_geometry(p, w, space; variant = _get_menu_item_variant(w)))
@@ -3968,7 +3978,8 @@ _toolbar_item_enabled(w::WidgetToolbarItem) =
 # label only when there is no icon to show. The canvas is as large as what it
 # shows and its padding, so a move in a toolbar lands on the item under the
 # pointer and not on its left neighbour.
-function print_document(p::WidgetToolbarItemToGraphicsCanvas, recursion, w::WidgetToolbarItem, ctx)
+function print_document(p::WidgetToolbarItemToGraphicsCanvas, recursion, w::WidgetToolbarItem,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
     build = Cell(Computation(() -> _build_toolbar_item(p, w, geometry[], ctx)))
@@ -4165,7 +4176,8 @@ function _compute_bar_extent(box_width::Int, box_height::Int, child_iomaps::Vect
     (width, height)
 end
 
-function print_document(p::WidgetMenuToGraphicsCanvas, recursion, w::WidgetMenu, ctx)
+function print_document(p::WidgetMenuToGraphicsCanvas, recursion, w::WidgetMenu,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetChildrenIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY)
     space = _get_given_space(ctx)
     geometry = Cell(@computation _compute_box_geometry(p, w, space; variant = w.orientation))
@@ -4351,7 +4363,8 @@ end
 
 # ── WidgetComposite ─────────────────────────────────────────────────────────
 
-function print_document(p::WidgetCompositeToGraphicsCanvas, recursion, w::WidgetComposite, ctx)
+function print_document(p::WidgetCompositeToGraphicsCanvas, recursion, w::WidgetComposite,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetChildrenIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY)
     pos = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -4610,7 +4623,8 @@ _get_composite_slot_steps(slot::Int) =
 
 # ── WidgetShell ─────────────────────────────────────────────────────────────
 
-function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShell, ctx)
+function print_document(p::WidgetShellToGraphicsCanvas, recursion, w::WidgetShell,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetChildrenIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY)
     # The shell is the frame of a window: it reaches the edges of its slot, takes
     # no space around it, and offers 0 to everything that it holds.
@@ -4954,7 +4968,8 @@ end
 
 # ── WidgetTitlePane ─────────────────────────────────────────────────────────
 
-function print_document(p::WidgetTitlePaneToGraphicsCanvas, recursion, w::WidgetTitlePane, ctx)
+function print_document(p::WidgetTitlePaneToGraphicsCanvas, recursion, w::WidgetTitlePane,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetChildrenIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY)
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
     content_ctx = _get_title_pane_content_context(p, w, geometry, ctx)
@@ -5133,7 +5148,8 @@ _has_split_gap(open::Vector{Bool}, i::Int) = i < length(open) && open[i] && open
 # building each child's context *before* the allocation that context depends on,
 # which is the cycle the forward-declared `alloc_cell` below already threads once;
 # a second pass through it would have to run inside the very cell it feeds.
-function print_document(p::WidgetSplitPaneToGraphicsCanvas, recursion, w::WidgetSplitPane, ctx)
+function print_document(p::WidgetSplitPaneToGraphicsCanvas, recursion, w::WidgetSplitPane,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetChildrenIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY)
     # A split pane is a part of the frame: its dividers reach the edges of its
     # slot, so it takes no space around it.
@@ -6134,7 +6150,8 @@ function _print_tab_name_view(p, recursion, w::WidgetTabbedPane, place::Cell, ct
     make_reconciled_child_iomap_cell(() -> text_view, v -> print_child(recursion, v, ctx))
 end
 
-function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::WidgetTabbedPane, ctx)
+function print_document(p::WidgetTabbedPaneToGraphicsCanvas, recursion, w::WidgetTabbedPane,
+                        ctx::PrinterContext)
     w.visible == false &&
         return WidgetTabbedPaneToGraphicsCanvasIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY, nothing, Cell(Any[]),
                                                      nothing)
@@ -7567,7 +7584,8 @@ end
 # and cuts, so an exact offer would leave the viewport nothing to scroll.
 _make_view_edge(view::Cell) = Cell(@computation Int32(Int(view[])))
 
-function print_document(p::WidgetScrollPaneToGraphicsCanvas, recursion, w::WidgetScrollPane, ctx)
+function print_document(p::WidgetScrollPaneToGraphicsCanvas, recursion, w::WidgetScrollPane,
+                        ctx::PrinterContext)
     w.visible == false &&
         return WidgetScrollPaneToGraphicsCanvasIoMap(p, w, _empty_canvas(), nothing, Any[], nothing, nothing,
                                                      _NO_BOX_GEOMETRY)
@@ -8458,7 +8476,8 @@ const _ZOOM_STEP = 1.1     # multiplicative zoom per wheel notch
 const _ZOOM_MIN  = 0.25    # smallest total scale
 const _ZOOM_MAX  = 4.0     # largest total scale
 
-function print_document(p::WidgetTransformPaneToGraphicsCanvas, recursion, w::WidgetTransformPane, ctx)
+function print_document(p::WidgetTransformPaneToGraphicsCanvas, recursion, w::WidgetTransformPane,
+                        ctx::PrinterContext)
     w.visible == false &&
         return WidgetTransformPaneToGraphicsCanvasIoMap(p, w, _empty_canvas(), nothing, _NO_BOX_GEOMETRY)
     pos = w.position
@@ -8716,7 +8735,8 @@ end
 
 # ── WidgetToolbar ───────────────────────────────────────────────────────────
 
-function print_document(p::WidgetToolbarToGraphicsCanvas, recursion, w::WidgetToolbar, ctx)
+function print_document(p::WidgetToolbarToGraphicsCanvas, recursion, w::WidgetToolbar,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetChildrenIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY)
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
     child_cells = make_reconciled_child_iomaps_cell(
@@ -8811,7 +8831,8 @@ WidgetStatusBarToGraphicsCanvas(theme; measure,
     WidgetStatusBarToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color,
                                     padding_color, content_color, label_text, item_gap)
 
-function print_document(p::WidgetStatusBarToGraphicsCanvas, recursion, w::WidgetStatusBar, ctx)
+function print_document(p::WidgetStatusBarToGraphicsCanvas, recursion, w::WidgetStatusBar,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
     # A status bar is one line, so its height comes from the font of its labels
@@ -8958,7 +8979,8 @@ _is_scroll_bar_scroll(old, new) = old[1] != new[1] && old[2] == new[2]
 # color to its color at rest over `fade_duration` seconds. A clock that no code
 # writes keeps a fade at its start. The pointer is an arrow over the bar, also
 # over a text under it.
-function print_document(p::WidgetScrollBarToGraphicsCanvas, _, w::WidgetScrollBar, ctx)
+function print_document(p::WidgetScrollBarToGraphicsCanvas, _, w::WidgetScrollBar,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     pos = w.position
     px = pos isa Point2D ? _sc(Int(pos.x[])) : 0
@@ -9252,7 +9274,8 @@ WidgetIconToGraphicsCanvas(theme; measure,
 # An icon with its corner marks, as tall as a line of the label font or as its own
 # size. The canvas is the box of the glyph, and the marks stand half outside it.
 # An icon draws no box. Its shape holds only the space given around it.
-function print_document(p::WidgetIconToGraphicsCanvas, recursion, w::WidgetIcon, ctx)
+function print_document(p::WidgetIconToGraphicsCanvas, recursion, w::WidgetIcon,
+                        ctx::PrinterContext)
     box = BoxGeometry(_get_given_space(ctx), _NO_SPACE, _NO_SPACE, _NO_SPACE)
     WidgetBoxIoMap(p, w, _reactive_canvas(0, 0, () -> begin
         _, line = _text_size(p.measure, p.label_text.font, "M")
@@ -9410,7 +9433,8 @@ function _build_badge_elements(p::WidgetBadgeToGraphicsCanvas, w::WidgetBadge, b
     _cut_content_at_box!(elements, length(elements), box, width, height, content_width, content_height)
 end
 
-function print_document(p::WidgetBadgeToGraphicsCanvas, recursion, w::WidgetBadge, ctx)
+function print_document(p::WidgetBadgeToGraphicsCanvas, recursion, w::WidgetBadge,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -9456,7 +9480,8 @@ WidgetSeparatorToGraphicsCanvas(theme;
     WidgetSeparatorToGraphicsCanvas(margin, border, padding, margin_color, border_color, padding_color,
                                     content_color, divider_stroke)
 
-function print_document(p::WidgetSeparatorToGraphicsCanvas, recursion, w::WidgetSeparator, ctx)
+function print_document(p::WidgetSeparatorToGraphicsCanvas, recursion, w::WidgetSeparator,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -9849,7 +9874,8 @@ function _card_body(content, inner_ctx)
      with_exact_size(inner_ctx; height = Cell(Int32(Int(pinned)))))
 end
 
-function print_document(p::WidgetCardToGraphicsCanvas, recursion, w::WidgetCard, ctx)
+function print_document(p::WidgetCardToGraphicsCanvas, recursion, w::WidgetCard,
+                        ctx::PrinterContext)
     w.visible == false &&
         return WidgetCardToGraphicsCanvasIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY,
                                                Cell((height = 0, title_box = nothing)), Cell(DrawnTextLine[]))
@@ -10116,7 +10142,8 @@ WidgetSwitchToGraphicsCanvas(theme; measure,
                                  track_checked_color, track_disabled_color, knob_color, knob_stroke,
                                  focus_ring_stroke, label_text, label_disabled_text, label_gap)
 
-function print_document(p::WidgetSwitchToGraphicsCanvas, recursion, w::WidgetSwitch, ctx)
+function print_document(p::WidgetSwitchToGraphicsCanvas, recursion, w::WidgetSwitch,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetValueIoMap(p, w, _empty_canvas(), nothing, _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     slot = _print_value_slot(recursion, w, :checked, ctx)
@@ -10213,7 +10240,8 @@ WidgetProgressBarToGraphicsCanvas(theme;
                                       content_color, bar_height, track_color, indicator_color,
                                       indeterminate_share, indeterminate_period)
 
-function print_document(p::WidgetProgressBarToGraphicsCanvas, recursion, w::WidgetProgressBar, ctx)
+function print_document(p::WidgetProgressBarToGraphicsCanvas, recursion, w::WidgetProgressBar,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     clock = ctx === nothing ? nothing : ctx.clock
@@ -10309,7 +10337,8 @@ _get_clock_phase(clock, period::Real) =
 _compute_ring_sweep(value::Nothing, share::Real) = 360 * share
 _compute_ring_sweep(value::Real, share::Real) = 360 * clamp(Float64(value), 0.0, 1.0)
 
-function print_document(p::WidgetProgressRingToGraphicsCanvas, recursion, w::WidgetProgressRing, ctx)
+function print_document(p::WidgetProgressRingToGraphicsCanvas, recursion, w::WidgetProgressRing,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     clock = ctx === nothing ? nothing : ctx.clock
@@ -10393,7 +10422,8 @@ WidgetSliderToGraphicsCanvas(theme;
                                  track_disabled_color, indicator_color, indicator_disabled_color,
                                  knob_color, knob_disabled_color, knob_stroke, focus_ring_stroke)
 
-function print_document(p::WidgetSliderToGraphicsCanvas, recursion, w::WidgetSlider, ctx)
+function print_document(p::WidgetSliderToGraphicsCanvas, recursion, w::WidgetSlider,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -10627,7 +10657,8 @@ function _get_radio_selected(w::WidgetRadioGroup, child)
     index === nothing ? 0 : index
 end
 
-function print_document(p::WidgetRadioGroupToGraphicsCanvas, recursion, w::WidgetRadioGroup, ctx)
+function print_document(p::WidgetRadioGroupToGraphicsCanvas, recursion, w::WidgetRadioGroup,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     slot = _print_value_slot(recursion, w, :selected, ctx)
@@ -10770,7 +10801,8 @@ const _AVATAR_ICON_SHARE = 0.7
 # circle, so it is excluded from the box's own fill and drawn on top of it. Initials
 # that the avatar draws as a text record their line as the part `.initials`, so they take the
 # caret as the text of a label does.
-function print_document(p::WidgetAvatarToGraphicsCanvas, recursion, w::WidgetAvatar, ctx)
+function print_document(p::WidgetAvatarToGraphicsCanvas, recursion, w::WidgetAvatar,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -10866,7 +10898,8 @@ WidgetAlertToGraphicsCanvas(theme; graphics_theme = nothing, measure,
 
 # A title and a description that the alert draws as a text record their lines as the parts
 # `.title` and `.description`, so they take the caret as the text of a label does.
-function print_document(p::WidgetAlertToGraphicsCanvas, recursion, w::WidgetAlert, ctx)
+function print_document(p::WidgetAlertToGraphicsCanvas, recursion, w::WidgetAlert,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -10961,7 +10994,8 @@ WidgetHighlightToGraphicsCanvas(theme;
 # highlight is moved and shown while it is already printed — that is its whole
 # job — and a canvas whose origin was fixed at print time, or an IoMap returned
 # early for an invisible widget, would never move or appear.
-function print_document(p::WidgetHighlightToGraphicsCanvas, recursion, w::WidgetHighlight, ctx)
+function print_document(p::WidgetHighlightToGraphicsCanvas, recursion, w::WidgetHighlight,
+                        ctx::PrinterContext)
     position = getfield(w, :position)
     shown() = w.visible !== false
     # A highlight draws no box. Its shape holds only the space given around it.
@@ -11005,7 +11039,8 @@ WidgetSkeletonToGraphicsCanvas(theme;
     WidgetSkeletonToGraphicsCanvas(margin, border, padding, margin_color, border_color, padding_color,
                                    content_color, corner_radius)
 
-function print_document(p::WidgetSkeletonToGraphicsCanvas, recursion, w::WidgetSkeleton, ctx)
+function print_document(p::WidgetSkeletonToGraphicsCanvas, recursion, w::WidgetSkeleton,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -11050,7 +11085,8 @@ WidgetSwatchToGraphicsCanvas(theme;
     WidgetSwatchToGraphicsCanvas(margin, border, padding, margin_color, border_color, swatch_size,
                                  corner_radius)
 
-function print_document(p::WidgetSwatchToGraphicsCanvas, recursion, w::WidgetSwatch, ctx)
+function print_document(p::WidgetSwatchToGraphicsCanvas, recursion, w::WidgetSwatch,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -11350,7 +11386,8 @@ WidgetToggleToGraphicsCanvas(theme; measure,
                                  label_text, label_checked_text, label_disabled_text,
                                  focus_ring_stroke, corner_radius)
 
-function print_document(p::WidgetToggleToGraphicsCanvas, recursion, w::WidgetToggle, ctx)
+function print_document(p::WidgetToggleToGraphicsCanvas, recursion, w::WidgetToggle,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetValueIoMap(p, w, _empty_canvas(), nothing, _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     slot = _print_value_slot(recursion, w, :pressed, ctx)
@@ -11466,7 +11503,8 @@ WidgetToggleGroupToGraphicsCanvas(theme; graphics_theme = nothing, measure,
     drawn::Any
 end
 
-function print_document(p::WidgetToggleGroupToGraphicsCanvas, recursion, w::WidgetToggleGroup, ctx)
+function print_document(p::WidgetToggleGroupToGraphicsCanvas, recursion, w::WidgetToggleGroup,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -11707,7 +11745,8 @@ WidgetSelectToGraphicsCanvas(theme; measure,
     box::Any
 end
 
-function print_document(p::WidgetSelectToGraphicsCanvas, recursion, w::WidgetSelect, ctx)
+function print_document(p::WidgetSelectToGraphicsCanvas, recursion, w::WidgetSelect,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     slot = _print_value_slot(recursion, w, :value, ctx)
@@ -11829,7 +11868,8 @@ WidgetOptionToGraphicsCanvas(theme; measure,
     WidgetOptionToGraphicsCanvas(measure, margin, border, padding, margin_color, border_color,
                                  padding_color, content_color, label_text, layer_hovered_color)
 
-function print_document(p::WidgetOptionToGraphicsCanvas, recursion, w::WidgetOption, ctx)
+function print_document(p::WidgetOptionToGraphicsCanvas, recursion, w::WidgetOption,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -11943,7 +11983,8 @@ WidgetSpinBoxToGraphicsCanvas(theme; measure,
     box::Any
 end
 
-function print_document(p::WidgetSpinBoxToGraphicsCanvas, recursion, w::WidgetSpinBox, ctx)
+function print_document(p::WidgetSpinBoxToGraphicsCanvas, recursion, w::WidgetSpinBox,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     slot = _print_value_slot(recursion, w, :value, ctx)
@@ -12264,7 +12305,8 @@ WidgetListToGraphicsCanvas(theme; graphics_theme = nothing, measure,
     drawn::Any       # the line of the text of each row that is a plain value
 end
 
-function print_document(p::WidgetListToGraphicsCanvas, recursion, w::WidgetList, ctx)
+function print_document(p::WidgetListToGraphicsCanvas, recursion, w::WidgetList,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     _scrolls_rows_itself(w, ctx) && return _print_rows_pane(p, recursion, w, ctx)
     bare = _is_printed_as_rows(w, ctx)
@@ -12472,7 +12514,8 @@ WidgetTextareaToGraphicsCanvas(theme; measure,
     scroll::Any        # the scroll of a text that the box cuts: `(offset, room, view)`, each `(x, y)`
 end
 
-function print_document(p::WidgetTextareaToGraphicsCanvas, recursion, w::WidgetTextarea, ctx)
+function print_document(p::WidgetTextareaToGraphicsCanvas, recursion, w::WidgetTextarea,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -12662,7 +12705,8 @@ function _get_accordion_item_context(p::WidgetAccordionToGraphicsCanvas, w::Widg
     with_free_axis(inner_ctx, :y)
 end
 
-function print_document(p::WidgetAccordionToGraphicsCanvas, recursion, w::WidgetAccordion, ctx)
+function print_document(p::WidgetAccordionToGraphicsCanvas, recursion, w::WidgetAccordion,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -13021,7 +13065,8 @@ WidgetFactGroupToGraphicsCanvas(theme; graphics_theme = nothing, measure,
 # The fact `value` drawn as a string; a document is drawn through the recursion.
 _format_fact_value(value) = value === nothing ? "" : string(value)
 
-function print_document(p::WidgetFactGroupToGraphicsCanvas, recursion, w::WidgetFactGroup, ctx)
+function print_document(p::WidgetFactGroupToGraphicsCanvas, recursion, w::WidgetFactGroup,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetChildrenIoMap(p, w, _empty_canvas(), Cell(Any[]), _NO_BOX_GEOMETRY)
     position = w.position::Point2D
     geometry = _make_box_geometry_cell(p, w, _get_given_space(ctx))
@@ -13769,7 +13814,8 @@ function _wt_highlight_bounds(w::WidgetTable, sel, geom::WTGeometry)
 end
 
 
-function print_document(p::WidgetTableToGraphicsCanvas, recursion, w::WidgetTable, ctx)
+function print_document(p::WidgetTableToGraphicsCanvas, recursion, w::WidgetTable,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     # A cell is one line of a row, so the text of every cell, header and corner
     # draws at single spacing, as the label of a row number does.
@@ -15235,7 +15281,8 @@ function _read_wtree_label(p::WidgetTreeToGraphicsCanvas, iomap::WidgetTreeToGra
     _read_drawn_control_text([line], canvas, iomap.input, shifted)
 end
 
-function print_document(p::WidgetTreeToGraphicsCanvas, recursion, w::WidgetTree, ctx)
+function print_document(p::WidgetTreeToGraphicsCanvas, recursion, w::WidgetTree,
+                        ctx::PrinterContext)
     w.visible == false && return WidgetBoxIoMap(p, w, _empty_canvas(), _NO_BOX_GEOMETRY)
     _scrolls_rows_itself(w, ctx) && return _print_rows_pane(p, recursion, w, ctx)
     bare = _is_printed_as_rows(w, ctx)

@@ -30,7 +30,8 @@ function _format_open_file_line(list::OpenFileList)
     unsaved == 0 ? line : string(line, " · ", unsaved, " unsaved")
 end
 
-function print_document(p::OpenFileListToWidget, recursion, list::OpenFileList, ctx)
+function print_document(p::OpenFileListToWidget, recursion, list::OpenFileList,
+                        ctx::PrinterContext)
     line = WidgetLabel("")
     set_cell_computation!(line, () -> _format_open_file_line(list))
     output = GridLayout(Any[line, getfield(list, :table)[]], 1; vertical_gap = p.gap, column_policy = Fill,

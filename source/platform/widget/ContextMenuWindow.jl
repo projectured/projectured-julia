@@ -122,7 +122,7 @@ ProjectionModule.get_child_iomaps(iomap::ContextMenuWindowIoMap) = Any[iomap.chi
 # ── Printer (transparent) ─────────────────────────────────────────────────
 
 function print_document(p::ContextMenuWindowProjection, recursion,
-                        input::ContextMenuWindowState, ctx)
+                        input::ContextMenuWindowState, ctx::PrinterContext)
     child = make_reconciled_child_iomap_cell(() -> input.content,
                                   content -> print_document(p.inner, recursion, content,
                                                             ctx))

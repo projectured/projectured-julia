@@ -29,7 +29,8 @@ AgentWorkToWidget(theme::Union{ConversationTheme,ScaledConversationTheme}; widge
     AgentWorkToWidget(; section_gap = get_widget_style(widget_theme, :section_gap),
                         muted_color = get_conversation_style(theme, :placeholder_color))
 
-function print_document(p::AgentWorkToWidget, recursion, work::AgentWork, context)
+function print_document(p::AgentWorkToWidget, recursion, work::AgentWork,
+                        context::PrinterContext)
     root, column = _make_page_column(p)
     iomap = ChildrenIoMap(p, work, root, Cell(Any[]))
     set_output_path_computations!(root, work,

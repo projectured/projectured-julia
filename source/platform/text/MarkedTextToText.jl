@@ -80,7 +80,8 @@ map_reference_backward(::MarkedTextToText, iomap::SimpleIoMap, reference) =
 
 # ── The print ───────────────────────────────────────────────────────────────
 
-function print_document(p::MarkedTextToText, recursion, document::MarkedText, ctx)
+function print_document(p::MarkedTextToText, recursion, document::MarkedText,
+                        ctx::PrinterContext)
     lines = make_marked_text_lines(document, p.style, p.appearance)
     paths = make_output_path_cells(document, _forward_marked_text)
     out = TextBlock(CellVector(@computation lines()), paths.selection, paths.mouse_target)

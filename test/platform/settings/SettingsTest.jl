@@ -9,6 +9,7 @@ import ProjecturedKernel.DeviceModule: Device
 using ProjecturedKernel.FaultModule: FaultPolicy
 using ProjecturedKernel.GestureModule: ChordRecognition, ClickRecognition, DwellRecognition,
     make_standard_recognitions
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedPlatform: SettingsModule
 using ProjecturedPlatform.FaultViewModule: FaultSettings
 using ProjecturedPlatform.GestureTrackingModule: PointerSettings
@@ -130,7 +131,7 @@ end
 @testset "a control of a setting says its default and the values it takes" begin
     settings = make_settings(SettingsTestProbeSettings())
     group = find_settings_group(settings, SettingsTestProbeSettings)
-    iomap = print_document(SettingsGroupToWidget(), nothing, group, nothing)
+    iomap = print_document(SettingsGroupToWidget(), nothing, group, PrinterContext())
     note(name) = _read_widget_note(only(control for (control, _, field, _) in iomap.controls if field === name))
     @test note(:count).title == "Count"
     @test note(:count).facts == ["Default" => "2", "Range" => "1 to 4"]
@@ -142,8 +143,8 @@ end
 @testset "each widget of the settings holds its part of the paths of its printer" begin
     settings = make_settings(SettingsTestProbeSettings())
     group = find_settings_group(settings, SettingsTestProbeSettings)
-    @test isempty(collect_unwired_output_documents(print_document(SettingsGroupToWidget(), nothing, group, nothing).output))
-    @test isempty(collect_unwired_output_documents(print_document(SettingsToWidget(), nothing, settings, nothing).output))
+    @test isempty(collect_unwired_output_documents(print_document(SettingsGroupToWidget(), nothing, group, PrinterContext()).output))
+    @test isempty(collect_unwired_output_documents(print_document(SettingsToWidget(), nothing, settings, PrinterContext()).output))
 end
 
 @testset "a group is its whole page, and the maps agree" begin

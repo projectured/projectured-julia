@@ -246,7 +246,8 @@ struct ProcessDiagramToGraph <: Projection end
 end
 
 function print_document(p::ProcessDiagramToGraph, recursion,
-                        diagram::Union{ProcessDiagram, ProcessNothing, ProcessInsertion}, ctx)
+                        diagram::Union{ProcessDiagram, ProcessNothing, ProcessInsertion},
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     model = diagram isa ProcessDiagram ? diagram.model : nothing
 

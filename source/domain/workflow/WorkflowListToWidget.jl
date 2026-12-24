@@ -32,7 +32,8 @@ function _format_workflow_list_line(list::WorkflowList)
     join(parts, " · ")
 end
 
-function print_document(p::WorkflowListToWidget, recursion, list::WorkflowList, ctx)
+function print_document(p::WorkflowListToWidget, recursion, list::WorkflowList,
+                        ctx::PrinterContext)
     line = WidgetLabel("")
     set_cell_computation!(line, () -> _format_workflow_list_line(list))
     output = GridLayout(Any[line, getfield(list, :table)[]], 1; vertical_gap = p.gap, column_policy = Fill,

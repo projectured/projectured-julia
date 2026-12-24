@@ -19,7 +19,8 @@ the gestures of the widget that it draws.
 """
 struct ImageToWidget <: Projection end
 
-function print_document(p::ImageToWidget, recursion, image::ImageDocument, ctx)
+function print_document(p::ImageToWidget, recursion, image::ImageDocument,
+                        ctx::PrinterContext)
     label = WidgetLabel(image)
     # The slot is the edge of the picture and no extent that it must fill: a picture
     # smaller than its slot keeps its size.

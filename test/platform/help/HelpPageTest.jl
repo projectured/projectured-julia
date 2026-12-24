@@ -1,6 +1,8 @@
 # The pages of the help: the table of a tree and of a group, the open of a row at
 # the place of its node in the tree, and the page of a type.
 
+using ProjecturedKernel.ProjectionModule: PrinterContext
+
 # The text of each label of a page, from the top.
 function _collect_help_label_texts(node, found = String[])
     node isa Cell && (node = node[])
@@ -26,7 +28,7 @@ _help_double(click) = MouseClick(click.button, click.x, click.y, 2, ModifierKeys
 # The table of the page of `holder`, its headers, the first cell of each row, and
 # the width policy of each column.
 function _draw_help_table(holder)
-    table = print_document(make_help_group_projection(), nothing, holder, nothing).output.children[2]
+    table = print_document(make_help_group_projection(), nothing, holder, PrinterContext()).output.children[2]
     (table, _collect_help_label_texts(table.column_headers),
      [first(_collect_help_label_texts(row)) for row in table.cells],
      [column.policy for column in table.columns])
@@ -45,7 +47,7 @@ function test_help_pages()
 
 @testset "the page of a tree is a line over a table of its groups, which fits its content" begin
     list = update_help_groups!(DocumentTypeList())
-    output = print_document(make_help_group_projection(), nothing, list, nothing).output
+    output = print_document(make_help_group_projection(), nothing, list, PrinterContext()).output
     @test output isa GridLayout
     count = sum(group -> group.count, list.children)
     @test startswith(only(_collect_help_label_texts(output.children[1])), "$count document types in ")
@@ -66,13 +68,13 @@ function test_help_pages()
     @test headers == ["name", "description"]
     @test policies == [Content, Fill]
     # A tree that no acquire built has no group, and its page shows the line alone.
-    @test length(print_document(make_help_group_projection(), nothing, DocumentTypeList(), nothing).output.children) == 1
+    @test length(print_document(make_help_group_projection(), nothing, DocumentTypeList(), PrinterContext()).output.children) == 1
 end
 
 @testset "a node maps to its row, and the row back to the node" begin
     list = update_help_groups!(DocumentTypeList())
     p = make_help_group_projection()
-    iomap = print_document(p, nothing, list, nothing)
+    iomap = print_document(p, nothing, list, PrinterContext())
     k = findfirst(group -> group.name == "Platform", collect(list.children))
     node = _help_tree_path(FieldReferenceStep("children"), ElementReferenceStep(k))
     row = _help_tree_path(FieldReferenceStep("children"), RangeReferenceStep(1, 2), FieldReferenceStep("rows"),
@@ -90,7 +92,7 @@ end
     list = update_help_groups!(DocumentTypeList())
     help = _find_help_child(_find_help_child(list, "Platform"), "Help")
     about = _find_help_child(help, "AboutPage")
-    texts = _collect_help_label_texts(print_document(make_help_entry_projection(), nothing, about, nothing).output)
+    texts = _collect_help_label_texts(print_document(make_help_entry_projection(), nothing, about, PrinterContext()).output)
     @test texts[1:4] == ["AboutPage", "ProjecturedPlatform.HelpModule", "AboutPage <: Document",
                          "An empty tab creates it without arguments. Names to type: " * about.typed]
     lines = split(about.text, '\n')
@@ -104,7 +106,7 @@ end
     # The fields of a theme have a docstring each, and the type is the document
     # that the cell layout holds.
     theme = _find_help_child(help, "HelpTheme")
-    page = print_document(make_help_entry_projection(), nothing, theme, nothing).output
+    page = print_document(make_help_entry_projection(), nothing, theme, PrinterContext()).output
     table = only(part for part in page.children[1].child.content.children if part isa WidgetTable)
     @test [column.policy for column in table.columns] == [Content, Content, Fill]
     texts = _collect_help_label_texts(table)
@@ -113,10 +115,10 @@ end
     @test startswith(texts[at + 2], "The line that says what a tree or a group holds")
     # A document type that needs arguments says so.
     group = _find_help_child(help, "HelpGroup")
-    texts = _collect_help_label_texts(print_document(make_help_entry_projection(), nothing, group, nothing).output)
+    texts = _collect_help_label_texts(print_document(make_help_entry_projection(), nothing, group, PrinterContext()).output)
     @test texts[4] == "It needs arguments, so an empty tab can not create it."
     bare = HelpEntry("Bare", Int, false, "", "", "", "", ())
-    @test _collect_help_label_texts(print_document(make_help_entry_projection(), nothing, bare, nothing).output) ==
+    @test _collect_help_label_texts(print_document(make_help_entry_projection(), nothing, bare, PrinterContext()).output) ==
           ["Bare", "Core", "No description.", "No fields."]
 end
 

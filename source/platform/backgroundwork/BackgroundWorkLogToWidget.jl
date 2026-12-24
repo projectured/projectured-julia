@@ -34,7 +34,8 @@ function _format_log_line(log::BackgroundWorkLog)
     join(parts, " · ")
 end
 
-function print_document(p::BackgroundWorkLogToWidget, recursion, log::BackgroundWorkLog, ctx)
+function print_document(p::BackgroundWorkLogToWidget, recursion, log::BackgroundWorkLog,
+                        ctx::PrinterContext)
     line = WidgetLabel("")
     set_cell_computation!(line, () -> _format_log_line(log))
     output = GridLayout(Any[line, getfield(log, :table)[]], 1; vertical_gap = p.gap, column_policy = Fill,

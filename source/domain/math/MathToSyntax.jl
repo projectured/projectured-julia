@@ -26,7 +26,8 @@
     style::StyleText = get_math_style(nothing, :chrome_text)
 end
 
-function print_document(p::MathInsertionToSyntaxLeaf, recursion, m::MathInsertion, ctx)
+function print_document(p::MathInsertionToSyntaxLeaf, recursion, m::MathInsertion,
+                        ctx::PrinterContext)
     output_selection =
         Cell(@computation map_reference_forward(p, nothing, m.selection))
     SimpleIoMap(p, m, SyntaxLeaf(TextString("⌷", p.style); selection=output_selection))
@@ -64,7 +65,8 @@ function map_reference_backward(p::MathVariableToSyntaxLeaf, iomap::SimpleIoMap,
     end
 end
 
-function print_document(p::MathVariableToSyntaxLeaf, recursion, v::MathVariable, ctx)
+function print_document(p::MathVariableToSyntaxLeaf, recursion, v::MathVariable,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(v, path -> begin
         iomap = iomap_cell[]
@@ -126,7 +128,8 @@ function map_reference_backward(p::MathBinaryOperationToSyntaxNode, iomap::Child
     end
 end
 
-function print_document(p::MathBinaryOperationToSyntaxNode, recursion, m::MathBinaryOperation, ctx)
+function print_document(p::MathBinaryOperationToSyntaxNode, recursion, m::MathBinaryOperation,
+                        ctx::PrinterContext)
     left_ctx  = make_child_context(ctx, m, @reference_step left)
     right_ctx = make_child_context(ctx, m, @reference_step right)
     left_iomap = Cell(@computation print_child(recursion, m.left, left_ctx))
@@ -205,7 +208,8 @@ function map_reference_backward(p::MathParenthesizedToSyntaxNode, iomap::Childre
     end
 end
 
-function print_document(p::MathParenthesizedToSyntaxNode, recursion, m::MathParenthesized, ctx)
+function print_document(p::MathParenthesizedToSyntaxNode, recursion, m::MathParenthesized,
+                        ctx::PrinterContext)
     content_ctx = make_child_context(ctx, m, @reference_step content)
     content_iomap = Cell(@computation print_child(recursion, m.content, content_ctx))
 
@@ -290,7 +294,8 @@ function map_reference_backward(p::MathAssignmentToSyntaxNode, iomap::ChildrenIo
     end
 end
 
-function print_document(p::MathAssignmentToSyntaxNode, recursion, m::MathAssignment, ctx)
+function print_document(p::MathAssignmentToSyntaxNode, recursion, m::MathAssignment,
+                        ctx::PrinterContext)
     target_ctx = make_child_context(ctx, m, @reference_step target)
     value_ctx  = make_child_context(ctx, m, @reference_step value)
     target_iomap = Cell(@computation print_child(recursion, m.target, target_ctx))

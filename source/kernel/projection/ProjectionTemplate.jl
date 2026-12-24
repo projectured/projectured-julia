@@ -1432,7 +1432,7 @@ macro projection_template(projname, intype, builder)
         # the caller's module and, if that module had not imported the generic,
         # silently define a dead local one.
         function ProjectionModule.print_document(p::$(esc(projname)), recursion,
-                                                 doc::$(esc(intype)), ctx)
+                                                 doc::$(esc(intype)), ctx::PrinterContext)
             $(print_template_document)(p, recursion, doc, ctx, $(esc(builder)))
         end
 

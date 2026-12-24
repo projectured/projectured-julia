@@ -4964,7 +4964,7 @@ function GraphicsCanvasToImageFile(filename::AbstractString;
 end
 
 function print_document(p::GraphicsCanvasToImageFile,
-                           recursion, canvas::GraphicsCanvas, ctx)
+                           recursion, canvas::GraphicsCanvas, ctx::PrinterContext)
     output = write_image(canvas, p.filename;
                          width=p.width, height=p.height, background=p.background)
     SimpleIoMap(p, canvas, output)

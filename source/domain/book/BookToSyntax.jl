@@ -61,7 +61,8 @@ end
 end
 
 
-function print_document(p::BookBookToSyntaxNode, recursion, b::BookBook, ctx)
+function print_document(p::BookBookToSyntaxNode, recursion, b::BookBook,
+                        ctx::PrinterContext)
     element_iomaps = Cell(@computation([print_child(recursion, e,
                                     make_child_context(ctx, b, (@reference_step elements), (@reference_step [i])))
                                  for (i, e) in enumerate(b.elements)]))
@@ -237,7 +238,8 @@ end
 end
 
 
-function print_document(p::BookChapterToSyntaxNode, recursion, b::BookChapter, ctx)
+function print_document(p::BookChapterToSyntaxNode, recursion, b::BookChapter,
+                        ctx::PrinterContext)
     element_iomaps = Cell(@computation([print_child(recursion, e,
                                     make_child_context(ctx, b, (@reference_step elements), (@reference_step {i})))
                                  for (i, e) in enumerate(b.elements)]))
@@ -441,7 +443,8 @@ end
 end
 
 
-function print_document(p::BookListToSyntaxNode, recursion, b::BookList, ctx)
+function print_document(p::BookListToSyntaxNode, recursion, b::BookList,
+                        ctx::PrinterContext)
     element_iomaps = Cell(@computation([print_child(recursion, e,
                                     make_child_context(ctx, b, (@reference_step elements), (@reference_step {i})))
                                  for (i, e) in enumerate(b.elements)]))

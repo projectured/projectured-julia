@@ -20,7 +20,8 @@ end
 
 const _ROOT_STEP = ICFieldReferenceStep("root")
 
-function print_document(p::SystemProcessTreeToDocumentTree, recursion, tree::SystemProcessTree, context)
+function print_document(p::SystemProcessTreeToDocumentTree, recursion, tree::SystemProcessTree,
+                        context::PrinterContext)
     output = DocumentTree(tree; title = tree.title)
     iomap = SystemProcessTreeToDocumentTreeIoMap(p, tree, output)
     set_output_path_computations!(output, tree, path -> map_reference_forward(p, iomap, path))

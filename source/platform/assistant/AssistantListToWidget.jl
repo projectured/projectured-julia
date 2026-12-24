@@ -370,7 +370,8 @@ end
 
 # ── The pane ─────────────────────────────────────────────────────────────────
 
-function print_document(p::AssistantListToWidgetPane, recursion, list::AssistantList, ctx)
+function print_document(p::AssistantListToWidgetPane, recursion, list::AssistantList,
+                        ctx::PrinterContext)
     clock = ctx === nothing ? nothing : ctx.clock
     count_label = WidgetLabel(() -> begin
         assistants = list.assistants

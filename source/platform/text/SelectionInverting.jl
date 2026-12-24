@@ -88,7 +88,8 @@ end
 
 # ── Print ───────────────────────────────────────────────────────────────────
 
-function print_document(p::SelectionInverting, recursion, text::TextBlock, ctx)
+function print_document(p::SelectionInverting, recursion, text::TextBlock,
+                        ctx::PrinterContext)
     both = Cell(@computation _invert_lines(p, text))
     elements_cv = CellVector(@computation both[][1])
     segs_cell = Cell(@computation both[][2])

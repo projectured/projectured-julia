@@ -31,7 +31,8 @@ end
 # An empty placeholder is still something the renderer has to draw (as an empty
 # diagram), so it gets a diagram too rather than a second pipeline.
 function print_document(p::FsmToFsmDiagram, recursion,
-                        machine::Union{FsmMachine, FsmNothing, FsmInsertion}, ctx)
+                        machine::Union{FsmMachine, FsmNothing, FsmInsertion},
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     diagram = FsmDiagram(
         Cell(machine), Cell(0), Cell(0), Cell(0),

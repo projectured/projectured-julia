@@ -19,7 +19,8 @@
     file_text::StyleText = get_file_system_style(nothing, :file_text)
 end
 
-function print_document(p::FileSystemFileToSyntaxLeaf, recursion, f::FileSystemFile, ctx)
+function print_document(p::FileSystemFileToSyntaxLeaf, recursion, f::FileSystemFile,
+                        ctx::PrinterContext)
     # The leaf renders the file's basename — introduced text with no input field to
     # bind (the value is derived from `.pathname`, not stored). A whole-file selection
     # (∅) shares the file's path unchanged, but a *caret* on the introduced value has
@@ -85,7 +86,8 @@ map_operation_backward(::FileSystemFileToSyntaxLeaf, iomap::SimpleIoMap, op::Rep
 end
 
 
-function print_document(p::FileSystemDirectoryToSyntaxNode, recursion, d::FileSystemDirectory, ctx)
+function print_document(p::FileSystemDirectoryToSyntaxNode, recursion, d::FileSystemDirectory,
+                        ctx::PrinterContext)
     child_iomaps = Cell(@computation([print_child(recursion, elem,
                                   make_child_context(ctx, FieldReferenceStep("elements"), ElementReferenceStep(i)))
                                for (i, elem) in enumerate(d.elements)]))

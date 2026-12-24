@@ -196,7 +196,7 @@ end
 # continuation's content are computed cells over `ins.value`, so the
 # commitability feedback updates per keystroke with no re-print.
 
-function print_document(p::InsertionToSyntaxLeaf, recursion, ins, ctx)
+function print_document(p::InsertionToSyntaxLeaf, recursion, ins, ctx::PrinterContext)
     place = ctx isa PrinterContext ? find_declared_place_type(peek(ctx.reference)) : nothing
     place === p.place ||
         return print_document(_with_insertion_place(p, place), recursion, ins, ctx)
@@ -538,7 +538,8 @@ InsertionNothingToSyntaxLeaf(; theme = nothing) =
 # below); forward-mapping unwraps it to the leaf's own `value{k}`, so the label is
 # char-navigable via `ProjectionReferenceStep` steps (like every literal leaf). The
 # forward ref-break (fill `iomap_cell` after) mirrors the compound printers.
-function print_document(p::InsertionNothingToSyntaxLeaf, recursion, doc, ctx)
+function print_document(p::InsertionNothingToSyntaxLeaf, recursion, doc,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     leaf = SyntaxLeaf(TextString(_nothing_label(doc), p.style);
         selection = Cell(@computation begin

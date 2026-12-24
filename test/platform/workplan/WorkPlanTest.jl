@@ -9,7 +9,8 @@ using ProjecturedKernel.EditorModule: run_frame!
 using ProjecturedKernel.EventModule: MouseMove
 using ProjecturedKernel.GestureBindingModule: read_bound_gesture
 using ProjecturedKernel.GestureModule: MouseClick
-using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, has_introduced_step
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    has_introduced_step
 using ProjecturedKernelExample: rendered_output
 using ProjecturedPlatform.DomainModule: get_document_decoration
 using ProjecturedPlatform.NaturalModule: make_prose_document
@@ -114,7 +115,7 @@ function test_work_plan()
     @testset "the three contents of a plan" begin
         projection = WorkPlanToWidget()
         plan = _workplan_make()
-        iomap = print_document(projection, nothing, plan, nothing)
+        iomap = print_document(projection, nothing, plan, PrinterContext())
         root = iomap.output
         parts = [child for child in root.children]
         @test length(parts) == 3
@@ -143,7 +144,7 @@ function test_work_plan()
         # The tree keeps its open nodes when the plan is drawn again, and the view
         # follows the plan.
         tree.expanded = IdDict{Any,Any}(plan => IdDict{Any,Any}(plan.steps[2] => IdDict{Any,Any}()))
-        again = print_document(projection, nothing, plan, nothing).output
+        again = print_document(projection, nothing, plan, PrinterContext()).output
         @test again.children[3].child === tree && haskey(tree.expanded[plan], plan.steps[2])
         plan.steps[3].status = :completed
         @test parts[1].content == "3 of 7 completed, 1 in progress, 1 pending, 1 skipped, 1 deferred"
@@ -152,7 +153,7 @@ function test_work_plan()
         # A text shows as prose: the plan holds the document of its text, with no
         # Markdown parser a text block, and the view shows that document as it is.
         text = WorkPlan("plan-mode"; text = "# Plan\n\nRead the code.")
-        printed = print_document(projection, nothing, text, nothing)
+        printed = print_document(projection, nothing, text, PrinterContext())
         shown = only(collect(printed.output.children))
         @test shown === text.text
         if any(id -> id.name == "ProjecturedMarkdown", keys(Base.loaded_modules))
@@ -181,18 +182,18 @@ function test_work_plan()
 
         # A file shows as a link that opens it.
         file = WorkPlan("file"; uri = "file:///tmp/plan.md")
-        link = only(collect(print_document(projection, nothing, file, nothing).output.children))
+        link = only(collect(print_document(projection, nothing, file, PrinterContext()).output.children))
         @test link isa WidgetButton && link.action.label == "/tmp/plan.md"
         open = read_bound_gesture(link, MouseClick(:left, 0, 0, 1, ModifierKeys(); time = 0.0), nothing)
         @test open isa OpenFileOperation && open.path == "/tmp/plan.md"
         # The page of a step: each line, and each part of the line of the steps that the
         # step waits for, takes its paths where the printer makes it.
         step_page = ProjecturedPlatform.WorkPlanModule.WorkPlanStepToWidget()
-        step_root = print_document(step_page, nothing, plan.steps[3], nothing).output
+        step_root = print_document(step_page, nothing, plan.steps[3], PrinterContext()).output
         @test length(collect(step_root.children[end].children)) == 2
         @test isempty(collect_unwired_output_documents(step_root))
         # A plan with no content shows its steps, which say that there are none.
-        empty = print_document(projection, nothing, WorkPlan("empty"), nothing).output
+        empty = print_document(projection, nothing, WorkPlan("empty"), PrinterContext()).output
         @test collect(empty.children)[1].content == "no steps"
     end
 

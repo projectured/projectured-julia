@@ -103,7 +103,8 @@ its blocks. `indent` is that column, and the children inherit it.
 macro rst_flat(projname, intype, builder)
     builder = make_template_builder(builder)
     quote
-        function ProjectionModule.print_document(p::$(esc(projname)), recursion, doc::$(esc(intype)), ctx)
+        function ProjectionModule.print_document(p::$(esc(projname)), recursion, doc::$(esc(intype)),
+                                                 ctx::PrinterContext)
             indent = $(_ambient)(ctx)
             $(print_template_document)(p, recursion, doc, ctx,
                                        (prj, d) -> $(esc(builder))(prj, d, indent))
@@ -124,7 +125,8 @@ column of its body — and `inner` is what the children inherit.
 macro rst_indented(projname, intype, builder)
     builder = make_template_builder(builder)
     quote
-        function ProjectionModule.print_document(p::$(esc(projname)), recursion, doc::$(esc(intype)), ctx)
+        function ProjectionModule.print_document(p::$(esc(projname)), recursion, doc::$(esc(intype)),
+                                                 ctx::PrinterContext)
             outer = $(_ambient)(ctx)
             inner = outer * $(_IND)
             $(print_template_document)(p, recursion, doc,
@@ -866,7 +868,8 @@ end
     style::StyleText = get_rst_style(nothing, :body_text)
 end
 
-function ProjectionModule.print_document(p::RstStyledTextToSyntaxLeaf, recursion, t::RstText, ctx)
+function ProjectionModule.print_document(p::RstStyledTextToSyntaxLeaf, recursion, t::RstText,
+                                         ctx::PrinterContext)
     style = get_property(ctx, :rst_style, p.style)
     paths = make_output_path_cells(t, path -> map_reference_forward(p, nothing, path))
     SimpleIoMap(p, t, SyntaxLeaf(TextString(() -> t.content, style); paths...))
@@ -933,7 +936,8 @@ _mode_style(p::RstStrongToStyledNode, ambient::StyleText, doc) =
 _mode_style(p::RstEmphasisToStyledNode, ambient::StyleText, doc) =
     StyleText(unwrap_cell(p.italic_font), ambient.color)
 
-function ProjectionModule.print_document(p::RstStyledInline, recursion, doc, ctx)
+function ProjectionModule.print_document(p::RstStyledInline, recursion, doc,
+                                         ctx::PrinterContext)
     ambient = get_property(ctx, :rst_style, unwrap_cell(p.body_text))
     style = _mode_style(p, ambient, doc)
     child_iomaps = Cell(@computation([
@@ -1042,7 +1046,8 @@ _get_title_color(p, level::Int) =
     minor_title_color::StyleColor = get_rst_style(nothing, :minor_title_color)
 end
 
-function ProjectionModule.print_document(p::RstSectionToStyledNode, recursion, doc::RstSection, ctx)
+function ProjectionModule.print_document(p::RstSectionToStyledNode, recursion, doc::RstSection,
+                                         ctx::PrinterContext)
     indent = _ambient(ctx)
     title_style = StyleText(_get_title_font(p, doc.level), _get_title_color(p, doc.level))
     child_iomaps = Cell(@computation begin
@@ -1154,7 +1159,8 @@ end
     marker_style::StyleText = get_rst_style(nothing, :marker_text)
 end
 
-function ProjectionModule.print_document(p::RstEnumeratedListToStyledNode, recursion, doc::RstEnumeratedList, ctx)
+function ProjectionModule.print_document(p::RstEnumeratedListToStyledNode, recursion, doc::RstEnumeratedList,
+                                         ctx::PrinterContext)
     indent = _ambient(ctx)
     child_iomaps = Cell(@computation([
         print_child(recursion, item,

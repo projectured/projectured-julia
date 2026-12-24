@@ -19,7 +19,8 @@ padding of its own: the slot that holds it gives the space around it.
     button_gap::Int = get_widget_style(nothing, :button_gap)
 end
 
-function print_document(p::SystemProcessToWidget, recursion, process::SystemProcess, context)
+function print_document(p::SystemProcessToWidget, recursion, process::SystemProcess,
+                        context::PrinterContext)
     interrupt = WidgetButton("Interrupt"; action = _ -> (interrupt_system_process!(process); nothing),
                             tooltip = "Send SIGINT to the program, as Ctrl+C does.")
     stop = WidgetButton("Stop"; action = _ -> (stop_system_process!(process); nothing),

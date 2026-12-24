@@ -13,7 +13,8 @@ name is not in the grid. It runs no code of a formula.
 """
 struct FormulaEnvironmentToTable <: Projection end
 
-function print_document(p::FormulaEnvironmentToTable, recursion, env::FormulaEnvironment, ctx)
+function print_document(p::FormulaEnvironmentToTable, recursion, env::FormulaEnvironment,
+                        ctx::PrinterContext)
     cells = Dict{Tuple{Int,Int},FormulaFormula}()
     for formula in env.formulas
         index = _find_cell_index(formula.name)

@@ -54,7 +54,8 @@ end
 const _DASHBOARD_SCROLL_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2), ICFieldReferenceStep("child"))
 const _DASHBOARD_GRID_STEPS = (_DASHBOARD_SCROLL_STEPS..., ICFieldReferenceStep("content"))
 
-function print_document(p::DashboardToWidget, recursion, dashboard::Dashboard, context)
+function print_document(p::DashboardToWidget, recursion, dashboard::Dashboard,
+                        context::PrinterContext)
     width = _get_page_width(context)
     # The count reads the cell of the width of the slot, and a width that keeps the
     # count leaves the grid as it is.

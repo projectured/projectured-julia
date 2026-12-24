@@ -16,7 +16,8 @@ document is a part of the page, and its path is a step of the page.
 """
 struct FileSystemFileToWidget <: Projection end
 
-function print_document(p::FileSystemFileToWidget, recursion, file::FileSystemFile, context)
+function print_document(p::FileSystemFileToWidget, recursion, file::FileSystemFile,
+                        context::PrinterContext)
     output = VerticalLayout(CellVector(@computation Any[something(_get_file_document_view(file), file.document,
                                                                   WidgetLabel(file.pathname * " · not read yet"))]),
                             Cell(:left), Cell(0), Cell(Fill), Cell(Fill), Cell(nothing))

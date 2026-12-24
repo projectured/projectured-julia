@@ -64,7 +64,8 @@ function _append_lines!(lines::Vector{TextDocument}, tt::TextBlock)
     lines
 end
 
-function print_document(p::ReferenceInspectorToText, recursion, input::ReferenceInspector, ctx)
+function print_document(p::ReferenceInspectorToText, recursion, input::ReferenceInspector,
+                        ctx::PrinterContext)
     short_proj = ReferenceToText(style = p.reference_style)
     # The two renderings keep the clock and the properties of the editor, and have a
     # free range on each axis.

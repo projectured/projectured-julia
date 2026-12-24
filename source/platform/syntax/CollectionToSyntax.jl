@@ -55,7 +55,8 @@ function map_reference_backward(p::CollectionCellVectorToSyntax, iomap::Children
     end
 end
 
-function print_document(p::CollectionCellVectorToSyntax, recursion, cv::CellVector, ctx)
+function print_document(p::CollectionCellVectorToSyntax, recursion, cv::CellVector,
+                        ctx::PrinterContext)
     child_iomaps = Cell(@computation([print_child(recursion, x,
                                   make_child_context(ctx, ElementReferenceStep(i)))
                                for (i, x) in enumerate(cv)]))
@@ -131,7 +132,8 @@ end
 Maps each element in the `ListNode` through `recursion` lazily.
 The output is a `ListNode(projected)` preserving the lazy structure.
 """
-function print_document(p::CollectionListNodeToSyntax, recursion, ln::ListNode, ctx)
+function print_document(p::CollectionListNodeToSyntax, recursion, ln::ListNode,
+                        ctx::PrinterContext)
     element_iomaps = Dict{Int, Any}()
     out_head = _map_listnode(recursion, ln, ctx, 1, element_iomaps)
     CollectionListNodeToSyntaxIoMap(p, ln, out_head, element_iomaps)

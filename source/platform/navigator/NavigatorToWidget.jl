@@ -85,7 +85,8 @@ const _PAGE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 2
 # control of the views.
 const _ADDRESS_PART_STEPS = (_BAR_STEPS..., ICFieldReferenceStep("children"), ICRangeReferenceStep(7, 8))
 
-function print_document(p::NavigatorToWidget, recursion, navigator::Navigator, ctx)
+function print_document(p::NavigatorToWidget, recursion, navigator::Navigator,
+                        ctx::PrinterContext)
     actions = (back = _make_action("Back", :arrow_left, () -> !isempty(navigator.back)),
                forward = _make_action("Forward", :arrow_right, () -> !isempty(navigator.forward)),
                parent = _make_action("Parent", :arrow_up,

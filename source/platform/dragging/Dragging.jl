@@ -41,7 +41,8 @@ end
 
 # ── Printer (transparent) ─────────────────────────────────────────────────
 
-function print_document(p::DraggingProjection, recursion, input::DraggingState, ctx)
+function print_document(p::DraggingProjection, recursion, input::DraggingState,
+                        ctx::PrinterContext)
     inner = make_reconciled_child_iomap_cell(() -> input.content, c -> print_child(recursion, c, ctx))
     output = Cell(@computation inner[].output)
     DraggingIoMap(p, input, output, inner)

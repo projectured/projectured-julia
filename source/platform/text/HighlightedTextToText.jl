@@ -86,7 +86,8 @@ end
 
 # ── Print ───────────────────────────────────────────────────────────────────
 
-function print_document(p::HighlightedTextToText, recursion, document::HighlightedText, ctx)
+function print_document(p::HighlightedTextToText, recursion, document::HighlightedText,
+                        ctx::PrinterContext)
     text_ctx = ctx === nothing ? nothing : make_child_context(ctx, FieldReferenceStep("text"))
     text_iomap = make_reconciled_child_iomap_cell(() -> document.text,
                                                   text -> print_child(recursion, text, text_ctx))

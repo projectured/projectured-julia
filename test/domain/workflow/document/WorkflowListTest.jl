@@ -5,7 +5,7 @@
 
 using ProjecturedKernel.DocumentModule: get_document_title
 using ProjecturedKernel.EditorModule: Editor
-using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
 using ProjecturedKernel.ReferenceModule: get_edited_document
 using ProjecturedPlatform.ApplicationModule: make_editor_explorer_content
 using ProjecturedPlatform.DomainModule: get_document_decoration
@@ -120,7 +120,7 @@ function test_workflow_list()
             @test compute_item_facet(workflow, Val(:open_decisions)) == 0
             editor = _make_workflow_list_editor(PrimitiveString("start"))
             list = get_session_workflow_list(; editor)
-            line() = print_document(WorkflowListToWidget(), nothing, list, nothing).output.children[1].content
+            line() = print_document(WorkflowListToWidget(), nothing, list, PrinterContext()).output.children[1].content
             @test startswith(line(), "No workflow is open.")
             add_open_file!(editor, make_file_tab_content(joinpath(_make_workflow_list_folder(), "plan.pred")).file)
             @test line() == "1 open workflow · 1 open decision"

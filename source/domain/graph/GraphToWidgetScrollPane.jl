@@ -27,7 +27,8 @@ struct GraphGraphToWidgetScrollPane <: Projection end
     output::Any
 end
 
-function print_document(p::GraphGraphToWidgetScrollPane, recursion, graph::GraphGraph, ctx)
+function print_document(p::GraphGraphToWidgetScrollPane, recursion, graph::GraphGraph,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     # Positional: content, position, size, grows, scroll_position, follow_end,
     # wheel_run, at_natural_size, revealed_position, vertical_scroll_bar, horizontal_scroll_bar, visible,

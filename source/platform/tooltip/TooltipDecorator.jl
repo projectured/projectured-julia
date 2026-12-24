@@ -61,7 +61,8 @@ TooltipDecoratorProjection(; trigger::Function,
 
 # ── Printer (transparent) ─────────────────────────────────────────────────
 
-function print_document(p::TooltipDecoratorProjection, recursion, input::TooltipSource, ctx)
+function print_document(p::TooltipDecoratorProjection, recursion, input::TooltipSource,
+                        ctx::PrinterContext)
     child_iomap = print_child(recursion, input.child, ctx)
     TooltipDecoratorIoMap(p, input, Cell(@computation child_iomap.output), child_iomap)
 end

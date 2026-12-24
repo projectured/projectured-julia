@@ -11,8 +11,8 @@ using ProjecturedKernel.GestureBindingModule: read_bound_gesture
 using ProjecturedKernel.GestureModule: MouseClick
 using ProjecturedKernel.OperationModule: CompoundOperation, ReplaceViewStateOperation,
     get_wrapped_operation
-using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, has_introduced_step,
-    with_exact_size
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    has_introduced_step, with_exact_size
 using ProjecturedKernelExample: HeadlessBackend
 using ProjecturedPlatform: TreeModule, WidgetModule
 using ProjecturedPlatform.DomainModule: AcquireDocumentOperation,
@@ -168,7 +168,7 @@ function test_document_tree()
         @test DocumentTree(root; title = "Parts").title == "Parts"
         # The root is open at the start, by the identity of its document.
         @test _doctree_is_open(tree, root)
-        widget = print_document(projection, nothing, tree, nothing).output
+        widget = print_document(projection, nothing, tree, PrinterContext()).output
         @test widget isa WidgetTree && length(widget.roots) == 1
         node = widget.roots[1]
         @test node.label == "root" && node.icon === :folder
@@ -193,14 +193,14 @@ function test_document_tree()
         @test has_tree_children(layer)
         @test get_tree_children_steps(_DocTreeLayer(_DocTreeLeaf(1))) == ()
         @test !has_tree_children(_DocTreeLayer(_DocTreeLeaf(1)))
-        widget = print_document(projection, nothing, DocumentTree(layer), nothing).output
+        widget = print_document(projection, nothing, DocumentTree(layer), PrinterContext()).output
         @test [child.label for child in widget.roots[1].children] == ["alpha", "beta", "gamma"]
     end
 
     @testset "a path maps both ways" begin
         root = _doctree_make()
         tree = DocumentTree(root)
-        iomap = print_document(projection, nothing, tree, nothing)
+        iomap = print_document(projection, nothing, tree, PrinterContext())
         widget = iomap.output
         forward(path) = map_reference_forward(projection, iomap, path)
         backward(path) = map_reference_backward(projection, iomap, path)
@@ -250,7 +250,7 @@ function test_document_tree()
     @testset "an open node stays open when a node comes before it" begin
         root = _doctree_make()
         tree = DocumentTree(root)
-        iomap = print_document(projection, nothing, tree, nothing)
+        iomap = print_document(projection, nothing, tree, PrinterContext())
         widget = iomap.output
         alpha = root.parts[1]
         # A chevron writes the open nodes of the tree document, as view state.
@@ -283,7 +283,7 @@ function test_document_tree()
         lazy = _DocTreeLazy("runs", runs)
         root = _doctree_node("root", lazy)
         tree = DocumentTree(root)
-        iomap = print_document(projection, nothing, tree, nothing)
+        iomap = print_document(projection, nothing, tree, PrinterContext())
         widget = iomap.output
         @test has_tree_children(lazy)
         # The open of the lazy node makes no child.
@@ -312,7 +312,7 @@ function test_document_tree()
         @test widget.expanded == Set([[1], [1, 1], [1, 1, 3]])
         @test made[] <= 21
         # A second print finds the open child, which the walks of the list reached.
-        again = print_document(projection, nothing, tree, nothing).output
+        again = print_document(projection, nothing, tree, PrinterContext()).output
         @test again.expanded == Set([[1], [1, 1], [1, 1, 3]])
         # A path past the end of the list reaches no document.
         @test map_reference_backward(projection, iomap, _doctree_node_path(1, 1, 2_000_000)) === nothing
@@ -323,7 +323,7 @@ function test_document_tree()
         root = _doctree_node("root", _DocTreeKnown(true, CellVector()),
                              _DocTreeKnown(false, CellVector(Any[_doctree_node("x")])),
                              _DocTreeKnown(nothing, CellVector(Any[_doctree_node("y")])))
-        widget = print_document(projection, nothing, DocumentTree(root), nothing).output
+        widget = print_document(projection, nothing, DocumentTree(root), PrinterContext()).output
         has_chevron(node) = WidgetModule._wtree_has_children(node)
         nodes = widget.roots[1].children
         @test has_chevron(nodes[1]) && !has_chevron(nodes[2]) && !has_chevron(nodes[3])
@@ -336,7 +336,7 @@ function test_document_tree()
         empty!(_DOCTREE_HOLD_EVENTS)
         root = _doctree_held("root", _doctree_held("a", _doctree_held("a1")), _doctree_held("b"))
         tree = DocumentTree(root)
-        iomap = print_document(projection, nothing, tree, nothing)
+        iomap = print_document(projection, nothing, tree, PrinterContext())
         widget = iomap.output
         editor = _doctree_hold_editor(PrimitiveString("x"))
         chevron!(paths...) = evaluate_operation(editor, read_intent(projection, nothing, Intent(_doctree_chevron(widget, paths...)), iomap).operation)
@@ -452,7 +452,7 @@ function test_document_tree()
         tree = DocumentTree(root)
         tree.expanded = IdDict{Any,Any}(root => IdDict{Any,Any}(first_parent => IdDict{Any,Any}(),
                                                                 second_parent => IdDict{Any,Any}()))
-        iomap = print_document(projection, nothing, tree, nothing)
+        iomap = print_document(projection, nothing, tree, PrinterContext())
         widget = iomap.output
         @test widget.expanded == Set([[1], [1, 1], [1, 2]])
         # The place under the first parent opens, and the one under the second stays
@@ -481,7 +481,7 @@ function test_document_tree()
         root = _doctree_make()
         current = Cell(nothing)
         tree = DocumentTree(root; current)
-        widget = print_document(projection, nothing, tree, nothing).output
+        widget = print_document(projection, nothing, tree, PrinterContext()).output
         @test widget.current === nothing
         current[] = _doctree_path(FieldReferenceStep("parts"), ElementReferenceStep(1))
         @test widget.current == [1, 1]
@@ -493,7 +493,7 @@ function test_document_tree()
         @test widget.current == [1, 3]
         # A function gives the path too.
         @test print_document(projection, nothing, DocumentTree(root; current = () -> EmptyReference()),
-                             nothing).output.current == [1]
+                             PrinterContext()).output.current == [1]
     end
 
     @testset "the keys of a tree move the selection and open and close a node" begin
@@ -538,7 +538,7 @@ function test_document_tree()
         root = _doctree_make()
         tree = DocumentTree(root)
         tree.expanded = IdDict{Any,Any}(root => IdDict{Any,Any}(root.parts[1] => IdDict{Any,Any}()))
-        widget = print_document(projection, nothing, tree, nothing).output
+        widget = print_document(projection, nothing, tree, PrinterContext()).output
         read_labels() = (node = widget.roots[1];
                          vcat([child.label for child in node.children],
                               [child.label for child in node.children[1].children]))
@@ -560,7 +560,7 @@ function test_document_tree()
         root = _doctree_node("root", noted)
         tree = DocumentTree(root)
         tree.expanded = IdDict{Any,Any}(root => IdDict{Any,Any}())
-        widget = print_document(projection, nothing, tree, nothing).output
+        widget = print_document(projection, nothing, tree, PrinterContext()).output
         row() = widget.roots[1].children[1]
         before, count = row(), _DOCTREE_LABEL_COUNTS[noted]
         @test row().tooltip isa Function

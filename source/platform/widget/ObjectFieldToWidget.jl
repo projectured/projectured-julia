@@ -110,7 +110,8 @@ end
 
 ObjectFieldToWidget(; make_widget = make_object_field_widget) = ObjectFieldToWidget(make_widget)
 
-function print_document(p::ObjectFieldToWidget, recursion, field::ObjectField, ctx)
+function print_document(p::ObjectFieldToWidget, recursion, field::ObjectField,
+                        ctx::PrinterContext)
     widget = p.make_widget(field)
     _follow_object_field_paths!(p, widget, field, _find_object_field_slot(widget, field))
     widget_iomap = print_child(recursion, widget, ctx)

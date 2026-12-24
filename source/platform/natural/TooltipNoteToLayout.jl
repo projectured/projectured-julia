@@ -57,7 +57,8 @@ function TooltipNoteToVerticalLayout(; theme = nothing, widget_theme = nothing)
                                 get_style(:accent_mark), get_style(:quiet_mark))
 end
 
-function print_document(p::TooltipNoteToVerticalLayout, recursion, note::TooltipNote, ctx)
+function print_document(p::TooltipNoteToVerticalLayout, recursion, note::TooltipNote,
+                        ctx::PrinterContext)
     sections = Any[]
     opening = Any[part for part in (_make_note_head(p, note), _make_note_prose(note.code, unwrap_cell(p.value_text)),
                                     _make_note_prose(note.text, unwrap_cell(p.body_text)))

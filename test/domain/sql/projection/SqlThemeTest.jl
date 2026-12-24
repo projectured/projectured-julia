@@ -4,7 +4,7 @@
 # that a builder gives no style has the default styles.
 
 using ProjecturedKernel.CellModule: unwrap_cell
-using ProjecturedKernel.ProjectionModule: print_document
+using ProjecturedKernel.ProjectionModule: PrinterContext, print_document
 using ProjecturedPlatform.StyleModule: Appearance, AppearanceScale, ColorRole,
     get_scaled_theme!, get_theme_value, is_color_equal, resolve_theme_color
 using ProjecturedSQL.SqlModule: SqlColumnDefinitionToSyntaxNode, SqlColumnNameToSyntaxLeaf,
@@ -41,12 +41,12 @@ end
 
 @testset "a SQL value takes the role of its kind, and follows a change of its kind" begin
     role(name) = resolve_theme_color(ColorRole(name), Appearance())
-    color_of(value) = print_document(SqlScalarValueToSyntaxLeaf(), nothing, value, nothing).output.value.font_color
+    color_of(value) = print_document(SqlScalarValueToSyntaxLeaf(), nothing, value, PrinterContext()).output.value.font_color
     @test color_of(SqlScalarValue(42)) == role(:number_literal)
     @test color_of(SqlScalarValue("x")) == role(:string_literal)
     @test color_of(SqlScalarValue(true)) == role(:boolean_literal)
     value = SqlScalarValue(42)
-    leaf = print_document(SqlScalarValueToSyntaxLeaf(), nothing, value, nothing).output.value
+    leaf = print_document(SqlScalarValueToSyntaxLeaf(), nothing, value, PrinterContext()).output.value
     value.value = "x"
     @test leaf.content == "'x'"
     @test leaf.font_color == role(:string_literal)

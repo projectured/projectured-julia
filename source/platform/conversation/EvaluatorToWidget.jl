@@ -78,7 +78,7 @@ end
 # shows it, and a widget keeps its own size.
 
 function print_document(projection::EvaluatorFormToVerticalLayout,
-                          recursion, form::EvaluatorForm, ctx)
+                          recursion, form::EvaluatorForm, ctx::PrinterContext)
     code_prompt   = _make_prompt(">", projection.prompt_text)
     result_prompt = _make_prompt("=", projection.prompt_text)
     error_prompt  = _make_prompt("=", projection.error_prompt_text)
@@ -192,7 +192,7 @@ const _FORMS_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(1, 
                       ICFieldReferenceStep("content"))
 
 function print_document(projection::EvaluatorToplevelToWidgetComposite,
-                          recursion, t::EvaluatorToplevel, ctx)
+                          recursion, t::EvaluatorToplevel, ctx::PrinterContext)
     layout = VerticalLayout(CellVector(@computation Any[element for element in t.elements]),
                             Cell(:left), Cell(projection.element_gap),
                             Cell(Fill), Cell(Content), Cell(nothing))

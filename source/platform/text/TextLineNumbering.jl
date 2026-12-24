@@ -28,7 +28,8 @@ TextLineNumbering(; width::Int = 0, theme = nothing,
                   field::Symbol = :number, gutter_type = TextGutter) =
     TextLineNumbering(width, style, field, gutter_type)
 
-print_document(p::TextLineNumbering, recursion, text::TextBlock, ctx) = _print_numbered_lines(p, text)
+print_document(p::TextLineNumbering, recursion, text::TextBlock, ctx::PrinterContext) =
+    _print_numbered_lines(p, text)
 
 # ── The number in the gutter ───────────────────────────────────────────────
 

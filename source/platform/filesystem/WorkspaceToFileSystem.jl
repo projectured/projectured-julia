@@ -20,7 +20,7 @@
 struct WorkspaceFolderToFileSystemDirectory <: Projection end
 
 function print_document(p::WorkspaceFolderToFileSystemDirectory,
-                           recursion, folder::WorkspaceFolder, ctx)
+                           recursion, folder::WorkspaceFolder, ctx::PrinterContext)
     # The output is the document of the folder, which holds what its reads found,
     # so the view reads no disk. The paths (the selection, the mouse target) are
     # computed on their first read, so this computation depends on the document of
@@ -64,7 +64,7 @@ end
 struct WorkspaceToFileSystemDirectory <: Projection end
 
 function print_document(p::WorkspaceToFileSystemDirectory,
-                           recursion, w::Workspace, ctx)
+                           recursion, w::Workspace, ctx::PrinterContext)
     # Reconcile folders by identity, and forward the single-root output reactively
     # so a structural edit propagates through the held iomap (PAR-STABLE-IOMAP-IDENTITY).
     child_iomaps = make_reconciled_child_iomaps_cell(

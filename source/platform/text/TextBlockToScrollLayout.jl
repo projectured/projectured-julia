@@ -64,7 +64,8 @@ function _make_gutter_row(lines_iomap, line::TextLine, gutter_iomap)
                    CellVector(Cell[Cell(gutter_iomap.output)]), layout_none, true, Cell(nothing))
 end
 
-function print_document(p::TextBlockToScrollLayout, recursion, block::TextBlock, ctx)
+function print_document(p::TextBlockToScrollLayout, recursion, block::TextBlock,
+                        ctx::PrinterContext)
     lines_iomap = print_document(p.text, recursion, block, ctx)
     lines_canvas = lines_iomap.output
     # A lazy text has no line cells, and no gutter yet.

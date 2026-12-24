@@ -2,6 +2,8 @@
 # turns started ends, with a note that says why, while it has wakes left; the
 # reasons of a hold keep the word with the person.
 
+using ProjecturedKernel.ProjectionModule: PrinterContext
+
 # The parts that the wake of an assistant reads from the editor.
 _wake_parts() = Any[TaskFeedStore(), TaskGroupList(), AssistantList(), MessageLog()]
 
@@ -253,7 +255,7 @@ function test_assistant_wake()
             for backend in (:ollama, :acp)
                 a = Assistant(; backend, llm = FakeLlm("ok"))
                 projection = AssistantToWidgetSplitPane()
-                iomap = print_document(projection, nothing, a, nothing)
+                iomap = print_document(projection, nothing, a, PrinterContext())
                 box = iomap.wakes
                 @test box isa WidgetSpinBox && box.value == 0 && box.min == 0
                 a.wakes_left = 2

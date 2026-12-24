@@ -113,7 +113,7 @@ function _collect_mermaid_state_parts(diagram)
 end
 
 function print_document(p::MermaidStateDiagramToGraph, recursion,
-                        diagram::MermaidStateDiagram, ctx)
+                        diagram::MermaidStateDiagram, ctx::PrinterContext)
     _print_mermaid_graph(p, diagram, Cell(@computation _collect_mermaid_state_parts(diagram)), Cell(:tb))
 end
 

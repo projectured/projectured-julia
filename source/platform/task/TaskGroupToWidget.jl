@@ -1074,7 +1074,8 @@ function _build_group_parts(p, doc::TaskGroupDocument, ctx; actions::Bool = true
     (Any[card, buttons, place], detail, alone)
 end
 
-function print_document(p::TaskGroupDocumentToWidgetPane, recursion, doc::TaskGroupDocument, ctx)
+function print_document(p::TaskGroupDocumentToWidgetPane, recursion, doc::TaskGroupDocument,
+                        ctx::PrinterContext)
     (parts, detail, alone) = _build_group_parts(p, doc, ctx)
     root = VerticalLayout(parts; horizontal_align = :left, gap = p.section_gap)
     iomap = ChildrenIoMap(p, doc, root, Cell(Any[]))
@@ -1475,7 +1476,8 @@ end
 const _LIST_TABLE_STEP = ICFieldReferenceStep("table")
 const _LIST_GRID_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(2, 3))
 
-function print_document(p::TaskGroupListToWidgetPane, recursion, list::TaskGroupList, ctx)
+function print_document(p::TaskGroupListToWidgetPane, recursion, list::TaskGroupList,
+                        ctx::PrinterContext)
     heading = WidgetLabel(() -> _format_list_heading(collect_work_items(list)))
     output = GridLayout(Any[heading, _build_list_actions(p, list), getfield(list, :table)[]], 1;
                         vertical_gap = p.section_gap, column_policy = Fill, row_policies = Any[Content, Content, Fill])
@@ -1604,7 +1606,8 @@ names this page, and never another group.
     muted_color::StyleColor = get_task_style(nothing, :muted_color)
 end
 
-function print_document(p::ClosedTaskGroupToWidgetPane, recursion, group::ClosedTaskGroup, ctx)
+function print_document(p::ClosedTaskGroupToWidgetPane, recursion, group::ClosedTaskGroup,
+                        ctx::PrinterContext)
     heading = HorizontalLayout(Any[WidgetLabel(getfield(group, :title)[]),
                                    WidgetBadge(getfield(group, :identifier)[]; variant = :outline)];
                                vertical_align = :center, gap = p.label_gap)

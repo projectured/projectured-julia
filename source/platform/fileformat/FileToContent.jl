@@ -74,7 +74,8 @@ function find_first_baseline(iomap::RepeatedFileIoMap)
     card.output === iomap.output ? find_first_baseline(card) : nothing
 end
 
-function print_document(p::FileToContent, recursion, file::FileDocument, ctx)
+function print_document(p::FileToContent, recursion, file::FileDocument,
+                        ctx::PrinterContext)
     path_files = _get_path_files(ctx)
     if any(on_path -> on_path === file, path_files)
         card = print_child(recursion, _make_repeated_file_card(file), ctx)

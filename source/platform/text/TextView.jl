@@ -136,7 +136,8 @@ find_first_baseline(iomap::TextViewToGraphicsCanvasIoMap) =
 _make_text_view_content_path() =
     ConcreteReference(FieldReferenceStep("elements"), ConcreteReference(RangeReferenceStep(1, 2), EmptyReference()))
 
-function print_document(p::TextViewToGraphicsCanvas, recursion, view::TextView, ctx)
+function print_document(p::TextViewToGraphicsCanvas, recursion, view::TextView,
+                        ctx::PrinterContext)
     # The look is read inside the cell, so a change of it prints the content again.
     content = Cell(@computation begin
         wrap = view.wrap

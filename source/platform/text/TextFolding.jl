@@ -119,7 +119,7 @@ function _make_folded_line(p::TextFolding, line::TextLine, marks::IdDict, placeh
              getfield(line, :mouse_target))
 end
 
-function print_document(p::TextFolding, recursion, text::TextBlock, ctx)
+function print_document(p::TextFolding, recursion, text::TextBlock, ctx::PrinterContext)
     folded = _fold_text(p, text, _is_fold_closed)
     paths = make_output_path_cells(text, path -> _forward_folded(folded.places, text, path))
     TextFoldingIoMap(p, text, TextBlock(folded.elements, paths.selection, paths.mouse_target), folded.kept,
@@ -373,7 +373,7 @@ end
 
 # A text view hides the lines of its own closed folds, so two views of one text
 # fold apart; its caret maps through the lines that the folds keep.
-function print_document(p::TextFolding, recursion, view::TextView, ctx)
+function print_document(p::TextFolding, recursion, view::TextView, ctx::PrinterContext)
     text = view.viewed
     folded = _fold_text(p, text, fold -> _is_closed_in_view(view, fold))
     shown = TextBlock(folded.elements, Cell(nothing))

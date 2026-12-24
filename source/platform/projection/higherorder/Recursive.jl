@@ -28,7 +28,7 @@ struct RecursiveProjection <: Projection
     child::Projection
 end
 
-function print_document(rp::RecursiveProjection, recursion, input, ctx)
+function print_document(rp::RecursiveProjection, recursion, input, ctx::PrinterContext)
     print_document(rp.child, rp, input, ctx)
 end
 

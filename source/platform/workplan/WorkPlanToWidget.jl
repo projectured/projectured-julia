@@ -26,7 +26,8 @@ const _STEP_TREE_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep
 # The steps from the root of the view to the document of the text of a plan.
 const _TEXT_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 
-function print_document(p::WorkPlanToWidget, recursion, plan::WorkPlan, context)
+function print_document(p::WorkPlanToWidget, recursion, plan::WorkPlan,
+                        context::PrinterContext)
     root = VerticalLayout(Any[]; gap = p.gap, child_width = Fill)
     iomap = ChildrenIoMap(p, plan, root, Cell(Any[]))
     # The layout routes a key by its selection, so it maps only a live selection.

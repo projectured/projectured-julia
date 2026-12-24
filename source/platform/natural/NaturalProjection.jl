@@ -80,7 +80,7 @@ struct PhraseToGraphics <: Projection
     text::TextToGraphics
 end
 
-function print_document(p::PhraseToGraphics, recursion, document, ctx)
+function print_document(p::PhraseToGraphics, recursion, document, ctx::PrinterContext)
     line = TextBlock(TextLine(TextString(p.message(document), unwrap_cell(p.style))))
     inner = print_document(p.text, recursion, line, ctx)
     SimpleIoMap(p, document, get_iomap_output(inner))

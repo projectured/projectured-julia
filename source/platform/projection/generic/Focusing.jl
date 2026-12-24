@@ -12,7 +12,7 @@ type is a subtype of `part_type` may be targeted.
 # Example
 
     fp = FocusingProjection(part_type=Vector, part=Reference(PositionReferenceStep(1)))
-    iomap = print_document(fp, nothing, [[1, 2], [3, 4]], nothing)
+    iomap = print_document(fp, [[1, 2], [3, 4]])
     iomap.output  # [1, 2]
 """
 @projection struct FocusingProjection
@@ -20,7 +20,7 @@ type is a subtype of `part_type` may be targeted.
     part::Reference = EmptyReference()
 end
 
-function print_document(p::FocusingProjection, recursion, input, ctx)
+function print_document(p::FocusingProjection, recursion, input, ctx::PrinterContext)
     # Stable iomap; `output` is a computed cell, so a `part` change (or a change to
     # the input under `part`) re-derives the focused sub-document reactively without
     # replacing the iomap (PAR-STABLE-IOMAP-IDENTITY) — which is what lets Focusing

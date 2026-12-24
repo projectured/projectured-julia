@@ -40,7 +40,8 @@ end
     style::StyleText = get_formula_style(nothing, :insertion_text)
 end
 
-print_document(p::FormulaInsertionToSyntaxLeaf, recursion, b::FormulaInsertion, ctx) =
+print_document(p::FormulaInsertionToSyntaxLeaf, recursion, b::FormulaInsertion,
+               ctx::PrinterContext) =
     _make_forward_path_leaf(p, b,
         paths -> SyntaxLeaf(TextString("insert formula", p.style); paths...))
 
@@ -60,7 +61,7 @@ print_document(p::FormulaInsertionToSyntaxLeaf, recursion, b::FormulaInsertion, 
 end
 
 function print_document(p::FormulaIdentifierToSyntaxLeaf, recursion, identifier::JuliaIdentifier,
-                        ctx)
+                        ctx::PrinterContext)
     references = get(ctx.properties, :formula_references, nothing)
     style = references !== nothing && identifier in references[] ? p.reference : p.style
     print_template_document(p, recursion, identifier, ctx,
@@ -93,7 +94,8 @@ read_intent(p::FormulaIdentifierToSyntaxLeaf, recursion, change::Intent, iomap) 
     result::StyleText = get_formula_style(nothing, :result_text)
 end
 
-function print_document(p::FormulaFormulaToSyntaxNode, recursion, f::FormulaFormula, ctx)
+function print_document(p::FormulaFormulaToSyntaxNode, recursion, f::FormulaFormula,
+                        ctx::PrinterContext)
     environment = get(ctx.properties, :formula_environment, nothing)
     references = Cell(@computation environment === nothing ? Base.IdSet{Any}() :
                                    _find_reference_identifiers(f, environment))
@@ -226,7 +228,8 @@ end
     font::StyleFont = get_formula_style(nothing, :plain_font)
 end
 
-function print_document(p::FormulaEnvironmentToSyntaxNode, recursion, e::FormulaEnvironment, ctx)
+function print_document(p::FormulaEnvironmentToSyntaxNode, recursion, e::FormulaEnvironment,
+                        ctx::PrinterContext)
     # Each formula reads the sheet from the printer context, to find which of its
     # identifiers refer to a formula of it.
     child_iomaps = Cell(@computation([print_child(recursion, e.formulas[i],

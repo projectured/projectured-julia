@@ -753,7 +753,7 @@ domain (via `map_reference_backward`).
 ```julia
 struct MyProjection <: Projection end
 
-function print_document(p::MyProjection, recursion, input, ctx)
+function print_document(p::MyProjection, recursion, input, ctx::PrinterContext)
     output = transform(input)
     SimpleIoMap(p, input, output)
 end
@@ -828,7 +828,7 @@ recursively-projected input children. The extra requirements are:
 ```julia
 struct MyNodeProjection <: Projection end
 
-function print_document(p::MyNodeProjection, recursion, node::MyNode, ctx)
+function print_document(p::MyNodeProjection, recursion, node::MyNode, ctx::PrinterContext)
     # Step 1+2: project the children, and keep their IO maps in one cell.
     # `make_reconciled_child_iomaps_cell` keeps the IoMap of each child by the
     # child itself, so an edit prints again only a child that is new. It gives

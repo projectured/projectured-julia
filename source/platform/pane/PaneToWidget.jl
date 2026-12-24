@@ -160,7 +160,8 @@ end
 
 # The tree is transparent: it prints as its root, and adds one field step to the
 # paths that pass through it.
-function print_document(p::PaneTreeToWidget, recursion, tree::PaneTree, ctx)
+function print_document(p::PaneTreeToWidget, recursion, tree::PaneTree,
+                        ctx::PrinterContext)
     # The splits read the tree, for the group that fills the window.
     root_ctx = with_property(ctx, :pane_tree, tree)
     root_iomap = make_reconciled_child_iomap_cell(
@@ -276,7 +277,8 @@ end
 
 # ── PaneSplit ──────────────────────────────────────────────────────────────
 
-function print_document(p::PaneSplitToWidgetSplitPane, recursion, split::PaneSplit, ctx)
+function print_document(p::PaneSplitToWidgetSplitPane, recursion, split::PaneSplit,
+                        ctx::PrinterContext)
     element_iomaps = make_reconciled_child_iomaps_cell(
         () -> split.elements,
         (index, element) -> _recurse(recursion, element,
@@ -374,7 +376,8 @@ end
 
 # ── PaneGroup ──────────────────────────────────────────────────────────────
 
-function print_document(p::PaneGroupToWidgetTabbedPane, recursion, group::PaneGroup, ctx)
+function print_document(p::PaneGroupToWidgetTabbedPane, recursion, group::PaneGroup,
+                        ctx::PrinterContext)
     # One entry per tab: the content's IoMap, and the widget it draws as.
     #
     # Nothing is wrapped around it. Keeping a tab inside its own pane is the tabbed

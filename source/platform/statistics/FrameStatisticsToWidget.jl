@@ -121,7 +121,8 @@ const _SUMMARY_ALIGN = (:left, :left, :right, :right, :right, :right, :right, :r
 # width of its own, it is as wide as its header.
 const _FRAME_COLUMN_POLICY = SizePolicy(nothing, nothing, nothing, 0.0)
 
-function print_document(p::FrameStatisticsToWidget, recursion, statistics::FrameStatistics, ctx)
+function print_document(p::FrameStatisticsToWidget, recursion, statistics::FrameStatistics,
+                        ctx::PrinterContext)
     head = HorizontalLayout(Any[
             WidgetLabel(() -> _format_head_line(statistics); text_style = p.count_text),
             _make_pause_toggle(statistics)];

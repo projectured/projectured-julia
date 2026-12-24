@@ -8,8 +8,8 @@ using ProjecturedKernel.IoMapModule: get_iomap_output
 using ProjecturedKernel.OperationModule: CompoundOperation, DoNothingOperation,
     ReplaceReferencedValueOperation, ReplaceSelectionOperation, ReplaceViewStateOperation,
     SelectDocumentOperation, ToggleCollapseOperation, evaluate_operation
-using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, map_reference_backward,
-    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    map_reference_backward, map_reference_forward, print_document, read_intent
 using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep,
     RangeReferenceStep, Reference, extend_reference, get_reference_steps,
     strip_reference_types
@@ -158,16 +158,16 @@ function test_workflow_to_widget()
         @testset "each widget of the view of a workflow takes its paths from the widget that holds it" begin
             workflow = make_workflow_document_example()
             push!(workflow.elements, PrimitiveString("A note on the goal."))
-            iomap = print_document(WorkflowNodeToWidget(), nothing, workflow, nothing)
+            iomap = print_document(WorkflowNodeToWidget(), nothing, workflow, PrinterContext())
             @test isempty(collect_unwired_output_documents(unwrap_cell(get_iomap_output(iomap))))
-            entry_iomap = print_document(WorkflowEntryToWidget(), nothing, make_workflow_entry("a comment"), nothing)
+            entry_iomap = print_document(WorkflowEntryToWidget(), nothing, make_workflow_entry("a comment"), PrinterContext())
             @test isempty(collect_unwired_output_documents(unwrap_cell(get_iomap_output(entry_iomap))))
         end
 
         @testset "a node is its row, and an edit of a title builds no row" begin
             workflow = make_workflow_document_example()
             projection = WorkflowNodeToWidget()
-            iomap = print_document(projection, nothing, workflow, nothing)
+            iomap = print_document(projection, nothing, workflow, PrinterContext())
             child = Reference(FieldReferenceStep("children"), RangeReferenceStep(0, 1))
             row = map_reference_forward(projection, iomap, child)
             @test row !== nothing
@@ -182,7 +182,7 @@ function test_workflow_to_widget()
         @testset "a row of the tree stands in a guide line for each node above it" begin
             workflow = make_workflow_document_example()
             projection = WorkflowNodeToWidget()
-            iomap = print_document(projection, nothing, workflow, nothing)
+            iomap = print_document(projection, nothing, workflow, PrinterContext())
             # The depth of the guides around a row, and the row inside them.
             depth(widget) = widget isa WidgetCard && widget.variant === :plain ? 1 + depth(widget.content) : 0
             option = Reference(FieldReferenceStep("children"), RangeReferenceStep(1, 2),

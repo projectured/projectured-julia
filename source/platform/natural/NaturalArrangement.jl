@@ -32,7 +32,8 @@ end
     fields::Any         # the place of the text of each field, by its index in the row
 end
 
-function print_document(p::ArrangementChipsToGraphics, recursion, chips::ArrangementChips, ctx)
+function print_document(p::ArrangementChipsToGraphics, recursion, chips::ArrangementChips,
+                        ctx::PrinterContext)
     edits = IdDict{Any,Any}()
     fields = Dict{Int,Any}()
     arranged = get_property(ctx, :arrangement, nothing)
@@ -293,7 +294,8 @@ struct ArrangementGroupRowsToWidget <: Projection end
     output::Any
 end
 
-function print_document(p::ArrangementGroupRowsToWidget, recursion, rows::CellVector, ctx)
+function print_document(p::ArrangementGroupRowsToWidget, recursion, rows::CellVector,
+                        ctx::PrinterContext)
     headers = CellVector(@computation Any[WidgetLabel(name) for name in (isempty(rows) ? String[] : rows[1].columns)])
     cells = CellVector(@computation Any[CellVector(Cell[Cell(WidgetLabel(_format_group_value(value)))
                                                         for value in row.values]) for row in rows])

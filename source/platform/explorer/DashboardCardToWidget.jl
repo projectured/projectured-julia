@@ -35,7 +35,8 @@ end
 const _LONE_CARD_STEPS = (ICFieldReferenceStep("children"), ICRangeReferenceStep(0, 1))
 const _LONE_CARD_BODY_STEPS = _CARD_BODY_STEPS[1:4]
 
-function print_document(p::DashboardCardToWidget, recursion, card::DashboardCard, context)
+function print_document(p::DashboardCardToWidget, recursion, card::DashboardCard,
+                        context::PrinterContext)
     place = LayoutConstraint(_get_card_view(card); width = Fill)
     # A view of the content that the page makes after this print takes the place.
     set_cell_computation!(getfield(place, :child), () -> _get_card_view(card))

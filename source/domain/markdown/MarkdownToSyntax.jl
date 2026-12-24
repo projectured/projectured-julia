@@ -363,7 +363,8 @@ function map_reference_backward(p::MarkdownStyledTextToSyntaxLeaf, iomap, refere
     end
 end
 
-function print_document(p::MarkdownStyledTextToSyntaxLeaf, recursion, t::MarkdownText, ctx)
+function print_document(p::MarkdownStyledTextToSyntaxLeaf, recursion, t::MarkdownText,
+                        ctx::PrinterContext)
     style = get_property(ctx, :md_style, p.style)
     shape = get_property(ctx, :md_pointer_shape, nothing)
     paths = make_output_path_cells(t, path -> map_reference_forward(p, nothing, path))
@@ -468,7 +469,7 @@ _mode_style(p::MarkdownHeadingToStyledNode, ambient::StyleText, doc) =
     StyleText(_get_heading_font(p, clamp(doc.level, 1, 6)),
               _get_heading_color(p, clamp(doc.level, 1, 6)))
 
-function print_document(p::MarkdownStyledInline, recursion, doc, ctx)
+function print_document(p::MarkdownStyledInline, recursion, doc, ctx::PrinterContext)
     ambient = get_property(ctx, :md_style, unwrap_cell(p.body_text))
     style = _mode_style(p, ambient, doc)
     shape = _mode_pointer_shape(p, get_property(ctx, :md_pointer_shape, nothing))
@@ -556,7 +557,8 @@ function _md_image_value(image::MarkdownImage, placeholder::StyleText)
     TextString(isempty(url) ? "image" : String(url), placeholder)
 end
 
-function print_document(p::MarkdownImageToStyledNode, recursion, doc::MarkdownImage, ctx)
+function print_document(p::MarkdownImageToStyledNode, recursion, doc::MarkdownImage,
+                        ctx::PrinterContext)
     alt_sel = Cell(@computation begin
         @reference_case doc.selection begin
             ::MarkdownImage.alt.rest... => @reference ::SyntaxLeaf.value::TextString.^(rest)
@@ -612,7 +614,8 @@ end
 
 _md_list_marker(ordered::Bool, i::Int) = ordered ? "$(i). " : "• "
 
-function print_document(p::MarkdownListToStyledNode, recursion, lst::MarkdownList, ctx)
+function print_document(p::MarkdownListToStyledNode, recursion, lst::MarkdownList,
+                        ctx::PrinterContext)
     child_iomaps = Cell(@computation([print_child(recursion, item,
                                   make_child_context(ctx, FieldReferenceStep("items"), ElementReferenceStep(i)))
                                for (i, item) in enumerate(lst.items)]))

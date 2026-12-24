@@ -62,11 +62,11 @@ concrete projection struct *and* the input document type — no visitor pattern,
 no explicit type-case, no abstract method table.
 
 ```julia
-function print_document(p::JsonStringToSyntaxLeaf, rec, s::JsonString, ctx)
+function print_document(p::JsonStringToSyntaxLeaf, rec, s::JsonString, ctx::PrinterContext)
     ...
 end
 
-function print_document(p::JsonArrayToSyntaxNode, rec, a::JsonArray, ctx)
+function print_document(p::JsonArrayToSyntaxNode, rec, a::JsonArray, ctx::PrinterContext)
     ...
 end
 ```

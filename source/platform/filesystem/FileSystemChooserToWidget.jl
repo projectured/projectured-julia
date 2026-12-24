@@ -31,7 +31,7 @@ end
 const _CHOOSER_FIELD_WIDTH = 240
 
 function print_document(p::FileSystemChooserToWidget, recursion,
-                        chooser::FileSystemChooser, ctx)
+                        chooser::FileSystemChooser, ctx::PrinterContext)
     # A row names a file, and naming a file is what typing the name does, so the
     # row writes the path of the file from the directory of the chooser rather
     # than opening anything. A file in an open folder writes the folder too. The

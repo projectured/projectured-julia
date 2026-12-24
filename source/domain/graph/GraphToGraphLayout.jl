@@ -148,7 +148,8 @@ function _compute_group_boxes(groups, positions::Dict, sizes::Dict)
     boxes
 end
 
-function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph, ctx)
+function print_document(p::GraphGraphToGraphLayout, recursion, graph::GraphGraph,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
 
     # Recurse each vertex's content to measure its intrinsic size. Reactive: a

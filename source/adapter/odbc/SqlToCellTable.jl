@@ -2,6 +2,7 @@
 #
 import ProjecturedKernel.CellModule: Cell, Computation, @computation
 import ProjecturedPlatform.CollectionModule: CellVector, CellTable
+import ProjecturedKernel.ProjectionModule: PrinterContext
 import ProjecturedKernel.ProjectionModule: print_document, read_intent,
                               map_reference_forward, Projection, find_introduced_path
 import ProjecturedKernel.ProjectionModule: map_operation_backward
@@ -22,7 +23,8 @@ struct SqlToCellTable <: Projection
     instance::DatabaseInstance
 end
 
-function print_document(p::SqlToCellTable, recursion, stmt::SqlSelectStatement, ctx)
+function print_document(p::SqlToCellTable, recursion, stmt::SqlSelectStatement,
+                        ctx::PrinterContext)
     raw = Cell(@computation begin
         pipe = ChainingProjection(
             RecursiveProjection(SqlToSyntax()),

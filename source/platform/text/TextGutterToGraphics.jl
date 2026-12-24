@@ -92,7 +92,8 @@ function _print_gutter_marks(recursion, gutter::TextGutter, ctx)
     iomaps
 end
 
-function print_document(p::TextGutterToGraphics, recursion, gutter::TextGutter, ctx)
+function print_document(p::TextGutterToGraphics, recursion, gutter::TextGutter,
+                        ctx::PrinterContext)
     # The marks are printed again when a field of the gutter holds another mark.
     iomaps = Cell(@computation _print_gutter_marks(recursion, gutter, ctx))
     placed = Cell(@computation _place_gutter_marks(p, iomaps[]))

@@ -281,7 +281,7 @@ function test_document_insertion()
             proj = DocumentInsertionToSyntaxLeaf()
             ins = DocumentInsertion("")
             ins.selection = _ins_vpath(0)
-            iom = print_document(proj, proj, ins, nothing)
+            iom = print_document(proj, proj, ins, PrinterContext())
             node = iom.output
             # Structure: node open/close carry the label, the inner leaf the
             # typed value (reactive colour) and the pale continuation hint.
@@ -322,7 +322,7 @@ function test_document_insertion()
             ins = DocumentInsertion("juli")
             ins.selection = _ins_vpath(4)
             proj = DocumentInsertionToSyntaxLeaf()
-            iom = print_document(proj, proj, ins, nothing)
+            iom = print_document(proj, proj, ins, PrinterContext())
 
             # A typed text edits the value, and opens the list of the kinds that the
             # text after it names under the field.
@@ -351,7 +351,7 @@ function test_document_insertion()
             # (longest-common-prefix) completion the hint doesn't show.
             ins = DocumentInsertion("jso")
             ins.selection = _ins_vpath(3)
-            iom = print_document(proj, proj, ins, nothing)
+            iom = print_document(proj, proj, ins, PrinterContext())
             @test read_intent(proj, nothing, Intent(KeyPress('\n'; time = 0.0)), iom).operation === nothing
             tab = read_intent(proj, nothing, Intent(KeyPress('\t'; time = 0.0)), iom).operation
             @test tab isa ReplaceStringRangeOperation
@@ -379,7 +379,7 @@ function test_document_insertion()
             jproj = JsonInsertionToSyntaxLeaf()
             jins = JsonInsertion()
             jins.selection = _ins_vpath(0)
-            jiom = print_document(jproj, jproj, jins, nothing)
+            jiom = print_document(jproj, jproj, jins, PrinterContext())
             for ch in "str"
                 evaluate_operation((document = jins,), read_intent(jproj, nothing, Intent(_ins_typed_edit(jproj, jiom, jins, string(ch))), jiom).operation)
             end
@@ -397,7 +397,7 @@ function test_document_insertion()
             xproj = XmlInsertionToSyntaxLeaf()
             xins = XmlInsertion("elem")
             xins.selection = _ins_vpath(4)
-            xiom = print_document(xproj, xproj, xins, nothing)
+            xiom = print_document(xproj, xproj, xins, PrinterContext())
             @test _written_doc(read_intent(xproj, nothing, Intent(KeyPress('\n'; time = 0.0)), xiom).operation) isa XmlElement
             @test _written_doc(read_intent(xproj, nothing, Intent(KeyDown(:escape, ModifierKeys(); time = 0.0)), xiom).operation) isa XmlNothing
             # The scaffold keywords are candidates too: `julia function` from
@@ -409,7 +409,7 @@ function test_document_insertion()
             jproj = JuliaInsertionToSyntaxLeaf()
             ji = JuliaInsertion("")
             ji.selection = _ins_vpath(0)
-            jiom = print_document(jproj, jproj, ji, nothing)
+            jiom = print_document(jproj, jproj, ji, PrinterContext())
             leaf = jiom.output
             @test leaf.value.font_color == _insertion_role(:text)          # empty: neutral
             ji.value = "fun"
@@ -426,7 +426,7 @@ function test_document_insertion()
             ji = JuliaInsertion("factorial(5)")
             ji.selection = _ins_vpath(length("factorial(5)"))
             jproj = JuliaInsertionToSyntaxLeaf()
-            jiom = print_document(jproj, jproj, ji, nothing)
+            jiom = print_document(jproj, jproj, ji, PrinterContext())
             commit = read_intent(jproj, nothing, Intent(KeyPress('\n'; time = 0.0)), jiom).operation
             @test commit isa CompoundOperation
             @test _written_doc(commit) isa JuliaDocument
@@ -434,7 +434,7 @@ function test_document_insertion()
             # Unparseable / empty source cannot commit.
             empty_ji = JuliaInsertion("")
             empty_ji.selection = _ins_vpath(0)
-            eiom = print_document(jproj, jproj, empty_ji, nothing)
+            eiom = print_document(jproj, jproj, empty_ji, PrinterContext())
             @test read_intent(jproj, nothing, Intent(KeyPress('\n'; time = 0.0)), eiom).operation === nothing
         end
 
@@ -442,7 +442,7 @@ function test_document_insertion()
             si = SqlInsertion("SELECT * FROM persons")
             si.selection = _ins_vpath(length("SELECT * FROM persons"))
             sproj = SqlInsertionToSyntaxLeaf()
-            siom = print_document(sproj, sproj, si, nothing)
+            siom = print_document(sproj, sproj, si, PrinterContext())
             commit = read_intent(sproj, nothing, Intent(KeyPress('\n'; time = 0.0)), siom).operation
             @test commit isa CompoundOperation
             @test _written_doc(commit) isa SqlStatement
@@ -450,7 +450,7 @@ function test_document_insertion()
             # Unparseable / empty source cannot commit.
             empty_si = SqlInsertion("")
             empty_si.selection = _ins_vpath(0)
-            esiom = print_document(sproj, sproj, empty_si, nothing)
+            esiom = print_document(sproj, sproj, empty_si, PrinterContext())
             @test read_intent(sproj, nothing, Intent(KeyPress('\n'; time = 0.0)), esiom).operation === nothing
         end
 

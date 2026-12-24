@@ -22,14 +22,15 @@ field, with the value converted to the type of the value that the field holds.
 """
 struct ObjectFieldToValue <: Projection end
 
-function print_document(p::ObjectFieldToValue, recursion, field::ObjectField, ctx)
+function print_document(p::ObjectFieldToValue, recursion, field::ObjectField,
+                        ctx::PrinterContext)
     output = Cell(nothing)
     set_cell_computation!(output, () -> get_object_field_value(field))
     SimpleIoMap(p, field, output)
 end
 
 print_document(p::ObjectFieldToValue, field::ObjectField) =
-    print_document(p, nothing, field, nothing)
+    print_document(p, nothing, field, PrinterContext())
 
 # "Replace your output with `value`": a write on the field of its own object and
 # path. The mapper returns the operation and writes nothing (PAR-READER-IS-PURE).

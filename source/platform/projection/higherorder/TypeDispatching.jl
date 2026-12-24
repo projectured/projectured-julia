@@ -35,7 +35,8 @@ TypeDispatchingProjection(pairs::Pair...) =
 Apply the projection whose type matches `input` first.
 Throws an error if no matching type is found.
 """
-function print_document(tdp::TypeDispatchingProjection, recursion, input, ctx)
+function print_document(tdp::TypeDispatchingProjection, recursion, input,
+                        ctx::PrinterContext)
     for (T, proj) in tdp.dispatch
         if input isa T
             return print_document(proj, recursion, input, ctx)

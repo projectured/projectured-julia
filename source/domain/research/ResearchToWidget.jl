@@ -608,7 +608,8 @@ function _make_research_row_keys(study, item::ResearchItem)
     ]
 end
 
-print_document(p::ResearchItemToWidget, recursion, item::ResearchItem, ctx) =
+print_document(p::ResearchItemToWidget, recursion, item::ResearchItem,
+               ctx::PrinterContext) =
     _make_research_iomap(p, item, () -> _build_item_view(p, item))
 
 function _build_item_view(p::ResearchItemToWidget, item::ResearchItem)
@@ -901,7 +902,8 @@ function _describe_study_counts(study::ResearchStudy)
     join(parts, " · ")
 end
 
-print_document(p::ResearchStudyToWidget, recursion, study::ResearchStudy, ctx) =
+print_document(p::ResearchStudyToWidget, recursion, study::ResearchStudy,
+               ctx::PrinterContext) =
     _make_research_iomap(p, study, () -> _build_study_view(p, study))
 
 function _build_study_view(p::ResearchStudyToWidget, study::ResearchStudy)

@@ -76,7 +76,8 @@ end
 
 # ── Printer ───────────────────────────────────────────────────────────────────
 
-function print_document(p::VersioningToAnyProjection, recursion, input::VersionedObject, ctx)
+function print_document(p::VersioningToAnyProjection, recursion, input::VersionedObject,
+                        ctx::PrinterContext)
     selection_cell = Cell(@computation begin
         selected = select_version(input)
         selected === nothing && return nothing

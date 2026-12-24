@@ -24,7 +24,8 @@ end
     output::Any
 end
 
-function print_document(p::GroupingProjection, recursion, input::Union{CellVector, AbstractVector}, ctx)
+function print_document(p::GroupingProjection, recursion, input::Union{CellVector, AbstractVector},
+                        ctx::PrinterContext)
     output = CellVector{ArrangementGroupRow}()
     set_cell_computation!(getfield(output, :elements),
                           () -> Cell[Cell(row) for row in compute_group_rows(p.group, input)])
@@ -32,7 +33,8 @@ function print_document(p::GroupingProjection, recursion, input::Union{CellVecto
 end
 
 # A document that holds no items of its own passes through, as at a pick.
-print_document(p::GroupingProjection, recursion, input, ctx) = GroupingIoMap(p, input, input)
+print_document(p::GroupingProjection, recursion, input, ctx::PrinterContext) =
+    GroupingIoMap(p, input, input)
 
 function map_reference_forward(p::GroupingProjection, iomap::GroupingIoMap, reference)
     (iomap.output === iomap.input || _is_later_introduced(p, reference)) && return reference

@@ -8,8 +8,8 @@ using ProjecturedKernel.IoMapModule: get_iomap_output
 using ProjecturedKernel.OperationModule: CompoundOperation, DoNothingOperation,
     ReplaceReferencedValueOperation, ReplaceSelectionOperation, ReplaceViewStateOperation,
     ShowSelectionOperation, evaluate_operation
-using ProjecturedKernel.ProjectionModule: ProjectionReferenceStep, map_reference_backward,
-    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ProjectionModule: PrinterContext, ProjectionReferenceStep,
+    map_reference_backward, map_reference_forward, print_document, read_intent
 using ProjecturedKernel.ReferenceModule: EmptyReference, FieldReferenceStep,
     RangeReferenceStep, Reference, evaluate_reference, extend_reference,
     get_reference_steps, strip_reference_types
@@ -189,9 +189,9 @@ function test_research_to_widget()
         # the printer makes it: the check finds no widget with no paths.
         @testset "each widget of the view of a study takes its paths from the widget that holds it" begin
             study = _make_small_research_study()
-            iomap = print_document(ResearchStudyToWidget(), nothing, study, nothing)
+            iomap = print_document(ResearchStudyToWidget(), nothing, study, PrinterContext())
             @test isempty(collect_unwired_output_documents(unwrap_cell(get_iomap_output(iomap))))
-            item_iomap = print_document(ResearchItemToWidget(), nothing, make_research_question_document_example(), nothing)
+            item_iomap = print_document(ResearchItemToWidget(), nothing, make_research_question_document_example(), PrinterContext())
             @test isempty(collect_unwired_output_documents(unwrap_cell(get_iomap_output(item_iomap))))
         end
 
@@ -314,7 +314,7 @@ function test_research_to_widget()
             @test any(text -> text == "H1", _collect_research_texts(shown))
             # A path into the study is a path into the study of the map, and back.
             projection = ResearchStudyToWidget()
-            iomap = print_document(projection, nothing, study, nothing)
+            iomap = print_document(projection, nothing, study, PrinterContext())
             forward = map_reference_forward(projection, iomap,
                                             Reference(FieldReferenceStep("hypotheses"), RangeReferenceStep(0, 1)))
             @test string(strip_reference_types(forward)) == ".children[4].study.hypotheses[1]"
@@ -518,7 +518,7 @@ function test_research_to_widget()
         @testset "a row maps to its item, and so does a part of it that the view drew" begin
             study = _make_small_research_study()
             projection = ResearchStudyToWidget()
-            iomap = print_document(projection, nothing, study, nothing)
+            iomap = print_document(projection, nothing, study, PrinterContext())
             whole = Reference(FieldReferenceStep("hypotheses"), RangeReferenceStep(0, 1))
             row = map_reference_forward(projection, iomap, whole)
             @test row !== nothing

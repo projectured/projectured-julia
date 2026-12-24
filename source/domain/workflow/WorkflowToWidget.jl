@@ -538,7 +538,8 @@ function _make_workflow_row!(slots, embedded, outline, row, place, shows_date::B
                      facts_width = outline.tree_meta_width, keys = _make_workflow_row_keys(row))
 end
 
-print_document(p::WorkflowNodeToWidget, recursion, node::Union{WorkflowStep, WorkflowDecision, WorkflowOption}, ctx) =
+print_document(p::WorkflowNodeToWidget, recursion, node::Union{WorkflowStep, WorkflowDecision, WorkflowOption},
+               ctx::PrinterContext) =
     _make_workflow_iomap(p, node, () -> _build_node_view(p, node))
 
 function _build_node_view(p::WorkflowNodeToWidget, root)
@@ -598,7 +599,8 @@ end
 
 # ── The printer of an entry ──────────────────────────────────────────────
 
-print_document(p::WorkflowEntryToWidget, recursion, entry::WorkflowEntry, ctx) =
+print_document(p::WorkflowEntryToWidget, recursion, entry::WorkflowEntry,
+               ctx::PrinterContext) =
     _make_workflow_iomap(p, entry, () -> _build_entry_view(p, entry))
 
 function _build_entry_view(p::WorkflowEntryToWidget, entry::WorkflowEntry)

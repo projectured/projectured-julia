@@ -116,7 +116,8 @@ end
 
 # ── Printers ────────────────────────────────────────────────────────────────
 
-function print_document(p::ClipboardSliceToAnyProjection, recursion, input::ClipboardSlice, ctx)
+function print_document(p::ClipboardSliceToAnyProjection, recursion, input::ClipboardSlice,
+                        ctx::PrinterContext)
     content_iomap = print_child(recursion, input.content, _make_content_context(input, ctx))
     # The stored slice is printed through the whole projection, so it is printed
     # only while it is on display. The cell reads the flag and the slice, so a

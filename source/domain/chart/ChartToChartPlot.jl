@@ -31,7 +31,8 @@ end
 # still something the renderer has to draw (as an empty chart), so it gets a
 # plot too rather than being special-cased into a second pipeline.
 function print_document(p::ChartToChartPlot, recursion,
-                        chart::Union{Chart, ChartNothing, ChartInsertion}, ctx)
+                        chart::Union{Chart, ChartNothing, ChartInsertion},
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     toolbar_cell, horizontal_cell, vertical_cell = Cell(nothing), Cell(nothing), Cell(nothing)
     plot = ChartPlot(

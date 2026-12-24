@@ -17,7 +17,8 @@ no link. No part takes an edit.
     gap::Int = get_widget_style(nothing, :label_gap)
 end
 
-function print_document(p::WorkPlanStepToWidget, recursion, step::WorkPlanStep, context)
+function print_document(p::WorkPlanStepToWidget, recursion, step::WorkPlanStep,
+                        context::PrinterContext)
     blockers = HorizontalLayout(Any[]; vertical_align = :center, gap = p.gap)
     set_cell_computation!(getfield(blockers.children, :elements), () -> begin
         parts = _build_blocker_parts(step)

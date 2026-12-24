@@ -211,7 +211,7 @@ end
 # ── print_document: conversation → vertical list of turn cards ──────────────
 
 function print_document(projection::ConversationConversationToWidgetComposite,
-                          recursion, c::ConversationConversation, ctx)
+                          recursion, c::ConversationConversation, ctx::PrinterContext)
     rec = recursion
     # Cache the child turn iomaps (recomputed only when the turn list changes),
     # so the produced cards keep a stable identity that the toggle reader can
@@ -254,7 +254,7 @@ end
 get_child_iomaps(iomap::ConversationTurnToWidgetIoMap) = Any[iomap.child_iomaps...]
 
 function print_document(projection::ConversationTurnToWidgetComposite,
-                          recursion, t::ConversationTurn, ctx)
+                          recursion, t::ConversationTurn, ctx::PrinterContext)
     rec = recursion
     work = Cell(@computation _find_work_indices(projection, t))
     # Each part learns from the turn whether the rule closes it: a part in the
@@ -427,7 +427,7 @@ end
 end
 
 function print_document(projection::ConversationPartToWidget,
-                          recursion, part::ConversationPart, ctx)
+                          recursion, part::ConversationPart, ctx::PrinterContext)
     content = part.content
     folds = Pair{Any,Any}[]
     text = _print_plain_text(projection, recursion, content, ctx)

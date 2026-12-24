@@ -350,7 +350,7 @@ the projection from a `SyntaxLeaf` to a `TextBlock`):
 
 ```julia
 # The printer is always 4-arg: print_document(projection, recursion, input, ctx::PrinterContext)
-function print_document(p::SyntaxLeafToText, recursion, leaf::SyntaxLeaf, ctx)
+function print_document(p::SyntaxLeafToText, recursion, leaf::SyntaxLeaf, ctx::PrinterContext)
     sel = Cell(@computation(map_selection_forward(leaf, path -> begin
         leaf_sel = strip_reference_types(path)
         leaf_sel isa EmptyReference && return @reference()

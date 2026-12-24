@@ -10,6 +10,7 @@ using ProjecturedKernel.EditorModule: build_editor, run_frame!
 using ProjecturedKernel.EventModule: KeyPress
 using ProjecturedKernel.GestureModule: MouseClick
 using ProjecturedKernel.OperationModule: get_wrapped_operation
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedKernelExample: HeadlessBackend, push_event!, rendered_output
 using ProjecturedPlatform.GraphicsModule: GraphicsCanvas, GraphicsText
 using ProjecturedPlatform.LayoutModule: LayoutToGraphics
@@ -195,7 +196,7 @@ function test_widget_value_slot()
 
     @testset "a child that does not take a value sends no edit" begin
         checkbox = WidgetCheckbox(true)
-        child = print_document(IdentityProjection(), nothing, TextBlock(TextLine(TextString("x", StyleText(StyleFont("Ubuntu Mono", 20), color_default)))), nothing)
+        child = print_document(IdentityProjection(), nothing, TextBlock(TextLine(TextString("x", StyleText(StyleFont("Ubuntu Mono", 20), color_default)))), PrinterContext())
         @test make_slot_store_operation(checkbox, :content, child, false) === nothing
     end
 

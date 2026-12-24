@@ -1087,7 +1087,8 @@ the object is selected whole.
     label::StyleText = get_julia_style(nothing, :identifier_text)
 end
 
-function print_document(p::JuliaObjectToSyntaxLeaf, recursion, object, ctx)
+function print_document(p::JuliaObjectToSyntaxLeaf, recursion, object,
+                        ctx::PrinterContext)
     paths = make_output_path_cells(object, path -> path isa EmptyReference ? EmptyReference() : nothing)
     SimpleIoMap(p, object, SyntaxLeaf(TextString(_get_julia_object_label(object), p.label);
                                       paths...))

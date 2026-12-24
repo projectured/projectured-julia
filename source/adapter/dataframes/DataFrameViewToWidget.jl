@@ -93,7 +93,8 @@ const _COLUMN_POLICY = SizePolicy(nothing, nothing, nothing, 1.0)
 # `p.list_column_width` wide and at least as wide as its header.
 const _LIST_COLUMN_COUNT = 64
 
-function print_document(p::DataFrameViewToWidget, recursion, view::DataFrameView, ctx)
+function print_document(p::DataFrameViewToWidget, recursion, view::DataFrameView,
+                        ctx::PrinterContext)
     height = get_visible_height(ctx)
     # The rows that the table shows: the height less the space that the slot gives
     # at the top and at the bottom, less the expression bar and the header row,
@@ -212,7 +213,7 @@ function _get_column_width_policy(view::DataFrameView, name::AbstractString, def
 end
 
 print_document(p::DataFrameViewToWidget, view::DataFrameView) =
-    print_document(p, nothing, view, nothing)
+    print_document(p, nothing, view, PrinterContext())
 
 # The header of each kept row, its row number in the frame, as a list that moves
 # in step with the rows, and the corner of the filter row. A frame with no rows

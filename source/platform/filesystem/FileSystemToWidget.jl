@@ -93,7 +93,8 @@ end
 
 # ── Printer ───────────────────────────────────────────────────────────────────
 
-function print_document(p::FileSystemToWidgetTree, recursion, doc::FileSystemDocument, ctx)
+function print_document(p::FileSystemToWidgetTree, recursion, doc::FileSystemDocument,
+                        ctx::PrinterContext)
     # The tree's paths (its selection, its mouse target) are the forward images of
     # the document's: a node path, or a part that the view drew.
     paths = make_output_path_cells(doc, path -> map_reference_forward(p, nothing, path))
@@ -122,7 +123,8 @@ end
 # open, by their documents, so a new entry above an open folder keeps that folder
 # open. A chevron writes the open folders of the explorer and changes what it
 # holds, so a folder that opens reads and watches itself.
-function print_document(p::FileSystemToWidgetTree, recursion, explorer::WorkspaceExplorer, ctx)
+function print_document(p::FileSystemToWidgetTree, recursion, explorer::WorkspaceExplorer,
+                        ctx::PrinterContext)
     paths = make_output_path_cells(explorer, path -> _map_explorer_path_forward(p, path))
     roots = CellVector(@computation Any[_fs_node(folder.directory, p.open_file; label = folder.name)
                                         for folder in explorer.workspace.folders])

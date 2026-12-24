@@ -80,7 +80,8 @@ map_reference_forward(::PrimitiveBoolToText, iomap::SimpleIoMap, reference) =
 map_reference_backward(::PrimitiveBoolToText, iomap::SimpleIoMap, reference) =
     _backward_bool(iomap.output, reference)
 
-function print_document(p::PrimitiveBoolToText, recursion, b::PrimitiveBool, ctx)
+function print_document(p::PrimitiveBoolToText, recursion, b::PrimitiveBool,
+                        ctx::PrinterContext)
     line = TextLine(TextString(() -> string(b.value), p.style))
     paths = make_output_path_cells(b, path -> _forward_value(path, () -> string(b.value)))
     out = TextBlock(CellVector(@computation TextDocument[line]),
@@ -113,7 +114,8 @@ map_reference_forward(::PrimitiveNumberToText, iomap::SimpleIoMap, reference) =
 map_reference_backward(::PrimitiveNumberToText, iomap::SimpleIoMap, reference) =
     _backward_number(iomap.output, reference)
 
-function print_document(p::PrimitiveNumberToText, recursion, n::PrimitiveNumber, ctx)
+function print_document(p::PrimitiveNumberToText, recursion, n::PrimitiveNumber,
+                        ctx::PrinterContext)
     line = TextLine(TextString(() -> string(something(n.value, "")), p.style))
     paths = make_output_path_cells(n, path -> _forward_value(path, () -> string(something(n.value, ""))))
     out = TextBlock(CellVector(@computation TextDocument[line]),
@@ -182,7 +184,8 @@ map_reference_forward(::PrimitiveInsertionToText, iomap::SimpleIoMap, reference)
 map_reference_backward(::PrimitiveInsertionToText, iomap::SimpleIoMap, reference) =
     _backward_insertion(iomap.output, reference, iomap.input)
 
-function print_document(p::PrimitiveInsertionToText, recursion, ins::PrimitiveInsertion, ctx)
+function print_document(p::PrimitiveInsertionToText, recursion, ins::PrimitiveInsertion,
+                        ctx::PrinterContext)
     style = Cell(@computation _get_type_in_style(p, ins))
     shown() = (text = something(ins.value, ""); isempty(text) ? get_type_in_placeholder(ins) : text)
     span = TextString(Cell(@computation shown()), Cell(@computation style[].font),
@@ -238,7 +241,8 @@ map_reference_forward(::PrimitiveStringToTextBlock, iomap::SimpleIoMap, referenc
 map_reference_backward(::PrimitiveStringToTextBlock, iomap::SimpleIoMap, reference) =
     _backward_string(iomap.output, reference)
 
-function print_document(p::PrimitiveStringToTextBlock, recursion, s::PrimitiveString, ctx)
+function print_document(p::PrimitiveStringToTextBlock, recursion, s::PrimitiveString,
+                        ctx::PrinterContext)
     style = _get_text_style(p, ctx)
     # A line for each line of the value, so no run holds a break, and the flat
     # string of the block is the value. When the value is empty and a placeholder

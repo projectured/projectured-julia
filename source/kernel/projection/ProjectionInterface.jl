@@ -20,7 +20,7 @@ reader, which brings an edit back, so what is shown can be edited.
 # Example
 
     struct BoxToText <: Projection end
-    print_document(::BoxToText, recursion, box, context) = SimpleIoMap(...)
+    print_document(::BoxToText, recursion, box, context::PrinterContext) = SimpleIoMap(...)
 
 Abstract base type for all projection types, primitive and higher-order alike.
 Subtype this to inherit the default `map_reference_forward`,

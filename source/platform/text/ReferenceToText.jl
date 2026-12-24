@@ -159,13 +159,14 @@ function _short_text(p::ReferenceToText, ref)
     TextBlock(TextLine(spans))
 end
 
-print_document(p::ReferenceToText, recursion, ::Nothing, ctx) =
+print_document(p::ReferenceToText, recursion, ::Nothing, ctx::PrinterContext) =
     SimpleIoMap(p, nothing, _short_text(p, nothing))
 
-print_document(p::ReferenceToText, recursion, ref::EmptyReference, ctx) =
+print_document(p::ReferenceToText, recursion, ref::EmptyReference, ctx::PrinterContext) =
     SimpleIoMap(p, ref, _short_text(p, ref))
 
-print_document(p::ReferenceToText, recursion, ref::ConcreteReference, ctx) =
+print_document(p::ReferenceToText, recursion, ref::ConcreteReference,
+               ctx::PrinterContext) =
     SimpleIoMap(p, ref, _short_text(p, ref))
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -335,11 +336,14 @@ function _long_text(p::ReferenceToHumanReadableText, ref)
                            for (i, line) in enumerate(lines)])
 end
 
-print_document(p::ReferenceToHumanReadableText, recursion, ::Nothing, ctx) =
+print_document(p::ReferenceToHumanReadableText, recursion, ::Nothing,
+               ctx::PrinterContext) =
     SimpleIoMap(p, nothing, _long_text(p, nothing))
 
-print_document(p::ReferenceToHumanReadableText, recursion, ref::EmptyReference, ctx) =
+print_document(p::ReferenceToHumanReadableText, recursion, ref::EmptyReference,
+               ctx::PrinterContext) =
     SimpleIoMap(p, ref, _long_text(p, ref))
 
-print_document(p::ReferenceToHumanReadableText, recursion, ref::ConcreteReference, ctx) =
+print_document(p::ReferenceToHumanReadableText, recursion, ref::ConcreteReference,
+               ctx::PrinterContext) =
     SimpleIoMap(p, ref, _long_text(p, ref))

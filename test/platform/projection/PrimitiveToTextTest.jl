@@ -1,5 +1,6 @@
 
 using ProjecturedKernel.EventModule: KeyPress
+using ProjecturedKernel.ProjectionModule: PrinterContext
 using ProjecturedKernel.SelectionModule: set_selection!
 using ProjecturedPlatform: TextModule
 using ProjecturedPlatform.PrimitiveModule: PrimitiveBool, PrimitiveInsertion,
@@ -35,7 +36,7 @@ function test_primitive_to_text()
 @testset "bool prints one line of one run" begin
     b = PrimitiveBool(true)
     p = PrimitiveBoolToText()
-    out = print_document(p, nothing, b, nothing).output
+    out = print_document(p, nothing, b, PrinterContext()).output
     @test out isa TextBlock
     @test length(out.elements) == 1
     @test _run(out).content == "true"
@@ -46,7 +47,7 @@ end
 @testset "bool reacts to value change" begin
     b = PrimitiveBool(true)
     p = PrimitiveBoolToText()
-    out = print_document(p, nothing, b, nothing).output
+    out = print_document(p, nothing, b, PrinterContext()).output
     @test _run(out).content == "true"
     b.value = false
     @test _run(out).content == "false"
@@ -57,7 +58,7 @@ end
 @testset "number prints one line of one run" begin
     n = PrimitiveNumber(42)
     p = PrimitiveNumberToText()
-    out = print_document(p, nothing, n, nothing).output
+    out = print_document(p, nothing, n, PrinterContext()).output
     @test length(out.elements) == 1
     @test _run(out).content == "42"
     @test _run(out).font_color == resolve_theme_color(ColorRole(:number_literal), Appearance())
@@ -66,7 +67,7 @@ end
 @testset "number nothing prints empty" begin
     n = PrimitiveNumber(nothing)
     p = PrimitiveNumberToText()
-    out = print_document(p, nothing, n, nothing).output
+    out = print_document(p, nothing, n, PrinterContext()).output
     @test _run(out).content == ""
 end
 
@@ -75,7 +76,7 @@ end
 @testset "string prints one line of one run (no quotes)" begin
     s = PrimitiveString("hi")
     p = PrimitiveStringToTextBlock()
-    out = print_document(p, nothing, s, nothing).output
+    out = print_document(p, nothing, s, PrinterContext()).output
     @test length(out.elements) == 1
     @test _run(out).content == "hi"
     @test _run(out).font_color == resolve_theme_color(ColorRole(:string_literal), Appearance())
@@ -84,7 +85,7 @@ end
 @testset "string reacts to value change" begin
     s = PrimitiveString("hi")
     p = PrimitiveStringToTextBlock()
-    out = print_document(p, nothing, s, nothing).output
+    out = print_document(p, nothing, s, PrinterContext()).output
     @test _run(out).content == "hi"
     s.value = "world"
     @test _run(out).content == "world"
@@ -93,7 +94,7 @@ end
 @testset "a string with a break prints a line for each line, and no run holds the break" begin
     s = PrimitiveString("x = 1\nx + 1")
     p = PrimitiveStringToTextBlock()
-    out = print_document(p, nothing, s, nothing).output
+    out = print_document(p, nothing, s, PrinterContext()).output
     @test [line.elements[1].content for line in out.elements] == ["x = 1", "x + 1"]
     s.value = "x = 1"
     @test [line.elements[1].content for line in out.elements] == ["x = 1"]
@@ -105,7 +106,7 @@ end
     s = PrimitiveString("abc")
     set_selection!(s, _value_range(2, 2))
     p = PrimitiveStringToTextBlock()
-    out = print_document(p, nothing, s, nothing).output
+    out = print_document(p, nothing, s, PrinterContext()).output
     sel = strip_reference_types(out.selection)
     @test sel isa ConcreteReference
     @test sel.head isa TextRangeReferenceStep
@@ -117,7 +118,7 @@ end
 @testset "map_reference_forward .value[k]" begin
     s = PrimitiveString("abc")
     p = PrimitiveStringToTextBlock()
-    iomap = print_document(p, nothing, s, nothing)
+    iomap = print_document(p, nothing, s, PrinterContext())
     out = map_reference_forward(p, iomap, _value_range(2, 2))
     @test out isa ConcreteReference
     @test out.head isa TextRangeReferenceStep && (out.head.start, out.head.stop) == (2, 2)
@@ -126,7 +127,7 @@ end
 @testset "map_reference_backward .elements[1].elements[1].content[k]" begin
     s = PrimitiveString("abc")
     p = PrimitiveStringToTextBlock()
-    iomap = print_document(p, nothing, s, nothing)
+    iomap = print_document(p, nothing, s, PrinterContext())
     inp = map_reference_backward(p, iomap, _line_content_pos(2))
     @test inp isa ConcreteReference
     @test inp.head isa FieldReferenceStep && inp.head.name == "value"
@@ -137,7 +138,7 @@ end
 @testset "a range maps both ways" begin
     s = PrimitiveString("hello")
     p = PrimitiveStringToTextBlock()
-    iomap = print_document(p, nothing, s, nothing)
+    iomap = print_document(p, nothing, s, PrinterContext())
     # The block has one line of one run, so the value's range is the flat range.
     forward = map_reference_forward(p, iomap, _value_range(1, 4))
     @test forward.head isa TextRangeReferenceStep
@@ -153,7 +154,7 @@ end
 @testset "a backward range keeps its direction both ways" begin
     s = PrimitiveString("hello")
     p = PrimitiveStringToTextBlock()
-    iomap = print_document(p, nothing, s, nothing)
+    iomap = print_document(p, nothing, s, PrinterContext())
     value = ConcreteReference(FieldReferenceStep("value"),
                               ConcreteReference(RangeReferenceStep(1, 4, :backward), EmptyReference()))
     forward = map_reference_forward(p, iomap, value)
@@ -170,7 +171,7 @@ end
     for (p, d) in ((PrimitiveStringToTextBlock(), PrimitiveString("ab")),
                    (PrimitiveNumberToText(), PrimitiveNumber(12)),
                    (PrimitiveInsertionToText(), PrimitiveInsertion(; value = "ab")))
-        iomap = print_document(p, nothing, d, nothing)
+        iomap = print_document(p, nothing, d, PrinterContext())
         @test read_intent(p, nothing, Intent(ReplaceTextRangeOperation(caret, "\n")), iomap).operation === nothing
         typed = read_intent(p, nothing, Intent(ReplaceTextRangeOperation(caret, "x")), iomap).operation
         @test typed !== nothing
@@ -207,9 +208,9 @@ end
 
 @testset "PrimitiveToText composite dispatches per type" begin
     p = PrimitiveToText()
-    @test print_document(p, nothing, PrimitiveBool(true), nothing).output isa TextBlock
-    @test print_document(p, nothing, PrimitiveNumber(7), nothing).output isa TextBlock
-    @test print_document(p, nothing, PrimitiveString("x"), nothing).output isa TextBlock
+    @test print_document(p, nothing, PrimitiveBool(true), PrinterContext()).output isa TextBlock
+    @test print_document(p, nothing, PrimitiveNumber(7), PrinterContext()).output isa TextBlock
+    @test print_document(p, nothing, PrimitiveString("x"), PrinterContext()).output isa TextBlock
 end
 
 end # @testset

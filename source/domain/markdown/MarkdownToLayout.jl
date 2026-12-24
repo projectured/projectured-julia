@@ -23,7 +23,8 @@
     gap::Int = get_markdown_style(nothing, :block_gap)
 end
 
-function print_document(p::MarkdownRootToVerticalLayout, recursion, root::MarkdownRoot, ctx)
+function print_document(p::MarkdownRootToVerticalLayout, recursion, root::MarkdownRoot,
+                        ctx::PrinterContext)
     iomap_cell = Cell(nothing)
     paths = make_output_path_cells(root, path -> begin
         iomap = iomap_cell[]

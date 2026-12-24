@@ -25,8 +25,8 @@ using ProjecturedKernel.IntentModule: Intent
 using ProjecturedKernel.IoMapModule: get_iomap_input
 using ProjecturedKernel.LlmModule: LlmMessage
 using ProjecturedKernel.OperationModule: Operation
-using ProjecturedKernel.ProjectionModule: Projection, map_reference_backward,
-    map_reference_forward, print_document, read_intent
+using ProjecturedKernel.ProjectionModule: PrinterContext, Projection,
+    map_reference_backward, map_reference_forward, print_document, read_intent
 using ProjecturedKernel.ToolModule: Tool, register_tool!
 using ProjecturedPlatform.ProjectionAlgebraModule: ChainingProjection,
     FaultCatchingProjection, RecursiveProjection
@@ -78,7 +78,8 @@ _is_broken_value(input) = input isa JsonString && input.value == BROKEN_VALUE
 
 _is_key(gesture, key::Symbol) = gesture isa KeyDown && gesture.key === key
 
-function ProjectionModule.print_document(p::BrokenStageProjection, recursion, input, context)
+function ProjectionModule.print_document(p::BrokenStageProjection, recursion, input,
+                                         context::PrinterContext)
     p.site === :print && _is_broken_value(input) && error("broken on purpose (print)")
     print_document(p.inner, recursion, input, context)
 end
