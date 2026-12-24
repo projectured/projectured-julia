@@ -287,6 +287,7 @@ julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
 ```
 
 The tests use the small program in `tool/converter/test/sample`. With the last argument
-they need about 90 seconds, and they also put the program into stores and run its tests in Giulia.
+they need about five minutes on two cores, and they also put the program into stores and run its
+tests in Giulia.
 Without it, they start no server of Giulia, and the sample gets the small library in
 `tool/converter/test/library`. The daily run also runs them.

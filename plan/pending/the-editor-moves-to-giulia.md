@@ -844,7 +844,7 @@ did not write, with closures, tuples and assignments to several names first. The
 - [x] Values that need lines of their own: an `if`, a `let`, a `try`, a block or an assignment inside a value, and a chain of comparisons.
 - [x] Texts with values, `end` in an index, an index with many parts, a range with a step, scoped values, `hasmethod`, methods of a value.
 - [x] A comparison of random methods with their converted text.
-- [ ] The tests of the converter, with Julia 1.14 and 1.12.
+- [x] The tests of the converter, with Julia 1.14 and 1.12: 223 of 223 pass in both (2026-12-24, with Giulia aa2bcbf3).
 - [ ] The whole report and the report of the cells, with the new numbers here.
 - [ ] A new count when the types with parameters, such as `Box{Int}`, are on `main` of Giulia.
 
