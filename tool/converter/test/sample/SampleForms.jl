@@ -1,0 +1,178 @@
+# Forms of Julia that have another form in Giulia. Each function gives a value that depends on
+# the order of the steps or on the variables, so its test finds a wrong text.
+
+"Writes a letter down, and gives the value. The letters show the order of the steps."
+note!(letters::Vector{String}, letter::String, value) = (push!(letters, letter); value)
+
+join_letters(letters::Vector{String}) = (text = ""; for letter in letters; text = string(text, letter); end; text)
+
+apply(action::Function, value) = action(value)
+apply_two(action::Function, a, b) = action(a, b)
+
+# ── closures ──
+
+add_all(items::Vector{Int}, more::Int) = (total = 0; each_item(items) do item
+    total += item + more
+end; total)
+
+each_item(action::Function, items::Vector{Int}) = (for item in items; action(item); end; nothing)
+
+hide_name(x::Int) = (y = apply(x -> x + 1, 5); (x, y))
+
+"The two closures and the loop have a variable `value` each."
+function keep_apart(count::Int)
+    for number in 1:count
+        value = number
+    end
+    first_action = () -> (value = "a"; value)
+    second_action = () -> begin
+        value = 2
+        value + 1
+    end
+    return (first_action(), second_action())
+end
+
+"The function assigns `value` too, so the closure changes the variable of the function."
+function share_value()
+    value = 10
+    action = () -> (value = 2; value + 1)
+    before = value
+    return (before, action()::Int, value)
+end
+
+function make_counters()
+    counters = Function[]
+    for number in 1:3
+        start = number * 10
+        push!(counters, () -> (start += 1; start))
+    end
+    counters[1]()
+    return (counters[1]()::Int, counters[2]()::Int)
+end
+
+function call_local(count::Int)
+    double(x) = 2x
+    function walk(n::Int)::Int
+        n == 0 && return 0
+        return 1 + walk(n - 1)
+    end
+    return double(count) + walk(count)
+end
+
+take_apart(pairs::Vector{Tuple{Int, Int}}) = apply_two(((a, b)::Tuple{Int, Int}, c) -> a * b + c, pairs[1], 5)
+ignore_value(value) = apply(_ -> 7, value)
+default_action(value::Int; action = x -> (y = x; y + 1)) = action(value)::Int
+
+# ── tuples ──
+
+swap(a::Int, b::Int) = ((a, b) = (b, a); (a, b))
+nest(value::Tuple{Tuple{Int, Int}, Int}) = (((a, b), c) = value; a + 10b + 100c)
+read_parts(; width = 3, height = 4) = (size = (; width, height, depth = 1); size.width + size.height + size.depth)
+read_fields(label::Label) = ((; size, text) = label; string(text, size))
+get_corner(corner::@NamedTuple{x::Int, y::Int}) = corner.x - corner.y
+take_open(value) = ((a, b) = value; string(b::String, a::Int))
+sum_pairs(values::Vector{Any}) = (total = 0; for (a, b) in values; total += (a::Int) * (b::Int); end; total)
+only_part(a::Int) = (a,)
+rotate!(items::Vector{Int}) = ((items[1], items[2], _) = (items[2], items[1], 0); items)
+
+# ── values with lines of their own ──
+
+"The steps `a`, `b`, `c` and `d` run in this order, also when `c` needs lines."
+function keep_order(is_large::Bool)
+    letters = String[]
+    total = note!(letters, "a", 1)::Int + note!(letters, "b", 2)::Int * (is_large ? note!(letters, "c", 3)::Int : 0) + note!(letters, "d", 4)::Int
+    return string(join_letters(letters), total)
+end
+
+"The right side of `&&` runs only when the left side is true."
+function keep_condition(is_large::Bool)
+    letters = String[]
+    is_good = is_large && (is_large ? note!(letters, "a", true) : false) && !(letters === nothing)
+    is_bad = is_large || begin note!(letters, "b", 1); true end
+    return string(is_good, is_bad, join_letters(letters))
+end
+
+"A variable keeps the value that it had at its place in the call."
+keep_variable(x::Int) = (z = x + (x = 5; x) * 10; (x, z))
+
+function choose_branch(x::Int)
+    letters = String[]
+    result = if x > 10
+        "large"
+    elseif (y = note!(letters, "y", x + 1)::Int; y > 5)
+        string("middle", y)
+    elseif x == 0
+        "zero"
+    else
+        "small"
+    end
+    return string(result, join_letters(letters))
+end
+
+function read_until(items::Vector{Int}, last::Int)
+    place = 0; count = 0
+    while (place += 1; item = items[place]; item != last)
+        item == 2 && continue
+        count += item
+    end
+    return count
+end
+
+function find_divisor(x::Int, y::Int)
+    value = try
+        div(x, y)
+    catch
+        -1
+    end
+    return value + 1
+end
+
+function shadow_let(x::Int)
+    y = let x = x + 1, z = x
+        y = x + z
+        y * 2
+    end
+    z = let; x; end
+    return (x, y, z)
+end
+
+function chain(letters::Vector{String}, x::Int)
+    is_sorted = 1 < note!(letters, "a", x)::Int < note!(letters, "b", 10)::Int
+    return string(is_sorted, join_letters(letters))
+end
+
+"The place of `+=` runs one time."
+function grow_once!(items::Vector{Int}, letters::Vector{String})
+    items[note!(letters, "a", 1)::Int] += 5
+    items[end] -= 1
+    return string(items[1], items[end], join_letters(letters))
+end
+
+leave_early(x) = (y = x === nothing ? (return "none") : x::Int; string("some", y + 1))
+store_value!(items::Vector{Int}) = (last_value = items[1] = 7; last_value + items[1])
+read_ends(items::Vector{Int}, places::Vector{Int}) = items[end] + items[end - 1] * 10 + items[places[end]] * 100
+count_down(count::Int) = (text = ""; for number in count:-2:1; text = "$text$number,"; end; text)
+describe_all(name::String, count::Int) = "$name: $(count + 1) \"$(count > 1 ? "many" : "one")\" \$"
+grow_value!(items::Vector{Int}) = ncodeunits(string(push!(items, 1) === items)) + length(items)
+
+"Giulia has only `end` in an index, and the converter does not write `begin` yet."
+get_start(items::Vector{Int}) = items[begin]
+
+# ── other forms ──
+
+const LEVEL = ScopedValue(1)
+read_level() = LEVEL[]
+raise_level() = with(LEVEL => LEVEL[] + 1) do
+    read_level()
+end
+
+(box::Box)(scale::Int) = box.width * scale
+call_box(box::Box) = box(3)
+
+stop_always(text::String) = error("a stop: ", text)
+stop_or_give(x::Int) = x > 1 ? x : stop_first("small")
+stop_first(text::String) = throw(ErrorException(text))
+
+"These two call each other, so Giulia needs a written result type."
+count_even(n::Int) = n == 0 ? "even" : count_odd(n - 1)
+count_odd(n::Int) = n == 0 ? "odd" : count_even(n - 1)

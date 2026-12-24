@@ -81,7 +81,7 @@ end
 function take_test_sets!(found, make_name, rules::ProgramRules, name::Symbol, origin::TestOrigin, statements)
     kept = Any[]
     push!(found, (name, origin, kept))
-    own = find_variables(rules, Expr(:block, filter(!is_test_set, statements)...))
+    own = find_variables(Expr(:block, filter(!is_test_set, statements)...))
     has_effect = false                                      # whether a statement can have changed something outside of the function
     for statement in statements
         if is_test_set(statement) && !has_effect
@@ -98,11 +98,7 @@ function take_test_sets!(found, make_name, rules::ProgramRules, name::Symbol, or
 end
 
 "The variables that some code makes, also those of its closures."
-function find_variables(rules::ProgramRules, x)
-    c = Conversion(ProgramNames(rules), Main)
-    collect_locals!(c, x)
-    return Set{Symbol}(keys(c.locals))
-end
+find_variables(x) = Set{Symbol}(find_scope_names(x; is_deep = true).assigned)
 
 find_names(x) = x isa Symbol ? Set((x,)) : x isa Expr ? union!(Set{Symbol}(), map(find_names, x.args)...) : Set{Symbol}()
 
@@ -127,7 +123,7 @@ end
 
 function write_check!(c::Conversion, x::Expr)
     length(x.args) == 2 || add_reason!(c, :other_form, "a check with an option")
-    write_line!(c, string("if !", write_part!(c, x.args[2])))
+    write_line!(c, string("if !", write_value!(c, x.args[2])))
     write_check_error!(c, x.args[2])
     return nothing
 end
@@ -153,7 +149,7 @@ function write_throw_check!(c::Conversion, x::Expr)
     is_right, exception = make_temporary!(c), make_temporary!(c)
     write_line!(c, string(is_right, " = false"))
     write_line!(c, "try")
-    write_block!(c, x.args[3], nothing)
+    write_in_scope!(() -> write_block!(c, x.args[3], nothing), c, :block, x.args[3])
     write_line!(c, string("catch ", exception))
     write_line!(c, string("    ", is_right, " = (", exception, " isa ", write_type!(c, x.args[2]), ")"))
     write_line!(c, "end")
@@ -162,7 +158,7 @@ function write_throw_check!(c::Conversion, x::Expr)
     return nothing
 end
 
-"A test set that stays in its function. Its variables are its own in Julia, so a set that makes some is not written yet."
+"A test set that stays in its function. Its variables are its own in Julia, as those of a `let`."
 function write_test_set!(c::Conversion, x::Expr)
     _, body = read_test_set(x)
     if body === nothing
@@ -170,6 +166,5 @@ function write_test_set!(c::Conversion, x::Expr)
         foreach(part -> write_hidden!(c, part), x.args[2:end])
         return nothing
     end
-    get_head(body) === :block && !isempty(find_variables(c.names.rules, body)) && add_reason!(c, :let_block)
-    return write_statement!(c, body, nothing)
+    return write_in_scope!(() -> write_statement!(c, body, nothing), c, :let, body)
 end

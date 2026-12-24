@@ -60,4 +60,62 @@ function test_other()
     @test get_area(Triangle(2, 3)) == 3
 end
 
+function test_forms()
+    @testset "closures" begin
+        @test SampleProgram.add_all([1, 2, 3], 10) == 36
+        @test SampleProgram.hide_name(3) == (3, 6)
+        @test SampleProgram.keep_apart(2) == ("a", 3)
+        @test SampleProgram.share_value() == (10, 3, 2)
+        @test SampleProgram.make_counters() == (12, 21)
+        @test SampleProgram.call_local(4) == 12
+        @test SampleProgram.take_apart([(3, 4)]) == 17
+        @test SampleProgram.ignore_value("a") == 7
+        @test SampleProgram.default_action(3) == 4
+    end
+
+    @testset "tuples" begin
+        @test SampleProgram.swap(1, 2) == (2, 1)
+        @test SampleProgram.nest(((1, 2), 3)) == 321
+        @test SampleProgram.read_parts(height = 5) == 9
+        @test SampleProgram.read_fields(Label(3, "a")) == "a3"
+        @test SampleProgram.get_corner((x = 5, y = 3)) == 2
+        @test SampleProgram.take_open((1, "a")) == "a1"
+        @test SampleProgram.sum_pairs(Any[(1, 2), (3, 4)]) == 14
+        @test SampleProgram.only_part(3) == (3,)
+        @test SampleProgram.rotate!([1, 2, 3]) == [2, 1, 3]
+    end
+
+    @testset "values with lines" begin
+        @test SampleProgram.keep_order(true) == "abcd11"
+        @test SampleProgram.keep_order(false) == "abd5"
+        @test SampleProgram.keep_condition(true) == "truetruea"
+        @test SampleProgram.keep_condition(false) == "falsetrueb"
+        @test SampleProgram.keep_variable(2) == (5, 52)
+        @test SampleProgram.choose_branch(11) == "large"
+        @test SampleProgram.choose_branch(7) == "middle8y"
+        @test SampleProgram.choose_branch(0) == "zeroy"
+        @test SampleProgram.choose_branch(1) == "smally"
+        @test SampleProgram.read_until([1, 2, 3, 9], 9) == 4
+        @test SampleProgram.find_divisor(7, 2) == 4 && SampleProgram.find_divisor(7, 0) == 0
+        @test SampleProgram.shadow_let(3) == (3, 16, 3)
+        @test SampleProgram.chain(String[], 0) == "falsea"
+        @test SampleProgram.chain(String[], 5) == "trueab"
+        @test SampleProgram.grow_once!([1, 2, 3], String[]) == "62a"
+        @test SampleProgram.leave_early(nothing) == "none" && SampleProgram.leave_early(3) == "some4"
+        @test SampleProgram.store_value!([1]) == 14
+        @test SampleProgram.read_ends([1, 2, 3], [2, 1]) == 123
+        @test SampleProgram.count_down(5) == "5,3,1,"
+        @test SampleProgram.describe_all("a", 1) == "a: 2 \"one\" \$"
+        @test SampleProgram.grow_value!([1]) == 6
+    end
+
+    @testset "other forms" begin
+        @test SampleProgram.raise_level() == 2 && SampleProgram.read_level() == 1
+        @test SampleProgram.call_box(Box(2)) == 6
+        @test SampleProgram.stop_or_give(3) == 3
+        @test_throws ErrorException SampleProgram.stop_or_give(1)
+        @test SampleProgram.count_even(3) == "odd"
+    end
+end
+
 end # module

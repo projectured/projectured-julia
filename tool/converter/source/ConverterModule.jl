@@ -15,9 +15,12 @@ The work has these steps, one fragment or more for each:
 - [`LanguageTable.jl`](LanguageTable.jl) — what Giulia has, and the reasons for what
   it does not have.
 - [`GiuliaLibrary.jl`](GiuliaLibrary.jl) — the functions of Julia that the library of Giulia has.
-- [`TypeText.jl`](TypeText.jl), [`ValueText.jl`](ValueText.jl),
-  [`StatementText.jl`](StatementText.jl) and [`DefinitionText.jl`](DefinitionText.jl)
-  — write a definition in the language of Giulia, and collect the reasons on the way.
+- [`VariableScope.jl`](VariableScope.jl) — finds the variables of a method with the scopes of
+  Julia, and gives each one its name in Giulia.
+- [`TypeText.jl`](TypeText.jl), [`ValueText.jl`](ValueText.jl), [`TupleText.jl`](TupleText.jl),
+  [`ClosureText.jl`](ClosureText.jl), [`StatementText.jl`](StatementText.jl) and
+  [`DefinitionText.jl`](DefinitionText.jl) — write a definition in the language of Giulia, and
+  collect the reasons on the way.
 - [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
   function of its own.
 - [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
@@ -37,6 +40,7 @@ name means and what a macro makes.
 module ConverterModule
 
 import Test
+using Base.ScopedValues: ScopedValues, ScopedValue
 using Dates: today
 using SHA: sha256
 
@@ -47,7 +51,10 @@ include("DefinitionReader.jl")
 include("MacroExpansion.jl")
 include("GiuliaLibrary.jl")
 include("TypeText.jl")
+include("VariableScope.jl")
 include("ValueText.jl")
+include("TupleText.jl")
+include("ClosureText.jl")
 include("StatementText.jl")
 include("TestCheck.jl")
 include("Replacement.jl")

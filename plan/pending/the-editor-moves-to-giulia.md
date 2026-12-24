@@ -830,3 +830,44 @@ These points are proposals of the assistant:
   written result type, and the result of two has values of two types.
 - **A fault of Giulia.** An argument without a name and with a default value stopped the server with "the index 0 is outside". The converter does not write this
   form and gives it a reason. The session that works on the server has the small case.
+
+## 18. The forms that Giulia has in another way
+
+> **Status:** in work since 2026-12-24, on the word of the owner. The branch is `converter-forms`.
+
+The owner agreed on 2026-12-24 to two pieces of work: first the cause of the noise in the count, and then the forms that Giulia has and the converter
+did not write, with closures, tuples and assignments to several names first. The owner also decided that Giulia gets fields without a value, such as
+`new{T}()`. So the converter does not rewrite the cell, and such a method counts as not accepted until Giulia has the form.
+
+- [x] The noise: its cause, and the written result types.
+- [x] Closures and local functions, tuples and named tuples, an assignment to several names.
+- [x] Values that need lines of their own: an `if`, a `let`, a `try`, a block or an assignment inside a value, and a chain of comparisons.
+- [x] Texts with values, `end` in an index, an index with many parts, a range with a step, scoped values, `hasmethod`, methods of a value.
+- [ ] The tests of the converter, with Julia 1.14 and 1.12.
+- [ ] The whole report and the report of the cells, with the new numbers here.
+- [ ] A new count when the types with parameters, such as `Box{Int}`, are on `main` of Giulia.
+
+### The noise in the count
+
+Two runs with the same sources gave 5,137 and 5,143 methods. The ten methods that differed all had the reason "a method that calls itself, without a
+written result type". Giulia needs a written result type at one method of a circle of calls. It named the method where its check entered the circle, and the order of its checks
+follows the random numbers of the definitions. So another machine got the message at another method.
+
+The converter now takes this message as a question. It writes the result type and asks again, until no such message stays. So a circle
+is accepted or refused as a whole, and the order does not matter.
+
+### The design
+
+These points are proposals of the assistant:
+
+- **A definition can have a second form.** The converter does not know the types of the values, and Giulia does. So the converter writes the plain form
+  first. When the message of Giulia asks for another form, the converter writes the definition again. Two messages do this today: a missing result type, and a
+  value with an open type that is taken apart. Without this rule, the converter needs a type check of its own, or it writes the long form at each place.
+- **The result type comes from Julia.** Julia finds the result type of the method for the written types of its arguments. When Giulia does not have this type, the
+  text has `Any`. The type is a fact about the Julia program, so it changes no result.
+- **A value with lines keeps the order of Julia.** The lines stand in front of the statement. Each value that Julia computes before them gets a variable first,
+  except a value that no later step can change.
+- **Two variables of Julia never share one name by accident.** The converter finds the variables with the scopes of Julia: a closure, a `let`, a loop and a `try` have variables
+  of their own. Giulia joins two variables with one name in some of these cases, so the second one gets a number, as `x_2`.
+- **A sample with results proves the forms.** [SampleForms.jl](../../tool/converter/test/sample/SampleForms.jl) has a function for each form, and its result shows a wrong order or a wrong variable. The tests run in
+  Julia and in Giulia, and the daily run compares them. A test of the text alone does not find such a fault.

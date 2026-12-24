@@ -57,6 +57,30 @@ server and removes the folder at the end.
 repository, and [cells-report.md](../../tool/converter/cells-report.md) is the one about
 the cells and their tests. The first lines name the commit of both repositories.
 
+## Read the converted text
+
+Most forms of Julia stay as they are. These have another form in Giulia:
+
+| In Julia | In the converted text |
+|---|---|
+| an `if`, a block, a `let` or an assignment inside a value | Lines in front of the statement, and a variable such as `temporary_1` that takes the value. Each value that Julia computes before it gets a variable too, so the order of the steps stays. |
+| a variable of a `let` or of a closure with the name of another variable of the method | A name of its own, such as `x_2`. A closure that changes a variable of the method keeps the name. |
+| a `try` that gives a variable its value | A closure with the `try`, and a call of it. |
+| an argument `(a, b)` of a method, and a tuple inside a tuple, as in `(a, b), c = value` | A variable for the tuple, and then `a, b = temporary_1`. |
+| `(; width, height) = box` | `width = box.width` and `height = box.height` |
+| a loop whose condition needs lines | `while true` with a `break` |
+| a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
+
+Some forms depend on the types, which only the checker of Giulia knows. The converter first writes the plain form. When
+Giulia refuses it with one of these messages, the converter writes the other form and asks again:
+
+| What Giulia says | The other form |
+|---|---|
+| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. |
+| `only a tuple or an array gives its parts, value gives Any` | `a = value[1]` and `b = value[2]` in place of `a, b = value`. |
+
+`ANSWER_FORMS` in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl) has the list of these forms.
+
 ## Put the program into a store
 
 ```bash
@@ -182,12 +206,13 @@ julia --project=environment/all tool/converter/write-day.jl \
 The language of Giulia grows, so a row of the table gets old. The part "The table against Giulia" of a report
 names each difference with an example. All rows are in
 [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl). First write the form in a small text and ask Giulia
-for its answer. Then there are four cases:
+for its answer. Then there are five cases:
 
 | What Giulia does | What to change |
 |---|---|
 | It accepts the form, and the converter already writes the right text. | Remove the reason from the code of the converter, and its row from the table. |
 | It accepts the form, and the converter writes only an example that stands for it. | Write `the converter` as the plan of the row. The definition stays refused until the converter writes the form. |
+| It accepts the form only for some types. | Add the message to `MESSAGE_ROWS`, and the second form to `ANSWER_FORMS`. |
 | It has a function, an operator or a type more. | Add it to `GIULIA_FUNCTIONS`, `GIULIA_OPERATORS` or `GIULIA_TYPES`. |
 | Its checker refuses a definition with a message that no row knows. | Add the form of the message to `MESSAGE_ROWS`. |
 

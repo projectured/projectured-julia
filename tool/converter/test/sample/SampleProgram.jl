@@ -1,6 +1,8 @@
 "A small program for the tests of the converter."
 module SampleProgram
 
+using Base.ScopedValues: ScopedValue, with
+
 "Defines a function that reads one field of a `Label`."
 macro define_reader(name)
     return esc(:($(Symbol(:read_, name))(label::Label) = label.$name))
@@ -39,5 +41,6 @@ const TABLE = Dict{String, Int}()
 const SecondName = Label
 
 include("SampleMethods.jl")
+include("SampleForms.jl")
 
 end # module

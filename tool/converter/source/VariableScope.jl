@@ -1,0 +1,169 @@
+# The variables of a method, with the scopes of Julia.
+#
+# In Julia, a closure, a `let`, the body of a loop and each part of a `try` have variables of
+# their own. An assignment there changes a variable of the code around it when that code has
+# one with this name, and else it makes a new one. Giulia has no `let`, and a variable that a
+# closure assigns is that of the method when the method gives this name a value anywhere. So
+# two variables of Julia with one name can need two names in Giulia.
+
+"""
+The variables that some code makes in its own scope, in the order of the text. `declared` has
+those of a `local`, which are new also when the code around has a variable with this name.
+With `is_deep`, `assigned` also has the variables of all scopes inside, with the arguments of
+the closures.
+"""
+struct ScopeNames
+    is_deep::Bool
+    assigned::Vector{Symbol}
+    declared::Set{Symbol}
+end
+
+function find_scope_names(x; is_deep::Bool = false)
+    names = ScopeNames(is_deep, Symbol[], Set{Symbol}())
+    visit_scope!(names, x)
+    unique!(names.assigned)
+    return names
+end
+
+is_closure(x) = get_head(x) === :-> || get_head(x) === :function && !is_signature(x.args[1])
+is_local_function(x) = get_head(x) === :function && length(x.args) == 2 && is_signature(x.args[1]) || is_short_method(x)
+is_comprehension(x) = get_head(x) in (:comprehension, :typed_comprehension, :generator, :flatten, :filter)
+
+function visit_scope!(names::ScopeNames, x)
+    x isa Expr || return nothing
+    head, items = x.head, x.args
+    visit_inside!(parts...) = names.is_deep && foreach(part -> visit_scope!(names, part), parts)
+    if head in (:quote, :inert, :copyast)
+        nothing
+    elseif is_local_function(x)
+        name = get_signature_call(items[1]).args[1]
+        name isa Symbol && push!(names.assigned, name)
+        names.is_deep && append!(names.assigned, find_argument_names(items[1]))
+        visit_inside!(items[2])
+    elseif is_closure(x)
+        names.is_deep && append!(names.assigned, find_argument_names(items[1]))
+        visit_inside!(items[2:end]...)
+    elseif head === :(=) || haskey(COMPOUND_OPERATORS, head)
+        append!(names.assigned, find_target_names(items[1]))
+        foreach(item -> visit_scope!(names, item), items)
+    elseif head === :tuple || head === :parameters
+        # The `=` in a tuple gives a part its name, and assigns nothing.
+        foreach(item -> visit_scope!(names, get_head(item) === :(=) ? item.args[2] : item), items)
+    elseif head === :local
+        for item in items
+            found = find_target_names(get_head(item) === :(=) ? item.args[1] : item)
+            append!(names.assigned, found)
+            union!(names.declared, found)
+            get_head(item) === :(=) && visit_scope!(names, item.args[2])
+        end
+    elseif head === :for
+        for part in get_loop_parts(items[1])
+            names.is_deep && append!(names.assigned, find_target_names(part.args[1]))
+            visit_scope!(names, part.args[2])
+        end
+        visit_inside!(items[2])
+    elseif head === :while
+        visit_scope!(names, items[1])
+        visit_inside!(items[2])
+    elseif head === :try
+        names.is_deep && items[2] isa Symbol && push!(names.assigned, items[2])
+        visit_inside!(items...)
+    elseif head === :let
+        names.is_deep && append!(names.assigned, filter(item -> item isa Symbol, get_let_parts(items[1])))
+        visit_inside!(items...)
+    elseif is_comprehension(x) || is_test_set(x) || is_test_mark(x) && items[1].name === Symbol("@test_throws")
+        visit_inside!(items...)
+    else
+        foreach(item -> visit_scope!(names, item), items)
+    end
+    return nothing
+end
+
+get_loop_parts(iteration) = get_head(iteration) === :block ? filter(part -> !(part isa LineNumberNode), iteration.args) : Any[iteration]
+get_let_parts(bindings) = get_head(bindings) === :block ? filter(part -> !(part isa LineNumberNode), bindings.args) : Any[bindings]
+
+"The variables that the left side of an assignment names."
+function find_target_names(target)
+    target isa Symbol && return Symbol[target]
+    get_head(target) in (:(::), :...) && return find_target_names(target.args[1])
+    get_head(target) in (:tuple, :parameters) || return Symbol[]
+    return reduce(vcat, (find_target_names(get_head(part) in (:kw, :(=)) ? part.args[1] : part) for part in target.args); init = Symbol[])
+end
+
+"The arguments of a method or of a closure, also those with a default value and the parts of a tuple."
+function find_argument_names(signature)
+    return reduce(vcat, map(find_names_of_argument, get_signature_arguments(signature)); init = Symbol[])
+end
+
+function get_signature_arguments(signature)
+    while get_head(signature) === :where || get_head(signature) === :(::) && get_head(signature.args[1]) in (:call, :tuple, :where)
+        signature = signature.args[1]
+    end
+    arguments = get_head(signature) === :call ? signature.args[2:end] : get_head(signature) in (:tuple, :block) ? signature.args : Any[signature]
+    return filter(argument -> !(argument isa LineNumberNode), arguments)
+end
+
+function find_names_of_argument(argument)
+    argument isa Symbol && return Symbol[argument]
+    head = get_head(argument)
+    head in (:kw, :(=), :...) && return find_names_of_argument(argument.args[1])
+    head === :(::) && return length(argument.args) == 2 ? find_names_of_argument(argument.args[1]) : Symbol[]
+    head in (:parameters, :tuple) && return reduce(vcat, map(find_names_of_argument, argument.args); init = Symbol[])
+    return Symbol[]
+end
+
+"""
+Give a variable of Julia its name in Giulia. `kind` says where the variable lives:
+
+- `:method`: an argument, or a variable of the method itself.
+- `:let`: a variable of a `let`. Giulia has no `let`, so no other variable can have its name.
+- `:block`: a variable of the body of a loop or of a part of a `try`. Two such bodies can use one name.
+- `:closure`: a variable that a closure makes. Two closures can use one name.
+- `:argument`: an argument of a closure. It hides each other variable with its name, as in Julia.
+"""
+function add_variable!(c::Conversion, name::Symbol, kind::Symbol)
+    plain = make_plain_name(name)
+    can_share = kind in (:block, :closure)
+    function is_free(text)
+        text in RESERVED_NAMES && return false
+        any(((other, taken),) -> taken == text && (other !== name || kind !== :argument), c.locals) && return false
+        kind === :argument && return true
+        return can_share ? get(c.variable_kinds, text, kind) === kind : !haskey(c.variable_kinds, text)
+    end
+    text = is_free(plain) ? plain : first(string(plain, "_", number) for number in Iterators.countfrom(2) if is_free(string(plain, "_", number)))
+    kind === :argument || (c.variable_kinds[text] = kind)
+    return c.locals[name] = text
+end
+
+"Whether a name has only the letter `_`. Julia gives such a variable no value."
+is_unused_name(name) = all(==('_'), string(name))
+
+"""
+Call `write` with the variables of a scope: the names of `arguments`, and those that the code
+`parts` makes in its own scope. After it, the names mean what they did before.
+"""
+function write_in_scope!(write, c::Conversion, kind::Symbol, parts...; arguments = Symbol[])
+    before = c.locals
+    c.locals = copy(before)
+    foreach(name -> is_unused_name(name) || add_variable!(c, name, kind === :closure ? :argument : kind), unique(arguments))
+    for part in parts
+        names = find_scope_names(part)
+        for name in names.assigned
+            (name in arguments || is_unused_name(name)) && continue
+            name in names.declared || !haskey(c.locals, name) || continue
+            add_variable!(c, name, kind)
+        end
+    end
+    result = write()
+    c.locals = before
+    return result
+end
+
+"The variables that some closure in `x` assigns. A call of the closure can change them."
+function find_shared_names(x)
+    found = Set{Symbol}()
+    visit(part) = part isa Expr && !(part.head in (:quote, :inert)) &&
+        (is_closure(part) || is_local_function(part) ? union!(found, find_scope_names(part.args[end]; is_deep = true).assigned) : foreach(visit, part.args))
+    visit(x)
+    return found
+end

@@ -1,18 +1,59 @@
 # The text of a value. A form that Giulia does not have adds its reason, and its text is
 # then a short example of the form, so that Giulia refuses it for the same cause.
+#
+# In Julia, an `if`, a block and an assignment have a value, and in Giulia they are only
+# statements. So a value can need lines of its own. They stand in front of the statement with
+# the value, and a variable takes the value there.
 
-"The name of a variable in Giulia."
-function get_local_name!(c::Conversion, name::Symbol)
-    return get!(c.locals, name) do
-        plain = make_plain_name(name)
-        is_taken(text) = text in RESERVED_NAMES || text in values(c.locals)
-        is_taken(plain) || return plain
-        first(string("$(plain)_$number") for number in Iterators.countfrom(2) if !is_taken("$(plain)_$number"))
+"Call `write`, and give its result and the lines that it wrote."
+function capture_lines!(write, c::Conversion)
+    before = c.lines
+    c.lines = String[]
+    result = write()
+    lines = c.lines
+    c.lines = before
+    return result, lines
+end
+
+"Lines that stand one step deeper. A line with a closure has more than one line of text."
+indent_lines(lines) = [string("    ", replace(line, "\n" => "\n    ")) for line in lines]
+
+"Give the value `text` a variable, and give the name of it."
+function keep_value!(c::Conversion, text::String)
+    temporary = make_temporary!(c)
+    write_line!(c, string(temporary, " = ", text))
+    return temporary
+end
+
+"Whether the text of the value `x` gives the same value after the code `later` ran."
+function is_fixed(c::Conversion, x, text::String, later)
+    occursin(r"^temporary_\d+$", text) && return true
+    x isa Symbol && haskey(c.locals, x) && return !(x in c.shared_names) && !any(part -> x in find_scope_names(part; is_deep = true).assigned, later)
+    return !(x isa Expr) || find_global(c, x) !== nothing
+end
+
+"""
+Write `items`, which Julia computes from left to right, and give their texts. `write` gives
+the text of one item. When an item needs lines, each value before it gets a variable in front
+of them, so the order stays.
+"""
+function write_in_order!(write, c::Conversion, items)
+    texts = String[]
+    for (index, item) in enumerate(items)
+        text, lines = capture_lines!(() -> write(item), c)
+        if !isempty(lines)
+            for place in 1:index-1
+                is_fixed(c, items[place], texts[place], items[index:end]) || (texts[place] = keep_value!(c, texts[place]))
+            end
+            append!(c.lines, lines)
+        end
+        push!(texts, text)
     end
+    return texts
 end
 
 "Write the values of `items`, and give their texts."
-write_values!(c::Conversion, items) = String[write_value!(c, item) for item in items if !(item isa LineNumberNode)]
+write_values!(c::Conversion, items) = write_in_order!(item -> write_value!(c, item), c, filter(item -> !(item isa LineNumberNode), items))
 
 function write_value!(c::Conversion, x)::String
     x isa Expr && return write_expression!(c, x)
@@ -35,8 +76,8 @@ function write_literal!(c::Conversion, x)
     x isa String && return write_text!(c, x)
     x isa Char && return write_character!(c, x)
     x isa Pair && return write_value!(c, Expr(:call, GlobalRef(Base, :(=>)), wrap_literal(x[1]), wrap_literal(x[2])))
-    x isa NamedTuple && return add_form!(c, :named_tuple, "(a = 1, b = 2)", map(wrap_literal, values(x))...)
-    x isa Tuple && return add_form!(c, :tuple, "(1, 2)", map(wrap_literal, x)...)
+    x isa NamedTuple && return write_value!(c, Expr(:tuple, Expr(:parameters, (Expr(:kw, name, wrap_literal(value)) for (name, value) in pairs(x))...)))
+    x isa Tuple && return write_value!(c, Expr(:tuple, map(wrap_literal, x)...))
     add_reason!(c, :other_form, string("a literal of the type ", nameof(typeof(x))))
     return "0"
 end
@@ -128,39 +169,41 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :call && return write_call!(c, x)
     head === :. && return write_dot!(c, x)
     head === :ref && return write_index!(c, x)
-    if head === :&& || head === :||
-        is_jump(items[2]) && add_reason!(c, :jump_in_value)
-        return string("(", write_value!(c, items[1]), " ", head, " ", is_jump(items[2]) ? "true" : write_value!(c, items[2]), ")")
-    end
+    (head === :&& || head === :||) && return write_junction!(c, x)
     head === :comparison && return write_comparison!(c, items)
     head === :vect && return isempty(items) ? "Any[]" : string("[", join(write_values!(c, items), ", "), "]")
-    head === :string && return add_form!(c, :interpolation, "\"\$(value)\"", items...)
+    head === :string && return write_interpolation!(c, items)
     head === :tuple && return write_tuple!(c, items)
-    head === :parameters && return add_form!(c, :named_tuple, "(; a = 1)")
+    head === :parameters && return write_tuple!(c, Any[x])
     head === :(::) && return length(items) == 2 ? string("(", write_value!(c, items[1]), "::", write_type!(c, items[2]), ")") : add_form!(c, :other_form, "0", detail = "`::Type` as a value")
     head === :curly && return get_head(x.args[1]) === nothing && x.args[1] === :Union ? (add_reason!(c, :type_as_value); write_type!(c, x)) : write_type!(c, x)
-    head in (:->, :function, :do) && return write_closure!(c, x)
-    head in (:comprehension, :generator, :typed_comprehension, :flatten, :filter) && return write_comprehension!(c, x)
-    if head === :block
-        parts = filter(part -> !(part isa LineNumberNode), items)
-        length(parts) == 1 && return write_value!(c, parts[1])
-        isempty(parts) && return "nothing"
+    if head === :do
+        # The closure is the first value of the call.
+        call = items[1]
+        is_options(argument) = get_head(argument) === :parameters
+        return write_value!(c, Expr(:call, call.args[1], filter(is_options, call.args[2:end])..., items[2], filter(!is_options, call.args[2:end])...))
     end
-    if head in (:block, :let, :try, :for, :while)
-        add_reason!(c, :block_in_value)
-        write_hidden!(c, x)
-        return "(begin 0 end)"
+    is_closure(x) && return write_closure!(c, x)
+    if is_local_function(x)
+        write_local_function!(c, x)
+        return write_value!(c, get_signature_call(items[1]).args[1])
     end
-    if head === :if || head === :elseif
-        add_reason!(c, :condition_in_value)
-        write_condition_parts!(c, x)
-        return "(true ? 1 : 2)"
+    is_comprehension(x) && return write_comprehension!(c, x)
+    head === :block && return write_block_value!(c, items)
+    if head in (:if, :elseif, :let, :try)
+        temporary = make_temporary!(c)
+        write_statement!(c, x, temporary)
+        return temporary
     end
-    head in (:return, :break, :continue) && return add_form!(c, :jump_in_value, "(return 1)", items...)
+    if head in (:for, :while, :return, :break, :continue, :local)
+        write_statement!(c, x, nothing)
+        return "nothing"
+    end
     if head === :(=) || haskey(COMPOUND_OPERATORS, head)
-        add_reason!(c, :assignment_in_value)
-        write_hidden!(c, x)
-        return "(value = 1)"
+        is_name = items[1] isa Symbol
+        temporary = is_name ? nothing : make_temporary!(c)
+        write_statement!(c, x, temporary)
+        return is_name ? write_value!(c, items[1]) : temporary
     end
     head === :kw && return write_value!(c, items[2])
     head === :... && return add_form!(c, :splat, "f(items...)", items[1])
@@ -179,6 +222,47 @@ function write_expression!(c::Conversion, x::Expr)::String
     return add_form!(c, :other_form, "0", detail = head)
 end
 
+"The text of the last value of a block. The other parts are lines in front of it."
+function write_block_value!(c::Conversion, items)
+    parts = filter(part -> !(part isa LineNumberNode), items)
+    isempty(parts) && return "nothing"
+    foreach(part -> write_statement!(c, part, nothing), parts[1:end-1])
+    return write_value!(c, parts[end])
+end
+
+"""
+`a && b` and `a || b` as a value. When `b` needs lines, they stand in an `if`, because they
+must not run without `a`.
+"""
+function write_junction!(c::Conversion, x::Expr)
+    left = write_value!(c, x.args[1])
+    count = c.temporary_count
+    temporary = make_temporary!(c)
+    _, lines = capture_lines!(() -> write_block!(c, x.args[2], temporary), c)
+    start = string("    "^(c.depth + 1), temporary, " = ")
+    if length(lines) == 1 && startswith(lines[1], start)
+        c.temporary_count = count
+        return string("(", left, " ", x.head, " ", chopprefix(lines[1], start), ")")
+    end
+    write_line!(c, string("if ", x.head === :&& ? left : string("!", left)))
+    append!(c.lines, lines)
+    write_line!(c, "else")
+    write_line!(c, string("    ", temporary, " = ", x.head === :|| ))
+    write_line!(c, "end")
+    return temporary
+end
+
+"A text with values in it. The code between `$(` and `)` stays in one line."
+function write_interpolation!(c::Conversion, items)
+    is_text(item) = item isa String
+    values = write_in_order!(c, filter(!is_text, items)) do item
+        text = write_value!(c, item)
+        return occursin('\n', text) ? keep_value!(c, text) : text
+    end
+    parts = map(item -> is_text(item) ? chop(write_text!(c, item); head = 1, tail = 1) : string("\$(", popfirst!(values), ")"), items)
+    return string('"', join(parts), '"')
+end
+
 "Collect the reasons of a statement in the place of a value, and keep its lines out of the text."
 function write_hidden!(c::Conversion, x)
     lines, depth = c.lines, c.depth
@@ -187,14 +271,6 @@ function write_hidden!(c::Conversion, x)
     c.lines, c.depth = lines, depth
     return nothing
 end
-
-function write_condition_parts!(c::Conversion, x)
-    write_value!(c, x.args[1])
-    foreach(branch -> write_hidden!(c, branch), x.args[2:end])
-end
-
-is_jump(x) = get_head(x) in (:return, :break, :continue) || get_head(x) === :block && any(is_jump, x.args) ||
-    get_head(x) === :symbolicgoto
 
 function write_dot!(c::Conversion, x::Expr)
     items = x.args
@@ -214,70 +290,58 @@ function write_index!(c::Conversion, x::Expr)
         text = write_type!(c, target)
         return string(text, "[", join(write_values!(c, indices), ", "), "]")
     end
-    base = write_value!(c, target)
-    isempty(indices) && return string(base, "[]")
-    if length(indices) > 1
-        return add_form!(c, :many_indices, string(base, "[1, 1]"), filter(index -> !mentions_name(index, (:end, :begin)), indices)...)
+    isempty(indices) && return string(write_value!(c, target), "[]")
+    texts, lines = capture_lines!(c) do
+        write_in_order!(c, x.args) do item
+            item === target ? write_value!(c, item) : write_one_index!(c, item)
+        end
     end
-    index = indices[1]
-    if mentions_name(index, (:end, :begin)) && !(get_head(index) === :call && any(part -> get_head(part) === :ref, index.args))
-        add_reason!(c, :end_in_index)
-        get_head(index) === :call && index.args[1] === :(:) && add_reason!(c, :range)
-        return string(base, "[end]")
-    end
-    index === :(:) && return add_form!(c, :range, string(base, "[:]"))
-    return string(base, "[", write_value!(c, index), "]")
+    # The lines stand in front of the statement, where `end` means nothing.
+    isempty(lines) || !any(index -> mentions_name(index, (:end,)), indices) || add_reason!(c, :end_in_index)
+    append!(c.lines, lines)
+    return string(texts[1], "[", join(texts[2:end], ", "), "]")
 end
 
+"The text of an index, where `end` is the last index of the value in front of it."
+function write_one_index!(c::Conversion, index)
+    index === :(:) && return add_form!(c, :range, ":")
+    mentions_name(index, (:end, :begin)) || return write_value!(c, index)
+    has_closure(x) = x isa Expr && (is_closure(x) || is_comprehension(x) || any(has_closure, x.args))
+    (mentions_name(index, (:begin,)) || has_closure(index)) && add_reason!(c, :end_in_index)
+    before = c.locals
+    c.locals = merge(before, Dict(:end => "end", :begin => "begin"))
+    text = write_value!(c, index)
+    c.locals = before
+    return text
+end
+
+"A chain such as `a < b < c`. A value in the middle runs one time, so it gets a variable when it is no simple value."
 function write_comparison!(c::Conversion, items)
-    all(is_simple, items[3:2:end-2]) || add_reason!(c, :chained_comparison)
-    pairs = [write_value!(c, Expr(:call, items[index+1], items[index], items[index+2])) for index in 1:2:length(items)-2]
-    return string("(", join(pairs, " && "), ")")
-end
-
-function write_tuple!(c::Conversion, items)
-    is_named = any(item -> get_head(item) in (:(=), :parameters, :kw), items)
-    is_named || return add_form!(c, :tuple, "(1, 2)", items...)
-    add_reason!(c, :named_tuple)
-    for item in items, part in (get_head(item) === :parameters ? item.args : (item,))
-        get_head(part) === :... && add_reason!(c, :splat)
-        write_value!(c, get_head(part) in (:(=), :kw) ? part.args[2] : get_head(part) === :... ? part.args[1] : part)
+    if all(is_simple, items[3:2:end-2])
+        pairs = [Expr(:call, items[index+1], items[index], items[index+2]) for index in 1:2:length(items)-2]
+        return write_value!(c, foldr((left, right) -> Expr(:&&, left, right), pairs))
     end
-    return "(a = 1, b = 2)"
-end
-
-function write_closure!(c::Conversion, x::Expr)
-    add_reason!(c, :closure)
-    if x.head === :do
-        call = write_value!(c, x.args[1])
-        write_closure!(c, x.args[2])
-        return call
-    end
-    head, body = x.args[1], x.args[end]
-    if length(x.args) == 2
-        write_signature_parts!(c, x.head === :-> && !(get_head(head) in (:tuple, :where, :block)) ? Expr(:tuple, head) : head)
-        write_hidden!(c, body)
-    end
-    return "(value -> value)"
+    first_value, middle = make_variable!(c), make_variable!(c)
+    write_statement!(c, Expr(:(=), first_value, items[1]), nothing)
+    write_statement!(c, Expr(:(=), middle, items[3]), nothing)
+    rest = length(items) == 5 ? Expr(:call, items[4], middle, items[5]) : Expr(:comparison, middle, items[4:end]...)
+    return write_value!(c, Expr(:&&, Expr(:call, items[2], first_value, middle), rest))
 end
 
 function write_comprehension!(c::Conversion, x::Expr)
     add_reason!(c, :comprehension)
+    names = find_scope_names(x; is_deep = true).assigned
     visit(part) = get_head(part) in (:comprehension, :generator, :flatten, :filter) ? foreach(visit, part.args) :
         get_head(part) === :typed_comprehension ? (write_type!(c, part.args[1]); foreach(visit, part.args[2:end])) :
-        get_head(part) === :(=) ? (get_head(part.args[1]) === :tuple && add_reason!(c, :destructuring); write_iterated!(c, part.args[2])) :
-        (write_value!(c, part); nothing)
-    visit(x)
+        get_head(part) === :(=) ? write_iterated!(c, part.args[2]) : write_value!(c, part)
+    capture_lines!(() -> write_in_scope!(() -> visit(x), c, :closure; arguments = names), c)
     return "[value for value in values]"
 end
 
 "The text of the values of a loop: a range or a list."
 function write_iterated!(c::Conversion, x)
-    if get_head(x) === :call && x.args[1] === :(:)
-        length(x.args) == 3 && return string(write_value!(c, x.args[2]), ":", write_value!(c, x.args[3]))
-        return add_form!(c, :range_with_step, "1:2:3", x.args[2:end]...)
-    end
-    return write_value!(c, x)
+    is_range = get_head(x) === :call && x.args[1] === :(:) && length(x.args) in (3, 4)
+    return is_range ? join(write_values!(c, x.args[2:end]), ":") : write_value!(c, x)
 end
 
 function write_call!(c::Conversion, x::Expr)::String
@@ -318,7 +382,9 @@ function write_call!(c::Conversion, x::Expr)::String
     elseif meaning.value === invoke && length(arguments) >= 2 && !is_options(arguments[1]) && get_head(arguments[2]) === :curly
         return write_invoke!(c, arguments[1], arguments[2].args[2:end], arguments[3:end])
     end
-    meaning.value === Symbol && length(arguments) != 1 && return add_form!(c, :library_function, "Symbol(1, 2)", arguments...; detail = "Symbol with several values")
+    if meaning.value === Symbol && length(arguments) != 1
+        return string("Symbol(string(", write_arguments!(c, arguments), "))")
+    end
     if meaning.value === String && !(length(arguments) == 1 && get_head(arguments[1]) === :call && arguments[1].args[1] === :copy)
         return add_form!(c, :library_function, "String(value)", arguments...; detail = "String")
     end
@@ -340,7 +406,7 @@ end
 "The call of a value that is no function with a name, such as `action(x)` or `cell.compute(x)`."
 function write_value_call!(c::Conversion, callee, arguments)
     any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :call_of_value)
-    return string(write_value!(c, callee), "(", write_arguments!(c, arguments), ")")
+    return write_arguments!(c, arguments; callee)
 end
 
 "The types and the values of the arguments of `@invoke f(a::Int, b)`. An argument without a type gives `typeof(b)`."
@@ -378,13 +444,38 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value in (round, reinterpret) && length(arguments) == 2 && !has_splat && is_type_name(c, arguments[1])
         return string(thing[2], "(", write_type!(c, arguments[1]), ", ", write_value!(c, arguments[2]), ")")
     elseif value === error && length(arguments) != 1
-        return add_form!(c, :library_function, "error(1, 2)", arguments...; detail = "error with several values")
+        return string("error(string(", write_arguments!(c, arguments), "))")
+    elseif value === hasmethod && length(arguments) == 2 && get_head(arguments[2]) === :curly
+        return write_method_question!(c, arguments[1], arguments[2].args[2:end])
+    elseif value === ScopedValues.with && !has_splat && length(arguments) >= 2 && all(is_pair, arguments[2:end])
+        texts = write_values!(c, [arguments[1]; [part for pair in arguments[2:end] for part in pair.args[2:3]]])
+        return string("with(", join([texts[1]; [string(texts[place], " => ", texts[place+1]) for place in 2:2:length(texts)]], ", "), ")")
+    elseif value in SILENT_FUNCTIONS
+        write_line!(c, string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")"))
+        return "nothing"
+    elseif value === push! && !has_splat
+        # `push!` gives no value in Giulia, and its list in Julia.
+        texts = write_values!(c, arguments)
+        list = is_simple(arguments[1]) ? texts[1] : keep_value!(c, texts[1])
+        write_line!(c, string("push!(", join([list; texts[2:end]], ", "), ")"))
+        return list
     elseif haskey(GIULIA_FUNCTIONS, value)
         any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :library_function, string(thing[2], " with keywords"))
         return string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")")
     end
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
     return string(make_plain_name(thing[2]), "(", write_arguments!(c, arguments), ")")
+end
+
+is_pair(x) = get_head(x) === :call && length(x.args) == 3 && x.args[1] in (:(=>), GlobalRef(Base, :(=>)))
+
+"`hasmethod` asks for a method of a function of the program, with the types in the text."
+function write_method_question!(c::Conversion, callee, types)
+    meaning = find_global(c, callee)
+    is_own = meaning !== nothing && meaning.kind === :function && is_own_thing(c.names, meaning.thing)
+    is_own ? add_need!(c, meaning.thing) : add_reason!(c, :question_for_method)
+    texts = [get_head(type) === :call ? write_value!(c, type) : write_type!(c, type) for type in types]
+    return string("hasmethod(", write_value!(c, callee), ", Tuple{", join(texts, ", "), "})")
 end
 
 """
@@ -398,15 +489,8 @@ function add_library_need!(c::Conversion, meaning::Meaning, arguments)
     add_need!(c, thing, count)
     count == -1 || count in found.counts || has_own_method(c.names, meaning.value, fill(Any, count)) || add_reason!(c, :library_method, string(thing[2], " with ", count, count == 1 ? " value" : " values"))
     keywords = [keyword for argument in arguments for keyword in (get_head(argument) === :parameters ? argument.args : (argument,)) if get_head(keyword) === :kw || get_head(argument) === :parameters]
-    all(keyword -> get_keyword_name(keyword) in found.keywords, keywords) || has_own_method(c.names, meaning.value, (Vararg{Any},)) || add_reason!(c, :library_method, string(thing[2], " with keywords"))
+    all(keyword -> string(first(split_keyword(keyword))) in found.keywords, keywords) || has_own_method(c.names, meaning.value, (Vararg{Any},)) || add_reason!(c, :library_method, string(thing[2], " with keywords"))
     return nothing
-end
-
-"The name of a keyword in a call, or `nothing` for a list of keywords with `...`."
-function get_keyword_name(x)
-    get_head(x) === :... && return nothing
-    name = get_head(x) === :kw ? x.args[1] : get_head(x) === :. ? x.args[2].value : x
-    return string(name)
 end
 
 is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothing && meaning.kind in (:type, :type_value))
@@ -414,27 +498,46 @@ is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothi
 "A value behind a prefix operator. The text of an operator has its own parentheses."
 write_operand!(c::Conversion, x) = write_value!(c, x)
 
-function write_arguments!(c::Conversion, arguments)
-    positional = String[]; named = String[]
+"""
+The text of the arguments of a call. Julia computes the values in their order, and then those of
+the keywords. With `callee`, the text is that of the whole call, whose function is a value too.
+"""
+function write_arguments!(c::Conversion, arguments; callee = nothing)
+    values = callee === nothing ? Any[] : Any[callee]
+    named = Any[]; names = String[]; lists = Set{Int}()     # the places of the values with `...`
     for argument in arguments
-        if get_head(argument) === :parameters
-            for keyword in argument.args; push!(named, write_keyword!(c, keyword)); end
-        elseif get_head(argument) === :kw
-            push!(named, write_keyword!(c, argument))
+        if get_head(argument) === :parameters || get_head(argument) === :kw
+            for keyword in (get_head(argument) === :kw ? (argument,) : argument.args)
+                name, value = split_keyword(keyword)
+                name === nothing && add_reason!(c, get_head(keyword) === :... ? :splat : :named_tuple)
+                push!(named, value)
+                push!(names, name === nothing ? "" : string(make_plain_name(name), " = "))
+            end
         elseif get_head(argument) === :...
             add_reason!(c, :splat)
-            push!(positional, string(write_value!(c, argument.args[1]), "..."))
+            push!(values, argument.args[1])
+            push!(lists, length(values))
         else
-            push!(positional, write_value!(c, argument))
+            push!(values, argument)
         end
     end
-    return isempty(named) ? join(positional, ", ") : string(join(positional, ", "), "; ", join(named, ", "))
+    texts = write_values!(c, [values; named])
+    foreach(place -> texts[place] = string(texts[place], "..."), lists)
+    rest = [name == "" ? string(text, "...") : string(name, text) for (name, text) in zip(names, texts[length(values)+1:end])]
+    first_place = callee === nothing ? 1 : 2
+    text = join(texts[first_place:length(values)], ", ")
+    isempty(rest) || (text = string(text, "; ", join(rest, ", ")))
+    return callee === nothing ? text : string(texts[1], "(", text, ")")
 end
 
-function write_keyword!(c::Conversion, x)
-    get_head(x) === :kw && return string(make_plain_name(x.args[1] isa Symbol ? x.args[1] : :name), " = ", write_value!(c, x.args[2]))
-    get_head(x) === :... && (add_reason!(c, :splat); return string(write_value!(c, x.args[1]), "..."))
-    name = get_head(x) === :. ? x.args[2].value : x
-    name isa Symbol || (add_reason!(c, :named_tuple); return "a = 1")
-    return string(make_plain_name(name), " = ", write_value!(c, x))
+"""
+The name and the value of a keyword: of `a = 1`, of `a`, and of `point.a`. The name is
+`nothing` for a list of keywords with `...`, and for one whose name is a value.
+"""
+function split_keyword(x)
+    head = get_head(x)
+    head in (:kw, :(=)) && return x.args[1] isa Symbol ? x.args[1] : nothing, x.args[2]
+    x isa Symbol && return x, x
+    head === :. && x.args[2] isa QuoteNode && return x.args[2].value, x
+    return nothing, head === :... ? x.args[1] : head === :call ? x.args[end] : x
 end

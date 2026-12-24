@@ -1,0 +1,88 @@
+# The text of tuples, of tuples with names, and of a value that is taken apart.
+
+function write_tuple!(c::Conversion, items)
+    is_named = any(item -> get_head(item) in (:(=), :parameters, :kw), items)
+    if !is_named
+        any(item -> get_head(item) === :..., items) && return add_form!(c, :splat, "(items...,)", (get_head(item) === :... ? item.args[1] : item for item in items)...)
+        texts = write_values!(c, items)
+        return length(texts) == 1 ? string("(", texts[1], ",)") : string("(", join(texts, ", "), ")")
+    end
+    parts = [part for item in items for part in (get_head(item) === :parameters ? item.args : (item,))]
+    split = map(split_keyword, parts)
+    for (part, (name, _)) in zip(parts, split)
+        name === nothing && add_reason!(c, get_head(part) === :... ? :splat : :named_tuple)
+    end
+    texts = write_values!(c, last.(split))
+    names = [name === nothing ? "a" : make_plain_name(name) for (name, _) in split]
+    isempty(parts) && return "(;)"
+    return string("(", join((string(name, " = ", text) for (name, text) in zip(names, texts)), ", "), length(parts) == 1 ? ",)" : ")")
+end
+
+"""
+Write `target = value` for a tuple on the left side, such as `a, b = value`. The text of the
+value is there already. Giulia takes names, fields and elements on the left side. Each other
+part, such as the tuple in `(a, b), c = value`, gets a variable first.
+"""
+function write_parts!(c::Conversion, target::Expr, text::String)
+    if get_head(target.args[1]) === :parameters || target.head === :parameters
+        return write_named_parts!(c, target.head === :parameters ? target.args : target.args[1].args, text)
+    end
+    inner = Pair{String, Expr}[]
+    names = write_in_order!(c, target.args) do part
+        return write_part_target!(c, inner, part)
+    end
+    if :by_index in c.forms
+        list = occursin(r"^\w+$", text) ? text : keep_value!(c, text)
+        foreach(((place, name),) -> name == "_" || write_line!(c, string(name, " = ", list, "[", place, "]")), enumerate(names))
+    else
+        write_line!(c, string(length(names) == 1 ? string("(", names[1], ",)") : join(names, ", "), " = ", text))
+    end
+    foreach(((name, part),) -> write_parts!(c, part, name), inner)
+    return nothing
+end
+
+"The text of one part of the left side. A tuple in it gets a variable, and `inner` gets both."
+function write_part_target!(c::Conversion, inner, part)
+    part isa Symbol && return is_unused_name(part) ? "_" : write_target_name!(c, part)
+    if get_head(part) === :tuple
+        push!(inner, make_temporary!(c) => part)
+        return first(last(inner))
+    elseif get_head(part) === :...
+        add_reason!(c, :splat)
+        return write_part_target!(c, inner, part.args[1])
+    elseif get_head(part) === :(::)
+        add_reason!(c, :type_assertion)
+        write_type!(c, part.args[2])
+        return write_part_target!(c, inner, part.args[1])
+    end
+    return write_value!(c, part)
+end
+
+"`(; a, b) = value` reads the fields with these names."
+function write_named_parts!(c::Conversion, parts, text::String)
+    list = occursin(r"^\w+$", text) ? text : keep_value!(c, text)
+    for part in parts
+        name = part isa Symbol ? part : get_head(part) === :(::) && part.args[1] isa Symbol ? (add_reason!(c, :type_assertion); part.args[1]) : nothing
+        name === nothing ? add_reason!(c, :splat) : write_line!(c, string(write_target_name!(c, name), " = ", list, ".", make_plain_name(name)))
+    end
+    return nothing
+end
+
+"The type of a tuple. Giulia has a tuple type only with a known count of parts."
+function write_tuple_type!(c::Conversion, value)
+    if value === NamedTuple
+        return "NamedTuple"
+    elseif !(value isa DataType)
+        add_reason!(c, :type_parameter)
+        add_parameter_needs!(c, Base.unwrap_unionall(value))
+        return value <: NamedTuple ? "NamedTuple" : "Tuple{TypeParameter}"
+    elseif value <: NamedTuple
+        names, types = value.parameters
+        parts = [string(make_plain_name(name), "::", write_type_value!(c, type)) for (name, type) in zip(names, types.parameters)]
+        return string("@NamedTuple{", join(parts, ","), "}")
+    elseif any(part -> part isa Core.TypeofVararg, value.parameters)
+        add_reason!(c, :open_tuple)
+        return "Tuple"
+    end
+    return string("Tuple{", join([write_type_value!(c, part) for part in value.parameters], ","), "}")
+end

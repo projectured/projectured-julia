@@ -36,7 +36,8 @@ end
 """
 The names of the things of one program in Giulia, and what the converter asked Julia before.
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
-library of Giulia that the program starts with.
+library of Giulia that the program starts with. `stopping` has the functions of the program that
+never give a value.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -45,9 +46,10 @@ struct ProgramNames
     own_modules::Dict{Module, Bool}
     tests::Dict{Thing, TestOrigin}
     library::GiuliaLibrary
+    stopping::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library)
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -153,15 +155,23 @@ mutable struct Conversion
     lines::Vector{String}
     depth::Int
     temporary_count::Int
+    variable_kinds::Dict{String, Symbol}        # where the variable with each name lives
+    shared_names::Set{Symbol}                   # the variables that a closure assigns
+    local_functions::Set{String}
+    forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
 end
 
-Conversion(names::ProgramNames, owner::Module) = Conversion(names, owner, Dict(), Set(), Dict(), Set(), String[], 0, 0)
+Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
+    Conversion(names, owner, Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), Set(), forms)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
 add_need!(c::Conversion, thing::Thing, count::Int = -1) = (push!(c.needs, Need(thing, count)); nothing)
 write_line!(c::Conversion, text) = (push!(c.lines, string("    "^c.depth, text)); nothing)
 make_temporary!(c::Conversion) = string("temporary_", c.temporary_count += 1)
+
+"A new variable for code that the converter makes."
+make_variable!(c::Conversion) = (name = gensym("temporary"); c.locals[name] = make_temporary!(c); name)
 
 "The name of a thing of a library in the report. A thing of `Base` or `Core` has no module in front."
 get_label(thing::Thing) = find_root_module(thing[1]) in (Base, Core) ? string(thing[2]) : string(thing[1], ".", thing[2])
@@ -228,6 +238,7 @@ function write_type_value!(c::Conversion, value)
         add_parameter_needs!(c, inside)
         return "Type{TypeParameter}"
     end
+    (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
     plain isa DataType || (add_reason!(c, :type_parameter); return "TypeParameter")
     if value isa DataType && value <: Vector && value !== Union{}
         return string("Vector{", write_type_value!(c, eltype(value)), "}")

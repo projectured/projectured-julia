@@ -3,7 +3,8 @@
 """
 The result of the conversion of one definition. `thing` is what it defines, and
 `count` is the range of the counts of values that a method takes. `text` is empty when
-Giulia has no form for the definition at all.
+Giulia has no form for the definition at all. `forms` has the forms that an answer of Giulia
+asked for, and `:replacement` when the text is that of a person.
 """
 struct ConvertedDefinition
     definition::Definition
@@ -12,6 +13,7 @@ struct ConvertedDefinition
     text::String
     reasons::Dict{Reason, Int}
     needs::Set{Need}
+    forms::Set{Symbol}
 end
 
 is_accepted(converted::ConvertedDefinition) = isempty(converted.reasons)
@@ -42,6 +44,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     reader = read_program_definitions(rules)
     definitions, tests = split_tests(rules, reader.definitions)
     names = make_program_names(rules, library, definitions, tests)
+    find_stopping_functions!(names, definitions)
     replaced, uses = match_replacements(names, definitions, read_replacements(rules.replacements))
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
@@ -64,10 +67,10 @@ end
 function use_replacement(names::ProgramNames, converted::ConvertedDefinition, use::ReplacementUse)
     if use.state === :old
         reasons = merge(converted.reasons, Dict(Reason(:old_replacement) => 1))
-        return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs)
+        return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs, Set([:replacement]))
     end
     text = use.replacement.text
-    replaced = ConvertedDefinition(converted.definition, converted.thing, converted.counts, text, Dict{Reason, Int}(), find_named_things(names, text))
+    replaced = ConvertedDefinition(converted.definition, converted.thing, converted.counts, text, Dict{Reason, Int}(), find_named_things(names, text), Set([:replacement]))
     name = get_name(names, converted.thing)
     first(eachsplit(compute_slot(replaced), '(')) == name || error(use.replacement.place, ": the text must define ", name)
     delete!(replaced.needs, Need(converted.thing, -1))
@@ -119,8 +122,10 @@ function is_second_name(names::ProgramNames, definition::Definition)
     return name !== nothing && find_meaning(names, definition.owner, name).kind in (:type, :type_value, :function, :module)
 end
 
-function convert_definition(names::ProgramNames, definition::Definition, form = definition.form)
-    c = Conversion(names, definition.owner)
+"Convert a definition. `forms` has the forms that an answer of Giulia asks for, such as `:by_index`."
+function convert_definition(names::ProgramNames, definition::Definition, forms = Set{Symbol}())
+    c = Conversion(names, definition.owner, forms)
+    form = definition.form
     thing = find_defined_thing(names, definition)
     counts = 0:0
     kind = definition.kind
@@ -138,79 +143,51 @@ function convert_definition(names::ProgramNames, definition::Definition, form = 
         add_reason!(c, :top_level_code)
         write_hidden!(c, form)
     end
-    return ConvertedDefinition(definition, thing, counts, join(c.lines, "\n"), c.reasons, c.needs)
+    return ConvertedDefinition(definition, thing, counts, join(c.lines, "\n"), c.reasons, c.needs, forms)
 end
 
-# ── the variables ───────────────────────────────────────────────────────────
-
-"Give each variable of a method its name, also the variables of the closures inside."
-function collect_locals!(c::Conversion, x)
-    x isa Expr || return nothing
-    head, items = x.head, x.args
-    head in (:quote, :inert, :copyast) && return nothing
-    if head === :(=) || haskey(COMPOUND_OPERATORS, head)
-        is_signature(items[1]) ? collect_function!(c, items[1]) : collect_target!(c, items[1])
-    elseif head === :-> || head === :function
-        collect_function!(c, items[1])
-    elseif head === :local
-        foreach(item -> collect_target!(c, get_head(item) === :(=) ? item.args[1] : item), items)
-    elseif head === :try
-        items[2] isa Symbol && get_local_name!(c, items[2])
-    elseif head === :let
-        foreach(item -> item isa Symbol && get_local_name!(c, item), get_head(items[1]) === :block ? items[1].args : (items[1],))
+"""
+Write down the functions of the program that never give a value, because each method ends with
+a throw. A call of such a function has no value in Giulia, as a `throw` has none.
+"""
+function find_stopping_functions!(names::ProgramNames, definitions::Vector{Definition})
+    bodies = Dict{Thing, Vector{Pair{Conversion, Any}}}()
+    for definition in definitions
+        definition.kind === :method && length(definition.form.args) == 2 || continue
+        thing = find_defined_thing(names, definition)
+        (thing === nothing || !is_own_thing(names, thing) || find_meaning(names, thing...).kind !== :function) && continue
+        c = Conversion(names, definition.owner)
+        body = definition.form.args[2]
+        foreach(name -> c.locals[name] = "", [find_argument_names(definition.form.args[1]); find_scope_names(body; is_deep = true).assigned])
+        push!(get!(bodies, thing, Pair{Conversion, Any}[]), c => body)
     end
-    foreach(item -> collect_locals!(c, item), items)
-    return nothing
-end
-
-function collect_target!(c::Conversion, target)
-    target isa Symbol && return (get_local_name!(c, target); nothing)
-    get_head(target) in (:(::), :...) && return collect_target!(c, target.args[1])
-    get_head(target) in (:tuple, :parameters) && return foreach(part -> collect_target!(c, get_head(part) in (:kw, :(=)) ? part.args[1] : part), target.args)
-    return nothing
-end
-
-function collect_function!(c::Conversion, signature)
-    while get_head(signature) in (:where, :(::)) && signature.args[1] isa Expr
-        get_head(signature) === :where && collect_type_variables!(c, signature)
-        signature = signature.args[1]
+    while true
+        count = length(names.stopping)
+        for (thing, found) in bodies
+            all(((c, body),) -> ends_with_throw(c, body) && !has_return(body), found) && push!(names.stopping, thing)
+        end
+        length(names.stopping) == count && return nothing
     end
-    if get_head(signature) === :call
-        signature.args[1] isa Symbol && get_local_name!(c, signature.args[1])
-        foreach(argument -> collect_argument!(c, argument), signature.args[2:end])
-    elseif get_head(signature) in (:tuple, :block)
-        foreach(argument -> collect_argument!(c, argument), signature.args)
-    else
-        collect_argument!(c, signature)
-    end
-    return nothing
 end
 
-function collect_argument!(c::Conversion, argument)
-    argument isa Symbol && return (get_local_name!(c, argument); nothing)
-    head = get_head(argument)
-    head in (:kw, :...) && return collect_argument!(c, argument.args[1])
-    head === :(=) && return collect_argument!(c, argument.args[1])
-    head === :(::) && return length(argument.args) == 2 ? collect_argument!(c, argument.args[1]) : nothing
-    head in (:parameters, :tuple) && return foreach(part -> collect_argument!(c, part), argument.args)
-    return nothing
+function ends_with_throw(c::Conversion, x)
+    get_head(x) in (:if, :elseif) && return length(x.args) == 3 && ends_with_throw(c, x.args[2]) && ends_with_throw(c, x.args[3])
+    get_head(x) === :block || return is_throw(c, x)
+    parts = filter(part -> !(part isa LineNumberNode), x.args)
+    return !isempty(parts) && ends_with_throw(c, parts[end])
 end
 
-"Collect the variables of the default values, such as that of a list from a rule."
-function collect_defaults!(c::Conversion, argument)
-    get_head(argument) === :parameters && return foreach(part -> collect_defaults!(c, part), argument.args)
-    get_head(argument) === :kw && collect_locals!(c, argument.args[2])
-    return nothing
-end
+has_return(x) = x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.head in (:quote, :inert)) && (x.head === :return || any(has_return, x.args))
 
+# ── a method ────────────────────────────────────────────────────────────────
+
+"Write down the type parameters that a signature or the head of a struct names."
 function collect_type_variables!(c::Conversion, signature)
     for bound in signature.args[2:end]
         name = bound isa Symbol ? bound : get_head(bound) in (:<:, :>:) ? bound.args[1] : get_head(bound) === :comparison ? bound.args[3] : nothing
         name isa Symbol && push!(c.type_variables, name)
     end
 end
-
-# ── a method ────────────────────────────────────────────────────────────────
 
 "The end of the first line of a method with type parameters. The converter writes one name for all of them."
 const TYPE_VARIABLES = " where {TypeParameter}"
@@ -235,19 +212,45 @@ function write_method!(c::Conversion, form::Expr, thing)
         add_reason!(c, :other_form, "a function without a name")
         return 0:0
     end
-    foreach(argument -> collect_argument!(c, argument), signature.args[2:end])
-    get_head(signature.args[1]) === :(::) && collect_argument!(c, signature.args[1])
-    foreach(argument -> collect_defaults!(c, argument), signature.args[2:end])
-    length(form.args) == 2 && collect_locals!(c, form.args[2])
-    name = write_method_name!(c, signature.args[1], thing)
-    arguments, counts = write_signature!(c, signature.args[2:end])
-    result = result_type === nothing ? "" : string("::", write_type!(c, result_type))
-    write_line!(c, string("function ", name, "(", arguments, ")", result, variables))
-    is_test = thing !== nothing && haskey(c.names.tests, thing)
-    write_block!(c, length(form.args) == 2 ? form.args[2] : nothing, is_test ? nothing : :return)
-    is_test && write_line!(c, "    return true")
-    write_line!(c, "end")
-    return counts
+    body = length(form.args) == 2 ? form.args[2] : nothing
+    callee = signature.args[1]
+    names = find_argument_names(signature)
+    get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
+    c.shared_names = find_shared_names(form)
+    empty!(c.variable_kinds); empty!(c.local_functions)
+    return write_in_scope!(c, :method, body; arguments = names) do
+        name = write_method_name!(c, callee, thing)
+        (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
+        result = result_type === nothing ? write_missing_result!(c, thing, signature) : string("::", write_type!(c, result_type))
+        write_line!(c, string("function ", name, "(", arguments, ")", result, variables))
+        append!(c.lines, indent_lines(start))
+        is_test = thing !== nothing && haskey(c.names.tests, thing)
+        write_block!(c, body, is_test ? nothing : :return)
+        is_test && write_line!(c, "    return true")
+        write_line!(c, "end")
+        return counts
+    end
+end
+
+"""
+The result type of a method that needs a written one in Giulia, because it calls itself. It is
+the type that Julia finds for all values of the arguments, or `Any` when Giulia does not have it.
+"""
+function write_missing_result!(c::Conversion, thing, signature)
+    :result_type in c.forms || return ""
+    arguments = signature.args[2:end]
+    has_keywords = any(argument -> get_head(argument) === :parameters, arguments)
+    (thing === nothing || has_keywords || !isempty(c.type_variables)) && return "::Any"
+    types = map(arguments) do argument
+        argument = get_head(argument) === :kw ? argument.args[1] : argument
+        get_head(argument) === :... ? Vararg{Any} : get_head(argument) === :(::) ? Base.invokelatest(Core.eval, c.owner, argument.args[end]) : Any
+    end
+    type = Base.invokelatest(Base.infer_return_type, find_meaning(c.names, thing...).value, Tuple{types...})
+    trial = Conversion(c.names, c.owner)
+    text = type === Union{} ? "Any" : write_type_value!(trial, type)
+    isempty(trial.reasons) || return "::Any"
+    union!(c.needs, trial.needs)
+    return string("::", text)
 end
 
 function write_bound!(c::Conversion, bound)
@@ -257,8 +260,8 @@ end
 
 function write_method_name!(c::Conversion, callee, thing)
     if get_head(callee) === :(::)
-        add_reason!(c, :method_of_value)
-        return string("(object::", write_type!(c, callee.args[end]), ")")
+        value = length(callee.args) == 2 && !is_unused_name(callee.args[1]) ? c.locals[callee.args[1]] : ""
+        return string("(", value, "::", write_type!(c, callee.args[end]), ")")
     end
     get_head(callee) === :curly && add_reason!(c, :type_parameter)
     if thing === nothing
@@ -286,7 +289,9 @@ function write_signature!(c::Conversion, arguments)
         if get_head(argument) === :parameters
             foreach(keyword -> push!(named, write_argument!(c, keyword)), argument.args)
         else
-            push!(positional, write_argument!(c, argument))
+            texts, lines = write_argument_parts!(c, (argument,))
+            append!(positional, texts)
+            append!(c.lines, lines)
             get_head(argument) === :... ? (most = 1000) : (most += 1)
             get_head(argument) in (:kw, :...) || (least += 1)
         end
@@ -295,39 +300,33 @@ function write_signature!(c::Conversion, arguments)
     return text, least:max(least, most)
 end
 
-"The reasons of the arguments of a closure."
-function write_signature_parts!(c::Conversion, signature)
-    while get_head(signature) in (:where, :(::)) && signature.args[1] isa Expr
-        signature.head === :where ? add_reason!(c, :type_parameter) : write_type!(c, signature.args[2])
-        signature = signature.args[1]
-    end
-    arguments = get_head(signature) === :call ? signature.args[2:end] : get_head(signature) in (:tuple, :block) ? signature.args : Any[signature]
-    write_signature!(c, filter(argument -> !(argument isa LineNumberNode), arguments))
-    return nothing
-end
-
 "Whether an argument with a type has no name, as `::Int` and `_::Int`."
-is_unnamed(argument::Expr) = length(argument.args) == 1 || all(==('_'), string(argument.args[1]))
+is_unnamed(argument::Expr) = length(argument.args) == 1 || is_unused_name(argument.args[1])
 
 function write_argument!(c::Conversion, argument)::String
-    argument isa Symbol && return all(==('_'), string(argument)) ? "::Any" : get_local_name!(c, argument)
+    argument isa Symbol && return is_unused_name(argument) ? "::Any" : c.locals[argument]
     head = get_head(argument)
     if head === :kw || head === :(=)
         named = argument.args[1]
         get_head(named) === :(::) && is_unnamed(named) && add_reason!(c, :other_form, "a default value of an argument without a name")
-        return string(write_argument!(c, named), " = ", write_value!(c, argument.args[2]))
+        return string(write_argument!(c, named), " = ", write_default!(c, argument.args[2]))
     elseif head === :...
         add_reason!(c, :variable_arguments)
         return string(write_argument!(c, argument.args[1]), "...")
     elseif head === :(::)
         type = write_type!(c, argument.args[end])
         return is_unnamed(argument) ? string("::", type) : string(write_argument!(c, argument.args[1]), "::", type)
-    elseif head === :tuple
-        add_reason!(c, :destructuring)
-        return "(first, second)"
     end
     add_reason!(c, :other_form, "an argument")
     return "argument"
+end
+
+"A default value. It has no place for lines in front of it, so a value that needs some is that of a closure."
+function write_default!(c::Conversion, x)
+    text, lines = capture_lines!(() -> write_value!(c, x), c)
+    isempty(lines) && return text
+    has_jump_out(x) && add_reason!(c, :jump_in_value)
+    return string("(", write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, x))), ")()")
 end
 
 # ── the types and the constants ─────────────────────────────────────────────
@@ -372,7 +371,6 @@ function write_struct!(c::Conversion, form::Expr, thing)
         get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field)
     foreach(collect_field, form.args[3].args)
     for method in inner
-        merge!(empty!(c.locals))
         write_method!(c, method, thing)
     end
     c.depth -= 1
@@ -394,13 +392,24 @@ end
 function write_constant!(c::Conversion, form::Expr, thing)
     inner = form.args[1]
     value = get_head(inner) === :(=) ? inner.args[2] : nothing
-    if thing !== nothing && value isa Union{Bool, Int64, String}
+    if thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
+        write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
+    elseif thing !== nothing && value isa Union{Bool, Int64, String}
         write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, value)))
     else
         add_reason!(c, :computed_constant)
-        collect_locals!(c, value)
-        text = needs_lines(value) ? (write_hidden!(c, value); "0 + 1") : write_value!(c, value)
+        text, lines = capture_lines!(() -> write_in_scope!(() -> write_value!(c, value), c, :method, value), c)
+        isempty(lines) || (text = "0 + 1")
         write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", value isa Union{Bool, Int64, String} ? "0 + 1" : text))
     end
     return nothing
+end
+
+"A scoped value with its type and its first value, which is a plain value in Giulia."
+function write_scoped_value!(c::Conversion, value::ScopedValue, name::String)
+    first_value = value[]
+    is_plain = first_value isa Union{Number, Bool, Char, Symbol, String, Nothing}
+    is_plain || add_reason!(c, :computed_constant)
+    type = write_type_value!(c, typeof(value).parameters[1])
+    return write_line!(c, string("const ", name, " = ScopedValue{", type, "}(", is_plain ? write_value!(c, wrap_literal(first_value)) : "nothing", ")"))
 end

@@ -155,12 +155,12 @@ type stands for in it.
 
 The reader of Giulia stores nothing when it refuses a definition, so the converter sends the
 text again without it. Without `keeps_refused`, it also does so for a definition that the
-checker refuses.
+checker refuses. When the message asks for another form, the text has this form the next time.
 """
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool)
     judged = Set(judged); verdicts = result.verdicts
     indices = keep_last_slots(program, indices)
-    for _ in 1:20
+    for _ in 1:40
         stand_ins = find_missing_types(program, indices)
         type_names = find_type_names(program, indices, stand_ins)
         sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], type_names), indices)
@@ -179,9 +179,24 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
             return sent, stand_ins
         end
         isempty(refused) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
+        keeps_refused || filter!(index -> !write_other_form!(program, index, errors[index]), refused)
         indices = filter(index -> !(index in refused), indices)
     end
-    error("Giulia still refuses the text after twenty rounds")
+    error("Giulia still refuses the text after forty rounds")
+end
+
+"""
+Convert a definition again when the message asks for a form that it does not have yet, such as
+a written result type. The result is `false` when there is no other form.
+"""
+function write_other_form!(program::ConvertedProgram, index::Int, message::String)
+    old = program.definitions[index]
+    form = get(ANSWER_FORMS, find_message_kind(message), :none)
+    (form === :none || form in old.forms || :replacement in old.forms || old.definition.kind !== :method) && return false
+    new = convert_definition(program.names, old.definition, union(old.forms, (form,)))
+    is_accepted(new) && new.text != old.text || return false
+    program.definitions[index] = new
+    return true
 end
 
 """
@@ -200,10 +215,10 @@ end
 function find_julia_type(names::ProgramNames, text::AbstractString)
     type = findfirst(==(text), GIULIA_TYPES)
     type === nothing || return type
-    parts = match(r"^(Vector|Union)\{(.*)\}$", text)
+    parts = match(r"^(Vector|Union|Tuple)\{(.*)\}$", text)
     if parts !== nothing
         types = [find_julia_type(names, part) for part in split_types(parts[2])]
-        return parts[1] == "Union" ? Union{types...} : Vector{only(types)}
+        return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : Vector{only(types)}
     end
     thing = findfirst(==(text), names.names)
     return thing === nothing ? Any : find_meaning(names, thing...).value
@@ -355,7 +370,7 @@ function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgra
     for entry in entries
         if haskey(entry, "slot")
             slots === nothing && (slots = make_slot_table(program, indices))
-            slot = sort_unions(replace(entry["slot"], " " => ""))
+            slot = normalize_slot(entry["slot"])
             # A method inside a struct belongs to the definition of the struct.
             index = get(() -> get(slots, first(eachsplit(slot, '(')), nothing), slots, slot)
         else
@@ -390,23 +405,18 @@ function compute_slot(converted::ConvertedDefinition)
     head = first(eachsplit(converted.text, '\n'))
     kind = converted.definition.kind
     kind === :method || return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const|function) " => ""), ' ')))
-    name = match(r"^function (?:Base\.)?(?::\(([^()\w]+)\)|([^(]+))\(", head)
-    if name === nothing
-        name = match(r"^function \(\w+::([^)]+)\)\(", head)      # a method of a value has the slot `(::Box)(Int)`
-        name === nothing && return head
-        label = string("(::", name[1], ")")
-    else
-        label = something(name[1], name[2])
-    end
+    name = match(r"^function (?:Base\.)?(?::\(([^()\w]+)\)|\(\w*(::[^)]+)\)|([^(]+))\(", head)
+    name === nothing && return head
+    # A method of a value has the slot `(::Box)(Int)`.
+    label = name[2] === nothing ? something(name[1], name[3]) : string("(", name[2], ")")
     types = String[]
     for argument in split_arguments(head[length(name.match)+1:end])
         argument = first(split(argument, " = "))
         position = findfirst("::", argument)
         push!(types, position === nothing ? "Any" : argument[last(position)+1:end])
     end
-    types = replace.(types, " " => "")
-    endswith(head, TYPE_VARIABLES) && (types = write_slot_parameters(types))
-    return sort_unions(string(label, "(", join(types, ","), ")"))
+    endswith(head, TYPE_VARIABLES) && (types = write_slot_parameters(replace.(types, " " => "")))
+    return normalize_slot(string(label, "(", join(types, ","), ")"))
 end
 
 """
@@ -427,8 +437,33 @@ function write_slot_parameters(types::Vector{String})
     end
 end
 
-"Giulia writes the types of a union in an order of its own, so the converter sorts them on both sides."
-sort_unions(slot::AbstractString) = replace(slot, r"Union\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}" => found -> string("Union{", join(sort(split(chop(found, head = 6, tail = 1), ',')), ","), "}"))
+"""
+The slot of a method in one form, for the text of the converter and for that of Giulia. The
+types of a union stand in the order of their names, and a part of a tuple without a written
+type has the type `Any`.
+"""
+function normalize_slot(slot::AbstractString)
+    found = match(r"^(\(.*?\)|[^(]+)\((.*)\)$", slot)
+    found === nothing && return String(slot)
+    return string(replace(found[1], " " => ""), "(", join(map(normalize_type, split_types(found[2])), ","), ")")
+end
+
+function normalize_type(text::AbstractString)
+    head = findfirst('{', text)
+    head === nothing && return String(text)
+    name = text[1:head-1]
+    parts = split_types(chop(text, head = head, tail = 1))
+    if name == "@NamedTuple"
+        parts = map(parts) do part
+            label, type = occursin("::", part) ? split(part, "::"; limit = 2) : (part, "Any")
+            return string(label, "::", normalize_type(type))
+        end
+    else
+        parts = map(normalize_type, parts)
+    end
+    name == "Union" && sort!(parts)
+    return string(name, "{", join(parts, ","), "}")
+end
 
 "The positional arguments at the start of `text`, which begins behind the `(` of a signature."
 split_arguments(text) = first(split_signature(text))

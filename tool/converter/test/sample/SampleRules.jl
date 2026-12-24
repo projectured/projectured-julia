@@ -7,7 +7,8 @@ include(joinpath(@__DIR__, "SampleTest.jl"))
 "The rules for the sample program with its files in the folder `root`."
 make_sample_rules(root::String) = ProgramRules("the sample program", root, Module[SampleProgram],
     [joinpath(root, "SampleProgram.jl")], path -> first(splitext(basename(path)));
-    parts = Dict("boxes" => ProgramPart([:test_boxes, :test_labels, :test_library], Module[SampleTest], [joinpath(root, "SampleTest.jl")])),
+    parts = Dict("boxes" => ProgramPart([:test_boxes, :test_labels, :test_library], Module[SampleTest], [joinpath(root, "SampleTest.jl")]),
+        "forms" => ProgramPart([:test_forms], Module[SampleTest], [joinpath(root, "SampleTest.jl")])),
     replacements = [joinpath(root, "SampleReplacements.gl")])
 
 make_sample_rules(@__DIR__)

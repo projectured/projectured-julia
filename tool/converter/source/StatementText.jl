@@ -27,20 +27,22 @@ end
 needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return, :break, :continue, :local, :(=), :global) ||
     haskey(COMPOUND_OPERATORS, get_head(x)) ||
     get_head(x) in (:&&, :||) && needs_lines(x.args[2]) ||
-    get_head(x) === :block && (parts = filter(part -> !(part isa LineNumberNode), x.args); length(parts) > 1 || any(needs_lines, parts))
+    get_head(x) === :block && (parts = filter(part -> !(part isa LineNumberNode), x.args); length(parts) > 1 || any(needs_lines, parts)) ||
+    is_local_function(x)
 
 function write_statement!(c::Conversion, x, goal::Goal)
     x isa LineNumberNode && return nothing
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
     head, items = x.head, x.args
-    if head === :function && is_signature(items[1]) || is_short_method(x)
-        write_line!(c, string("local_function = ", write_closure!(c, Expr(:function, items...))))
-        write_goal!(c, "nothing", goal)
+    if is_local_function(x)
+        write_local_function!(c, x)
+        goal === nothing || write_goal!(c, write_value!(c, get_signature_call(items[1]).args[1]), goal)
     elseif head === :block
         write_items!(c, items, goal)
     elseif head === :if || head === :elseif
-        write_condition!(c, x, goal, "if")
+        write_branches!(c, x, goal, "if")
+        write_line!(c, "end")
     elseif (head === :&& || head === :||) && (goal === nothing || needs_lines(items[2]) || is_effect(c, items[2]))
         condition = write_value!(c, items[1])
         write_line!(c, string("if ", head === :&& ? condition : string("!", condition)))
@@ -57,19 +59,16 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :(=)
         write_assignment!(c, items[1], items[2], goal)
     elseif haskey(COMPOUND_OPERATORS, head)
-        is_place = items[1] isa Symbol || is_simple(items[1]) || get_head(items[1]) === :ref && all(is_simple, items[1].args) && !mentions_name(items[1], (:end, :begin))
-        is_place || add_reason!(c, :compound_assignment)
-        write_assignment!(c, items[1], Expr(:call, COMPOUND_OPERATORS[head], items[1], items[2]), goal)
+        place = make_simple_place!(c, items[1])
+        write_assignment!(c, place, Expr(:call, COMPOUND_OPERATORS[head], place, items[2]), goal)
     elseif head === :for
         write_loop!(c, items[1], items[2])
         write_goal!(c, "nothing", goal)
     elseif head === :while
-        write_line!(c, string("while ", write_value!(c, items[1])))
-        write_block!(c, items[2], nothing)
-        write_line!(c, "end")
+        write_while!(c, items[1], items[2])
         items[1] === true && !has_break(items[2]) || write_goal!(c, "nothing", goal)
     elseif head === :try
-        write_try!(c, items, goal)
+        goal isa String ? write_try_value!(c, x, goal) : write_try!(c, items, goal)
     elseif head === :let
         write_let!(c, items, goal)
     elseif head === :local
@@ -94,28 +93,28 @@ function write_statement!(c::Conversion, x, goal::Goal)
     return nothing
 end
 
-"A call as a statement, or a value that the method gives back. A call that throws gives no value."
+"""
+A call as a statement, or a value that the method gives back. A call that throws gives no value.
+Giulia does not know that a function of the program always throws, so an `error` ends the path.
+"""
 function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
-    is_throw(c, x) && return write_line!(c, write_value!(c, x))
-    if x.head === :call && goal !== nothing && is_push(c, x)
-        list = write_value!(c, x.args[2])
-        if !(x.args[2] isa Symbol)
-            temporary = make_temporary!(c)
-            write_line!(c, string(temporary, " = ", list))
-            list = temporary
-        end
-        write_line!(c, string("push!(", join([list; write_values!(c, x.args[3:end])], ", "), ")"))
-        return write_goal!(c, list, goal)
+    if is_throw(c, x)
+        write_line!(c, write_value!(c, x))
+        find_global(c, x.args[1]).thing in c.names.stopping && write_line!(c, "error(\"a call that never gives a value gave one\")")
+        return nothing
+    end
+    if goal === nothing && x.head === :call && is_push(c, x)
+        return write_line!(c, string("push!(", write_arguments!(c, x.args[2:end]), ")"))
     end
     text = write_value!(c, x)
     goal === nothing || return write_goal!(c, text, goal)
-    x.head in (:call, :do) || is_simple(x) || (text = string(make_temporary!(c), " = ", text))
-    is_simple(x) || write_line!(c, text)
+    is_simple(x) || occursin(r"^\w+$", text) && return nothing
+    write_line!(c, x.head in (:call, :do) ? text : string(make_temporary!(c), " = ", text))
     return nothing
 end
 
 is_throw(c::Conversion, x) = get_head(x) === :call &&
-    (meaning = find_global(c, x.args[1]); meaning !== nothing && meaning.value in (throw, error, rethrow))
+    (meaning = find_global(c, x.args[1]); meaning !== nothing && (meaning.value in (throw, error, rethrow) || meaning.thing in c.names.stopping))
 
 is_push(c::Conversion, x) = (meaning = find_global(c, x.args[1]); meaning !== nothing && meaning.value === push!)
 
@@ -133,29 +132,54 @@ function write_items!(c::Conversion, items, goal::Goal)
     return nothing
 end
 
-function write_condition!(c::Conversion, x::Expr, goal::Goal, word::String)
-    condition = x.args[1]
-    get_head(condition) === :block && (condition = last(condition.args))
-    write_line!(c, string(word, " ", write_value!(c, condition)))
-    write_block!(c, x.args[2], goal)
-    if length(x.args) == 3 && get_head(x.args[3]) === :elseif
-        return write_condition!(c, x.args[3], goal, "elseif")
-    elseif length(x.args) == 3
+"""
+The branches of an `if`, without its `end`. The lines that the condition of an `elseif` needs
+stand in an `else`, because they run only when no branch before it does.
+"""
+function write_branches!(c::Conversion, x::Expr, goal::Goal, word::String)
+    condition, lines = capture_lines!(() -> write_value!(c, x.args[1]), c)
+    if word == "elseif" && !isempty(lines)
         write_line!(c, "else")
-        write_block!(c, x.args[3], goal)
-    elseif goal !== nothing
-        write_line!(c, "else")
-        c.depth += 1; write_goal!(c, "nothing", goal); c.depth -= 1
+        append!(c.lines, indent_lines(lines))
+        c.depth += 1
+        write_line!(c, string("if ", condition))
+        write_other_branches!(c, x, goal)
+        write_line!(c, "end")
+        c.depth -= 1
+        return nothing
     end
+    append!(c.lines, lines)
+    write_line!(c, string(word, " ", condition))
+    return write_other_branches!(c, x, goal)
+end
+
+function write_other_branches!(c::Conversion, x::Expr, goal::Goal)
+    write_block!(c, x.args[2], goal)
+    length(x.args) == 3 && get_head(x.args[3]) === :elseif && return write_branches!(c, x.args[3], goal, "elseif")
+    length(x.args) == 3 || goal !== nothing || return nothing
+    write_line!(c, "else")
+    write_block!(c, length(x.args) == 3 ? x.args[3] : nothing, goal)
+    return nothing
+end
+
+"A condition that needs lines runs them before each pass, so the loop leaves with a `break`."
+function write_while!(c::Conversion, condition, body)
+    text, lines = capture_lines!(() -> write_value!(c, condition), c)
+    write_line!(c, string("while ", isempty(lines) ? text : "true"))
+    if !isempty(lines)
+        append!(c.lines, indent_lines(lines))
+        append!(c.lines, indent_lines(string.("    "^c.depth, ("if !" * text, "    break", "end"))))
+    end
+    write_in_scope!(() -> write_block!(c, body, nothing), c, :block, body)
     write_line!(c, "end")
     return nothing
 end
 
 function write_assignment!(c::Conversion, target, value, goal::Goal)
     if target isa Symbol
-        gives_try(value) && add_reason!(c, :try_in_value)
-        name = haskey(c.locals, target) ? c.locals[target] : write_global_target!(c, target)
-        needs_lines(value) ? write_statement!(c, value, name) : write_line!(c, string(name, " = ", write_value!(c, value)))
+        is_unused_name(target) && return write_statement!(c, value, goal)
+        name = write_target_name!(c, target)
+        needs_lines(value) && !is_local_function(value) ? write_statement!(c, value, name) : write_line!(c, string(name, " = ", write_value!(c, value)))
         return write_goal!(c, name, goal)
     end
     head = get_head(target)
@@ -163,40 +187,37 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         add_reason!(c, :type_assertion)
         write_type!(c, target.args[2])
         return write_assignment!(c, target.args[1], value, goal)
-    elseif head === :tuple || head === :parameters
-        add_reason!(c, :destructuring)
-        write_target_parts!(c, target)
-        text = write_part!(c, value)
-        write_line!(c, string("(first, second) = ", text))
-        return write_goal!(c, "first", goal)
     elseif head === :curly || is_signature(target)
         add_reason!(c, :other_form, "a type with parameters as a local name")
         return write_goal!(c, "nothing", goal)
+    elseif head === :tuple || head === :parameters
+        text = write_value!(c, value)
+        goal === nothing || is_simple(value) || (text = keep_value!(c, text))
+        write_parts!(c, target, text)
+        return write_goal!(c, text, goal)
     end
-    text = write_part!(c, value)
-    if goal !== nothing && !is_simple(value)
-        temporary = make_temporary!(c)
-        write_line!(c, string(temporary, " = ", text))
-        text = temporary
-    end
-    write_line!(c, string(write_value!(c, target), " = ", text))
+    # Julia computes the value first, and then the place.
+    text, place = write_values!(c, Any[value, target])
+    goal === nothing || is_simple(value) || (text = keep_value!(c, text))
+    write_line!(c, string(place, " = ", text))
     return write_goal!(c, text, goal)
 end
 
-"""
-Whether a part of `x` that gives the value is a `try`. A variable that gets its first
-value inside a `try` has none after it, so the converter can not move the assignment.
-"""
-gives_try(x) = get_head(x) === :try || get_head(x) in (:if, :elseif) && any(gives_try, x.args[2:end]) ||
-    get_head(x) in (:block, :let) && !isempty(x.args) && gives_try(last(x.args))
+"The name of a variable that gets a value. A global variable has a reason."
+write_target_name!(c::Conversion, name::Symbol) = haskey(c.locals, name) ? c.locals[name] : write_global_target!(c, name)
 
-"The text of a value. A value that needs lines gets a variable of its own first."
-function write_part!(c::Conversion, value)
-    needs_lines(value) || return write_value!(c, value)
-    gives_try(value) && add_reason!(c, :try_in_value)
-    temporary = make_temporary!(c)
-    write_statement!(c, value, temporary)
-    return temporary
+"The left side of `+=`, whose parts run one time in Julia. Each part that is no simple value gets a variable."
+function make_simple_place!(c::Conversion, place)
+    get_head(place) in (:ref, :.) && !is_simple(place) || return place
+    parts = place.head === :. ? 1 : length(place.args)
+    is_index(x) = is_simple(x) || get_head(x) === :call && all(is_simple, x.args)
+    values = map(place.args[1:parts]) do part
+        is_index(part) && return part
+        name = make_variable!(c)
+        write_statement!(c, Expr(:(=), name, part), nothing)
+        return name
+    end
+    return Expr(place.head, values..., place.args[parts+1:end]...)
 end
 
 function write_global_target!(c::Conversion, target::Symbol)
@@ -204,29 +225,34 @@ function write_global_target!(c::Conversion, target::Symbol)
     return make_plain_name(target)
 end
 
-write_target_parts!(c::Conversion, target) = target isa Expr && foreach(target.args) do part
-    get_head(part) in (:ref, :.) ? write_value!(c, part) : write_target_parts!(c, part)
+function write_loop!(c::Conversion, iteration, body)
+    parts = get_loop_parts(iteration)
+    length(parts) > 1 && has_break(body) && add_reason!(c, :break_of_two_loops)
+    write_loop_part!(c, parts, body)
+    return nothing
 end
 
-function write_loop!(c::Conversion, iteration, body)
-    parts = get_head(iteration) === :block ? filter(part -> !(part isa LineNumberNode), iteration.args) : Any[iteration]
-    length(parts) > 1 && has_break(body) && add_reason!(c, :break_of_two_loops)
-    for part in parts
-        variable, values = part.args[1], part.args[2]
-        if get_head(variable) === :tuple
-            add_reason!(c, :destructuring)
-            variable = "(first, second)"
-        elseif get_head(variable) === :(::)
-            add_reason!(c, :type_assertion)
-            variable = write_value!(c, variable.args[1])
+"The loop over the first list of `parts`, with the loops over the others inside."
+function write_loop_part!(c::Conversion, parts, body)
+    isempty(parts) && return write_in_scope!(() -> write_statement!(c, body, nothing), c, :block, body)
+    target, values = parts[1].args
+    text = write_iterated!(c, values)
+    write_in_scope!(c, :block; arguments = find_target_names(target)) do
+        inner = Pair{String, Expr}[]
+        is_flat(part) = part isa Symbol
+        if get_head(target) === :tuple && all(is_flat, target.args) && !(:by_index in c.forms)
+            names = [write_part_target!(c, inner, part) for part in target.args]
+            name = string("(", join(names, ", "), length(names) == 1 ? ",)" : ")")
+        elseif get_head(target) === :tuple
+            push!(inner, make_temporary!(c) => target)
+            name = first(only(inner))
         else
-            variable = variable === :_ ? make_temporary!(c) : write_value!(c, variable)
+            name = target isa Symbol && is_unused_name(target) ? make_temporary!(c) : write_part_target!(c, inner, target)
         end
-        write_line!(c, string("for ", variable, " in ", write_iterated!(c, values)))
+        write_line!(c, string("for ", name, " in ", text))
         c.depth += 1
-    end
-    write_statement!(c, body, nothing)
-    for _ in parts
+        foreach(((temporary, part),) -> write_parts!(c, part, temporary), inner)
+        write_loop_part!(c, parts[2:end], body)
         c.depth -= 1
         write_line!(c, "end")
     end
@@ -236,27 +262,70 @@ end
 has_break(x) = x isa Expr && (x.head === :break || !(x.head in (:for, :while, :->, :function)) && any(has_break, x.args))
 
 function write_try!(c::Conversion, items, goal::Goal)
+    write_part_block!(part, part_goal; arguments = Symbol[]) =
+        write_in_scope!(() -> write_block!(c, part, part_goal), c, :block, part; arguments)
     write_line!(c, "try")
-    write_block!(c, items[1], goal)
-    if items[3] !== false
-        write_line!(c, items[2] isa Symbol ? string("catch ", write_value!(c, items[2])) : "catch")
-        write_block!(c, items[3], goal)
+    write_part_block!(items[1], goal)
+    if items[3] !== false && items[2] isa Symbol && !is_unused_name(items[2])
+        write_in_scope!(c, :block, items[3]; arguments = [items[2]]) do
+            write_line!(c, string("catch ", write_value!(c, items[2])))
+            write_block!(c, items[3], goal)
+        end
+    elseif items[3] !== false
+        write_line!(c, "catch")
+        write_part_block!(items[3], goal)
     end
     if length(items) >= 4 && items[4] !== false
         write_line!(c, "finally")
-        write_block!(c, items[4], nothing)
+        write_part_block!(items[4], nothing)
     end
     length(items) >= 5 && (add_reason!(c, :other_form, "the `else` of a `try`"); write_hidden!(c, items[5]))
     write_line!(c, "end")
     return nothing
 end
 
-function write_let!(c::Conversion, items, goal::Goal)
-    add_reason!(c, :let_block)
-    for part in (get_head(items[1]) === :block ? items[1].args : (items[1],))
-        get_head(part) === :(=) && write_statement!(c, part, nothing)
+"""
+A `try` that gives a variable its value. In Giulia, a variable that gets its first value inside
+a `try` has none after it. So the `try` stands in a closure, which gives the value back.
+"""
+function write_try_value!(c::Conversion, x::Expr, goal::String)
+    if has_jump_out(x)
+        add_reason!(c, :try_in_value)
+        return write_try!(c, x.args, goal)
     end
-    return write_statement!(c, items[2], goal)
+    write_line!(c, string(goal, " = ", keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, x)))), "()"))
+    return nothing
+end
+
+"Whether `x` has a jump out of it. The jump of a loop inside stays there, and so does the `return` of a closure."
+function has_jump_out(x, is_loop::Bool = false)
+    x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.head in (:quote, :inert)) || return false
+    x.head === :return && return true
+    x.head in (:break, :continue) && return !is_loop
+    return any(part -> has_jump_out(part, is_loop || x.head in (:for, :while)), x.args)
+end
+
+"The variables of a `let` are new ones, and each value can read the variables before it."
+function write_let!(c::Conversion, items, goal::Goal)
+    before = c.locals
+    c.locals = copy(before)
+    for part in get_let_parts(items[1])
+        if part isa Symbol
+            add_variable!(c, part, :let)
+        elseif is_local_function(part)
+            add_variable!(c, get_signature_call(part.args[1]).args[1], :let)
+            write_local_function!(c, part)
+        else
+            target, value = part.args
+            text = write_value!(c, value)
+            foreach(name -> add_variable!(c, name, :let), find_target_names(target))
+            get_head(target) === :(::) && (add_reason!(c, :type_assertion); target = target.args[1])
+            target isa Symbol ? write_line!(c, string(c.locals[target], " = ", text)) : write_parts!(c, target, text)
+        end
+    end
+    write_in_scope!(() -> write_statement!(c, items[2], goal), c, :let, items[2])
+    c.locals = before
+    return nothing
 end
 
 function write_local!(c::Conversion, items, goal::Goal)

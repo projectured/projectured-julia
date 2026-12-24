@@ -56,6 +56,7 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         is_own_macro(rules, owner, x.args[1]) && return Expr(:macrocall, x.args[1], x.args[2], arguments...)
         name in HINT_MACROS && !isempty(arguments) && return arguments[end]
         name === Symbol("@raw_str") && return arguments[1]
+        name === Symbol("@NamedTuple") && return Base.invokelatest(macroexpand, owner, Expr(:macrocall, x.args[1], x.args[2], arguments...))
         return Expr(:call, LibraryMacro(name), arguments...)
     end
     return Expr(x.head, Any[mark_library_macros(rules, owner, argument) for argument in x.args]...)
