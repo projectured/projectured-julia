@@ -1,6 +1,6 @@
 # What Giulia accepts of the part `cells` of the projectured editor
 
-Made by `tool/converter` from the commit `3d23983b2` of the program and the commit `39fd2f2b` of Giulia.
+Made by `tool/converter` from the commit `55de27442` of the program and the commit `39fd2f2b` of Giulia.
 
 - **Accepted**: neither the table of the converter nor the checker of Giulia has a reason against the definition.
 - **Can run**: the definition is accepted, and so is all that it needs. The converter does not find which method a call selects, so this number has a lower and an upper limit.
@@ -79,7 +79,7 @@ The checker of Giulia gives its first error only, and only for a definition that
 
 | Reason | Plan | Methods that need it | Methods that need only it | Places |
 |---|---|---:|---:|---:|
-| a function of the library of Julia | A, step 5 | 59 | 25 | 130 |
+| a function of the library of Julia | A, step 5 | 59 | 25 | 129 |
 | a type of the library of Julia | A, step 5 | 32 | 13 | 45 |
 | a method of a function of the library of Julia | A, step 5 | 16 | 4 | 16 |
 | a field whose name is a value, or a question about the fields of a type | D | 14 | 9 | 20 |
@@ -114,7 +114,7 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 
 ## Functions of Julia
 
-38 names. The table has the 38 that most methods need.
+37 names. The table has the 37 that most methods need.
 
 | Name | Methods that need it | Methods that need only it | Places |
 |---|---:|---:|---:|
@@ -140,7 +140,6 @@ The numbers count only the reasons of this table, as if Giulia had all its plans
 | `Serialization.serialize_type` | 1 | 0 | 1 |
 | `String` | 1 | 0 | 1 |
 | `_expr` | 1 | 0 | 3 |
-| `catch_backtrace` | 1 | 0 | 1 |
 | `convert` | 1 | 1 | 1 |
 | `count` | 1 | 0 | 1 |
 | `findfirst` | 1 | 1 | 1 |
