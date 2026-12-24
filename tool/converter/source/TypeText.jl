@@ -260,8 +260,10 @@ function write_type_value!(c::Conversion, value)
     # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
     plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
     thing = (plain.name.module, plain.name.name)
-    if value isa DataType && value <: Function && find_meaning(c.names, thing...).kind !== :type
+    if value isa DataType && value <: Function && (is_function_type(value) || find_meaning(c.names, thing...).kind !== :type)
         add_reason!(c, :function_as_value)                                # the type of one function has no name
+        named = is_function_type(value) ? (parentmodule(value.instance), nameof(value.instance)) : nothing
+        named !== nothing && is_own_thing(c.names, named) && add_need!(c, named)
         return "Function"
     end
     is_plain = plain.name.wrapper === value
@@ -280,6 +282,9 @@ function write_type_value!(c::Conversion, value)
     end
     return string(make_plain_name(thing[2]), is_plain ? "" : "{Any}")
 end
+
+"Whether a type is the type of one function, such as `typeof(sum)`. Julia gives it a name with a `#`."
+is_function_type(type::DataType) = type <: Function && Base.issingletontype(type) && type.name.name === Symbol("#", nameof(type.instance))
 
 "The type variables that the type itself has in front, as `T` in `Vector{T} where T`."
 find_own_variables(value) = (found = TypeVar[]; while value isa UnionAll; push!(found, value.var); value = value.body; end; found)

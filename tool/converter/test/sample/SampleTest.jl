@@ -135,6 +135,12 @@ function test_forms()
         @test length(SampleProgram.OpenDrawer(1, "a", nothing).items) == 2
         @test SampleProgram.get_first_width(SampleProgram.double_shape(Box(4))) == 4
     end
+
+    @testset "definitions of a macro" begin
+        @test SampleProgram.use_lamp() == (true, true, true)
+        @test SampleProgram.double_square(3) == 18
+        @test SampleProgram.count_versions(3) == 4
+    end
 end
 
 end # module

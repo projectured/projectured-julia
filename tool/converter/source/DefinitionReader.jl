@@ -125,10 +125,37 @@ function read_form!(reader::DefinitionReader, owner::Module, path::String, form,
         read_file!(reader, owner, joinpath(dirname(path), compute_static_path(owner, path, form.args[end])))
     elseif head === :macrocall
         read_macro_call!(reader, owner, path, form, macro_name, line)
+    elseif macro_name !== nothing && is_documentation(form)
+        nothing
+    elseif macro_name !== nothing && find_documented_definition(form) !== nothing
+        read_form!(reader, owner, path, find_documented_definition(form), macro_name, line)
     else
         push!(reader.definitions, make_definition(reader, owner, path, form, macro_name, line))
     end
     return nothing
+end
+
+"The code of an expression of a macro without the notes about its lines."
+get_statements(x) = get_head(x) === :block ? filter(part -> !(part isa LineNumberNode), x.args) : Any[x]
+
+"""
+The definition that `@doc` of Julia puts into `if true; value = definition; end` when the code
+of a macro has it, or `nothing` for each other form.
+"""
+function find_documented_definition(form::Expr)
+    form.head === :if && length(form.args) == 2 && form.args[1] === true || return nothing
+    statements = get_statements(form.args[2])
+    length(statements) == 1 && get_head(statements[1]) === :(=) && statements[1].args[1] isa Symbol || return nothing
+    definition = statements[1].args[2]
+    return is_definition(definition) ? definition : nothing
+end
+
+"Whether a form is one of the two others that `@doc` makes: the text of the documentation, and the value of the definition."
+function is_documentation(form::Expr)
+    form.head === :if && form.args[1] === true && return all(part -> part isa Symbol, get_statements(form.args[2]))
+    form.head === :call || return false
+    callee = form.args[1]
+    return callee === Base.Docs.doc! || callee isa GlobalRef && callee.name === :doc! || get_head(callee) === :. && callee.args[end] == QuoteNode(:doc!)
 end
 
 function find_package(reader::DefinitionReader, name::Symbol)
@@ -156,7 +183,13 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
         end
         return nothing
     end
-    if name !== Symbol("@kwdef") && !is_own_macro(reader.rules, owner, form.args[1])
+    if name === Symbol("@enum") && !is_own_macro(reader.rules, owner, form.args[1])
+        read_enumeration!(reader, owner, path, form, line)
+        return nothing
+    elseif name === Symbol("@static") && !is_own_macro(reader.rules, owner, form.args[1])
+        read_form!(reader, owner, path, Base.invokelatest(macroexpand, owner, form; recursive = false), macro_name, line)
+        return nothing
+    elseif name !== Symbol("@kwdef") && !is_own_macro(reader.rules, owner, form.args[1])
         push!(reader.definitions, Definition(:other, owner, path, line, form, expand_macros(reader.rules, owner, form), macro_name))
         return nothing
     end
@@ -171,6 +204,23 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
     return nothing
 end
 
+"""
+Read an enumeration as the definitions that it has in Giulia: a struct with the number of the
+value, and a function without an argument for each value. Julia gives the numbers, because the
+code does not need to write them.
+"""
+function read_enumeration!(reader::DefinitionReader, owner::Module, path::String, form::Expr, line::Int)
+    head = form.args[3]
+    name = get_head(head) === :(::) ? head.args[1] : head
+    type = Base.invokelatest(getglobal, owner, name)
+    make!(kind, made) = push!(reader.definitions, Definition(kind, owner, path, line, form, made, Symbol("@enum")))
+    make!(:struct, Expr(:struct, false, name, Expr(:block, Expr(:(::), :number, GlobalRef(Core, nameof(Base.Enums.basetype(type)))))))
+    for value in Base.invokelatest(instances, type)
+        make!(:method, Expr(:(=), Expr(:call, Symbol(value)), Expr(:block, Expr(:call, name, Integer(value)))))
+    end
+    return nothing
+end
+
 is_definition(x) = get_head(x) in (:function, :struct, :abstract, :const, :macrocall, :block, :module, :primitive, :macro) || is_short_method(x) || get_head(x) === :(=)
 
 function make_definition(reader::DefinitionReader, owner::Module, path::String, form::Expr, macro_name, line::Int)
@@ -181,5 +231,19 @@ function make_definition(reader::DefinitionReader, owner::Module, path::String, 
         line = form.args[2].args[1].line                    # a docstring gives its own line to the definition behind it
     end
     expanded = kind === :macro ? form : expand_macros(reader.rules, owner, form)
+    kind === :method && (expanded = Expr(expanded.head, name_called_function(owner, expanded.args[1]), expanded.args[2:end]...))
     return Definition(kind, owner, path, line, form, expanded, macro_name)
+end
+
+"A method with the signature `(::typeof(f))(…)` is a method of the function `f`, so its signature gets the name `f`."
+function name_called_function(owner::Module, signature)
+    get_head(signature) in (:where, :(::)) && signature.args[1] isa Expr && return Expr(signature.head, name_called_function(owner, signature.args[1]), signature.args[2:end]...)
+    get_head(signature) === :call && get_head(signature.args[1]) === :(::) && get_head(signature.args[1].args[end]) === :call || return signature
+    type = try
+        Base.invokelatest(Core.eval, owner, signature.args[1].args[end])
+    catch
+        return signature
+    end
+    type isa DataType && type <: Function && Base.issingletontype(type) || return signature
+    return Expr(:call, GlobalRef(parentmodule(type.instance), nameof(type.instance)), signature.args[2:end]...)
 end

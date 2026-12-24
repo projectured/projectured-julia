@@ -315,3 +315,50 @@ mutable struct LateValue{T}
     value::T
     LateValue{T}() where {T} = new{T}()
 end
+
+# ── definitions that a macro makes ──
+
+"The state of a lamp. Julia counts the numbers."
+@enum LampState::UInt8 lamp_off lamp_on = 4 lamp_broken
+
+mutable struct Lamp
+    state::LampState
+end
+
+"The state after a press of the switch."
+function press_switch!(lamp::Lamp)
+    lamp.state === lamp_broken && return lamp_broken
+    lamp.state = lamp.state === lamp_off ? lamp_on : lamp_off
+    return lamp.state
+end
+
+function use_lamp()
+    lamp = Lamp(lamp_off)
+    first_state = press_switch!(lamp)
+    is_on = first_state === lamp_on && first_state isa LampState
+    second_state = press_switch!(lamp)
+    lamp.state = LampState(5)
+    return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken)
+end
+
+"Defines a function with a docstring, and a method of `apply_power` by the type of this function."
+macro define_power(name, power)
+    text = "The number with itself, $power times."
+    return esc(quote
+        $(Expr(:macrocall, GlobalRef(Core, Symbol("@doc")), __source__, text, :($name(number::Int) = number * number * $power)))
+        (::typeof($apply_power))(::Val{$power}, number::Int) = $name(number)
+    end)
+end
+
+function apply_power end
+
+@define_power double_square 2
+
+@static if VERSION >= v"1.13"
+    count_versions(number::Int) = number + 1
+else
+    count_versions(number::Int) = number + 1 + 0
+end
+
+"A method for the type of one function. Giulia has no name for such a type."
+get_power(::typeof(double_square)) = 2

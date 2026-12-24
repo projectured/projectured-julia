@@ -60,8 +60,24 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
     end
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
-    part_name === nothing && return program
-    return ConvertedProgram(names, converted[find_test_part(program, part.tests)], reader.failures, part_name, uses)
+    chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests)]
+    return ConvertedProgram(names, chosen, [reader.failures; find_lost_names(names, converted, chosen)], part_name, uses)
+end
+
+"""
+The names of the program that the code of `chosen` needs and no definition of `converted`
+gives, with one place for each. A macro of a library can make such a name. Each definition
+that needs it could never run.
+"""
+function find_lost_names(names::ProgramNames, converted::Vector{ConvertedDefinition}, chosen = converted)
+    defined = Set(definition.thing for definition in converted if definition.thing !== nothing)
+    places = Dict{Thing, String}()
+    for definition in chosen, need in definition.needs
+        need.thing in defined || !is_own_thing(names, need.thing) || get!(places, need.thing) do
+            string(relpath(definition.definition.file, names.rules.root), ":", definition.definition.line)
+        end
+    end
+    return sort!([string("no definition gives the name ", get_label(thing), ", which ", place, " needs") for (thing, place) in places])
 end
 
 "The definition with the text of its replacement. An old replacement is not used, and the definition is refused."
