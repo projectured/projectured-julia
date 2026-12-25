@@ -23,6 +23,8 @@ The work has these steps, one fragment or more for each:
   [`ClosureText.jl`](ClosureText.jl), [`StatementText.jl`](StatementText.jl) and
   [`DefinitionText.jl`](DefinitionText.jl) — write a definition in the language of Giulia, and
   collect the reasons on the way.
+- [`ForeignCallText.jl`](ForeignCallText.jl) — writes the calls of C, with their types and the libraries
+  that they name.
 - [`SessionCode.jl`](SessionCode.jl) — writes the texts of a session, which the program runs with
   `eval`, as the code of a method.
 - [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
@@ -49,6 +51,7 @@ name means and what a macro makes.
 module ConverterModule
 
 import Test
+using Base.Libc: Libdl
 using Base.ScopedValues: ScopedValues, ScopedValue
 using Dates: today
 using SHA: sha256
@@ -71,6 +74,7 @@ include("TestCheck.jl")
 include("Replacement.jl")
 include("ComputedConstant.jl")
 include("DefinitionText.jl")
+include("ForeignCallText.jl")
 include("TestPart.jl")
 include("ElementType.jl")
 include("SlotName.jl")

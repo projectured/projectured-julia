@@ -1,6 +1,7 @@
 # The JSON window runs in Giulia
 
-Status: PROPOSED on 2026-12-25. No step starts before the user approves the plan.
+Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Step 1 is done on the local branch
+`json-window`. A land and a push need their own word of the user.
 
 ## 1. The goal
 
@@ -68,13 +69,14 @@ of it goes into the editor.
 | `unsafe_load(Ptr{SDL_KeyboardEvent}(address))` for one kind of event, when the address comes from C | works; "Giulia converter 2" tested it |
 | the same read, when the address comes from a `Ref` of the program | refused, so the event must be in the memory of C |
 | a parameter without a type, or with a union of `Ref` and `Ptr` | refused |
+| a parameter with a type parameter of its own, as `draw(place::T) where {T}`, for an `Int`, a `Ref`, `C_NULL` and a value with an open type | works |
 | a struct by its value, such as `SDL_Color` | refused; its 4 bytes go as a `UInt32` |
 
 ## 4. The steps
 
 The plan has five steps. Steps 1 to 3 need no work of another session.
 
-- [ ] **Step 1: the forms of C in the converter.** *Needs nothing.*
+- [x] **Step 1: the forms of C in the converter** (2026-12-25, section 7). *Needs nothing.*
   The converter writes `ccall`, `Ptr`, `Ref`, `C_NULL` and the reads of the memory of C, with the rules of section 5.
   *Done when* small Julia programs with each form of section 3 go through the converter and give the result of Julia.
 - [ ] **Step 2: the declarations of SDL.** *Needs step 1.*
@@ -99,13 +101,13 @@ Each test runs with the driver `dummy`, so it needs no screen and no graphics ca
 
 ## 5. The choices
 
-All choices in this table are proposals of the assistant, until the user decides.
+The user approved the seven proposals on 2026-12-25. Step 1 changed proposal 3 to a simpler form.
 
 | | Proposal | Rejected |
 |---|---|---|
 | 1 | **The smallest window comes first.** The wrappers follow after step 5. | All default wrappers from the start: 489 refused methods in place of 243. |
 | 2 | **A log line writes a text to the error output, as in Julia.** `@info` and `@warn` do this, and `@debug` does nothing. Giulia gets `println(stderr, …)` with step 4 of its plan of the processes. Until then, the converter leaves the line out, and the report counts these lines. | Always nothing: a warning of the editor is then lost. |
-| 3 | **A declaration has the exact types of C, and the converter writes the conversion at the call,** such as `Cint(x)`. When the calls give a `Ref` and also `C_NULL` for one parameter, the declaration has a method for each. In the text of the backend, 8 of the 61 functions get `C_NULL` somewhere. | A conversion inside of the declaration: its parameters then have the type `Any`, and Giulia refuses that. |
+| 3 | **A declaration converts its arguments itself, and each parameter has a type parameter of its own** (changed on 2026-12-25 in step 1). The calls of the backend stay as they are, and one method takes a `Ref` and `C_NULL`. | The conversion at each call, with a method for `Ref` and one for `C_NULL`. The user approved this first form. A test showed later that Giulia compiles a method with type parameters for each exact type, so the simpler form works. |
 | 4 | **A comparison uses the library files of the Julia packages** (SDL 2.32.10 and SDL2_ttf 2.24.0). Another version can draw a text in another way. | The files of the system: this machine has no SDL2_ttf there. |
 | 5 | **The plan uses SDL 2,** which `main` uses. The work of step 1 stays useful for SDL 3. | Wait for the branches of SDL 3: nobody decided whether they land. |
 | 6 | **The sources of the editor do not change.** What needs another form gets a replacement in the rules of the editor. | Change `source/backend/sdl` for the converter. |
@@ -122,3 +124,32 @@ the driver `dummy`, so the calls that only X11 makes are not in the lists. Step 
 - "Giulia converter 2" keeps the key press. A change of a shared rule file needs a question to that session first.
 - When a step needs a new form of the language of Giulia, the coordinator finds the session for it. This plan changes no
   file of the compiler of Giulia.
+
+## 7. The report of step 1
+
+[ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has the rules, and the part "Calls of C" of the
+[converter guide](../../documentation/guide/converter-guide.md) describes them.
+
+**The proof.** A small program calls 16 functions of `libc` and `libm`. It uses each form of section 3. Its 14
+checks give the same result in Julia and in Giulia 26a20f31f.
+
+**The real backend.** The converter wrote each call of C in `source/backend/sdl` that runs on Linux, but one. Six methods of the
+backend still have a call of C as a reason:
+
+| Method | Cause | What happens |
+|---|---|---|
+| `_start_system_colors_query!` | `jl_generating_output` asks Julia itself | a replacement in step 3 |
+| `_answer_key_window_question`, `_install_key_window_answer!` | macOS | not in this plan |
+| `_read_windows_colors`, `_read_registry_number` | Windows | not in this plan |
+| `send_workload_inputs!` | `@cfunction`, for the precompile of Julia only | not in this plan |
+
+This says only that the calls have a text. Most of these methods still wait for the declarations of SDL, which are step 2.
+
+**Facts for the next steps:**
+
+- In Julia, the names of the SDL libraries are absolute paths in the artifacts. The text has `libSDL2-2.0.so.0` and
+  `libSDL2_ttf-2.0.so.0`. A run of the converted program needs `LD_LIBRARY_PATH` to use the same files as Julia.
+- `pointer(values)` for an own array works only as an argument of C itself. The backend also gives it to a declaration of SDL, for
+  example in `SDL_RenderGeometry`. Step 2 must write the array there.
+- One test of the sample of the converter waits with Giulia on `main`: `test_forms_folds` needs `Dict`. It came with the
+  branch below this one, and it is no fault of this step.

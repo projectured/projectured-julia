@@ -47,6 +47,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
     definitions, tests = split_tests(rules, reader.definitions)
+    append!(definitions, make_library_definitions(rules, definitions))
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
@@ -64,6 +65,10 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         (is_second_name(names, definition) || definition.kind === :macro) && continue
         result = convert_definition(names, definition)
         push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
+    end
+    union!(names.foreign_tests, find_foreign_tests(names, converted))
+    for (index, test) in enumerate(converted)
+        test.thing in names.foreign_tests && !(:replacement in test.forms) && (converted[index] = convert_definition(names, test.definition))
     end
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
     chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests)]
@@ -305,7 +310,7 @@ end
 
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
-    signature = name_open_parameters(c, form, thing)
+    signature = name_open_parameters(c, Expr(:function, name_foreign_arguments(c, form), form.args[2:end]...), thing)
     result_type = nothing; parameters = String[]
     set_field_count!(c, thing)
     while get_head(signature) in (:where, :(::))
@@ -335,6 +340,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         append!(c.lines, indent_lines(start))
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
+        is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
         write_block!(c, body, is_test ? nothing : :return)
         is_test && write_line!(c, "    return true")
         write_line!(c, "end")
@@ -417,6 +423,7 @@ function write_method_name!(c::Conversion, callee, thing)
         meaning = find_meaning(c.names, thing...)
         is_library_function(c.names, meaning) && return get_name(c.names, thing)
         value = meaning.value
+        value === Base.unsafe_convert && has_support(c, "unsafe_convert") && return "unsafe_convert"      # Base does not export it
         value in OWN_METHOD_FUNCTIONS && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
         kind = value in LANGUAGE_FUNCTIONS ? :method_of_language : get(FUNCTION_REASONS, thing[2], :nothing) === :field_by_name ? :field_by_name : :method_of_library
         add_reason!(c, kind, get_label(thing))

@@ -86,7 +86,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :field_by_name => ReasonRow("a field whose name is a value, or a question about the fields of a type", "D"),
     :task => ReasonRow("a task, a lock or a timer", "E"),
     :file_or_process => ReasonRow("a file, a process or the network", "E"),
-    :c_call => ReasonRow("a call of C", "E"),
+    :c_call => ReasonRow("a call of C in a form that Giulia does not have, such as `@cfunction`", "another form"),
     :own_macro => ReasonRow("a macro of the program", "macros"),
     :unexpanded_macro => ReasonRow("a macro that does not expand after the load", "macros"),
     :code_as_value => ReasonRow("code as a value", "macros"),
@@ -202,6 +202,7 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     yield => "yield", current_task => "current_task", schedule => "schedule", wait => "wait", fetch => "fetch",
     notify => "notify", errormonitor => "errormonitor", catch_backtrace => "catch_backtrace",
     print => "print", println => "println", show => "show", showerror => "showerror", repr => "repr", write => "write",
+    unsafe_load => "unsafe_load", unsafe_store! => "unsafe_store!", unsafe_string => "unsafe_string",
     ismutable => "ismutable", isbits => "isbits", isbitstype => "isbitstype", isequal => "isequal", hash => "hash", iterate => "iterate",
     getfield => "getfield", setfield! => "setfield!", isdefined => "isdefined", hasfield => "hasfield",
     fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount",
@@ -268,10 +269,13 @@ const TYPE_REASONS = Dict{Symbol, Symbol}(
     :Method => :program_question, :TypeVar => :type_parameter, :UnionAll => :type_parameter, :UnitRange => :range,
     :StepRange => :range, :AbstractRange => :range, :AbstractUnitRange => :range)
 
-"The macros of Julia whose call only gives a hint to the compiler. The converter takes the code inside."
+"""
+The macros of Julia whose call only gives a hint to the compiler. The converter takes the code inside. So it
+does with `GC.@preserve`, because in Giulia the address of a value of the program goes only to a call of C.
+"""
 const HINT_MACROS = Set{Symbol}(Symbol.((
     "@inline", "@noinline", "@nospecialize", "@specialize", "@inbounds", "@propagate_inbounds",
-    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__")))
+    "@assume_effects", "@constprop", "@nospecializeinfer", "@max_methods", "@doc", "@__doc__", "@preserve")))
 
 "The macros of Julia that belong to a feature with a plan of its own."
 const MACRO_REASONS = Dict{Symbol, Symbol}(
@@ -285,4 +289,5 @@ const RESERVED_NAMES = Set{String}(split(
     "baremodule begin break catch const continue do else elseif end export false finally for function global if import let " *
     "local macro module quote return struct true try using while new requires provides declares keeps maintains restrictions isa in where nothing Inf NaN " *
     "Inf32 NaN32 length push! pop! copy codeunit ncodeunits div rem xor typeof error fix_address! free_address! objectid " *
-    "hasmethod undef reinterpret sqrt round ccall cglobal throw rethrow Int Any Vector Tuple NamedTuple Ptr Union Cvoid"))
+    "hasmethod undef reinterpret sqrt round ccall cglobal throw rethrow Int Any Vector Tuple NamedTuple Ptr Union Cvoid " *
+    "C_NULL unsafe_load unsafe_store! unsafe_string"))

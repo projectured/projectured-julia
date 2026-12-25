@@ -39,7 +39,8 @@ The names of the things of one program in Giulia, and what the converter asked J
 library of Giulia that the program starts with. `stopping` has the functions of the program that
 never give a value, and `property_names` the fields of its structs that have an own `getproperty`.
 `generator_methods` has the method of each list from a rule, and `element_types` the types of the
-values of those lists that the converter asked for.
+values of those lists that the converter asked for. `foreign_tests` has the tests that can reach a
+call of C.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -53,9 +54,10 @@ struct ProgramNames
     generator_methods::IdDict{Expr, Definition}
     element_types::IdDict{Expr, Any}
     computed_constants::Set{Thing}
+    foreign_tests::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict(), Set())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict(), Set(), Set())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -260,6 +262,7 @@ end
 
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
+    is_address_type(value) && return write_address_type!(c, value)
     is_open_channel(c.names, value) && return "Channel"
     library_name = find_library_type(c.names, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name

@@ -150,6 +150,7 @@ end
 
 function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.value isa Union{Bool, Int64, Float64, Float32, Nothing} && return write_literal!(c, meaning.value)
+    meaning.value === C_NULL && return "C_NULL"
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
 end
@@ -424,6 +425,8 @@ end
 function write_call!(c::Conversion, x::Expr)::String
     callee = x.args[1]
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
+    foreign_call = read_foreign_call(c, callee, arguments)
+    foreign_call === nothing || return write_foreign_call!(c, foreign_call)
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)
     if callee isa LibraryMacro
         if length(arguments) == 1 && get_head(arguments[1]) === :call
@@ -702,6 +705,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     elseif value in SILENT_FUNCTIONS
         write_line!(c, string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")"))
         return "nothing"
+    elseif value === unsafe_store! && !has_splat
+        return write_memory_store!(c, arguments)
     elseif value === push! && !has_splat
         # `push!` gives no value in Giulia, and its list in Julia.
         texts = write_values!(c, arguments)

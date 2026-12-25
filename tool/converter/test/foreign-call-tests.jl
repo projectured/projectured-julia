@@ -1,0 +1,68 @@
+# Tests how the converter writes a call of C, with the small program `sample/ForeignProgram.jl`.
+#
+#     julia --startup-file=no tool/converter/test/foreign-call-tests.jl [<giulia>]
+#
+# `run-tests.jl` runs this file too. With <giulia>, the tests of the program also run in Giulia.
+
+using Test
+isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
+using .ConverterModule
+using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, SUPPORT_FOLDER
+
+const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
+const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
+const FOREIGN_CALLS = convert_program(FOREIGN_RULES, FOREIGN_LIBRARY)
+const FOREIGN_PART = convert_program(FOREIGN_RULES, FOREIGN_LIBRARY, "calls")
+
+find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(findall(converted -> converted.thing !== nothing && converted.thing[2] === name, program.definitions))]
+
+@testset "calls of C" begin
+    @testset "the text" begin
+        @test [converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted)] == [:print_number, :read_own_memory, :is_compiling]
+        @test find_foreign(:compute_power).text == """
+            function compute_power(base::T, exponent::T2) where {T, T2}
+                return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))
+            end"""
+        @test startswith(find_foreign(:count_signs).text, "function count_signs(text::String, most::T) where {T<:Integer}\n")
+        # Two calls name one library, and a call without a library gets the one that has its function.
+        @test find_foreign(:LIBRARY_libm_so_6).text == "const LIBRARY_libm_so_6 = \"libm.so.6\""
+        @test find_foreign(:find_absolute).text == """
+            function find_absolute(number::T) where {T}
+                return Int(ccall((:abs, LIBRARY_libc_so_6), Int32, (Int32,), Int32(number)))
+            end"""
+        # A result without a value is a statement, and an array stands for its own address.
+        @test occursin("\n    ccall((:srand, LIBRARY_libc_so_6), Cvoid, (UInt32,), UInt32(seed))\n", find_foreign(:draw_number).text)
+        @test occursin("(Ptr{UInt8}, Int32, UInt64), bytes, Int32(value), UInt64((count - 1)))", find_foreign(:fill_bytes).text)
+        # An address without a type for its target, and an object of the program with an address.
+        @test occursin("read_clock(Ptr{Nothing}(C_NULL))", find_foreign(:compare_clocks).text)
+        @test occursin("(Ptr{UInt32},), unsafe_convert(Ptr{UInt32}, memory))", find_foreign(:use_memory).text)
+        @test occursin("Ptr{Division}(address)", find_foreign(:use_memory).text)
+        # A struct of four bytes goes to C as one number.
+        @test occursin("(UInt32(temporary_1.first_part) | (UInt32(temporary_1.second_part) << 8) | (UInt32(temporary_1.third_part) << 16) | (UInt32(temporary_1.fourth_part) << 24))",
+            find_foreign(:write_address).text)
+    end
+
+    @testset "a test says that it reaches C" begin
+        has_word(name) = occursin("\n    declares(outside_effect)\n", find_foreign(name, FOREIGN_PART).text)
+        @test has_word(:test_foreign_calls_numbers) && has_word(:test_foreign_calls_addresses) && !has_word(:test_without_foreign_calls)
+    end
+
+    @testset "the file of a library" begin
+        mktempdir() do folder
+            touch(joinpath(folder, "libshape-2.0.so.0.3.1"))
+            foreach(name -> symlink("libshape-2.0.so.0.3.1", joinpath(folder, name)), ("libshape.so", "libshape-2.0.so.0"))
+            touch(joinpath(folder, "libother.so.1"))
+            @test find_versioned_file(joinpath(folder, "libshape.so")) == "libshape-2.0.so.0"
+            @test find_versioned_file(joinpath(folder, "libmissing.so")) == "libmissing.so" && find_versioned_file("libc.so.6") == "libc.so.6"
+        end
+    end
+
+    isempty(ARGS) || @testset "the tests in both languages" begin
+        mktempdir() do folder
+            @test write_day_reports(FOREIGN_RULES, abspath(ARGS[1]), folder) == String[]
+            counts = count_day(open(read_day_record, joinpath(folder, "day-record.tsv")), "calls")
+            @test counts.tests == counts.same == 4 && counts.checks == counts.same_checks == 14
+            counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
+        end
+    end
+end

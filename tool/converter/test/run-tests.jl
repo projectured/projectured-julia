@@ -979,3 +979,5 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         end
     end
 end
+
+include("foreign-call-tests.jl")

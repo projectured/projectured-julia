@@ -138,6 +138,36 @@ no use can see a difference:
 The converter refuses each other constant with the reason "a constant with a computed value". Such a
 constant holds a value that can change, such as a dictionary, or its computation has an effect.
 
+### Calls of C
+
+Julia converts each argument of a `ccall` or an `@ccall` to its type in C. Giulia takes only a value that has this
+type, so the text has the conversion:
+
+```julia
+draw_line(renderer, x) = ccall((:draw_line, "libshape.so.1"), Cint, (Ptr{Renderer}, Cint), renderer, x)
+```
+
+```julia
+const LIBRARY_libshape_so_1 = "libshape.so.1"
+
+function draw_line(renderer::T, x::T2) where {T, T2}
+    return ccall((:draw_line, LIBRARY_libshape_so_1), Int32, (Ptr{Nothing}, Int32), renderer, Int32(x))
+end
+```
+
+| In Julia | In the converted text |
+|---|---|
+| an argument of the method without a type, or with an abstract type of numbers | A type parameter of its own, because C needs a value with an exact type. The calls of the method stay as they are. |
+| the name of a library | A constant. An absolute path loses its folder, and `libshape.so` becomes the name with the main version, which each system has. A call without a library gets `libc.so.6` or `libm.so.6`. |
+| `Ptr{T}`, `Ref{T}` and `Cstring` in the types | `Ptr{T}`, and `Ptr{UInt8}` for `Cstring`. Giulia has addresses of numbers, of addresses and of plain structs of the program. Each other target becomes `Ptr{Nothing}`. |
+| a `Ref`, an array, a text or `C_NULL` as an argument | The same value. `pointer(values)` becomes `values`, and `GC.@preserve` goes away, because Giulia keeps the array in its place while C has it. |
+| an object with an own `Base.unsafe_convert` | `unsafe_convert(Ptr{T}, object)` of the support functions |
+| a struct of 4 or 8 bytes by its value | One number with the bits of its fields, when they are numbers without a sign |
+| a test that can reach a call of C | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
+
+The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
+none of the two, and `pointer(values)` outside of a call of C. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
+
 ## Put the program into a store
 
 ```bash
@@ -491,8 +521,13 @@ julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
 ```
 
 The tests use the small program in `tool/converter/test/sample`. With the last argument
-they need about five minutes on two cores, and they also put the program into stores and run its
-tests in Giulia.
+they also put the program into stores and run its tests in Giulia. This needs about half a minute on two cores, when the
+clone of Giulia has one commit and its compiler server is built. The first start builds the server and needs some minutes.
 Without it, they start no server of Giulia, and the sample gets the small library in
 `tool/converter/test/library`. The checks that compare the counts in the text of a report use the small
 library in both cases, so a new function of Giulia does not change them. The daily run also runs the tests.
+
+Take a clone of Giulia with one commit, as `git clone --depth 1` makes it. A new store takes each commit of
+the library with its history. With 24 commits, this took 76 of the 84 seconds of a run.
+
+`foreign-call-tests.jl` in the same folder has the tests of the calls of C, and it also runs alone.
