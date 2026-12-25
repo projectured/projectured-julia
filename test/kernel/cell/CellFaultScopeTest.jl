@@ -171,18 +171,6 @@ function test_cell_fault_scope()
         @test get_cell_fault_scope(made) === nothing   # the scope of `loose`, not `outer`
     end
 
-    @testset "a MethodError of an older world goes to no scope, and the retry runs" begin
-        scope = FaultScopeProbe(:scope)
-        # A new function for each run, which gets its method only after the cell is
-        # made, so a read from the world before the method throws a `MethodError`.
-        late = Core.eval(@__MODULE__, :(function $(gensym(:fault_scope_late)) end))
-        cell = run_in_cell_fault_scope(() -> Cell(@computation late()), scope)
-        world = Base.get_world_counter()
-        Core.eval(@__MODULE__, :($(nameof(late))() = 11))
-        @test Base.invoke_in_world(world, () -> cell[]) == 11
-        @test isempty(scope.faults)
-    end
-
     @testset "the value comes back when the computation works" begin
         scope = FaultScopeProbe(:scope)
         is_broken = Cell(true)

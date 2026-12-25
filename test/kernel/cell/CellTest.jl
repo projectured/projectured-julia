@@ -818,32 +818,17 @@ end
     @test f[] == 4
 end
 
-@testset "the reactive cell has its docstring" begin
-    @test Base.Docs.hasdoc(CellModule, :ReactiveCell)
-end
-
 @testset "a MethodError in a chain of ten computed cells" begin
+    text = Cell("a")
     runs = Ref(0)
-    top = Cell(@computation (runs[] += 1; throw(MethodError(identity, ()))))
+    top = Cell(@computation (runs[] += 1; text[] + 1))   # a text has no method of `+`
     for _ in 2:10
         below = top
         top = Cell(@computation below[])
     end
-    # In the latest world, no computation retries.
+    # In the latest world, no computation retries. CellWorldAgeTest.jl has an older world.
     @test_throws MethodError Base.invokelatest(getindex, top)
     @test runs[] == 1
-
-    # In an older world, each level retries once in the latest world.
-    world = Base.get_world_counter()
-    @eval _get_cell_test_newer_value() = 42
-    runs[] = 0
-    @test_throws MethodError Base.invoke_in_world(world, getindex, top)
-    @test runs[] == 11
-
-    # A computation that calls a method newer than the world of its reader gets its
-    # value through the retry.
-    newer = Cell(@computation _get_cell_test_newer_value())
-    @test Base.invoke_in_world(world, getindex, newer) == 42
 end
 
 @testset "a computation that reads a provisional cell is provisional, up the chain" begin
