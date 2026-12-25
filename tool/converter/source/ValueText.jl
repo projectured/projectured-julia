@@ -478,7 +478,7 @@ function write_call!(c::Conversion, x::Expr)::String
     if meaning.value === String && length(arguments) == 1 && get_head(arguments[1]) === :vect && all(item -> item isa Char, arguments[1].args)
         return string("string(", write_arguments!(c, arguments[1].args), ")")
     end
-    if meaning.value === String && !(length(arguments) == 1 && get_head(arguments[1]) === :call && arguments[1].args[1] === :copy)
+    if meaning.value === String && (length(arguments) != 1 || get_head(arguments[1]) in (:parameters, :kw, :...))
         return add_form!(c, :library_function, "String(value)", arguments...; detail = "String")
     end
     if kind === :type || kind === :type_value

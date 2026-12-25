@@ -26,7 +26,7 @@ The library of a checkout of Giulia.
 - `folder`: its files, or an empty text for a program without a library.
 - `names`: the names of all its things. A thing of the program with such a name gets another one.
 - `functions`: its functions by their names.
-- `types`: the names of its structs, each with the count of its type parameters.
+- `types`: the names of its structs and abstract types, each with the count of its type parameters.
 - `operations`: its methods of the functions of the language, such as `in(Any,Vector{Any})`.
 - `long_numbers`: the long numbers of its things and of its methods, which stay as they are.
 - `support`: the text of the support functions that the library does not have.
@@ -104,7 +104,7 @@ function read_library_files(folder::String)
             head === nothing && continue
             push!(library.names, head[2])
             rest = line[ncodeunits(head.match)+1:end]
-            head[1] in ("struct", "mutable struct") && (library.types[head[2]] = count_type_parameters(rest))
+            head[1] in ("struct", "mutable struct", "abstract type") && (library.types[head[2]] = count_type_parameters(rest))
             head[1] == "function" && add_library_method!(get!(LibraryFunction, library.functions, head[2]), rest)
         end
     end

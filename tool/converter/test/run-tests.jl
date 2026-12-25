@@ -15,7 +15,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
-    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!,
+    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names,
     send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, read_operation_slot,
     find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
 
@@ -341,6 +341,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test misses_definition(SAMPLE, "`()` has no part, so this loop never runs")
         # A struct of the library is a type of Julia with the same name.
         @test SMALL_LIBRARY.types["ReentrantLock"] == 0 && find_library_type(SAMPLE.names, ReentrantLock) == "ReentrantLock" && find_library_type(SAMPLE.names, IOBuffer) === nothing
+        # `Pair` is a type of `Core` in Julia, and the library has abstract types too.
+        mktempdir() do folder
+            write(joinpath(folder, "numbers"), ""); write(joinpath(folder, "pair.gl"), "struct Pair₁{A, B}\nend\n\nabstract type AbstractDict₂{K, V} end\n")
+            names = make_program_names(SAMPLE_RULES, read_library_files(folder), Definition[], Dict{Tuple{Module, Symbol}, TestOrigin}())
+            @test [find_library_type(names, type) for type in (Pair, Pair{Symbol, Int}, AbstractDict, AbstractSet)] == ["Pair", "Pair", "AbstractDict", nothing]
+        end
         @test find_library_gap(SAMPLE, "there is no ReentrantLock(Int); ReentrantLock exists as ReentrantLock()") == "ReentrantLock(Int)"
         # `@async` is a task with a closure, and `@lock` gives the lock back in a `finally`.
         @test occursin("push!(tasks, schedule(Task(function ()\n", get_sample(:add_in_tasks).text) && isempty(get_kinds(get_sample(:add_in_tasks)))
@@ -650,6 +656,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test find_message_kind("only a tuple or an array gives its parts, value gives Any; test it with `isa` first") === :open_parts
         @test find_message_kind("a text needs a value of an exact type, value gives Any; test it with `isa` first") === :open_text
         @test find_message_kind("`Bool(x)` of a number is not in the language; write `x != 0`") === :value_operation
+        @test find_message_kind("write `String(copy(bytes))`, because `String(bytes)` empties the array in Julia") === :library_function
         @test find_message_kind("`IOBuffer(text)`: `IOBuffer` takes no value yet; write `IOBuffer()` and then `write(io, text)`") === :library_type
         @test find_message_kind("another message") === nothing
         # An abstract type stands for a missing struct, and it has no fields. So the message says only that the struct is not there.

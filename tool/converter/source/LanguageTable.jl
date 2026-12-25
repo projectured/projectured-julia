@@ -138,6 +138,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only the run knows whether .* by the types in a tuple" => :open_tuple_call,
     r"only a variable, a field or an element can get a value" => :global_state,
     r"^a path reads \S+ before it has a value$" => :closure_before_value,
+    r"^write `String\(copy\(bytes\)\)`, because " => :library_function,
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,

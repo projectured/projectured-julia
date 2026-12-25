@@ -71,7 +71,7 @@ function find_library_type(names::ProgramNames, value)
     plain = Base.unwrap_unionall(value)
     plain isa DataType || return nothing
     name = get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
-        find_root_module(parentmodule(plain)) === Base ? string(nameof(plain)) : ""
+        find_root_module(parentmodule(plain)) in (Base, Core) ? string(nameof(plain)) : ""
     end
     return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
 end

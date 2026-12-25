@@ -1541,6 +1541,8 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **A function that computes a type from types**, such as `_get_cell_layout_value_type`, becomes the type itself where Julia knows it. The rules of the program name such functions.
 - [x] **`Base.fieldindex(T, name, false)`** is `find_field_index(T, name)`, a new support function.
 - [x] **`AbstractVector` and `AbstractVector{T}`** stay as they are, also above a struct. The checker of a Giulia without own lists refuses them.
+- [x] **The abstract types of the library of Giulia**, such as `AbstractDict`, and its types that Julia has in `Core`, such as `Pair`, are types that Giulia has.
+- [x] **`String(value)`** stays as it is, and the checker of Giulia decides.
 - [x] **`foldl` and `foldr` with a start value** are `fold_left` and `fold_right`, two new support functions. The kernel, the platform and the JSON domain have 24 such folds.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.
