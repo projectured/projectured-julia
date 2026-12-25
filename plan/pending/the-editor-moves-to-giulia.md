@@ -1558,6 +1558,10 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **`applicable(f, a, b)`** is `hasmethod(f, Tuple{typeof(a), typeof(b)})` for a function of the program or of the library. Giulia has no such question for `length`, `getindex` and `show`, so `_find_indexed_child` and `_has_own_show` wait for it.
 - [x] **Functions of the language as values**, such as `string` and `getindex`, are closures that call them.
 - [x] **More support functions:** `collect(T, items)`, `findlast`, `get` of a list, a tuple and a text, `insert!`, `deleteat!`, `sort`, `sortperm`, `minmax`, and `first` and `last` of a pair. A test compares each one with Julia. The converter now leaves a support function out only when the library has a method for the same types. Before, the name was enough, so a missing method of `collect` stayed missing.
+- [x] **A field by its place**, `getfield(value, place)` and `isdefined(value, place)`, is a support function also for the numbers of a range. `nfields(value)` is `fieldcount(typeof(value))`.
+- [x] **`Module` in a type test** goes away, because Giulia has no value that is a module.
+- [x] **A method `(::Type{Box{Int}})(size)`** is the constructor `Box{Int}(size)`. `@document` writes three of them in the part of the key press.
+- [x] **`all`, `any` and `count` of a function** take each value that a `for` takes, such as a dictionary, a set and a pair.
 - [x] **A variable that gets values of two types**, such as `path = EmptyReference()` and later `path = make_step(path)`, starts with `open_value(…)`. The converter writes it only after Giulia refused the method, and only for the variable that the message names.
 - [x] **Small forms:** `Vector{T}(items)`, `minimum(f(item) for item in items)`, `f((g(item) for item in items)...)`, `T()` for a type parameter, and `return a || b` where `b` gives no `Bool`.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.

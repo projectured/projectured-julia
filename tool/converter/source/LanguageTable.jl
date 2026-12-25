@@ -178,7 +178,7 @@ const GIULIA_TYPES = Dict{Any, String}(
     Number => "Number", Real => "Real", Integer => "Integer", Signed => "Signed", Unsigned => "Unsigned",
     AbstractFloat => "AbstractFloat", AbstractString => "AbstractString", AbstractChar => "AbstractChar",
     Function => "Function", WeakRef => "WeakRef", IO => "IO", IOBuffer => "IOBuffer", IOContext => "IOContext",
-    Any => "Any", Exception => "Exception", ErrorException => "ErrorException",
+    AbstractArray => "AbstractArray", Any => "Any", Exception => "Exception", ErrorException => "ErrorException",
     BoundsError => "BoundsError", StringIndexError => "StringIndexError", DivideError => "DivideError",
     InexactError => "InexactError", DomainError => "DomainError", ArgumentError => "ArgumentError",
     MethodError => "MethodError", UndefKeywordError => "UndefKeywordError",

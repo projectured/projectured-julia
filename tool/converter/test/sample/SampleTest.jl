@@ -290,6 +290,7 @@ function test_forms()
         @test [SampleProgram.find_record_part(record, 1) for record in records] == ["a", "no parts"] && SampleProgram.find_record_part(records[1], "x") == "no parts"
         @test SampleProgram.list_texts([1, 20]) == ["1", "20"] && SampleProgram.get_second(["a", "b"]) == "b"
         @test SampleProgram.make_new_value(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
+        @test SampleProgram.double_length(3) == SampleProgram.Length{Int}(6, "mm")
     end
     @testset "functions for lists and pairs" begin
         @test SampleProgram.find_last_large([1, 5, 7, 2], 4) === 3 && SampleProgram.find_last_large([1], 4) === nothing
@@ -297,6 +298,9 @@ function test_forms()
         @test SampleProgram.sort_down([1, 3, 2]) == ([3, 2, 1], [2, 3, 1], (1, 3)) && SampleProgram.get_sides(1 => "a") == ("a", 1)
         @test SampleProgram.copy_open([1, 2]) == (Any[1, 2], Any[1, 2])
         @test SampleProgram.get_least([SampleProgram.Note("a", 4), SampleProgram.Note("b", 2)]) === 2
+        @test SampleProgram.has_plain_fields(SampleProgram.Note("a", 2)) && !SampleProgram.has_plain_fields(SampleProgram.Holder{Any}(:a_symbol))
+        @test SampleProgram.has_plain_fields(Any[1, "a" => 2.5]) && !SampleProgram.has_plain_fields(Dict{String, Any}("b" => :c))
+        @test SampleProgram.has_plain_fields(SampleProgram.make_new_value) && !SampleProgram.has_plain_fields(SampleProgram.draw_later("a"))
         @test sprint(SampleProgram.show_size, 3) == "size 3" && SampleProgram.show_size(IOBuffer(), nothing) === true
     end
     @testset "lists as arguments" begin

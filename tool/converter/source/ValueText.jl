@@ -677,6 +677,14 @@ end
 "The count of the values that select a method, or -1 when a call gives a list with `...`."
 count_values(arguments) = any(argument -> get_head(argument) === :..., arguments) ? -1 : count(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
 
+"The type of a type test without `Module`. Giulia has no modules, so no value there is one."
+function drop_module_type(c::Conversion, x)
+    is_module(part) = has_meaning(c, part, Module)
+    is_module(x) && return Union{}
+    get_head(x) === :curly && has_meaning(c, x.args[1], Union) && any(is_module, x.args[2:end]) || return x
+    return Expr(:curly, x.args[1], filter(!is_module, x.args[2:end])...)
+end
+
 "Whether `x` is the rule `value for item in items`, with one loop and no condition."
 is_simple_generator(x) = get_head(x) === :generator && length(x.args) == 2 && get_head(x.args[2]) === :(=)
 
@@ -697,7 +705,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
             return write_value!(c, Expr(:comprehension, arguments[1]))
         end
         arguments = Any[simplify_iterated(c, argument, place == 1 && length(arguments) > 1) for (place, argument) in enumerate(arguments)]
-        length(arguments) == 2 && get_head(arguments[2]) === :support && (arguments[1] = add_number_type(arguments[1]))
+        length(arguments) == 2 && get_head(arguments[2]) === :support && (arguments[1] = add_number_type(c, arguments[1]))
     end
     if value in (minimum, maximum) && length(arguments) == 1 && is_simple_generator(arguments[1]) && takes_values(c, thing, 2)
         test, part = arguments[1].args
@@ -708,13 +716,18 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     value === repr && (arguments = map(write_repr_context, arguments))
     if value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
-    elseif value === getfield && length(arguments) == 2 && arguments[2] isa Int && has_support(c, "get_field_at")
-        return write_value!(c, Expr(:support, "get_field_at", arguments...))
+    elseif value in keys(FIELD_FUNCTIONS) && length(arguments) == 2 && arguments[2] isa Int && has_support(c, FIELD_FUNCTIONS[value])
+        return write_value!(c, Expr(:support, FIELD_FUNCTIONS[value], arguments...))
+    elseif value === nfields && length(arguments) == 1 && !has_splat
+        return write_value!(c, Expr(:call, GlobalRef(Base, :fieldcount), Expr(:call, GlobalRef(Core, :typeof), arguments[1])))
+    elseif value === Base.issingletontype && length(arguments) == 1 && get_head(arguments[1]) === :call && has_meaning(c, arguments[1].args[1], typeof) && has_support(c, "is_single_value")
+        return write_value!(c, Expr(:support, "is_single_value", arguments[1].args[2]))
     elseif value === Base.fieldindex && length(arguments) == 3 && arguments[3] === false && has_support(c, "find_field_index")
         return write_value!(c, Expr(:support, "find_field_index", arguments[1:2]...))
     elseif value === (isa) && length(arguments) == 2
         value_text = write_value!(c, arguments[1])
-        return string("(", value_text, " isa ", names_type(c, arguments[2]) ? write_type!(c, arguments[2]) : write_value!(c, arguments[2]), ")")
+        type = drop_module_type(c, arguments[2])
+        return string("(", value_text, " isa ", names_type(c, type) ? write_type!(c, type) : write_value!(c, type), ")")
     elseif value === (!) && length(arguments) == 1
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
@@ -775,11 +788,27 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
     return x
 end
 
-"The closure `test` for the numbers of a range, which are all an `Int`. Giulia gives an argument without a type the type `Any`."
-function add_number_type(test)
+"""
+The closure `test` for the numbers of a range, which are all an `Int`. Giulia gives an argument
+without a type the type `Any`. A number that names a field needs a support function.
+"""
+function add_number_type(c::Conversion, test)
     get_head(test) === :-> || return test
     arguments = get_signature_arguments(test.args[1])
-    return length(arguments) == 1 && arguments[1] isa Symbol ? Expr(:->, Expr(:(::), arguments[1], GlobalRef(Core, :Int)), test.args[2]) : test
+    length(arguments) == 1 && arguments[1] isa Symbol || return test
+    return Expr(:->, Expr(:(::), arguments[1], GlobalRef(Core, :Int)), name_field_places(c, test.args[2], arguments[1]))
+end
+
+"The functions of Julia that take the place of a field, each with the support function for a place."
+const FIELD_FUNCTIONS = Dict{Any, String}(getfield => "get_field_at", isdefined => "is_field_defined_at")
+
+"The code `x` with a support function for each `getfield(value, place)` and `isdefined(value, place)`, where `place` is a number."
+function name_field_places(c::Conversion, x, place)
+    x isa Expr && !(x.head in (:quote, :inert)) || return x
+    parts = map(part -> name_field_places(c, part, place), x.args)
+    meaning = x.head === :call && length(parts) == 3 && parts[3] === place ? find_global(c, parts[1]) : nothing
+    name = meaning === nothing ? nothing : get(FIELD_FUNCTIONS, meaning.value, nothing)
+    return name !== nothing && has_support(c, name) ? Expr(:support, name, parts[2:3]...) : Expr(x.head, parts...)
 end
 
 "`push!` takes one value in Giulia, so each value gets a call."

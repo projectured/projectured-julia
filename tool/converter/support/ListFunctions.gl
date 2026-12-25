@@ -23,7 +23,8 @@ function sum(items::Vector{Any})
     return total
 end
 
-function count(test::F, items::Vector{T})::Int where {F, T}
+# These functions take each value that a `for` takes, such as a dictionary, a set or a pair.
+function count(test::F, items::I)::Int where {F, I}
     found = 0
     for item in items
         if test(item)
@@ -33,13 +34,22 @@ function count(test::F, items::Vector{T})::Int where {F, T}
     return found
 end
 
-function all(test::F, items::Vector{T})::Bool where {F, T}
+function all(test::F, items::I)::Bool where {F, I}
     for item in items
         if !test(item)
             return false
         end
     end
     return true
+end
+
+function any(test::F, items::I)::Bool where {F, I}
+    for item in items
+        if test(item)
+            return true
+        end
+    end
+    return false
 end
 
 function collect(items::Vector{T})::Vector{T} where {T}

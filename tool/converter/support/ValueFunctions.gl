@@ -36,6 +36,33 @@ function get_field_at(value, place::Int)::Any
     return getfield(value, name)
 end
 
+# `isdefined(value, 1)`: whether the field with this place has a value.
+function is_field_defined_at(value, place::Int)::Bool
+    names = fieldnames(typeof(value))
+    if place < 1 || place > length(names)
+        return false
+    end
+    name = names[place]
+    if name isa Symbol
+        return isdefined(value, name)
+    end
+    return true
+end
+
+# `Base.issingletontype(typeof(value))`: whether the type of the value has only this one value, as
+# `Nothing` has. Giulia answers `isbits` for each value, but not `isbitstype` for the type of each closure.
+function is_single_value(value)::Bool
+    if !isbits(value) || !isstructtype(typeof(value))
+        return false
+    end
+    for place in 1:fieldcount(typeof(value))
+        if !is_single_value(get_field_at(value, place))
+            return false
+        end
+    end
+    return true
+end
+
 # `Base.fieldindex(type, name, false)`: the place of the field with this name, or 0 when there is none.
 function find_field_index(type::Type, name::Symbol)::Int
     index = 0

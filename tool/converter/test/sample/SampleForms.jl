@@ -877,6 +877,21 @@ list_texts(items::Vector{Int}) = apply_to_all(string, items)
 find_item(find, items, place) = find(items, place)
 get_second(items) = find_item(getindex, items, 2)
 
+"Whether each field of a value has a value that is a number, a text or a function that captures nothing."
+function has_plain_fields(value)
+    value isa Union{String, Module, Number} && return true
+    value isa Function && return Base.issingletontype(typeof(value))
+    value isa Union{AbstractArray, AbstractDict, Pair} && return all(part -> has_plain_fields(part), value)
+    return all(place -> !isdefined(value, place) || has_plain_fields(getfield(value, place)), 1:nfields(value))
+end
+
+struct Length{T}
+    size::T
+    unit::String
+end
+(::Type{Length{Int}})(size::Int) = Length{Int}(size, "mm")
+double_length(size::Int) = Length{Int}(2 * size)
+
 # ── functions for lists and pairs ──
 
 find_last_large(sizes::Vector{Int}, limit::Int) = findlast(size -> size > limit, sizes)

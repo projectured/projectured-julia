@@ -122,13 +122,21 @@ function get_signature_call(signature)
     return signature
 end
 
+"The type that a method such as `(::Type{Box})(size)` makes. It is the same method as `Box(size)`. Each other callee stays as it is."
+function find_constructed_type(callee)
+    get_head(callee) === :(::) && length(callee.args) == 1 || return callee
+    type = callee.args[1]
+    is_type = get_head(type) === :curly && length(type.args) == 2 && type.args[1] in (:Type, GlobalRef(Core, :Type)) && !(get_head(type.args[2]) in (:<:, :>:))
+    return is_type ? type.args[2] : callee
+end
+
 "The global name that a definition defines, or `nothing`."
 function find_defined_thing(names::ProgramNames, definition::Definition)
     form, kind = definition.form, definition.kind
     c = Conversion(names, definition.owner)
     if kind === :method || kind === :function_name
         call = kind === :method ? get_signature_call(form.args[1]) : form.args[1]
-        callee = get_head(call) === :call ? call.args[1] : call
+        callee = find_constructed_type(get_head(call) === :call ? call.args[1] : call)
         get_head(callee) === :curly && (callee = callee.args[1])
         meaning = find_global(c, callee)
         (meaning === nothing || meaning.kind === :unknown) && return nothing
@@ -344,7 +352,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         return 0:0
     end
     body = length(form.args) == 2 ? form.args[2] : nothing
-    callee = signature.args[1]
+    callee = signature.args[1] = find_constructed_type(signature.args[1])
     signature, type_names = name_type_arguments(c, signature, form)
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
