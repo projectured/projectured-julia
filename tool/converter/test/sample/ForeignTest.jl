@@ -85,6 +85,12 @@ function test_number_types()
         @test ForeignProgram.make_text(3) == "abc" && ForeignProgram.make_text(0) == ""
     end
 
+    @testset "tables that never change" begin
+        @test ForeignProgram.get_corner_count(:square) == 4 && ForeignProgram.get_corner_count(:line) == 0 && ForeignProgram.count_all_corners() == 7
+        @test ForeignProgram.get_known_count(:triangle) == 3 && length(ForeignProgram.CORNER_COUNTS) == 2 && ForeignProgram.CORNER_COUNTS isa AbstractDict
+        @test_throws KeyError ForeignProgram.get_known_count(:line)
+    end
+
     @testset "small whole numbers" begin
         @test ForeignProgram.touch_pixels(-2.5, 7.2) === (Int32(-3), Int32(8), 0xffffffff)
         @test_throws InexactError ForeignProgram.touch_pixels(1.0e10, 7.2)

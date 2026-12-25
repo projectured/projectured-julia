@@ -115,6 +115,7 @@ The reasons that Giulia finds and the table does not. Most of them need the type
 values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
+    r"^there is no function or struct get_type_without_braces$" => :type_parameter,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
@@ -166,6 +167,9 @@ says that a loop over its result never runs.
 """
 const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$|^`\(\)` has no part, so this loop never runs$"
 
+"The functions of the language that the converter writes and a definition of the program can not give."
+const LANGUAGE_NAMES = r"^there is no function or struct get_type_without_braces$"
+
 "The message that a function is not there, with its name."
 const MISSING_FUNCTION = r"^there is no function or struct (\S+)$"
 
@@ -174,7 +178,7 @@ const GIULIA_TYPES = Dict{Any, String}(
     Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",
     UInt64 => "UInt64", UInt32 => "UInt32", UInt16 => "UInt16", UInt8 => "UInt8",
     Float64 => "Float64", Float32 => "Float32", Char => "Char", Symbol => "Symbol",
-    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type",
+    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type", UnionAll => "UnionAll", Val => "Val",
     Number => "Number", Real => "Real", Integer => "Integer", Signed => "Signed", Unsigned => "Unsigned",
     AbstractFloat => "AbstractFloat", AbstractString => "AbstractString", AbstractChar => "AbstractChar",
     Function => "Function", WeakRef => "WeakRef", IO => "IO", IOBuffer => "IOBuffer", IOContext => "IOContext",
@@ -228,6 +232,14 @@ const OWN_METHOD_FUNCTIONS = Set{Any}([
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
     isequal, hash, iterate, getproperty, setproperty!])
 
+"""
+The functions of the language that Giulia calls with one count of arguments, which has the object
+too. `iterate` has the count 0, because it has two. In Julia, some of them take more arguments, and
+the checker of Giulia refuses such a call.
+"""
+const LANGUAGE_COUNTS = Dict{Any, Int}(length => 1, lastindex => 1, eachindex => 1, copy => 1, pop! => 1, popfirst! => 1,
+    push! => 2, getindex => 2, setindex! => 3, iterate => 0)
+
 "The functions of Julia that only go through the values of a list, so another list with the same values gives the same result."
 const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
 
@@ -272,7 +284,7 @@ const TYPE_REASONS = Dict{Symbol, Symbol}(
     :Process => :file_or_process, :Cmd => :file_or_process, :TCPSocket => :file_or_process,
     :IOStream => :file_or_process, :Module => :module_as_value, :Expr => :code_as_value,
     :LineNumberNode => :code_as_value, :QuoteNode => :code_as_value, :GlobalRef => :code_as_value,
-    :Method => :program_question, :TypeVar => :type_parameter, :UnionAll => :type_parameter, :UnitRange => :range,
+    :Method => :program_question, :TypeVar => :type_parameter, :UnitRange => :range,
     :StepRange => :range, :AbstractRange => :range, :AbstractUnitRange => :range)
 
 """

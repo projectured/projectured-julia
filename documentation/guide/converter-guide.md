@@ -89,6 +89,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `foreach(f, 1:count)`, and a tuple in the same place | A list with the same values, for the functions of `ITERATING_FUNCTIONS`, which only go through them. |
 | `f(::Type{T}) where {T} = g(T)`, where `T` is a value | `f(type::Type{T})`, and `type` in the place of `T`. Both are always the same type. Giulia takes the argument also where only the run knows the type. |
 | `f(items...)`, `[items..., x]`, `items...` as the last argument of a method, and `f(; options...)` | The same text. The checker of Giulia decides, and its message has the reason `splat`, `keyword_splat` or `variable_arguments`. |
+| `Base.length(box::Box, items...; options...) = length(box.parts, items...; options...)`, and the same for the other functions of a list | `Base.length(box::Box) = length(box.parts)`. The method gets the count of arguments that the function takes in Giulia, and no keywords. The checker refuses a call with another count. |
 | a method with `options...` that uses `options` in a closure, or in `haskey`, `get`, `keys`, `isempty`, `length` or `options[name]` | The line `temporary_1 = (; options...)` at the start of the method, and `temporary_1` in each use. A loop over `options` has no form: Julia gives pairs there, and Giulia gives values. |
 | `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
 | `repr(value; context = :limit => true)` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
@@ -98,13 +99,19 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `getfield(value, place)` and `isdefined(value, place)`, where `place` is a number of the text or of a range | `get_field_at(value, place)` and `is_field_defined_at(value, place)` of the support functions. Giulia finds a field by its name. |
 | `nfields(value)` | `fieldcount(typeof(value))` |
 | `Base.issingletontype(typeof(value))` | `is_single_value(value)` of the support functions. For a closure with a number or another value without references, the run stops with an error, because Giulia does not give the parts of a closure. |
+| `value isa A || value isa B` | `value isa Union{A,B}`, because the checker of Giulia then knows the type of `value` behind the test. |
 | `value isa Union{Module, Number}` | `value isa Number`. Giulia has no value that is a module. |
+| `f(::Val{:dark})`, `f(::Val)`, `f(::Val{K}) where {K}`, and `f(Val(name))` | The same text. The checker of Giulia decides about each other place of a `Val`, such as a field. |
+| `Base.typename(T).wrapper`, and `T.name.wrapper` | `get_type_without_braces(T)`, which gives `Box` for `Box{Int}`. The comparison `Base.typename(S) === Base.typename(T)` compares these types. Giulia takes no union there. |
+| `Shape(size) = …`, where `Shape` is an abstract type, and `OpenBox(size) = …` with `const OpenBox = Box{<:Any,Int}` | The functions `make_Shape` and `make_OpenBox`, and their names in each call. In Giulia, a method can have neither the name of an abstract type nor a limit in its braces. |
 | `(::Type{Box{Int}})(size) = …` | `function Box{Int}(size)`. It is the same method in Julia. |
 | `all(f, items)`, `any(f, items)` and `count(f, items)` for a dictionary, a set or a pair | The same text. The support functions take each value that a `for` takes. |
 | a call of a function that computes a type from types | The type itself, when Julia knows it for this method. The rules name these functions in `type_functions`. |
 | `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
+| `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
 | `a * b` with a text | `string(a, b)` |
+| `setindex!(list, value, place)`, when nothing uses its result | `list[place] = value` |
 | `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |
 | `@assert check` | An `if` that throws an `AssertionError`. |
 | `applicable(f, a, b)` | `hasmethod(f, Tuple{typeof(a), typeof(b)})`, for a function of the program or of the library. Giulia has no such question for a function of the language, such as `length` or `getindex`. A function of the library must take the same types as in Julia, because a missing method changes the answer and gives no message. |

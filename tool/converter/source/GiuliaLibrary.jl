@@ -58,14 +58,15 @@ const SUPPORT_FOLDER = joinpath(@__DIR__, "..", "support")
 "The start of a method of a function of the language."
 const OPERATION_HEAD = r"^function Base\.([^\s(]+)\("
 
-"The slot of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as `Any`."
+"The slot of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as its limit, and as `Any` inside of braces."
 function read_operation_slot(line::AbstractString)
     head = match(OPERATION_HEAD, line)
     arguments, _ = split_signature(line[ncodeunits(head.match)+1:end])
     types = join([occursin("::", argument) ? last(split(argument, "::")) : "Any" for argument in arguments], ",")
     parameters = match(r" where \{(.*)\}$", line)
     for parameter in (parameters === nothing ? [] : split_types(parameters[1]))
-        types = replace(types, Regex(string("\\b", match(r"^\w+", parameter).match, "\\b")) => "Any")
+        name, limit = match(r"^(\w+)(?:\s*<:\s*(\w+))?", parameter)
+        types = replace(types, Regex(string("(^|,)", name, "(?=,|\$)")) => SubstitutionString(string("\\1", something(limit, "Any"))), Regex(string("\\b", name, "\\b")) => "Any")
     end
     return string(head[1], "(", types, ")")
 end

@@ -191,6 +191,22 @@ count_corners(::Val{:square}) = 4
 count_corners(::Union{Val{:circle}, Nothing}) = 0
 count_corners(::Val{:line}, scale::Int = 1) = 2 * scale
 
+"A table that no code changes, so a constant can compute it again for each use."
+struct FixedTable{K,V} <: AbstractDict{K,V}
+    entries::Dict{K,V}
+end
+
+Base.length(table::FixedTable) = length(table.entries)
+Base.iterate(table::FixedTable) = iterate(table.entries)
+Base.iterate(table::FixedTable, state) = iterate(table.entries, state)
+Base.haskey(table::FixedTable, key) = haskey(table.entries, key)
+Base.get(table::FixedTable, key, default) = get(table.entries, key, default)
+
+const CORNER_COUNTS = FixedTable{Symbol,Int}(Dict{Symbol,Int}(:triangle => 3, :square => 4))
+get_corner_count(name::Symbol) = get(CORNER_COUNTS, name, 0)
+get_known_count(name::Symbol) = CORNER_COUNTS[name]
+count_all_corners() = (total = 0; for (_, count) in CORNER_COUNTS; total += count; end; total)
+
 function add_rounded(count::Int)
     total = 0.0
     for number in 1:count

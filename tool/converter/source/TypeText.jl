@@ -284,6 +284,7 @@ function write_type_value!(c::Conversion, value)
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
+    plain isa DataType && plain.name.wrapper === Val && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
     # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
     plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
     thing = (plain.name.module, plain.name.name)
@@ -331,13 +332,38 @@ function count_needed_parameters(value)
     return something(findfirst(has_same_values, 0:count), count + 1) - 1
 end
 
+"Whether the braces of a type of the program have a limit, as in `Box{<:Item,Int}`, and not only types."
+function has_open_braces(value::Type)
+    value isa UnionAll || return false
+    return any(in(find_own_variables(value)), Base.unwrap_unionall(value).parameters[1:count_needed_parameters(value)])
+end
+
+"""
+The name of the function that stands for the constructor of the type `value`, or `nothing` when the
+constructor has the name of its type. In Giulia, a method can have neither the name of an abstract
+type nor a limit in its braces. For the second, the program must have a constant with this type.
+"""
+function find_constructor_name(names::ProgramNames, value)
+    plain = value isa Type ? Base.unwrap_unionall(value) : nothing
+    plain isa DataType && is_own_module(names, plain.name.module) || return nothing
+    owner, name = plain.name.module, plain.name.name
+    if isabstracttype(plain)
+        plain.name.wrapper === value || return nothing
+    else
+        has_open_braces(value) || return nothing
+        is_constant(found) = Base.invokelatest(isdefined, owner, found) && isconst(owner, found) && Base.invokelatest(getglobal, owner, found) === value
+        found = filter!(is_constant, Base.invokelatest(Base.names, owner; all = true))
+        isempty(found) && return nothing
+        name = first(sort!(found))
+    end
+    return get_name(names, (owner, Symbol("make_", name)))
+end
+
 "A type before the arguments of a call or of a method. Giulia takes no limit in its braces there."
 function write_called_type!(c::Conversion, value)
     value isa Type || (add_reason!(c, :type_as_value); return "TypeValue")
     plain = Base.unwrap_unionall(value)
-    if value isa UnionAll && plain isa DataType && is_own_thing(c.names, (plain.name.module, plain.name.name))
-        any(in(find_own_variables(value)), plain.parameters[1:count_needed_parameters(value)]) && add_reason!(c, :type_parameter)
-    end
+    plain isa DataType && is_own_thing(c.names, (plain.name.module, plain.name.name)) && has_open_braces(value) && add_reason!(c, :type_parameter)
     return write_type_value!(c, value)
 end
 
@@ -351,6 +377,14 @@ function write_type_part!(c::Conversion, part, own::Vector{TypeVar})
     # A variable of the type itself stands deeper, as in `Vector{Box{T}} where T`.
     part isa Type && any(variable -> Base.has_typevar(part, variable), own) && add_reason!(c, :type_parameter)
     return write_type_value!(c, part)
+end
+
+"The type `Val{part}` of an argument, where `part` is a symbol, a number, a `Bool` or a type parameter of the method."
+function write_selector_type!(c::Conversion, part, own::Vector{TypeVar})
+    part in own && return "Val"
+    part isa TypeVar && return string("Val{", write_type_variable!(c, part), "}")
+    part isa Union{Symbol, Int, Bool} || (add_reason!(c, :value_parameter); return "Val")
+    return string("Val{", write_value!(c, part isa Symbol ? QuoteNode(part) : part), "}")
 end
 
 "The name of a type parameter of the definition."

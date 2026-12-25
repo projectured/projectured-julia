@@ -77,4 +77,5 @@ ProgramRules(
     method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")),
     foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
     type_functions = Function[ProjecturedKernel.DocumentModule._get_cell_layout_value_type],
-    list_constructor = ListConstructor(ProjecturedKernel.DocumentModule, :make_from_values, ProjecturedKernel.DocumentModule.Document, count_schema_parameters))
+    list_constructor = ListConstructor(ProjecturedKernel.DocumentModule, :make_from_values, ProjecturedKernel.DocumentModule.Document, count_schema_parameters),
+    fixed_types = Type[ProjecturedKernel.ImmutableModule.ImmutableTable, ProjecturedKernel.ImmutableModule.ImmutableList, ProjecturedPlatform.StyleModule.TablePalette])

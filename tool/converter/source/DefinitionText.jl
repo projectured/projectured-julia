@@ -363,6 +363,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     end
     body = length(form.args) == 2 ? form.args[2] : nothing
     callee = signature.args[1] = find_constructed_type(signature.args[1])
+    signature, body = count_forwarded_arguments(c, signature, body, thing)
     signature, type_names = name_type_arguments(c, signature, form)
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
@@ -392,6 +393,34 @@ function write_method!(c::Conversion, form::Expr, thing)
         end
         return counts
     end
+end
+
+"""
+The signature and the body of a method that gives its `items...` and `options...` only to the same
+function of the language, as in `Base.length(x::Box, items...; options...) = length(x.parts, items...; options...)`.
+They get the count of arguments that this function takes in Giulia, and no keywords, because it
+has none in both languages. Each other method stays as it is.
+"""
+function count_forwarded_arguments(c::Conversion, signature, body, thing)
+    value = thing === nothing ? nothing : find_meaning(c.names, thing...).value
+    arguments = filter(part -> get_head(part) !== :parameters, signature.args[2:end])
+    haskey(LANGUAGE_COUNTS, value) && !isempty(arguments) && get_head(arguments[end]) === :... && arguments[end].args[1] isa Symbol || return signature, body
+    list = arguments[end]; keywords = find_keyword_lists(signature)
+    is_options(part) = get_head(part) === :parameters && all(keyword -> get_head(keyword) === :... && keyword.args[1] in keywords, part.args)
+    all(part -> get_head(part) !== :parameters || is_options(part), signature.args) || return signature, body
+    count = LANGUAGE_COUNTS[value] - length(arguments) + 1
+    names = Any[]
+    LANGUAGE_COUNTS[value] == 0 ? push!(names, list) : foreach(_ -> push!(names, find_free_name(:argument, Expr(:block, signature, body), names)), 1:count)
+    function replace_list(x)
+        x isa Expr && !(x.head in (:quote, :inert)) || return x
+        is_forwarded = x.head === :call && has_meaning(c, x.args[1], value) && last(x.args) == list && all(part -> get_head(part) !== :parameters || is_options(part), x.args)
+        is_forwarded || return Expr(x.head, map(replace_list, x.args)...)
+        return Expr(:call, map(replace_list, filter(part -> !is_options(part), x.args[1:end-1]))..., names...)
+    end
+    new_body = replace_list(body)
+    left = LANGUAGE_COUNTS[value] == 0 ? keywords : [list.args[1]; keywords]
+    mentions_name(new_body, left) && return signature, body
+    return Expr(:call, signature.args[1], arguments[1:end-1]..., names...), new_body
 end
 
 "The names of the keywords such as `options...`, which take each other keyword of a call."
@@ -515,10 +544,12 @@ function write_method_name!(c::Conversion, callee, thing)
         add_reason!(c, kind, get_label(thing))
         return string("Base.", make_plain_name(thing[2]))
     end
-    find_meaning(c.names, thing...).kind === :type && isabstracttype(find_meaning(c.names, thing...).value) && add_reason!(c, :method_of_abstract_type)
-    get_head(callee) === :curly && return write_called_type!(c, compute_type(c, callee))
-    meaning = find_global(c, callee)
-    find_named_type(meaning) === nothing || return write_called_type!(c, meaning.value)
+    meaning = get_head(callee) === :curly ? nothing : find_global(c, callee)
+    type = get_head(callee) === :curly ? compute_type(c, callee) : find_named_type(meaning) !== nothing ? meaning.value : find_meaning(c.names, thing...).value
+    name = find_constructor_name(c.names, type)
+    name === nothing || return name
+    type isa Type && isabstracttype(type) && add_reason!(c, :method_of_abstract_type)
+    (get_head(callee) === :curly || find_named_type(meaning) !== nothing) && return write_called_type!(c, type)
     return get_name(c.names, thing)
 end
 
@@ -590,7 +621,7 @@ function write_supertype!(c::Conversion, form)
     value = compute_type(c, form)
     plain = Base.unwrap_unionall(value)
     thing = (plain.name.module, plain.name.name)
-    find_list_name(plain) === nothing || return write_type_value!(c, value)
+    find_list_name(plain) === nothing && (haskey(GIULIA_TYPES, value) || find_library_type(c.names, value) === nothing) || return write_type_value!(c, value)
     value === Any || haskey(GIULIA_TYPES, value) || is_own_thing(c.names, thing) || add_reason!(c, :library_supertype, get_label(thing))
     is_own_thing(c.names, thing) && return write_type_value!(c, value)
     return get(GIULIA_TYPES, value, make_plain_name(thing[2]))

@@ -132,3 +132,11 @@ end
 function isfinite(number::Float64)::Bool
     return number - number == 0.0
 end
+
+# The index of a table of the program that has its own `haskey` and `get`.
+function Base.getindex(table::D, key) where {D<:AbstractDict}
+    if !haskey(table, key)
+        throw(KeyError(key))
+    end
+    return get(table, key, nothing)
+end

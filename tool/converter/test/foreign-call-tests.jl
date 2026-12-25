@@ -7,7 +7,7 @@
 using Test
 isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, fill_value_names, SUPPORT_FOLDER
+using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, fill_value_names, has_same_content, SUPPORT_FOLDER
 
 const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
 const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
@@ -18,7 +18,9 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
 @testset "calls of C" begin
     @testset "the text" begin
-        @test unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted)) == [:print_number, :read_own_memory, :LAST_BYTES, :count_corners]
+        # The small library of the tests has no `AbstractDict`.
+        refused = unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted))
+        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey)), refused) == [:print_number, :read_own_memory, :LAST_BYTES]
         @test find_foreign(:compute_power).text == """
             function compute_power(base::T, exponent::T2) where {T, T2}
                 return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))
@@ -78,6 +80,12 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test find_foreign(:PROGRAM_FOLDER).text == "const PROGRAM_FOLDER = \"sample\"" && find_foreign(:IS_CHECKED).text == "const IS_CHECKED = false"
     end
 
+    @testset "constants with a table that never changes" begin
+        @test startswith(find_foreign(:CORNER_COUNTS).text, "function CORNER_COUNTS()\n") && occursin("get(CORNER_COUNTS(), name, 0)", find_foreign(:get_corner_count).text)
+        same(value, other) = has_same_content(value, other)
+        @test same(Dict(:a => [1, "b"]), Dict(:a => [1, "b"])) && !same(Dict(:a => [1]), Dict(:a => [2])) && !same([1], [1.0]) && same((1, [2]), (1, [2])) && !same(Ref(1), Ref(1))
+    end
+
     @testset "numbers and texts" begin
         @test occursin("reinterpret(UInt64, (-1))", find_foreign(:test_number_types_large_numbers, FOREIGN_PART).text)
         @test occursin("return Symbol(string(Char(code)))", find_foreign(:name_key).text) && occursin("return String(copy(", find_foreign(:make_text).text)
@@ -125,7 +133,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             # A check that fails in both languages gives the same outcome too, so each test must pass.
             @test all(test -> test.julia == "passed", record.tests)
             @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
-            @test counts.tests == counts.same == 14 && counts.checks == counts.same_checks == 39
+            @test counts.tests == counts.same == 15 && counts.checks == counts.same_checks == 42
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

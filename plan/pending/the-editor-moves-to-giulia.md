@@ -1559,9 +1559,15 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **Functions of the language as values**, such as `string` and `getindex`, are closures that call them.
 - [x] **More support functions:** `collect(T, items)`, `findlast`, `get` of a list, a tuple and a text, `insert!`, `deleteat!`, `sort`, `sortperm`, `minmax`, and `first` and `last` of a pair. A test compares each one with Julia. The converter now leaves a support function out only when the library has a method for the same types. Before, the name was enough, so a missing method of `collect` stayed missing.
 - [x] **A field by its place**, `getfield(value, place)` and `isdefined(value, place)`, is a support function also for the numbers of a range. `nfields(value)` is `fieldcount(typeof(value))`.
+- [x] **`a isa S || a isa T`** is `a isa Union{S,T}`. The checker of Giulia then knows the type of `a` behind the test.
 - [x] **`Module` in a type test** goes away, because Giulia has no value that is a module.
 - [x] **A method `(::Type{Box{Int}})(size)`** is the constructor `Box{Int}(size)`. `@document` writes three of them in the part of the key press.
+- [x] **A constructor with the name of an abstract type**, such as `Reference(steps...)`, is the function `make_Reference`. A constructor with a limit in its braces, such as `ICCellVector(items)`, is `make_ICCellVector`. Giulia has no method with such a name.
+- [x] **A method that only gives its `args...` and `kw...` to a function of the language**, as `@forward` writes them for a list, gets the count of arguments that this function takes. A call with another count is then an error of the checker.
 - [x] **`all`, `any` and `count` of a function** take each value that a `for` takes, such as a dictionary, a set and a pair.
+- [x] **`Val`** stays as it is in an argument and in a call, such as `get_palette(::Val{:radix})` and `Val(Symbol(name))`. `T isa UnionAll` stays too. So `_is_list_type` needs no other text.
+- [x] **`Base.typename(T).wrapper`** is `get_type_without_braces(T)`, a question that only Giulia has. A Giulia without it refuses the method.
+- [x] **`Dict{K,V}(key => value)`** fills an empty dictionary with an assignment for each pair, in the order of Julia. The text makes no pair. The 556 methods of the key press have 31 pairs in 10 methods, and none of them has a tuple with names. Only the text of one test had such a pair, in a dictionary.
 - [x] **A variable that gets values of two types**, such as `path = EmptyReference()` and later `path = make_step(path)`, starts with `open_value(…)`. The converter writes it only after Giulia refused the method, and only for the variable that the message names.
 - [x] **Small forms:** `Vector{T}(items)`, `minimum(f(item) for item in items)`, `f((g(item) for item in items)...)`, `T()` for a type parameter, and `return a || b` where `b` gives no `Bool`.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
