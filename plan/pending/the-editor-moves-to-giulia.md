@@ -330,7 +330,22 @@ declarations are ordinary code of the editor.
 
 A search of the text counted them, without comments and docstrings. The tests of the backend are not in the count.
 
-Nobody tested this way. It needs work at these points:
+**The 7 functions that the first report refused need no new form of Giulia.** They are `SDL_GetRendererInfo`, `SDL_MapRGBA`,
+`SDL_PeepEvents`, `SDL_PollEvent`, `SDL_PushEvent`, `SDL_SaveBMP_RW` and `SDL_WaitEventTimeout`. Each of them takes the address of
+a struct that has a tuple of numbers, and Giulia does not take such a struct behind an address. On 2026-12-25, small programs
+in Giulia 316024ac5 called all 7 in the library of SDL 2, without a window, and each result was right. The declarations had these forms:
+
+| In the package | In Giulia |
+|---|---|
+| `SDL_Event` with a tuple of 56 bytes | seven fields of the type `UInt64`. For one kind of event, the code reads the memory of C with `unsafe_load(Ptr{SDL_KeyboardEvent}(memory))`. |
+| `SDL_PixelFormat` with a tuple for the bytes that nobody uses, and an address of its own type | two fields `padding1` and `padding2`, and `next::Ptr{Cvoid}` |
+| `SDL_RendererInfo` with a tuple of numbers for the formats | one field for each number |
+| `Ptr{SDL_RWops}` | `Ptr{Cvoid}`, because the backend only gives the address to the next function |
+
+**Proposal:** the converter writes a tuple of numbers in a struct of C as one field for each number. The replacements of the
+editor have the other forms.
+
+The converter does not have this part yet. It needs work at these points:
 
 - **The converter reads only the packages of the editor.** The rules of the editor must also name a package of which the
   converter takes only the definitions that the program uses.
@@ -339,7 +354,7 @@ Nobody tested this way. It needs work at these points:
 - **An enumeration.** The package makes its enumerations with the macro `@cenum`, and it uses them as types in a `ccall`.
   Giulia accepts only numbers, `Bool` and addresses there. A replacement can make each enumeration a number.
 - **The event.** `SDL_Event` holds 56 bytes, and a method of `getproperty` reads each kind of event from them. The backend
-  must read the event from the memory of C with `unsafe_load`, or the method needs a replacement.
+  must read the event from the memory of C with `unsafe_load`, as in the table above, or the method needs a replacement.
 - **The language.** Giulia needs `Ref`, which is step 4 of
   [a program opens a window](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-opens-a-window.md).
 - **The library files.** In Julia, packages bring the files of SDL2, SDL2_ttf and SDL2_image. A program of Giulia takes the files
