@@ -431,6 +431,9 @@ end
 "Each closure keeps the value that the variable of its list had."
 make_steps(count::Int) = (steps = Function[() -> number * 10 for number in 1:count]; steps[1]()::Int + steps[count]()::Int)
 
+"The head of this method has lines of its own, because the default value is a list from a rule."
+count_steps(sizes::Vector{Int}, steps::Vector = Any[nothing for _ in sizes]) = length(steps)
+
 "The inference does not know the type of these values, so the list gets the type of the first one."
 function list_open(values::Vector{Any})
     kept = [identity(value) for value in values]

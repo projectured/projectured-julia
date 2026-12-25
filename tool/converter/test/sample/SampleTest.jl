@@ -139,6 +139,7 @@ function test_forms()
     @testset "lists" begin
         boxes = [Box(1), Box(2), Box(3)]
         @test SampleProgram.list_boxes(3) == "123truetruen1n2"
+        @test SampleProgram.count_steps([1, 2]) == 2 && SampleProgram.count_steps([1], Any[]) == 0
         @test SampleProgram.make_steps(3) == 40
         @test SampleProgram.list_open(Any[1, 2]) == (true, 2) && SampleProgram.list_open(Any["a"]) == (false, 1)
         @test SampleProgram.list_pairs(3) == 3

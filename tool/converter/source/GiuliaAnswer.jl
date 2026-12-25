@@ -486,8 +486,8 @@ end
 keep_last_slots(program::ConvertedProgram, indices) = sort!(collect(values(make_slot_table(program, sort(indices)))))
 
 function compute_slot(converted::ConvertedDefinition)
+    converted.definition.kind === :method && return compute_method_slot(find_method_head(converted.text))
     head = first(eachsplit(converted.text, '\n'))
-    converted.definition.kind === :method && return compute_method_slot(head)
     return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const|function) " => ""), r"[ {]")))
 end
 

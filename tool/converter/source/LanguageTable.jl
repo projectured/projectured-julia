@@ -148,9 +148,10 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
 The messages that say only that another definition is not there. An abstract type stands for a
 missing struct, and it has no fields. So Giulia says about a field of such a value that no struct
 has it. A call can also give a keyword that only a missing method has, and `hasmethod` can ask
-for a missing function.
+for a missing function. A function whose other methods are missing can give only `()`, so Giulia
+says that a loop over its result never runs.
 """
-const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$"
+const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$|^`\(\)` has no part, so this loop never runs$"
 
 "The message that a function is not there, with its name."
 const MISSING_FUNCTION = r"^there is no function or struct (\S+)$"
