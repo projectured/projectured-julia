@@ -553,6 +553,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         other_text = replace(scale.replacement.text, "text::String" => "text")
         other_use = ReplacementUse(Replacement(scale.replacement.definition, scale.hash, "a reason", other_text, "Wrong.gl", 1), :used, scale.hash, nothing)
         @test_throws "Wrong.gl:1: the text must define (::Scale)(String)" use_replacement(SAMPLE.names, get_call(SAMPLE), other_use)
+        # An operator is a name too.
+        is_equal(converted) = startswith(converted.text, "function Base.:(==)(a::Box, b::Box)")
+        equal = only(filter(is_equal, SAMPLE.definitions)); text = "function Base.:(==)(a::Box, b::Box)\n    return true\nend"
+        make_use(text) = ReplacementUse(Replacement("a definition", "a hash", "a reason", text, "Wrong.gl", 1), :used, "a hash", nothing)
+        @test use_replacement(SAMPLE.names, equal, make_use(text)).text == text
+        @test_throws "the text must define" use_replacement(SAMPLE.names, equal, make_use(replace(text, "==" => "<")))
         report = sprint(write_replacements, changed, GiuliaAnswer("0000000", make_verdicts(changed), String[]))
         @test occursin("| `SampleProgram.get_label_size(label::Label)` | **old** | `$(get_use(changed).hash)` |", report)
         # Giulia can refuse the text of a replacement too.
@@ -595,6 +601,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         again = convert_definition(SAMPLE.names, started.definition, Set([:open_call]))
         @test occursin("            slot[] = 1\n", started.text) && occursin("            open_value(slot)[] = 1\n", again.text)
         @test occursin("get_side(Slot(String[]))", again.text)      # a list with its type is no index
+        # A method that always throws has a result type when another method of its function gives a value.
+        @test any(converted -> occursin(r"^function get_side\(\w*::Slot\)::Any\n    stop_first\(\"a slot has no side\"\)\n", converted.text), SAMPLE.definitions)
+        @test startswith(get_sample(:stop_first).text, "function stop_first(text::String)\n")
         # Only one of the methods of `get_side` always throws. Julia finds the method by the type of the argument.
         again = convert_definition(SAMPLE.names, started.definition, Set([:stopping_call]))
         @test occursin("            return get_side(Slot(String[]))\n", started.text)

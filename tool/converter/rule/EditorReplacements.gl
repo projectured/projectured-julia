@@ -88,8 +88,75 @@ end
 
 # replaces ProjecturedKernel.DocumentModule._admit_constructed_value!(T, name, cell, declared_type, value) hash cb044df2d56ca1b3
 # The conversion of Julia is missing: Giulia has no `convert` for a type that only the run knows. So the constructor of a document throws for each value of another type, also for one that Julia converts, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value.
-function _admit_constructed_value!(T, name, cell, declared_type, value)
+function _admit_constructed_value!(T, name, cell, declared_type, value)::Nothing
     throw(DeclaredTypeMismatchException(T, name, declared_type, value))
+end
+
+# replaces ProjecturedKernel.DocumentModule.get_stored_value(value) hash 31c78770402dc171
+# Giulia has no `map` whose result has a type that only the run knows. So a list or a tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
+function get_stored_value(value)::Any
+    plain = get_document(value)
+    holds_reference = false
+    if plain isa Vector
+        if isbitstype(eltype(plain))
+            return plain
+        end
+        for index in 1:length(plain)
+            if !isassigned(plain, index)
+                return plain
+            end
+            if get_document(plain[index]) !== plain[index]
+                holds_reference = true
+            end
+        end
+    elseif plain isa NamedTuple
+        for part in plain
+            if get_document(part) !== part
+                holds_reference = true
+            end
+        end
+    end
+    if holds_reference
+        error("get_stored_value: a list or a tuple with names that holds a referenced document has no form in Giulia yet")
+    end
+    return plain
+end
+
+# replaces ProjecturedKernel.DocumentModule._convert_losslessly(declared_type, value) hash eee701279e8f267b
+# Giulia has no `convert` for a type that only the run knows. A number for an `Int` or a `Float64`, also in a union with `Nothing`, has the result of Julia. A text, a symbol and `nothing` have no conversion, also a text for a `SubString`, which Julia converts. Each other value stops the run.
+function _convert_losslessly(declared_type, value)::Any
+    if value isa declared_type
+        return value
+    end
+    if value isa Union{Nothing,Symbol,String}
+        return _NOT_CONVERTED()
+    end
+    if !(value isa Number)
+        error("_convert_losslessly: this value has no conversion in Giulia yet")
+    end
+    is_real = declared_type === Float64 || declared_type === Union{Nothing,Float64}
+    if !is_real && declared_type !== Int && declared_type !== Union{Nothing,Int}
+        error("_convert_losslessly: a number has no conversion to this type in Giulia yet")
+    end
+    converted = open_value(nothing)
+    try
+        if is_real
+            converted = Float64(value)
+        else
+            converted = Int(value)
+        end
+    catch
+    end
+    if converted !== nothing && isequal(converted, value)
+        return converted
+    end
+    return _NOT_CONVERTED()
+end
+
+# replaces ProjecturedKernel.DocumentModule._record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value) hash ed4d981c35a5cf9a
+# Giulia gives no list of the frames of a run. So an inventory of the mismatches stops the run.
+function _record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value)::Nothing
+    error("_record_declared_type_mismatch!: an inventory of the mismatches has no form in Giulia yet")
 end
 
 # replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash b0571514b36bc1d0

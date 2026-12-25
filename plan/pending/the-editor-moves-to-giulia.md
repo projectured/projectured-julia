@@ -1548,6 +1548,9 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **`context = :limit => true` of a `repr`** is an `IOContext` with this pair.
 - [x] **A constant that a macro makes with a hidden name**, such as the table of `@gestures`, has the name of the loaded module. Before, its use was an unknown name.
 - [x] **The check in the constructor of a document** has a replacement without the conversion of Julia: a value of another type throws a `DeclaredTypeMismatchException`. The owner approved this on 2026-12-25. In one key press and in the 127 tests, no value needs this conversion.
+- [x] **`get_stored_value`, `_convert_losslessly` and `_record_declared_type_mismatch!`** have a replacement each. The owner approved the three on 2026-12-25. Where a replacement can not do the work of Julia, the run stops with an error that names the function. The guide of the converter has the limits. In a print, a key press and the 127 tests, none of the missing cases occurs (counted in Julia).
+- [x] **The rule for a missing type** left a definition out when it tests `value isa declared_type` with a variable. So `_check_constructed_value` was not in the store, and 44 tests waited for it. Now only a type of the program that is not there keeps a definition out.
+- [x] **A method that always throws** has the result type `Any` when another method of its function gives a value, such as `make_copy_placeholder(policy::CopyPolicy, document)`. Without it, no caller can use the value of the other method.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.
 - [x] **A constant with a computed value**, such as `const color_default = _color(1, 1, 1)`, is a function without arguments, when two computations give the same value. The owner approved this on 2026-12-25.

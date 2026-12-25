@@ -252,11 +252,14 @@ The run stops with an error when the Julia program has a constant with this name
 value only with `return`, also in the text of a replacement.
 
 A replacement can do less than its definition. Then it must stop the run where the difference starts, and
-its reason must say what is missing. In the editor, this is one definition:
+its reason must say what is missing. In the editor, these are four definitions:
 
 | Replacement | What is missing |
 |---|---|
 | `_admit_constructed_value!`, the last step of the check that the constructor of each document does | The conversion of Julia. A value of another type than the declared one throws a `DeclaredTypeMismatchException`, also when Julia converts it, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value. In a key press of the JSON editor, no value needs this conversion. |
+| `get_stored_value`, which prepares each value before a field stores it | A new list for a list or a tuple with names that holds a referenced document. The run stops there with an error that names the function. In a print, a key press and the tests of the key press, no value needs a new list. |
+| `_convert_losslessly`, which converts a value that does not have the type of its field | Each conversion but one: a number for an `Int` or a `Float64`, also in a union with `Nothing`. The run stops there with an error that names the function. A text for a field of the type `SubString` gets the error of a wrong type, and Julia converts it. No document of the editor has such a field. |
+| `_record_declared_type_mismatch!`, which writes down a wrong type for `collect_declared_type_mismatches` | The whole function, because Giulia does not give the calls that wait outside of a `catch`. The run stops with an error that names the function. Nothing in the editor calls `collect_declared_type_mismatches`. |
 
 ### Write a session as code
 

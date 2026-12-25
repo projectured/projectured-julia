@@ -100,7 +100,8 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         return replaced
     end
     name = get_name(names, converted.thing)
-    first(eachsplit(compute_slot(replaced), '(')) == name || error(get_place(use.replacement), ": the text must define ", name)
+    defined = Symbol(first(eachsplit(compute_slot(replaced), '(')))                 # an operator has a plain name in the table of the names
+    (Base.isoperator(defined) ? make_plain_name(defined) : string(defined)) == name || error(get_place(use.replacement), ": the text must define ", name)
     delete!(replaced.needs, Need(converted.thing, -1))
     return replaced
 end
@@ -329,7 +330,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     return write_in_scope!(c, :method, body; arguments = names) do
         name = write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
-        result = result_type === nothing ? write_missing_result!(c, thing, signature) : string("::", write_type!(c, result_type))
+        result = result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type))
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         append!(c.lines, indent_lines(start))
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
@@ -367,9 +368,13 @@ the type that Julia finds for all values of the arguments, or `Any` when Giulia 
 A constructor of a struct with types in braces gets the struct without them.
 A method of a print has it at once, because the print of a part can reach the method itself.
 An own `==` gives a `Bool`, which Julia does not find when a part has an open type.
+A method that always throws gives no value in Giulia, and no caller can then use the value of
+another method of the function. With `Any` it can.
 """
-function write_missing_result!(c::Conversion, thing, signature)
+function write_missing_result!(c::Conversion, thing, signature, body)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
+    is_own_function = thing !== nothing && is_own_thing(c.names, thing) && find_meaning(c.names, thing...).kind === :function
+    is_own_function && !(thing in c.names.stopping) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
     :result_type in c.forms || is_print || return ""
     thing !== nothing && find_meaning(c.names, thing...).value in (==, isequal) && return "::Bool"
     arguments = signature.args[2:end]
