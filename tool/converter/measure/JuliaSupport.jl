@@ -36,7 +36,10 @@ end
     folder = joinpath(@__DIR__, "..")
     @compile_workload begin
         redirect_stdout(devnull) do
-            run_editor_measure(joinpath(folder, "input.txt"), joinpath(folder, "requests.txt"), describe_memory)
+            run_program([joinpath(folder, "input.txt"), joinpath(folder, "requests.txt")])
         end
+        # The command reads the answers through a pipe.
+        precompile(print, (Base.PipeEndpoint, String, Int, String, Int, String))
+        precompile(print, (Base.PipeEndpoint, Int))
     end
 end

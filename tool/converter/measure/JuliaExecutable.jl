@@ -59,3 +59,13 @@ function build_executable(program::JuliaProgram, tools::JuliaTools, way::Symbol;
         "JULIA_PKG_OFFLINE" => "true", "JULIA_NUM_PRECOMPILE_TASKS" => string(cores), "JULIA_IMAGE_THREADS" => string(cores))
     return run_counted(command; cores, log = joinpath(program.folder, "build-$way.txt"))
 end
+
+"Why Julia did not make the executable: the calls that `--trim` refuses, or the memory at the end."
+function describe_failure(failed::FailedCommand)
+    calls = [match(r"for ([^:]+):", line) for line in eachline(failed.log) if startswith(line, "Error #")]
+    memory = "it had $(round(failed.memory / 2^30; digits = 1)) GB"
+    isempty(calls) && return "the build ended with a fault after $(round(Int, failed.seconds)) s; $memory"
+    names = unique(String(last(split(call[1], '.'))) for call in calls if call !== nothing)
+    editor_names = filter(name -> !isdefined(Base, Symbol(name)), names)
+    return "Julia refuses it: $(length(calls)) calls whose method it does not know before the run, such as of `$(join(first(editor_names, 3), "`, `"))`; $memory"
+end

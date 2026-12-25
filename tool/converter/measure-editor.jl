@@ -49,13 +49,19 @@ function build_executables(program, tools, ways, label, work, counts, cores)
         fault = nothing
         for _ in 1:counts.compiles
             empty_depot!(program)
-            try push!(found, build_executable(program, tools, way; cores = core_count)) catch error; fault = error; break end
+            try
+                push!(found, build_executable(program, tools, way; cores = core_count))
+            catch failed
+                failed isa FailedCommand || rethrow()
+                fault = failed
+                break
+            end
         end
         if fault !== nothing
-            push!(rows, MissingRow("Compile", "the executable from nothing with $name, $where_text", label, "Julia refuses it"))
+            push!(rows, MissingRow("Compile", "the executable from nothing, $where_text", "$label, $name", describe_failure(fault)))
             continue
         end
-        append!(rows, make_count_rows("Compile", "the executable from nothing with $name, $where_text", label, found))
+        append!(rows, make_count_rows("Compile", "the executable from nothing, $where_text", "$label, $name", found))
         way in working && continue
         read_work(`$(get_executable(program, way))`, program) == work || error("the executable of $name gives another document or another picture")
         push!(working, way)
@@ -65,6 +71,7 @@ end
 
 function measure_program(program, tools, label, edits, options)
     (; counts, groups, ways, cores) = options
+    package_label = "$label, package"
     rows = TableRow[]
     empty_depot!(program)
     write_package!(program)
@@ -73,11 +80,11 @@ function measure_program(program, tools, label, edits, options)
     work = read_work(package, program)
     println(label, ": the package runs"); flush(stdout)
     if "Compile" in groups
-        append!(rows, measure_compile(program, edits, label, counts, first(cores)))
-        length(cores) == 1 || append!(rows, measure_compile(program, edits, label, counts, last(cores)))
-        append!(rows, measure_left_compile(program, label))
-        push!(rows, MeasuredRow("Size", "the disk of the development: the depot of the program", "bytes", label, [Float64(compute_folder_size(joinpath(program.folder, "depot")))]))
-        options.has_session && append!(rows, measure_session(program, tools, edits, label, counts))
+        append!(rows, measure_compile(program, edits, package_label, counts, first(cores)))
+        length(cores) == 1 || append!(rows, measure_compile(program, edits, package_label, counts, last(cores)))
+        append!(rows, measure_left_compile(program, package_label))
+        push!(rows, MeasuredRow("Size", "the disk of the development: the depot of the program", "bytes", package_label, [Float64(compute_folder_size(joinpath(program.folder, "depot")))]))
+        options.has_session && append!(rows, measure_session(program, tools, edits, package_label, counts))
         println(label, ": the compiles are measured"); flush(stdout)
     end
     built, working = build_executables(program, tools, ways, label, work, "Compile" in groups ? counts : merge(counts, (compiles = 1,)), "Compile" in groups ? cores : last(cores))
@@ -87,7 +94,7 @@ function measure_program(program, tools, label, edits, options)
     if "Size" in groups
         foreach(((way, name),) -> append!(rows, measure_size(program, way, name)), forms)
     end
-    commands = Any[("$label, package", package, nothing)]
+    commands = Any[(package_label, package, nothing)]
     foreach(((way, name),) -> push!(commands, (name, `$(get_executable(program, way))`, get_bundle_folder(program, way))), forms)
     compile_package(program; cores = maximum(cores))
     input, log = get_input_file(program), get_log_file(program)

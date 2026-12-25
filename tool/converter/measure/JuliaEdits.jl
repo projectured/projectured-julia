@@ -78,6 +78,8 @@ function measure_session(program::JuliaProgram, tools::JuliaTools, edits, label,
         length(words) == 3 || error("the session with Revise did not take the edit, see $(get_log_file(program))")
         return (seconds = parse(Float64, words[2]) / 1e9, total = (time_ns() - start) / 1e9, processor = read_processor_seconds(getpid(process)) - before)
     end
+    # The first edit also compiles functions of Revise, so it does not count.
+    isempty(edits) || (with_edit(revise_once, first(edits), number); revise_once())
     for edit in edits
         found = map(1:counts.compiles) do _
             number += 1

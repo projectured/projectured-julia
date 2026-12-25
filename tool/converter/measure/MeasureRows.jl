@@ -108,7 +108,7 @@ function measure_run(command::Cmd, input, label, counts; log)
         read_processor_seconds(process_id) - before
     end
     row(group, name, unit, values) = MeasuredRow(group, name, unit, label, values)
-    long_name = "after $(counts.long_keys) keys"
+    long_name = "after $(counts.long_keys ÷ 1000),000 keys"
     return TableRow[row("Speed", "one key press, the middle one", "s", all_keys),
         row("Speed", "one key press, the slowest one of 100", "s", compute_slowest(all_keys, 100)),
         row("Speed", "one key press, the slowest one of 1,000", "s", compute_slowest(all_keys, 1000)),
