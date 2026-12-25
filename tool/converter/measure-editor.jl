@@ -136,6 +136,7 @@ function measure_times(program, tools, label, edits, options)
     commands = Any[(package_label, make_package_command(program), nothing)]
     foreach(((way, name),) -> push!(commands, ("$label, $name", `$(get_executable(program, way))`, get_bundle_folder(program, way))), ways)
     for (name, command, folder) in filter(((name, command, folder),) -> folder === nothing || isfile(only(command.exec)), commands)
+        "Compile" in groups && folder !== nothing && push!(rows, measure_executable_compile(command, input, name; log))
         "Start" in groups && append!(rows, measure_start(command, input, name, counts; folder, log))
         if "Speed" in groups
             append!(rows, measure_speed(command, input, name, counts; log))

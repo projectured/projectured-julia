@@ -224,6 +224,14 @@ tests only the command:
 - The first comparison found a fault of the command: a value of an `@enum` has no field in Julia and is a struct in the text. The command wrote no number for the 30
   layout directions of the picture. It writes their numbers now.
 
+**What only Julia has.** The support file `JuliaSupport.jl` compiles `isequal` ahead for three keys of dictionaries. The editor keeps lines and spans under keys with
+object numbers, and these numbers change from run to run. So the workload of the precompile reaches these three functions only sometimes, and each one then needs about 6 ms in a
+key press. The table has a row for the time of the compiles that an executable still does.
+
+**The base of an executable in Julia.** The smallest program, which prints one line, needs 138 MB with the package builder and 1.1 MB with `juliac --trim`, and its build
+with the package builder needs 5 to 6 minutes with 4 cores. `juliac --trim` refuses the editor. So most of the size and of the build time belongs to the language, and the
+row of the smallest program shows this part. These are single quick numbers on a busy computer.
+
 **The control has fewer rows.** The control answers one question: is the converted text slower in Julia than the original packages? So it has the compile from nothing, the
 size, the start, the speed and the memory, for the package and for the package builder. It has no edits, no tests and no second way to an executable. With all rows for both
 programs, one run of the command needs more than 4 hours. With the short control, it needs about 2.5 hours by the times of the quick runs.

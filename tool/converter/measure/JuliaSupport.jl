@@ -32,6 +32,11 @@ function (@main)(arguments::Vector{String})::Cint
     return 0
 end
 
+# The keys of the dictionaries that keep lines and spans between two layouts. They hold object numbers, which change from run to run. So a workload calls
+# `isequal` for a key only sometimes, and the compile of it would fall into a key press.
+const LINE_KEYS = (Tuple{UInt64, Int}, Tuple{Symbol, Int, UInt64, Vector{UInt64}}, Tuple{Symbol, Int, UInt64, Vector{UInt64}, Int})
+foreach(key -> precompile(isequal, (key, key)), LINE_KEYS)
+
 @setup_workload begin
     folder = joinpath(@__DIR__, "..")
     @compile_workload begin

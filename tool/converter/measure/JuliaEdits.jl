@@ -150,7 +150,14 @@ function measure_left_compile(program::JuliaProgram, label)
     command = make_julia_command(program, `--trace-compile=$trace -e "using $PROGRAM_NAME; $PROGRAM_NAME.run_program(ARGS)" --`)
     with_program(live -> (ask(live, "press 1000"); ask(live, "draw 1")), addenv(command, "KEY_PRESS_COMPILED" => compiled), get_input_file(program); log = get_log_file(program))
     return TableRow[MeasuredRow("Compile", "functions that compile while the program runs", "functions", label, [Float64(countlines(trace))]),
-        MeasuredRow("Compile", "the time of these compiles", "s", label, [parse(Float64, read(compiled, String)) / 1e9])]
+        MeasuredRow("Compile", "the time of the compiles while the program runs", "s", label, [parse(Float64, read(compiled, String)) / 1e9])]
+end
+
+"The time of the compiles that an executable does in 20,000 keys and 20 full draws. A good build leaves none for the program."
+function measure_executable_compile(command::Cmd, input, label; log)
+    compiled = tempname()
+    with_program(live -> (ask(live, "press 20000"); ask(live, "draw 20")), addenv(command, "KEY_PRESS_COMPILED" => compiled), input; log)
+    return MeasuredRow("Compile", "the time of the compiles while the program runs", "s", label, [parse(Float64, read(compiled, String)) / 1e9])
 end
 
 "The longest stop of the garbage collector while the program takes keys. The first 1,000 keys do not count."
