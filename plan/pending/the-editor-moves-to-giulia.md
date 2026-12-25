@@ -1278,7 +1278,7 @@ The table of the converter was old here. `main` of Giulia has `Task`, `@async` a
 
 ## 21. The tests of the cells run in Giulia
 
-> **Status (2026-12-25):** on `main` and pushed on 2026-12-25 (0608ff196): 84 of the 90 tests passed. The branch `cell-tests-for-both` has [the four tests about Julia itself](#the-four-tests-about-julia-itself): with it, 86 of 88 tests pass, 2 wait, and none fails. It is not on `main` yet. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Both are on `main` of Giulia since 2026-12-25.
+> **Status (2026-12-25):** on `main` since 2026-12-25. The first land (0608ff196) had 84 of the 90 tests. The second one has [the four tests about Julia itself](#the-four-tests-about-julia-itself): 86 of 88 tests pass, 2 wait, and none fails. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Both are on `main` of Giulia since 2026-12-25.
 
 **The goal.** Each of the 90 tests of the cells runs in Giulia and gives the result of Julia, or this section says which part of the language it waits for.
 
