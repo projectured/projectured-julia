@@ -84,10 +84,10 @@ end
 function _draw_number!(random::_GraphRandom, count::Int)::Int
     state = random.state
     state = xor(state, state << 13)
-    state = xor(state, state >> 7)
+    state = xor(state, state >>> 7)
     state = xor(state, state << 17)
     random.state = state
-    return Int((state >> 11) % UInt64(count))
+    return Int((state >>> 11) % UInt64(count))
 end
 
 function _draw_cell_kind!(random::_GraphRandom, is_pure::Bool)::Int
@@ -131,7 +131,7 @@ function make_cell_graph(seed::Int)::_CellGraph
         kind = _draw_cell_kind!(random, is_pure)
         is_value = place < 3 || kind == _MUTABLE_CELL || kind == _IMMUTABLE_CELL || _draw_number!(random, 4) == 0
         definition = is_value ? [_VALUE, _draw_number!(random, 10), 0, 0] : _draw_computation!(random, is_pure, kind, place, cell_count)
-        push!(cells, [[kind]; definition])
+        push!(cells, Int[kind; definition])
     end
     steps = Vector{Int}[]
     for _ in 1:(8 + _draw_number!(random, 25))
@@ -154,7 +154,7 @@ function _draw_step!(random::_GraphRandom, is_pure::Bool, cells::Vector{Vector{I
     drawn < 22 && return [_READ_EACH, place, 0, 0, 0, 0]
     drawn < 24 && return [_INVALIDATE, place, 0, 0, 0, 0]
     if drawn < 27
-        return place == 1 ? [_READ, place, 0, 0, 0, 0] : [[_NEW_COMPUTATION, place]; _draw_computation!(random, is_pure, cells[place][1], place, length(cells))]
+        return place == 1 ? [_READ, place, 0, 0, 0, 0] : Int[_NEW_COMPUTATION; place; _draw_computation!(random, is_pure, cells[place][1], place, length(cells))]
     end
     drawn < 28 && return [_AROUND_COMPUTATION, place, 0, 0, 0, 0]
     drawn < 29 && return [_RECOMPUTE_PROVISIONAL, place, 0, 0, 0, 0]
@@ -196,7 +196,7 @@ end
 
 _get_graph_number(value::Int)::Int = value
 _get_graph_number(value::Float64)::Int = Int(2 * value)
-_get_graph_number(value::String)::Int = length(value)
+_get_graph_number(value::String)::Int = ncodeunits(value)
 _get_graph_number(value::Symbol)::Int = value === :even ? 20 : 21
 _get_graph_number(value::Vector{Int})::Int = value[1]
 _get_graph_number(value::Nothing)::Int = 7
@@ -302,7 +302,7 @@ function _describe_graph_exception(exception)::String
     exception isa CellCycleException && return "a cycle"
     exception isa ErrorException && return string("error: ", exception.msg)
     exception isa ArgumentError && return "a wrong mark"     # a provisional mark in a computation that records no reads
-    rethrow()
+    throw(exception)
 end
 
 "Whether a write can stand for the cell at `place`: the untracked and the immutable kind take none."
@@ -314,9 +314,10 @@ _is_reactive_kind(kind::Int)::Bool = kind <= _TEXT_CELL
 function _do_graph_step!(run::_GraphRun, step::Vector{Int})::String
     kind, place = step[1], step[2]
     cell = run.cells[place]
-    run.has_cycle && !(kind in (_READ, _READ_EACH, _RECOMPUTE_PROVISIONAL)) && return "left out"
+    is_read = kind == _READ || kind == _READ_EACH || kind == _RECOMPUTE_PROVISIONAL
+    run.has_cycle && !is_read && return "left out"
     if kind == _WRITE && _takes_write(run, place)
-        run.definitions[place] = step[3:6]
+        run.definitions[place] = _get_definition(step, 3)
         cell[] = _make_graph_value(run.kinds[place], step[4])
     elseif kind == _READ
         return _describe_read(run, place)
@@ -325,8 +326,8 @@ function _do_graph_step!(run::_GraphRun, step::Vector{Int})::String
     elseif kind == _INVALIDATE
         invalidate_cell!(cell)
     elseif kind == _NEW_COMPUTATION && cell isa ReactiveCell
-        run.definitions[place] = step[3:6]
-        set_cell_computation!(cell, _make_graph_computation(run, place, step[3:6]))
+        run.definitions[place] = _get_definition(step, 3)
+        set_cell_computation!(cell, _make_graph_computation(run, place, _get_definition(step, 3)))
     elseif kind == _AROUND_COMPUTATION && cell isa ReactiveCell
         inner = get_cell_computation(cell)
         inner === nothing || set_cell_computation!(cell, () -> inner())
@@ -335,7 +336,7 @@ function _do_graph_step!(run::_GraphRun, step::Vector{Int})::String
             return repr(ReactiveCell{Any}(Computation(() -> _describe_read(run, place)))[])
         end
     elseif kind == _REPLACE_CELL
-        run.definitions[place] = step[3:6]
+        run.definitions[place] = _get_definition(step, 3)
         run.cells[place] = _make_value_cell(run.kinds[place], step[4])
     elseif kind == _WRITE_SAME_VALUE && _takes_write(run, place) && !is_computed_cell(cell)
         cell[] = peek(cell)
@@ -368,7 +369,10 @@ function run_cell_graph(graph::_CellGraph)::String
     return join(lines, "\n")
 end
 
-_start_graph_run(graph::_CellGraph)::_GraphRun = _make_graph_run([cell[1] for cell in graph.cells], [cell[2:5] for cell in graph.cells])
+"The kind of a computation and its three numbers, which stand in a cell or in a step from the place `from` on."
+_get_definition(numbers::Vector{Int}, from::Int)::Vector{Int} = [numbers[place] for place in from:(from + 3)]
+
+_start_graph_run(graph::_CellGraph)::_GraphRun = _make_graph_run([cell[1] for cell in graph.cells], [_get_definition(cell, 2) for cell in graph.cells])
 
 "Whether each cell of a pure graph has the value of a new graph with the same definitions, at the end of all steps."
 function _has_fresh_values(graph::_CellGraph)::Bool
@@ -377,9 +381,12 @@ function _has_fresh_values(graph::_CellGraph)::Bool
         _do_graph_step!(run, step)
     end
     fresh = _make_graph_run(run.kinds, run.definitions)
-    # The old cells answer from the last one down, and the new ones from the first one up.
-    values = [_describe_read(run, place) for place in length(run.cells):-1:1]
-    return values == reverse([_describe_read(fresh, place) for place in 1:length(fresh.cells)])
+    fresh_values = [_describe_read(fresh, place) for place in 1:length(fresh.cells)]
+    # The old cells answer from the last one down, so the order of the reads is another one.
+    for place in length(run.cells):-1:1
+        _describe_read(run, place) == fresh_values[place] || return false
+    end
+    return true
 end
 
 function test_cell_graph()

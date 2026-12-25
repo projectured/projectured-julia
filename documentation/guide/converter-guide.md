@@ -4,7 +4,7 @@
 
 `tool/converter` reads the sources of a Julia program and writes each definition in
 the language of Giulia. Giulia is a language and a store for programs that agents
-write, in the repository `projectured/giulia`. The tool has three commands:
+write, in the repository `projectured/giulia`. The tool has four commands:
 
 - `write-report.jl` writes a report: what Giulia accepts, what it refuses, and all
   reasons for each refusal.
@@ -12,6 +12,8 @@ write, in the repository `projectured/giulia`. The tool has three commands:
 - `write-day.jl` does both for the whole program and for each part of it, runs the tests in
   Julia and in Giulia, and compares the result with the run before. It runs once a day on
   GitHub.
+- `compare-cell-graphs.jl` runs random graphs of cells in both languages, and compares each value
+  and each count of computations.
 
 They change no source file. Nobody edits a converted program, because the next run
 takes its place.
@@ -167,6 +169,26 @@ A few tests ask about Julia itself. For example, `test_cell_world_age()` calls a
 of Julia, and Giulia has only the newest one. The rules name such a function in `julia_tests` of the part. The
 converter does not take it, and the report of the part names it. Put only the checks that need Julia into such
 a function, and keep the others in a function that both languages run.
+
+### Compare the cells on random graphs
+
+[CellGraphTest.jl](../../test/kernel/cell/CellGraphTest.jl) makes a graph of cells from a seed, with 8 to 32
+random steps: writes, reads, new computations, invalidations and others. The run of a graph gives a text with
+each value and with the count of the computations of each cell after each step. The texts of both languages must be equal.
+
+1. Put the part `cells` into a store, as [above](#put-the-program-into-a-store) says.
+2. Compare the graphs:
+
+   ```bash
+   julia --project=environment/all tool/converter/compare-cell-graphs.jl \
+     ../giulia/giulia /var/tmp/editor-store
+   ```
+
+The tool compares the seeds 1 to 10,000 in about 15 seconds. It then breaks four rules of the cells in Giulia, one after
+the other, and it must find a difference for each one. The exit code is 1 when a graph differs, or when a broken rule stays hidden.
+
+For a difference, the tool takes steps and computations away as long as the difference stays, and prints the smallest
+graph with both texts. To run one graph again, give its seed two times, as in `… /var/tmp/editor-store 4711 4711 --no-control`.
 
 ### Replace a definition
 
