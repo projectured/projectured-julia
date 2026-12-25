@@ -278,7 +278,9 @@ The day report has three counts for the whole program and for each part:
 records the outcome of each test set. Giulia runs the tests of the converted program. A test that
 Giulia can not run yet waits, and it is no fault. This is also so for a test that starts and then
 stops at a form that "is not in the language yet", as Giulia says: Giulia selects the method for a
-value of an open type only when the program runs.
+value of an open type only when the program runs. It is also so for a test that ends wrongly after
+it used a function of the program with a refused method, because a call can then take a more general method. The record
+names this function.
 
 **A run is red when something needs a person.** GitHub then sends a mail. The day report names each case:
 

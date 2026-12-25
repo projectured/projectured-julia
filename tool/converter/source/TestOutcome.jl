@@ -39,7 +39,7 @@ One test of Giulia, with what both languages say about it.
   test function of the program in Julia.
 - `julia`: `passed`, `failed`, or `absent` when Julia ran no such test set.
 - `giulia`: `waits` when Giulia can not run the test yet, else `passed`, or the outcome that
-  Giulia gives to a test that does not pass. `get_giulia_outcome` says when a stop is a wait.
+  Giulia gives to a test that does not pass. `get_giulia_outcome` says when such a test waits.
 - `checks`: the count of the checks that Julia ran for it.
 - `fault`: what went wrong, in the language where something did.
 """
@@ -58,13 +58,37 @@ can_giulia_run(row::TestRow) = row.giulia != "waits"
 "What Giulia says about a form that its plans give and that it does not have yet."
 const MISSING_FORM_MESSAGE = " is not in the language yet"
 
+"The name of the function in the text of a used method, such as `get_width(Any)` or `select get_width(Any)`."
+const USED_FUNCTION = r"^(?:(?:boxed|forms|open|select) )?([\w!]+)"
+
 """
 The outcome of a test that did not pass, from its entry in the answer of `giulia test`. Giulia
 selects the method for a value of an open type when the program runs. So a test can start and
 then stop at a form that Giulia does not have yet. Such a test waits, as one that can not start.
+
+`gaps` has the functions of the program with a method that Giulia refuses. A call of such a
+function can take a more general method, which gives another result or calls itself without
+end. So a test that used one of them waits too.
 """
-get_giulia_outcome(problem) =
-    problem["outcome"] == "stopped" && occursin(MISSING_FORM_MESSAGE, get(problem, "reason", "")) ? "waits" : problem["outcome"]
+function get_giulia_outcome(problem, gaps = Set{String}())
+    problem["outcome"] == "stopped" && occursin(MISSING_FORM_MESSAGE, get(problem, "reason", "")) && return "waits"
+    return find_used_gap(problem, gaps) === nothing ? problem["outcome"] : "waits"
+end
+
+"The first function of `gaps` that the test of `problem` used, or `nothing`."
+function find_used_gap(problem, gaps)
+    names = [match(USED_FUNCTION, used) for used in get(problem, "used", [])]
+    place = findfirst(name -> name !== nothing && name[1] in gaps, names)
+    return place === nothing ? nothing : String(names[place][1])
+end
+
+"The names of the functions of the program with a method that is not in `kept`, the definitions that the program in the store has."
+function find_functions_with_gaps(program::ConvertedProgram, kept)
+    kept = Set(kept)
+    return Set{String}(get_name(program.names, converted.thing) for (index, converted) in enumerate(program.definitions)
+        if converted.definition.kind === :method && converted.thing !== nothing && is_own_thing(program.names, converted.thing) && !(index in kept))
+end
+
 is_same_outcome(row::TestRow) = can_giulia_run(row) && row.julia != "absent" && (row.julia == "passed") == (row.giulia == "passed")
 
 "The rows for all tests of a part of the program. `answer` is what `giulia test` said about the program in a store."
@@ -72,6 +96,7 @@ function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaA
     origins = program.names.tests
     things = [converted.thing for converted in program.definitions if converted.thing !== nothing && haskey(origins, converted.thing)]
     kept = Set(program.definitions[index].thing for index in giulia_answer.kept)
+    gaps = find_functions_with_gaps(program, giulia_answer.kept)
     paths = Dict{Thing, Set{Vector{Union{String, Nothing}}}}()
     get_function(thing) = (thing[1], origins[thing].name)
     foreach(thing -> push!(get!(() -> Set(), paths, get_function(thing)), origins[thing].titles), things)
@@ -83,8 +108,9 @@ function compare_test_outcomes(program::ConvertedProgram, giulia_answer::GiuliaA
         name = string(get_name(program.names, thing), "()")
         julia, checks, fault = find_julia_outcome(records[test], origin.titles, paths[test])
         problem = get(problems, name, nothing)
-        giulia = !(thing in kept) || name in blocked ? "waits" : problem === nothing ? "passed" : get_giulia_outcome(problem)
-        problem === nothing || (fault = first(replace(string(problem), r"\s+" => " "), 300))
+        giulia = !(thing in kept) || name in blocked ? "waits" : problem === nothing ? "passed" : get_giulia_outcome(problem, gaps)
+        gap = problem === nothing ? nothing : find_used_gap(problem, gaps)
+        problem === nothing || (fault = first(replace(string(gap === nothing ? "" : "Giulia refuses a method of `$gap`. ", problem), r"\s+" => " "), 300))
         TestRow(something(program.part, ""), name, string(origin.name), julia, giulia, checks, fault)
     end
     passed = count(row -> row.giulia == "passed", rows)

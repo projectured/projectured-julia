@@ -16,7 +16,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need,
-    send_text, TRIAL_BRANCH, get_giulia_outcome, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, read_operation_slot,
+    send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, read_operation_slot,
     find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
 
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
@@ -697,6 +697,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test waiting.giulia == "waits" && occursin("the selection of Box", waiting.fault) && isempty(find_test_faults([waiting]))
         stopped = compare_stop("the index 4 is not in the array")
         @test stopped.giulia == "stopped" && length(find_test_faults([stopped])) == 1
+
+        # A test that used a function with a refused method waits, because a call can take a more general method.
+        used = ["select double_number(Any)", "Box(Any)"]
+        @test find_used_gap(Dict("used" => used), Set(["double_number"])) == "double_number"
+        @test find_used_gap(Dict("used" => used), Set(["number"])) === nothing && find_used_gap(Dict(), Set(["double_number"])) === nothing
+        time_over = Dict("outcome" => "time_over", "used" => used)
+        @test get_giulia_outcome(time_over) == "time_over" && get_giulia_outcome(time_over, Set(["Box"])) == "waits"
+        methods = findall(converted -> converted.definition.kind === :method, BOXES.definitions)
+        without_one = filter(!=(first(methods)), eachindex(BOXES.definitions))
+        @test isempty(find_functions_with_gaps(BOXES, eachindex(BOXES.definitions)))
+        @test find_functions_with_gaps(BOXES, without_one) == Set([get_name(BOXES.names, BOXES.definitions[first(methods)].thing)])
     end
 
     @testset "two runs" begin
