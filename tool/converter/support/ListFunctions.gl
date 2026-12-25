@@ -65,6 +65,11 @@ function collect(::Type{T}, items::I)::Vector{T} where {T, I}
     return list
 end
 
+# A list with `count` places for values of the same type, and no values in them.
+function similar(items::AbstractVector{T}, count::Int)::Vector{T} where {T}
+    return Vector{T}(undef, count)
+end
+
 # The place of the last item that the test accepts.
 function findlast(test::F, items::A)::Union{Nothing, Int} where {F<:Function, A<:AbstractVector}
     place = length(items)
