@@ -86,6 +86,12 @@ function (scoped::_FaultScopedComputation)()
     end
 end
 
+# replaces ProjecturedKernel.DocumentModule._admit_constructed_value!(T, name, cell, declared_type, value) hash cb044df2d56ca1b3
+# The conversion of Julia is missing: Giulia has no `convert` for a type that only the run knows. So the constructor of a document throws for each value of another type, also for one that Julia converts, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value.
+function _admit_constructed_value!(T, name, cell, declared_type, value)
+    throw(DeclaredTypeMismatchException(T, name, declared_type, value))
+end
+
 # replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash b0571514b36bc1d0
 # Giulia has no `eval`. The converter writes each line of a walkthrough as code, and this function prints the line with the number `number` and its value. A list has the form that Julia gives it in a REPL.
 function _print_walkthrough(io::IO, layer::String, number::Int, line::String, value)::Nothing

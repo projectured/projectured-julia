@@ -797,6 +797,9 @@ end
 "The hash of all fields."
 hash_fields(value::T, seed::UInt) where {T} = foldl((sum, place) -> hash(getfield(value, place), sum), 1:fieldcount(T); init = seed)
 make_chain(items) = foldr(ChainLink, items; init = ChainEnd())
+get_mark() = "<"
+add_mark(text::String) = get_mark() * text
+show_short(items) = repr(items; context = :limit => true)
 join_backwards(items) = foldr((item, text) -> string(text, item), items, init = "")
 
 # ── sessions ──

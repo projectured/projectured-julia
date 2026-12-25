@@ -1543,7 +1543,10 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **`AbstractVector` and `AbstractVector{T}`** stay as they are, also above a struct. The checker of a Giulia without own lists refuses them.
 - [x] **The abstract types of the library of Giulia**, such as `AbstractDict`, and its types that Julia has in `Core`, such as `Pair`, are types that Giulia has.
 - [x] **`String(value)`** stays as it is, and the checker of Giulia decides.
-- [x] **`foldl` and `foldr` with a start value** are `fold_left` and `fold_right`, two new support functions. The kernel, the platform and the JSON domain have 24 such folds.
+- [x] **`foldl` and `foldr` with a start value** are loops. The kernel, the platform and the JSON domain have 24 such folds.
+- [x] **A product of two texts**, such as `get_mark() * text`, is `multiply_or_join(a, b)` when Giulia says that the values are texts. This is a new support function.
+- [x] **`context = :limit => true` of a `repr`** is an `IOContext` with this pair.
+- [x] **The check in the constructor of a document** has a replacement without the conversion of Julia: a value of another type throws a `DeclaredTypeMismatchException`. The owner approved this on 2026-12-25. In one key press and in the 127 tests, no value needs this conversion.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.
 - [x] **A constant with a computed value**, such as `const color_default = _color(1, 1, 1)`, is a function without arguments, when two computations give the same value. The owner approved this on 2026-12-25.

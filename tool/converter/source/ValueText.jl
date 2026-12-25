@@ -191,6 +191,7 @@ function write_expression!(c::Conversion, x::Expr)::String
         return write_value!(c, get_signature_call(items[1]).args[1])
     end
     is_comprehension(x) && return write_comprehension!(c, x)
+    head === :written_pair && return string("(", join(write_values!(c, items), " => "), ")")
     head === :hidden_list && return write_comprehension!(c, items[1]; is_hidden = true)
     head === :block && return write_block_value!(c, items)
     if head in (:if, :elseif, :let, :try)
@@ -481,6 +482,12 @@ function write_call!(c::Conversion, x::Expr)::String
     if meaning.value === String && (length(arguments) != 1 || get_head(arguments[1]) in (:parameters, :kw, :...))
         return add_form!(c, :library_function, "String(value)", arguments...; detail = "String")
     end
+    if meaning.value === IOContext
+        # The language itself reads the pairs of an `IOContext`, also without the pairs of its library.
+        arguments = Any[is_pair(argument) ? Expr(:written_pair, argument.args[2:3]...) : argument for argument in arguments]
+    elseif is_pair(x) && find_library_type(c.names, Pair) !== nothing
+        return write_value!(c, Expr(:written_pair, arguments...))
+    end
     if kind === :type || kind === :type_value
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, arguments), ")")
     end
@@ -550,24 +557,36 @@ function write_invoke!(c::Conversion, callee, types, arguments)
 end
 
 """
-The call of a support function for `foldl(combine, items; init = start)` or its `foldr`, or `nothing`
-for another form. A type that combines the values becomes a closure, because Giulia does not call a
-type as a value. The numbers of a range give the closure an exact type.
+The loop for `foldl(combine, items; init = start)` or its `foldr`, or `nothing` for another form. The
+rule of a closure stands in the loop itself, so its variables have exact types there. In the form
+`:open_start`, the result can change its type in the loop.
 """
 function find_fold(c::Conversion, value, arguments)
-    words = [word for argument in arguments for word in (get_head(argument) === :parameters ? argument.args : (argument,)) if get_head(word) === :kw]
     plain = filter(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
-    name, item = value === foldl ? ("fold_left", 2) : ("fold_right", 1)
-    all(argument -> get_head(argument) !== :parameters || all(word -> get_head(word) === :kw, argument.args), arguments) || return nothing
-    has_support(c, name) && length(words) == 1 && words[1].args[1] === :init && length(plain) == 2 && !any(argument -> get_head(argument) === :..., plain) || return nothing
-    combine, items = plain[1], simplify_iterated(c, plain[2], false)
-    if names_type(c, combine)
-        names = [gensym("left"), gensym("right")]
-        combine = Expr(:->, Expr(:tuple, names...), Expr(:call, combine, names...))
-    elseif get_head(items) === :support
-        combine = add_number_type(combine, item)
+    words = [word for argument in arguments if get_head(argument) in (:parameters, :kw) for word in (argument.head === :kw ? (argument,) : argument.args)]
+    length(plain) == 2 && get_head(plain[2]) !== :... && length(words) == 1 && get_head(words[1]) === :kw && words[1].args[1] === :init || return nothing
+    combine, items = plain
+    names, rule = [gensym("left"), gensym("right")], nothing
+    if get_head(combine) === :->
+        names, rule = get_signature_arguments(combine.args[1]), combine.args[2]
+        length(names) == 2 && all(name -> name isa Symbol, names) && !has_return(rule) && !mentions_name(items, names) || return nothing
     end
-    return Expr(:support, name, combine, items, words[1].args[2])
+    rule = something(rule, Expr(:call, combine, names...))
+    result, item = value === foldl ? names : reverse(names)
+    start = :open_start in c.forms ? Expr(:support, "open_value", words[1].args[2]) : words[1].args[2]
+    set_result, change_result = Expr(:(=), result, start), Expr(:(=), result, rule)
+    value === foldl && return Expr(:let, set_result, Expr(:block, Expr(:for, Expr(:(=), item, items), Expr(:block, change_result)), result))
+    list, place = gensym("list"), gensym("place")
+    bindings = Expr(:block, Expr(:(=), list, simplify_iterated(c, items, false)), set_result, Expr(:(=), place, Expr(:call, length, list)))
+    step = Expr(:block, Expr(:let, Expr(:(=), item, Expr(:ref, list, place)), Expr(:block, change_result)), Expr(:(=), place, Expr(:call, -, place, 1)))
+    return Expr(:let, bindings, Expr(:block, Expr(:while, Expr(:call, >, place, 0), step), result))
+end
+
+"The argument `context = :limit => true` of a `repr` with an `IOContext`, which Giulia needs there. Julia makes the same one from the pair."
+function write_repr_context(argument)
+    get_head(argument) === :parameters && return Expr(:parameters, map(write_repr_context, argument.args)...)
+    get_head(argument) === :kw && argument.args[1] === :context && is_pair(argument.args[2]) || return argument
+    return Expr(:kw, :context, Expr(:call, IOContext, Expr(:call, IOBuffer), argument.args[2]))
 end
 
 "The count of the values that select a method, or -1 when a call gives a list with `...`."
@@ -590,6 +609,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     end
     fold = value in (foldl, foldr) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
+    value === repr && (arguments = map(write_repr_context, arguments))
     if value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value === getfield && length(arguments) == 2 && arguments[2] isa Int && has_support(c, "get_field_at")
@@ -603,6 +623,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
+    elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
+        return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))
     elseif value === (*) && length(arguments) >= 2 && !has_splat && any(argument -> gives_text(c, argument), arguments)
         return string("string(", write_arguments!(c, arguments), ")")
     elseif haskey(GIULIA_OPERATORS, value) && length(arguments) >= 2 && !has_splat
@@ -656,12 +678,10 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
 end
 
 "The closure `test` for the numbers of a range, which are all an `Int`. Giulia gives an argument without a type the type `Any`."
-function add_number_type(test, place::Int = 1)
+function add_number_type(test)
     get_head(test) === :-> || return test
-    arguments = copy(get_signature_arguments(test.args[1]))
-    place <= length(arguments) && all(argument -> argument isa Symbol, arguments) || return test
-    arguments[place] = Expr(:(::), arguments[place], GlobalRef(Core, :Int))
-    return Expr(:->, length(arguments) == 1 ? arguments[1] : Expr(:tuple, arguments...), test.args[2])
+    arguments = get_signature_arguments(test.args[1])
+    return length(arguments) == 1 && arguments[1] isa Symbol ? Expr(:->, Expr(:(::), arguments[1], GlobalRef(Core, :Int)), test.args[2]) : test
 end
 
 "`push!` takes one value in Giulia, so each value gets a call."

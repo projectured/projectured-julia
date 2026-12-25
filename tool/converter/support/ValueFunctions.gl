@@ -31,6 +31,15 @@ function find_field_index(type::Type, name::Symbol)::Int
     return 0
 end
 
+# `left * right`, when only the types of the values say whether it is a product or one text.
+function multiply_or_join(left::A, right::B) where {A, B}
+    return left * right
+end
+
+function multiply_or_join(left::String, right::String)::String
+    return string(left, right)
+end
+
 # The value of a `return` inside a `try` that gives a variable its value.
 struct ReturnedValue
     value::Any

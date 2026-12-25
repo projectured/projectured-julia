@@ -86,7 +86,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `[f(item) for item in items if is_good(item)]` | A loop that fills a list. The inference of Julia gives the type of its values. When only the run knows this type, `narrow_list` gives the list the type of its first value. The converter refuses a list over two sources at once, which is a matrix. |
 | `sum(f(item) for item in items)` | The same loop, and then the function. For `any` and `all`, the rule becomes a function, because they stop early. |
 | `foreach(f, 1:count)`, and a tuple in the same place | A list with the same values, for the functions of `ITERATING_FUNCTIONS`, which only go through them. |
-| `foldl(f, items; init = start)` and its `foldr` | `fold_left(f, items, start)` and `fold_right(f, items, start)` of the support functions. A type in the place of `f` becomes a closure. |
+| `foldl(f, items; init = start)` and its `foldr` | A loop that changes one variable. The rule of a closure stands in the loop itself. |
+| `repr(value; context = :limit => true)` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
 | `Base.fieldindex(T, name, false)` | `find_field_index(T, name)` of the support functions. |
@@ -115,6 +116,8 @@ Giulia refuses it with one of these messages, the converter writes the other for
 | `parse needs a value of an exact type` | `parse_integer(value)`, which selects its method when the program runs. |
 | `this array needs a value of an exact type`, for a list of variables such as `[a, b]` | `narrow_list(Any[a, b])`, which gives the list the type of its first value. |
 | `for needs a value of an exact type`, for a range such as `1:count` | `1:Int[count][1]`, because an element of a list has the type of the list. |
+| `right is ChainEnd, … gives ChainLink`, for the result of a fold | `right = open_value(ChainEnd())` as the start, so the loop can give the variable values of other types. |
+| `*` needs two numbers, it gets String and String | `multiply_or_join(a, b)`, whose methods select a product or one text by the types. |
 | `an index needs an array or a text`, in a `@test_throws MethodError` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
 
 `ANSWER_FORMS` in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl) has the list of these forms.
@@ -247,6 +250,13 @@ const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(no
 
 The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
 value only with `return`, also in the text of a replacement.
+
+A replacement can do less than its definition. Then it must stop the run where the difference starts, and
+its reason must say what is missing. In the editor, this is one definition:
+
+| Replacement | What is missing |
+|---|---|
+| `_admit_constructed_value!`, the last step of the check that the constructor of each document does | The conversion of Julia. A value of another type than the declared one throws a `DeclaredTypeMismatchException`, also when Julia converts it, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value. In a key press of the JSON editor, no value needs this conversion. |
 
 ### Write a session as code
 
