@@ -264,11 +264,16 @@ while the test runs, a docstring, or a measure of time.
   [section 13](#13-the-features-that-no-plan-had), and the plan of the macros. Each one has its own steps and its own
   approval by the owner.
   *Done when* all seven are done. Steps 3 and 4 below start earlier, as soon as the plans that they need are done.
-- [ ] **Step 3: the cells.** `source/kernel/cell` has 1,820 lines, and its tests have 1,658.
+- [x] **Step 3: the cells** (done 2026-12-25). `source/kernel/cell` has 1,820 lines, and its tests have 1,658.
   *Done when* 420 of the 459 checks of the cells give the result of Julia: the 350, the 47 with the print and the 23 with the
   search. The 26 with tasks follow when plan E has its tasks. Each of the other 13 has a reason that the owner accepted, or
   another form in both languages. For 10,000 random graphs of cells with random writes, the values and the number of
-  computations must also be equal. The random graphs are done ([section 22](#22-the-random-graphs-of-cells)).
+  computations must also be equal.
+  *Reached:* 444 of the 453 checks that both languages have give the result of Julia ([section 21](#21-the-tests-of-the-cells-run-in-giulia)).
+  The 10,000 random graphs are equal, and the cost of `_get_computing_stack` is measured ([section 22](#22-the-random-graphs-of-cells)).
+  *Still waits:* the last 9 checks, all in the test "a struct of untracked cells", need an own `getproperty` and a struct type
+  without its parameters as a value (step 4 of plan B). The checks with tasks pass with all tasks on one thread, and the run
+  with more threads waits for step 5 of plan E.
   *Needs* the steps of A, B and C that section 16 of the plan of the calls names, step 2 of the plan of the operations for
   `c[]`, and an answer for the three needs that [section 14](#what-the-cells-wait-for) found.
 - [ ] **Step 4: the thin chain.** A JSON document in a window, from a key press to the new picture. In Julia, 572 methods
@@ -1421,7 +1426,7 @@ The two other tests wait for a part of the language, and they need no decision i
 
 ## 22. The random graphs of cells
 
-> **Status (2026-12-25):** built and measured on the branch `cell-random-graphs`, with Giulia a18ba6662 and 5d3e31b6d. Not on `main` yet.
+> **Status (2026-12-25):** on `main` since 2026-12-25 (69196b514), measured with Giulia a18ba6662 and 5d3e31b6d.
 
 **The goal.** For 10,000 random graphs of cells with random steps, each value and the count of the computations of each cell are equal in Julia and in Giulia. This is the last part of step 3.
 
@@ -1432,11 +1437,11 @@ The two other tests wait for a part of the language, and they need no decision i
 - [x] **The control.** The tool breaks one rule of the cells in Giulia and compares again. It must find each broken rule.
 - [x] **The cost of `_get_computing_stack`.**
 
-**What is left before a land:**
+**The checks before the land:**
 
 - [x] A full conversion of the part `cells` with the rules of this branch into a new store, and the comparison on it: 10,000 graphs, 0 with a difference, and the control finds all four broken rules. It ran two times: with Giulia a18ba6662, and after the merge of `main` with Giulia 5d3e31b6d, the fixed commit of the converter. With the second one, 89 of the 90 tests of the part are accepted and pass, with the two new ones.
 - [x] The kernel suite: 94 parts done, 5,744 pass, 0 fail, 0 error, 5 broken. `test_cell_graph` is its only new part.
-- [ ] The word of the owner for the land.
+- [x] The word of the owner for the land, on 2026-12-25.
 
 ### The design
 
