@@ -1,6 +1,7 @@
-# The daily run of the converter: what the newest Giulia accepts of the newest editor, and the
-# tests that can run in both languages. The converter guide says how to read the report, and
-# what a red run means (documentation/guide/converter-guide.md).
+# The daily run of the converter: what Giulia accepts of the newest editor, and the tests that
+# can run in both languages. The file tool/converter/giulia-commit names the commit of Giulia that
+# the table of the converter fits. The converter guide says how to read the report, and what a red
+# run means (documentation/guide/converter-guide.md).
 name: Converter
 
 on:
@@ -33,11 +34,13 @@ jobs:
           for name in AutoIntegration AgentClientProtocol ClaudeCodeACP ModelContextProtocol; do
             git clone -q --depth 1 "https://github.com/projectured/$name.jl" "../$name.jl"
           done
-      - name: The newest Giulia
+      - name: Giulia, the commit of the table
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libsqlite3-0 libllvm22
-          git clone -q --depth 1 https://github.com/projectured/giulia ../giulia
+          git init -q ../giulia
+          git -C ../giulia fetch -q --depth 1 https://github.com/projectured/giulia "$(cat tool/converter/giulia-commit)"
+          git -C ../giulia checkout -q FETCH_HEAD
           cd ../giulia
           sh runtime/compile.sh giulia
       - uses: julia-actions/setup-julia@v3
@@ -75,7 +78,41 @@ jobs:
           name: converter-day
           path: day
           retention-days: 90
-      # The daily run is also where a change of Giulia shows that breaks the converter.
       - name: The tests of the converter
         if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
         run: julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
+      # The differences with the newest Giulia are the work for the next change of the table, so
+      # this step makes no run red. Its report compares with the commit of the table.
+      - name: The reports with the newest Giulia
+        if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
+        continue-on-error: true
+        env:
+          JULIA_LOAD_PATH: "@:@stdlib:${{ github.workspace }}/environment/worktree"
+        run: |
+          git clone -q --depth 1 https://github.com/projectured/giulia ../giulia-newest
+          if [ "$(git -C ../giulia-newest rev-parse HEAD)" = "$(cat tool/converter/giulia-commit)" ]; then
+            echo "The newest Giulia is the commit of the table." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          (cd ../giulia-newest && sh runtime/compile.sh giulia)
+          julia --startup-file=no --project=environment/all tool/converter/write-day.jl \
+            tool/converter/rule/EditorRules.jl ../giulia-newest/giulia newest $([ -f day/day-record.tsv ] && echo day)
+      - name: The summary of the newest Giulia
+        if: ${{ !cancelled() && hashFiles('newest/day-report.md') != '' }}
+        run: |
+          printf '\n# The newest Giulia\n\nThis part makes no run red. The run before is the run above.\n\n' >> "$GITHUB_STEP_SUMMARY"
+          head -c 100000 newest/day-report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('newest/day-record.tsv') != '' }}
+        with:
+          name: converter-newest
+          path: newest
+          retention-days: 90
+      # Nobody reads a list that makes no run red, so the table must follow Giulia within seven days.
+      - name: The age of the commit of Giulia
+        if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
+        run: |
+          newest=$(git ls-remote https://github.com/projectured/giulia refs/heads/main | cut -f1)
+          days=$(( ($(date +%s) - $(git -C ../giulia log -1 --format=%ct)) / 86400 ))
+          echo "The commit of the table is $days days old, and the newest Giulia is $newest."
+          [ "$newest" = "$(cat tool/converter/giulia-commit)" ] || [ "$days" -lt 7 ]
