@@ -36,6 +36,14 @@ The file $BOUNDED_RUN_ROOT/ended.jsonl has one line for each job that ended: its
 command, folder, start and result. A removed job keeps its line, for 30 days, so a
 report on the jobs finds it.
 
+The starts that wait for room (--wait-for-room) have an order: a job starts only when
+no older start waits, so the room that a large job waits for does not go to small
+younger ones. A start with no --wait-for-room is refused while others wait. The place
+of a start ends with its process and with the time of its wait. A start that asks for
+more than the whole machine can give holds no place. `status` shows the starts that
+wait, the oldest first. Their files are in $BOUNDED_RUN_ROOT/.waiting. A `grow` does
+not wait in this order.
+
 The budget of a start, under a lock: the caps of the running jobs and the new
 cap are three quarters of the memory of the machine at most together, or
 BOUNDED_RUN_TOTAL (for example 48G), and the memory that is available now holds
@@ -106,6 +114,9 @@ ENDED_STATES = ("ended", "lost", "missing")
 OLD_JOB_DAYS = 7     # a start removes the jobs that ended this many days ago
 OLD_LINE_DAYS = 30   # a start removes the lines of ENDED of the jobs that ended this many days ago
 ENDED = ROOT / "ended.jsonl"
+WAITING = ROOT / ".waiting"  # a file for each start that waits for room
+LOOK_EVERY = 5       # seconds between two looks of a start that waits
+WAIT_LINE_EVERY = 30 # seconds between two lines of a start that waits
 RECORDER = Path(os.environ.get("AGENT_RECORD_HOME", "~/.local/share/agent-record")).expanduser()
 
 
@@ -442,12 +453,17 @@ def count_caps(caps, extra):
     return sum(caps) - min(small, extra)
 
 
+def get_small_extra(total):
+    """The bytes of the caps of small jobs that do not count in `total`."""
+    return max(0, min(SMALL_EXTRA, read_machine_memory("MemTotal") - total))
+
+
 def check_room(memory, cores=0, grown=None):
     """Whether a job of `memory` and `cores` fits now: the text of the budget and the cores
     that it gets. `grown` is the name of a running job that gets the cap `memory`."""
     available = read_machine_memory("MemAvailable")
     total = read_total()
-    extra = max(0, min(SMALL_EXTRA, read_machine_memory("MemTotal") - total))
+    extra = get_small_extra(total)
     running = [job for job in list_jobs() if job.get_state() in ("running", "starting")]
     caps = sum(job.meta["memory"] for job in running)
     used = sum(job.get_usage()["memory"] or 0 for job in running)
@@ -469,6 +485,59 @@ def check_room(memory, cores=0, grown=None):
     if cores:
         text += f", cores {len(free)} free of {cores}"
     return is_room, text, chosen
+
+
+def is_start_possible(memory, cores):
+    """Whether the machine has room for a job of `memory` and `cores` when no other job runs."""
+    total = read_total()
+    return (count_caps([memory], get_small_extra(total)) <= total and cores <= len(read_core_pool())
+            and memory + RESERVE <= read_machine_memory("MemTotal"))
+
+
+def take_place(meta, cores, asked, deadline):
+    """Under the lock, note that the start of `meta` waits: its open file. This process holds
+    a lock on the file, and the kernel frees it at the end of the process, whatever ends it."""
+    WAITING.mkdir(parents=True, exist_ok=True)
+    handle = open(WAITING / f"{meta['id']}.json", "w")
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    json.dump({"id": meta["id"], "name": meta["name"], "note": meta["note"], "memory": meta["memory"],
+               "cores": cores, "asked": asked, "deadline": deadline,
+               "holds_place": is_start_possible(meta["memory"], cores)}, handle)
+    handle.flush()
+    return handle
+
+
+def leave_place(handle):
+    """Under the lock, remove the file of a start that waits no more."""
+    Path(handle.name).unlink(missing_ok=True)
+    handle.close()
+
+
+def list_waiting():
+    """Under the lock, the starts that wait for room, the oldest first. The file of a process
+    that ended goes away."""
+    waiting = []
+    for path in WAITING.glob("*.json"):
+        with open(path) as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                waiting.append(json.load(handle))
+            else:
+                path.unlink()
+    return sorted(waiting, key=lambda start: (start["asked"], start["id"]))
+
+
+def is_holding_place(start):
+    """Whether younger starts wait for `start`. A stopped process can not end its wait
+    itself, so its place ends 60 s after the time of the wait."""
+    return start["holds_place"] and time.time() < start["deadline"] + 60
+
+
+def describe_waiting(start):
+    cores = f", {start['cores']} cores" if start["cores"] else ""
+    return (f"{start['name']}: waiting for room {format_duration(time.time() - start['asked'])} of "
+            f"{format_duration(start['deadline'] - start['asked'])}, cap {format_size(start['memory'])}{cores}")
 
 
 def describe_top_processes():
@@ -690,28 +759,43 @@ def command_start(arguments):
         write_record("refuse", meta, reason=text)
         fail(text, code)
 
-    is_waiting = False
-    while True:
-        with locked():
-            job = Job(name)
-            if job.meta is not None:
-                state = job.get_state()
-                if state in ("running", "starting"):
-                    refuse(f"{name} is {state}: stop it, or take another name")
-                if not arguments.replace:
-                    refuse(f"{name} exists ({state}): pass --replace, or run `bounded-run clean {name}`")
-                shutil.rmtree(job.folder)
-            is_room, text, chosen = check_room(memory, arguments.cores)
-            if is_room:
-                launch(meta | {"created": time.time(), "cores": chosen}, environment, refuse)
-                break
-        if time.time() >= room_deadline:
-            refuse(f"no room for {name}: {text}\n{describe_top_processes()}", code=3)
-        if not is_waiting:
-            is_waiting = True
-            write_record("wait", meta, reason=text)
-        emit(f"{name}: waiting for room: {text}")
-        time.sleep(30)
+    place, line_time = None, 0
+    try:
+        while True:
+            with locked():
+                job = Job(name)
+                if job.meta is not None:
+                    state = job.get_state()
+                    if state in ("running", "starting"):
+                        refuse(f"{name} is {state}: stop it, or take another name")
+                    if not arguments.replace:
+                        refuse(f"{name} exists ({state}): pass --replace, or run `bounded-run clean {name}`")
+                    shutil.rmtree(job.folder)
+                older = [start for start in list_waiting()
+                         if is_holding_place(start) and (start["asked"], start["id"]) < (asked, meta["id"])]
+                if older:
+                    text = (f"{len(older)} older start{'s wait' if len(older) > 1 else ' waits'}, "
+                            f"the first is {describe_waiting(older[0])}")
+                    if not arguments.wait_for_room:
+                        text += "; pass --wait-for-room to wait behind them"
+                else:
+                    is_room, text, chosen = check_room(memory, arguments.cores)
+                    if is_room:
+                        launch(meta | {"created": time.time(), "cores": chosen}, environment, refuse)
+                        break
+                if place is None and time.time() < room_deadline:
+                    place = take_place(meta, arguments.cores, asked, room_deadline)
+                    write_record("wait", meta, reason=text)
+            if time.time() >= room_deadline:
+                refuse(f"no room for {name}: {text}\n{describe_top_processes()}", code=3)
+            if time.time() - line_time >= WAIT_LINE_EVERY:
+                line_time = time.time()
+                emit(f"{name}: waiting for room: {text}")
+            time.sleep(max(0.1, min(LOOK_EVERY, room_deadline - time.time())))
+    finally:
+        if place is not None:
+            with locked():
+                leave_place(place)
     cores_text = ""
     if arguments.cores:
         cores_text = f", cores {format_cores(Job(name).meta.get('cores') or [])}"
@@ -866,13 +950,21 @@ def command_watch(arguments):
 
 
 def command_status(arguments):
+    with locked():
+        waiting = [start for start in list_waiting() if not arguments.names or start["name"] in arguments.names]
+    names = {start["name"] for start in waiting}
     jobs = [Job(name) for name in arguments.names] if arguments.names else list_jobs()
-    if not jobs:
+    jobs = [job for job in jobs if job.meta is not None or job.name not in names]
+    if not jobs and not waiting:
         print("no job")
     for job in jobs:
         print(job.describe())
         if job.meta and job.meta.get("note"):
             print(f"    note: {job.meta['note']}")
+    for start in waiting:
+        print(describe_waiting(start))
+        if start["note"]:
+            print(f"    note: {start['note']}")
     return 0
 
 
@@ -1071,8 +1163,58 @@ def command_selftest(_arguments):
         finally:
             ask("stop", "--all")
 
+    def check_order():
+        """The order of the starts that wait, with jobs that only sleep and a pool of two cores."""
+        folder = root / "order"
+        folder.mkdir()
+        budget = dict(environment, BOUNDED_RUN_ROOT=str(folder),
+                      BOUNDED_RUN_CORE_POOL=format_cores(sorted(read_core_pool())[:2]))
+        waits = {}
+
+        def ask(*words):
+            return subprocess.run([*me, *words], env=budget, capture_output=True, text=True, timeout=60)
+
+        def get_words(name, cores, *command):
+            return ["start", f"{prefix}-{name}", "--memory", "64M", "--time", "120s", "--cores", str(cores), *command]
+
+        def wait_for_room(name, cores):
+            """Start a job that waits, and come back when `status` shows its wait."""
+            waits[name] = subprocess.Popen([*me, *get_words(name, cores, "--wait-for-room", "90s", "--", "sleep", "300")],
+                                           env=budget, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            end = time.time() + 20
+            while f"{prefix}-{name}: waiting" not in ask("status").stdout and time.time() < end:
+                time.sleep(0.2)
+
+        try:
+            expect(ask(*get_words("hold", 1, "--", "sleep", "300")).returncode == 0, "a job holds one core of two")
+            wait_for_room("endless", 1000)
+            expect(ask(*get_words("free", 1, "--watch", "--every", "1", "--", "true")).returncode == 0,
+                   "a start that asks for more than the machine has does not stop the others")
+            wait_for_room("first", 2)
+            wait_for_room("second", 1)
+            wait_for_room("third", 1)
+            shown = re.findall(rf"^{prefix}-(\w+): waiting for room .* cap 64.0M, (\d+) cores$", ask("status").stdout, re.M)
+            expect(shown == [("endless", "1000"), ("first", "2"), ("second", "1"), ("third", "1")],
+                   "status shows the starts that wait, the oldest first")
+            refused = ask(*get_words("now", 0, "--", "true"))
+            expect(refused.returncode == 3 and f"3 older starts wait, the first is {prefix}-first" in refused.stderr,
+                   "a start with no wait is refused with exit code 3 while others wait")
+            time.sleep(LOOK_EVERY + 2)
+            expect(all(waits[name].poll() is None for name in ("first", "second", "third")),
+                   "a small job does not pass an older one that waits, also when it has room")
+            waits["first"].kill()
+            waits["first"].wait()
+            expect(waits["second"].wait(30) == 0 and waits["third"].poll() is None,
+                   "a start whose process ended gives its place to the next one, and only to this one")
+            ask("stop", f"{prefix}-hold")
+            expect(waits["third"].wait(30) == 0, "the last start gets its room when a job ends")
+        finally:
+            for process in waits.values():
+                process.kill()
+            ask("stop", "--all")
+
     has_julia = shutil.which("julia") is not None
-    # A wait for room looks each 30 s, so this one runs beside the other checks.
+    # This start waits for room in vain beside the other checks, and stops none of them.
     waiting = subprocess.Popen([*me, "start", f"{prefix}-wait", "--memory", "100000G", "--wait-for-room", "1s",
                                 "--", "true"], env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -1191,6 +1333,7 @@ def command_selftest(_arguments):
                f"a start removes a job that ended more than {OLD_JOB_DAYS} days ago, and keeps a newer one")
         run("watch", f"{prefix}-after", "--every", "1", "--timeout", "30s")
         check_small_jobs()
+        check_order()
         run("clean", check=0)
         expect(not any(root.glob(f"{prefix}-*")), "clean removes every ended job")
         expect(f"{prefix}-code" in (root / "ended.jsonl").read_text(), "a removed job keeps its line")
