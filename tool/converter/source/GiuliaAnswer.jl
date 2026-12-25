@@ -164,8 +164,8 @@ type stands for in it.
 
 The reader of Giulia stores nothing when it refuses a definition, so the converter sends the
 text again without it. Without `keeps_refused`, it also does so for a definition that the
-checker refuses. When the message asks for another form, the text has this form the next time, and
-no definition goes away before Giulia judges this text.
+checker refuses. When the message asks for another form, the text has this form the next time. A
+refused definition that needs such a changed one waits for the next answer.
 """
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool)
     judged = Set(judged); verdicts = result.verdicts
@@ -182,19 +182,39 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         for (index, message) in errors
             index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
         end
-        refused = Set(index for (index, message) in errors if !haskey(answer, "program") || !is_missing(message) || !keeps_refused && takes_stand_in(program, index, stand_ins))
+        defined = keeps_refused || isempty(stand_ins) ? nothing : find_defined_things(program, stand_ins)
+        refused = Set(index for (index, message) in errors if !haskey(answer, "program") || !is_missing(message) || defined !== nothing && takes_stand_in(program, index, defined))
         if haskey(answer, "program") && (keeps_refused || isempty(refused))
             blocked = find_blocked(program, sent, keys(errors))
             foreach(index -> index in judged && !haskey(errors, index) && (verdicts[index] = GiuliaVerdict(index in blocked ? :blocked : :accepted, "")), sent)
             return sent, stand_ins
         end
         isempty(refused) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
-        changed = keeps_refused ? Int[] : filter(index -> write_other_form!(program, index, errors[index]), collect(refused))
+        changed = keeps_refused ? Set{Int}() : write_other_forms!(program, sent, refused, errors)
         # A call of a method with an error has no complete type, so an error of its caller can go away with the other form of the method.
-        haskey(answer, "program") && !isempty(changed) ? empty!(refused) : setdiff!(refused, changed)
+        waiting = haskey(answer, "program") ? find_blocked(program, union(refused, changed), changed; with_library = true) : Set{Int}()
+        setdiff!(refused, changed, waiting)
         indices = filter(index -> !(index in refused), indices)
     end
     error("Giulia still refuses the text after forty rounds")
+end
+
+"""
+Convert each definition of `refused` again whose message asks for another form. The result has
+the definitions that changed.
+
+When methods of one function call this function, Giulia names one of them in each answer. So
+all methods of such a circle that are in `sent` get a written result type at the same time.
+"""
+function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, errors)
+    definitions = program.definitions
+    changed = filter(index -> write_other_form!(program, index, errors[index]), refused)
+    circles = Dict(definitions[index].thing => errors[index] for index in refused if find_message_kind(errors[index]) === :result_type)
+    for index in sent
+        thing = definitions[index].thing
+        haskey(circles, thing) && any(need -> need.thing == thing, definitions[index].needs) && write_other_form!(program, index, circles[thing]) && push!(changed, index)
+    end
+    return changed
 end
 
 """
@@ -265,9 +285,9 @@ end
 """
 The definitions of `indices` that need one of `wrong`, also through other definitions. A wrong
 method of a function of the library blocks nothing, because most calls of such a function take
-a method of the library.
+a method of the library. `with_library` counts such a method too.
 """
-function find_blocked(program::ConvertedProgram, indices, wrong)
+function find_blocked(program::ConvertedProgram, indices, wrong; with_library::Bool = false)
     users = Dict{Thing, Vector{Tuple{Int, Int}}}()
     for index in indices, need in program.definitions[index].needs
         push!(get!(users, need.thing, Tuple{Int, Int}[]), (index, need.count))
@@ -275,7 +295,7 @@ function find_blocked(program::ConvertedProgram, indices, wrong)
     blocked = Set{Int}(); waiting = collect(Int, wrong)
     while !isempty(waiting)
         converted = program.definitions[pop!(waiting)]
-        converted.thing !== nothing && is_own_thing(program.names, converted.thing) || continue
+        converted.thing !== nothing && (with_library || is_own_thing(program.names, converted.thing)) || continue
         for (user, count) in get(users, converted.thing, ())
             can_call = converted.definition.kind !== :method || count == -1 || count in converted.counts
             can_call && !(user in blocked) && !(user in wrong) && (push!(blocked, user); push!(waiting, user))
@@ -348,16 +368,18 @@ function find_type_names(program::ConvertedProgram, indices, stand_ins)
     return names
 end
 
+"The things of the program that have a definition, without the types that an abstract type stands for."
+find_defined_things(program::ConvertedProgram, stand_ins) =
+    Set{Thing}(converted.thing for converted in program.definitions if converted.thing !== nothing && !(converted.thing in stand_ins))
+
 """
-Whether a method has an argument whose type only an abstract type stands for. No value has this
-type, so no call can select the method. A method with an error would stop each call that selects
-its method when the program runs.
+Whether a method has an argument whose type is not in `defined`, because only an abstract type
+stands for it. No value has this type, so no call can select the method. A method with an error
+would stop each call that selects its method when the program runs.
 """
-function takes_stand_in(program::ConvertedProgram, index::Int, stand_ins)
+function takes_stand_in(program::ConvertedProgram, index::Int, defined::Set{Thing})
     definition = program.definitions[index].definition
-    definition.kind === :method && !isempty(stand_ins) || return false
-    defined = Set(converted.thing for converted in program.definitions if converted.thing !== nothing && !(converted.thing in stand_ins))
-    return !can_have_value(program.names, compute_signature_type(definition), defined)
+    return definition.kind === :method && !can_have_value(program.names, compute_signature_type(definition), defined)
 end
 
 """

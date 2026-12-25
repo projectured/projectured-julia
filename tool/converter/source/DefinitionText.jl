@@ -492,21 +492,21 @@ function write_field!(c::Conversion, field, ending::String)
     return nothing
 end
 
-"The types of a written value that a constant of Giulia can have."
-const PlainConstant = Union{Bool, Int64, Float64, Char, String}
+"Whether a constant of Giulia can have the written value `value`. A character without a sign needs a call, and a constant takes no call."
+is_plain_constant(value) = value isa Union{Bool, Int64, Float64, String} || value isa Char && has_sign(value)
 
 function write_constant!(c::Conversion, form::Expr, thing)
     inner = form.args[1]
     value = get_head(inner) === :(=) ? inner.args[2] : nothing
     if thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
-    elseif thing !== nothing && value isa PlainConstant
+    elseif thing !== nothing && is_plain_constant(value)
         write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, value)))
     else
         add_reason!(c, :computed_constant)
         text, lines = capture_lines!(() -> write_in_scope!(() -> write_value!(c, value), c, :method, value), c)
         isempty(lines) || (text = "0 + 1")
-        write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", value isa PlainConstant ? "0 + 1" : text))
+        write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", is_plain_constant(value) ? "0 + 1" : text))
     end
     return nothing
 end

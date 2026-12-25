@@ -262,6 +262,15 @@ stop_first(text::String) = throw(ErrorException(text))
 count_even(n::Int) = n == 0 ? "even" : count_odd(n - 1)
 count_odd(n::Int) = n == 0 ? "odd" : count_even(n - 1)
 
+struct Envelope
+    content::Any
+end
+
+"Two methods call the function with an open value, so both are in one circle."
+find_number(value::Int) = value
+find_number(values::Vector{Any}) = find_number(values[1])
+find_number(envelope::Envelope) = find_number(envelope.content)
+
 # ── type parameters ──
 
 abstract type Shelf{T} end
@@ -501,6 +510,7 @@ check_count(count::Int) = (@assert count == 1; "one")
 
 const RATIO = 2.5
 const LETTER = 'q'
+const BELL = '\a'
 get_constants() = (RATIO * 2, LETTER)
 
 # ── sets ──

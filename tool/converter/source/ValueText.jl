@@ -94,12 +94,14 @@ function write_text!(c::Conversion, text::String)
     return string('"', join(get(TEXT_SIGNS, letter, isvalid(letter) && !iscntrl(letter) ? letter : '?') for letter in text), '"')
 end
 
+"Whether a text can show the character `letter`."
+has_sign(letter::Char) = haskey(TEXT_SIGNS, letter) || isvalid(letter) && !iscntrl(letter)
+
 function write_character!(c::Conversion, letter::Char)
     letter == '\'' && return "'\\''"
     letter == '"' && return "'\"'"
-    haskey(TEXT_SIGNS, letter) && return letter == '$' ? "'\$'" : string("'", TEXT_SIGNS[letter], "'")
-    isvalid(letter) && !iscntrl(letter) && return string("'", letter, "'")
-    return string("Char(", UInt32(letter), ")")
+    has_sign(letter) || return string("Char(", UInt32(letter), ")")
+    return letter == '$' ? "'\$'" : string("'", get(TEXT_SIGNS, letter, letter), "'")
 end
 
 function write_quoted!(c::Conversion, value)
