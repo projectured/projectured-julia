@@ -83,12 +83,12 @@ mutable struct LiveProgram
 end
 
 "Start the program with the words `command` in front of its two files, and wait for its first picture."
-function start_program(command::Cmd, input::AbstractString; log::AbstractString = "/dev/null")
+function start_program(command::Cmd, input::AbstractString; log = devnull)
     request_path = tempname()
     run(`mkfifo $request_path`)
     requests = open(request_path, "r+")
     start = time_ns()
-    process = open(pipeline(wrap_command(command, `$(command.exec) $input $request_path`); stderr = log, append = true))
+    process = open(pipeline(wrap_command(command, `$(command.exec) $input $request_path`); stderr = log, append = log isa AbstractString))
     readline(process) == "started" || error("the program did not start: $command")
     to_line = (time_ns() - start) / 1e9
     readline(process) == "ready" || error("the program made no picture: $command")
@@ -116,7 +116,7 @@ function stop_program!(program::LiveProgram)
     return nothing
 end
 
-function with_program(action, command::Cmd, input::AbstractString; log::AbstractString = "/dev/null")
+function with_program(action, command::Cmd, input::AbstractString; log = devnull)
     program = start_program(command, input; log)
     answer = action(program)
     stop_program!(program)

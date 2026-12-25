@@ -31,14 +31,26 @@ function read_code_parts(folder)
     return (; code, data, names)
 end
 
+"The size of files without the names for a debugger. The files stay as they are."
+function compute_stripped_size(files)
+    copied = tempname()
+    return sum(files) do file
+        run(`strip --strip-unneeded -o $copied $file`)
+        size = filesize(copied)
+        rm(copied)
+        return size
+    end
+end
+
 "The rows of the size for one way to an executable. The archive is `tar` with `zstd -19`."
 function measure_size(program::JuliaProgram, way::Symbol, label)
-    bundle = get_bundle_folder(program, way)
+    bundle, files = get_bundle_folder(program, way), get_program_files(program, way)
     archive = tempname() * ".tar.zst"
     run(pipeline(`tar -c -C $(dirname(bundle)) $(basename(bundle))`, `zstd -q -19 -T2 -o $archive`))
     parts = read_code_parts(bundle)
     rows = TableRow[MeasuredRow("Size", name, "bytes", label, [Float64(value)]) for (name, value) in [
-        "the executable, with its image" => sum(filesize, get_program_files(program, way)), "the folder that a person gets" => compute_folder_size(bundle),
+        "the executable, with its image" => sum(filesize, files),
+        "the executable without the names for a debugger" => compute_stripped_size(files), "the folder that a person gets" => compute_folder_size(bundle),
         "the archive" => filesize(archive), "machine code in the folder" => parts.code, "data in the folder" => parts.data,
         "names in the folder" => parts.names]]
     rm(archive)
