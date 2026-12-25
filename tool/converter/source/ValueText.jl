@@ -453,9 +453,16 @@ function write_iterated!(c::Conversion, x)
     is_range = get_head(x) === :call && x.args[1] === :(:) && length(x.args) in (3, 4)
     is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
     is_places && return string("eachindex(", write_value!(c, x.args[2]), ")")
-    is_range || return write_value!(c, x)
+    # The loop reads a copy, so a loop that changes its list would see the old values. Giulia has no other form.
+    is_backwards = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Iterators.reverse)
+    is_backwards && return write_value!(c, Expr(:call, GlobalRef(Base, :reverse), x.args[2]))
+    return is_range ? write_range!(c, x.args[2:end]) : write_value!(c, x)
+end
+
+"The text `a:b` or `a:step:b`."
+function write_range!(c::Conversion, parts)
     write_end(value, text) = value isa Int || !(:exact_range in c.forms) ? text : string("Int[", text, "][1]")
-    return join(map(write_end, x.args[2:end], write_values!(c, x.args[2:end])), ":")
+    return join(map(write_end, parts, write_values!(c, parts)), ":")
 end
 
 function write_call!(c::Conversion, x::Expr)::String
@@ -481,7 +488,10 @@ function write_call!(c::Conversion, x::Expr)::String
         kind in (:regular_expression, :c_call) || callee.name in (Symbol("@b_str"), Symbol("@v_str"), Symbol("@big_str")) || foreach(argument -> write_hidden!(c, argument), arguments)
         return "@macro_call()"
     end
-    callee === :(:) && return add_form!(c, :range, "(1:2)", arguments...)
+    if callee === :(:)
+        has_ranges = find_library_type(c.names, UnitRange) !== nothing && length(arguments) in (2, 3)
+        return has_ranges ? string("(", write_range!(c, arguments), ")") : add_form!(c, :range, "(1:2)", arguments...)
+    end
     callee isa Symbol && startswith(string(callee), ".") && callee !== :.. && callee !== :(...) && Base.isoperator(callee) && return add_form!(c, :broadcast, "(a .+ b)", arguments...)
     callee === :ccall && return add_form!(c, :c_call, "@ccall f()::Cint", detail = "ccall")
     callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
@@ -751,7 +761,14 @@ is_simple_generator(x) = get_head(x) === :generator && length(x.args) == 2 && ge
 takes_values(c::Conversion, thing, count::Int) =
     (found = get(c.names.library.functions, string(thing[2]), nothing); found !== nothing && count in found.counts)
 
+"The code `list[1:3]` for `view(list, 1:3)`, or the same code. A function that only reads the values sees no difference."
+function copy_view(c::Conversion, x)
+    is_view = get_head(x) === :call && length(x.args) == 3 && has_meaning(c, x.args[1], view)
+    return is_view && get_head(x.args[3]) === :call && x.args[3].args[1] === :(:) ? Expr(:ref, x.args[2:3]...) : x
+end
+
 function write_library_call!(c::Conversion, meaning::Meaning, arguments)
+    meaning.value in READING_FUNCTIONS && (arguments = map(argument -> copy_view(c, argument), arguments))
     value, thing = meaning.value, meaning.thing
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     if value in ITERATING_FUNCTIONS && !has_splat && !isempty(arguments)

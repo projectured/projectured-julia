@@ -276,7 +276,8 @@ function test_forms()
 
     @testset "a type as an argument" begin
         @test SampleProgram.check_shelves(Any[String, Union{Nothing, Int}, Any]) == Any["each", "none", "each", "none", "last", "each"]
-        @test [SampleProgram.describe_type(type) for type in Any[SampleProgram.Box, Int]] == [(SampleProgram.Box, 1, :Box), (Int, 0, :Int64)]
+        types = Any[SampleProgram.Box, Int]
+        @test SampleProgram.describe_type(types[1]) == (SampleProgram.Box, 1, :Box) && SampleProgram.describe_type(types[2]) == (Int, 0, :Int64)
         @test SampleProgram.make_type_list(Any, 1) == Any[1] && SampleProgram.name_type(Int, 2) == (2, Int)
     end
     @testset "a type that only the run knows, as a function" begin
@@ -299,6 +300,14 @@ function test_forms()
     @testset "a limit with a type variable of its own" begin
         pages = SampleProgram.list_pages(SampleProgram.TagHolder[SampleProgram.TagHolder{Int}(SampleProgram.PlainTag(3))])
         @test pages isa Vector{SampleProgram.Page{SampleProgram.PlainTag{Int}}} && pages[1].tag.value === 3
+    end
+    @testset "ranges" begin
+        @test sum(SampleProgram.list_numbers(3)[1]) === 6 && SampleProgram.list_numbers(3)[2][1] === 3
+    end
+    @testset "a loop from the last value on, a part of a list, and a list of the same type" begin
+        @test SampleProgram.join_backwards_in_loop([1, 2, 3]) == "321" && SampleProgram.join_backwards_in_loop(["a"]) == "a"
+        @test SampleProgram.find_in_part([5, 1, 2, 3, 4], 1, 5) === 3 && SampleProgram.find_in_part([5, 1], 1, 2) === nothing
+        @test SampleProgram.fill_similar([1], Any[2, 3]) isa Vector{Int} && SampleProgram.fill_similar([1], Any[2, 3]) == [2, 3]
     end
     @testset "tuples with names from a macro, and a function that gives one value" begin
         @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && isempty(SampleProgram.make_no_corner())

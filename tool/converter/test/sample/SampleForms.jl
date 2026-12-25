@@ -921,6 +921,23 @@ struct TagHolder{T}
 end
 list_pages(holders::Vector{TagHolder}) = [Page(holder.tag) for holder in holders]
 
+function join_backwards_in_loop(items)
+    text = ""
+    for item in Iterators.reverse(items)
+        text = string(text, item)
+    end
+    return text
+end
+find_in_part(sizes::Vector{Int}, first::Int, last::Int) = findfirst(size -> size > 2, view(sizes, (first + 1):last))
+list_numbers(count::Int) = (1:count, count:-1:1)
+function fill_similar(items::AbstractVector, copies::Vector{Any})
+    list = similar(items, length(copies))
+    for place in eachindex(copies)
+        list[place] = copies[place]
+    end
+    return list
+end
+
 make_corner(x) = NamedTuple{(:x, :y)}((x, 1))
 make_no_corner() = NamedTuple{()}(())
 list_answers(items) = apply_to_all(Returns(false), items)

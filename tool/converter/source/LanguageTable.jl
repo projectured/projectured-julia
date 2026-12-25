@@ -242,6 +242,9 @@ const LANGUAGE_COUNTS = Dict{Any, Int}(length => 1, lastindex => 1, eachindex =>
 "The functions of Julia that only go through the values of a list, so another list with the same values gives the same result."
 const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
 
+"The functions of Julia that only read the values of a list."
+const READING_FUNCTIONS = Set{Any}([findfirst, findlast, sum, all, any, count])
+
 "The functions of Julia that belong to a feature with a plan of its own."
 const FUNCTION_REASONS = Dict{Symbol, Symbol}()
 
