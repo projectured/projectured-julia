@@ -810,6 +810,8 @@ add_sizes(items) = sum(item.size for item in items if item.size > 1; init = 10)
 get_most(items) = maximum(item -> item.size, items; init = 0)
 get_most_of(sizes) = maximum(sizes; init = 1)
 join_texts(texts) = reduce((text, other) -> string(text, "/", other), texts; init = "")
+list_sizes(texts) = Dict{String, Any}(string("size of ", text) => length(text) for text in texts if text != "")
+count_letters(texts::Vector{String}) = Dict(text => length(text) for text in texts)
 get_mark() = "<"
 add_mark(text::String) = get_mark() * text
 show_short(items) = repr(items; context = :limit => true)

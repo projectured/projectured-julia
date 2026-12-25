@@ -1551,6 +1551,7 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **`get_stored_value`, `_convert_losslessly` and `_record_declared_type_mismatch!`** have a replacement each. The owner approved the three on 2026-12-25. Where a replacement can not do the work of Julia, the run stops with an error that names the function. The guide of the converter has the limits. In a print, a key press and the 127 tests, none of the missing cases occurs (counted in Julia).
 - [x] **The rule for a missing type** left a definition out when it tests `value isa declared_type` with a variable. So `_check_constructed_value` was not in the store, and 44 tests waited for it. Now only a type of the program that is not there keeps a definition out.
 - [x] **A method that always throws** has the result type `Any` when another method of its function gives a value, such as `make_copy_placeholder(policy::CopyPolicy, document)`. Without it, no caller can use the value of the other method.
+- [x] **A dictionary from a rule**, such as `Dict{Symbol,Any}(name => make(name) for name in names)`, is a loop that fills the dictionary.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.
 - [x] **A constant with a computed value**, such as `const color_default = _color(1, 1, 1)`, is a function without arguments, when two computations give the same value. The owner approved this on 2026-12-25.

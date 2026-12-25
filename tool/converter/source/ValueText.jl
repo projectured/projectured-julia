@@ -450,6 +450,8 @@ function write_call!(c::Conversion, x::Expr)::String
     callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
     get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_new_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
     if get_head(callee) === :curly
+        filled = mentions_name(callee, keys(c.locals)) ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
+        filled === nothing || return write_value!(c, filled)
         type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
         startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_value!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
@@ -489,6 +491,8 @@ function write_call!(c::Conversion, x::Expr)::String
         return write_value!(c, Expr(:written_pair, arguments...))
     end
     if kind === :type || kind === :type_value
+        filled = write_dictionary(c, meaning.value, callee, arguments)
+        filled === nothing || return write_value!(c, filled)
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, arguments), ")")
     end
     if kind !== :function
@@ -499,6 +503,27 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(get_name(c.names, thing), "(", write_arguments!(c, arguments), ")")
     end
     return write_library_call!(c, meaning, arguments)
+end
+
+"""
+The loop that fills a dictionary from a rule, such as `Dict{K,V}(key => value for item in items)`, or
+`nothing` for another call. Without the types in braces, the inference of Julia must know them.
+"""
+function write_dictionary(c::Conversion, type, callee, arguments)
+    type isa Type && type <: Union{Dict, IdDict} && length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
+    pair = get_inner_generator(arguments[1]).args[1]
+    is_pair(pair) || return nothing
+    if !(type isa DataType)
+        element = find_element_type(c.names, get_inner_generator(arguments[1]))
+        element isa DataType && element <: Pair && isconcretetype(element) || return nothing
+        callee = Expr(:curly, callee, element.parameters...)
+    end
+    dictionary, key, value = gensym("dictionary"), gensym("key"), gensym("value")
+    # A pair computes its key first.
+    loop = write_generator_loop(arguments[1]) do pair
+        Expr(:block, Expr(:(=), key, pair.args[2]), Expr(:(=), value, pair.args[3]), Expr(:(=), Expr(:ref, dictionary, key), value))
+    end
+    return loop === nothing ? nothing : Expr(:let, Expr(:(=), dictionary, Expr(:call, callee)), Expr(:block, loop, dictionary))
 end
 
 "The type that a call makes a value of. The call needs a method of this type."
