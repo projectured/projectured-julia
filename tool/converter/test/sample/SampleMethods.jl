@@ -1,5 +1,5 @@
 function get_total(items)
-    return sum(item -> item.size, items)
+    return prod(item -> item.size, items)
 end
 
 get_area(box::Box) = box.width * box.width

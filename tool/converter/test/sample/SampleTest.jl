@@ -136,6 +136,41 @@ function test_forms()
         @test SampleProgram.get_first_width(SampleProgram.double_shape(Box(4))) == 4
     end
 
+    @testset "lists" begin
+        boxes = [Box(1), Box(2), Box(3)]
+        @test SampleProgram.list_boxes(3) == "123truetruen1n2"
+        @test SampleProgram.make_steps(3) == 40
+        @test SampleProgram.list_open(Any[1, 2]) == (true, 2) && SampleProgram.list_open(Any["a"]) == (false, 1)
+        @test SampleProgram.list_pairs(3) == 3
+        @test SampleProgram.add_rule(boxes) == 12 && SampleProgram.add_list([1, 2]) == 3 && SampleProgram.add_list(Any[1, 2.5]) == 3.5
+        @test SampleProgram.stop_early(boxes) == "truexxtrue"
+        @test SampleProgram.visit_all(boxes) == (40, true, 2, true, 7)
+        @test SampleProgram.join_lists([1], 2) == [1, 2, 8, 9]
+        @test SampleProgram.add_new!([1, 2], 2) == 2 && SampleProgram.add_new!([1, 2], 3) == 3
+        @test SampleProgram.read_slots([SampleProgram.Slot(String[])]) == 2
+        @test SampleProgram.find_missing_write(SampleProgram.Slot(String[]))
+        @test SampleProgram.read_number("12") == 12
+        @test SampleProgram.get_known_width(Box(2)) == 5
+        @test SampleProgram.get_known_value()
+        @test SampleProgram.make_first_value() == "48truete"
+        @test SampleProgram.check_count(1) == "one"
+        @test_throws AssertionError SampleProgram.check_count(2)
+        @test SampleProgram.get_constants() == (5.0, 'q')
+    end
+
+    @testset "questions and prints" begin
+        entry = SampleProgram.Entry("a")
+        @test !SampleProgram.has_value(entry)
+        entry.value = 3
+        @test SampleProgram.has_value(entry)
+        @test SampleProgram.is_part_of(Box, SampleProgram.Shape) && !SampleProgram.is_part_of(Int, String)
+        @test SampleProgram.join_names("a", "b") == "a b!"
+        @test repr(SampleProgram.Slot(["a"])) == "Slot(1)"
+        @test SampleProgram.count_things(entry, SampleProgram.Entry("a")) == (2, true)
+        slot = SampleProgram.Slot(String[])
+        @test_throws MethodError slot[] = 1
+    end
+
     @testset "tasks" begin
         @test SampleProgram.add_in_tasks([1, 2]) == (3, 6)
         @test SampleProgram.read_with_lock(ReentrantLock(), number -> number + 1) == (2, false)

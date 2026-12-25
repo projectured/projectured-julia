@@ -420,6 +420,8 @@ function write_call!(c::Conversion, x::Expr)::String
             callee.name === Symbol("@invokelatest") && return write_value!(c, arguments[1])
             callee.name === Symbol("@invoke") && return write_invoke!(c, arguments[1].args[1], split_typed_arguments(arguments[1].args[2:end])...)
         end
+        # Giulia refuses a list with one value of an open type, so its checker asks before the run what `@inferred` asks in the run.
+        callee.name === Symbol("@inferred") && length(arguments) == 1 && return string("[", write_value!(c, arguments[1]), "][1]")
         if callee.name === Symbol("@assert") && length(arguments) == 1 && has_support(c, "AssertionError")
             write_line!(c, string("if !", write_value!(c, arguments[1])))
             write_line!(c, string("    throw(AssertionError(", write_text!(c, get_code_text(arguments[1])), "))"))
@@ -460,6 +462,9 @@ function write_call!(c::Conversion, x::Expr)::String
     end
     if meaning.value === Symbol && length(arguments) != 1
         return string("Symbol(string(", write_arguments!(c, arguments), "))")
+    end
+    if meaning.value === String && length(arguments) == 1 && get_head(arguments[1]) === :vect && all(item -> item isa Char, arguments[1].args)
+        return string("string(", write_arguments!(c, arguments[1].args), ")")
     end
     if meaning.value === String && !(length(arguments) == 1 && get_head(arguments[1]) === :call && arguments[1].args[1] === :copy)
         return add_form!(c, :library_function, "String(value)", arguments...; detail = "String")

@@ -244,9 +244,53 @@ function split_bound(bound)
     return bound, nothing, nothing
 end
 
+"A type that stands for each value of a type parameter in a question to the inference. No code of a program knows it."
+struct AnyParameter end
+
+"""
+The signature of a method with a name for each type parameter that an argument of an own type leaves open, when
+the type of the result depends on it: `read(box::Box)` becomes `read(box::Box{T}) where {T}`. Both
+are the same method in Julia, which compiles it for each type of the box. Giulia compiles the first
+one for all boxes together, so its result has an open type there.
+"""
+function name_open_parameters(c::Conversion, form::Expr, thing)
+    signature = form.args[1]
+    (thing === nothing || get_head(signature) !== :call || find_meaning(c.names, thing...).kind !== :function) && return signature
+    types = Any[]; exact_types = Any[]; names = Symbol[]
+    arguments = map(signature.args[2:end]) do argument
+        type = get_head(argument) === :(::) ? compute_type(c, argument.args[end]) : get_head(argument) in (:parameters, :kw, :...) ? nothing : Any
+        push!(types, type); push!(exact_types, type)
+        is_open_own_type(c, type) || return argument
+        own_names = [find_free_name(variable.name, form, names) for variable in find_own_variables(type)]
+        append!(names, own_names)
+        exact_types[end] = type{ntuple(_ -> AnyParameter, length(own_names))...}
+        return Expr(:(::), argument.args[1:end-1]..., Expr(:curly, argument.args[end], own_names...))
+    end
+    (isempty(names) || !all(type -> type isa Type, types)) && return signature
+    infer(types) = Base.invokelatest(Base.infer_return_type, find_meaning(c.names, thing...).value, Tuple{types...})
+    exact = infer(exact_types)
+    (isconcretetype(exact) && exact !== infer(types)) || return signature
+    return Expr(:where, Expr(:call, signature.args[1], arguments...), names...)
+end
+
+"Whether `type` is a type of the program with each type parameter open and without a limit."
+function is_open_own_type(c::Conversion, type)
+    type isa UnionAll || return false
+    plain = Base.unwrap_unionall(type)
+    return plain isa DataType && plain.name.wrapper === type && isstructtype(plain) && is_own_thing(c.names, (plain.name.module, plain.name.name)) &&
+        all(variable -> variable.ub === Any, find_own_variables(type))
+end
+
+"The name `name`, or this name with a number when the code `x` or the list `names` has it."
+function find_free_name(name::Symbol, x, names)
+    is_free(name) = !(name in names) && !mentions_name(x, (name,))
+    is_free(name) && return name
+    return first(Iterators.filter(is_free, (Symbol(name, number) for number in Iterators.countfrom(2))))
+end
+
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
-    signature = form.args[1]
+    signature = name_open_parameters(c, form, thing)
     result_type = nothing; parameters = String[]
     set_field_count!(c, thing)
     while get_head(signature) in (:where, :(::))

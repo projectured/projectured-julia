@@ -1,0 +1,28 @@
+# Functions that take functions, and a set of objects, as in the library of Giulia. The bodies are shorter.
+
+function identity₄₅(value)
+    return value
+end
+
+function any₄₆(test::F, items::Vector{T})::Bool where {F, T}
+    for item in items
+        if test(item)
+            return true
+        end
+    end
+    return false
+end
+
+function foreach₄₇(action::F, items::Vector{T})::Nothing where {F, T}
+    for item in items
+        action(item)
+    end
+    return nothing
+end
+
+mutable struct IdSet₄₈{T}
+    keys₄₉::Vector{T}
+    function IdSet₄₈{T}() where {T}
+        return new(T[])
+    end
+end

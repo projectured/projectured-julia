@@ -129,6 +129,7 @@ function write_items!(c::Conversion, items, goal::Goal)
     parts = filter(part -> !(part isa LineNumberNode), items)
     isempty(parts) && return write_goal!(c, "nothing", goal)
     for (index, part) in enumerate(parts)
+        foreach(name -> write_line!(c, string(c.locals[name], " = nothing")), get(c.late_names, part, ()))
         write_statement!(c, part, index == length(parts) ? goal : nothing)
         get_head(part) in (:return, :break, :continue) || is_throw(c, part) || continue
         break                                               # the parts after a jump never run

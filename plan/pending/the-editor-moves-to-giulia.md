@@ -998,7 +998,7 @@ gets the first form with step 4 of plan B, because only the run knows these type
 
 ## 20. What the cells need to run
 
-> **Status:** done on 2026-12-24 and on `main`, but for the store of the task. That part is on the branch `converter-task-store`.
+> **Status:** done on 2026-12-24 and on `main`.
 
 A method that is accepted can still wait for another definition. So this section asks which forms let the tests of the cells run, and not only which forms let Giulia accept more methods.
 
@@ -1212,3 +1212,32 @@ The table of the converter was old here. `main` of Giulia has `Task`, `@async` a
 - A type of Julia that the library of Giulia has, such as `ReentrantLock`, keeps its name. `Threads.Condition` is `LockedCondition` there.
 
 `@spawn`, `@atomic` and `Threads.Atomic` wait for step 5 of plan E, and `Channel{T}` for the type of its values.
+
+## 21. The tests of the cells run in Giulia
+
+> **Status:** in work on the branch `cells-in-giulia`, from the night of 2026-12-25. It uses Giulia c92e9c597 of the branch `identity-set-library`, which is not on `main` of Giulia yet.
+
+**The goal.** Each of the 90 tests of the cells runs in Giulia and gives the result of Julia, or this section says which part of the language it waits for.
+
+### The counts
+
+Each run gives all 90 tests to stock Julia and to Giulia. All 90 pass in stock Julia, and no test of any run failed in Giulia.
+
+| The change of the converter | Tests of 90 that pass in Giulia |
+|---|---:|
+| the table of the day before | 1 |
+| the forms of Giulia c92e9c597: `IdSet`, questions about fields and types, own prints, `eachindex`, `new` with fewer values | 6 |
+| a call for its effect behind two conditions, as in `a && b && push!(items, item)` | 58 |
+| lists from a rule, support functions for lists, `T[items; item]` | 67 |
+| the order of the lists in a test set, `@assert`, constants with a number | 72 |
+
+### The design
+
+- [x] **A list from a rule is a loop.** The loop fills a list with a written type, and the inference of Julia gives this type ([ElementType.jl](../../tool/converter/source/ElementType.jl)). When only the run knows the type, the list gets the type of its first value. A value of another type is then an error, and never another result.
+- [x] **Support functions.** The library of Giulia does not have `sum`, `count`, `all`, `only` and `collect` for lists yet. The converter has them in its folder [support](../../tool/converter/support/), with the helpers that its own text calls. Each one goes away when the library has a function with its name. A test compares each function with that of Julia. This is a proposal of the assistant.
+- [x] **`OutOfMemoryError` and `AssertionError`** are structs of the converted program. Giulia never throws the first one itself. A program can name both and throw both. This is a proposal of the assistant.
+- [x] **`@inferred f(x)` is `[f(x)][1]`.** The checker of Giulia refuses a list with one value of an open type. So Giulia answers the question of the macro before the run. This is a proposal of the assistant.
+- [x] **A read of a cell has the type of the cell.** `Base.getindex(c::ReactiveCell)` becomes `getindex(c::ReactiveCell{T}) where {T}`. The two are the same method in Julia, which compiles a method for each type of its arguments. Giulia compiles the first form one time for all cells, and its result has the type `Any`. The converter asks the inference of Julia with a type that no program knows. It writes the type parameters only when the type of the result depends on them. This is a proposal of the assistant.
+- [x] **A method of a type that Giulia does not accept** stays out of the store when it has an error. No value can have this type, but a call that selects its method when the program runs would stop at the error.
+
+### Open points for the owner

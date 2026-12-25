@@ -8,13 +8,18 @@
 # code. The lists of a method have the same order in both, and so do those of one line. Julia gives
 # all lists inside of a test set the line of this set, so the order comes first.
 
-"The code of each `value for item in items` in `x`, with its line, in the order in which Julia makes them."
+"""
+The code of each `value for item in items` in `x`, with its line, in the order in which Julia makes
+them. Julia makes a loop of `T[value for item in items]`, so this list is not in the result.
+"""
 function collect_generators!(found::Vector{Pair{Int, Expr}}, x, line::Int)
     x isa Expr && !(x.head in (:quote, :inert)) || return found
-    if x.head === :generator
-        foreach(part -> collect_generators!(found, part, line), x.args[2:end])
-        push!(found, line => x)
-        return collect_generators!(found, x.args[1], line)
+    is_loop = x.head === :typed_comprehension && get_head(x.args[2]) === :generator && get_head(x.args[2].args[2]) !== :filter
+    if x.head === :generator || is_loop
+        generator = is_loop ? x.args[2] : x
+        foreach(part -> collect_generators!(found, part, line), generator.args[2:end])
+        is_loop || push!(found, line => x)
+        return collect_generators!(found, generator.args[1], line)
     end
     for part in x.args
         part isa LineNumberNode ? (line = part.line) : collect_generators!(found, part, line)

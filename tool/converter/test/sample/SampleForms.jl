@@ -310,7 +310,7 @@ ShapePair{K}(shape::K) where {K <: Shape} = ShapePair{K, K}(shape, shape)
 double_shape(box::Box) = ShapePair{Box}(box)
 get_first_width(pair::ShapePair{Box, <:Shape}) = pair.first_shape.width
 
-"A value that comes after its owner. Giulia has no field without a value."
+"A value that comes after its owner."
 mutable struct LateValue{T}
     value::T
     LateValue{T}() where {T} = new{T}()
@@ -363,6 +363,133 @@ end
 "A method for the type of one function. Giulia has no name for such a type."
 get_power(::typeof(double_square)) = 2
 
+# ── lists ──
+
+"Each list from a rule makes its values in the order of its source, and it has the type of its values."
+function list_boxes(count::Int)
+    letters = String[]
+    boxes = [note!(letters, string(size), Box(size))::Box for size in 1:count]
+    large = [box.width for box in boxes if box.width > 1]
+    names = String[string("n", place) for place in eachindex(large)]
+    return string(join_letters(letters), boxes isa Vector{Box}, large == [2, 3], join_letters(names))
+end
+
+"Each closure keeps the value that the variable of its list had."
+make_steps(count::Int) = (steps = Function[() -> number * 10 for number in 1:count]; steps[1]()::Int + steps[count]()::Int)
+
+"The inference does not know the type of these values, so the list gets the type of the first one."
+function list_open(values::Vector{Any})
+    kept = [identity(value) for value in values]
+    return (kept isa Vector{Int}, length(kept))
+end
+
+list_pairs(count::Int) = length([a * b for a in 1:count for b in a:count if a != b])
+add_rule(boxes::Vector{Box}) = sum(box.width * 2 for box in boxes)
+add_list(values) = sum(values)
+
+"`any` stops at the first box that fits, so its rule runs two times."
+function stop_early(boxes::Vector{Box})
+    letters = String[]
+    found = any(note!(letters, "x", box.width == 2)::Bool for box in boxes)
+    return string(found, join_letters(letters), all(box.width > 0 for box in boxes))
+end
+
+"Functions that only go through a range, a tuple or a list."
+function visit_all(boxes::Vector{Box})
+    total = 0
+    foreach(number -> total += number, 1:4)
+    foreach(number -> total += number, (10, 20))
+    is_small = all(number -> number < 5, 1:4)
+    return (total, is_small, count(box -> box.width > 1, boxes), collect(2:4) == [2, 3, 4], only([7]))
+end
+
+join_lists(first_items::Vector{Int}, item::Int) = Int[first_items; item; [8, 9]]
+
+"The value of the closure is that of a call for its effect behind two conditions."
+function add_new!(items::Vector{Int}, item::Int)
+    apply(item) do value
+        length(items) < 3 && !(value in items) && push!(items, value)
+    end
+    return length(items)
+end
+
+"`getindex` as a function reads each place, and as a call it is an index."
+struct Slot
+    letters::Vector{String}
+end
+
+Base.getindex(slot::Slot) = (push!(slot.letters, "r"); length(slot.letters))
+read_slots(slots::Vector{Slot}) = (foreach(getindex, slots); getindex(slots[1]))
+
+function find_missing_write(slot::Slot)
+    return try
+        write_slot!(slot)
+    catch exception
+        exception isa MethodError
+    end
+end
+write_slot!(slot) = (slot[] = 1; false)
+
+read_number(text) = parse(Int, text)::Int
+
+"The code of a test asks `@inferred` whether Julia knows the type before the run."
+get_known_width(box::Box) = Test.@inferred(get_area(box)) + 1
+get_open_width(value) = Test.@inferred(identity(value))
+
+"""
+A closure gives a variable of the function its first value. An argument of a closure and a
+variable of a loop with the name of a variable are others.
+"""
+function make_first_value()
+    first_value, get_next = run_action() do
+        first_value = 3
+        return (first_value, () -> first_value + 1)
+    end
+    before = get_next()
+    first_value = 7
+    numbers = any(numbers -> numbers == 2, [1, 2])
+    letters = String(['t', 'e'])
+    return string(before, get_next(), numbers, letters)
+end
+run_action(action) = action()
+
+"The value of a holder has the type of the holder. The count of the letters `T` has the same type for each holder."
+get_held(holder::Holder) = holder.value
+count_holders(first_holder::Holder, T::Int) = T + 1
+get_known_value() = (holder = Holder("a"); Test.@inferred(get_held(holder)) == "a" && count_holders(holder, 1) == 2)
+
+"The list of numbers has one element, or `@assert` throws."
+check_count(count::Int) = (@assert count == 1; "one")
+
+const RATIO = 2.5
+const LETTER = 'q'
+get_constants() = (RATIO * 2, LETTER)
+
+# ── questions about types and fields, and prints ──
+
+"An entry that its maker fills later. Giulia has a field without a value in a struct that can change."
+mutable struct Entry
+    name::String
+    next::Union{Nothing, Entry}
+    value::Any
+    Entry(name) = new(name)
+end
+
+has_value(entry::Entry) = isdefined(entry, :value)
+is_part_of(part, whole) = part <: whole
+join_names(first_name::String, last_name::String) = first_name * " " * last_name * "!"
+
+Base.show(io::IO, slot::Slot) = (print(io, "Slot("); show(io, length(slot.letters)); print(io, ")"))
+
+"A set that finds its things by their identity."
+function count_things(first_entry::Entry, last_entry::Entry)
+    things = IdSet{Entry}()
+    push!(things, first_entry)
+    push!(things, last_entry)
+    push!(things, first_entry)
+    return (length(things), first_entry in things)
+end
+
 # ── tasks ──
 
 "The sum of the numbers and the sum of their doubles, with a task for each number."
@@ -395,6 +522,9 @@ function start_later(task::Task)
     wait(task)
     return istaskdone(task)
 end
+
+"With one thread, this is the task that `@async` makes."
+start_on_thread(value::Int) = fetch(Threads.@spawn value + 1)::Int
 
 "A field that each task reads and writes at once."
 mutable struct Turn
