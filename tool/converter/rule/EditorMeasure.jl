@@ -23,6 +23,7 @@ using ProjecturedKernel.OperationModule: evaluate_operation
 using ProjecturedKernel.ProjectionModule: print_document, read_intent
 using ProjecturedKernel.ReferenceModule: @reference
 using ProjecturedKernel.SelectionModule: replace_selection!
+using ProjecturedPlatform.GraphicsModule: LayoutDirection, layout_horizontal, layout_none
 using ..EditorKeyPress: KeyPressHost, make_example_projection, read_all_cells
 
 "The first line behind a document in a file of input."
@@ -91,6 +92,9 @@ function draw_whole!(host::KeyPressHost, projection)
     return nothing
 end
 
+"The number of a direction in the picture. A value of an enumeration has no part in Julia, and the converted text writes it as a struct."
+get_direction_number(direction::LayoutDirection)::Int = direction == layout_none ? 0 : direction == layout_horizontal ? 1 : 2
+
 """
 Write each number, text, symbol and truth value that `root` reaches, one on each line and in one order. It reads each cell. It writes no name of
 a type, because the converted program can have other names.
@@ -104,6 +108,8 @@ function write_all_values(stream, root)
             println(stream, "nothing")
         elseif value isa Union{Number, String, Symbol, Char}
             println(stream, value)
+        elseif value isa LayoutDirection
+            println(stream, "direction ", get_direction_number(value))
         elseif value isa Union{Type, Function, AbstractDict}
             continue
         elseif !isbits(value) && value in seen
