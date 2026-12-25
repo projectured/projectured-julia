@@ -172,8 +172,8 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
     indices = keep_last_slots(program, indices)
     for _ in 1:40
         stand_ins = find_missing_types(program, indices)
-        type_names = find_type_names(program, indices, stand_ins)
-        sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], type_names), indices)
+        missing_names = find_missing_type_names(program, indices, stand_ins)
+        sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], missing_names), indices)
         text, places = join_texts(program, sent, stand_ins)
         answer = send_text(command, text, get_start_branch(program))
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
@@ -366,17 +366,13 @@ function write_stand_in(names::ProgramNames, thing::Thing)
     return string(head, " <: ", isempty(c.reasons) ? text : get_name(names, owner), " end")
 end
 
-"The names of all types that a text with the definitions `indices` has."
-function find_type_names(program::ConvertedProgram, indices, stand_ins)
-    names = Set{String}(["Vector", "Union", "Tuple", "Vararg", "NamedTuple", "Type", "Ptr", "Cvoid"])
-    foreach(name -> push!(names, first(eachsplit(name, '{'))), values(GIULIA_TYPES))
-    union!(names, keys(program.names.library.types))
-    foreach(thing -> push!(names, get_name(program.names, thing)), stand_ins)
-    for index in indices
-        converted = program.definitions[index]
-        converted.definition.kind in (:struct, :abstract_type) && converted.thing !== nothing && push!(names, get_name(program.names, converted.thing))
-    end
-    return names
+"The names of the types of the program that a text with the definitions `indices` does not have."
+function find_missing_type_names(program::ConvertedProgram, indices, stand_ins)
+    get_types(definitions) = Set{String}(get_name(program.names, converted.thing) for converted in definitions
+        if converted.definition.kind in (:struct, :abstract_type) && converted.thing !== nothing)
+    there = get_types(program.definitions[index] for index in indices)
+    foreach(thing -> push!(there, get_name(program.names, thing)), stand_ins)
+    return setdiff!(get_types(program.definitions), there)
 end
 
 "The things of the program that have a definition, without the types that an abstract type stands for."
@@ -394,16 +390,13 @@ function takes_stand_in(program::ConvertedProgram, index::Int, defined::Set{Thin
 end
 
 """
-Whether a definition asks `value isa Name` for a type that the text does not have. Such
-a definition is not sent, because the server of Giulia fails on a field of the value
-after the test.
+Whether a definition asks `value isa Name` for one of `missing_names`. Such a definition is
+not sent, because the server of Giulia fails on a field of the value after the test. Each
+other name after `isa` is a type that is there, a type parameter, or a variable with a type.
 """
-function tests_missing_type(converted::ConvertedDefinition, type_names)
+function tests_missing_type(converted::ConvertedDefinition, missing_names)
     text = replace(converted.text, r"\"(?:[^\"\\]|\\.)*\"" => "\"\"")               # the message of a check has its code
-    # A constructor inside a struct has type parameters of its own.
-    parameters = [first(eachsplit(parameter, "<:")) for line in eachsplit(text, '\n') for parameter in find_type_parameters(line)]
-    is_known(name) = name in type_names || name in parameters
-    return any(test -> any(name -> !is_known(name.match), eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", text))
+    return any(test -> any(name -> name.match in missing_names, eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", text))
 end
 
 "One text with a group for each file, and the first line of each definition in it."
