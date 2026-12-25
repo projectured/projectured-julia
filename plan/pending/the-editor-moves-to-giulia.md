@@ -273,7 +273,9 @@ while the test runs, a docstring, or a measure of time.
   `c[]`, and an answer for the three needs that [section 14](#what-the-cells-wait-for) found.
 - [ ] **Step 4: the thin chain.** A JSON document in a window, from a key press to the new picture. In Julia, 572 methods
   with 4,124 lines run for this, without the window, the loop and the code that macros make (measured by the lines that
-  ran, 2026-12-17).
+  ran, 2026-12-17). The same measure with the definitions of the converter gives 564 methods on 2026-12-25, and Giulia
+  316024ac5 accepts 352 of them (62.4 %). The first count took the methods from the plain syntax, so the difference of 8 is
+  no list of 8 methods. **Use 564 from now on.**
   *Done when* 1,000 random key presses give the same document and the same printed result as in Julia, and the measures 1
   to 4 of section 8 are done. **If a limit does not hold, the plan stops for a decision of the owner.**
   *Needs* step 3, steps 2 to 4 of D, step 3 of A for the methods with any number of arguments
