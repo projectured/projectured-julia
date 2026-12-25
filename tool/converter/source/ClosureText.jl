@@ -10,6 +10,7 @@ function write_argument_parts!(c::Conversion, arguments; is_closure::Bool = fals
     _, lines = capture_lines!(c) do
         for argument in arguments
             typed = get_head(argument) === :(::) && length(argument.args) == 2 && get_head(argument.args[1]) === :tuple
+            is_closure && get_head(argument) === :... && add_reason!(c, :variable_arguments)
             if get_head(argument) !== :tuple && !typed
                 push!(texts, write_argument!(c, argument))
                 continue

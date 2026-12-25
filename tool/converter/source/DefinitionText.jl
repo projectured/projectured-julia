@@ -338,6 +338,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         result = result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type))
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         append!(c.lines, indent_lines(start))
+        foreach(name -> name_keyword_list!(c, body, name), find_keyword_lists(signature))
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
@@ -346,6 +347,40 @@ function write_method!(c::Conversion, form::Expr, thing)
         write_line!(c, "end")
         return counts
     end
+end
+
+"The names of the keywords such as `options...`, which take each other keyword of a call."
+find_keyword_lists(signature) = Symbol[argument.args[1] for part in signature.args[2:end] if get_head(part) === :parameters
+    for argument in part.args if get_head(argument) === :... && argument.args[1] isa Symbol]
+
+"""
+A keyword such as `options...` stands only behind a `;` in Giulia, and not in a closure. For each
+other use, the method starts with a tuple with names that has the keywords. A loop over `options`
+in Julia gives pairs, and one over a tuple with names gives values, so such a use has no form.
+"""
+function name_keyword_list!(c::Conversion, body, name::Symbol)
+    is_direct(x) = get_head(x) === :parameters && Expr(:..., name) in x.args
+    reads_one(x) = get_head(x) === :ref && x.args[1] === name || get_head(x) === :call && length(x.args) > 1 && x.args[2] === name &&
+        any(value -> has_meaning(c, x.args[1], value), (haskey, get, keys, isempty, length, getindex))
+    function find_use(x, is_hidden::Bool)
+        x === name && return :other
+        x isa Expr && !(x.head in (:quote, :inert)) || return :none
+        is_hidden |= is_closure(x) || is_comprehension(x) || x.head === :try
+        is_list = is_direct(x)
+        parts = is_list ? filter(!=(Expr(:..., name)), x.args) : reads_one(x) ? filter(part -> part !== name, x.args) : x.args
+        uses = Set{Symbol}(find_use(part, is_hidden) for part in parts)
+        is_list && push!(uses, is_hidden ? :tuple : :direct)
+        length(parts) < length(x.args) && !is_list && push!(uses, :tuple)
+        return :other in uses ? :other : :tuple in uses ? :tuple : :direct in uses ? :direct : :none
+    end
+    use = find_use(body, false)
+    use === :other && add_reason!(c, :keyword_splat)
+    if use === :tuple
+        text = c.locals[name]
+        c.locals[name] = make_temporary!(c)
+        write_line!(c, string("    ", c.locals[name], " = (; ", text, "...)"))
+    end
+    return nothing
 end
 
 """
@@ -466,7 +501,6 @@ function write_argument!(c::Conversion, argument)::String
         get_head(named) === :(::) && is_unnamed(named) && add_reason!(c, :other_form, "a default value of an argument without a name")
         return string(write_argument!(c, named), " = ", write_default!(c, argument.args[2]))
     elseif head === :...
-        add_reason!(c, :variable_arguments)
         return string(write_argument!(c, argument.args[1]), "...")
     elseif head === :(::)
         type = write_type!(c, argument.args[end])
