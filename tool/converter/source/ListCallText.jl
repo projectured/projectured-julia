@@ -23,6 +23,17 @@ function write_joined_lists!(c::Conversion, x)
     return nothing
 end
 
+"""
+The code of a list for `enumerate(items)` or `zip(items, others)` as an argument, or `nothing` for another argument. A loop fills
+the list, because Giulia has both only as the lists of a loop.
+"""
+function make_joined_list(c::Conversion, x)
+    is_places = is_plain_call(==(1), c, x, enumerate)
+    is_places || is_plain_call(>(1), c, x, zip) || return nothing
+    parts = Expr(:tuple, (gensym("part") for _ in 1:(is_places ? 2 : length(x.args) - 1))...)
+    return Expr(:hidden_list, Expr(:comprehension, Expr(:generator, parts, Expr(:(=), parts, x))))
+end
+
 "Whether `x` names a constant whose value is a list with the places 1, 2 and so on."
 function is_constant_list(c::Conversion, x)
     meaning = find_global(c, x)

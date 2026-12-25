@@ -87,7 +87,9 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `NamedTuple{(:x, :y)}((a, b))`, which a macro writes | `(x = a, y = b)`. The names and the values must stand in the code. |
 | `Returns(value)` | The struct `Returns` of the support code, whose call gives the value. It takes no keywords, because a call of a value has none in Giulia. |
 | `a:b` and `a:step:b` as a value | The same text, when the library of Giulia has the type `UnitRange`. Else the converter refuses it. |
+| `eachindex(items)` and `lastindex(items)`, as a call and as a method of the program | The same text, when the library of Giulia writes its own methods as `function Base.eachindex(…)`. The converter reads this from the library for each function of `Base`, and no table names it. |
 | `collect(items)`, where `items` is a tuple | A support function that gives the list the nearest type above the types of all values, as Julia does. One difference: for `(1 => 2, 1 => "a")`, Julia gives a `Vector{Pair{Int}}`, and Giulia gets a `Vector{Pair}`. |
+| `isempty(items)`, where `items` is a tuple or a tuple with names | A support function, `length(items) == 0`. |
 | `for item in Iterators.reverse(items)` | `for item in reverse(items)`. The loop reads a copy, so a loop that changes its list would see the old values. No loop of the editor does this. |
 | `findfirst(test, view(items, a:b))`, and the same for `findlast`, `sum`, `all`, `any` and `count` | `findfirst(test, items[(a:b)])`, because these functions only read the values |
 | `[f(item) for item in items if is_good(item)]` | A loop that fills a list. The inference of Julia gives the type of its values. When only the run knows this type, `narrow_list` gives the list the type of its first value. The loop fills a list with a wider type when the type of Julia has a limit that names another variable: `Page{S} where {T,S<:Tag{T}}` gives `Page{<:Tag}[]`. A list whose values are tuples with an open part stops the run, such as `[(type, 1) for type in types]`: Giulia selects no method by the types in such a tuple yet. The converter refuses a list over two sources at once, which is a matrix. |
@@ -120,18 +122,20 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `setindex!(list, value, place)`, when nothing uses its result | `list[place] = value` |
 | `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |
 | `@assert check` | An `if` that throws an `AssertionError`. |
-| `applicable(f, a, b)` | `hasmethod(f, Tuple{typeof(a), typeof(b)})`, for a function of the program or of the library. Giulia has no such question for a function of the language, such as `length` or `getindex`. A function of the library must take the same types as in Julia, because a missing method changes the answer and gives no message. |
+| `applicable(f, a, b)` | `hasmethod(f, Tuple{typeof(a), typeof(b)})`, for a function of the program or of the library. For a function of the language, such as `length` or `getindex`, the rules name a function that has the answer: see [Questions for a method](#questions-for-a-method). A function of the library must take the same types as in Julia, because a missing method changes the answer and gives no message. |
 | `string`, `repr`, `typeof` and other functions of the language as a value, and `getindex` | A closure that calls the function, such as `value -> string(value)` and `(object, index) -> object[index]`. |
 | `for (index, item) in enumerate(items)` and `for (a, b) in zip(items, others)` | The same loop. Giulia has both only as the lists of a loop. When it does not know that a later list of a `zip` is an array or a tuple, the converter writes `collect(Any, others)`. `pairs(LIST)` of a constant list becomes `enumerate(LIST)`. |
+| `all(a === b for (a, b) in zip(items, others))`, and `enumerate` or `zip` as an argument of another such function | A loop that fills a list with the pairs, and `all(rule, list)`. |
+| `f(box)`, when each method of `f` for this count of values has the same tuple type at this place | `f(box::Tuple{Int,Int})`. Giulia selects no method by the types in a tuple that only the run knows. A value of another type gives a `TypeError` in Giulia, and a `MethodError` in Julia. A constructor without an own method has the same rule. Julia converts such a value first, and Giulia does not. |
 | `f.(items)`, `a .- b` and `max.(0, a)` | `broadcast_values(f, items)`, a support function for one value or two values. Each of them is a tuple, a list, a `Ref` or a plain value. Another value ends the run with an `ArgumentError`. |
 | `==(value)`, `!=(value)`, `<(value)` and `in(items)` as a function | `item -> item == fixed`, where `fixed` holds the value from the time of the call. |
 | `Tuple(items)` | `(items...,)` |
 | `Base.tail(values)` and `Base.setindex(values, value, place)` | The support functions `get_rest_values(values)` and `replace_value(values, value, place)`. |
 | `a, b = (Ref(0) for _ in 1:2)` | `a, b = (Ref(0), Ref(0))`, when the rule does not use its variable and the counts are equal. |
 | `minimum(f(item) for item in items)` | `minimum(item -> f(item), items)`, when the library has this method. |
-| `f((g(item) for item in items)...)` | A loop that fills a list, and `f(list...)`. |
+| `f((g(item) for item in items)...)` and `(first, (g(item) for item in items)...)` | A loop that fills a list, and `f(list...)` or `(first, list...)`. |
 | `Vector{T}(items)` | `collect(T, items)` |
-| a variable that gets values of two types | Its first value is `open_value(value)`, so the variable has an open type. The converter writes it only after Giulia refused the method, and only for the variable that the message names. |
+| a variable that gets values of two types | Its first value is `open_value(value)`, so the variable has an open type. The converter writes it only after Giulia refused the method, and only for the variable that the message names. When the value is a conditional, each branch gives `open_value(…)`. |
 | `return a || b`, where `b` gives no `Bool` | An `if` with a `return` in each branch. The converter writes it only after Giulia refused `||`. |
 | `@inferred f(x)` | `[f(x)][1]`. Giulia refuses a list with one value of an open type, so its checker answers the same question before the run. |
 | `Base.show(io, value) = …` and the other prints | A method with a written result type, because the print of a part can reach the method again. |
@@ -280,6 +284,42 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
 
 [JuliaProcess.jl](../../tool/converter/source/JuliaProcess.jl) has these rules.
+
+### Questions for a method
+
+The program can ask `applicable(length, value)`. Giulia has no such question for a function of the
+language. So the rules of a program can name a function for each question, in `method_questions`:
+
+```julia
+MethodQuestion(SelectionModule, :has_length, length, [nothing])
+MethodQuestion(SelectionModule, :has_index, getindex, [nothing, nothing])
+MethodQuestion(DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any})
+```
+
+The list has the types of the arguments, and `nothing` stands for a value that the question gets.
+The last type names a method that does not count: Julia prints each value with it when there is no
+better one.
+
+The converter reads the answers from the methods that Julia has. It writes one method that gives
+`false`, and one method that gives `true` for each kind of values with a method:
+
+```
+function has_length(argument_1)::Bool
+    return false
+end
+
+function has_length(argument_1::CellVector)::Bool
+    return true
+end
+```
+
+- `applicable(length, value)` becomes `has_length(value)`. The question for `show` has another form in Julia, so it
+  needs a replacement that calls `has_own_show`.
+- A part of the program gets only the methods for the types that it reaches.
+- **The limit:** a person who adds an own `length`, `getindex` or `show` in Giulia by hand must add the answer
+  too. Without it, the answer stays `false`, and Giulia gives no message.
+
+A test compares the answers with Julia for each type of the sample program and of Giulia.
 
 ## Put the program into a store
 

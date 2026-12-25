@@ -3,7 +3,7 @@
 function write_tuple!(c::Conversion, items)
     is_named = any(item -> get_head(item) in (:(=), :parameters, :kw), items)
     if !is_named
-        texts = write_elements!(c, items)
+        texts = write_elements!(c, items; is_tuple = true)
         return length(texts) == 1 ? string("(", texts[1], ",)") : string("(", join(texts, ", "), ")")
     end
     parts = [part for item in items for part in (get_head(item) === :parameters ? item.args : (item,))]
@@ -91,4 +91,52 @@ function write_tuple_type!(c::Conversion, value)
     end
     parts = [part isa Core.TypeofVararg ? string("Vararg{", write_type_value!(c, part.T), "}") : write_type_value!(c, part) for part in value.parameters]
     return string("Tuple{", join(parts, ","), "}")
+end
+
+"""
+The arguments of a call of `callee`, which is a function or a struct of the program. An argument that must be a tuple with one
+exact type names it, such as `box::Tuple{Int,Int}`, because Giulia selects no method by the types in a tuple that only
+the run knows. The code of a tuple shows its type, and so does the signature. All methods for this count of values have the same type at this place, so each other value is
+a fault in Julia too: a `MethodError`, where Giulia gives a `TypeError`.
+"""
+function name_tuple_types(c::Conversion, callee, arguments)
+    is_value(argument) = !(argument isa LineNumberNode || get_head(argument) in (:parameters, :kw))
+    can_be_open(argument) = argument isa Union{Symbol, Expr} && !(get_head(argument) in (:tuple, :(::), :->)) && !(argument in c.tuple_arguments)
+    any(argument -> is_value(argument) && can_be_open(argument), arguments) && !any(argument -> get_head(argument) === :..., arguments) || return arguments
+    types = find_tuple_types(callee, count(is_value, arguments))
+    any(!isnothing, types) || return arguments
+    place = 0
+    return map(arguments) do argument
+        is_value(argument) || return argument
+        place += 1
+        return types[place] !== nothing && can_be_open(argument) ? Expr(:(::), argument, types[place]) : argument
+    end
+end
+
+"Whether a tuple type names the type of each value."
+is_exact_tuple(type) = type isa DataType && type <: Tuple && isconcretetype(type)
+
+"For each place of a call with `count` values, the exact tuple type that each method of `callee` has there, or `nothing`."
+function find_tuple_types(callee, count::Int)
+    lists = Any[]
+    for method in Base.invokelatest(methods, callee)
+        types = find_place_types(method, count)
+        types === nothing || push!(lists, types)
+    end
+    if callee isa DataType && isstructtype(callee) && count == fieldcount(callee) && length(lists) == 2
+        # The two constructors that Julia makes for each struct: one takes the types of the fields, and one converts each value.
+        fields = Any[fieldtypes(callee)...]
+        fields in lists && fill(Any, count) in lists && (lists = Any[fields])
+    end
+    return Any[!isempty(lists) && is_exact_tuple(lists[1][place]) && all(types -> types[place] === lists[1][place], lists) ? lists[1][place] : nothing for place in 1:count]
+end
+
+"The types that a method has for the places of a call with `count` values, or `nothing` when it takes another count."
+function find_place_types(method::Method, count::Int)
+    types = Any[Base.unwrap_unionall(method.sig).parameters[2:end]...]
+    if !isempty(types) && Base.isvarargtype(types[end])
+        rest = pop!(types)
+        append!(types, fill(Base.unwrapva(rest), max(count - length(types), 0)))
+    end
+    return length(types) == count ? types : nothing
 end

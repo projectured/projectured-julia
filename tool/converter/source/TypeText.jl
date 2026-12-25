@@ -71,6 +71,14 @@ function is_library_function(names::ProgramNames, meaning::Meaning)
     return meaning.kind === :function && haskey(names.library.functions, string(name)) && Base.isexported(Base, name) && getglobal(Base, name) === meaning.value
 end
 
+"""
+Whether the function `value` of Julia, with this name, takes methods of a program in Giulia. The
+library of Giulia writes its own methods of such a function as `function Base.eachindex(…)`.
+"""
+takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
+    value isa Function && Base.isidentifier(name) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
+    any(startswith(string(name, "(")), names.library.operations)
+
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
 function find_library_type(names::ProgramNames, value)
     plain = Base.unwrap_unionall(value)
@@ -191,6 +199,7 @@ mutable struct Conversion
     locals::Dict{Symbol, String}
     type_variables::Dict{Symbol, TypeVar}       # the type parameters of the definition
     typed_arguments::Dict{Symbol, String}       # the text that gives a type parameter as a value
+    tuple_arguments::Set{Symbol}                # the arguments that have an exact tuple type in the text
     reasons::Dict{Reason, Int}
     needs::Set{Need}
     lines::Vector{String}
@@ -201,13 +210,14 @@ mutable struct Conversion
     late_names::IdDict{Expr, Vector{Symbol}}    # for a statement, the variables that a closure in it gives their first value
     local_functions::Set{String}
     opened_names::Set{String}                   # the variables whose first value has an open type, because a later one has another type
+    open_goals::Set{String}                     # those of them that get their first value from the lines that the converter writes now
     forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
     field_count::Int                            # the count of the fields that a `new` gives values
     can_leave_fields::Bool                      # whether a `new` can leave the last fields without a value
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
-    Conversion(names, owner, Dict(), Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), forms, 0, false)
+    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), Set(), forms, 0, false)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)

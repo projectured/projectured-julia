@@ -498,6 +498,21 @@ end
 @define_limit get_lower_limit 3
 @define_limit get_upper_limit 8
 
+"Defines a function that goes through a list from its last place on. The names of Julia in it have a module."
+macro define_reversal(name)
+    return quote
+        function $(esc(name))(items)
+            kept = Any[]
+            for place in length(items):-1:1
+                push!(kept, items[place])
+            end
+            return kept
+        end
+    end
+end
+
+@define_reversal list_from_last
+
 "Defines a function with a docstring, and a method of `apply_power` by the type of this function."
 macro define_power(name, power)
     text = "The number with itself, $power times."
@@ -872,6 +887,12 @@ make_new_value(::Type{T}) where {T} = T()
 
 get_record_part(note::Note, place::Int, default) = place == 1 ? note.text : default
 find_record_part(record, place) = applicable(get_record_part, record, place, "none") ? get_record_part(record, place, "none") : "no parts"
+"The item at a place of a list, or `nothing` for a value that is no list."
+function find_indexed_item(items, place::Int)
+    applicable(length, items) && return 1 <= place <= length(items) ? items[place] : nothing
+    return applicable(getindex, items, place) ? items[place] : nothing
+end
+has_written_form(value) = which(show, Tuple{IO, typeof(value)}).sig !== Tuple{typeof(show), IO, Any}
 apply_to_all(action, items) = [action(item) for item in items]
 list_texts(items::Vector{Int}) = apply_to_all(string, items)
 find_item(find, items, place) = find(items, place)
@@ -930,6 +951,14 @@ function join_backwards_in_loop(items)
 end
 find_in_part(sizes::Vector{Int}, first::Int, last::Int) = findfirst(size -> size > 2, view(sizes, (first + 1):last))
 list_numbers(count::Int) = (1:count, count:-1:1)
+
+"The two branches give lists of two types, for a variable and for an argument."
+function count_chosen(items, is_open::Bool)
+    chosen = is_open ? Any[item for item in items] : Int[item for item in items]
+    return length(chosen) + length(is_open ? Any["a", 1] : Int[1])
+end
+
+has_no_arguments(items...; options...) = isempty(items) && isempty((; options...))
 collect_shapes(shapes::Shape...) = collect(shapes)
 function fill_similar(items::AbstractVector, copies::Vector{Any})
     list = similar(items, length(copies))
@@ -953,6 +982,9 @@ Base.setindex!(crowd::Crowd, items...; options...) = (setindex!(getfield(crowd, 
 Base.push!(crowd::Crowd, items...; options...) = (push!(getfield(crowd, :members), items...; options...); crowd)
 Base.pop!(crowd::Crowd, items...; options...) = pop!(getfield(crowd, :members), items...; options...)
 Base.iterate(crowd::Crowd, items...; options...) = iterate(getfield(crowd, :members), items...; options...)
+Base.lastindex(crowd::Crowd) = length(crowd)
+get_last_member(crowd::Crowd) = crowd[lastindex(crowd)]
+has_only_numbers(items::Vector{Any}) = all(place -> items[place] isa Int, eachindex(items))
 function change_crowd(first)
     crowd = Crowd(Any[first, "b"])
     push!(crowd, 3)
@@ -984,7 +1016,49 @@ get_least(records) = minimum(record.size for record in records)
 print_size(io::IO, size::Int) = print(io, "size ", size)
 show_size(io::IO, size) = size === nothing || print_size(io, size)
 
+# ── tuples whose types only the run knows ──
+
+"Boxes with the places of two corners."
+struct Area
+    boxes::Vector{NTuple{4, Int}}
+end
+"The corners of one box, and a name."
+struct NamedBox
+    corners::NTuple{4, Int}
+    name::Symbol
+end
+
+is_inside(inner::NTuple{4, Int}, outer::NTuple{4, Int}) = outer[1] <= inner[1] && outer[2] <= inner[2] && outer[3] >= inner[3] && outer[4] >= inner[4]
+move_box(box::NTuple{4, Int}, offset::NTuple{2, Int}) = (box[1] + offset[1], box[2] + offset[2], box[3] + offset[1], box[4] + offset[2])
+count_sides(box::NTuple{4, Int}) = 4
+count_sides(size::Int) = 1
+
+"Adds a box that no other box of the area holds, and removes the boxes inside of it."
+function take_box!(area::Area, box::NTuple{4, Int})
+    any(other -> is_inside(box, other), area.boxes) && return length(area.boxes)
+    filter!(other -> !is_inside(other, box), area.boxes)
+    push!(area.boxes, box)
+    return length(area.boxes)
+end
+function find_moved_box(boxes::Dict{Int, NTuple{4, Int}}, number::Int, offset)
+    box = get(boxes, number, nothing)
+    return box === nothing ? nothing : move_box(box, offset)
+end
+name_box(corners, name) = NamedBox(corners, name)
+count_both_sides(box::NTuple{4, Int}, size::Int) = count_sides(box) + count_sides(size)
+
 # ── two lists together, and calls with a point ──
+
+has_same_items(items, others) = all(item === other for (item, other) in zip(items, others))
+count_own_places(items) = count(((place, item),) -> place == item, enumerate(items))
+"Runs a list of steps, one of them for each name."
+function run_steps(names)
+    done = String[]
+    for step in (() -> push!(done, "first"), (() -> push!(done, name) for name in names)..., () -> push!(done, "last"))
+        step()
+    end
+    return done
+end
 
 "The products of two lists, and the numbers with their places."
 function add_products(items, others)

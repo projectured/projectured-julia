@@ -289,6 +289,9 @@ function test_forms()
     @testset "questions for a method, and functions of the language as values" begin
         records = Any[SampleProgram.Note("a", 2), SampleProgram.Bundle{Int}("b")]
         @test [SampleProgram.find_record_part(record, 1) for record in records] == ["a", "no parts"] && SampleProgram.find_record_part(records[1], "x") == "no parts"
+        crowd = SampleProgram.Crowd(Any["a", 4])
+        @test Any[SampleProgram.find_indexed_item(items, 2) for items in Any[crowd, [1, 2], records[1], ("a", "b"), :a]] == Any[4, 2, nothing, "b", nothing]
+        @test [SampleProgram.has_written_form(value) for value in Any[records[1], records[2], 3, "a", [1], nothing, :a]] == Bool[false, false, true, true, true, true, true]
         @test SampleProgram.list_texts([1, 20]) == ["1", "20"] && SampleProgram.get_second(["a", "b"]) == "b"
         @test SampleProgram.make_new_value(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
         @test SampleProgram.double_length(3) == SampleProgram.Length{Int}(6, "mm")
@@ -302,20 +305,27 @@ function test_forms()
         @test pages isa Vector{SampleProgram.Page{SampleProgram.PlainTag{Int}}} && pages[1].tag.value === 3
     end
     @testset "ranges" begin
-        @test sum(SampleProgram.list_numbers(3)[1]) === 6 && SampleProgram.list_numbers(3)[2][1] === 3
+        @test length(SampleProgram.list_numbers(3)[1]) === 3 && SampleProgram.list_numbers(3)[1][3] === 3 && SampleProgram.list_numbers(3)[2][1] === 3
+    end
+    @testset "branches that give values of two types, and a tuple without items" begin
+        @test SampleProgram.count_chosen([4, 5], true) === 4 && SampleProgram.count_chosen([4, 5], false) === 3
+        @test SampleProgram.has_no_arguments() && !SampleProgram.has_no_arguments(1) && !SampleProgram.has_no_arguments(; size = 1)
     end
     @testset "a loop from the last value on, a part of a list, and a list of the same type" begin
         @test SampleProgram.join_backwards_in_loop([1, 2, 3]) == "321" && SampleProgram.join_backwards_in_loop(["a"]) == "a"
         @test SampleProgram.find_in_part([5, 1, 2, 3, 4], 1, 5) === 3 && SampleProgram.find_in_part([5, 1], 1, 2) === nothing
+        @test SampleProgram.list_from_last([1, 2, 3]) == Any[3, 2, 1]
         @test SampleProgram.fill_similar([1], Any[2, 3]) isa Vector{Int} && SampleProgram.fill_similar([1], Any[2, 3]) == [2, 3]
         @test SampleProgram.collect_shapes(Box(1), Box(2)) isa Vector{Box} && length(SampleProgram.collect_shapes(Box(1), Square(2))) === 2
     end
     @testset "tuples with names from a macro, and a function that gives one value" begin
-        @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && isempty(SampleProgram.make_no_corner())
+        @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && length(SampleProgram.make_no_corner()) === 0
         @test SampleProgram.list_answers([1, 2]) == Any[false, false]
     end
     @testset "a method that gives its arguments to a function of the language" begin
         @test SampleProgram.change_crowd("a") == "a33a"
+        @test SampleProgram.get_last_member(SampleProgram.Crowd(Any["a", 4])) === 4
+        @test SampleProgram.has_only_numbers(Any[1, 2]) && !SampleProgram.has_only_numbers(Any[1, "a"])
     end
     @testset "a value that selects a method" begin
         @test SampleProgram.get_color(Val(:dark)) == "gray" && SampleProgram.find_color(:dark) == "gray"
@@ -329,6 +339,8 @@ function test_forms()
         @test SampleProgram.get_stem(SampleProgram.Holder{Int}) === SampleProgram.Holder && SampleProgram.get_stem(SampleProgram.Holder) === SampleProgram.Holder
     end
     @testset "functions for lists and pairs" begin
+        boxes = Dict(3 => (1, 2, 3, 4))
+        @test SampleProgram.find_moved_box(boxes, 3, (10, 20)) === (11, 22, 13, 24) && SampleProgram.find_moved_box(boxes, 4, (10, 20)) === nothing
         @test SampleProgram.find_last_large([1, 5, 7, 2], 4) === 3 && SampleProgram.find_last_large([1], 4) === nothing
         @test SampleProgram.put_at([1, 3], 2, 2) == [1, 2, 3] && SampleProgram.drop_at([1, 2, 3], 2) == [1, 3]
         @test SampleProgram.sort_down([1, 3, 2]) == ([3, 2, 1], [2, 3, 1], (1, 3)) && SampleProgram.get_sides(1 => "a") == ("a", 1)
@@ -340,7 +352,16 @@ function test_forms()
         @test haskey(SampleProgram.make_table(2, :a), (:a, 1)) && length(SampleProgram.make_table([1], "a")) === 2
         @test sprint(SampleProgram.show_size, 3) == "size 3" && SampleProgram.show_size(IOBuffer(), nothing) === true
     end
+    @testset "tuples whose types only the run knows" begin
+        area = SampleProgram.Area([(0, 0, 4, 4), (9, 9, 10, 10)])
+        @test SampleProgram.take_box!(area, (1, 1, 2, 2)) == 2 && SampleProgram.take_box!(area, (8, 8, 12, 12)) == 2 && SampleProgram.take_box!(area, (20, 0, 21, 1)) == 3
+        @test area.boxes == [(0, 0, 4, 4), (8, 8, 12, 12), (20, 0, 21, 1)]
+        @test SampleProgram.name_box((1, 2, 3, 4), :small).corners === (1, 2, 3, 4)
+        @test SampleProgram.count_both_sides((1, 2, 3, 4), 7) === 5
+    end
     @testset "two lists together, and calls with a point" begin
+        @test SampleProgram.has_same_items([1, 2], (1, 2)) && !SampleProgram.has_same_items(Any[1, "a"], [1, 2]) && SampleProgram.count_own_places([1, 5, 3]) == 2
+        @test SampleProgram.run_steps(["a", "b"]) == ["first", "a", "b", "last"]
         @test SampleProgram.add_products([1, 2, 3], (4, 5)) == 14 + 26 && SampleProgram.add_products(Any[1.5], [2]) == 29.0
         @test SampleProgram.find_long_texts(["a", "abc", "ab", "abcd"], 2) == [2, 4]
         @test SampleProgram.compute_outer_sides([(3, 0, 5, 0), (1, 0, 4, 0)]) === (1, 5) && SampleProgram.find_most_letters(["a", "", "abc"]) == 3

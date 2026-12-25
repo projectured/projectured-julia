@@ -199,6 +199,12 @@ function copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::
     return make_typed_cell(K, typeof(v), v)
 end
 
+# replaces ProjecturedKernel.DocumentModule._has_own_show(value) hash 6e11a927b93016f4
+# Giulia has no question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
+function _has_own_show(value)
+    return has_own_show(value)
+end
+
 # replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 9bd5950a22840b79
 # Giulia has no call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
 function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)

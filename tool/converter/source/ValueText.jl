@@ -136,7 +136,7 @@ function write_global!(c::Conversion, meaning::Meaning)
             add_need!(c, thing)
             return get_name(c.names, thing)
         end
-        meaning.value in OWN_METHOD_FUNCTIONS && !(meaning.value in (getindex, setindex!)) && return string(thing[2])
+        takes_own_methods(c.names, meaning.value, thing[2]) && !(meaning.value in (getindex, setindex!)) && return string(thing[2])
         meaning.value in LANGUAGE_FUNCTIONS ? add_reason!(c, :function_as_value) : add_library_reason!(c, thing)
         return get_name(c.names, thing)
     end
@@ -222,7 +222,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :block && return write_block_value!(c, items)
     if head in (:if, :elseif, :let, :try)
         temporary = make_temporary!(c)
-        write_statement!(c, x, temporary)
+        write_first_value!(c, x, temporary)
         return temporary
     end
     if head in (:for, :while, :return, :break, :continue, :local)
@@ -389,11 +389,21 @@ function write_list!(c::Conversion, items)
     return string(is_open ? "narrow_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
 end
 
-"The texts of the elements of a list, where `items...` gives each element of another list."
-function write_elements!(c::Conversion, items)
+"The texts of the elements of a list or a tuple, where `items...` gives each element of another list."
+function write_elements!(c::Conversion, items; is_tuple::Bool = false)
     is_list(item) = get_head(item) === :...
-    texts = write_values!(c, [is_list(item) ? item.args[1] : item for item in items])
+    texts = write_values!(c, [is_list(item) ? make_part_list(item.args[1], is_tuple) : item for item in items])
     return [string(text, is_list(item) ? "..." : "") for (item, text) in zip(items, texts)]
+end
+
+"""
+The code of the list in `list...`. Giulia takes no rule there, so a loop fills a list first. When only its values count, as in a tuple
+and in a call, the type of this list has no effect.
+"""
+function make_part_list(x, is_hidden::Bool)
+    get_head(x) === :generator || return x
+    list = Expr(:comprehension, x)
+    return is_hidden ? Expr(:hidden_list, list) : list
 end
 
 "`T[a; b]`: each part that is a list gives its items."
@@ -417,8 +427,12 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
         element = write_type!(c, x.args[1])
     elseif x.head === :comprehension
         type = find_element_type(c.names, get_inner_generator(generator))
-        type === Union{} && (type = nothing)
+        (type === Union{} || has_closure_type(type)) && (type = nothing)
         type === nothing || (element = write_type_value!(c, widen_limits(type)))
+    end
+    if is_hidden && type === nothing        # nothing sees the type of this list
+        type = Any
+        element = "Any"
     end
     is_known = x.head === :typed_comprehension || type !== nothing
     is_exact = is_hidden || x.head === :typed_comprehension || isconcretetype(type)
@@ -459,7 +473,7 @@ end
 
 "The text of the values of a loop: a range, the places of an array, or a list."
 function write_iterated!(c::Conversion, x)
-    is_range = get_head(x) === :call && x.args[1] === :(:) && length(x.args) in (3, 4)
+    is_range = get_head(x) === :call && is_colon(c, x.args[1]) && length(x.args) in (3, 4)
     is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
     is_places && return string("eachindex(", write_value!(c, x.args[2]), ")")
     # The loop reads a copy, so a loop that changes its list would see the old values. Giulia has no other form.
@@ -469,6 +483,9 @@ function write_iterated!(c::Conversion, x)
     joined === nothing || return joined
     return is_range ? write_range!(c, x.args[2:end]) : write_value!(c, x)
 end
+
+"Whether `x` is the `:` of a range. Inside a macro, it has the name of a module, as each other global name."
+is_colon(c::Conversion, x) = x === :(:) || x isa Union{Expr, GlobalRef} && has_meaning(c, x, Colon())
 
 "The text `a:b` or `a:step:b`."
 function write_range!(c::Conversion, parts)
@@ -501,7 +518,7 @@ function write_call!(c::Conversion, x::Expr)::String
         kind in (:regular_expression, :c_call) || callee.name in (Symbol("@b_str"), Symbol("@v_str"), Symbol("@big_str")) || foreach(argument -> write_hidden!(c, argument), arguments)
         return "@macro_call()"
     end
-    if callee === :(:)
+    if is_colon(c, callee)
         has_ranges = find_library_type(c.names, UnitRange) !== nothing && length(arguments) in (2, 3)
         return has_ranges ? string("(", write_range!(c, arguments), ")") : add_form!(c, :range, "(1:2)", arguments...)
     end
@@ -577,14 +594,14 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
-        return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, arguments), ")")
+        return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function
         return write_value_call!(c, callee, arguments)
     end
     if is_own_thing(c.names, thing)
         add_need!(c, thing, count_values(arguments))
-        return string(get_name(c.names, thing), "(", write_arguments!(c, arguments), ")")
+        return string(get_name(c.names, thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     return write_library_call!(c, meaning, arguments)
 end
@@ -793,7 +810,7 @@ takes_values(c::Conversion, thing, count::Int) =
 "The code `list[1:3]` for `view(list, 1:3)`, or the same code. A function that only reads the values sees no difference."
 function copy_view(c::Conversion, x)
     is_view = get_head(x) === :call && length(x.args) == 3 && has_meaning(c, x.args[1], view)
-    return is_view && get_head(x.args[3]) === :call && x.args[3].args[1] === :(:) ? Expr(:ref, x.args[2:3]...) : x
+    return is_view && get_head(x.args[3]) === :call && is_colon(c, x.args[3].args[1]) ? Expr(:ref, x.args[2:3]...) : x
 end
 
 function write_library_call!(c::Conversion, meaning::Meaning, arguments)
@@ -888,9 +905,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         list = is_simple(arguments[1]) ? texts[1] : keep_value!(c, texts[1])
         write_push!(c, list, texts[2:end])
         return list
-    elseif haskey(GIULIA_FUNCTIONS, value)
+    elseif haskey(GIULIA_FUNCTIONS, value) || takes_own_methods(c.names, value, thing[2])
         value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
-        return string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")")
+        return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")
     end
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
     return string(make_plain_name(thing[2]), "(", write_arguments!(c, arguments), ")")
@@ -906,10 +923,10 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
         return has_meaning(c, x, getindex) ? Expr(:->, name, Expr(:ref, name)) : x
     end
     head = get_head(x)
-    head === :call && x.args[1] === :(:) && length(x.args) == 3 && has_support(c, "make_number_list") && return Expr(:support, "make_number_list", x.args[2:end]...)
+    head === :call && is_colon(c, x.args[1]) && length(x.args) == 3 && has_support(c, "make_number_list") && return Expr(:support, "make_number_list", x.args[2:end]...)
     head === :tuple && !isempty(x.args) && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args) && return Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
-    return x
+    return something(make_joined_list(c, x), x)
 end
 
 """
@@ -952,13 +969,16 @@ end
 the values, as in `hasmethod(f, Tuple{typeof(a), typeof(b)})`, and it takes only `typeof` of a variable.
 """
 function write_value_question!(c::Conversion, callee, arguments)
+    meaning = find_global(c, callee)
+    question = meaning === nothing ? nothing : find_method_question(c.names, meaning.value, length(arguments))
+    question === nothing || return write_value!(c, Expr(:call, GlobalRef(question.owner, question.name), arguments...))
     name = write_asked_function!(c, callee)
     texts = write_values!(c, arguments)
     names = [argument isa Symbol && haskey(c.locals, argument) ? text : keep_value!(c, text) for (argument, text) in zip(arguments, texts)]
     return string("hasmethod(", name, ", Tuple{", join((string("typeof(", name, ")") for name in names), ", "), "})")
 end
 
-"The name of the function that a question for a method asks. Giulia has no such question for a function of the language."
+"The name of the function that a question for a method asks. Giulia has no such question for a function of the language, so the rules of the program can name a function for it."
 function write_asked_function!(c::Conversion, callee)
     meaning = find_global(c, callee)
     is_known = meaning !== nothing && meaning.kind === :function && (is_own_thing(c.names, meaning.thing) || is_library_function(c.names, meaning))
@@ -1032,8 +1052,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
         head = get_head(argument)
         (head === :parameters || argument isa LineNumberNode) && continue
         head === :kw && (add_keyword!(argument); continue)
-        # Giulia takes a list as arguments, and no rule, so the rule makes a list first.
-        push!(items, head !== :... ? argument : get_head(argument.args[1]) === :generator ? Expr(:comprehension, argument.args[1]) : argument.args[1])
+        push!(items, head === :... ? make_part_list(argument.args[1], true) : argument)
         head === :... && (endings[length(items)] = "...")
     end
     last_value = something(findlast(place -> !haskey(names, place), eachindex(items)), 0)

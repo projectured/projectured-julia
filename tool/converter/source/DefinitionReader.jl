@@ -37,6 +37,25 @@ struct ListConstructor
 end
 
 """
+A question of a program whether a function of Julia has a method for some values, for
+[`MethodQuestion.jl`](MethodQuestion.jl).
+
+- `owner`, `name`: the function that has the answer in Giulia. The rules define it without a method, because the program does not have it.
+- `asked`: the function of Julia that the question is about.
+- `types`: the types of its arguments. The question gets a value for each `nothing` among them.
+- `default`: the types of a method that does not count, as `Tuple{IO, Any}` for `show`, or `nothing`.
+"""
+struct MethodQuestion
+    owner::Module
+    name::Symbol
+    asked::Function
+    types::Vector{Union{Type, Nothing}}
+    default::Union{Type, Nothing}
+end
+
+MethodQuestion(owner, name, asked, types) = MethodQuestion(owner, name, asked, types, nothing)
+
+"""
 What the converter must know about one program.
 
 - `packages`: the root modules of the program. They are loaded.
@@ -57,6 +76,7 @@ What the converter must know about one program.
 - `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
   converter takes only the declarations that the program names.
 - `list_constructor`: the function that makes a value of a struct from a list, or `nothing`.
+- `method_questions`: the questions whether a function of Julia has a method for some values.
 - `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
   with such a value becomes a function, as in [`ComputedConstant.jl`](ComputedConstant.jl).
 """
@@ -75,15 +95,16 @@ struct ProgramRules
     type_functions::Vector{Function}
     foreign_packages::Vector{Pair{Module, String}}
     list_constructor::Union{ListConstructor, Nothing}
+    method_questions::Vector{MethodQuestion}
     fixed_types::Vector{Type}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, fixed_types = Type[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, fixed_types)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.fixed_types)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))

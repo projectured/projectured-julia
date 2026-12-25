@@ -47,6 +47,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
     append!(reader.definitions, make_list_constructors(rules, reader.definitions))
+    append!(reader.definitions, make_method_answers(ProgramNames(rules, library), reader.definitions))
     definitions, tests = split_tests(rules, reader.definitions)
     declarations, part_names = take_used_declarations(rules, definitions)
     append!(definitions, declarations)
@@ -539,7 +540,7 @@ function write_method_name!(c::Conversion, callee, thing)
         is_library_function(c.names, meaning) && return get_name(c.names, thing)
         value = meaning.value
         value === Base.unsafe_convert && has_support(c, "unsafe_convert") && return "unsafe_convert"      # Base does not export it
-        value in OWN_METHOD_FUNCTIONS && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
+        takes_own_methods(c.names, value, thing[2]) && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
         kind = value in LANGUAGE_FUNCTIONS ? :method_of_language : get(FUNCTION_REASONS, thing[2], :nothing) === :field_by_name ? :field_by_name : :method_of_library
         add_reason!(c, kind, get_label(thing))
         return string("Base.", make_plain_name(thing[2]))
@@ -586,7 +587,10 @@ function write_argument!(c::Conversion, argument)::String
         return string(write_argument!(c, argument.args[1]), "...")
     elseif head === :(::)
         type = write_type!(c, argument.args[end])
-        return is_unnamed(argument) ? string("::", type) : string(write_argument!(c, argument.args[1]), "::", type)
+        is_unnamed(argument) && return string("::", type)
+        name = argument.args[1]
+        startswith(type, "Tuple{") && name isa Symbol && is_exact_tuple(compute_type(c, argument.args[2])) && push!(c.tuple_arguments, name)
+        return string(write_argument!(c, name), "::", type)
     end
     add_reason!(c, :other_form, "an argument")
     return "argument"

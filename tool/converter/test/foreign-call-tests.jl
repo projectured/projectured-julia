@@ -18,9 +18,9 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
 @testset "calls of C" begin
     @testset "the text" begin
-        # The small library of the tests has no `AbstractDict`.
+        # The small library of the tests has no `AbstractDict`, no `haskey` and no `size`.
         refused = unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted))
-        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey)), refused) == [:print_number, :read_own_memory, :LAST_BYTES]
+        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size)), refused) == [:print_number, :read_own_memory, :LAST_BYTES]
         @test find_foreign(:compute_power).text == """
             function compute_power(base::T, exponent::T2) where {T, T2}
                 return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))

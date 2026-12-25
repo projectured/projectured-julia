@@ -139,6 +139,12 @@ function is_closure_type(type)
     return plain isa DataType && plain <: Function && plain !== Union{} && occursin(r"^#.*#", string(plain.name.name))
 end
 
+"Whether a type has the type of a closure of Julia in it, which the converted text can not name."
+has_closure_type(type) = is_closure_type(type)
+has_closure_type(type::Union) = has_closure_type(type.a) || has_closure_type(type.b)
+has_closure_type(type::UnionAll) = has_closure_type(type.var.ub) || has_closure_type(type.body)
+has_closure_type(type::DataType) = is_closure_type(type) || any(has_closure_type, type.parameters)
+
 """
 The type of a list for values of the type `value`, which holds each of them. A limit in Giulia
 names no other variable of its type, so `Box{S} where {T,S<:Cell{T}}` gives `Box{<:Cell}`. This is
