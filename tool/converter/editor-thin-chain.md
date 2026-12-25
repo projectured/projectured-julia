@@ -1,7 +1,7 @@
 # The methods of the list "thin chain"
 
-- The program is `0608ff196`, Giulia is `316024ac`, and Julia is 1.14.0-beta2.37.
-- The list has 564 methods. Giulia accepts 352 of them (62.4 %).
+- The program is `718e44c2c`, Giulia is `316024ac`, and Julia is 1.14.0-beta2.37.
+- The list has 556 methods. Giulia accepts 353 of them (63.5 %).
 - Between 60 and 173 of them can run, because Giulia also accepts all that they need.
 
 ## The parts of the program
@@ -12,13 +12,13 @@
 | `kernel/cell` | 38 | 38 | 4 | 38 |
 | `kernel/clock` | 2 | 2 | 1 | 2 |
 | `kernel/event` | 4 | 4 | 4 | 4 |
-| `kernel/gesture` | 3 | 0 | 0 | 0 |
-| `kernel/document` | 20 | 6 | 4 | 5 |
-| `kernel/reference` | 75 | 49 | 8 | 38 |
+| `kernel/gesture` | 2 | 0 | 0 | 0 |
+| `kernel/document` | 19 | 6 | 4 | 5 |
+| `kernel/reference` | 71 | 49 | 8 | 38 |
 | `kernel/selection` | 19 | 18 | 5 | 8 |
 | `kernel/operation` | 5 | 2 | 1 | 1 |
 | `kernel/intent` | 2 | 1 | 1 | 1 |
-| `kernel/binding` | 10 | 7 | 0 | 1 |
+| `kernel/binding` | 8 | 7 | 0 | 1 |
 | `kernel/iomap` | 5 | 2 | 0 | 2 |
 | `kernel/projection` | 86 | 58 | 10 | 29 |
 | `platform/collection` | 16 | 9 | 0 | 0 |
@@ -28,7 +28,7 @@
 | `platform/style` | 73 | 37 | 5 | 10 |
 | `platform/graphics` | 9 | 8 | 1 | 4 |
 | `platform/layout` | 5 | 1 | 0 | 0 |
-| `platform/text` | 66 | 43 | 3 | 9 |
+| `platform/text` | 66 | 44 | 3 | 9 |
 | `platform/syntax` | 95 | 54 | 12 | 18 |
 | `platform/task` | 2 | 1 | 0 | 0 |
 | `domain/json` | 4 | 0 | 0 | 0 |
@@ -37,27 +37,28 @@
 
 Each other refused method has reasons that no second method has in this form.
 
-- 15 methods: a dictionary or a set: `Dict`
+- 16 methods: a dictionary or a set: `Dict`
 - 15 methods: a function of the library of Julia: `String`
 - 9 methods: a function of the library of Julia: `enumerate`
 - 8 methods: a type of the library of Julia: `Pair`
 - 8 methods: an argument or a field with the type `Type{T}`
-- 7 methods: `f(items...)`; a variable number of arguments
 - 7 methods: a type of the library of Julia: `AbstractArray`
-- 4 methods: `f(items...)`
+- 4 methods: `f(; options...)` or `(; options...)`; a variable number of arguments
 - 4 methods: a function of the library of Julia: `first`
 - 4 methods: a function of the library of Julia: `get!`
 - 4 methods: a function of the library of Julia: `something`
 - 4 methods: a union, a computed type, or a type without the types in its braces, as a value
+- 3 methods: `f(items...)`
+- 3 methods: `f(items...)`; a variable number of arguments
 - 3 methods: a closure or a local function in a form that Giulia does not have: `a default value`
 - 3 methods: a dictionary or a set: `AbstractDict`
-- 2 methods: a dictionary or a set: `Set`; code as a value
 - 2 methods: a field whose name is a value, or a question about the fields of a type: `getproperty`; a field whose name is a value, or a question about the fields of a type: `setproperty!`
 - 2 methods: a field whose name is a value, or a question about the fields of a type: `getproperty`; a function of the library of Julia: `String`
 - 2 methods: a field whose name is a value, or a question about the fields of a type: `setproperty!`
 - 2 methods: a function of the library of Giulia with values that it does not take: `collect with 2 values`; a variable number of arguments
 - 2 methods: a function of the library of Julia: `append!`; a function of the library of Julia: `enumerate`
 - 2 methods: a function of the library of Julia: `eltype`
+- 2 methods: a function of the library of Julia: `pairs`
 - 2 methods: a function of the library of Julia: `reverse`
 - 2 methods: a function of the library of Julia: `something`; a type of the library of Julia: `Some`
 - 2 methods: a range as a value: `UnitRange`
@@ -131,7 +132,6 @@ Each other refused method has reasons that no second method has in this form.
 
 - `ProjecturedKernel.GestureModule.matches_gesture_pattern(pattern::GesturePattern{E}, event)`: refused, a function of the library of Julia: `pairs`
 - `ProjecturedKernel.GestureModule._match_modifiers(modifiers::Union{AbstractVector{Symbol}, Nothing}, held::ModifierKeys)`: refused, a type of the library of Julia: `AbstractArray`
-- `ProjecturedKernel.GestureModule.build_gesture_field_bindings(rule::GesturePatternRule, event_symbol, body)`: refused, code as a value
 
 ### kernel/document
 
@@ -154,7 +154,6 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.DocumentModule.get_stored_value(value)`: refused, a function of the library of Julia: `eachindex`; a function of the library of Julia: `eltype`; a function of the library of Julia: `isassigned`; a function of the library of Julia: `isbitstype`; a function of the library of Julia: `map`
 - `ProjecturedKernel.DocumentModule._refuse_cell_value(document, name::Symbol, value)`: can run
 - `ProjecturedKernel.DocumentModule.unwrap_selection(value)`: can run
-- `ProjecturedKernel.DocumentModule._forward_defs(T, field, fns)`: refused, `f(items...)`; a function of the library of Julia: `map`; code as a value; code as a value: `Expr`; code as a value: `QuoteNode`
 
 ### kernel/reference
 
@@ -199,12 +198,8 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.ReferenceModule._step_binder_names!(names::Vector{Symbol}, s::PatStepRange)`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule._pattern_binder_names!(names::Vector{Symbol}, steps::Vector{PatStep})`: accepted, can perhaps run
 - `ProjecturedKernel.ReferenceModule._pattern_binder_names(steps::Vector{PatStep})`: accepted, can perhaps run
-- `ProjecturedKernel.ReferenceModule._gen_value_match(valex, pat::PatValueBind, success, bound::Set{Symbol})`: refused, a dictionary or a set: `Set`; a function of the library of Julia: `union`; code as a value
 - `ProjecturedKernel.ReferenceModule._type_step_matches(nodetype, T)`: refused, an operation that Giulia does not have for these types; `<:` needs a type, T gives Any; test it with `isa DataType` first
 - `ProjecturedKernel.ReferenceModule._type_step_node_type(p::Reference)`: accepted, can perhaps run
-- `ProjecturedKernel.ReferenceModule._gen_step_match(hex, tex, step::PatStepField, rest_success, bound::Set{Symbol})`: refused, a dictionary or a set: `Set`; code as a value
-- `ProjecturedKernel.ReferenceModule._gen_step_match(hex, tex, step::PatStepRange, rest_success, bound::Set{Symbol})`: refused, a dictionary or a set: `Set`; code as a value
-- `ProjecturedKernel.ReferenceModule._gen_path_match(path_ex, steps::Vector{PatStep}, success, bound::Set{Symbol} = Set{Symbol}(), terminal::Symbol = :at)`: refused, a dictionary or a set: `Set`; a function of the library of Julia: `esc`; a function of the library of Julia: `gensym`; a function of the library of Julia: `union`; a range as a value; code as a value
 - `ProjecturedKernel.ReferenceModule._rule_bind!(bindings::ReferenceRuleBindings, name::Symbol, value)`: refused, a dictionary or a set: `Dict`
 - `ProjecturedKernel.ReferenceModule._match_value(value, pat::PatValueLiteral, b::ReferenceRuleBindings)`: refused, a dictionary or a set: `Dict`
 - `ProjecturedKernel.ReferenceModule._match_value(value, pat::PatValueBind, b::ReferenceRuleBindings)`: refused, a dictionary or a set: `Dict`; a function of the library of Julia: `haskey`
@@ -279,8 +274,6 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedKernel.GestureBindingModule.read_bound_gesture(target, event; answer = nothing, place = nothing)`: accepted
 - `ProjecturedKernel.GestureBindingModule._gesture_bindings(target)`: accepted, can perhaps run
 - `ProjecturedKernel.GestureBindingModule.read_gesture(document::Document, event; answer = nothing, place = nothing)`: accepted
-- `ProjecturedKernel.GestureBindingModule._parse_gesture_block(entries, domain::String; scope::Module, document_type = nothing)`: refused, a function of the library of Julia: `append!`; a module as a value: `Module`; code as a value; code as a value: `Expr`; code as a value: `LineNumberNode`
-- `ProjecturedKernel.GestureBindingModule._parse_gesture_rule(e, domain::String; scope::Module, document_type = nothing, condition = nothing)`: refused, a function of the library of Julia: `esc`; a function of the library of Julia: `gensym`; a module as a value: `Module`; code as a value; code as a value: `Expr`
 
 ### kernel/iomap
 
@@ -463,7 +456,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.StyleModule.get_glyph_id(f::TrueTypeFont, c::UInt32)`: refused, a function of the library of Julia: `get!`
 - `ProjecturedPlatform.StyleModule._advance_units(f::TrueTypeFont, gid::UInt16)`: accepted
 - `ProjecturedPlatform.StyleModule.is_presentation_selector(character::UInt32)`: can run
-- `ProjecturedPlatform.StyleModule._find_font_face_index(family::AbstractString, weight::Integer, italic::Bool)`: refused, `f(items...)`; a function of the library of Julia: `pairs`
+- `ProjecturedPlatform.StyleModule._find_font_face_index(family::AbstractString, weight::Integer, italic::Bool)`: refused, a function of the library of Julia: `pairs`
 - `ProjecturedPlatform.StyleModule._rank_font_weight(wanted::Int, candidate::Int)`: can run
 - `ProjecturedPlatform.StyleModule._is_same_family(a::AbstractString, b::AbstractString)`: refused, a function of the library of Julia: `zip`
 - `ProjecturedPlatform.StyleModule.compute_font_path(font::StyleFont)`: accepted
@@ -484,7 +477,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.StyleModule.FontStep(family::Symbol, size::Integer; weight::Integer = 400, italic::Bool = false)`: can run
 - `ProjecturedPlatform.StyleModule.FontRole(role::Symbol; weight::Union{Nothing, Integer} = nothing, italic::Union{Nothing, Bool} = nothing)`: can run
 - `ProjecturedPlatform.StyleModule.TextRole(color::ThemeColor; weight::Union{Nothing, Integer} = nothing, italic::Union{Nothing, Bool} = nothing, font_role::Union{Nothing, Symbol} = nothing, font::Union{Nothing, StyleFont} = nothing)`: refused, a function of the library of Julia: `something`
-- `ProjecturedPlatform.StyleModule.TextRole(role::Symbol; keywords...)`: refused, `f(items...)`; a variable number of arguments
+- `ProjecturedPlatform.StyleModule.TextRole(role::Symbol; keywords...)`: refused, `f(; options...)` or `(; options...)`; a variable number of arguments
 - `ProjecturedPlatform.StyleModule.make_style_field(::Type{K}, theme; name::Symbol)`: refused, an argument or a field with the type `Type{T}`
 - `ProjecturedPlatform.StyleModule._convert_theme_default(::Type{T}, value)`: refused, an argument or a field with the type `Type{T}`
 - `ProjecturedPlatform.StyleModule.scale_theme_value(length::ThemeLength, ::Nothing)`: accepted, can perhaps run
@@ -577,7 +570,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.TextModule._find_group_line(styled::TextBlock, group)`: accepted
 - `ProjecturedPlatform.TextModule._layout_group(p::_TextLayoutProjection, spacing::LineSpacing, group, y0::Int, cursor_pos, collect_spans::Bool, block_font::Cell)`: refused, a dictionary or a set: `Dict`; a dictionary or a set: `Set`; a function of the library of Giulia with values that it does not take: `collect with 2 values`; a function of the library of Julia: `String`; a function of the library of Julia: `enumerate`; a function of the library of Julia: `filter!`; a function of the library of Julia: `pushfirst!`; a list from a rule; a range as a value
 - `ProjecturedPlatform.TextModule._GroupLayout(spacing::LineSpacing, y0::Int, start_x::Int)`: refused, a dictionary or a set: `Dict`
-- `ProjecturedPlatform.TextModule._close_line!(g::_GroupLayout, p::_TextLayoutProjection, font, counts::Bool, collect_spans::Bool)`: refused, `f(items...)`
+- `ProjecturedPlatform.TextModule._close_line!(g::_GroupLayout, p::_TextLayoutProjection, font, counts::Bool, collect_spans::Bool)`: accepted
 - `ProjecturedPlatform.TextModule._layout_overlay(p::_TextLayoutProjection, spacing::LineSpacing, styled::TextBlock, sel, block_font::Cell, places::_TextPlaces)`: accepted
 - `ProjecturedPlatform.TextModule._compute_overlay_caret(p::_TextLayoutProjection, spacing::LineSpacing, styled::TextBlock, sel, block_font::Cell, places::_TextPlaces)`: accepted
 - `ProjecturedPlatform.TextModule._compute_overlay_highlight(p::_TextLayoutProjection, sel, places::_TextPlaces)`: accepted
@@ -604,7 +597,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.SyntaxModule.get_indentation(::SyntaxCompound)`: can run
 - `ProjecturedPlatform.SyntaxModule.is_syntax_collapsed(::SyntaxCompound)`: can run
 - `ProjecturedPlatform.SyntaxModule.is_syntax_collapsible(::SyntaxCompound)`: can run
-- `ProjecturedPlatform.SyntaxModule.SyntaxDelimitation(content; opening_delimiter = nothing, closing_delimiter = nothing, kwargs...)`: refused, `f(items...)`; a variable number of arguments
+- `ProjecturedPlatform.SyntaxModule.SyntaxDelimitation(content; opening_delimiter = nothing, closing_delimiter = nothing, kwargs...)`: refused, `f(; options...)` or `(; options...)`; a variable number of arguments
 - `ProjecturedPlatform.SyntaxModule.get_opening_delimiter(d::SyntaxDelimitation)`: refused, a type of the library of Julia: `Pair`
 - `ProjecturedPlatform.SyntaxModule.get_closing_delimiter(d::SyntaxDelimitation)`: refused, a type of the library of Julia: `Pair`
 - `ProjecturedPlatform.SyntaxModule._text(t::TextString)`: accepted
@@ -614,14 +607,14 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.SyntaxModule._make_value_text(t::TextString)`: accepted
 - `ProjecturedPlatform.SyntaxModule._make_value_text(value)`: can run
 - `ProjecturedPlatform.SyntaxModule._children(c)`: can run
-- `ProjecturedPlatform.SyntaxModule.SyntaxLeaf(value; open = nothing, close = nothing, kwargs...)`: refused, `f(items...)`; a variable number of arguments
+- `ProjecturedPlatform.SyntaxModule.SyntaxLeaf(value; open = nothing, close = nothing, kwargs...)`: refused, `f(; options...)` or `(; options...)`; a variable number of arguments
 - `ProjecturedPlatform.SyntaxModule.get_opening_delimiter(n::SyntaxNode)`: refused, a type of the library of Julia: `Pair`
 - `ProjecturedPlatform.SyntaxModule.get_closing_delimiter(n::SyntaxNode)`: refused, a type of the library of Julia: `Pair`
 - `ProjecturedPlatform.SyntaxModule.get_separator(n::SyntaxNode)`: refused, a type of the library of Julia: `Pair`
 - `ProjecturedPlatform.SyntaxModule.get_indentation(n::SyntaxNode)`: accepted
 - `ProjecturedPlatform.SyntaxModule.is_syntax_collapsed(n::SyntaxNode)`: accepted
 - `ProjecturedPlatform.SyntaxModule.is_syntax_collapsible(::SyntaxNode)`: accepted
-- `ProjecturedPlatform.SyntaxModule.SyntaxNode(children; open = nothing, close = nothing, sep = nothing, kwargs...)`: refused, `f(items...)`; a variable number of arguments
+- `ProjecturedPlatform.SyntaxModule.SyntaxNode(children; open = nothing, close = nothing, sep = nothing, kwargs...)`: refused, `f(; options...)` or `(; options...)`; a variable number of arguments
 - `ProjecturedPlatform.SyntaxModule._leaf_spans(leaf::SyntaxLeaf)`: accepted
 - `ProjecturedPlatform.SyntaxModule._leaf_fields(leaf::SyntaxLeaf)`: accepted
 - `ProjecturedPlatform.SyntaxModule._leaf_span_index(leaf::SyntaxLeaf, field::Symbol)`: refused, a function of the library of Julia: `==`
@@ -649,7 +642,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.SyntaxModule._compute_child_lines(iomap)`: accepted
 - `ProjecturedPlatform.SyntaxModule._make_leaf_chrome_lines(output::TextBlock)`: accepted
 - `ProjecturedPlatform.SyntaxModule._make_output_line_key(line::_LineRecord)`: accepted, can perhaps run
-- `ProjecturedPlatform.SyntaxModule._make_output_line(deco, line::_LineRecord, counts::Dict{Any, Int})`: refused, `f(items...)`; a dictionary or a set: `Dict`
+- `ProjecturedPlatform.SyntaxModule._make_output_line(deco, line::_LineRecord, counts::Dict{Any, Int})`: refused, a dictionary or a set: `Dict`
 - `ProjecturedPlatform.SyntaxModule._find_span_entry(entries, i::Int, k::Int)`: refused, a function of the library of Julia: `enumerate`
 - `ProjecturedPlatform.SyntaxModule.SpliceBuffer(deco; nid::UInt, deco_font::StyleFont, indent_size::Int)`: refused, a range as a value: `UnitRange`; a type of the library of Julia: `Pair`
 - `ProjecturedPlatform.SyntaxModule._push_entry_span!(buf::SpliceBuffer, span)`: accepted
@@ -687,7 +680,7 @@ Each other refused method has reasons that no second method has in this form.
 - `ProjecturedPlatform.SyntaxModule._text_elem_path_to_flat(spans, span_idx::Int, char_idx::Int)`: accepted, can perhaps run
 - `ProjecturedPlatform.SyntaxModule.InsertionToSyntaxLeaf(commit; prefix::AbstractString = , suffix::AbstractString = , candidates = InsertionCandidates(), completion = make_name_completion(candidates), commit_at_key = nothing, cancel = nothing, popup::Bool = false, theme = nothing, label = nothing, value = nothing, hint = nothing, placeholder::Union{Nothing, AbstractString, Function} = nothing)`: refused, a function of the library of Julia: `String`; a function of the library of Julia: `something`
 - `ProjecturedPlatform.SyntaxModule._with_insertion_place(p::InsertionToSyntaxLeaf, place)`: accepted
-- `ProjecturedKernel.ProjectionModule.print_document(p::InsertionToSyntaxLeaf, recursion, ins, ctx::PrinterContext)`: refused, `f(items...)`; a function of the library of Julia: `something`
+- `ProjecturedKernel.ProjectionModule.print_document(p::InsertionToSyntaxLeaf, recursion, ins, ctx::PrinterContext)`: refused, `f(; options...)` or `(; options...)`; a function of the library of Julia: `something`
 - `ProjecturedPlatform.SyntaxModule.DocumentInsertionToSyntaxLeaf(; theme = nothing)`: refused, a closure or a local function in a form that Giulia does not have: `a default value`
 - `ProjecturedPlatform.SyntaxModule.InsertionNothingToSyntaxLeaf(; theme = nothing)`: accepted
 
