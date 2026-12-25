@@ -1,0 +1,124 @@
+# The JSON window runs in Giulia
+
+Status: PROPOSED on 2026-12-25. No step starts before the user approves the plan.
+
+## 1. The goal
+
+The converted JSON editor opens its window, draws the document, and takes keys and clicks from the window.
+
+This plan is the window part of step 4 of [the editor moves to Giulia](the-editor-moves-to-giulia.md). The SDL backend of
+the editor stays the one source: the converter translates `source/backend/sdl`. Nobody writes a second backend in Giulia.
+
+The user started this work on 2026-12-25 as work that is independent of the key press.
+
+## 2. What the window needs
+
+Measured on 2026-12-25 with the driver `dummy` and the software renderer. The JSON example opened, drew, and took a click,
+a text key, other keys, the wheel and a new size, and then it ended. The run had no fault. The script is
+[EditorWindow.jl](../../tool/converter/rule/EditorWindow.jl). Giulia 5d3e31b6d gave the answers, for the program 9da314e38.
+
+| | Smallest window | Window with all default wrappers |
+|---|---:|---:|
+| methods that run | 1,185 | 1,835 |
+| methods that only the window needs, and not the key press | 622 | 1,272 |
+| of these, Giulia accepts | 379 | 783 |
+| of these, Giulia refuses | 243 | 489 |
+
+The smallest window has only the wrapper of the window with the gestures. A wrapper is a layer around the document, such as
+the command palette, the context menu and the tooltips.
+
+The 243 refused methods of the smallest window have these reasons. A method can have more than one.
+
+| Reason | Methods | With no other reason | Who builds it |
+|---|---:|---:|---|
+| functions of the library, such as `String(value)` and `append!` | 96 | 46 | on the way, for the key press |
+| other forms, such as `@assert`, `@info` and `missing` | 58 | 10 | a part is in this plan, a part needs a session |
+| calls of C, and values of the SDL package | 50 | 25 | **this plan** |
+| `Dict`, `Pair`, `Set` | 49 | 16 | on the way, for the key press |
+| `f(items...)`, a variable number of arguments, tuples | 40 | 15 | on the way, for the key press |
+| types as values, `Val` | 37 | 12 | on `main` of Giulia in part, after the measure |
+| ranges, own lists, lists from a rule | 26 | 7 | on the way, for the key press |
+| own `getproperty`, values with an open type | 23 | 3 | on the way, for the key press |
+| `ENV` and processes | 6 | 2 | not in the first window (section 5) |
+
+The sorting reads the text of each reason. Nobody checked it against the branches on the way. The next daily record of the
+converter gives newer numbers, because the list of the methods stays the same.
+
+**C.** The smallest window calls 52 functions of SDL2, 9 functions of SDL2_ttf, `eglGetCurrentDisplay` and
+`glXGetCurrentDisplay`. It uses the structs `SDL_Rect`, `SDL_Color`, `SDL_Surface`, `SDL_RendererInfo`, `SDL_version`
+and `SDL_Event`. On Linux, C calls no function of the editor back.
+
+## 3. What is proved
+
+**Giulia can draw this picture.** A small program in Giulia 26a20f31f drew the first picture of the JSON editor with the same
+library files as Julia. All 1,920,000 bytes are equal: 800 x 600 pixels with 895 colors, and 113 texts. The program is
+in `probe/json-picture` on the branch `json-picture` of the Giulia repository. It is a test of the calls of C only. No part
+of it goes into the editor.
+
+**The arguments of C need a rule.** Julia converts each argument to the type of C. Giulia does not: it says
+`C needs Int32, x gives Any`. Small programs showed what works:
+
+| Form | Giulia |
+|---|---|
+| `Cint(x)` at the call, for an `Int`, an `Int32` and a `Float64` | works |
+| a text for `Ptr{UInt8}` and `Ptr{Cchar}` | works |
+| `C_NULL` for each address | works |
+| one method for `Ref{SDL_Rect}` and one method for `Ptr{Cvoid}` | works |
+| an array of structs | works |
+| `unsafe_load(Ptr{SDL_KeyboardEvent}(address))` for one kind of event, when the address comes from C | works; "Giulia converter 2" tested it |
+| the same read, when the address comes from a `Ref` of the program | refused, so the event must be in the memory of C |
+| a parameter without a type, or with a union of `Ref` and `Ptr` | refused |
+| a struct by its value, such as `SDL_Color` | refused; its 4 bytes go as a `UInt32` |
+
+## 4. The steps
+
+The plan has five steps. Steps 1 to 3 need no work of another session.
+
+- [ ] **Step 1: the forms of C in the converter.** *Needs nothing.*
+  The converter writes `ccall`, `Ptr`, `Ref`, `C_NULL` and the reads of the memory of C, with the rules of section 5.
+  *Done when* small Julia programs with each form of section 3 go through the converter and give the result of Julia.
+- [ ] **Step 2: the declarations of SDL.** *Needs step 1.*
+  The converter takes the used definitions of the package `SimpleDirectMediaLayer`: the 61 functions, the structs, and the
+  enumerations as numbers.
+  *Done when* a small Julia program opens a window, draws, sends one event of each kind through the queue of SDL and reads
+  it. The converted program must give the same bytes and the same events.
+- [ ] **Step 3: the methods of the backend that only wait for C.** *Needs step 2.*
+  These are the 25 methods, and the replacements for the counters of time and memory, for `methods` and `which`, for the
+  log lines, and for the six constants that change.
+  *Done when* Giulia accepts them, and a new count replaces the tables of section 2.
+- [ ] **Step 4: the converted backend draws and reads.** *Waits for* `Dict`, the functions of the library, the ranges and
+  the calls with `items...`, which other sessions build for the key press. It also waits for the rest of the 58 other forms.
+  *Done when* the converted backend draws the canvas of the JSON example with the same bytes as Julia, and 1,000 random events
+  of SDL give the same inputs of the editor as in Julia.
+- [ ] **Step 5: the JSON editor in its window.** *Waits for* the methods of the key press, and for tasks (`Channel` and
+  atomic values).
+  *Done when* 1,000 random keys, clicks, turns of the wheel and new sizes give the same document and the same pixels as
+  in Julia. After that, a real window opens on the desktop, but only with the word of the user.
+
+Each test runs with the driver `dummy`, so it needs no screen and no graphics card.
+
+## 5. The choices
+
+All choices in this table are proposals of the assistant, until the user decides.
+
+| | Proposal | Rejected |
+|---|---|---|
+| 1 | **The smallest window comes first.** The wrappers follow after step 5. | All default wrappers from the start: 489 refused methods in place of 243. |
+| 2 | **A log line writes a text to the error output, as in Julia.** `@info` and `@warn` do this, and `@debug` does nothing. Giulia gets `println(stderr, …)` with step 4 of its plan of the processes. Until then, the converter leaves the line out, and the report counts these lines. | Always nothing: a warning of the editor is then lost. |
+| 3 | **A declaration has the exact types of C, and the converter writes the conversion at the call,** such as `Cint(x)`. When the calls give a `Ref` and also `C_NULL` for one parameter, the declaration has a method for each. In the text of the backend, 8 of the 61 functions get `C_NULL` somewhere. | A conversion inside of the declaration: its parameters then have the type `Any`, and Giulia refuses that. |
+| 4 | **A comparison uses the library files of the Julia packages** (SDL 2.32.10 and SDL2_ttf 2.24.0). Another version can draw a text in another way. | The files of the system: this machine has no SDL2_ttf there. |
+| 5 | **The plan uses SDL 2,** which `main` uses. The work of step 1 stays useful for SDL 3. | Wait for the branches of SDL 3: nobody decided whether they land. |
+| 6 | **The sources of the editor do not change.** What needs another form gets a replacement in the rules of the editor. | Change `source/backend/sdl` for the converter. |
+| 7 | **A constant that changes becomes a scoped value,** because Giulia has no global value that can change. The backend has six such constants on this path, for example `_DISPLAY_DENSITY_PROBED`. | A field of the backend: it needs a change of the sources. |
+
+**Limits of the first window.** It reads no `ENV` and starts no process. So it does not ask `xrdb` for the density of the
+display, it does not read the colors of the system, and it has no clipboard of the system. It runs on Linux only. The measure used
+the driver `dummy`, so the calls that only X11 makes are not in the lists. Step 5 finds them before the real window.
+
+## 6. The work beside other sessions
+
+- The branch of the converter for this plan starts on `converter-key-press-forms`, and it lands after that branch, with its
+  own word of the user. The rules for C are in files of their own where possible.
+- "Giulia converter 2" keeps the key press. A change of a shared rule file needs a question to that session first.
+- When a step needs a new form of the language of Giulia, the coordinator finds the session for it. This plan changes no
+  file of the compiler of Giulia.
