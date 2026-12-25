@@ -9,6 +9,9 @@
 #                     rows that show if the converted text is slower: the compile from nothing, the package, and the first way to an executable.
 # --head=<file>       the file that Julia needs in front of the converted text
 # --program=<name>    only `converted` or only `original`, with all rows. Nothing then compares the work of the two programs.
+# --part=<name>       `counts` for the sizes, the memory, the source and the processor time without input. Other work on the computer does not change them.
+#                     `times` for all other rows. They need a quiet computer, and the executables that `--part=counts` left in the folder. Its table has
+#                     the rows of both parts.
 # --quick             one run for most numbers, to test the command. Its numbers are no result.
 # --groups=<names>    some of the groups Size, Compile, Start, Speed, Tests, Small, as `Size,Speed`. `Small` is a program that prints one line.
 # --ways=<names>      some of the ways to an executable: builder, stripped, juliac, trim
@@ -31,85 +34,128 @@ function read_option(name, default)
     return found === nothing ? default : String(ARGS[found][length(name)+4:end])
 end
 
-"Build each way to an executable, and give those that work, with what their builds used. A way that Julia refuses gets a row with its first error."
-function build_executables(program, tools, ways, label, work, edits, counts, cores)
-    rows, working = TableRow[], Symbol[]
-    for (way, name) in ways, core_count in cores
-        where_text, way_label = "$core_count core$(core_count == 1 ? "" : "s")", "$label, $name"
+"Build each way to an executable one time. Give a row for each way that Julia refuses, with its first error."
+function build_executables(program, tools, ways, label, work, cores)
+    rows = TableRow[]
+    for (way, name) in ways
         rm(joinpath(program.folder, "build-$way.txt"); force = true)
         try
+            build_executable(program, tools, way; cores)
+        catch failed
+            failed isa FailedCommand || rethrow()
+            rm(get_bundle_folder(program, way); recursive = true, force = true)
+            push!(rows, MissingRow("Compile", "the executable from nothing", "$label, $name", describe_failure(failed)))
+            continue
+        end
+        read_work(`$(get_executable(program, way))`, program) == work || error("the executable of $name gives another document or another picture")
+    end
+    return rows
+end
+
+"The ways to an executable whose build has a time. The build without metadata does the same work as the plain one, so it has only a size and a speed."
+const TIMED_WAYS = [:builder, :juliac]
+
+"The rows of the builds of an executable. The builds after an edit run first, so the last one leaves an executable without an edit."
+function measure_builds(program, tools, ways, label, edits, counts, cores)
+    rows = TableRow[]
+    for (way, name) in ways
+        way in TIMED_WAYS || continue
+        way_label, most = "$label, $name", maximum(cores)
+        if !isempty(edits)
+            found = map(number -> with_edit(() -> build_executable(program, tools, way; cores = most), first(edits), 5000 + number), 1:counts.builds)
+            append!(rows, make_count_rows("Compile", "the executable after an edit of one small function, $(describe_cores(most))", way_label, found))
+        end
+        for core_count in cores
             # A build on one processor needs long, so it runs one time.
-            found = map(1:(core_count == 1 ? 1 : counts.builds)) do _
+            found = map(1:(core_count == most ? counts.builds : 1)) do _
                 empty_depot!(program)
                 build_executable(program, tools, way; cores = core_count)
             end
-            append!(rows, make_count_rows("Compile", "the executable from nothing, $where_text", way_label, found))
-            if core_count == maximum(cores) && !isempty(edits)
-                found = map(number -> with_edit(() -> build_executable(program, tools, way; cores = core_count), first(edits), 5000 + number), 1:counts.builds)
-                append!(rows, make_count_rows("Compile", "the executable after an edit of one small function, $where_text", way_label, found))
-                build_executable(program, tools, way; cores = core_count)
-            end
-        catch failed
-            failed isa FailedCommand || rethrow()
-            push!(rows, MissingRow("Compile", "the executable from nothing, $where_text", way_label, describe_failure(failed)))
-            break
+            append!(rows, make_count_rows("Compile", "the executable from nothing, $(describe_cores(core_count))", way_label, found))
         end
-        way in working && continue
-        read_work(`$(get_executable(program, way))`, program) == work || error("the executable of $name gives another document or another picture")
-        push!(working, way)
     end
-    return rows, working
+    return rows
 end
 
-"All rows of one program, and its work. A program that does another work than `expected_work` ends the command."
-function measure_program(program, tools, label, expected_work, options)
-    (; counts, groups, ways, cores, is_control) = options
-    package_label = "$label, package"
+"The rows of one program that need no quiet computer. It leaves the executables in the folder of the program."
+function measure_counts(program, tools, label, work, options)
+    (; counts, groups, ways, cores) = options
+    package_label, input, log = "$label, package", get_input_file(program), get_log_file(program)
     rows = TableRow[]
-    empty_depot!(program)
-    write_package!(program)
-    edits = is_control ? SourceEdit[] : make_edits(program)
-    compile_package(program; cores = maximum(cores))
-    package = make_package_command(program)
-    work = read_work(package, program)
-    expected_work === nothing || work == expected_work || error("the converted text and the original packages give another document or another picture")
-    println(label, ": the package runs"); flush(stdout)
     if "Compile" in groups
-        append!(rows, measure_compile(program, edits, package_label, counts, first(cores)))
-        length(cores) == 1 || append!(rows, measure_compile(program, edits, package_label, counts, last(cores)))
-        is_control || append!(rows, measure_left_compile(program, package_label))
         append!(rows, measure_source(program, package_label))
         push!(rows, MeasuredRow("Size", "the disk of the development: the depot of the program", "bytes", package_label, [Float64(compute_folder_size(joinpath(program.folder, "depot")))]))
+    end
+    "Speed" in groups && append!(rows, measure_memory(make_package_command(program), input, package_label, counts; log))
+    append!(rows, build_executables(program, tools, ways, label, work, maximum(cores)))
+    for (way, name) in ways
+        isfile(get_executable(program, way)) || continue
+        "Size" in groups && append!(rows, measure_size(program, way, "$label, $name", work))
+        "Speed" in groups && append!(rows, measure_memory(`$(get_executable(program, way))`, input, "$label, $name", counts; log))
+        println(label, ", ", name, ": the counts are there"); flush(stdout)
+    end
+    return rows
+end
+
+"The rows of one program that need a quiet computer."
+function measure_times(program, tools, label, edits, options)
+    (; counts, groups, ways, cores) = options
+    package_label, input, log = "$label, package", get_input_file(program), get_log_file(program)
+    rows = TableRow[]
+    say(text) = (println(label, ": ", text, " after ", round(Int, (time_ns() - STARTED) / 60e9), " minutes"); flush(stdout))
+    if "Compile" in groups
+        append!(rows, measure_compile(program, edits, package_label, counts, maximum(cores)))
+        # One processor shows how much of the work runs beside each other. One edit is enough for that.
+        length(cores) == 1 || append!(rows, measure_compile(program, first(edits, 1), package_label, counts, minimum(cores)))
+        isempty(edits) || append!(rows, measure_left_compile(program, package_label))
         options.has_session && append!(rows, measure_session(program, tools, edits, package_label, counts))
-        println(label, ": the compiles are measured"); flush(stdout)
+        say("the compiles are measured")
+        append!(rows, measure_builds(program, tools, ways, label, edits, counts, cores))
+        say("the builds are measured")
     end
     if "Tests" in groups
         append!(rows, program.text === nothing ? TableRow[MissingRow("Tests", "the tests that pass", package_label, "the packages do not have these tests")] :
             measure_tests(program, tools, edits, package_label, counts, maximum(cores); options.has_session))
-        println(label, ": the tests are measured"); flush(stdout)
+        say("the tests are measured")
     end
-    built, working = "Compile" in groups ? build_executables(program, tools, ways, label, work, edits, counts, cores) :
-        build_executables(program, tools, ways, label, work, SourceEdit[], merge(counts, (builds = 1,)), maximum(cores))
-    "Compile" in groups && append!(rows, built)
-    forms = [(way, "$label, $name") for (way, name) in ways if way in working]
-    println(label, ": the executables are built: ", join(last.(forms), "; ")); flush(stdout)
-    if "Size" in groups
-        foreach(((way, name),) -> append!(rows, measure_size(program, way, name, work)), forms)
-    end
-    commands = Any[(package_label, package, nothing)]
-    foreach(((way, name),) -> push!(commands, (name, `$(get_executable(program, way))`, get_bundle_folder(program, way))), forms)
     compile_package(program; cores = maximum(cores))
-    input, log = get_input_file(program), get_log_file(program)
-    for (name, command, folder) in commands
+    commands = Any[(package_label, make_package_command(program), nothing)]
+    foreach(((way, name),) -> push!(commands, ("$label, $name", `$(get_executable(program, way))`, get_bundle_folder(program, way))), ways)
+    for (name, command, folder) in filter(((name, command, folder),) -> folder === nothing || isfile(only(command.exec)), commands)
         "Start" in groups && append!(rows, measure_start(command, input, name, counts; folder, log))
         if "Speed" in groups
-            append!(rows, measure_run(command, input, name, counts; log))
+            append!(rows, measure_speed(command, input, name, counts; log))
             append!(rows, measure_longest_stop(command, input, name))
         end
-        println(name, ": measured"); flush(stdout)
+    end
+    say("the starts and the keys are measured")
+    return rows
+end
+
+"The rows of one program, and its work. A program that does another work than `expected_work` ends the command."
+function measure_program(program, tools, label, expected_work, options)
+    empty_depot!(program)
+    write_package!(program)
+    compile_package(program; cores = maximum(options.cores))
+    work = read_work(make_package_command(program), program)
+    expected_work === nothing || work == expected_work || error("the converted text and the original packages give another document or another picture")
+    println(label, ": the package runs"); flush(stdout)
+    # The executables belong to one state of the source.
+    state_file, state = joinpath(program.folder, "state.txt"), string(COMMIT, " ", program.text === nothing ? "" : bytes2hex(sha256(read(program.text.program))))
+    rows = TableRow[]
+    if options.part != "times"
+        foreach(way -> rm(get_bundle_folder(program, way); recursive = true, force = true), first.(EXECUTABLE_WAYS))
+        append!(rows, measure_counts(program, tools, label, work, options))
+        write(state_file, state)
+    end
+    if options.part != "counts"
+        isfile(state_file) && read(state_file, String) == state || error("run the command with `--part=counts` first: $(program.folder) has no executables of this source")
+        append!(rows, measure_times(program, tools, label, options.is_control ? SourceEdit[] : make_edits(program), options))
     end
     return rows, work
 end
+
+const STARTED = time_ns()
 
 function main()
     folder = abspath(first(filter(!startswith("--"), ARGS)))
@@ -117,7 +163,9 @@ function main()
     isempty(read(`git -C $SOURCE status --porcelain package source tool/converter asset/font`, String)) || error("the checkout has changes without a commit")
     options = (counts = "--quick" in ARGS ? QUICK_COUNTS : FULL_COUNTS, groups = split(read_option("groups", "Size,Compile,Start,Speed,Tests,Small"), ","),
         ways = filter(pair -> string(pair[1]) in split(read_option("ways", "builder,stripped,juliac,trim"), ","), EXECUTABLE_WAYS),
-        cores = parse.(Int, split(read_option("cores", "1,8"), ",")), has_session = !("--no-session" in ARGS), is_control = false)
+        cores = parse.(Int, split(read_option("cores", "1,8"), ",")), has_session = !("--no-session" in ARGS), is_control = false,
+        part = read_option("part", "all"))
+    options.part in ("all", "counts", "times") || error("no part of the command has the name $(options.part)")
     tools = JuliaTools(joinpath(folder, "tools"), SOURCE)
     prepare_tools!(tools)
     rows = TableRow[]
@@ -140,10 +188,12 @@ function main()
         small = JuliaProgram(joinpath(folder, "small"), SOURCE, nothing)
         mkpath(small.folder)
         write(get_log_file(small), "")
-        append!(rows, measure_small_program(small, tools, options.ways, options.counts, maximum(options.cores)))
+        options.part == "times" || append!(rows, measure_small_sizes(small, tools, options.ways, maximum(options.cores)))
+        options.part == "counts" || append!(rows, measure_small_starts(small, options.ways, options.counts))
         println("the smallest program is measured"); flush(stdout)
     end
-    write_rows(joinpath(folder, "rows.tsv"), rows)
+    options.part == "times" && prepend!(rows, read_rows(joinpath(folder, "rows-counts.tsv")))
+    write_rows(joinpath(folder, options.part == "counts" ? "rows-counts.tsv" : "rows.tsv"), rows)
     labels = unique(row.program for row in rows)
     open(joinpath(folder, "table.md"), "w") do stream
         println(stream, "# The program \"key press\" in Julia\n")

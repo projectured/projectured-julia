@@ -127,7 +127,8 @@ the plan changes no source to make it pass.
 |---|---|
 | all tests, first run | the time with the compile |
 | all tests again | the time with nothing to compile, and with no kept result |
-| from an edit to its test results | the time until the results of the tests that the edit can change are there |
+| from an edit to the results of all tests | the time; Giulia runs all tests with `--again`. This row shows the speed |
+| from an edit to an answer that a person can trust | the time; Julia needs all tests, and Giulia chooses the tests that the edit can change. This row also shows the choice |
 | the largest memory | of the tests |
 
 **How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. A build of an executable runs 2 times with 8 cores and one time with 1 core (approved by the user on 2026-12-26), because five of each would need many hours. The table has the middle value, the smallest and
@@ -227,6 +228,10 @@ tests only the command:
 size, the start, the speed and the memory, for the package and for the package builder. It has no edits, no tests and no second way to an executable. With all rows for both
 programs, one run of the command needs more than 4 hours. With the short control, it needs about 2.5 hours by the times of the quick runs.
 
+**The command has two parts.** `--part=counts` measures the sizes, the memory of the run, the source and the processor time without input. Other work on the computer does
+not change these numbers, so this part can run at any time. `--part=times` measures all other rows, and only this part needs a quiet computer. Each compile also has a row
+with its instructions, which stay equal on a busy computer.
+
 **The tests in Julia.** Julia does not know which tests an edit can change, so it runs all of them after each edit. The tests compile when they run, as in each package of
 Julia. The rows are: the first run with the compile of the program, the first run with the compiled program, a run again in the same process, a run after an edit in a new
-process, and a run after an edit in an open session with Revise.
+process, and a run after an edit in an open session with Revise. So in Julia, the two rows from an edit have the same number.

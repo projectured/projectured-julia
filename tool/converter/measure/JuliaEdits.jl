@@ -127,9 +127,9 @@ measure_session(program::JuliaProgram, tools::JuliaTools, edits, label, counts) 
     return push!(rows, MeasuredRow("Compile", "the open session after all edits, largest memory", "bytes", label, [read_largest_memory(process_id)]))
 end
 
-"The rows of the compile in new processes, with `cores` processors."
+"The rows of the compile in new processes, with `cores` processors. The package stays compiled without an edit."
 function measure_compile(program::JuliaProgram, edits, label, counts, cores)
-    where_text = "$cores core$(cores == 1 ? "" : "s")"
+    where_text = describe_cores(cores)
     from_nothing = map(1:counts.compiles) do _
         empty_depot!(program)
         compile_package(program; cores)
