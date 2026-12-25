@@ -32,22 +32,19 @@ struct DayRecord
     tests::Vector{TestRow}
 end
 
-"The rows for the definitions of a program that a person wrote. Two definitions with one name get a number behind it."
+"The rows for the definitions of a program that a person wrote."
 function make_definition_rows(program::ConvertedProgram, answer::GiuliaAnswer)
     states = find_states(program, answer)
     rules = program.names.rules
-    counts = Dict{String, Int}()
     rows = DefinitionRow[]
-    for (index, converted) in enumerate(program.definitions)
+    for (index, name) in collect_definition_names(program)
+        converted = program.definitions[index]
         definition = converted.definition
-        definition.macro_name === nothing && (converted.thing !== nothing || definition.kind === :method) || continue
-        name = get_definition_name(program.names, definition, converted.thing)
-        number = counts[name] = get(counts, name, 0) + 1
         verdict = get(answer.verdicts, index, nothing)
         reasons = sort!([get_reason_text(reason) for reason in keys(states.reasons[index])])
         is_accepted(converted) && verdict !== nothing && verdict.outcome === :refused && push!(reasons, verdict.message)
         can_run = index in states.lower ? "yes" : index in states.upper ? "perhaps" : "no"
-        push!(rows, DefinitionRow(something(program.part, ""), string(definition.kind), number == 1 ? name : string(name, " (", number, ")"),
+        push!(rows, DefinitionRow(something(program.part, ""), string(definition.kind), name,
             rules.area_of(relpath(definition.file, rules.root)), compute_definition_hash(definition), index in states.good, can_run, join(reasons, "; ")))
     end
     return rows

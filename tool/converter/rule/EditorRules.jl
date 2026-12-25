@@ -48,4 +48,5 @@ ProgramRules(
     "the projectured editor", EDITOR_ROOT, get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
     branch = "editor", parts = EDITOR_PARTS, replacements = [joinpath(@__DIR__, "EditorReplacements.gl")],
     has_one_thread = true, # all tasks of a program run on one thread in Giulia
-    session_function = :_print_walkthrough)
+    session_function = :_print_walkthrough,
+    method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")))

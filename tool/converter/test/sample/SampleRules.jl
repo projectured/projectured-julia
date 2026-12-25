@@ -9,6 +9,7 @@ make_sample_rules(root::String; has_one_thread = false) = ProgramRules("the samp
     [joinpath(root, "SampleProgram.jl")], path -> first(splitext(basename(path)));
     parts = Dict("boxes" => ProgramPart([:test_boxes, :test_labels, :test_library], Module[SampleTest], [joinpath(root, "SampleTest.jl")]; julia_tests = [:test_other]),
         "forms" => ProgramPart([:test_forms], Module[SampleTest], [joinpath(root, "SampleTest.jl")])),
-    replacements = [joinpath(root, "SampleReplacements.gl")], has_one_thread, session_function = :print_session)
+    replacements = [joinpath(root, "SampleReplacements.gl")], has_one_thread, session_function = :print_session,
+    method_lists = Dict("two boxes" => joinpath(root, "SampleList.txt")))
 
 make_sample_rules(@__DIR__)

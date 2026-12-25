@@ -38,6 +38,8 @@ The work has these steps, one fragment or more for each:
 - [`TestOutcome.jl`](TestOutcome.jl), [`DayRecord.jl`](DayRecord.jl) and
   [`DayReport.jl`](DayReport.jl) — run the tests in both languages, keep the result of a run,
   and compare it with the run before.
+- [`MethodList.jl`](MethodList.jl) — the lists of methods that one use of the program runs, with
+  their counts and reports.
 
 The packages of the program must be loaded, because the converter asks Julia what a
 name means and what a macro makes.
@@ -49,7 +51,8 @@ using Base.ScopedValues: ScopedValues, ScopedValue
 using Dates: today
 using SHA: sha256
 
-export ProgramRules, ProgramPart, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports
+export ProgramRules, ProgramPart, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
+    find_run_methods, write_method_list
 
 include("LanguageTable.jl")
 include("DefinitionReader.jl")
@@ -75,6 +78,7 @@ include("ThingNumber.jl")
 include("StoreProgram.jl")
 include("TestOutcome.jl")
 include("DayRecord.jl")
+include("MethodList.jl")
 include("DayReport.jl")
 
 end # module

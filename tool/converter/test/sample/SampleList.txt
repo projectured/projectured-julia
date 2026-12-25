@@ -1,0 +1,3 @@
+# The methods of the list "two boxes". The tool write-method-list.jl writes this file.
+SampleProgram.get_area(box::Box)
+SampleProgram.get_label_size(label::Label)

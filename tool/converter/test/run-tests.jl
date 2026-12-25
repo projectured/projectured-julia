@@ -17,7 +17,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need,
     send_text, TRIAL_BRANCH, get_giulia_outcome, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text,
-    find_element_type
+    find_element_type, find_run_methods, read_method_list, write_method_list, write_list_report, collect_definition_names
 
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
@@ -723,6 +723,33 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
+    @testset "the lists of methods" begin
+        # The coverage file has the paths of another folder. One line of each of two methods ran, and one method did not run.
+        area, size, mixed = get_sample(:get_area, COUNTED_SAMPLE), get_sample(:get_label_size, COUNTED_SAMPLE), get_sample(:get_mixed, COUNTED_SAMPLE)
+        mktempdir() do folder
+            coverage = joinpath(folder, "run.info")
+            write(coverage, string("SF:/another/folder/", relpath(area.definition.file, SAMPLE_RULES.root), "\nDA:", area.definition.line, ",2\nDA:", mixed.definition.line, ",0\nend_of_record\n",
+                "SF:/another/folder/", relpath(size.definition.file, SAMPLE_RULES.root), "\nDA:", size.definition.line, ",1\nend_of_record\n",
+                "SF:/another/folder/OtherProgram.jl\nDA:", mixed.definition.line, ",5\nend_of_record\n"))
+            names = find_run_methods(COUNTED_SAMPLE, coverage)
+            @test sort(names) == ["SampleProgram.get_area(box::Box)", "SampleProgram.get_label_size(label::Label)"]
+            list = joinpath(folder, "list.txt")
+            open(io -> write_method_list(io, "two boxes", names), list, "w")
+            @test read_method_list(list) == names
+        end
+        rows = make_definition_rows(COUNTED_SAMPLE, GiuliaAnswer("0000000", make_verdicts(COUNTED_SAMPLE), String[]))
+        record = DayRecord("2026-01-02", "1111111", "0000000", "1.13.0", rows, TestRow[])
+        refused = first(row.name for row in rows if row.kind == "method" && !row.is_accepted)
+        names = ["SampleProgram.get_area(box::Box)", refused, "SampleProgram.get_lost_name()"]
+        day = sprint((io, lists) -> write_day_report(io, "the sample program", record, record, String[]; lists), ["two boxes" => names])
+        @test occursin("| the list \"two boxes\" | methods | 2 | 2 | 0 |", day) && occursin("| **accepted by Giulia** | 1 (50.0 %) | 1 (50.0 %) | 0 |", day)
+        @test occursin("have no method now:\n\n- `SampleProgram.get_lost_name()`\n", day)
+        report = sprint(write_list_report, "two boxes", record, names)
+        @test occursin("The list has 2 methods. Giulia accepts 1 of them (50.0 %).", report)
+        @test occursin("- `SampleProgram.get_area(box::Box)`: can run\n", report) && occursin("- `$(refused)`: refused, ", report)
+        @test !occursin("## The lists of methods", sprint(write_day_report, "the sample program", record, nothing, String[]))
+    end
+
     @testset "the replacements that need a person" begin
         make_use(state) = ReplacementUse(first(SAMPLE.replacements).replacement, state, "", nothing)
         @test isempty(find_replacement_faults([make_use(:used), make_use(:unknown)]))      # only the part has the definition
@@ -761,7 +788,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 old_record = DayRecord("2026-01-01", "1111111", "0000000", "1.13.0", rows, [TestRow("boxes", "test_labels()", "test_labels", "passed", "waits", 4, "")])
                 open(io -> write_day_record(io, old_record), joinpath(before, "day-record.tsv"), "w")
                 @test isempty(write_day_reports(SAMPLE_RULES, abspath(ARGS[1]), folder, before))
-                @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "report-boxes.md", "report-forms.md", "report.md"]
+                @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "list-two-boxes.md", "report-boxes.md", "report-forms.md", "report.md"]
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test counts.tests == counts.same == 13 && counts.checks == counts.same_checks == 112        # each form gives the result of Julia
@@ -770,6 +797,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 report = read(joinpath(folder, "day-report.md"), String)
                 @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.get_area(box::Box)`\n", report)
                 @test occursin("- `test_labels()` of the part `boxes`", report) && occursin("Nothing.", report)
+                @test occursin("| the list \"two boxes\" | methods | 2 | 1 | +1 |", report)
             end
         end
 

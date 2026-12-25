@@ -258,6 +258,7 @@ gh workflow run converter.yml                       # start a run now
 |---|---|
 | `day-report.md` | what needs a person, the counts, and what changed since the run before |
 | `report.md`, `report-cells.md` | the reports about the whole program and about each part |
+| `list-thin-chain.md` | the report about the methods of a [list](#count-the-methods-of-one-use) |
 | `day-record.tsv` | a row for each definition and for each test; the next run reads it |
 
 The day report has three counts for the whole program and for each part:
@@ -293,6 +294,28 @@ needs about 5 minutes and 6 GB of memory:
 ```bash
 julia --project=environment/all tool/converter/write-day.jl \
   tool/converter/rule/EditorRules.jl ../giulia/giulia day [before]
+```
+
+### Count the methods of one use
+
+The counts of the whole program do not say how far one use of it is, such as one key press. A list has the
+names of the methods that this use runs in Julia. The day report has the counts of each list, and
+`list-<name>.md` has each method of the list with the reasons against it.
+
+The rules of the editor have one list, `thin chain`: a JSON document gets one key press and is printed again,
+without a window. [editor-thin-chain.md](../../tool/converter/editor-thin-chain.md) is its report. Two files make the list:
+
+- [EditorThinChain.jl](../../tool/converter/rule/EditorThinChain.jl) is the use. Julia runs it and records the lines that ran.
+- [EditorThinChain.txt](../../tool/converter/rule/EditorThinChain.txt) has the names of the methods. The tool
+  `write-method-list.jl` writes it.
+
+A changed argument gives a method another name, and the list then has a name without a method. This makes no
+run red, and the day report shows these names. To write the list again:
+
+```bash
+julia --startup-file=no --project=environment/all --code-coverage=/tmp/chain.info tool/converter/rule/EditorThinChain.jl
+julia --project=environment/all tool/converter/write-method-list.jl \
+  tool/converter/rule/EditorRules.jl ../giulia/giulia "thin chain" /tmp/chain.info
 ```
 
 ### Move the fixed commit
@@ -388,7 +411,7 @@ ProgramRules("my program", ROOT, Module[MyPackage], [joinpath(ROOT, "src", "MyPa
 ```
 
 The fifth value gives the row of the report for a file, in the table with the parts of the
-program. The branch, the parts, the replacements, the rule for one thread and the function of the sessions are optional.
+program. The branch, the parts, the replacements, the rule for one thread, the function of the sessions and the lists of methods are optional.
 [SampleRules.jl](../../tool/converter/test/sample/SampleRules.jl) is a small example.
 
 Run the tool with a project that has the packages of the program, because it asks Julia

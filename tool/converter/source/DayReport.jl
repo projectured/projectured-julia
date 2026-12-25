@@ -13,6 +13,7 @@ const SHOWN_NAME_LENGTH = 300
 Run the converter for the whole program and for each part of the rules, and write into `folder`:
 
 - `report.md`, and `report-<part>.md` for each part: the reports of `write_report`;
+- `list-<name>.md` for each list of methods of the rules: the report about its methods;
 - `day-report.md`: the counts, the faults, and what changed since the run whose files are in
   the folder `before`;
 - `day-record.tsv`: the record for the next run.
@@ -30,7 +31,9 @@ function write_day_reports(rules::ProgramRules, giulia_file::String, folder::Str
     record = DayRecord(string(today()), readchomp(`git -C $(rules.root) rev-parse --short HEAD`), first(runs).giulia_version, string(VERSION), collect_all(:definitions), tests)
     open(io -> write_day_record(io, record), joinpath(folder, DAY_RECORD_FILE), "w")
     old_record = before === nothing ? nothing : open(read_day_record, joinpath(before, DAY_RECORD_FILE))
-    open(io -> write_day_report(io, rules.name, record, old_record, faults), joinpath(folder, "day-report.md"), "w")
+    lists = [name => read_method_list(rules.method_lists[name]) for name in sort!(collect(keys(rules.method_lists)))]
+    foreach(((name, names),) -> open(io -> write_list_report(io, name, record, names), joinpath(folder, string("list-", replace(name, ' ' => '-'), ".md")), "w"), lists)
+    open(io -> write_day_report(io, rules.name, record, old_record, faults; lists), joinpath(folder, "day-report.md"), "w")
     return faults
 end
 
@@ -82,7 +85,7 @@ find_test_faults(tests::Vector{TestRow}) = [string("The test `", row.name, "` gi
 
 # ── the report of the day ───────────────────────────────────────────────────
 
-function write_day_report(io::IO, name::String, record::DayRecord, before::Union{DayRecord, Nothing}, faults::Vector{String})
+function write_day_report(io::IO, name::String, record::DayRecord, before::Union{DayRecord, Nothing}, faults::Vector{String}; lists = Pair{String, Vector{String}}[])
     println(io, "# The converter and ", name, " on ", record.day, "\n")
     versions(of) = string("the program `", of.program_version, "`, Giulia `", of.giulia_version, "`, Julia ", of.julia_version)
     println(io, "- This run: ", versions(record), ".")
@@ -93,6 +96,7 @@ function write_day_report(io::IO, name::String, record::DayRecord, before::Union
     isempty(faults) && println(io, "Nothing.")
     println(io)
     write_day_counts(io, record, before)
+    write_list_counts(io, lists, record, before)
     before === nothing && return nothing
     write_definition_changes(io, record, before)
     write_test_changes(io, record, before)
@@ -105,32 +109,35 @@ function write_day_counts(io::IO, record::DayRecord, before::Union{DayRecord, No
     println(io, "## The counts\n")
     println(io, "The methods are those that a person wrote. A method can run when Giulia also accepts all that it needs, and this count has a lower and an upper limit. ",
         "The checks are those that Julia ran.\n")
-    write_change(new, old) = old === nothing ? "-" : new == old ? "0" : string(new > old ? "+" : "-", abs(new - old))
     rows = Any[]
     for part in unique([row.part for row in record.definitions])
         now, old = count_day(record, part), before === nothing ? nothing : count_day(before, part)
         old !== nothing && old.methods == 0 && (old = nothing)
-        for (index, key) in enumerate(keys(now))
-            part == "" && key in TEST_COUNTS && continue
-            shown = key === :accepted ? value -> string(value.accepted, " (", format_share(value.accepted, value.methods), ")") : value -> value[key]
-            push!(rows, (index == 1 ? get_part_label(part) : "", COUNT_LABELS[key], shown(now), old === nothing ? "-" : shown(old), write_change(now[key], old === nothing ? nothing : old[key])))
-        end
+        append!(rows, make_count_rows(get_part_label(part), part == "" ? now[METHOD_COUNTS] : now, old))
     end
     write_table(io, ["", "Count", "This run", "The run before", "Change"], rows; numbers = 3:5)
     return nothing
 end
 
-const TEST_COUNTS = (:tests, :running, :same, :checks, :same_checks)
+"The rows of the table of counts for one group: a row for each count of `now`, with the same count of `old`."
+function make_count_rows(label::String, now::NamedTuple, old::Union{NamedTuple, Nothing})
+    write_change(new, last_one) = new == last_one ? "0" : string(new > last_one ? "+" : "-", abs(new - last_one))
+    show_count(counts, key) = key === :accepted ? string(counts.accepted, " (", format_share(counts.accepted, counts.methods), ")") : counts[key]
+    return map(enumerate(keys(now))) do (index, key)
+        (index == 1 ? label : "", COUNT_LABELS[key], show_count(now, key), old === nothing ? "-" : show_count(old, key), old === nothing ? "-" : write_change(now[key], old[key]))
+    end
+end
+
+const METHOD_COUNTS = (:methods, :accepted, :lower, :upper)
 const COUNT_LABELS = (methods = "methods", accepted = "**accepted by Giulia**", lower = "**can run**, lower limit", upper = "can run, upper limit",
     tests = "tests", running = "tests that Giulia can run", same = "**tests that give the result of Julia**", checks = "checks", same_checks = "checks in the tests that give the result of Julia")
 
 function count_day(record::DayRecord, part::String)
-    methods = filter(row -> row.part == part && row.kind == "method", record.definitions)
+    methods = count_rows(filter(row -> row.part == part && row.kind == "method", record.definitions))
     tests = filter(row -> row.part == part, record.tests)
     same = filter(is_same_outcome, tests)
     sum_checks(rows) = sum(row -> row.checks, rows; init = 0)
-    return (methods = length(methods), accepted = count(row -> row.is_accepted, methods), lower = count(row -> row.can_run == "yes", methods),
-        upper = count(row -> row.can_run != "no", methods), tests = length(tests), running = count(can_giulia_run, tests), same = length(same),
+    return (; methods..., tests = length(tests), running = count(can_giulia_run, tests), same = length(same),
         checks = sum_checks(tests), same_checks = sum_checks(same))
 end
 

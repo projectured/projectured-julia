@@ -34,6 +34,8 @@ What the converter must know about one program.
   when the program does not need more than one thread.
 - `session_function`: the function `f(io, module, texts)` that runs and prints the texts of a session,
   or `nothing` when the program has none. [`SessionCode.jl`](SessionCode.jl) says what it becomes.
+- `method_lists`: the files with the lists of methods, by the names of the lists. A list has the
+  methods that one use of the program runs. [`MethodList.jl`](MethodList.jl) reads and writes it.
 """
 struct ProgramRules
     name::String
@@ -46,14 +48,15 @@ struct ProgramRules
     replacements::Vector{String}
     has_one_thread::Bool
     session_function::Union{Symbol, Nothing}
+    method_lists::Dict{String, String}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}()) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists)
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,
