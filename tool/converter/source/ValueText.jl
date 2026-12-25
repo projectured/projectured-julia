@@ -302,7 +302,7 @@ function write_dot!(c::Conversion, x::Expr)
     meaning = find_global(c, x)
     meaning === nothing || return write_global!(c, meaning)
     field = items[2]
-    named = field == QuoteNode(:wrapper) ? find_named_type(c, items[1]) : nothing
+    named = field == QuoteNode(:wrapper) ? find_typename_argument(c, items[1]) : nothing
     named === nothing || return write_plain_type!(c, named)
     if field isa QuoteNode && field.value isa Symbol
         field.value in c.names.property_names && add_need!(c, (Base, :getproperty), 2)
@@ -312,7 +312,7 @@ function write_dot!(c::Conversion, x::Expr)
 end
 
 "The type `T` of `Base.typename(T)` or of `T.name`, or `nothing` for other code."
-function find_named_type(c::Conversion, x)
+function find_typename_argument(c::Conversion, x)
     is_typename_call(c, x) && return x.args[2]
     return get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(:name) ? x.args[1] : nothing
 end
@@ -593,6 +593,8 @@ function write_constructor!(c::Conversion, value, arguments)
     plain = Base.unwrap_unionall(value)
     thing = plain isa DataType ? (plain.name.module, plain.name.name) : nothing
     thing === nothing || !is_own_thing(c.names, thing) || add_need!(c, thing, count_values(arguments))
+    name = find_constructor_name(c.names, value)
+    name === nothing || return name
     value isa Type && value <: Tuple && add_reason!(c, :library_type, "Tuple(items)")      # Giulia writes each tuple with its parts
     # A channel of `Nothing` takes only `nothing`, so an open one gives the same values.
     return write_called_type!(c, value === Channel{Nothing} ? Channel : value)

@@ -231,6 +231,14 @@ const OWN_METHOD_FUNCTIONS = Set{Any}([
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
     isequal, hash, iterate, getproperty, setproperty!])
 
+"""
+The functions of the language that Giulia calls with one count of arguments, which has the object
+too. `iterate` has the count 0, because it has two. In Julia, some of them take more arguments, and
+the checker of Giulia refuses such a call.
+"""
+const LANGUAGE_COUNTS = Dict{Any, Int}(length => 1, lastindex => 1, eachindex => 1, copy => 1, pop! => 1, popfirst! => 1,
+    push! => 2, getindex => 2, setindex! => 3, iterate => 0)
+
 "The functions of Julia that only go through the values of a list, so another list with the same values gives the same result."
 const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
 

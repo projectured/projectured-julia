@@ -30,11 +30,18 @@ needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return
     get_head(x) === :block && (parts = filter(part -> !(part isa LineNumberNode), x.args); length(parts) > 1 || any(needs_lines, parts)) ||
     is_local_function(x)
 
+"The change `list[place] = value` of a call `setindex!(list, value, place)` whose value nothing uses, or the same code. Giulia has no call of `setindex!`."
+function write_index_change(c::Conversion, x::Expr)
+    x.head === :call && length(x.args) >= 4 && has_meaning(c, x.args[1], setindex!) && all(is_simple, x.args[3:end]) || return x
+    return Expr(:(=), Expr(:ref, x.args[2], x.args[4:end]...), x.args[3])
+end
+
 function write_statement!(c::Conversion, x, goal::Goal)
     x isa LineNumberNode && return nothing
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
     x = join_type_tests(c, x)
+    goal === nothing && (x = write_index_change(c, x))
     head, items = x.head, x.args
     if is_local_function(x)
         write_local_function!(c, x)

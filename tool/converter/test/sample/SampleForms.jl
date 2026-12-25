@@ -899,6 +899,38 @@ find_color(name) = get_color(Val(name))
 is_named_type(type) = (type isa DataType || type isa UnionAll) && nameof(type) === :Holder
 has_choice(size) = hasmethod(print_choice, Tuple{Val{:dark}, typeof(size)})
 
+struct Pack{A, B}
+    first::A
+    second::B
+end
+const NumberPack = Pack{<:Any, Int}
+NumberPack(items::Vector) = Pack{Any, Int}(items[1], length(items))
+NumberPack(first) = NumberPack(Any[first, first])
+pack_twice(value) = NumberPack(value)
+make_wide_shape(width::Int) = Shape(2 * width)
+
+# A macro writes such methods for each function of a list.
+struct Crowd
+    members::Vector{Any}
+end
+Base.length(crowd::Crowd, items...; options...) = length(getfield(crowd, :members), items...; options...)
+Base.getindex(crowd::Crowd, items...; options...) = getindex(getfield(crowd, :members), items...; options...)
+Base.setindex!(crowd::Crowd, items...; options...) = (setindex!(getfield(crowd, :members), items...; options...); crowd)
+Base.push!(crowd::Crowd, items...; options...) = (push!(getfield(crowd, :members), items...; options...); crowd)
+Base.pop!(crowd::Crowd, items...; options...) = pop!(getfield(crowd, :members), items...; options...)
+Base.iterate(crowd::Crowd, items...; options...) = iterate(getfield(crowd, :members), items...; options...)
+function change_crowd(first)
+    crowd = Crowd(Any[first, "b"])
+    push!(crowd, 3)
+    crowd[2] = length(crowd)
+    last = pop!(crowd)
+    texts = String[]
+    for member in crowd
+        push!(texts, string(member))
+    end
+    return string(texts[1], texts[2], last, crowd[1])
+end
+
 struct Length{T}
     size::T
     unit::String

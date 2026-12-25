@@ -292,6 +292,13 @@ function test_forms()
         @test SampleProgram.make_new_value(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
         @test SampleProgram.double_length(3) == SampleProgram.Length{Int}(6, "mm")
     end
+    @testset "a constructor with the name of an abstract type or of a constant" begin
+        @test SampleProgram.make_wide_shape(2).width === 4
+        @test SampleProgram.pack_twice("a").second === 2 && SampleProgram.pack_twice([1, 2, 3]).second === 3
+    end
+    @testset "a method that gives its arguments to a function of the language" begin
+        @test SampleProgram.change_crowd("a") == "a33a"
+    end
     @testset "a value that selects a method" begin
         @test SampleProgram.get_color(Val(:dark)) == "gray" && SampleProgram.find_color(:dark) == "gray"
         @test SampleProgram.find_color(3) == "blue" && SampleProgram.find_color(:light) == "black" && SampleProgram.print_choice(Val(:dark), 2) == "dark2"

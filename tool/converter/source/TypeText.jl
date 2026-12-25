@@ -325,13 +325,38 @@ function count_needed_parameters(value)
     return something(findfirst(has_same_values, 0:count), count + 1) - 1
 end
 
+"Whether the braces of a type of the program have a limit, as in `Box{<:Item,Int}`, and not only types."
+function has_open_braces(value::Type)
+    value isa UnionAll || return false
+    return any(in(find_own_variables(value)), Base.unwrap_unionall(value).parameters[1:count_needed_parameters(value)])
+end
+
+"""
+The name of the function that stands for the constructor of the type `value`, or `nothing` when the
+constructor has the name of its type. In Giulia, a method can have neither the name of an abstract
+type nor a limit in its braces. For the second, the program must have a constant with this type.
+"""
+function find_constructor_name(names::ProgramNames, value)
+    plain = value isa Type ? Base.unwrap_unionall(value) : nothing
+    plain isa DataType && is_own_module(names, plain.name.module) || return nothing
+    owner, name = plain.name.module, plain.name.name
+    if isabstracttype(plain)
+        plain.name.wrapper === value || return nothing
+    else
+        has_open_braces(value) || return nothing
+        is_constant(found) = Base.invokelatest(isdefined, owner, found) && isconst(owner, found) && Base.invokelatest(getglobal, owner, found) === value
+        found = filter!(is_constant, Base.invokelatest(Base.names, owner; all = true))
+        isempty(found) && return nothing
+        name = first(sort!(found))
+    end
+    return get_name(names, (owner, Symbol("make_", name)))
+end
+
 "A type before the arguments of a call or of a method. Giulia takes no limit in its braces there."
 function write_called_type!(c::Conversion, value)
     value isa Type || (add_reason!(c, :type_as_value); return "TypeValue")
     plain = Base.unwrap_unionall(value)
-    if value isa UnionAll && plain isa DataType && is_own_thing(c.names, (plain.name.module, plain.name.name))
-        any(in(find_own_variables(value)), plain.parameters[1:count_needed_parameters(value)]) && add_reason!(c, :type_parameter)
-    end
+    plain isa DataType && is_own_thing(c.names, (plain.name.module, plain.name.name)) && has_open_braces(value) && add_reason!(c, :type_parameter)
     return write_type_value!(c, value)
 end
 

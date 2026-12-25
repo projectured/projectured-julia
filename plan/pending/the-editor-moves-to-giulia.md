@@ -1562,6 +1562,8 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **`a isa S || a isa T`** is `a isa Union{S,T}`. The checker of Giulia then knows the type of `a` behind the test.
 - [x] **`Module` in a type test** goes away, because Giulia has no value that is a module.
 - [x] **A method `(::Type{Box{Int}})(size)`** is the constructor `Box{Int}(size)`. `@document` writes three of them in the part of the key press.
+- [x] **A constructor with the name of an abstract type**, such as `Reference(steps...)`, is the function `make_Reference`. A constructor with a limit in its braces, such as `ICCellVector(items)`, is `make_ICCellVector`. Giulia has no method with such a name.
+- [x] **A method that only gives its `args...` and `kw...` to a function of the language**, as `@forward` writes them for a list, gets the count of arguments that this function takes. A call with another count is then an error of the checker.
 - [x] **`all`, `any` and `count` of a function** take each value that a `for` takes, such as a dictionary, a set and a pair.
 - [x] **`Val`** stays as it is in an argument and in a call, such as `get_palette(::Val{:radix})` and `Val(Symbol(name))`. `T isa UnionAll` stays too. So `_is_list_type` needs no other text.
 - [x] **`Base.typename(T).wrapper`** is `get_type_without_braces(T)`, a question that only Giulia has. A Giulia without it refuses the method.
