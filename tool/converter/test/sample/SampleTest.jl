@@ -262,6 +262,9 @@ function test_forms()
         @test chain.head === 1 && chain.rest.head == "b" && chain.rest.rest isa SampleProgram.ChainEnd
         @test SampleProgram.make_chain(Any[]) isa SampleProgram.ChainEnd
         @test SampleProgram.join_backwards(["a", "b", "c"]) == "cba"
+        labels = [SampleProgram.Label(size, "a") for size in (1, 2, 3)]
+        @test SampleProgram.add_sizes(labels) === 15 && SampleProgram.get_most(labels) === 3 && SampleProgram.get_most_of([5, 7, 6]) === 7
+        @test SampleProgram.join_texts(["a", "b"]) == "/a/b"
         @test SampleProgram.add_mark("a") == "<a" && SampleProgram.show_short(Any[1, "a"]) == "Any[1, \"a\"]"
     end
 

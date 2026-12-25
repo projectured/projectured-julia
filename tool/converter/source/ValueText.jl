@@ -378,7 +378,7 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     is_exact = is_hidden || x.head === :typed_comprehension || isconcretetype(type)
     (is_known && (is_exact || has_support(c, "narrow_list"))) || return write_missing_comprehension!(c, x)
     list = make_variable!(c)
-    body = write_generator_loop(list, generator)
+    body = write_generator_loop(value -> Expr(:call, GlobalRef(Base, :push!), list, value), generator)
     body === nothing && return write_missing_comprehension!(c, x)
     write_line!(c, string(c.locals[list], " = ", element, "[]"))
     write_statement!(c, body, nothing)
@@ -388,14 +388,14 @@ end
 "The generator with the value, inside those of `value for a in x for b in y`."
 get_inner_generator(x) = get_head(x) === :flatten || get_head(x.args[1]) === :generator ? get_inner_generator(x.args[1]) : x
 
-"The loop that puts the values of a generator into the variable `list`, or `nothing` for `value for a in x, b in y`, which gives a matrix."
-function write_generator_loop(list::Symbol, generator)
-    get_head(generator) === :flatten && return write_generator_loop(list, generator.args[1])
+"The loop that runs the code `use(value)` for each value of a generator, or `nothing` for `value for a in x, b in y`, which gives a matrix."
+function write_generator_loop(use::Function, generator)
+    get_head(generator) === :flatten && return write_generator_loop(use, generator.args[1])
     value, parts = generator.args[1], generator.args[2:end]
     has_condition = get_head(parts[1]) === :filter
     has_condition && (value_condition = parts[1].args[1]; parts = parts[1].args[2:end])
     length(parts) == 1 || return nothing
-    body = get_head(value) in (:generator, :flatten) ? write_generator_loop(list, value) : Expr(:call, GlobalRef(Base, :push!), list, value)
+    body = get_head(value) in (:generator, :flatten) ? write_generator_loop(use, value) : use(value)
     body === nothing && return nothing
     has_condition && (body = Expr(:if, value_condition, Expr(:block, body)))
     return Expr(:for, parts[1], Expr(:block, body))
@@ -556,26 +556,56 @@ function write_invoke!(c::Conversion, callee, types, arguments)
     return string("invoke(", name, ", Tuple{", join(texts, ", "), "}, ", write_arguments!(c, arguments), ")")
 end
 
+"The functions of Julia that go through a list from left to right when the call gives a start value, each with the function of its step."
+const FOLD_FUNCTIONS = Dict{Any, Any}(foldl => nothing, foldr => nothing, reduce => nothing, sum => +, maximum => max, minimum => min)
+
 """
-The loop for `foldl(combine, items; init = start)` or its `foldr`, or `nothing` for another form. The
-rule of a closure stands in the loop itself, so its variables have exact types there. In the form
-`:open_start`, the result can change its type in the loop.
+The loop for a call of a function of `FOLD_FUNCTIONS` with `init = start`, or `nothing` for another
+form. The rule of a closure or of a generator stands in the loop itself, so its variables have exact
+types there. In the form `:open_start`, the result can change its type in the loop.
 """
 function find_fold(c::Conversion, value, arguments)
     plain = filter(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
     words = [word for argument in arguments if get_head(argument) in (:parameters, :kw) for word in (argument.head === :kw ? (argument,) : argument.args)]
-    length(plain) == 2 && get_head(plain[2]) !== :... && length(words) == 1 && get_head(words[1]) === :kw && words[1].args[1] === :init || return nothing
-    combine, items = plain
-    names, rule = [gensym("left"), gensym("right")], nothing
-    if get_head(combine) === :->
-        names, rule = get_signature_arguments(combine.args[1]), combine.args[2]
-        length(names) == 2 && all(name -> name isa Symbol, names) && !has_return(rule) && !mentions_name(items, names) || return nothing
-    end
-    rule = something(rule, Expr(:call, combine, names...))
-    result, item = value === foldl ? names : reverse(names)
+    length(words) == 1 && get_head(words[1]) === :kw && words[1].args[1] === :init && !any(argument -> get_head(argument) === :..., plain) || return nothing
     start = :open_start in c.forms ? Expr(:support, "open_value", words[1].args[2]) : words[1].args[2]
-    set_result, change_result = Expr(:(=), result, start), Expr(:(=), result, rule)
-    value === foldl && return Expr(:let, set_result, Expr(:block, Expr(:for, Expr(:(=), item, items), Expr(:block, change_result)), result))
+    step = FOLD_FUNCTIONS[value]
+    if step === nothing
+        return length(plain) == 2 ? write_fold(c, plain..., start, value === foldr) : nothing
+    end
+    result = gensym("result")
+    change(item) = Expr(:(=), result, Expr(:call, step, result, item))
+    if length(plain) == 1
+        item = gensym("item")
+        loop = get_head(plain[1]) in (:generator, :flatten) ? write_generator_loop(change, plain[1]) : Expr(:for, Expr(:(=), item, plain[1]), Expr(:block, change(item)))
+    elseif length(plain) == 2
+        rule = take_rule(plain[1], ["item"])
+        loop = rule === nothing ? nothing : Expr(:for, Expr(:(=), rule[1][1], plain[2]), Expr(:block, change(rule[2])))
+    else
+        return nothing
+    end
+    return loop === nothing ? nothing : Expr(:let, Expr(:(=), result, start), Expr(:block, loop, result))
+end
+
+"The names of the arguments and the code of the function `rule`, for a place in a loop, or `nothing` for a closure of another form. Another function than a closure gets the names `defaults`."
+function take_rule(rule, defaults)
+    if get_head(rule) !== :->
+        names = gensym.(defaults)
+        return names, Expr(:call, rule, names...)
+    end
+    names = get_signature_arguments(rule.args[1])
+    return length(names) == length(defaults) && all(name -> name isa Symbol, names) && !has_return(rule.args[2]) ? (names, rule.args[2]) : nothing
+end
+
+"The loop for `foldl(combine, items; init = start)`, or for its `foldr` from the last item to the first one."
+function write_fold(c::Conversion, combine, items, start, is_from_right::Bool)
+    rule = take_rule(combine, ["left", "right"])
+    rule === nothing && return nothing
+    names, value = rule
+    mentions_name(items, names) && return nothing
+    result, item = is_from_right ? reverse(names) : names
+    set_result, change_result = Expr(:(=), result, start), Expr(:(=), result, value)
+    is_from_right || return Expr(:let, set_result, Expr(:block, Expr(:for, Expr(:(=), item, items), Expr(:block, change_result)), result))
     list, place = gensym("list"), gensym("place")
     bindings = Expr(:block, Expr(:(=), list, simplify_iterated(c, items, false)), set_result, Expr(:(=), place, Expr(:call, length, list)))
     step = Expr(:block, Expr(:let, Expr(:(=), item, Expr(:ref, list, place)), Expr(:block, change_result)), Expr(:(=), place, Expr(:call, -, place, 1)))
@@ -607,7 +637,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         arguments = Any[simplify_iterated(c, argument, place == 1 && length(arguments) > 1) for (place, argument) in enumerate(arguments)]
         length(arguments) == 2 && get_head(arguments[2]) === :support && (arguments[1] = add_number_type(arguments[1]))
     end
-    fold = value in (foldl, foldr) ? find_fold(c, value, arguments) : nothing
+    fold = haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
     value === repr && (arguments = map(write_repr_context, arguments))
     if value === isnothing && length(arguments) == 1 && !has_splat

@@ -797,6 +797,10 @@ end
 "The hash of all fields."
 hash_fields(value::T, seed::UInt) where {T} = foldl((sum, place) -> hash(getfield(value, place), sum), 1:fieldcount(T); init = seed)
 make_chain(items) = foldr(ChainLink, items; init = ChainEnd())
+add_sizes(items) = sum(item.size for item in items if item.size > 1; init = 10)
+get_most(items) = maximum(item -> item.size, items; init = 0)
+get_most_of(sizes) = maximum(sizes; init = 1)
+join_texts(texts) = reduce((text, other) -> string(text, "/", other), texts; init = "")
 get_mark() = "<"
 add_mark(text::String) = get_mark() * text
 show_short(items) = repr(items; context = :limit => true)

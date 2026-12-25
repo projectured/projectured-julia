@@ -1543,7 +1543,7 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **`AbstractVector` and `AbstractVector{T}`** stay as they are, also above a struct. The checker of a Giulia without own lists refuses them.
 - [x] **The abstract types of the library of Giulia**, such as `AbstractDict`, and its types that Julia has in `Core`, such as `Pair`, are types that Giulia has.
 - [x] **`String(value)`** stays as it is, and the checker of Giulia decides.
-- [x] **`foldl` and `foldr` with a start value** are loops. The kernel, the platform and the JSON domain have 24 such folds.
+- [x] **`foldl`, `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value** are loops. With a start value, Julia goes through each list from left to right, so the loop gives the same number also for `Float64`.
 - [x] **A product of two texts**, such as `get_mark() * text`, is `multiply_or_join(a, b)` when Giulia says that the values are texts. This is a new support function.
 - [x] **`context = :limit => true` of a `repr`** is an `IOContext` with this pair.
 - [x] **The check in the constructor of a document** has a replacement without the conversion of Julia: a value of another type throws a `DeclaredTypeMismatchException`. The owner approved this on 2026-12-25. In one key press and in the 127 tests, no value needs this conversion.
