@@ -212,3 +212,17 @@ Two facts from the test of the command on 2026-12-26, for the control:
   checks this in each run.
 - **The control compiles much source that the key press does not use.** It has 7 packages outside of the standard library, 593 files, 169,618 lines and 31,043
   methods. The converted text has only the definitions that the key press reaches. So a compile of the control is no measure for the converted text.
+
+A trial with the converted text of 2026-12-25, 23:58, on 2026-12-26. The text was not complete for Giulia, and the measure module in it was changed by hand. So the trial
+tests only the command:
+
+- The text works as one package in Julia: 55,572 lines and 6,950 methods. No definition needed a change.
+- Its document and its picture are equal to those of the original packages after 500 and after 1,000 keys.
+- All 129 tests of the text pass in Julia.
+- The three edits exist in the text with the same words as in the original packages, so both programs get equal edits.
+- The first comparison found a fault of the command: a value of an `@enum` has no field in Julia and is a struct in the text. The command wrote no number for the 30
+  layout directions of the picture. It writes their numbers now.
+
+**The tests in Julia.** Julia does not know which tests an edit can change, so it runs all of them after each edit. The tests compile when they run, as in each package of
+Julia. The rows are: the first run with the compile of the program, the first run with the compiled program, a run again in the same process, a run after an edit in a new
+process, and a run after an edit in an open session with Revise.
