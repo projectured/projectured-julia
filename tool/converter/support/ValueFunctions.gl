@@ -84,6 +84,15 @@ function multiply_or_join(left::String, right::String)::String
     return string(left, right)
 end
 
+# `Returns(value)`: the function that gives this value for each argument. A call of a value has no keywords in Giulia.
+# No empty line stands between the two definitions, so the converter takes them as one.
+struct Returns{T} <: Function
+    value::T
+end
+function (returns::Returns)(items...)
+    return returns.value
+end
+
 # The value of a `return` inside a `try` that gives a variable its value.
 struct ReturnedValue
     value::Any

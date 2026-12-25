@@ -921,6 +921,10 @@ struct TagHolder{T}
 end
 list_pages(holders::Vector{TagHolder}) = [Page(holder.tag) for holder in holders]
 
+make_corner(x) = NamedTuple{(:x, :y)}((x, 1))
+make_no_corner() = NamedTuple{()}(())
+list_answers(items) = apply_to_all(Returns(false), items)
+
 # A macro writes such methods for each function of a list.
 struct Crowd
     members::Vector{Any}

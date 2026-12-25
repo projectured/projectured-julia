@@ -300,6 +300,10 @@ function test_forms()
         pages = SampleProgram.list_pages(SampleProgram.TagHolder[SampleProgram.TagHolder{Int}(SampleProgram.PlainTag(3))])
         @test pages isa Vector{SampleProgram.Page{SampleProgram.PlainTag{Int}}} && pages[1].tag.value === 3
     end
+    @testset "tuples with names from a macro, and a function that gives one value" begin
+        @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && isempty(SampleProgram.make_no_corner())
+        @test SampleProgram.list_answers([1, 2]) == Any[false, false]
+    end
     @testset "a method that gives its arguments to a function of the language" begin
         @test SampleProgram.change_crowd("a") == "a33a"
     end

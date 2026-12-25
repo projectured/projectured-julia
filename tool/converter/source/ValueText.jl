@@ -487,6 +487,8 @@ function write_call!(c::Conversion, x::Expr)::String
     callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
     get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_new_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
     if get_head(callee) === :curly
+        named = find_named_parts(c, callee, arguments)
+        named === nothing || return write_value!(c, named)
         filled = mentions_name(callee, keys(c.locals)) ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
         filled === nothing || return write_value!(c, filled)
         type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
@@ -586,6 +588,16 @@ function write_filled_dictionary(callee, pairs)
     entries = [(compute_part!(pair.args[2], "key"), compute_part!(pair.args[3], "value")) for pair in pairs]
     writes = [Expr(:(=), Expr(:ref, dictionary, key), value) for (key, value) in entries]
     return Expr(:let, Expr(:block), Expr(:block, lines..., Expr(:(=), dictionary, Expr(:call, callee)), writes..., dictionary))
+end
+
+"The code `(; a = x)` for `NamedTuple{(:a,)}((x,))`, which a macro writes, or `nothing` for a call where the names or the values do not stand in the code."
+function find_named_parts(c::Conversion, callee, arguments)
+    has_meaning(c, callee.args[1], NamedTuple) && length(callee.args) == 2 && length(arguments) == 1 || return nothing
+    names, values = callee.args[2], arguments[1]
+    is_written(x) = get_head(x) === :tuple && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args)
+    is_written(names) && is_written(values) && length(names.args) == length(values.args) || return nothing
+    all(name -> name isa QuoteNode && name.value isa Symbol, names.args) || return nothing
+    return Expr(:tuple, Expr(:parameters, (Expr(:kw, name.value, value) for (name, value) in zip(names.args, values.args))...))
 end
 
 "The type that a call makes a value of. The call needs a method of this type."
