@@ -352,22 +352,38 @@ end
 """
 A `try` that gives a variable its value. In Giulia, a variable that gets its first value inside
 a `try` has none after it. So the `try` stands in a closure, which gives the value back.
+A `return` inside the `try` gives a `ReturnedValue` back, and the method returns what it holds.
 """
 function write_try_value!(c::Conversion, x::Expr, goal::String)
-    if has_jump_out(x)
+    has_return = has_jump_out(x, (:return,))
+    if has_jump_out(x, (:break, :continue)) || has_return && !has_support(c, "ReturnedValue")
         add_reason!(c, :try_in_value)
         return write_try!(c, x.args, goal)
     end
-    write_line!(c, string(goal, " = ", keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, x)))), "()"))
-    return nothing
+    call = string(keep_value!(c, write_closure!(c, Expr(:function, Expr(:tuple), Expr(:block, mark_returns(x))))), "()")
+    has_return || return write_line!(c, string(goal, " = ", call))
+    value = keep_value!(c, call)
+    write_line!(c, string("if ", value, " isa ReturnedValue"))
+    write_line!(c, string("    return ", value, ".value"))
+    write_line!(c, "end")
+    return write_line!(c, string(goal, " = ", value))
 end
 
-"Whether `x` has a jump out of it. The jump of a loop inside stays there, and so does the `return` of a closure."
-function has_jump_out(x, is_loop::Bool = false)
-    x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.head in (:quote, :inert)) || return false
-    x.head === :return && return true
-    x.head in (:break, :continue) && return !is_loop
-    return any(part -> has_jump_out(part, is_loop || x.head in (:for, :while)), x.args)
+"Whether `x` is code with jumps of its own: no closure, no function and no quoted code."
+has_own_jumps(x) = x isa Expr && !is_closure(x) && !is_local_function(x) && !(x.head in (:quote, :inert))
+
+"Whether `x` has a jump out of it, of the kinds in `heads`. The jump of a loop inside stays there, and so does the `return` of a closure."
+function has_jump_out(x, heads = (:return, :break, :continue), is_loop::Bool = false)
+    has_own_jumps(x) || return false
+    x.head in heads && (x.head === :return || !is_loop) && return true
+    return any(part -> has_jump_out(part, heads, is_loop || x.head in (:for, :while)), x.args)
+end
+
+"The code `x`, in which each `return` out of it gives a `ReturnedValue`."
+function mark_returns(x)
+    has_own_jumps(x) || return x
+    parts = map(mark_returns, x.args)
+    return x.head === :return ? Expr(:return, Expr(:support, "ReturnedValue", isempty(parts) ? nothing : only(parts))) : Expr(x.head, parts...)
 end
 
 "The variables of a `let` are new ones, and each value can read the variables before it."

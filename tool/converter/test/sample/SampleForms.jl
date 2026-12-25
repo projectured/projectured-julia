@@ -211,6 +211,28 @@ function find_divisor(x::Int, y::Int)
     return value + 1
 end
 
+function read_count(text::String, other)
+    count = try
+        parse(Int, text)
+    catch
+        return other
+    end
+    return count + 1
+end
+
+function find_reading(texts::Vector{String})
+    for text in texts
+        reading = try
+            text == "" && return
+            parse(Int, text)
+        catch
+            0
+        end
+        reading > 0 && return reading
+    end
+    return -1
+end
+
 function shadow_let(x::Int)
     y = let x = x + 1, z = x
         y = x + z
@@ -337,6 +359,71 @@ mutable struct LateValue{T}
     LateValue{T}() where {T} = new{T}()
 end
 
+"Shelves of four kinds. The head of this struct has two lines in the files of Giulia, and its limits have braces of their own."
+struct ShelfWall{FirstShelf <: Shelf{Int}, SecondShelf <: Shelf{String}, ThirdShelf <: Shelf{Any}, LastShelf <: Shelf}
+    first_shelf::FirstShelf
+    second_shelf::SecondShelf
+    third_shelf::ThirdShelf
+    last_shelf::LastShelf
+end
+
+get_wall_key(wall::ShelfWall) = wall.first_shelf.key + wall.last_shelf.key
+
+"Two parts whose types become the types of the struct. The constructor makes the struct in two places."
+struct Couple{A, B}
+    first_part::A
+    last_part::B
+    function Couple(first_part, last_part; is_swapped::Bool = false)
+        is_swapped && return new{typeof(last_part), typeof(first_part)}(last_part, first_part)
+        return new{typeof(first_part), typeof(last_part)}(first_part, last_part)
+    end
+end
+
+has_text_first(couple) = couple isa Couple{String}
+
+"A key with a label. The constructor gives a value of one of three types."
+struct Tile{A, B <: Shape}
+    key::A
+    shape::B
+    function Tile(key, shape)
+        key isa Int && shape isa Box && return new{Int, Box}(key, shape)
+        shape === nothing && return new{Any, Shape}(key, Box(0))
+        return new{typeof(key), typeof(shape)}(key, shape)
+    end
+end
+
+# ── own properties and an own comparison ──
+
+"A count with an own `setproperty!`, which also counts the writes, and with a property that is no field."
+mutable struct Tally
+    count::Int
+    writes::Int
+end
+
+function Base.setproperty!(tally::Tally, name::Symbol, value)
+    setfield!(tally, :writes, getfield(tally, :writes) + 1)
+    return setfield!(tally, name, value)
+end
+
+Base.getproperty(tally::Tally, name::Symbol) = name === :double ? 2 * getfield(tally, :count) : getfield(tally, name)
+
+function count_twice!(tally::Tally)
+    tally.count = 4
+    tally.count += 1
+    return (tally.count, tally.double, tally.writes)
+end
+
+"Whether two shapes of one type have equal fields. Here `T` is always the type of `a`."
+have_equal_fields(a::T, b::T) where {T <: Shape} = all(place -> getfield(a, place) == getfield(b, place), 1:fieldcount(T))
+compare_shapes(shapes) = typeof(shapes[1]) === typeof(shapes[2]) && have_equal_fields(shapes[1], shapes[2])
+
+"A value of any type. Two of them are equal when their values are equal."
+struct Wrapped
+    value::Any
+end
+
+Base.:(==)(a::Wrapped, b::Wrapped) = a.value == b.value
+
 # ── questions about types and fields, and prints ──
 
 "An entry that its maker fills later. Giulia has a field without a value in a struct that can change."
@@ -400,6 +487,15 @@ function use_lamp()
     lamp.state = LampState(5)
     return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken)
 end
+
+"Defines a function that reads a hidden constant."
+macro define_limit(name, limit)
+    hidden = gensym(:limit)
+    return esc(:(const $hidden = $limit; $name() = $hidden))
+end
+
+@define_limit get_lower_limit 3
+@define_limit get_upper_limit 8
 
 "Defines a function with a docstring, and a method of `apply_power` by the type of this function."
 macro define_power(name, power)
@@ -520,6 +616,13 @@ check_count(count::Int) = (@assert count == 1; "one")
 const RATIO = 2.5
 const LETTER = 'q'
 const BELL = '\a'
+const SMALL_BOX = Box(3)
+const WIDE_LABEL = Label(SMALL_BOX.width + 1, "wide")
+const RUN_NAME = gensym(:run)
+
+get_small_width() = SMALL_BOX.width
+is_small_box(box) = box === SMALL_BOX
+get_wide_label() = WIDE_LABEL
 get_constants() = (RATIO * 2, LETTER)
 
 # ── sets ──
@@ -685,6 +788,35 @@ end
 repeat_twice() = string(repeat_letter("a"), repeat_letter("b"; length = 3))
 get_empty_type() = Union{}
 
+get_stored_type(T) = T
+get_stored_type(::Type{Label}) = Texts
+get_changed_type() = get_stored_type(Label)
+get_kept_type() = get_stored_type(Box)
+get_run_type(value) = get_stored_type(typeof(value))
+
+# ── folds ──
+
+abstract type Chain end
+struct ChainEnd <: Chain end
+struct ChainLink <: Chain
+    head::Any
+    rest::Chain
+end
+
+"The hash of all fields."
+hash_fields(value::T, seed::UInt) where {T} = foldl((sum, place) -> hash(getfield(value, place), sum), 1:fieldcount(T); init = seed)
+make_chain(items) = foldr(ChainLink, items; init = ChainEnd())
+add_sizes(items) = sum(item.size for item in items if item.size > 1; init = 10)
+get_most(items) = maximum(item -> item.size, items; init = 0)
+get_most_of(sizes) = maximum(sizes; init = 1)
+join_texts(texts) = reduce((text, other) -> string(text, "/", other), texts; init = "")
+list_sizes(texts) = Dict{String, Any}(string("size of ", text) => length(text) for text in texts if text != "")
+count_letters(texts::Vector{String}) = Dict(text => length(text) for text in texts)
+get_mark() = "<"
+add_mark(text::String) = get_mark() * text
+show_short(items) = repr(items; context = :limit => true)
+join_backwards(items) = foldr((item, text) -> string(text, item), items, init = "")
+
 # ── sessions ──
 
 "Runs each text of a session, and prints it with its value. A text that starts with `#` has none."
@@ -701,6 +833,8 @@ function print_session(io::IO, layer::Module, texts::Vector{String})
 end
 
 get_first_field(value) = getfield(value, 1)
+
+find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 
 get_side(box::Box) = box.width
 get_side(::Slot) = stop_first("a slot has no side")

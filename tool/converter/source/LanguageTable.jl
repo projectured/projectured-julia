@@ -100,7 +100,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :method_of_abstract_type => ReasonRow("a method with the name of an abstract type", "no plan"),
     :module_as_value => ReasonRow("a module as a value", "a rule of Giulia"),
     :jump_in_value => ReasonRow("a `return` inside the default value of an argument", "the converter"),
-    :try_in_value => ReasonRow("a `try` that gives a variable its value and has a jump out of it", "the converter"),
+    :try_in_value => ReasonRow("a `try` that gives a variable its value and has a `break` or a `continue` out of it", "the converter"),
     :break_of_two_loops => ReasonRow("a `break` in a loop over two lists", "the converter"),
     :top_level_code => ReasonRow("code at the top level", "the converter"),
     :old_replacement => ReasonRow("a replacement that is older than its definition", "the converter"),
@@ -117,7 +117,7 @@ values. Each row has the form of the message and the kind of the reason.
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" is not in the language yet: part 3 of step 4 " => :open_type_parameter,
     r"^the type (Type|Val)\b.* is not in the language yet: " => :type_as_argument,
-    r"^the type .* as a value is not in the language yet: " => :type_as_value,
+    r"^the type .* as a value is not in the language yet: |^a union is no value in the language|^\S+ is a variable here$" => :type_as_value,
     r": write a tuple with names as " => :named_tuple_call,
     r" without a type, and this place uses it|^the value of a keyword gives |^`new` needs a type for each type parameter " => :type_parameter,
     r" takes only a type below | accept the same calls, and Julia | the default constructor| in braces, because | gives types to a type that has a limit " => :type_parameter,
@@ -138,6 +138,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^only the run knows whether .* by the types in a tuple" => :open_tuple_call,
     r"only a variable, a field or an element can get a value" => :global_state,
     r"^a path reads \S+ before it has a value$" => :closure_before_value,
+    r"^write `String\(copy\(bytes\)\)`, because " => :library_function,
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,
@@ -147,7 +148,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
-    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call)
+    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
+    :open_loop => :exact_range, :type_of_variable => :open_start, :text_operation => :open_product)
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
@@ -204,7 +206,8 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     getfield => "getfield", setfield! => "setfield!", isdefined => "isdefined", hasfield => "hasfield",
     fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount",
     nameof => "nameof", supertype => "supertype", isabstracttype => "isabstracttype", isconcretetype => "isconcretetype",
-    isstructtype => "isstructtype", ismutabletype => "ismutabletype")
+    isstructtype => "isstructtype", ismutabletype => "ismutabletype",
+    getproperty => "getproperty", setproperty! => "setproperty!", hasproperty => "hasproperty", propertynames => "propertynames")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
 const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror])
@@ -216,7 +219,7 @@ const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
 const OWN_METHOD_FUNCTIONS = Set{Any}([
     setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
-    isequal, hash, iterate])
+    isequal, hash, iterate, getproperty, setproperty!])
 
 "The functions of Julia that only go through the values of a list, so another list with the same values gives the same result."
 const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
@@ -231,7 +234,7 @@ for (kind, names) in (
         :program_question => (:methods, :which, :parentmodule, :names, :return_types, :code_typed, :methodswith,
                               :invoke_in_world, :get_world_counter, :getglobal, :moduleroot, :typeintersect, :typejoin,
                               :pkgdir, :pathof),
-        :field_by_name => (:getproperty, :setproperty!, :fieldtypes, :fieldname, :nfields, :hasproperty, :propertynames),
+        :field_by_name => (:fieldtypes, :fieldname, :nfields),
         :evaluation => (:eval, :include_string, :parseall, :evalfile, :include),
         :task => (:schedule, :wait, :notify, :yield, :lock, :unlock, :trylock, :islocked, :current_task,
                   :task_local_storage, :istaskdone, :istaskfailed, :istaskstarted, :fetch, :put!, :take!, :bind,

@@ -127,6 +127,8 @@ function test_forms()
         @test SampleProgram.choose_branch(1) == "smally"
         @test SampleProgram.read_until([1, 2, 3, 9], 9) == 4
         @test SampleProgram.find_divisor(7, 2) == 4 && SampleProgram.find_divisor(7, 0) == 0
+        @test SampleProgram.read_count("4", 9) == 5 && SampleProgram.read_count("a", "none") == "none"
+        @test SampleProgram.find_reading(["a", "3", ""]) == 3 && SampleProgram.find_reading(["a", "", "3"]) === nothing && SampleProgram.find_reading(["a"]) == -1
         @test SampleProgram.shadow_let(3) == (3, 16, 3)
         @test SampleProgram.chain(String[], 0) == "falsea"
         @test SampleProgram.chain(String[], 5) == "trueab"
@@ -142,6 +144,11 @@ function test_forms()
     @testset "other forms" begin
         @test SampleProgram.push_all!([5], 7) == 6
         @test SampleProgram.get_first_field(Label(3, "a")) == 3 && SampleProgram.get_first_field(Texts(["b"])) == ["b"]
+        @test SampleProgram.find_field_place(Label(3, "a"), :other) == 0
+        @test SampleProgram.find_field_place(Texts(["b"]), fieldnames(Texts)[1]) == 1 && SampleProgram.find_field_place(Label(3, "a"), fieldnames(Label)[2]) == 2
+        @test SampleProgram.get_changed_type() === Texts && SampleProgram.get_kept_type() === Box && SampleProgram.get_run_type(Box(1)) === Box
+        @test SampleProgram.get_small_width() == 3 && SampleProgram.is_small_box(Box(3)) && !SampleProgram.is_small_box(Box(4))
+        @test SampleProgram.get_wide_label() === Label(4, "wide")
         @test SampleProgram.raise_level() == 2 && SampleProgram.read_level() == 1
         @test SampleProgram.call_box(Box(2)) == 6
         @test SampleProgram.stop_or_give(3) == 3
@@ -158,6 +165,23 @@ function test_forms()
         @test SampleProgram.count_pair(Box(1), Box(2)) == 2
         @test length(SampleProgram.OpenDrawer(1, "a", nothing).items) == 2
         @test SampleProgram.get_first_width(SampleProgram.double_shape(Box(4))) == 4
+        @test SampleProgram.make_shape(Box, 2).width == 2 && SampleProgram.make_any(Box, 3) isa Box
+        shelves = SampleProgram.ShelfWall(SampleProgram.Drawer(1, 1), SampleProgram.Drawer(2, "a"), SampleProgram.OpenDrawer(3), SampleProgram.Drawer(4, 'a'))
+        @test SampleProgram.get_wall_key(shelves) == 5
+        couple = SampleProgram.Couple(1, "a")
+        @test couple.first_part == 1 && couple isa SampleProgram.Couple{Int, String} && !SampleProgram.has_text_first(couple)
+        @test SampleProgram.has_text_first(SampleProgram.Couple(1, "a"; is_swapped = true))
+        @test SampleProgram.Tile(1, Box(2)) isa SampleProgram.Tile{Int, Box} && SampleProgram.Tile(1, nothing) isa SampleProgram.Tile{Any, SampleProgram.Shape}
+        @test SampleProgram.Tile("a", Box(2)) isa SampleProgram.Tile{String, Box} && SampleProgram.Tile("a", Box(2)).shape.width == 2
+    end
+
+    @testset "own properties and an own comparison" begin
+        gauge = SampleProgram.Gauge([3, 4])
+        @test SampleProgram.get_gauge_level(gauge) == 3
+        @test SampleProgram.count_twice!(SampleProgram.Tally(1, 0)) == (5, 10, 2)
+        @test SampleProgram.compare_shapes(SampleProgram.Shape[Box(1), Box(1)]) && !SampleProgram.compare_shapes(SampleProgram.Shape[Box(1), Box(2)])
+        @test SampleProgram.Wrapped(1) == SampleProgram.Wrapped(1.0) && SampleProgram.Wrapped("a") != SampleProgram.Wrapped(1)
+        @test SampleProgram.Wrapped(SampleProgram.Wrapped("a")) == SampleProgram.Wrapped(SampleProgram.Wrapped("a"))
     end
 
     @testset "lists" begin
@@ -232,6 +256,22 @@ function test_forms()
         @test SampleProgram.repeat_twice() == "aabbb"
     end
 
+    @testset "folds" begin
+        @test SampleProgram.hash_fields(SampleProgram.Label(3, "a"), UInt(7)) == hash("a", hash(3, UInt(7)))
+        chain = SampleProgram.make_chain(Any[1, "b"])
+        @test chain.head === 1 && chain.rest.head == "b" && chain.rest.rest isa SampleProgram.ChainEnd
+        @test SampleProgram.make_chain(Any[]) isa SampleProgram.ChainEnd
+        @test SampleProgram.join_backwards(["a", "b", "c"]) == "cba"
+        labels = [SampleProgram.Label(size, "a") for size in (1, 2, 3)]
+        sizes = SampleProgram.list_sizes(["ab", "", "abc"])
+        @test length(sizes) == 2 && sizes["size of ab"] == 2 && sizes["size of abc"] == 3
+        letters = SampleProgram.count_letters(["ab", "c", "ab"])
+        @test length(letters) == 2 && letters["ab"] === 2
+        @test SampleProgram.add_sizes(labels) === 15 && SampleProgram.get_most(labels) === 3 && SampleProgram.get_most_of([5, 7, 6]) === 7
+        @test SampleProgram.join_texts(["a", "b"]) == "/a/b"
+        @test SampleProgram.add_mark("a") == "<a" && SampleProgram.show_short(Any[1, "a"]) == "Any[1, \"a\"]"
+    end
+
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end
@@ -239,6 +279,7 @@ function test_forms()
     @testset "definitions of a macro" begin
         @test SampleProgram.use_lamp() == (true, true, true)
         @test SampleProgram.double_square(3) == 18
+        @test (SampleProgram.get_lower_limit(), SampleProgram.get_upper_limit()) == (3, 8)
         @test SampleProgram.count_versions(3) == 4
     end
 end

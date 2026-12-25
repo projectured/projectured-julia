@@ -1523,6 +1523,46 @@ A test waits when Giulia does not have a method that the test calls. **No test g
 - **`==` with a written result type.** With own properties, Giulia needs `::Bool` for an own `==` that compares open values. The converter does not write it yet.
 - **`Val`.** Only `find_palette` and `get_palette(::Val{:radix})` need it.
 
+### The forms for own properties and constructors
+
+> **Status (2026-12-25):** the owner approved the start of this work on a local branch. The land waits for the word of the owner, and for the fourth shared entry of Giulia on its `main`.
+
+Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the fourth shared entry on. The converter writes these forms:
+
+- [x] **An own `getproperty` and `setproperty!`** are methods in Giulia too. A field keeps its name.
+- [x] **`f(::Type{T})`** stays as it is. The checker of Giulia refuses the places that it does not have, such as a field with this type.
+- [x] **`new{typeof(a), typeof(b)}(a, b)`** stays as it is.
+- [x] **An own `==` or `isequal`** gets the result type `Bool` when Giulia asks for a written one.
+- [x] **A type parameter that is always the type of an argument** is `typeof(a)` where the method uses it as a value. In `f(a::T, b::T) where {T}` both are the same. Giulia does not take `T` as a value where only the run knows it. A `T` that also stands inside another type, as in `f(a::T, items::Vector{T})`, stays `T`, because it can be a type above that of `a`.
+- [x] **A range with an open end in a `for`** has `Int[value][1]` as its end. This takes each whole number that fits into an `Int`, as Julia does.
+- [x] **The argument of a closure for the numbers of a range** has the type `Int`.
+- [x] **The head of a struct with many type parameters** has more than one line in the files of Giulia. The converter lost the numbers of its fields.
+- [x] **A union or a variable as a type value** stays as it is, and the checker of Giulia decides. The branch of Giulia with unions as values takes them.
+- [x] **A function that computes a type from types**, such as `_get_cell_layout_value_type`, becomes the type itself where Julia knows it. The rules of the program name such functions.
+- [x] **`Base.fieldindex(T, name, false)`** is `find_field_index(T, name)`, a new support function.
+- [x] **`AbstractVector` and `AbstractVector{T}`** stay as they are, also above a struct. The checker of a Giulia without own lists refuses them.
+- [x] **The abstract types of the library of Giulia**, such as `AbstractDict`, and its types that Julia has in `Core`, such as `Pair`, are types that Giulia has.
+- [x] **`String(value)`** stays as it is, and the checker of Giulia decides.
+- [x] **`foldl`, `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value** are loops. With a start value, Julia goes through each list from left to right, so the loop gives the same number also for `Float64`.
+- [x] **A product of two texts**, such as `get_mark() * text`, is `multiply_or_join(a, b)` when Giulia says that the values are texts. This is a new support function.
+- [x] **`context = :limit => true` of a `repr`** is an `IOContext` with this pair.
+- [x] **A constant that a macro makes with a hidden name**, such as the table of `@gestures`, has the name of the loaded module. Before, its use was an unknown name.
+- [x] **The check in the constructor of a document** has a replacement without the conversion of Julia: a value of another type throws a `DeclaredTypeMismatchException`. The owner approved this on 2026-12-25. In one key press and in the 127 tests, no value needs this conversion.
+- [x] **`get_stored_value`, `_convert_losslessly` and `_record_declared_type_mismatch!`** have a replacement each. The owner approved the three on 2026-12-25. Where a replacement can not do the work of Julia, the run stops with an error that names the function. The guide of the converter has the limits. In a print, a key press and the 127 tests, none of the missing cases occurs (counted in Julia).
+- [x] **The rule for a missing type** left a definition out when it tests `value isa declared_type` with a variable. So `_check_constructed_value` was not in the store, and 44 tests waited for it. Now only a type of the program that is not there keeps a definition out.
+- [x] **A method that always throws** has the result type `Any` when another method of its function gives a value, such as `make_copy_placeholder(policy::CopyPolicy, document)`. Without it, no caller can use the value of the other method.
+- [x] **A dictionary from a rule**, such as `Dict{Symbol,Any}(name => make(name) for name in names)`, is a loop that fills the dictionary.
+- [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
+- [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.
+- [x] **A constant with a computed value**, such as `const color_default = _color(1, 1, 1)`, is a function without arguments, when two computations give the same value. The owner approved this on 2026-12-25.
+
+These points are proposals of the assistant:
+
+- The forms change no source file of the editor.
+- No form writes `value::Int` for an open number, because another type of number then stops the run where Julia goes on.
+- "Two computations give the same value" has a strict test. Julia must prove that the computation has no effect and always gives the same value, and then `===` must hold for a second value.
+- With this test, 439 of the 702 constants with a computed value become functions. The other 263 stay refused. Most of them hold a value that can change, such as a dictionary, or their computation has an effect.
+
 ### The function `in` of a tuple
 
 `main` of Giulia has no `in` for a tuple. The converter did not read this message, so the report counted such methods as accepted. Two changes correct it:

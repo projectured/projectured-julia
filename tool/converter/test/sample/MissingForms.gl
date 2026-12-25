@@ -41,3 +41,20 @@ end
 function test_types_inside_each_other()
     return hold_again(1, 12) == 0
 end
+
+# This struct has a property of its own, and only the run knows the struct of the value.
+struct Gauge
+    level::Int
+end
+
+function Base.getproperty(gauge::Gauge, name::Symbol)
+    return getfield(gauge, name)
+end
+
+function get_level(value)
+    return value.level
+end
+
+function test_own_property_of_an_open_value()
+    return get_level(Gauge(3)) == 3
+end

@@ -28,6 +28,8 @@ The work has these steps, one fragment or more for each:
 - [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
   function of its own.
 - [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
+- [`ComputedConstant.jl`](ComputedConstant.jl) — finds the constants that become a function without
+  arguments.
 - [`TestPart.jl`](TestPart.jl) — takes the part of the program that some tests reach.
 - [`SlotName.jl`](SlotName.jl) — finds the name that Giulia gives a method.
 - [`GiuliaAnswer.jl`](GiuliaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
@@ -67,6 +69,7 @@ include("StatementText.jl")
 include("SessionCode.jl")
 include("TestCheck.jl")
 include("Replacement.jl")
+include("ComputedConstant.jl")
 include("DefinitionText.jl")
 include("TestPart.jl")
 include("ElementType.jl")

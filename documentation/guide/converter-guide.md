@@ -75,7 +75,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 |---|---|
 | an `if`, a block, a `let` or an assignment inside a value | Lines in front of the statement, and a variable such as `temporary_1` that takes the value. Each value that Julia computes before it gets a variable too, so the order of the steps stays. |
 | a variable of a `let` or of a closure with the name of another variable of the method | A name of its own, such as `x_2`. A closure that changes a variable of the method keeps the name. |
-| a `try` that gives a variable its value | A closure with the `try`, and a call of it. |
+| a `try` that gives a variable its value | A closure with the `try`, and a call of it. A `return` inside the `try` gives a `ReturnedValue` from the closure, and the line behind the call returns its value. |
 | an argument `(a, b)` of a method, and a tuple inside a tuple, as in `(a, b), c = value` | A variable for the tuple, and then `a, b = temporary_1`. |
 | `(; width, height) = box` | `width = box.width` and `height = box.height` |
 | a loop whose condition needs lines | `while true` with a `break` |
@@ -86,6 +86,13 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `[f(item) for item in items if is_good(item)]` | A loop that fills a list. The inference of Julia gives the type of its values. When only the run knows this type, `narrow_list` gives the list the type of its first value. The converter refuses a list over two sources at once, which is a matrix. |
 | `sum(f(item) for item in items)` | The same loop, and then the function. For `any` and `all`, the rule becomes a function, because they stop early. |
 | `foreach(f, 1:count)`, and a tuple in the same place | A list with the same values, for the functions of `ITERATING_FUNCTIONS`, which only go through them. |
+| `foldl(f, items; init = start)`, and `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value | A loop that changes one variable, as Julia computes them. The rule of a closure or of a generator stands in the loop itself. |
+| `repr(value; context = :limit => true)` | `repr(value; context = IOContext(IOBuffer(), (:limit => true)))` |
+| `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
+| `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
+| `Base.fieldindex(T, name, false)` | `find_field_index(T, name)` of the support functions. |
+| a call of a function that computes a type from types | The type itself, when Julia knows it for this method. The rules name these functions in `type_functions`. |
+| `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
 | `a * b` with a text | `string(a, b)` |
 | `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |
@@ -104,22 +111,32 @@ Giulia refuses it with one of these messages, the converter writes the other for
 
 | What Giulia says | The other form |
 |---|---|
-| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. |
+| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. An own `==` and an own `isequal` get `Bool`. A constructor whose exact type has no text gets the name of its struct. |
 | `only a tuple or an array gives its parts, value gives Any` | `a = value[1]` and `b = value[2]` in place of `a, b = value`. |
 | `parse needs a value of an exact type` | `parse_integer(value)`, which selects its method when the program runs. |
 | `this array needs a value of an exact type`, for a list of variables such as `[a, b]` | `narrow_list(Any[a, b])`, which gives the list the type of its first value. |
+| `for needs a value of an exact type`, for a range such as `1:count` | `1:Int[count][1]`, because an element of a list has the type of the list. |
+| `right is ChainEnd, … gives ChainLink`, for the result of a fold | `right = open_value(ChainEnd())` as the start, so the loop can give the variable values of other types. |
+| `*` needs two numbers, it gets String and String | `multiply_or_join(a, b)`, whose methods select a product or one text by the types. |
 | `an index needs an array or a text`, in a `@test_throws MethodError` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
 
 `ANSWER_FORMS` in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl) has the list of these forms.
 
-Two texts look different from the Julia code, and both keep its meaning:
+One text looks different from the Julia code, and keeps its meaning. For `const IntBox = Box{Int}`,
+each use of `IntBox` has the text `Box{Int}`, and so has the name of a method such as `IntBox(size)`.
 
-- **A second name of a type.** For `const IntBox = Box{Int}`, each use of `IntBox` has the text
-  `Box{Int}`, and so has the name of a method such as `IntBox(size)`.
-- **A field with the ending `_field`.** The struct has its own `getproperty` in Julia, so
-  `clock.time` calls this method. Giulia takes no such method yet, and it reads the field. With the
-  name `time_field`, the read finds no field and gives no wrong value. The report counts the method
-  as accepted, but not as one that can run.
+### Constants with a computed value
+
+Giulia takes only a constant whose value stands in the code. For `const COLOR = make_color(1)`, the
+converter writes the function `COLOR()`, which computes the value at each use. It does this only when
+no use can see a difference:
+
+- The inference of Julia proves that the computation has no effect, and that it always gives the same
+  value.
+- A second computation in Julia gives a value that `===` can not tell from the first one.
+
+The converter refuses each other constant with the reason "a constant with a computed value". Such a
+constant holds a value that can change, such as a dictionary, or its computation has an effect.
 
 ## Put the program into a store
 
@@ -233,6 +250,16 @@ const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(no
 
 The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
 value only with `return`, also in the text of a replacement.
+
+A replacement can do less than its definition. Then it must stop the run where the difference starts, and
+its reason must say what is missing. In the editor, these are four definitions:
+
+| Replacement | What is missing |
+|---|---|
+| `_admit_constructed_value!`, the last step of the check that the constructor of each document does | The conversion of Julia. A value of another type than the declared one throws a `DeclaredTypeMismatchException`, also when Julia converts it, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value. In a key press of the JSON editor, no value needs this conversion. |
+| `get_stored_value`, which prepares each value before a field stores it | A new list for a list or a tuple with names that holds a referenced document. The run stops there with an error that names the function. In a print, a key press and the tests of the key press, no value needs a new list. |
+| `_convert_losslessly`, which converts a value that does not have the type of its field | Each conversion but one: a number for an `Int` or a `Float64`, also in a union with `Nothing`. The run stops there with an error that names the function. A text for a field of the type `SubString` gets the error of a wrong type, and Julia converts it. No document of the editor has such a field. |
+| `_record_declared_type_mismatch!`, which writes down a wrong type for `collect_declared_type_mismatches` | The whole function, because Giulia does not give the calls that wait outside of a `catch`. The run stops with an error that names the function. Nothing in the editor calls `collect_declared_type_mismatches`. |
 
 ### Write a session as code
 
@@ -450,7 +477,8 @@ ProgramRules("my program", ROOT, Module[MyPackage], [joinpath(ROOT, "src", "MyPa
 ```
 
 The fifth value gives the row of the report for a file, in the table with the parts of the
-program. The branch, the parts, the replacements, the rule for one thread, the function of the sessions and the lists of methods are optional.
+program. The branch, the parts, the replacements, the rule for one thread, the function of the sessions, the lists
+of methods and the functions that compute a type are optional.
 [SampleRules.jl](../../tool/converter/test/sample/SampleRules.jl) is a small example.
 
 Run the tool with a project that has the packages of the program, because it asks Julia

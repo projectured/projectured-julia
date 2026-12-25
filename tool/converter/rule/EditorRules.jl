@@ -54,4 +54,5 @@ ProgramRules(
     branch = "editor", parts = EDITOR_PARTS, replacements = [joinpath(@__DIR__, "EditorReplacements.gl")],
     has_one_thread = true, # all tasks of a program run on one thread in Giulia
     session_function = :_print_walkthrough,
-    method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")))
+    method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")),
+    type_functions = Function[ProjecturedKernel.DocumentModule._get_cell_layout_value_type])

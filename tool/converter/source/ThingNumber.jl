@@ -33,6 +33,8 @@ function get_thing_key(names::ProgramNames, thing::Thing)
     return join(filter(!=(:Main), (fullname(thing[1])..., name)), ".")
 end
 
+count_open_braces(line::AbstractString) = count('{', line) - count('}', line)
+
 read_short_number(digits::AbstractString) = foldl((sum, digit) -> 10 * sum + (digit - '₀'), digits; init = 0)
 
 """
@@ -46,14 +48,18 @@ function collect_number_keys(names::ProgramNames, folder::String)
     for (root, _, files) in walkdir(folder), file in files
         endswith(file, ".gl") || continue
         owner = nothing                                     # the key of the struct whose fields follow
-        ending = ""                                         # what the names of these fields have more than in Julia
+        depth = 0                                           # the braces of a struct head that are open at the end of the line
         for line in eachline(joinpath(root, file))
+            if depth > 0                                    # a long head goes on, and has no field
+                depth += count_open_braces(line)
+                continue
+            end
             definition = match(DEFINITION_HEAD, line)
+            definition !== nothing && endswith(definition[1], "struct") && (depth = count_open_braces(line))
             if definition !== nothing && definition[2] in names.library.support_names
                 key = string("the converter.", definition[2])
                 keys[read_short_number(definition[3])] = key
                 owner = endswith(definition[1], "struct") ? key : nothing
-                ending = ""
             elseif definition !== nothing && definition[2] in names.library.names
                 owner = nothing
             elseif definition !== nothing
@@ -61,10 +67,9 @@ function collect_number_keys(names::ProgramNames, folder::String)
                 key = get_thing_key(names, things[definition[2]])
                 keys[read_short_number(definition[3])] = key
                 owner = endswith(definition[1], "struct") ? key : nothing
-                owner === nothing || (ending = has_own_getproperty(names, find_meaning(names, things[definition[2]]...).value) ? FIELD_ENDING : "")
             elseif owner !== nothing
                 field = match(r"^    ([A-Za-z0-9_!]+)([₀-₉]+)(?:::| = |$)", line)
-                field === nothing ? (owner = nothing) : (keys[read_short_number(field[2])] = string(owner, ".", chopsuffix(field[1], ending)))
+                field === nothing ? (owner = nothing) : (keys[read_short_number(field[2])] = string(owner, ".", field[1]))
             end
         end
     end
