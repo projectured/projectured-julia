@@ -1273,7 +1273,7 @@ The table of the converter was old here. `main` of Giulia has `Task`, `@async` a
 
 ## 21. The tests of the cells run in Giulia
 
-> **Status (2026-12-25):** built on the branch `cells-in-giulia`, and not on `main` yet. 84 of the 90 tests pass, 6 wait, and none fails. The end of this section has the open points for the owner. The section uses Giulia c92e9c597 of the branch `identity-set-library`, which is not on `main` of Giulia yet.
+> **Status (2026-12-25):** built on the branch `cells-in-giulia`, and not on `main` yet. 84 of the 90 tests pass, 6 wait, and none fails. The end of this section has the open points for the owner. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Neither is on `main` of Giulia yet.
 
 **The goal.** Each of the 90 tests of the cells runs in Giulia and gives the result of Julia, or this section says which part of the language it waits for.
 
@@ -1349,6 +1349,18 @@ The two other tests wait for a part of the language, and they need no decision i
 - **The land order.** The branch `converter-for-new-library` lands first. [Section 15](#15-the-daily-run-of-part-3) has its three commits: the forms that `main` of Giulia has, the questions about types, and the call that can never run. This branch contains them. It also needs `IdSet`, so it lands after `identity-set-library` is on `main` of Giulia, or the daily run is red.
 - **The end of step 3 of Giulia,** b9542ddc8 with `IdSet` merged in, gives the same counts: 84 tests with the rule for one thread, and 74 without it. The commit 6cbf4710d, which
   has the repairs of the faults 76 and 77, gives the same 84 tests with this rule.
+- **The whole editor with this branch** (Giulia 6cbf4710d with `IdSet`, two complete reports of the day, nothing needs a person in either):
+
+  | | The branch `converter-for-new-library` with b9542ddc8 | This branch | This branch with the rule for one thread |
+  |---|---:|---:|---:|
+  | methods of the editor that Giulia accepts | 8,480 of 15,813 (53.6 %) | 8,907 (56.3 %) | 8,912 (56.4 %) |
+  | tests of the cells that give the result of Julia | 6 of 90 | 74 | 84 |
+  | checks in these tests | 19 | 311 | 434 |
+
+  Outside of the tests, the rule for one thread opens 7 methods of the editor, all with `Threads.@spawn`: 2 of the tasks, and 1 each of the clipboard, the reflection, the assistant, the
+  adapter of the language server and the adapter of MCP.
+- **29 methods are accepted no more** with this branch, with the same Julia code. An error in a method that they call hid their own error before. Most of them use an operation on a value
+  with an open type.
 - **A variable with two exact types.** Giulia refuses a variable that is first an `EmptyReference` and then a `ConcreteReference`. With b9542ddc8, 15 methods of the editor wait for
   this alone. An idea that is not built: the converter writes the type of the variable, as in `tail::Reference = …`, when the inference of Julia gives types with a common abstract
   type.
