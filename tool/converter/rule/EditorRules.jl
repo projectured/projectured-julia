@@ -33,6 +33,19 @@ import SimpleDirectMediaLayer
 # The tests of the methods that a key press runs. They are only for the converter, so they are in no package.
 include(joinpath(@__DIR__, "EditorThinChainTest.jl"))
 
+# The functions that the converter adds to the editor. Julia has them without a method.
+for name in (:make_from_values, :make_typed_cell)
+    Core.eval(ProjecturedKernel.DocumentModule, Expr(:function, name))
+end
+
+"The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the editor does."
+function count_schema_parameters(type)
+    documents = ProjecturedKernel.DocumentModule
+    documents.get_document_family(type) === type && return 0        # a document without a schema
+    count = length(Base.unwrap_unionall(type).parameters)
+    return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
+end
+
 get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
 get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
 
@@ -63,4 +76,5 @@ ProgramRules(
     session_function = :_print_walkthrough,
     method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")),
     foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
-    type_functions = Function[ProjecturedKernel.DocumentModule._get_cell_layout_value_type])
+    type_functions = Function[ProjecturedKernel.DocumentModule._get_cell_layout_value_type],
+    list_constructor = ListConstructor(ProjecturedKernel.DocumentModule, :make_from_values, ProjecturedKernel.DocumentModule.Document, count_schema_parameters))

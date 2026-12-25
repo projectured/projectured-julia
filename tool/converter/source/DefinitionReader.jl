@@ -21,6 +21,22 @@ end
 ProgramPart(tests, packages, entries; julia_tests = Symbol[]) = ProgramPart(tests, packages, entries, julia_tests)
 
 """
+The function of a program that makes a value of a struct from a list, for
+[`ListConstructor.jl`](ListConstructor.jl).
+
+- `owner`, `name`: the function. The rules define it without a method, because the program does not have it.
+- `supertype`: each struct of the program below this type gets a method.
+- `count_parameters`: gives the number of the type parameters that the constructors of a struct
+  take in braces. They are the first ones in the head of the struct.
+"""
+struct ListConstructor
+    owner::Module
+    name::Symbol
+    supertype::Type
+    count_parameters::Function
+end
+
+"""
 What the converter must know about one program.
 
 - `packages`: the root modules of the program. They are loaded.
@@ -40,6 +56,7 @@ What the converter must know about one program.
   types that the code names becomes its value, because a run of Giulia makes no new type.
 - `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
   converter takes only the declarations that the program names.
+- `list_constructor`: the function that makes a value of a struct from a list, or `nothing`.
 """
 struct ProgramRules
     name::String
@@ -55,23 +72,28 @@ struct ProgramRules
     method_lists::Dict{String, String}
     type_functions::Vector{Function}
     foreign_packages::Vector{Pair{Module, String}}
+    list_constructor::Union{ListConstructor, Nothing}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))
+
+"The origin of a method that the converter adds: that of an added replacement, or one of the constructor function."
+const ADDED = Symbol("the converter")
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,
 `:abstract_type`, `:constant` or `:other`. `written` is the form of the source, and
 `form` is the form without macros of the program. `macro_name` names the macro that
-made the definition, and it is `nothing` for a definition that a person wrote.
+made the definition, and it is `nothing` for a definition that a person wrote. It is
+`ADDED` for a method that the program does not have in Julia.
 """
 struct Definition
     kind::Symbol

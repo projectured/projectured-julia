@@ -41,7 +41,8 @@ has no other reason. So the numbers of the calls with types are lower limits.
 **The support functions** stand beside the library, in the folder
 [support](../../tool/converter/support/) of the converter. They have two kinds: functions of Julia that the
 library does not have yet, such as `sum`, and helpers that the text of the converter calls, such as
-`append_part!`. When the library gets a function with the same name, the converter leaves its own one out. The
+`append_part!`. When the library gets a method of the same function that takes the same types, the converter
+leaves its own one out. The
 tests of the converter run these files in Julia, and compare each function with that of Julia. A support file can also give
 a function of the language a method, such as `Base.in(item, items::Tuple)`. The converter leaves it out when
 the library has a method for the same types.
@@ -94,12 +95,25 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
 | `Base.fieldindex(T, name, false)` | `find_field_index(T, name)` of the support functions. |
+| `getfield(value, place)` and `isdefined(value, place)`, where `place` is a number of the text or of a range | `get_field_at(value, place)` and `is_field_defined_at(value, place)` of the support functions. Giulia finds a field by its name. |
+| `nfields(value)` | `fieldcount(typeof(value))` |
+| `Base.issingletontype(typeof(value))` | `is_single_value(value)` of the support functions. For a closure with a number or another value without references, the run stops with an error, because Giulia does not give the parts of a closure. |
+| `value isa Union{Module, Number}` | `value isa Number`. Giulia has no value that is a module. |
+| `(::Type{Box{Int}})(size) = …` | `function Box{Int}(size)`. It is the same method in Julia. |
+| `all(f, items)`, `any(f, items)` and `count(f, items)` for a dictionary, a set or a pair | The same text. The support functions take each value that a `for` takes. |
 | a call of a function that computes a type from types | The type itself, when Julia knows it for this method. The rules name these functions in `type_functions`. |
 | `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
 | `a * b` with a text | `string(a, b)` |
 | `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |
 | `@assert check` | An `if` that throws an `AssertionError`. |
+| `applicable(f, a, b)` | `hasmethod(f, Tuple{typeof(a), typeof(b)})`, for a function of the program or of the library. Giulia has no such question for a function of the language, such as `length` or `getindex`. A function of the library must take the same types as in Julia, because a missing method changes the answer and gives no message. |
+| `string`, `repr`, `typeof` and other functions of the language as a value, and `getindex` | A closure that calls the function, such as `value -> string(value)` and `(object, index) -> object[index]`. |
+| `minimum(f(item) for item in items)` | `minimum(item -> f(item), items)`, when the library has this method. |
+| `f((g(item) for item in items)...)` | A loop that fills a list, and `f(list...)`. |
+| `Vector{T}(items)` | `collect(T, items)` |
+| a variable that gets values of two types | Its first value is `open_value(value)`, so the variable has an open type. The converter writes it only after Giulia refused the method, and only for the variable that the message names. |
+| `return a || b`, where `b` gives no `Bool` | An `if` with a `return` in each branch. The converter writes it only after Giulia refused `||`. |
 | `@inferred f(x)` | `[f(x)][1]`. Giulia refuses a list with one value of an open type, so its checker answers the same question before the run. |
 | `Base.show(io, value) = …` and the other prints | A method with a written result type, because the print of a part can reach the method again. |
 | `read(box::Box) = box.value`, where `Box{T}` has an open type parameter and the type of the result depends on it | `function read(box::Box{T})::T where {T}`. Both are the same method in Julia, which compiles it for each `T`. Giulia compiles the first one for all boxes together, so its result has an open type. The result type stands there only when the inference gives the type parameter itself. |
@@ -354,6 +368,17 @@ function `find_shape` of the same module has a method with the argument `::Val{n
 The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
 value only with `return`, also in the text of a replacement.
 
+An added method has its arguments behind its name. First define the function without a method in the rules of the
+program, as [EditorRules.jl](../../tool/converter/rule/EditorRules.jl) does. Then other definitions can name it:
+
+```
+# adds SampleProgram.make_typed_holder(::Type{Holder}, ::Type{V}, value)
+# Giulia has no type whose name only the run knows.
+function make_typed_holder(::Type{Holder}, ::Type{V}, value) where {V}
+    return Holder{V}(value)
+end
+```
+
 A replacement can do less than its definition. Then it must stop the run where the difference starts, and
 its reason must say what is missing. In the editor, these are four definitions of the kernel:
 
@@ -367,6 +392,41 @@ its reason must say what is missing. In the editor, these are four definitions o
 Three more replacements belong to the window. The first window in Giulia reads no `ENV` and starts no process, so each of them gives the
 answer that Julia gives when the system says nothing: `_read_x11_monitors`, `_detect_display_density!` and `_read_system_colors`. So
 the window has no density from `xrdb` and no colors of the system.
+
+### Call a type that only the run knows
+
+The editor copies a document with a call of its type, `base(arguments...)`, and only the run knows this type. Giulia
+does not have such a call. So the converter writes one method for each struct below a type that the rules name:
+
+```
+function make_from_values(::Type{<:JsonString}, values::Vector{Any})
+    if !(length(values) == 3)
+        error("make_from_values: a JsonString takes 3 values")
+    end
+    return JsonString(values[1], values[2], values[3])
+end
+```
+
+The rules name the function, the type and the count of the type parameters that a copy keeps:
+`list_constructor = ListConstructor(module, :make_from_values, Document, count_schema_parameters)`. A replacement
+calls the function in the place of `base(arguments...)`. The report counts these methods in a row of their own,
+because the Julia program does not have them.
+
+A cell with another type has the same problem, as in `K{V}(value)`. The function `make_typed_cell(K, V, value)` has
+one method for each of the three types of a cell. These are added methods in the file with the replacements.
+
+Three points are different from Julia:
+
+- **A new document needs a method.** The converter writes it for each document of the editor. When a person adds a
+  document in Giulia by hand, this person must also write its `make_from_values`. Without it, a copy of the document
+  stops, because no method fits.
+- **Another error.** When no constructor takes the values, Julia throws a `MethodError`. With a wrong count of values,
+  `make_from_values` stops with an error that names the document.
+- **The same constructor.** The method calls the constructor with the values, and the run selects it by the values, as in Julia.
+
+These methods and their replacements become unnecessary when Giulia finds the constructor of a type in the run. That is
+step 4.5 of its plan for types, together with a call with a list of values, `f(items...)`. Then remove
+`list_constructor` from the rules, the methods of `make_typed_cell` and the five replacements that call them.
 
 ### Write a session as code
 

@@ -154,6 +154,9 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :type_of_variable => :open_start, :text_operation => :open_product)
 
+"The form in which the first value of the variable `name` has an open type."
+make_open_form(name) = Symbol("open the variable ", name)
+
 """
 The messages that say only that another definition is not there. An abstract type stands for a
 missing struct, and it has no fields. So Giulia says about a field of such a value that no struct
@@ -175,7 +178,7 @@ const GIULIA_TYPES = Dict{Any, String}(
     Number => "Number", Real => "Real", Integer => "Integer", Signed => "Signed", Unsigned => "Unsigned",
     AbstractFloat => "AbstractFloat", AbstractString => "AbstractString", AbstractChar => "AbstractChar",
     Function => "Function", WeakRef => "WeakRef", IO => "IO", IOBuffer => "IOBuffer", IOContext => "IOContext",
-    Any => "Any", Exception => "Exception", ErrorException => "ErrorException",
+    AbstractArray => "AbstractArray", Any => "Any", Exception => "Exception", ErrorException => "ErrorException",
     BoundsError => "BoundsError", StringIndexError => "StringIndexError", DivideError => "DivideError",
     InexactError => "InexactError", DomainError => "DomainError", ArgumentError => "ArgumentError",
     MethodError => "MethodError", UndefKeywordError => "UndefKeywordError",

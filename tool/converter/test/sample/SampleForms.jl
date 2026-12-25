@@ -80,6 +80,7 @@ only_part(a::Int) = (a,)
 "Tuples with any number of parts."
 count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple) = length(numbers) * 10 + length(parts)
 take_reader() = getindex
+take_writer() = setindex!
 pack_parts(numbers::Vector{Int}) = Tuple(numbers)
 
 "A list in a tuple gives its items, in the order of the tuple."
@@ -806,6 +807,16 @@ end
 "The hash of all fields."
 hash_fields(value::T, seed::UInt) where {T} = foldl((sum, place) -> hash(getfield(value, place), sum), 1:fieldcount(T); init = seed)
 make_chain(items) = foldr(ChainLink, items; init = ChainEnd())
+
+function build_chain(items)
+    count = 0
+    chain = ChainEnd()
+    while count < length(items)
+        chain = ChainLink(items[end - count], chain)
+        count = count + 1
+    end
+    return chain
+end
 add_sizes(items) = sum(item.size for item in items if item.size > 1; init = 10)
 get_most(items) = maximum(item -> item.size, items; init = 0)
 get_most_of(sizes) = maximum(sizes; init = 1)
@@ -830,12 +841,76 @@ function check_shelves(types)
     return Any[check_shelf(shelf, type) for shelf in shelves for type in types]
 end
 
+# ── a type that only the run knows, as a function ──
+
+abstract type Record end
+
+struct Note <: Record
+    text::String
+    size::Int
+end
+
+struct Bundle{K, V} <: Record
+    name::V
+    Bundle{K}(name) where {K} = new{K, typeof(name)}(name)
+end
+
+"A copy of a record. Its type is called with the values of its fields."
+function copy_record(record::Record)
+    type = typeof(record)
+    values = Any[getfield(record, name) for name in fieldnames(type)]
+    base = Base.typename(type).wrapper
+    return (record isa Bundle ? base{type.parameters[1]} : base)(values...)
+end
+
+make_filled(kind::Type, type::Type, value) = kind{type}(value)
+fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
+
+make_new_value(::Type{T}) where {T} = T()
+
+# ── questions for a method, and functions of the language as values ──
+
+get_record_part(note::Note, place::Int, default) = place == 1 ? note.text : default
+find_record_part(record, place) = applicable(get_record_part, record, place, "none") ? get_record_part(record, place, "none") : "no parts"
+apply_to_all(action, items) = [action(item) for item in items]
+list_texts(items::Vector{Int}) = apply_to_all(string, items)
+find_item(find, items, place) = find(items, place)
+get_second(items) = find_item(getindex, items, 2)
+
+"Whether each field of a value has a value that is a number, a text or a function that captures nothing."
+function has_plain_fields(value)
+    value isa Union{String, Module, Number} && return true
+    value isa Function && return Base.issingletontype(typeof(value))
+    value isa Union{AbstractArray, AbstractDict, Pair} && return all(part -> has_plain_fields(part), value)
+    return all(place -> !isdefined(value, place) || has_plain_fields(getfield(value, place)), 1:nfields(value))
+end
+
+struct Length{T}
+    size::T
+    unit::String
+end
+(::Type{Length{Int}})(size::Int) = Length{Int}(size, "mm")
+double_length(size::Int) = Length{Int}(2 * size)
+
+# ── functions for lists and pairs ──
+
+find_last_large(sizes::Vector{Int}, limit::Int) = findlast(size -> size > limit, sizes)
+put_at(items::Vector{Int}, place::Int, item::Int) = insert!(copy(items), place, item)
+drop_at(items::Vector{Int}, place::Int) = deleteat!(copy(items), place)
+sort_down(items::Vector{Int}) = (sort(items; rev = true), sortperm(items; by = item -> -item), minmax(items[1], items[2]))
+get_sides(pair::Pair) = (last(pair), first(pair))
+copy_open(items) = (Vector{Any}(items), collect(Any, items))
+get_least(records) = minimum(record.size for record in records)
+print_size(io::IO, size::Int) = print(io, "size ", size)
+show_size(io::IO, size) = size === nothing || print_size(io, size)
+
 # ── lists as arguments ──
 
 count_others(first, others...) = (first, length(others))
 count_all(items) = count_others(items...)
 count_twice(items, value) = count_others(value, items..., items...)
 put_between(items, value) = Any[items..., value, items...]
+count_halves(sizes::Vector{Int}) = count_others((size / 2 for size in sizes)...)
 draw_text(text::String; size::Int = 12, color::String = "black") = string(text, " ", size, " ", color)
 draw_title(text::String; size::Int = 20, options...) = draw_text(text; size, options...)
 draw_known(text::String; options...) = haskey(options, :size) ? draw_text(text; options...) : draw_text(text; size = 1, options...)

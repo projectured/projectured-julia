@@ -7,6 +7,23 @@ function open_value(value)::Any
     return value
 end
 
+# The two sides of a pair.
+function first(pair::Pair{A, B})::A where {A, B}
+    return pair.first
+end
+
+function last(pair::Pair{A, B})::B where {A, B}
+    return pair.second
+end
+
+# The smaller value, and then the larger one.
+function minmax(one::Int, other::Int)::Tuple{Int, Int}
+    if other < one
+        return (other, one)
+    end
+    return (one, other)
+end
+
 # `parse(Int, value)` for a value with an open type.
 function parse_integer(text::String)::Int
     return parse(Int, text)
@@ -17,6 +34,33 @@ function get_field_at(value, place::Int)::Any
     name = fieldnames(typeof(value))[place]
     name isa Symbol || error("a value without names has no field with the place $(place)")
     return getfield(value, name)
+end
+
+# `isdefined(value, 1)`: whether the field with this place has a value.
+function is_field_defined_at(value, place::Int)::Bool
+    names = fieldnames(typeof(value))
+    if place < 1 || place > length(names)
+        return false
+    end
+    name = names[place]
+    if name isa Symbol
+        return isdefined(value, name)
+    end
+    return true
+end
+
+# `Base.issingletontype(typeof(value))`: whether the type of the value has only this one value, as
+# `Nothing` has. Giulia answers `isbits` for each value, but not `isbitstype` for the type of each closure.
+function is_single_value(value)::Bool
+    if !isbits(value) || !isstructtype(typeof(value))
+        return false
+    end
+    for place in 1:fieldcount(typeof(value))
+        if !is_single_value(get_field_at(value, place))
+            return false
+        end
+    end
+    return true
 end
 
 # `Base.fieldindex(type, name, false)`: the place of the field with this name, or 0 when there is none.

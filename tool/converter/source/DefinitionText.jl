@@ -46,6 +46,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     reader = write_sessions!(read_program_definitions(rules))
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
+    append!(reader.definitions, make_list_constructors(rules, reader.definitions))
     definitions, tests = split_tests(rules, reader.definitions)
     declarations, part_names = take_used_declarations(rules, definitions)
     append!(definitions, declarations)
@@ -131,13 +132,21 @@ function get_signature_call(signature)
     return signature
 end
 
+"The type that a method such as `(::Type{Box})(size)` makes. It is the same method as `Box(size)`. Each other callee stays as it is."
+function find_constructed_type(callee)
+    get_head(callee) === :(::) && length(callee.args) == 1 || return callee
+    type = callee.args[1]
+    is_type = get_head(type) === :curly && length(type.args) == 2 && type.args[1] in (:Type, GlobalRef(Core, :Type)) && !(get_head(type.args[2]) in (:<:, :>:))
+    return is_type ? type.args[2] : callee
+end
+
 "The global name that a definition defines, or `nothing`."
 function find_defined_thing(names::ProgramNames, definition::Definition)
     form, kind = definition.form, definition.kind
     c = Conversion(names, definition.owner)
     if kind === :method || kind === :function_name
         call = kind === :method ? get_signature_call(form.args[1]) : form.args[1]
-        callee = get_head(call) === :call ? call.args[1] : call
+        callee = find_constructed_type(get_head(call) === :call ? call.args[1] : call)
         get_head(callee) === :curly && (callee = callee.args[1])
         meaning = find_global(c, callee)
         (meaning === nothing || meaning.kind === :unknown) && return nothing
@@ -353,12 +362,12 @@ function write_method!(c::Conversion, form::Expr, thing)
         return 0:0
     end
     body = length(form.args) == 2 ? form.args[2] : nothing
-    callee = signature.args[1]
+    callee = signature.args[1] = find_constructed_type(signature.args[1])
     signature, type_names = name_type_arguments(c, signature, form)
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
     c.shared_names = find_shared_names(form)
-    empty!(c.variable_kinds); empty!(c.local_functions)
+    empty!(c.variable_kinds); empty!(c.local_functions); empty!(c.opened_names)
     return write_in_scope!(c, :method, body; arguments = names) do
         name = write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)

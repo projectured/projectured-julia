@@ -213,6 +213,6 @@ function read_card_address(text::String)
 end
 
 make_card_address(first::Int) = CardAddress((first, 2, 3, 4, 5, 6))
-compare_cards(cards::Vector{CardAddress}, others::Vector{CardAddress}) = Int(ForeignDeclarations.memcmp(pointer(cards), pointer(others), length(cards) * sizeof(CardAddress)))
+compare_cards(cards::Vector{CardAddress}, others::Vector{CardAddress}) = GC.@preserve cards others Int(ForeignDeclarations.memcmp(pointer(cards), pointer(others), length(cards) * sizeof(CardAddress)))
 
 end # module

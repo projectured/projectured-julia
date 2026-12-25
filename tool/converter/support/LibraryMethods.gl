@@ -1,7 +1,7 @@
 # Methods for functions that the library of Giulia has, but not for these types.
 #
-# The converter leaves out each one whose slot the library has. A test compares each one with
-# that of Julia, as for `ListFunctions.gl`.
+# The converter leaves out a method when the library has one for the same types. A test gives each one
+# another name and compares it with that of Julia, so no method here calls its own function.
 
 function floor(::Type{Int32}, number::Float64)::Int32
     return Int32(Int(floor(number)))

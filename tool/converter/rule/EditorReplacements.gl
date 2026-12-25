@@ -159,6 +159,137 @@ function _record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, n
     error("_record_declared_type_mismatch!: an inventory of the mismatches has no form in Giulia yet")
 end
 
+# adds ProjecturedKernel.DocumentModule.make_typed_cell(::Type{ImmutableCell}, ::Type{V}, value)
+# Giulia has no type `K{V}` whose name `K` only the run knows. So each type of a cell has a method.
+function make_typed_cell(::Type{ImmutableCell}, ::Type{V}, value) where {V}
+    return ImmutableCell{V}(value)
+end
+
+# adds ProjecturedKernel.DocumentModule.make_typed_cell(::Type{MutableCell}, ::Type{V}, value)
+# Giulia has no type `K{V}` whose name `K` only the run knows. So each type of a cell has a method.
+function make_typed_cell(::Type{MutableCell}, ::Type{V}, value) where {V}
+    return MutableCell{V}(value)
+end
+
+# adds ProjecturedKernel.DocumentModule.make_typed_cell(::Type{ReactiveCell}, ::Type{V}, value)
+# Giulia has no type `K{V}` whose name `K` only the run knows. So each type of a cell has a method.
+function make_typed_cell(::Type{ReactiveCell}, ::Type{V}, value) where {V}
+    return ReactiveCell{V}(value)
+end
+
+# replaces ProjecturedKernel.DocumentModule._wrap_placeholder(K, x, m) hash 5b7107a0d3954d7b
+# The cell comes from `make_typed_cell`, because Giulia has no type `K{V}` whose name only the run knows.
+function _wrap_placeholder(K, x, m)
+    if !(x isa AbstractCell)
+        return m
+    end
+    if K === ReactiveCell
+        return make_typed_cell(K, Any, m)
+    end
+    return make_typed_cell(K, typeof(m), m)
+end
+
+# replaces ProjecturedKernel.DocumentModule.copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::Int) hash ba8d492b35a7fe68
+# The cell comes from `make_typed_cell`, because Giulia has no type `K{V}` whose name only the run knows.
+function copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::Int)::Any
+    v = copy_document(K, c[], policy, depth)
+    if K === ReactiveCell
+        return make_typed_cell(K, Any, v)
+    end
+    return make_typed_cell(K, typeof(v), v)
+end
+
+# replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 9bd5950a22840b79
+# Giulia has no call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
+function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)
+    changes = (; replacements...)
+    T = typeof(document)
+    field_names = fieldnames(T)
+    for name in keys(changes)
+        if !(name in field_names)
+            throw(ArgumentError("copy_document_fields: $(T) has no field `$(name)`"))
+        end
+    end
+    memo = get_copy_memo(policy)
+    if memo !== nothing
+        earlier = get(memo, document, nothing)
+        if earlier isa _CopyInProgress
+            throw(DocumentCopyException(document, "it holds itself through a back-link"))
+        end
+        if earlier !== nothing
+            return earlier
+        end
+        memo[document] = _CopyInProgress()
+    end
+    arguments = Any[]
+    for name in field_names
+        raw = getfield(document, name)
+        if haskey(changes, name)
+            push!(arguments, _make_replacement_field(raw, _wrap_replacement_list(T, name, raw, changes[name])))
+        elseif name === :selection && raw isa AbstractCell
+            push!(arguments, copy_selection_cell(policy, raw))
+        elseif name === :mouse_target && raw isa AbstractCell
+            push!(arguments, make_similar_cell(raw, nothing))
+        else
+            push!(arguments, copy_document(policy, raw))
+        end
+    end
+    result = make_from_values(T, arguments)
+    if memo !== nothing
+        memo[document] = result
+    end
+    return result
+end
+
+# replaces ProjecturedKernel.DocumentModule.copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int) hash 1fe2010c9153a3ca
+# Giulia has no call of a type that only the run knows, and no type `K{V}` whose name only the run knows. So `make_from_values` makes the document and `make_typed_cell` makes its cells.
+function copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int)
+    T = typeof(doc)
+    base = get_document_schema_type(T)
+    Ts = _declared_value_types(base)
+    all_cells = Ts !== nothing
+    args = Any[]
+    for (i, name) in enumerate(fieldnames(T))
+        raw = getfield(doc, name)
+        inner = open_value(raw)
+        if raw isa AbstractCell
+            inner = raw[]
+        end
+        if inner isa Document && !is_descendable_for_sync(policy, depth + 1, nothing)
+            v = make_unsynced_placeholder(policy, inner, nothing)
+        else
+            v = copy_document(K, inner, policy, depth + 1)
+        end
+        if all_cells
+            v = _wrap_copied_list(K, Ts[i], v)
+        end
+        if all_cells || raw isa AbstractCell
+            push!(args, make_typed_cell(K, _kinded_value_type(K, Ts, i, v), v))
+        else
+            push!(args, v)
+        end
+    end
+    names = fieldnames(base)
+    if length(args) < length(names) && names[length(args) + 1] === :mouse_target
+        push!(args, make_typed_cell(K, _kinded_value_type(K, Ts, length(args) + 1, nothing), nothing))
+    end
+    return make_from_values(base, args)
+end
+
+# replaces ProjecturedKernel.DocumentModule.copy_document(::Type{K}, cv::CellVector{T}, policy, depth::Int) hash 84fa61bf0a8328e0
+# The cells come from `make_typed_cell`, because Giulia has no type `K{V}` whose name only the run knows.
+function copy_document(K::Type{<:AbstractCell}, cv::CellVector{T}, policy, depth::Int) where {T}
+    copied = copy_document(K, _plain(cv), policy, depth + 1)
+    if K === ReactiveCell
+        return CellVector{T}(copied)
+    end
+    items = Any[]
+    for item in copied
+        push!(items, unwrap_cell(item))
+    end
+    return CellVector{T}(make_typed_cell(K, Vector, items), make_typed_cell(K, Union{Nothing,Reference}, nothing))
+end
+
 # replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash b0571514b36bc1d0
 # Giulia has no `eval`. The converter writes each line of a walkthrough as code, and this function prints the line with the number `number` and its value. A list has the form that Julia gives it in a REPL.
 function _print_walkthrough(io::IO, layer::String, number::Int, line::String, value)::Nothing
