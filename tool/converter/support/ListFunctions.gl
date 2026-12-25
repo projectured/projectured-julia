@@ -62,6 +62,26 @@ function make_number_list(first::Int, last::Int)::Vector{Int}
     return items
 end
 
+# `foldl(combine, items; init = start)`.
+function fold_left(combine::F, items::A, start::S) where {F, A, S}
+    result = start
+    for item in items
+        result = combine(result, item)
+    end
+    return result
+end
+
+# `foldr(combine, items; init = start)`: from the last item to the first one.
+function fold_right(combine::F, items::A, start::S) where {F, A, S}
+    result = start
+    place = length(items)
+    while place > 0
+        result = combine(items[place], result)
+        place = place - 1
+    end
+    return result
+end
+
 # One part of `T[a; b]`: a list gives its items, and each other value is one item.
 function append_part!(items::Vector{T}, part::Vector{S})::Nothing where {T, S}
     for item in part

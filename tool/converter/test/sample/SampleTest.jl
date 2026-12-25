@@ -256,6 +256,14 @@ function test_forms()
         @test SampleProgram.repeat_twice() == "aabbb"
     end
 
+    @testset "folds" begin
+        @test SampleProgram.hash_fields(SampleProgram.Label(3, "a"), UInt(7)) == hash("a", hash(3, UInt(7)))
+        chain = SampleProgram.make_chain(Any[1, "b"])
+        @test chain.head === 1 && chain.rest.head == "b" && chain.rest.rest isa SampleProgram.ChainEnd
+        @test SampleProgram.make_chain(Any[]) isa SampleProgram.ChainEnd
+        @test SampleProgram.join_backwards(["a", "b", "c"]) == "cba"
+    end
+
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

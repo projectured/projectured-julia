@@ -86,6 +86,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `[f(item) for item in items if is_good(item)]` | A loop that fills a list. The inference of Julia gives the type of its values. When only the run knows this type, `narrow_list` gives the list the type of its first value. The converter refuses a list over two sources at once, which is a matrix. |
 | `sum(f(item) for item in items)` | The same loop, and then the function. For `any` and `all`, the rule becomes a function, because they stop early. |
 | `foreach(f, 1:count)`, and a tuple in the same place | A list with the same values, for the functions of `ITERATING_FUNCTIONS`, which only go through them. |
+| `foldl(f, items; init = start)` and its `foldr` | `fold_left(f, items, start)` and `fold_right(f, items, start)` of the support functions. A type in the place of `f` becomes a closure. |
 | `all(place -> is_good(place), 1:count)` | The closure gets the type of the numbers, as in `(place::Int) -> is_good(place)`. |
 | `fieldcount(T)` in a method `f(a::T, b::T) where {T}` | `fieldcount(typeof(a))`, when each use of `T` in the signature is the plain type of an argument. Then both are the same type in Julia. |
 | `Base.fieldindex(T, name, false)` | `find_field_index(T, name)` of the support functions. |

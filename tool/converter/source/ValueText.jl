@@ -549,6 +549,27 @@ function write_invoke!(c::Conversion, callee, types, arguments)
     return string("invoke(", name, ", Tuple{", join(texts, ", "), "}, ", write_arguments!(c, arguments), ")")
 end
 
+"""
+The call of a support function for `foldl(combine, items; init = start)` or its `foldr`, or `nothing`
+for another form. A type that combines the values becomes a closure, because Giulia does not call a
+type as a value. The numbers of a range give the closure an exact type.
+"""
+function find_fold(c::Conversion, value, arguments)
+    words = [word for argument in arguments for word in (get_head(argument) === :parameters ? argument.args : (argument,)) if get_head(word) === :kw]
+    plain = filter(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
+    name, item = value === foldl ? ("fold_left", 2) : ("fold_right", 1)
+    all(argument -> get_head(argument) !== :parameters || all(word -> get_head(word) === :kw, argument.args), arguments) || return nothing
+    has_support(c, name) && length(words) == 1 && words[1].args[1] === :init && length(plain) == 2 && !any(argument -> get_head(argument) === :..., plain) || return nothing
+    combine, items = plain[1], simplify_iterated(c, plain[2], false)
+    if names_type(c, combine)
+        names = [gensym("left"), gensym("right")]
+        combine = Expr(:->, Expr(:tuple, names...), Expr(:call, combine, names...))
+    elseif get_head(items) === :support
+        combine = add_number_type(combine, item)
+    end
+    return Expr(:support, name, combine, items, words[1].args[2])
+end
+
 "The count of the values that select a method, or -1 when a call gives a list with `...`."
 count_values(arguments) = any(argument -> get_head(argument) === :..., arguments) ? -1 : count(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
 
@@ -567,6 +588,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         arguments = Any[simplify_iterated(c, argument, place == 1 && length(arguments) > 1) for (place, argument) in enumerate(arguments)]
         length(arguments) == 2 && get_head(arguments[2]) === :support && (arguments[1] = add_number_type(arguments[1]))
     end
+    fold = value in (foldl, foldr) ? find_fold(c, value, arguments) : nothing
+    fold === nothing || return write_value!(c, fold)
     if value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value === getfield && length(arguments) == 2 && arguments[2] isa Int && has_support(c, "get_field_at")
@@ -633,10 +656,12 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
 end
 
 "The closure `test` for the numbers of a range, which are all an `Int`. Giulia gives an argument without a type the type `Any`."
-function add_number_type(test)
+function add_number_type(test, place::Int = 1)
     get_head(test) === :-> || return test
-    arguments = get_signature_arguments(test.args[1])
-    return length(arguments) == 1 && arguments[1] isa Symbol ? Expr(:->, Expr(:(::), arguments[1], GlobalRef(Core, :Int)), test.args[2]) : test
+    arguments = copy(get_signature_arguments(test.args[1]))
+    place <= length(arguments) && all(argument -> argument isa Symbol, arguments) || return test
+    arguments[place] = Expr(:(::), arguments[place], GlobalRef(Core, :Int))
+    return Expr(:->, length(arguments) == 1 ? arguments[1] : Expr(:tuple, arguments...), test.args[2])
 end
 
 "`push!` takes one value in Giulia, so each value gets a call."

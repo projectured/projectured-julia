@@ -1540,6 +1540,7 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **A union or a variable as a type value** stays as it is, and the checker of Giulia decides. The branch of Giulia with unions as values takes them.
 - [x] **A function that computes a type from types**, such as `_get_cell_layout_value_type`, becomes the type itself where Julia knows it. The rules of the program name such functions.
 - [x] **`Base.fieldindex(T, name, false)`** is `find_field_index(T, name)`, a new support function.
+- [x] **`foldl` and `foldr` with a start value** are `fold_left` and `fold_right`, two new support functions. 30 methods of the kernel, the platform and the JSON domain use such a fold.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.
 - [x] **A constant with a computed value**, such as `const color_default = _color(1, 1, 1)`, is a function without arguments, when two computations give the same value. The owner approved this on 2026-12-25.

@@ -785,6 +785,20 @@ get_changed_type() = get_stored_type(Label)
 get_kept_type() = get_stored_type(Box)
 get_run_type(value) = get_stored_type(typeof(value))
 
+# ── folds ──
+
+abstract type Chain end
+struct ChainEnd <: Chain end
+struct ChainLink <: Chain
+    head::Any
+    rest::Chain
+end
+
+"The hash of all fields."
+hash_fields(value::T, seed::UInt) where {T} = foldl((sum, place) -> hash(getfield(value, place), sum), 1:fieldcount(T); init = seed)
+make_chain(items) = foldr(ChainLink, items; init = ChainEnd())
+join_backwards(items) = foldr((item, text) -> string(text, item), items, init = "")
+
 # ── sessions ──
 
 "Runs each text of a session, and prints it with its value. A text that starts with `#` has none."
