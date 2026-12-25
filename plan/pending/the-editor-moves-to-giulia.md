@@ -778,6 +778,22 @@ store of Giulia refuses a program whose file `numbers` has the wrong one.
 `ismutabletype`, and `in` for a value of an open type. The converter writes them now. `main` of Giulia did not have them on 2026-12-25 at 03:00, so the commit with these
 forms lands after they are on `main` of Giulia. Before that, the daily run is red, because Giulia refuses these forms.
 
+| With Giulia b9542ddc8 | Before these forms (Giulia ce60d3e05) | With these forms |
+|---|---:|---:|
+| methods of the editor that Giulia accepts, of 15,813 | 8,012 (50.7 %) | 8,480 (53.6 %) |
+| methods that can run | 1,243 to 1,994 | 1,410 to 2,720 |
+| methods of the cells that Giulia accepts, of 225 | 148 | 176 |
+
+**A call that can never run.** Giulia does not check a call in code that can never run. So it accepts `get_file_content` in `FileProject.jl`, although it has no
+`getproperty`: `get_edited_field` gives only `nothing` for the value there. The converter asks Giulia which functions are missing, and a call of a missing function
+is no difference between the table and Giulia. It asked only for the functions without a row of their own. It asks now also for those that belong to a feature, such as
+`getproperty`. A method that the program adds to such a function is still a difference when Giulia accepts it.
+
+**An error that hides another one.** Giulia does not check what follows a call that has an error. So a new form of Giulia can also make it refuse a method that it
+accepted before. With b9542ddc8 these are two methods, `_fs_build` and `_tree_build` in `FileSystemToWidget.jl`: their variable `tail` has values of two types. The real
+texts of the two methods with small types around them get the same refusal from ce60d3e05. In the editor, ce60d3e05 had an error in the call `ReactiveCell{Any}(x)`, so
+it did not check the rest.
+
 ### A proposal: the daily run knows its commit of Giulia
 
 The run takes the newest `main` of Giulia. So a land in Giulia can make the run red before the table of the converter follows, and the red run then
