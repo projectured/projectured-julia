@@ -12,6 +12,13 @@ function parse_integer(text::String)::Int
     return parse(Int, text)
 end
 
+# `getfield(value, 1)`: the field with this place. Giulia finds a field by its name.
+function get_field_at(value, place::Int)::Any
+    name = fieldnames(typeof(value))[place]
+    name isa Symbol || error("a value without names has no field with the place $(place)")
+    return getfield(value, name)
+end
+
 # Giulia never throws it. A program can name it, and it can throw it.
 struct OutOfMemoryError <: Exception
 end

@@ -71,3 +71,21 @@ get_distance(a, b) = a == b ? 0.0 : hypot(a, b)
 Base.getproperty(gauge::Gauge, name::Symbol) = getfield(gauge, name)[1]
 get_gauge_level(gauge::Gauge) = gauge.level
 get_any_level(value) = value.level
+
+# Each of these uses `...` in another place.
+get_largest_part(parts::Vector{Int}) = max(parts...)
+repeat_text(text::String; options...) = repeat_letter(text; options...)
+add_last(items::Vector{Int}, last::Int) = [items..., last]
+get_rest(items::Vector{Int}) = ((first, rest...) = items; rest)
+
+"The code of a method that adds a number. The quoted lines run only where a use of this code runs."
+function make_adder(name::Symbol)
+    is_open = name === :any
+    return quote
+        number = 1
+        number + $(is_open ?
+            begin
+                2
+            end : 3)
+    end
+end

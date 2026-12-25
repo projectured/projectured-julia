@@ -309,6 +309,9 @@ without a window. [editor-thin-chain.md](../../tool/converter/editor-thin-chain.
 - [EditorThinChain.txt](../../tool/converter/rule/EditorThinChain.txt) has the names of the methods. The tool
   `write-method-list.jl` writes it.
 
+The code that a macro makes keeps the lines of the code that the macro quotes. So a line of quoted code does not
+show that its method ran, and the tool counts a method only by its other lines.
+
 A changed argument gives a method another name, and the list then has a name without a method. This makes no
 run red, and the day report shows these names. To write the list again:
 

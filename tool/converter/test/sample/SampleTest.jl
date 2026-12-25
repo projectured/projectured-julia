@@ -102,6 +102,8 @@ function test_forms()
         @test SampleProgram.sum_pairs(Any[(1, 2), (3, 4)]) == 14
         @test SampleProgram.only_part(3) == (3,)
         @test SampleProgram.count_parts((1, 2, 3), ("a", 2)) == 32
+        @test SampleProgram.join_items((1, "a"), [2, 3], (4,)) == (0, 1, "a", 2, 3, 4)
+        @test SampleProgram.copy_items([1, 2]) == (1, 2) && SampleProgram.copy_items(()) == ()
         @test SampleProgram.rotate!([1, 2, 3]) == [2, 1, 3]
     end
 
@@ -139,6 +141,7 @@ function test_forms()
 
     @testset "other forms" begin
         @test SampleProgram.push_all!([5], 7) == 6
+        @test SampleProgram.get_first_field(Label(3, "a")) == 3 && SampleProgram.get_first_field(Texts(["b"])) == ["b"]
         @test SampleProgram.raise_level() == 2 && SampleProgram.read_level() == 1
         @test SampleProgram.call_box(Box(2)) == 6
         @test SampleProgram.stop_or_give(3) == 3
