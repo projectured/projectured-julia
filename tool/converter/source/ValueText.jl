@@ -180,6 +180,20 @@ add_library_reason!(c::Conversion, thing::Thing) =
 is_digits_option(arguments) = get_head(arguments[1]) === :parameters && length(arguments[1].args) == 1 &&
     get_head(arguments[1].args[1]) === :kw && arguments[1].args[1].args[1] === :digits && !(get_head(arguments[2]) in (:kw, :...))
 
+"""
+The number, the base and the count of digits of `string(number; base = 16, pad = 2)`, or `nothing` for another call. The
+result is also `nothing` when a computed value would run in another order.
+"""
+function find_number_options(arguments)
+    keywords = Any[]
+    foreach(argument -> get_head(argument) === :parameters ? append!(keywords, argument.args) : get_head(argument) === :kw && push!(keywords, argument), arguments)
+    numbers = filter(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
+    length(numbers) == 1 && get_head(numbers[1]) !== :... && !isempty(keywords) || return nothing
+    all(keyword -> get_head(keyword) === :kw && keyword.args[1] in (:base, :pad) && is_simple(keyword.args[2]), keywords) || return nothing
+    find_option(name, other) = (place = findfirst(keyword -> keyword.args[1] === name, keywords); place === nothing ? other : keywords[place].args[2])
+    return numbers[1], find_option(:base, 10), find_option(:pad, 1)
+end
+
 "Whether `x` has the same value and no effect when it runs two times."
 is_simple(x) = x isa Union{Symbol, QuoteNode, Number, String, Char, Nothing, GlobalRef} || get_head(x) === :. && length(x.args) == 2 && is_simple(x.args[1])
 
@@ -239,6 +253,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :... && (add_reason!(c, :splat_in_list); return string(write_value!(c, items[1]), "..."))
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
     head === :typed_vcat && has_support(c, "append_part!") && !any(item -> get_head(item) in (:row, :...), items) && return write_joined_list!(c, items[1], items[2:end])
+    head === :vcat && has_support(c, "join_parts") && !any(item -> get_head(item) in (:row, :...), items) && return write_value!(c, Expr(:support, "join_parts", Expr(:ref, :Any, items...)))
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
     head === :support && return string(items[1], "(", write_arguments!(c, items[2:end]), ")")
     head === :<: && length(items) == 2 && return string("(", join(map(item -> names_type(c, item) ? write_type!(c, item) : write_value!(c, item), items), " <: "), ")")
@@ -526,11 +541,12 @@ function write_call!(c::Conversion, x::Expr)::String
     callee === :ccall && return add_form!(c, :c_call, "@ccall f()::Cint", detail = "ccall")
     callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
     get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_new_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
+    named = find_named_parts(c, callee, arguments)
+    named === nothing || return write_value!(c, named)
     if get_head(callee) === :curly
-        named = find_named_parts(c, callee, arguments)
-        named === nothing || return write_value!(c, named)
         filled = mentions_name(callee, keys(c.locals)) ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
         filled === nothing || return write_value!(c, filled)
+        mentions_name(callee, keys(c.locals)) || (arguments = make_set_items(compute_type(c, callee), arguments))
         type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
         startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_value!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
@@ -594,6 +610,7 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
+        arguments = make_set_items(meaning.value, arguments)
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function
@@ -604,6 +621,16 @@ function write_call!(c::Conversion, x::Expr)::String
         return string(get_name(c.names, thing), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     return write_library_call!(c, meaning, arguments)
+end
+
+"""
+The arguments of the constructor of a set, where `Set(name(item) for item in items)` takes the list of these values. `Set{T}`
+converts each value, so the type of its list has no effect.
+"""
+function make_set_items(type, arguments)
+    type isa Type && type <: Set && length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return arguments
+    list = Expr(:comprehension, arguments[1])
+    return Any[type isa DataType ? Expr(:hidden_list, list) : list]
 end
 
 """
@@ -646,14 +673,23 @@ function write_filled_dictionary(callee, pairs)
     return Expr(:let, Expr(:block), Expr(:block, lines..., Expr(:(=), dictionary, Expr(:call, callee)), writes..., dictionary))
 end
 
-"The code `(; a = x)` for `NamedTuple{(:a,)}((x,))`, which a macro writes, or `nothing` for a call where the names or the values do not stand in the code."
+"""
+The code `(; a = x)` for `NamedTuple{(:a,)}((x,))`, which a macro writes, or `nothing` for a call where the names or the values do not stand in the code.
+A macro can also put the type itself into its code.
+"""
 function find_named_parts(c::Conversion, callee, arguments)
-    has_meaning(c, callee.args[1], NamedTuple) && length(callee.args) == 2 && length(arguments) == 1 || return nothing
-    names, values = callee.args[2], arguments[1]
+    length(arguments) == 1 || return nothing
     is_written(x) = get_head(x) === :tuple && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args)
-    is_written(names) && is_written(values) && length(names.args) == length(values.args) || return nothing
-    all(name -> name isa QuoteNode && name.value isa Symbol, names.args) || return nothing
-    return Expr(:tuple, Expr(:parameters, (Expr(:kw, name.value, value) for (name, value) in zip(names.args, values.args))...))
+    names = nothing
+    if callee isa Type && callee <: NamedTuple
+        names = first(Base.unwrap_unionall(callee).parameters)
+    elseif get_head(callee) === :curly && has_meaning(c, callee.args[1], NamedTuple) && length(callee.args) == 2 && is_written(callee.args[2])
+        parts = callee.args[2].args
+        all(name -> name isa QuoteNode && name.value isa Symbol, parts) && (names = Tuple(name.value for name in parts))
+    end
+    values = arguments[1]
+    names isa Tuple && is_written(values) && length(names) == length(values.args) || return nothing
+    return Expr(:tuple, Expr(:parameters, (Expr(:kw, name, value) for (name, value) in zip(names, values.args))...))
 end
 
 "The type that a call makes a value of. The call needs a method of this type."
@@ -849,6 +885,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string(Base.invokelatest(value))
     elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && is_digits_option(arguments)
         return write_value!(c, Expr(:support, "round_to_digits", arguments[2], arguments[1].args[1].args[2]))
+    elseif value === string && has_support(c, "write_in_base") && (number = find_number_options(arguments)) !== nothing
+        return write_value!(c, Expr(:support, "write_in_base", number...))
     elseif value === (~) && length(arguments) == 1 && !has_splat && has_support(c, "flip_bits")
         return write_value!(c, Expr(:support, "flip_bits", arguments...))
     elseif value === unsafe_load && has_support(c, "load_from_array") && (part = find_array_part(c, arguments)) !== nothing

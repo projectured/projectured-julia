@@ -436,3 +436,51 @@ function join_point_results(results::Vector{Any}, values, others)::Any
     end
     return results[1]
 end
+
+# `[a; b; c]`: the items of each part that is a list, and each other part itself. Julia finds a common type for the
+# items. Here the type is that of the first part, and a part of another type is an error.
+function join_parts(parts::Vector{Any})::Any
+    return join_with_first(parts, parts[1])
+end
+
+function join_with_first(parts::Vector{Any}, first::A)::Vector{T} where {T, A<:AbstractVector{T}}
+    items = T[]
+    foreach(part -> join_part!(items, part), parts)
+    return items
+end
+
+function join_with_first(parts::Vector{Any}, first::T)::Vector{T} where {T}
+    items = T[]
+    foreach(part -> join_part!(items, part), parts)
+    return items
+end
+
+function join_part!(items::Vector{T}, part)::Nothing where {T}
+    if part isa AbstractVector
+        if !(part isa AbstractVector{T})
+            error("a list from parts has values of two types")
+        end
+        for item in part
+            push!(items, item)
+        end
+    elseif part isa T && !(part isa AbstractArray)
+        push!(items, part)
+    else
+        error("a list from parts has values of two types")
+    end
+    return nothing
+end
+
+# `pairs` of a dictionary is the dictionary, because a loop takes its pairs. `pairs` of a tuple with names is a list here, and
+# a value that finds the parts in the tuple in Julia.
+function pairs(table::D)::D where {K, V, D<:AbstractDict{K,V}}
+    return table
+end
+
+function pairs(values::T)::Vector{Any} where {T<:NamedTuple}
+    found = Any[]
+    for name in keys(values)
+        push!(found, name => getfield(values, name))
+    end
+    return found
+end

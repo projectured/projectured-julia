@@ -4,7 +4,8 @@ module EditorKeyPress
 
 using Test
 using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonInsertion, JsonNumber, JsonObject, JsonString, JsonToSyntax
-using ProjecturedKernel.CellModule: ReactiveCell
+using ProjecturedKernel.CellModule: AbstractCell, ReactiveCell
+using ProjecturedKernel.DocumentModule: Document
 using ProjecturedKernel.EventModule: KeyPress
 using ProjecturedKernel.IntentModule: Intent
 using ProjecturedKernel.OperationModule: evaluate_operation
@@ -38,6 +39,14 @@ mutable struct KeyPressHost
     iomap::Any
 end
 
+"The number `mark` with the characters of `text` added, by the rule of FNV-1a. Each language gives the same number for the same text."
+function add_to_mark(mark::UInt64, text::String)::UInt64
+    for place in 1:ncodeunits(text)
+        mark = xor(mark, UInt64(codeunit(text, place))) * 0x00000100000001b3
+    end
+    return mark
+end
+
 "Read each cell that the value `root` reaches, as a paint of the window does, and count the values."
 function read_all_cells(root)::Int
     seen = Base.IdSet{Any}()
@@ -60,6 +69,34 @@ function read_all_cells(root)::Int
         end
     end
     return length(seen)
+end
+
+"""
+A number for the plain values of the picture `root`: the names, the numbers and the texts of its parts, in their order. Two pictures with
+the same number show the same.
+"""
+function compute_picture_mark(root)::UInt64
+    seen = Base.IdSet{Any}()
+    waiting = Any[root]
+    mark = 0xcbf29ce484222325
+    while !isempty(waiting)
+        value = pop!(waiting)
+        if value === nothing || value isa Union{Bool, Int, Int32, Int16, UInt8, Float64, String, Symbol}
+            mark = add_to_mark(mark, string(value, ";"))
+        elseif value isa ReactiveCell
+            push!(waiting, value[])
+        elseif value isa Vector
+            mark = add_to_mark(mark, string(length(value), ";"))
+            append!(waiting, value)
+        elseif value isa Document || value isa AbstractCell || value isa Tuple
+            value in seen && continue
+            ismutable(value) && push!(seen, value)
+            for index in 1:fieldcount(typeof(value))
+                isdefined(value, index) && push!(waiting, getfield(value, index))
+            end
+        end
+    end
+    return mark
 end
 
 "Open the document and print it for the first time."
@@ -86,7 +123,7 @@ end
 
 get_name_text(host::KeyPressHost) = host.document.entries[1].value.value
 
-"Do the whole work `count` times, each time with a new document, and print the nanoseconds of the first draw, the key press and the second draw."
+"Do the whole work `count` times, each time with a new document, and print the nanoseconds of the first draw, the key press and the second draw, and the mark of the last picture."
 function measure_key_press(arguments::Vector{String})
     projection = make_example_projection()
     for round in 1:parse(Int, arguments[1])
@@ -97,7 +134,7 @@ function measure_key_press(arguments::Vector{String})
         pressed = time_ns()
         values = draw_again!(host, projection)
         drawn = time_ns()
-        println("round ", round, " ", Int(opened - start), " ", Int(pressed - opened), " ", Int(drawn - pressed), " ", values, " ", get_name_text(host))
+        println("round ", round, " ", Int(opened - start), " ", Int(pressed - opened), " ", Int(drawn - pressed), " ", values, " ", get_name_text(host), " ", compute_picture_mark(host.iomap.output))
     end
     return nothing
 end

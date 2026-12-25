@@ -118,6 +118,13 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `const COLOR = make_color(1)`, a constant with a computed value | A function without an argument, and the call `COLOR()` for each use. See [Constants with a computed value](#constants-with-a-computed-value). |
 | `Dict{K,V}(key => value, …)` | The variables for the keys and the values, an empty dictionary, and an assignment such as `dictionary[key] = value` for each pair. |
 | `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
+| `[a; b; c]` | `join_parts(Any[a, b, c])`, a support function. The list has the type of the first part, and a part of another type ends the run with an error. |
+| `Set(item.name for item in items)` | A loop that fills a list, and `Set(list)`. |
+| `pairs(options)` of a tuple with names, and `pairs(dictionary)` | The same call of a support function. The first one gives a list of the pairs, and the second one the dictionary itself. |
+| `string(number; base = 16, pad = 2)` | `write_in_base(number, 16, 2)`, a support function for a base from 2 to 36. |
+| `(ins, text, place = Any) -> …`, and a local function with a default value | The same text. The converter refuses a default value that needs lines of its own, has a closure, or names an argument behind it. |
+| a local function with more than one method | One local function. It selects the code with `isa`, and the most exact method comes first, as in Julia. Another value throws a `MethodError`, by a call of `throw_method_error()` of the support functions, because a program can not make this exception in Giulia. The converter refuses methods without an order, with another count of arguments, or with default values. |
+| a local function that calls itself | The same function with the result type `Any`, when the program writes none. |
 | `a * b` with a text | `string(a, b)` |
 | `setindex!(list, value, place)`, when nothing uses its result | `list[place] = value` |
 | `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |
@@ -186,7 +193,28 @@ of such a program belongs to the machine that converted it.
 A table that never changes is also a value that Julia can not prove to be the same. So the rules of a program name such
 types in the field `fixed_types`: no code of the program changes a value of these types after its constructor. For a
 constant of such a type, the converter computes the value a second time, and both must have the same content. The
-function then makes a new table at each use, which costs time.
+function then makes a new table at each use, which costs time. Two closures have the same content when they have the same
+code and captured the same values.
+
+The function has a written result type, which is the exact type of the value. A computation can call a function whose result
+has an open type in Giulia, so without the written type each use of the table has an open type too.
+
+Giulia can not run each such computation yet. For a constant with one of these types, the converter asks Giulia to run the
+function. When it gives no value, the function gets the value that Julia computed, as written data:
+
+```
+function LEVEL_MARKS()::FixedList{LevelMark{Float64}}
+    return FixedList(LevelMark{Float64}[LevelMark(0.14285714285714285, "low", (1, :level), nothing), …])
+end
+```
+
+- The report has the section "The constants with a value that Julia computed". It names each such constant, and the nearest
+  definitions that Giulia does not take, with their reasons.
+- A value has such a text when all its parts are numbers, texts, symbols, types, named functions, tuples, lists, dictionaries
+  and structs whose constructor takes the fields. A closure has none, so a table with closures waits for its computation.
+- The text belongs to the machine that converted the program, as the paragraph above says of a preference.
+
+[StoredValue.jl](../../tool/converter/source/StoredValue.jl) has these rules.
 
 The converter refuses each other constant with the reason "a constant with a computed value". Such a
 constant holds a value that can change, such as a dictionary, or its computation has an effect.
@@ -448,6 +476,9 @@ function make_typed_holder(::Type{Holder}, ::Type{V}, value) where {V}
 end
 ```
 
+A replacement that stands for something that Giulia or the program can get later starts its reason with `TEMPORARY until`, and says what
+must come first. Remove such a replacement when this part is there. To list them, search for the word `TEMPORARY`.
+
 A replacement can do less than its definition. Then it must stop the run where the difference starts, and
 its reason must say what is missing. In the editor, these are four definitions of the kernel:
 
@@ -496,6 +527,17 @@ Three points are different from Julia:
 These methods and their replacements become unnecessary when Giulia finds the constructor of a type in the run. That is
 step 4.5 of its plan for types, together with a call with a list of values, `f(items...)`. Then remove
 `list_constructor` from the rules, the methods of `make_typed_cell` and the five replacements that call them.
+
+### The type of a document without its cells
+
+`_apply_schema_parameters` gives the type of a document without the types of its cells, such as `CellVector{Int}`. It counts the
+type parameters that belong to the document itself, and Giulia has no type whose number of type parameters only the run knows.
+
+**The replacement is temporary.** It calls the added function `make_schema_type`, which has five short methods: one that gives
+the type without a parameter, and two each for a list and for a file, the only documents with a type parameter of their own. The word `TEMPORARY` stands in the reason of each one. A
+third kind of document with such a parameter stops the converter: `count_schema_parameters` in
+[EditorRules.jl](../../tool/converter/rule/EditorRules.jl) names it, and it then needs two methods here. Section 23 of the
+plan has the open step that replaces them.
 
 ### Write a session as code
 
@@ -695,6 +737,33 @@ The part "The table against Giulia" gives both sides the same definitions. A dif
 without a cause says that a row of the table is old or missing. [Follow the language](#follow-the-language) says
 how to correct it.
 
+### A macro that asks the program
+
+The converter expands each macro after the program is loaded. A macro can ask a function of the program about a type, and
+the program can give this function a new method later in its load. The macro then gets another answer than in the load, so the
+converted text has other code than Julia runs.
+
+The rules name such functions in `macro_questions`. The converter hides their methods first, and gives each one back when
+it reads the definition of this method. So a macro gets the answers of its place in the program. In the editor, these are the two
+functions that `@document` asks about the type of a field. Without the rule, the list `CellVector` had other field types than in Julia.
+
+**How to find such a function.** Compare a value that the macro makes, such as the declared types of a document, in the
+converted text and in Julia. The text also runs in Julia, as the next section says.
+
+## Run the converted text in Julia
+
+Giulia is close to Julia, so Julia can run most of the converted text. This finds a fault of the converter in some minutes, also when Giulia
+does not take the whole program yet. Four things differ:
+
+- Julia needs a type before its first use, so the types and the constants come first, in the order of their use.
+- Julia has some of the support functions itself. Leave out each one whose name `Base` exports.
+- A struct that the converter refuses has an abstract type in its place, as in the text for Giulia. `write_stand_in` writes it.
+- Giulia gives some names without a module that Julia does not export, such as `KeySet`. One line with `using Base: …` has them.
+
+[EditorKeyPress.jl](../../tool/converter/rule/EditorKeyPress.jl) is a program for such a run. It opens the JSON example, presses one key and
+draws again. It prints the times, the number of the values in the picture, the text of the document, and a number computed from all plain values of
+the picture. Two runs with the same number have the same picture.
+
 ## Use it for another program
 
 The folder `source/` is the general program, and it names no program that it reads. The
@@ -714,7 +783,8 @@ ProgramRules("my program", ROOT, Module[MyPackage], [joinpath(ROOT, "src", "MyPa
 
 The fifth value gives the row of the report for a file, in the table with the parts of the
 program. The branch, the parts, the replacements, the rule for one thread, the function of the sessions, the lists
-of methods, the functions that compute a type, the packages with declarations of C and the types whose values never change are optional.
+of methods, the functions that compute a type, the packages with declarations of C, the types whose values never change and the
+functions that a macro asks are optional.
 [SampleRules.jl](../../tool/converter/test/sample/SampleRules.jl) is a small example.
 
 Run the tool with a project that has the packages of the program, because it asks Julia

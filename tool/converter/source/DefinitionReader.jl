@@ -79,6 +79,8 @@ What the converter must know about one program.
 - `method_questions`: the questions whether a function of Julia has a method for some values.
 - `fixed_types`: the types whose values never change, and whose constructors change nothing else. A constant
   with such a value becomes a function, as in [`ComputedConstant.jl`](ComputedConstant.jl).
+- `macro_questions`: the functions of the program that a macro asks while it expands, and that get methods
+  while the program loads. A macro in a file before such a method does not know its answer.
 """
 struct ProgramRules
     name::String
@@ -97,14 +99,15 @@ struct ProgramRules
     list_constructor::Union{ListConstructor, Nothing}
     method_questions::Vector{MethodQuestion}
     fixed_types::Vector{Type}
+    macro_questions::Vector{Function}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[], list_constructor = nothing, method_questions = MethodQuestion[], fixed_types = Type[], macro_questions = Function[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages, list_constructor, method_questions, fixed_types, macro_questions)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages, rules.list_constructor, rules.method_questions, rules.fixed_types, rules.macro_questions)
 
 "The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
 get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))
@@ -156,13 +159,36 @@ mutable struct DefinitionReader
     hidden_counts::Dict{Tuple{Module, String}, Int}     # how many constants with a hidden name the reader found in a module
 end
 
-"The definitions of all packages of the program, and what the reader could not read."
+"""
+The definitions of all packages of the program, and what the reader could not read.
+
+The reader goes through the files in the order of the load, and the packages are loaded already. So a
+macro could ask a function for an answer that the program gives only later in its load. The reader hides
+the methods of the `macro_questions` first, and gives each one back at its definition.
+"""
 function read_program_definitions(rules::ProgramRules)
     reader = DefinitionReader(rules, Definition[], String[], Dict())
+    counts = [length(methods(asked)) for asked in rules.macro_questions]
+    foreach(asked -> foreach(Base.delete_method, methods(asked)), rules.macro_questions)
     for (package, entry) in zip(rules.packages, rules.entries)
         read_file!(reader, parentmodule(package), entry)
     end
+    for (asked, count) in zip(rules.macro_questions, counts)
+        length(methods(asked)) == count || error("the program defines ", length(methods(asked)), " of the ", count, " methods of ", asked)
+    end
     return reader
+end
+
+"Give a function of the `macro_questions` its method back when `definition` is this method."
+function restore_method!(rules::ProgramRules, definition::Definition)
+    definition.kind === :method || return nothing
+    callee = definition.form.args[1]
+    while get_head(callee) in (:where, :(::), :call)
+        callee = callee.args[1]
+    end
+    any(asked -> get_macro_name(callee) === nameof(asked), rules.macro_questions) || return nothing
+    Base.invokelatest(Core.eval, definition.owner, callee) in rules.macro_questions && Core.eval(definition.owner, definition.form)
+    return nothing
 end
 
 function read_file!(reader::DefinitionReader, owner::Module, path::String)
@@ -201,6 +227,7 @@ function read_form!(reader::DefinitionReader, owner::Module, path::String, form,
         read_form!(reader, owner, path, find_documented_definition(form), macro_name, line)
     else
         push!(reader.definitions, make_definition(reader, owner, path, form, macro_name, line))
+        restore_method!(reader.rules, last(reader.definitions))
     end
     return nothing
 end

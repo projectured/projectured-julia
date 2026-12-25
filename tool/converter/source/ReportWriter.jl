@@ -89,6 +89,7 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_tests(io, program, good, lower, upper)
     write_stored_program(io, program, answer)
     write_replacements(io, program, answer)
+    write_stored_values(io, program, answer)
     write_log_count(io, definitions)
     write_plans(io, reasons, written)
     write_reasons(io, reasons, written)
@@ -100,6 +101,21 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_areas(io, program, reasons, written, good, lower, upper)
     write_comparison(io, program, answer)
     write_failures(io, program, answer)
+    return nothing
+end
+
+"The constants with the value that Julia computed, and what Giulia needs before it can compute each one. Without such a constant, nothing."
+function write_stored_values(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
+    isempty(answer.stored_values) && return nothing
+    println(io, "## The constants with a value that Julia computed\n")
+    println(io, "Giulia can not run the computation of these constants yet. So the function of each one gives the value that Julia computed on this machine. The list has the nearest definitions that Giulia does not take, with their reasons. The computation can also need one that is not among them, or leave one out.\n")
+    for (index, missing_parts) in sort!(collect(answer.stored_values); by = first)
+        definition = program.definitions[index]
+        println(io, "- `", get_name(program.names, definition.thing), "` (", get_source_path(program.names.rules, definition.definition.file), ":", definition.definition.line, ")")
+        foreach(part -> println(io, "  - ", part), first(missing_parts, 12))
+        length(missing_parts) > 12 && println(io, "  - and ", length(missing_parts) - 12, " other definitions")
+    end
+    println(io)
     return nothing
 end
 

@@ -87,13 +87,13 @@ function (scoped::_FaultScopedComputation)()
 end
 
 # replaces ProjecturedKernel.DocumentModule._admit_constructed_value!(T, name, cell, declared_type, value) hash cb044df2d56ca1b3
-# The conversion of Julia is missing: Giulia has no `convert` for a type that only the run knows. So the constructor of a document throws for each value of another type, also for one that Julia converts, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value.
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. The conversion of Julia is missing: the constructor of a document throws for each value of another type, also for one that Julia converts, such as 1 for a `Float64`. The exception names the struct, the field, the declared type and the type of the value.
 function _admit_constructed_value!(T, name, cell, declared_type, value)::Nothing
     throw(DeclaredTypeMismatchException(T, name, declared_type, value))
 end
 
 # replaces ProjecturedKernel.DocumentModule.get_stored_value(value) hash 31c78770402dc171
-# Giulia has no `map` whose result has a type that only the run knows. So a list or a tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
+# TEMPORARY until Giulia has a `map` whose result has a type that only the run knows. A list or a tuple with names that holds a referenced document stops the run. Each other value has the result of Julia.
 function get_stored_value(value)::Any
     plain = get_document(value)
     holds_reference = false
@@ -123,7 +123,7 @@ function get_stored_value(value)::Any
 end
 
 # replaces ProjecturedKernel.DocumentModule._convert_losslessly(declared_type, value) hash eee701279e8f267b
-# Giulia has no `convert` for a type that only the run knows. A number for an `Int` or a `Float64`, also in a union with `Nothing`, has the result of Julia. A text, a symbol and `nothing` have no conversion, also a text for a `SubString`, which Julia converts. Each other value stops the run.
+# TEMPORARY until Giulia has a `convert` to a type that only the run knows. A number for an `Int` or a `Float64`, also in a union with `Nothing`, has the result of Julia. A text, a symbol and `nothing` have no conversion, also a text for a `SubString`, which Julia converts. Each other value stops the run.
 function _convert_losslessly(declared_type, value)::Any
     if value isa declared_type
         return value
@@ -154,31 +154,31 @@ function _convert_losslessly(declared_type, value)::Any
 end
 
 # replaces ProjecturedKernel.DocumentModule._record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value) hash ed4d981c35a5cf9a
-# Giulia gives no list of the frames of a run. So an inventory of the mismatches stops the run.
+# TEMPORARY until Giulia gives the list of the frames of a run. An inventory of the mismatches stops the run.
 function _record_declared_type_mismatch!(log::_DeclaredTypeMismatchLog, owner, name, declared_type, value)::Nothing
     error("_record_declared_type_mismatch!: an inventory of the mismatches has no form in Giulia yet")
 end
 
 # adds ProjecturedKernel.DocumentModule.make_typed_cell(::Type{ImmutableCell}, ::Type{V}, value)
-# Giulia has no type `K{V}` whose name `K` only the run knows. So each type of a cell has a method.
+# TEMPORARY until Giulia has a type `K{V}` whose name `K` only the run knows. Each type of a cell has a method.
 function make_typed_cell(::Type{ImmutableCell}, ::Type{V}, value) where {V}
     return ImmutableCell{V}(value)
 end
 
 # adds ProjecturedKernel.DocumentModule.make_typed_cell(::Type{MutableCell}, ::Type{V}, value)
-# Giulia has no type `K{V}` whose name `K` only the run knows. So each type of a cell has a method.
+# TEMPORARY until Giulia has a type `K{V}` whose name `K` only the run knows. Each type of a cell has a method.
 function make_typed_cell(::Type{MutableCell}, ::Type{V}, value) where {V}
     return MutableCell{V}(value)
 end
 
 # adds ProjecturedKernel.DocumentModule.make_typed_cell(::Type{ReactiveCell}, ::Type{V}, value)
-# Giulia has no type `K{V}` whose name `K` only the run knows. So each type of a cell has a method.
+# TEMPORARY until Giulia has a type `K{V}` whose name `K` only the run knows. Each type of a cell has a method.
 function make_typed_cell(::Type{ReactiveCell}, ::Type{V}, value) where {V}
     return ReactiveCell{V}(value)
 end
 
 # replaces ProjecturedKernel.DocumentModule._wrap_placeholder(K, x, m) hash 5b7107a0d3954d7b
-# The cell comes from `make_typed_cell`, because Giulia has no type `K{V}` whose name only the run knows.
+# TEMPORARY until Giulia has a type `K{V}` whose name `K` only the run knows. The cell comes from `make_typed_cell`.
 function _wrap_placeholder(K, x, m)
     if !(x isa AbstractCell)
         return m
@@ -190,7 +190,7 @@ function _wrap_placeholder(K, x, m)
 end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::Int) hash ba8d492b35a7fe68
-# The cell comes from `make_typed_cell`, because Giulia has no type `K{V}` whose name only the run knows.
+# TEMPORARY until Giulia has a type `K{V}` whose name `K` only the run knows. The cell comes from `make_typed_cell`.
 function copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::Int)::Any
     v = copy_document(K, c[], policy, depth)
     if K === ReactiveCell
@@ -200,13 +200,49 @@ function copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::
 end
 
 # replaces ProjecturedKernel.DocumentModule._has_own_show(value) hash 6e11a927b93016f4
-# Giulia has no question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
+# TEMPORARY until Giulia has a question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
 function _has_own_show(value)
     return has_own_show(value)
 end
 
+# replaces ProjecturedKernel.DocumentModule._apply_schema_parameters(base, T::DataType) hash a7819cc8daa4fceb
+# TEMPORARY until Giulia has a type whose number of type parameters only the run knows, or the editor gives the type of a document without its cells itself. Only a list and a file have a type parameter of their own, and `count_schema_parameters` of the rules stops at another such document.
+function _apply_schema_parameters(base, T::Type)::Type
+    return make_schema_type(base, T)
+end
+
+# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type)
+# TEMPORARY, for `_apply_schema_parameters`: a document without a type parameter of its own.
+function make_schema_type(base, ::Type)::Type
+    return base
+end
+
+# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{<:CellVector{T}})
+# TEMPORARY, for `_apply_schema_parameters`: a list keeps the type of its items.
+function make_schema_type(base, ::Type{<:CellVector{T}})::Type where {T}
+    return CellVector{T}
+end
+
+# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{MCellVector{T}})
+# TEMPORARY, for `_apply_schema_parameters`: the plain layout of a list keeps the type of its items.
+function make_schema_type(base, ::Type{MCellVector{T}})::Type where {T}
+    return CellVector{T}
+end
+
+# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{<:File{T}})
+# TEMPORARY, for `_apply_schema_parameters`: a file keeps the type of its format.
+function make_schema_type(base, ::Type{<:File{T}})::Type where {T<:FileFormat}
+    return File{T}
+end
+
+# adds ProjecturedKernel.DocumentModule.make_schema_type(base, ::Type{MFile{T}})
+# TEMPORARY, for `_apply_schema_parameters`: the plain layout of a file keeps the type of its format.
+function make_schema_type(base, ::Type{MFile{T}})::Type where {T<:FileFormat}
+    return File{T}
+end
+
 # replaces ProjecturedKernel.DocumentModule.copy_document_fields(policy::CopyPolicy, document::Document; replacements...) hash 9bd5950a22840b79
-# Giulia has no call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
+# TEMPORARY until Giulia has a call of a type that only the run knows. The converter writes a method of `make_from_values` for each document, which keeps the type parameters of the schema.
 function copy_document_fields(policy::CopyPolicy, document::Document; replacements...)
     changes = (; replacements...)
     T = typeof(document)
@@ -248,10 +284,10 @@ function copy_document_fields(policy::CopyPolicy, document::Document; replacemen
 end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int) hash 1fe2010c9153a3ca
-# Giulia has no call of a type that only the run knows, and no type `K{V}` whose name only the run knows. So `make_from_values` makes the document and `make_typed_cell` makes its cells.
-function copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int)
+# TEMPORARY until Giulia has a call of a type that only the run knows, and a type `K{V}` whose name `K` only the run knows. `make_from_values` makes the document and `make_typed_cell` makes its cells.
+function copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::Int)::Any
     T = typeof(doc)
-    base = get_document_schema_type(T)
+    base = get_document_schema_type(T)::Type
     Ts = _declared_value_types(base)
     all_cells = Ts !== nothing
     args = Any[]
@@ -283,7 +319,7 @@ function copy_document(K::Type{<:AbstractCell}, doc::Document, policy, depth::In
 end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document(::Type{K}, cv::CellVector{T}, policy, depth::Int) hash 84fa61bf0a8328e0
-# The cells come from `make_typed_cell`, because Giulia has no type `K{V}` whose name only the run knows.
+# TEMPORARY until Giulia has a type `K{V}` whose name `K` only the run knows. The cells come from `make_typed_cell`.
 function copy_document(K::Type{<:AbstractCell}, cv::CellVector{T}, policy, depth::Int) where {T}
     copied = copy_document(K, _plain(cv), policy, depth + 1)
     if K === ReactiveCell
@@ -321,7 +357,7 @@ function _print_walkthrough(io::IO, layer::String, number::Int, line::String, va
 end
 
 # replaces ProjecturedKernel.EditorModule._collect_wrapper_keywords(seam) hash 4e5552697a98d008
-# Giulia has no `methods`. The converter writes the names into the text. The editor calls this function with these two functions only.
+# TEMPORARY until Giulia has a question for the methods of a function, or the editor names these keywords itself. The converter writes the names into the text. The editor calls this function with these two functions only.
 function _collect_wrapper_keywords(seam)::Vector{Symbol}
     if seam === is_wrapper_default
         return VALUE_NAMES(is_wrapper_default)
@@ -330,13 +366,13 @@ function _collect_wrapper_keywords(seam)::Vector{Symbol}
 end
 
 # replaces ProjecturedSDL.SdlModule.SdlRenderer(handle::Ptr, fonts::SdlFonts) hash 0c7d65fdb2988b04
-# Giulia has no type `Ptr` without the type of its target. The editor gives it only the address of a renderer, which has no target type in Giulia.
+# TEMPORARY until Giulia has a type `Ptr` without the type of its target. The editor gives it only the address of a renderer, which has no target type in Giulia.
 function SdlRenderer(handle::Ptr{Nothing}, fonts::SdlFonts)::SdlRenderer
     return SdlRenderer(handle, fonts, Dict{_TextTextureKey,_TextTexture}())
 end
 
 # replaces ProjecturedSDL.SdlModule._is_hashed_faithfully(value) hash 2a5d2338ef31b677
-# Giulia has no type `Ptr` without the type of its target, and it finds the type of a field only by its name. Each array of Giulia has one dimension.
+# TEMPORARY until Giulia has a type `Ptr` without the type of its target, and the type of a field by its place. Each array of Giulia has one dimension.
 function _is_hashed_faithfully(value)::Bool
     if value isa Ptr{Nothing}
         return false
@@ -362,13 +398,13 @@ function _is_hashed_faithfully(value)::Bool
 end
 
 # replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash ac35ca34ab07cffa
-# The first window in Giulia starts no process, so it does not ask `xrandr`. SDL then says which displays the screen has.
+# TEMPORARY until a program of Giulia can start a process. The first window does not ask `xrandr`. SDL then says which displays the screen has.
 function _read_x11_monitors()::Nothing
     return nothing
 end
 
 # replaces ProjecturedSDL.SdlModule._detect_display_density!() hash 6bf24250d2f13e7a
-# The first window in Giulia reads no `ENV` and starts no process, so it asks neither the variable of the user nor `xrdb`. The first window then measures the density.
+# TEMPORARY until a program of Giulia can read `ENV` and start a process. The first window asks neither the variable of the user nor `xrdb`, and then measures the density.
 function _detect_display_density!()::Bool
     if (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[]
         return (_DISPLAY_DENSITY_DETECTED[]::Ref{Bool})[]
@@ -378,7 +414,7 @@ function _detect_display_density!()::Bool
 end
 
 # replaces ProjecturedSDL.SdlModule._read_system_colors(limit::Real) hash e4fc9c9892e09ee3
-# The first window in Giulia starts no process, so it does not ask the system for its colors. The editor then keeps its own appearance.
+# TEMPORARY until a program of Giulia can start a process. The first window does not ask the system for its colors. The editor then keeps its own appearance.
 function _read_system_colors(limit::Real)::Nothing
     return nothing
 end

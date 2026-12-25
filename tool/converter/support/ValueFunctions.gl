@@ -155,6 +155,11 @@ function Base.getindex(table::D, key) where {D<:AbstractDict}
     return get(table, key, nothing)
 end
 
+# Whether the character is a control character of Unicode.
+function iscntrl(character::Char)::Bool
+    return character < ' ' || '\u7f' <= character && character <= '\u9f'
+end
+
 # Whether the character is a space: one of the control characters for a space, or one of the separators of Unicode.
 function isspace(character::Char)::Bool
     if character == ' ' || '\t' <= character && character <= '\r' || character == '\u85' || character == '\ua0'
@@ -164,4 +169,43 @@ function isspace(character::Char)::Bool
         return false
     end
     return character == '\u1680' || '\u2000' <= character && character <= '\u200a' || character == '\u2028' || character == '\u2029' || character == '\u202f' || character == '\u205f' || character == '\u3000'
+end
+
+# `string(number; base = 16, pad = 2)`: the digits of a whole number with a base from 2 to 36, and with zeros in front of them for less than `pad` digits.
+function write_in_base(number::T, base::Int, pad::Int)::String where {T}
+    if base < 2 || base > 36
+        error("`string` takes a base from 2 to 36 here")
+    end
+    rest = UInt64(0)
+    if number < 0
+        rest = UInt64(-(Int(number) + 1)) + UInt64(1)
+    else
+        rest = UInt64(number)
+    end
+    text = ""
+    while rest > UInt64(0) || length(text) < pad
+        digit = Int(rest % UInt64(base))
+        rest = div(rest, UInt64(base))
+        if digit < 10
+            text = string(Char(48 + digit), text)
+        else
+            text = string(Char(87 + digit), text)
+        end
+    end
+    if number < 0
+        return string("-", text)
+    end
+    return text
+end
+
+# A `MethodError`, as from a call without a method for its values. A program can not make this exception, so the run makes it: no value of the program is a `MissingMethod`.
+struct MissingMethod
+end
+
+function select_no_method(::MissingMethod)::Nothing
+    return nothing
+end
+
+function throw_method_error()::Nothing
+    return select_no_method(open_value(nothing))
 end
