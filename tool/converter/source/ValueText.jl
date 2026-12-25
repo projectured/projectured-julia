@@ -213,7 +213,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :... && return add_form!(c, :splat, "f(items...)", items[1])
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
-    head === :<: && return add_form!(c, :reflection, "(A <: B)", detail = "<:")
+    head === :<: && length(items) == 2 && return string("(", join(map(item -> names_type(c, item) ? write_type!(c, item) : write_value!(c, item), items), " <: "), ")")
     head === :isdefined && return add_form!(c, :other_form, "@isdefined(a)", detail = "@isdefined")
     head === :new && return write_new!(c, "new", items[2:end])
     head === :global && return add_form!(c, :global_state, "0")

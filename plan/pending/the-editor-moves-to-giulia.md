@@ -774,6 +774,10 @@ That rule did not change. Here the old rows hid 690 methods: with the same Giuli
 A tuple with any number of parts has the text `Tuple` in the slot of a method, and `Tuple{}` is the tuple without parts. `SlotName.jl` knows this difference, because the
 store of Giulia refuses a program whose file `numbers` has the wrong one.
 
+**The questions about types.** Giulia b9542ddc8 also has `<:` between two types as values, `nameof`, `supertype`, `isabstracttype`, `isconcretetype`, `isstructtype`,
+`ismutabletype`, and `in` for a value of an open type. The converter writes them now. `main` of Giulia did not have them on 2026-12-25 at 03:00, so the commit with these
+forms lands after they are on `main` of Giulia. Before that, the daily run is red, because Giulia refuses these forms.
+
 ### A proposal: the daily run knows its commit of Giulia
 
 The run takes the newest `main` of Giulia. So a land in Giulia can make the run red before the table of the converter follows, and the red run then

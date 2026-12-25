@@ -322,7 +322,7 @@ mutable struct LateValue{T}
     LateValue{T}() where {T} = new{T}()
 end
 
-# ── questions about fields, and prints ──
+# ── questions about types and fields, and prints ──
 
 "An entry that its maker fills later. Giulia has a field without a value in a struct that can change."
 mutable struct Entry
@@ -333,6 +333,9 @@ mutable struct Entry
 end
 
 has_value(entry::Entry) = isdefined(entry, :value)
+is_part_of(part::DataType, whole::DataType) = part <: whole
+get_parent_name(type::DataType) = isabstracttype(supertype(type)) ? nameof(supertype(type)) : :none
+has_item(items::Vector{Int}, item) = item in items
 join_names(first_name::String, last_name::String) = first_name * " " * last_name * "!"
 
 struct Slot

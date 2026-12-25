@@ -193,7 +193,9 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     print => "print", println => "println", show => "show", showerror => "showerror", repr => "repr", write => "write",
     ismutable => "ismutable", isbits => "isbits", isequal => "isequal", hash => "hash", iterate => "iterate",
     getfield => "getfield", setfield! => "setfield!", isdefined => "isdefined", hasfield => "hasfield",
-    fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount")
+    fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount",
+    nameof => "nameof", supertype => "supertype", isabstracttype => "isabstracttype", isconcretetype => "isconcretetype",
+    isstructtype => "isstructtype", ismutabletype => "ismutabletype")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
 const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror])
@@ -211,7 +213,7 @@ const OWN_METHOD_FUNCTIONS = Set{Any}([
 const FUNCTION_REASONS = Dict{Symbol, Symbol}()
 
 for (kind, names) in (
-        :reflection => (:supertype, :subtypes, :nameof, :isabstracttype, :isconcretetype, :ismutabletype, :isstructtype),
+        :reflection => (:subtypes,),
         :question_for_method => (:hasmethod,),
         :type_parameter => (:typename, :unwrap_unionall, :rewrap_unionall),
         :program_question => (:methods, :which, :parentmodule, :names, :return_types, :code_typed, :methodswith,

@@ -140,6 +140,9 @@ function test_forms()
         @test !SampleProgram.has_value(entry)
         entry.value = 3
         @test SampleProgram.has_value(entry)
+        @test SampleProgram.is_part_of(Box, SampleProgram.Shape) && !SampleProgram.is_part_of(Int, String)
+        @test SampleProgram.get_parent_name(Box) === :Shape
+        @test SampleProgram.has_item([1, 2], 2) && !SampleProgram.has_item([1, 2], "a")
         @test SampleProgram.join_names("a", "b") == "a b!"
         @test repr(SampleProgram.Slot(["a"])) == "Slot(1)"
         @test SampleProgram.add_new!([1, 2], 2) == 2 && SampleProgram.add_new!([1, 2], 3) == 3
