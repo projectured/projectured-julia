@@ -165,6 +165,9 @@ end
 "The branch from which each trial starts."
 get_start_branch(program::ConvertedProgram) = isempty(program.names.library.folder) ? "main" : LIBRARY_BRANCH
 
+"The number of rounds in which a refused definition can wait for the other form of a definition that it needs."
+const WAITING_ROUNDS = 20
+
 """
 Send the definitions `indices`, and write down the verdict of Giulia for each one of
 `judged`. The result has the definitions of the last text and the types that an abstract
@@ -174,11 +177,12 @@ The reader of Giulia stores nothing when it refuses a definition, so the convert
 text again without it. Without `keeps_refused`, it also does so for a definition that the
 checker refuses. When the message asks for another form, the text has this form the next time. A
 refused definition that needs such a changed one, also through others, waits for the next answer.
+From the round after `WAITING_ROUNDS` no definition waits, so the rounds end.
 """
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool)
     judged = Set(judged); verdicts = result.verdicts
     indices = keep_last_slots(program, indices)
-    for _ in 1:40
+    for round in 1:40
         stand_ins = find_missing_types(program, indices)
         missing_names = find_missing_type_names(program, indices, stand_ins)
         sent = filter(index -> !(program.definitions[index].thing in stand_ins) && !tests_missing_type(program.definitions[index], missing_names), indices)
@@ -186,7 +190,8 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         answer = send_text(command, text, get_start_branch(program))
         haskey(answer, "errors") || error("Giulia refuses the program: ", first(string(answer), 1000))
         is_missing(message) = misses_definition(program, message)
-        errors = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
+        messages = find_errors!(is_missing, result.lost, program, sent, places, answer["errors"])
+        errors = Dict(index => first(found) for (index, found) in messages)
         for (index, message) in errors
             index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
         end
@@ -198,9 +203,9 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
             return sent, stand_ins
         end
         isempty(refused) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
-        changed = keeps_refused ? Set{Int}() : write_other_forms!(program, sent, refused, errors)
+        changed = keeps_refused ? Set{Int}() : write_other_forms!(program, sent, refused, messages)
         # A call of a method with an error has no complete type, also through methods without an error. So an error of a caller can go away with the other form of the method.
-        waiting = haskey(answer, "program") ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
+        waiting = haskey(answer, "program") && round <= WAITING_ROUNDS ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
         indices = filter(index -> !(index in refused), indices)
     end
@@ -208,16 +213,18 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
 end
 
 """
-Convert each definition of `refused` again whose message asks for another form. The result has
-the definitions that changed.
+Convert each definition of `refused` again whose first message asks for another form. The result has
+the definitions that changed. One answer can name many variables of a definition, so a definition that
+changes gets the forms of all its messages at the same time.
 
 When methods of one function call this function, Giulia names one of them in each answer. So
 all methods of such a circle that are in `sent` get a written result type at the same time.
 """
-function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, errors)
+function write_other_forms!(program::ConvertedProgram, sent::Vector{Int}, refused::Set{Int}, messages)
     definitions = program.definitions
-    changed = filter(index -> write_other_form!(program, index, errors[index]), refused)
-    circles = Dict(definitions[index].thing => errors[index] for index in refused if find_message_kind(errors[index]) === :result_type)
+    changed = filter(index -> write_other_form!(program, index, first(messages[index])), refused)
+    foreach(index -> foreach(message -> write_other_form!(program, index, message), messages[index][2:end]), changed)
+    circles = Dict(definitions[index].thing => first(messages[index]) for index in refused if find_message_kind(first(messages[index])) === :result_type)
     for index in sent
         thing = definitions[index].thing
         haskey(circles, thing) && any(need -> need.thing == thing, definitions[index].needs) && write_other_form!(program, index, circles[thing]) && push!(changed, index)
@@ -461,12 +468,12 @@ function send_text(command::String, text::String, start::String)
 end
 
 """
-The first error of each definition that is more than a definition that is not there, as
-`is_missing` says of a message. The reader of Giulia names a line of the text, and its
+The messages about each definition. The first one says more than that another definition is not there,
+when `is_missing` finds such a message. The reader of Giulia names a line of the text, and its
 checker names the slot of a definition. An error without a definition goes to `lost`.
 """
 function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgram, indices, places, entries)
-    errors = Dict{Int, String}()
+    errors = Dict{Int, Vector{String}}()
     slots = nothing
     for entry in entries
         if haskey(entry, "slot")
@@ -482,8 +489,10 @@ function find_errors!(is_missing, lost::Vector{String}, program::ConvertedProgra
         if index === nothing
             text = string(get(entry, "slot", ""), ": ", message)
             text in lost || push!(lost, text)
-        elseif !haskey(errors, index) || is_missing(errors[index]) && !is_missing(message)
-            errors[index] = message
+        else
+            found = get!(Vector{String}, errors, index)
+            message in found && continue
+            !isempty(found) && is_missing(first(found)) && !is_missing(message) ? pushfirst!(found, message) : push!(found, message)
         end
     end
     return errors

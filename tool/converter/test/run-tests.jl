@@ -314,6 +314,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         place = only(findall(converted -> converted.thing !== nothing && converted.thing[2] === :count_chosen, program.definitions))
         @test write_other_form!(program, place, "chosen is Vector{Any}, temporary_2 gives Vector{Int}") && count("chosen = open_value(", program.definitions[place].text) == 2
         @test write_other_form!(program, place, "temporary_3 is Vector{Any}, Int[1] gives Vector{Int}") && count("temporary_3 = open_value(", program.definitions[place].text) == 2
+        # One answer names two variables of one method, and the method gets both forms in this round.
+        program = convert_program(SAMPLE_RULES, SMALL_LIBRARY, "forms")
+        messages = Dict(place => ["chosen is Vector{Any}, temporary_2 gives Vector{Int}", "there is no function or struct count", "temporary_3 is Vector{Any}, Int[1] gives Vector{Int}"])
+        @test write_other_forms!(program, [place], Set(place), messages) == Set(place)
+        @test count("chosen = open_value(", program.definitions[place].text) == 2 && count("temporary_3 = open_value(", program.definitions[place].text) == 2
         # Giulia decides about a union as a value.
         form = :(measure() = Union{Nothing, Label})
         wide = convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing))
@@ -380,7 +385,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test !write_other_form!(program, only(find_indices(:count_even, program)), "another message")
         # Giulia names one method of a circle, and each method of the function that calls the function gets the form.
         indices = find_indices(:find_number, program); refused = Set(indices[2])
-        errors = Dict(indices[2] => "find_number(Vector{Any}) calls itself and has no written result type")
+        errors = Dict(indices[2] => ["find_number(Vector{Any}) calls itself and has no written result type"])
         @test write_other_forms!(program, collect(eachindex(program.definitions)), refused, errors) == Set(indices[2:3])
         @test [program.definitions[index].forms for index in indices] == [Set(), Set([:result_type]), Set([:result_type])]
         @test isempty(write_other_forms!(program, indices, refused, errors))
