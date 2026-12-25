@@ -41,7 +41,8 @@ has no other reason. So the numbers of the calls with types are lower limits.
 **The support functions** stand beside the library, in the folder
 [support](../../tool/converter/support/) of the converter. They have two kinds: functions of Julia that the
 library does not have yet, such as `sum`, and helpers that the text of the converter calls, such as
-`append_part!`. When the library gets a function with the same name, the converter leaves its own one out. The
+`append_part!`. When the library gets a method of the same function that takes the same types, the converter
+leaves its own one out. The
 tests of the converter run these files in Julia, and compare each function with that of Julia. A support file can also give
 a function of the language a method, such as `Base.in(item, items::Tuple)`. The converter leaves it out when
 the library has a method for the same types.
@@ -100,6 +101,13 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `a * b` with a text | `string(a, b)` |
 | `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |
 | `@assert check` | An `if` that throws an `AssertionError`. |
+| `applicable(f, a, b)` | `hasmethod(f, Tuple{typeof(a), typeof(b)})`, for a function of the program or of the library. Giulia has no such question for a function of the language, such as `length` or `getindex`. A function of the library must take the same types as in Julia, because a missing method changes the answer and gives no message. |
+| `string`, `repr`, `typeof` and other functions of the language as a value, and `getindex` | A closure that calls the function, such as `value -> string(value)` and `(object, index) -> object[index]`. |
+| `minimum(f(item) for item in items)` | `minimum(item -> f(item), items)`, when the library has this method. |
+| `f((g(item) for item in items)...)` | A loop that fills a list, and `f(list...)`. |
+| `Vector{T}(items)` | `collect(T, items)` |
+| a variable that gets values of two types | Its first value is `open_value(value)`, so the variable has an open type. The converter writes it only after Giulia refused the method, and only for the variable that the message names. |
+| `return a || b`, where `b` gives no `Bool` | An `if` with a `return` in each branch. The converter writes it only after Giulia refused `||`. |
 | `@inferred f(x)` | `[f(x)][1]`. Giulia refuses a list with one value of an open type, so its checker answers the same question before the run. |
 | `Base.show(io, value) = …` and the other prints | A method with a written result type, because the print of a part can reach the method again. |
 | `read(box::Box) = box.value`, where `Box{T}` has an open type parameter and the type of the result depends on it | `function read(box::Box{T})::T where {T}`. Both are the same method in Julia, which compiles it for each `T`. Giulia compiles the first one for all boxes together, so its result has an open type. The result type stands there only when the inference gives the type parameter itself. |

@@ -349,7 +349,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
     c.shared_names = find_shared_names(form)
-    empty!(c.variable_kinds); empty!(c.local_functions)
+    empty!(c.variable_kinds); empty!(c.local_functions); empty!(c.opened_names)
     return write_in_scope!(c, :method, body; arguments = names) do
         name = write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)

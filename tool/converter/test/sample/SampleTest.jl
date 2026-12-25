@@ -261,6 +261,8 @@ function test_forms()
         chain = SampleProgram.make_chain(Any[1, "b"])
         @test chain.head === 1 && chain.rest.head == "b" && chain.rest.rest isa SampleProgram.ChainEnd
         @test SampleProgram.make_chain(Any[]) isa SampleProgram.ChainEnd
+        built = SampleProgram.build_chain([1, 2])
+        @test built.head === 1 && built.rest.head === 2 && built.rest.rest isa SampleProgram.ChainEnd
         @test SampleProgram.join_backwards(["a", "b", "c"]) == "cba"
         labels = [SampleProgram.Label(size, "a") for size in (1, 2, 3)]
         sizes = SampleProgram.list_sizes(["ab", "", "abc"])
@@ -283,10 +285,25 @@ function test_forms()
         @test copies == records && copies[2] isa SampleProgram.Bundle{SampleProgram.Box, String} && copies[3] isa SampleProgram.Bundle{Int, Int}
         @test SampleProgram.fill_holder(SampleProgram.Holder, 1) isa SampleProgram.Holder{Any} && SampleProgram.fill_holder(SampleProgram.Holder, "a") isa SampleProgram.Holder{String}
     end
+    @testset "questions for a method, and functions of the language as values" begin
+        records = Any[SampleProgram.Note("a", 2), SampleProgram.Bundle{Int}("b")]
+        @test [SampleProgram.find_record_part(record, 1) for record in records] == ["a", "no parts"] && SampleProgram.find_record_part(records[1], "x") == "no parts"
+        @test SampleProgram.list_texts([1, 20]) == ["1", "20"] && SampleProgram.get_second(["a", "b"]) == "b"
+        @test SampleProgram.make_new_value(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
+    end
+    @testset "functions for lists and pairs" begin
+        @test SampleProgram.find_last_large([1, 5, 7, 2], 4) === 3 && SampleProgram.find_last_large([1], 4) === nothing
+        @test SampleProgram.put_at([1, 3], 2, 2) == [1, 2, 3] && SampleProgram.drop_at([1, 2, 3], 2) == [1, 3]
+        @test SampleProgram.sort_down([1, 3, 2]) == ([3, 2, 1], [2, 3, 1], (1, 3)) && SampleProgram.get_sides(1 => "a") == ("a", 1)
+        @test SampleProgram.copy_open([1, 2]) == (Any[1, 2], Any[1, 2])
+        @test SampleProgram.get_least([SampleProgram.Note("a", 4), SampleProgram.Note("b", 2)]) === 2
+        @test sprint(SampleProgram.show_size, 3) == "size 3" && SampleProgram.show_size(IOBuffer(), nothing) === true
+    end
     @testset "lists as arguments" begin
         @test SampleProgram.count_others(1) === (1, 0) && SampleProgram.count_others("a", 2, "b") == ("a", 2)
         @test SampleProgram.count_all([4, 5, 6]) === (4, 2) && SampleProgram.count_twice([4, 5], "x") == ("x", 4)
         @test SampleProgram.put_between([1, 2], "a") == Any[1, 2, "a", 1, 2]
+        @test SampleProgram.count_halves([2, 4, 6]) === (1.0, 2)
     end
     @testset "keywords from a value" begin
         @test SampleProgram.draw_title("a") == "a 20 black" && SampleProgram.draw_title("a"; color = "red", size = 3) == "a 3 red"

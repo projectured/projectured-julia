@@ -129,6 +129,8 @@ function write_global!(c::Conversion, meaning::Meaning)
     kind === :unknown && (add_reason!(c, :other_form, string("the unknown name ", thing[2])); return make_plain_name(thing[2]))
     is_own = is_own_thing(c.names, thing)
     if kind === :function
+        call = write_function_closure!(c, meaning.value)
+        call === nothing || return call
         if is_own || is_library_function(c.names, meaning)
             add_need!(c, thing)
             return get_name(c.names, thing)
@@ -146,6 +148,20 @@ function write_global!(c::Conversion, meaning::Meaning)
     end
     add_need!(c, thing)
     return get_name(c.names, thing)
+end
+
+"The functions of the language that a program gives to a function such as `map`, which calls them with one value."
+const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames])
+
+"The closure that calls a function of the language, which is no value in Giulia, or `nothing` for another function."
+function write_function_closure!(c::Conversion, value)
+    if value === getindex
+        object, index = gensym("object"), gensym("index")
+        return write_value!(c, Expr(:->, Expr(:tuple, object, index), Expr(:ref, object, index)))
+    end
+    value in ONE_VALUE_FUNCTIONS || return nothing
+    name = gensym("value")
+    return write_value!(c, Expr(:->, name, Expr(:call, GlobalRef(Base, nameof(value)), name)))
 end
 
 function write_library_value!(c::Conversion, meaning::Meaning)
@@ -462,8 +478,14 @@ function write_call!(c::Conversion, x::Expr)::String
         type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
         startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_value!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
+        startswith(type, "Vector{") && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) &&
+            return write_value!(c, Expr(:call, GlobalRef(Base, :collect), callee.args[2], arguments[1]))
         startswith(type, "Vector{") && add_reason!(c, :library_function, "Vector{T}")
         return string(type, "(", write_arguments!(c, arguments), ")")
+    end
+    if callee isa Symbol && !haskey(c.locals, callee) && haskey(c.type_variables, callee)
+        # Giulia calls a type parameter, and not a value that is a type.
+        return string(make_plain_name(callee), "(", write_arguments!(c, arguments), ")")
     end
     meaning = find_global(c, callee)
     if meaning === nothing
@@ -655,12 +677,19 @@ end
 "The count of the values that select a method, or -1 when a call gives a list with `...`."
 count_values(arguments) = any(argument -> get_head(argument) === :..., arguments) ? -1 : count(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
 
+"Whether `x` is the rule `value for item in items`, with one loop and no condition."
+is_simple_generator(x) = get_head(x) === :generator && length(x.args) == 2 && get_head(x.args[2]) === :(=)
+
+"Whether a method of the library takes this count of values."
+takes_values(c::Conversion, thing, count::Int) =
+    (found = get(c.names.library.functions, string(thing[2]), nothing); found !== nothing && count in found.counts)
+
 function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     value, thing = meaning.value, meaning.thing
     has_splat = any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
     if value in ITERATING_FUNCTIONS && !has_splat && !isempty(arguments)
         has_generator = get_head(arguments[end]) === :generator
-        if has_generator && value in (any, all) && length(arguments) == 1 && length(arguments[1].args) == 2 && get_head(arguments[1].args[2]) === :(=)
+        if value in (any, all) && length(arguments) == 1 && is_simple_generator(arguments[1])
             # `any` and `all` stop at the first answer, so the rule stays a function.
             test, part = arguments[1].args
             arguments = Any[Expr(:->, part.args[1], test), part.args[2]]
@@ -669,6 +698,10 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         end
         arguments = Any[simplify_iterated(c, argument, place == 1 && length(arguments) > 1) for (place, argument) in enumerate(arguments)]
         length(arguments) == 2 && get_head(arguments[2]) === :support && (arguments[1] = add_number_type(arguments[1]))
+    end
+    if value in (minimum, maximum) && length(arguments) == 1 && is_simple_generator(arguments[1]) && takes_values(c, thing, 2)
+        test, part = arguments[1].args
+        return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:->, part.args[1], test), part.args[2]))
     end
     fold = haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
@@ -702,6 +735,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("parse_integer(", write_value!(c, arguments[2]), ")")
     elseif value === error && length(arguments) != 1
         return string("error(string(", write_arguments!(c, arguments), "))")
+    elseif value === applicable && !has_splat && !isempty(arguments)
+        return write_value_question!(c, arguments[1], arguments[2:end])
     elseif value === hasmethod && length(arguments) == 2 && get_head(arguments[2]) === :curly
         return write_method_question!(c, arguments[1], arguments[2].args[2:end])
     elseif value === ScopedValues.with && !has_splat && length(arguments) >= 2 && all(is_pair, arguments[2:end])
@@ -752,13 +787,31 @@ write_push!(c::Conversion, list::String, values) = foreach(value -> write_line!(
 
 is_pair(x) = get_head(x) === :call && length(x.args) == 3 && x.args[1] in (:(=>), GlobalRef(Base, :(=>)))
 
-"`hasmethod` asks for a method of a function of the program, with the types in the text."
+"`hasmethod` asks for a method of a function of the program or of the library, with the types in the text."
 function write_method_question!(c::Conversion, callee, types)
-    meaning = find_global(c, callee)
-    is_own = meaning !== nothing && meaning.kind === :function && is_own_thing(c.names, meaning.thing)
-    is_own ? add_need!(c, meaning.thing) : add_reason!(c, :question_for_method)
+    name = write_asked_function!(c, callee)
     texts = [get_head(type) === :call ? write_value!(c, type) : write_type!(c, type) for type in types]
-    return string("hasmethod(", write_value!(c, callee), ", Tuple{", join(texts, ", "), "})")
+    return string("hasmethod(", name, ", Tuple{", join(texts, ", "), "})")
+end
+
+"""
+`applicable(f, a, b)` asks whether `f` has a method for these values. Giulia asks for the types of
+the values, as in `hasmethod(f, Tuple{typeof(a), typeof(b)})`, and it takes only `typeof` of a variable.
+"""
+function write_value_question!(c::Conversion, callee, arguments)
+    name = write_asked_function!(c, callee)
+    texts = write_values!(c, arguments)
+    names = [argument isa Symbol && haskey(c.locals, argument) ? text : keep_value!(c, text) for (argument, text) in zip(arguments, texts)]
+    return string("hasmethod(", name, ", Tuple{", join((string("typeof(", name, ")") for name in names), ", "), "})")
+end
+
+"The name of the function that a question for a method asks. Giulia has no such question for a function of the language."
+function write_asked_function!(c::Conversion, callee)
+    meaning = find_global(c, callee)
+    is_known = meaning !== nothing && meaning.kind === :function && (is_own_thing(c.names, meaning.thing) || is_library_function(c.names, meaning))
+    is_known || (add_reason!(c, :question_for_method, meaning === nothing ? "" : get_label(meaning.thing)); return "unknown_function")
+    add_need!(c, meaning.thing)
+    return get_name(c.names, meaning.thing)
 end
 
 """
@@ -826,7 +879,8 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
         head = get_head(argument)
         (head === :parameters || argument isa LineNumberNode) && continue
         head === :kw && (add_keyword!(argument); continue)
-        push!(items, head === :... ? argument.args[1] : argument)
+        # Giulia takes a list as arguments, and no rule, so the rule makes a list first.
+        push!(items, head !== :... ? argument : get_head(argument.args[1]) === :generator ? Expr(:comprehension, argument.args[1]) : argument.args[1])
         head === :... && (endings[length(items)] = "...")
     end
     last_value = something(findlast(place -> !haskey(names, place), eachindex(items)), 0)

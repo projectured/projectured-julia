@@ -46,6 +46,91 @@ function collect(items::Vector{T})::Vector{T} where {T}
     return copy(items)
 end
 
+# `collect(T, items)`: a new list with the type `T` for its items. It takes each value that a `for` takes.
+function collect(::Type{T}, items::I)::Vector{T} where {T, I}
+    list = T[]
+    for item in items
+        push!(list, item)
+    end
+    return list
+end
+
+# The place of the last item that the test accepts.
+function findlast(test::F, items::A)::Union{Nothing, Int} where {F<:Function, A<:AbstractVector}
+    place = length(items)
+    while place > 0
+        if test(items[place])
+            return place
+        end
+        place = place - 1
+    end
+    return nothing
+end
+
+# The item at a place, or the default value when there is none.
+function get(items::A, place::Int, default) where {A<:AbstractVector}
+    if place < 1 || place > length(items)
+        return default
+    end
+    return items[place]
+end
+
+function get(items::Tuple, place::Int, default)
+    if place < 1 || place > length(items)
+        return default
+    end
+    return items[place]
+end
+
+function get(text::String, place::Int, default)
+    if place < 1 || place > ncodeunits(text)
+        return default
+    end
+    return text[place]
+end
+
+# Put an item at a place. The item that has this place, and each one behind it, moves by one place.
+function insert!(items::Vector{T}, place::Int, item::S)::Vector{T} where {T, S}
+    if place < 1 || place > length(items) + 1
+        throw(BoundsError(items, place))
+    end
+    push!(items, item)
+    last = length(items)
+    added = items[last]
+    while last > place
+        items[last] = items[last - 1]
+        last = last - 1
+    end
+    items[place] = added
+    return items
+end
+
+# Take the item at a place away. Each item behind it moves by one place.
+function deleteat!(items::Vector{T}, place::Int)::Vector{T} where {T}
+    if place < 1 || place > length(items)
+        throw(BoundsError(items, place))
+    end
+    for next in place:length(items) - 1
+        items[next] = items[next + 1]
+    end
+    pop!(items)
+    return items
+end
+
+# A new list with the items in their order. Items that are equal in the order keep their places.
+function sort(items::A; lt = isless, by = identity, rev::Bool = false)::Vector{T} where {T, A<:AbstractVector{T}}
+    list = T[]
+    for item in items
+        push!(list, item)
+    end
+    return sort!(list; lt = lt, by = by, rev = rev)
+end
+
+# The places of the items in the order of `sort`.
+function sortperm(items::A; lt = isless, by = identity, rev::Bool = false)::Vector{Int} where {A<:AbstractVector}
+    return sort!(make_number_list(1, length(items)); lt = lt, by = (place) -> by(items[place]), rev = rev)
+end
+
 function only(items::Vector{T})::T where {T}
     if length(items) != 1
         throw(ArgumentError("a list must have exactly one element"))

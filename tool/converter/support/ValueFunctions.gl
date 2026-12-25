@@ -7,6 +7,23 @@ function open_value(value)::Any
     return value
 end
 
+# The two sides of a pair.
+function first(pair::Pair{A, B})::A where {A, B}
+    return pair.first
+end
+
+function last(pair::Pair{A, B})::B where {A, B}
+    return pair.second
+end
+
+# The smaller value, and then the larger one.
+function minmax(one::Int, other::Int)::Tuple{Int, Int}
+    if other < one
+        return (other, one)
+    end
+    return (one, other)
+end
+
 # `parse(Int, value)` for a value with an open type.
 function parse_integer(text::String)::Int
     return parse(Int, text)

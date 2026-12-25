@@ -43,7 +43,7 @@ function write_statement!(c::Conversion, x, goal::Goal)
     elseif head === :if || head === :elseif
         write_branches!(c, x, goal, "if")
         write_line!(c, "end")
-    elseif (head === :&& || head === :||) && (goal === nothing || needs_lines(items[2]) || is_effect(c, items[2]))
+    elseif (head === :&& || head === :||) && (goal === nothing || needs_lines(items[2]) || is_effect(c, items[2]) || :open_call in c.forms)
         condition = write_value!(c, items[1])
         write_line!(c, string("if ", head === :&& ? condition : string("!", condition)))
         write_block!(c, items[2], goal)
@@ -220,6 +220,10 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     if target isa Symbol
         is_unused_name(target) && return write_statement!(c, value, goal)
         name = write_target_name!(c, target)
+        if make_open_form(name) in c.forms && !(name in c.opened_names) && has_support(c, "open_value")
+            push!(c.opened_names, name)
+            value = Expr(:support, "open_value", value)
+        end
         needs_lines(value) && !is_local_function(value) ? write_statement!(c, value, name) : write_line!(c, string(name, " = ", write_value!(c, value)))
         return write_goal!(c, name, goal)
     end

@@ -191,7 +191,7 @@ end
 
 # replaces ProjecturedKernel.DocumentModule.copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::Int) hash ba8d492b35a7fe68
 # The cell comes from `make_typed_cell`, because Giulia has no type `K{V}` whose name only the run knows.
-function copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::Int)
+function copy_document(K::Type{<:AbstractCell}, c::AbstractCell, policy, depth::Int)::Any
     v = copy_document(K, c[], policy, depth)
     if K === ReactiveCell
         return make_typed_cell(K, Any, v)
