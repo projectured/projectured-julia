@@ -55,7 +55,8 @@ format_values(row::MeasuredRow) = length(row.values) == 1 ? format_value(row.val
     "$(format_value(median(row.values), row.unit)) ($(format_value(minimum(row.values), row.unit)) to $(format_value(maximum(row.values), row.unit)))"
 
 "Write one table for each group, with one column for each program."
-function write_table(stream::IO, rows::Vector{TableRow}, programs::Vector{String})
+function write_table(stream::IO, all_rows::Vector{TableRow}, programs::Vector{String})
+    rows = filter(row -> row.program in programs, all_rows)
     for group in unique(row.group for row in rows)
         println(stream, "\n## ", group, "\n\n| Number | ", join(programs, " | "), " |\n|---|", repeat("---|", length(programs)))
         for name in unique(row.name for row in rows if row.group == group)

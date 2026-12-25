@@ -223,6 +223,10 @@ tests only the command:
 - The first comparison found a fault of the command: a value of an `@enum` has no field in Julia and is a struct in the text. The command wrote no number for the 30
   layout directions of the picture. It writes their numbers now.
 
+**The control has fewer rows.** The control answers one question: is the converted text slower in Julia than the original packages? So it has the compile from nothing, the
+size, the start, the speed and the memory, for the package and for the package builder. It has no edits, no tests and no second way to an executable. With all rows for both
+programs, one run of the command needs more than 4 hours. With the short control, it needs about 2.5 hours by the times of the quick runs.
+
 **The tests in Julia.** Julia does not know which tests an edit can change, so it runs all of them after each edit. The tests compile when they run, as in each package of
 Julia. The rows are: the first run with the compile of the program, the first run with the compiled program, a run again in the same process, a run after an edit in a new
 process, and a run after an edit in an open session with Revise.

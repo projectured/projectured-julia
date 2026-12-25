@@ -5,8 +5,10 @@
 #
 # <folder> gets the packages, the depots, the executables, the numbers in `rows.tsv` and the table in `table.md`. It can be a new one.
 #
-# --text=<file>       the converted text of the editor. The command then measures it, and the original packages as the control.
+# --text=<file>       the converted text of the editor. The command then measures it, and the original packages as the control. The control has only the
+#                     rows that show if the converted text is slower: the compile from nothing, the package, and the first way to an executable.
 # --head=<file>       the file that Julia needs in front of the converted text
+# --program=<name>    only `converted` or only `original`, with all rows. Nothing then compares the work of the two programs.
 # --quick             one run for most numbers, to test the command. Its numbers are no result.
 # --groups=<names>    some of the groups Size, Compile, Start, Speed, Tests, Small, as `Size,Speed`. `Small` is a program that prints one line.
 # --ways=<names>      some of the ways to an executable: builder, stripped, juliac, trim
@@ -59,21 +61,23 @@ function build_executables(program, tools, ways, label, work, edits, counts, cor
     return rows, working
 end
 
-function measure_program(program, tools, label, options)
-    (; counts, groups, ways, cores) = options
+"All rows of one program, and its work. A program that does another work than `expected_work` ends the command."
+function measure_program(program, tools, label, expected_work, options)
+    (; counts, groups, ways, cores, is_control) = options
     package_label = "$label, package"
     rows = TableRow[]
     empty_depot!(program)
     write_package!(program)
-    edits = make_edits(program)
+    edits = is_control ? SourceEdit[] : make_edits(program)
     compile_package(program; cores = maximum(cores))
     package = make_package_command(program)
     work = read_work(package, program)
+    expected_work === nothing || work == expected_work || error("the converted text and the original packages give another document or another picture")
     println(label, ": the package runs"); flush(stdout)
     if "Compile" in groups
         append!(rows, measure_compile(program, edits, package_label, counts, first(cores)))
         length(cores) == 1 || append!(rows, measure_compile(program, edits, package_label, counts, last(cores)))
-        append!(rows, measure_left_compile(program, package_label))
+        is_control || append!(rows, measure_left_compile(program, package_label))
         append!(rows, measure_source(program, package_label))
         push!(rows, MeasuredRow("Size", "the disk of the development: the depot of the program", "bytes", package_label, [Float64(compute_folder_size(joinpath(program.folder, "depot")))]))
         options.has_session && append!(rows, measure_session(program, tools, edits, package_label, counts))
@@ -113,20 +117,24 @@ function main()
     isempty(read(`git -C $SOURCE status --porcelain package source tool/converter asset/font`, String)) || error("the checkout has changes without a commit")
     options = (counts = "--quick" in ARGS ? QUICK_COUNTS : FULL_COUNTS, groups = split(read_option("groups", "Size,Compile,Start,Speed,Tests,Small"), ","),
         ways = filter(pair -> string(pair[1]) in split(read_option("ways", "builder,stripped,juliac,trim"), ","), EXECUTABLE_WAYS),
-        cores = parse.(Int, split(read_option("cores", "1,8"), ",")), has_session = !("--no-session" in ARGS))
+        cores = parse.(Int, split(read_option("cores", "1,8"), ",")), has_session = !("--no-session" in ARGS), is_control = false)
     tools = JuliaTools(joinpath(folder, "tools"), SOURCE)
     prepare_tools!(tools)
-    rows, programs = TableRow[], JuliaProgram[]
-    text = read_option("text", nothing)
-    texts = text === nothing ? [nothing] : [(head = abspath(read_option("head", "")), program = abspath(text)), nothing]
-    works = map(texts) do text
-        name = text === nothing ? "original" : "converted"
+    rows = TableRow[]
+    text, only = read_option("text", nothing), read_option("program", nothing)
+    texts = Any["original" => nothing]
+    text === nothing || push!(texts, "converted" => (head = abspath(read_option("head", "")), program = abspath(text)))
+    only === nothing || filter!(((name, _),) -> name == only, texts)
+    expected_work = nothing
+    # The control runs first, so a converted text that does other work ends the command before its long measures.
+    for (name, text) in texts
         program = JuliaProgram(joinpath(folder, name), SOURCE, text)
         mkpath(program.folder)
         write(get_log_file(program), "")
-        found, work = measure_program(program, tools, name, options)
+        is_control = name == "original" && length(texts) > 1
+        found, work = measure_program(program, tools, name, expected_work, is_control ? merge(options, (; is_control, ways = first(options.ways, 1), cores = [maximum(options.cores)], has_session = false)) : options)
         append!(rows, found)
-        return work
+        expected_work = work
     end
     if "Small" in options.groups
         small = JuliaProgram(joinpath(folder, "small"), SOURCE, nothing)
@@ -135,7 +143,6 @@ function main()
         append!(rows, measure_small_program(small, tools, options.ways, options.counts, maximum(options.cores)))
         println("the smallest program is measured"); flush(stdout)
     end
-    allequal(works) || error("the converted text and the original packages give another document or another picture")
     write_rows(joinpath(folder, "rows.tsv"), rows)
     labels = unique(row.program for row in rows)
     open(joinpath(folder, "table.md"), "w") do stream
@@ -145,7 +152,10 @@ function main()
         println(stream, "- The processor: ", Sys.cpu_info()[1].model, ", with the code for this processor.")
         println(stream, "- The load at the end: ", join(round.(Sys.loadavg(); digits = 1), ", "), " of ", Sys.CPU_THREADS, " hardware threads.")
         "--quick" in ARGS && println(stream, "- This is a quick run. Its numbers are no result.")
-        write_table(stream, rows, labels)
+        controls = length(texts) > 1 ? filter(startswith("original"), labels) : String[]
+        write_table(stream, rows, setdiff(labels, controls))
+        isempty(controls) || println(stream, "\n# The control: the original packages of the editor")
+        write_table(stream, rows, controls)
     end
     println("wrote ", joinpath(folder, "table.md"))
     other = read_option("compare", nothing)
