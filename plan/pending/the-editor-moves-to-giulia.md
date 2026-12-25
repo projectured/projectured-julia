@@ -1573,6 +1573,8 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **Ranges as values**, `a:b` and `a:step:b`, stay as they are when the library of Giulia has them. `Iterators.reverse(items)` in a loop is `reverse(items)`, a `view` that a function only reads is a part of the list, and `similar(items, count)` is a support function.
 - [x] **`collect(items)` of a tuple**, as in `JsonArray(items::Document...)`, is a support function. The list gets the nearest type above the types of all values, as in Julia.
 - [x] **A variable that gets values of two types**, such as `path = EmptyReference()` and later `path = make_step(path)`, starts with `open_value(…)`. The converter writes it only after Giulia refused the method, and only for the variable that the message names.
+- [x] **A conditional whose branches have two types**, as in `slots = is_open ? Any[…] : Int[…]`, gets `open_value(…)` in each branch, for a variable and for an argument.
+- [x] **`isempty(items)` of a tuple and of a tuple with names** is a support function.
 - [x] **Small forms:** `Vector{T}(items)`, `minimum(f(item) for item in items)`, `f((g(item) for item in items)...)`, `T()` for a type parameter, and `return a || b` where `b` gives no `Bool`.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.

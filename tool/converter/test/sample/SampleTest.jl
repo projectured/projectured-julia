@@ -304,6 +304,10 @@ function test_forms()
     @testset "ranges" begin
         @test length(SampleProgram.list_numbers(3)[1]) === 3 && SampleProgram.list_numbers(3)[1][3] === 3 && SampleProgram.list_numbers(3)[2][1] === 3
     end
+    @testset "branches that give values of two types, and a tuple without items" begin
+        @test SampleProgram.count_chosen([4, 5], true) === 4 && SampleProgram.count_chosen([4, 5], false) === 3
+        @test SampleProgram.has_no_arguments() && !SampleProgram.has_no_arguments(1) && !SampleProgram.has_no_arguments(; size = 1)
+    end
     @testset "a loop from the last value on, a part of a list, and a list of the same type" begin
         @test SampleProgram.join_backwards_in_loop([1, 2, 3]) == "321" && SampleProgram.join_backwards_in_loop(["a"]) == "a"
         @test SampleProgram.find_in_part([5, 1, 2, 3, 4], 1, 5) === 3 && SampleProgram.find_in_part([5, 1], 1, 2) === nothing

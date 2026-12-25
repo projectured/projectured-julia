@@ -12,8 +12,27 @@ const COMPOUND_OPERATORS = Dict{Symbol, Symbol}(Symbol(operator, "=") => Symbol(
 
 "Give a value its goal: a `return`, an assignment, or nothing."
 function write_goal!(c::Conversion, text::String, goal::Goal)
-    goal === nothing || write_line!(c, goal === :return ? string("return ", text) : string(goal, " = ", text))
+    goal === nothing || write_line!(c, goal === :return ? string("return ", text) : string(goal, " = ", goal in c.open_goals ? string("open_value(", text, ")") : text))
     return nothing
+end
+
+"""
+Write the lines of `x`, which give the variable `name` its first value. When a later value has
+another type, as in `items = is_open ? Any[] : Int[]`, each of the lines gives an open type.
+"""
+function write_first_value!(c::Conversion, x, name::String)
+    is_open = open_name!(c, name)
+    is_open && push!(c.open_goals, name)
+    write_statement!(c, x, name)
+    is_open && delete!(c.open_goals, name)
+    return nothing
+end
+
+"Whether the variable needs an open type, because Giulia refused the definition without it. This is true for the first value only."
+function open_name!(c::Conversion, name::String)
+    make_open_form(name) in c.forms && !(name in c.opened_names) && has_support(c, "open_value") || return false
+    push!(c.opened_names, name)
+    return true
 end
 
 function write_block!(c::Conversion, x, goal::Goal)
@@ -228,11 +247,12 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
     if target isa Symbol
         is_unused_name(target) && return write_statement!(c, value, goal)
         name = write_target_name!(c, target)
-        if make_open_form(name) in c.forms && !(name in c.opened_names) && has_support(c, "open_value")
-            push!(c.opened_names, name)
-            value = Expr(:support, "open_value", value)
+        if needs_lines(value) && !is_local_function(value)
+            write_first_value!(c, value, name)
+        else
+            open_name!(c, name) && (value = Expr(:support, "open_value", value))
+            write_line!(c, string(name, " = ", write_value!(c, value)))
         end
-        needs_lines(value) && !is_local_function(value) ? write_statement!(c, value, name) : write_line!(c, string(name, " = ", write_value!(c, value)))
         return write_goal!(c, name, goal)
     end
     head = get_head(target)

@@ -213,7 +213,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :block && return write_block_value!(c, items)
     if head in (:if, :elseif, :let, :try)
         temporary = make_temporary!(c)
-        write_statement!(c, x, temporary)
+        write_first_value!(c, x, temporary)
         return temporary
     end
     if head in (:for, :while, :return, :break, :continue, :local)
