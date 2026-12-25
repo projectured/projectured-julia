@@ -152,6 +152,7 @@ function test_forms()
         @test SampleProgram.read_number("12") == 12
         @test SampleProgram.get_known_width(Box(2)) == 5
         @test SampleProgram.get_known_value()
+        @test SampleProgram.hold_local_function()
         @test SampleProgram.make_first_value() == "48truete"
         @test SampleProgram.check_count(1) == "one"
         @test_throws AssertionError SampleProgram.check_count(2)
@@ -174,6 +175,7 @@ function test_forms()
     @testset "tasks" begin
         @test SampleProgram.add_in_tasks([1, 2]) == (3, 6)
         @test SampleProgram.read_with_lock(ReentrantLock(), number -> number + 1) == (2, false)
+        @test SampleProgram.pass_values() == (nothing, 1, "a")
         @test SampleProgram.start_later(Task(() -> 5))
         @test SampleProgram.use_sections() == ("a/b/", "", "")
         @test SampleProgram.has_waiting_calls()

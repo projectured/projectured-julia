@@ -244,14 +244,16 @@ function split_bound(bound)
     return bound, nothing, nothing
 end
 
-"A type that stands for each value of a type parameter in a question to the inference. No code of a program knows it."
-struct AnyParameter end
+"A type that stands for each value of the type parameter with the number `N` in a question to the inference. No code of a program knows it."
+struct AnyParameter{N} end
 
 """
 The signature of a method with a name for each type parameter that an argument of an own type leaves open, when
 the type of the result depends on it: `read(box::Box)` becomes `read(box::Box{T}) where {T}`. Both
 are the same method in Julia, which compiles it for each type of the box. Giulia compiles the first
-one for all boxes together, so its result has an open type there.
+one for all boxes together, so its result has an open type there. When the result has the type of
+the parameter itself, the signature has it as the result type: `read(box::Box{T})::T where {T}`.
+Giulia needs a written type when `T` is the type of a closure of the method that calls this one.
 """
 function name_open_parameters(c::Conversion, form::Expr, thing)
     signature = form.args[1]
@@ -262,15 +264,16 @@ function name_open_parameters(c::Conversion, form::Expr, thing)
         push!(types, type); push!(exact_types, type)
         is_open_own_type(c, type) || return argument
         own_names = [find_free_name(variable.name, form, names) for variable in find_own_variables(type)]
+        exact_types[end] = type{(AnyParameter{length(names) + index} for index in eachindex(own_names))...}
         append!(names, own_names)
-        exact_types[end] = type{ntuple(_ -> AnyParameter, length(own_names))...}
         return Expr(:(::), argument.args[1:end-1]..., Expr(:curly, argument.args[end], own_names...))
     end
     (isempty(names) || !all(type -> type isa Type, types)) && return signature
     infer(types) = Base.invokelatest(Base.infer_return_type, find_meaning(c.names, thing...).value, Tuple{types...})
     exact = infer(exact_types)
     (isconcretetype(exact) && exact !== infer(types)) || return signature
-    return Expr(:where, Expr(:call, signature.args[1], arguments...), names...)
+    call = Expr(:call, signature.args[1], arguments...)
+    return Expr(:where, exact <: AnyParameter ? Expr(:(::), call, names[exact.parameters[1]]) : call, names...)
 end
 
 "Whether `type` is a type of the program with each type parameter open and without a limit."

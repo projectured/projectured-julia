@@ -159,7 +159,8 @@ type stands for in it.
 
 The reader of Giulia stores nothing when it refuses a definition, so the converter sends the
 text again without it. Without `keeps_refused`, it also does so for a definition that the
-checker refuses. When the message asks for another form, the text has this form the next time.
+checker refuses. When the message asks for another form, the text has this form the next time, and
+no definition goes away before Giulia judges this text.
 """
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool)
     judged = Set(judged); verdicts = result.verdicts
@@ -183,7 +184,9 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
             return sent, stand_ins
         end
         isempty(refused) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
-        keeps_refused || filter!(index -> !write_other_form!(program, index, errors[index]), refused)
+        changed = keeps_refused ? Int[] : filter(index -> write_other_form!(program, index, errors[index]), collect(refused))
+        # A call of a method with an error has no complete type, so an error of its caller can go away with the other form of the method.
+        haskey(answer, "program") && !isempty(changed) ? empty!(refused) : setdiff!(refused, changed)
         indices = filter(index -> !(index in refused), indices)
     end
     error("Giulia still refuses the text after forty rounds")
@@ -357,10 +360,11 @@ a definition is not sent, because the server of Giulia fails on a field of the v
 after the test.
 """
 function tests_missing_type(converted::ConvertedDefinition, type_names)
+    text = replace(converted.text, r"\"(?:[^\"\\]|\\.)*\"" => "\"\"")               # the message of a check has its code
     # A constructor inside a struct has type parameters of its own.
-    parameters = [first(eachsplit(parameter, "<:")) for line in eachsplit(converted.text, '\n') for parameter in find_type_parameters(line)]
+    parameters = [first(eachsplit(parameter, "<:")) for line in eachsplit(text, '\n') for parameter in find_type_parameters(line)]
     is_known(name) = name in type_names || name in parameters
-    return any(test -> any(name -> !is_known(name.match), eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", converted.text))
+    return any(test -> any(name -> !is_known(name.match), eachmatch(r"\w+\b(?!::)", test[1])), eachmatch(r" isa ([^()]+)\)", text))
 end
 
 "One text with a group for each file, and the first line of each definition in it."

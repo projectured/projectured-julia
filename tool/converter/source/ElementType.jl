@@ -114,8 +114,8 @@ function visit_generators!(found::Vector{Pair{Int, Any}}, seen::Set{Any}, signat
         statement = statements[place]
         if place in generators
             type = Core.Compiler.widenconst(code.ssavaluetypes[place])
-            line = first(Base.IRShow.buildLineInfoNode(lowered.debuginfo, method, place)).line
-            push!(found, Int(line) => Base.infer_return_type(Base._iterator_upper_bound, Tuple{type}))
+            lines = Base.IRShow.buildLineInfoNode(lowered.debuginfo, method, place)      # Julia 1.12 gives none for a short method
+            push!(found, (isempty(lines) ? 0 : Int(first(lines).line)) => Base.infer_return_type(Base._iterator_upper_bound, Tuple{type}))
             plain = Base.unwrap_unionall(type)
             items = plain isa DataType && !isempty(plain.parameters) ? Base.infer_return_type(Base._iterator_upper_bound, Tuple{plain.parameters[1]}) : Any
             visit_closure!(get_rule(plain), (items,))

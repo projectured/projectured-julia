@@ -75,6 +75,9 @@ function find_library_type(names::ProgramNames, value)
     return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
 end
 
+"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value, as `Channel{Any}` of Julia."
+is_open_channel(names::ProgramNames, value) = value in (Channel, Channel{Any}) && get(names.library.types, "Channel", -1) == 0
+
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
 has_own_method(names::ProgramNames, value::Function, types) =
     any(method -> is_own_module(names, method.module), Base.invokelatest(methods, value, Tuple{types...}))
@@ -258,6 +261,7 @@ end
 
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
+    is_open_channel(c.names, value) && return "Channel"
     library_name = find_library_type(c.names, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
     value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")      # it lies below each type, so it stands before the other tests

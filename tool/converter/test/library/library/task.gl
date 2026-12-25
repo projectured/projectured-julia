@@ -31,3 +31,20 @@ end
 function istaskdone₄₄(task::Task)::Bool
     return task.state !== :runnable
 end
+
+mutable struct Channel₅₀
+    values₅₁::Vector{Any}
+    size₅₂::Int
+    function Channel₅₀(size::Int = 0)
+        return new(Any[], size)
+    end
+end
+
+function put!₅₃(channel::Channel, value)
+    push!(channel.values, value)
+    return value
+end
+
+function take!₅₄(channel::Channel)
+    return popfirst!(channel.values)
+end

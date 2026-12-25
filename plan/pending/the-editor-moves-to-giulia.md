@@ -1215,7 +1215,7 @@ The table of the converter was old here. `main` of Giulia has `Task`, `@async` a
 
 ## 21. The tests of the cells run in Giulia
 
-> **Status:** in work on the branch `cells-in-giulia`, from the night of 2026-12-25. It uses Giulia c92e9c597 of the branch `identity-set-library`, which is not on `main` of Giulia yet.
+> **Status (2026-12-25):** built on the branch `cells-in-giulia`, and not on `main` yet. 84 of the 90 tests pass, 6 wait, and none fails. The end of this section has the open points for the owner. The section uses Giulia c92e9c597 of the branch `identity-set-library`, which is not on `main` of Giulia yet.
 
 **The goal.** Each of the 90 tests of the cells runs in Giulia and gives the result of Julia, or this section says which part of the language it waits for.
 
@@ -1230,6 +1230,16 @@ Each run gives all 90 tests to stock Julia and to Giulia. All 90 pass in stock J
 | a call for its effect behind two conditions, as in `a && b && push!(items, item)` | 58 |
 | lists from a rule, support functions for lists, `T[items; item]` | 67 |
 | the order of the lists in a test set, `@assert`, constants with a number | 72 |
+| the type of a read, a list of variables that a closure can change, `vcat`, and one more question before a definition goes away | 74 |
+| the same, with the rule for one thread | **84** |
+
+The split of the 84 tests:
+
+- 74 tests pass with no rule for one thread.
+- 10 more pass with this rule: `test_cell()`, "a read on another task records no reader", and the 8 tests of `test_cell_writer_check` that start a task with `Threads.@spawn`.
+- No test passes without one of its checks. The 84 tests have 434 checks in Julia, and the text for Giulia has the same 434.
+
+Two controls say that the counts are true. A wrong expected value in one check of `test_cell()` makes Giulia report exactly this check. `@inferred` for a cell of the type `Any` is refused, and Julia throws there.
 
 ### The design
 
@@ -1237,7 +1247,45 @@ Each run gives all 90 tests to stock Julia and to Giulia. All 90 pass in stock J
 - [x] **Support functions.** The library of Giulia does not have `sum`, `count`, `all`, `only` and `collect` for lists yet. The converter has them in its folder [support](../../tool/converter/support/), with the helpers that its own text calls. Each one goes away when the library has a function with its name. A test compares each function with that of Julia. This is a proposal of the assistant.
 - [x] **`OutOfMemoryError` and `AssertionError`** are structs of the converted program. Giulia never throws the first one itself. A program can name both and throw both. This is a proposal of the assistant.
 - [x] **`@inferred f(x)` is `[f(x)][1]`.** The checker of Giulia refuses a list with one value of an open type. So Giulia answers the question of the macro before the run. This is a proposal of the assistant.
-- [x] **A read of a cell has the type of the cell.** `Base.getindex(c::ReactiveCell)` becomes `getindex(c::ReactiveCell{T}) where {T}`. The two are the same method in Julia, which compiles a method for each type of its arguments. Giulia compiles the first form one time for all cells, and its result has the type `Any`. The converter asks the inference of Julia with a type that no program knows. It writes the type parameters only when the type of the result depends on them. This is a proposal of the assistant.
+- [x] **A read of a cell has the type of the cell.** `Base.getindex(c::ReactiveCell)` becomes `getindex(c::ReactiveCell{T})::T where {T}`. The two are the same method in Julia, which compiles a method for each type of its arguments. Giulia compiles the first form one time for all cells, and its result has the type `Any`. The converter asks the inference of Julia with a type that no program knows. It writes the type parameters only when the type of the result depends on them. The `::T` is necessary for a cell that holds a closure of the caller: Giulia knows the closure only after the check of the caller, and this check waits for the result type. This is a proposal of the assistant.
+- [x] **A variable that a closure sets first** gets the line `x = nothing` before the closure. A read before the first value is an error in Julia and gives `nothing` in Giulia.
+- [x] **A list of variables that a closure can change**, as `[a, b]`, gets the type of its first value when the program runs, as a list from a rule. The converter writes this form only when Giulia asks for it.
+- [x] **`Channel{Any}(1)` and `Channel{Nothing}(1)` are `Channel(1)`.** The channel of Giulia takes each value. The converter refuses each other type, because `put!` of Julia converts the value to it.
+- [x] **The converter asks again before a definition goes away.** An error of a method can give its callers a false error. So the converter takes no definition away while the same answer asks for another form of a method.
 - [x] **A method of a type that Giulia does not accept** stays out of the store when it has an error. No value can have this type, but a call that selects its method when the program runs would stop at the error.
 
 ### Open points for the owner
+
+1. **`Threads.@spawn` as `@async`.** Giulia has tasks, and all tasks of a program run on one thread. The owner decided on 2026-12-17 that background tasks run as in Julia, with threads, and step 5 of plan E gives Giulia the threads. Until then, one switch of the converter (`has_one_thread` in the rules of the program) writes `@async` in place of `Threads.@spawn`. It is off. With it, 10 more tests of the cells pass:
+   - `test_cell()`
+   - "a read on another task records no reader"
+   - "with no owner nothing is checked"
+   - "the owner writes and another task is recorded once"
+   - "a task that is older than the owner is recorded"
+   - "a computation on another task is recorded"
+   - "a print reads the cell through a computed cell of the document"
+   - "a scope inside the print leads to the check"
+   - "each editor records the writes of its own cells"
+   - "a removed owner is checked no more"
+
+   In stock Julia with one thread, the tests of the cells give the same results with both macros. Proposal of the assistant: turn the switch on for the editor until Giulia has threads, and keep both counts in the daily report.
+2. **The four tests about Julia itself.** Proposal of the assistant: they stay tests of Julia, and get no form in Giulia.
+
+   | Test | What it needs |
+   |---|---|
+   | "a MethodError in a chain of ten computed cells" | `@eval` in a test, and a call in an older world of Julia. Each call of Giulia takes the newest method, so no older world exists there. |
+   | "a MethodError of an older world goes to no scope and the retry runs" | the same |
+   | "the reactive cell has its docstring" | `Base.Docs.hasdoc`, a question about the documentation |
+   | `test_cell_example()` | `Core.eval` for the lines of a text. `giulia evaluate` on an instance can take its place later. |
+
+The two other tests wait for a part of the language, and they need no decision in this plan:
+
+- "ImmutableCell" needs `isbitstype(T)`. Giulia has only `isbits(value)`. Its other questions about types show where this one belongs.
+- "a struct of untracked cells" needs an own `getproperty` and `setproperty!`, and a type without its parameters as a value. Both are in step 4 of plan B of Giulia.
+
+### Facts for the next parts of the editor
+
+- **The faults 76 and 77 of Giulia** came from these tests. The commit 520b027bd of Giulia repairs both: the tests give the same counts there, also without the rule of the converter that avoided fault 77.
+- **Fault 82 of Giulia stays.** A method with a type parameter that gets a closure of its caller, or a struct with such a closure, needs a written result type. The converter writes the type when the inference gives the type parameter itself. Another method can still stop there.
+- **The land order.** The converter now writes `IdSet` and other forms of c92e9c597. The daily run takes `main` of Giulia. So the branch lands after `identity-set-library` is on `main` of Giulia, or the daily run is red.
+- **The load of the library** into an empty store of c92e9c597 needs 75 s, and a round of the cells needs 50 s on a copy of a store that has the library.

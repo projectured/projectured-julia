@@ -121,6 +121,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`for` needs a value of an exact type" => :open_loop,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
     r"^only a tuple or an array gives its parts, " => :open_parts,
+    r"^this array needs a value of an exact type" => :open_list,
     r"needs a value of an exact type" => :open_operation,
     r"^the result of " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
@@ -142,7 +143,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
-    :open_operation => :open_call, :value_operation => :open_call)
+    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list)
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a

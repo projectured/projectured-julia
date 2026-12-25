@@ -458,6 +458,11 @@ get_held(holder::Holder) = holder.value
 count_holders(first_holder::Holder, T::Int) = T + 1
 get_known_value() = (holder = Holder("a"); Test.@inferred(get_held(holder)) == "a" && count_holders(holder, 1) == 2)
 
+function hold_local_function()
+    get_answer() = 42
+    return get_held(Holder(get_answer)) === get_answer
+end
+
 "The list of numbers has one element, or `@assert` throws."
 check_count(count::Int) = (@assert count == 1; "one")
 
@@ -476,7 +481,7 @@ mutable struct Entry
 end
 
 has_value(entry::Entry) = isdefined(entry, :value)
-is_part_of(part, whole) = part <: whole
+is_part_of(part::DataType, whole::DataType) = part <: whole
 join_names(first_name::String, last_name::String) = first_name * " " * last_name * "!"
 
 Base.show(io::IO, slot::Slot) = (print(io, "Slot("); show(io, length(slot.letters)); print(io, ")"))
@@ -510,6 +515,13 @@ function add_in_tasks(numbers::Vector{Int})
         doubled += fetch(task)::Int
     end
     return (total, doubled)
+end
+
+"A channel with the type `Any`, one without a type, and one that takes only `nothing`."
+function pass_values()
+    go = Channel{Nothing}(1); numbers = Channel(2); others = Channel{Any}(1)
+    put!(go, nothing); put!(numbers, 1); put!(others, "a")
+    return (take!(go), take!(numbers), take!(others))
 end
 
 function read_with_lock(owned::ReentrantLock, action::Function)

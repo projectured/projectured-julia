@@ -75,6 +75,26 @@ function append_part!(items::Vector{T}, part::S)::Nothing where {T, S}
     return nothing
 end
 
+# A new list with the items of the first one and those of the other part. Julia finds a common type for the
+# items. Here the type is that of the first list, and a part of another type is an error.
+function vcat(first::Vector{T}, rest::Vector{S})::Vector{T} where {T, S}
+    if !(rest isa Vector{T}) && !(first isa Vector{Any})
+        error("`vcat` has two lists of different types")
+    end
+    items = copy(first)
+    append_part!(items, rest)
+    return items
+end
+
+function vcat(first::Vector{T}, rest::S)::Vector{T} where {T, S}
+    if !(rest isa T)
+        error("`vcat` has a value of another type than its list")
+    end
+    items = copy(first)
+    push!(items, rest)
+    return items
+end
+
 # A list from a rule has the type of its values, and only the run knows it here. An empty list keeps the type that the inference of Julia found.
 function narrow_list(items::Vector{T})::Any where {T}
     if length(items) == 0

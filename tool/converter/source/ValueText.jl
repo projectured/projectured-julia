@@ -175,7 +175,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :ref && return write_index!(c, x)
     (head === :&& || head === :||) && return write_junction!(c, x)
     head === :comparison && return write_comparison!(c, items)
-    head === :vect && return isempty(items) ? "Any[]" : string("[", join(write_values!(c, items), ", "), "]")
+    head === :vect && return isempty(items) ? "Any[]" : write_list!(c, items)
     head === :string && return write_interpolation!(c, items)
     head === :tuple && return write_tuple!(c, items)
     head === :parameters && return write_tuple!(c, Any[x])
@@ -341,6 +341,15 @@ end
 "Whether the converter has the support function `name` beside the library of Giulia."
 has_support(c::Conversion, name::String) = name in c.names.library.support_names
 
+"""
+The list `[first, last]`. A variable that a closure can change has an open type in Giulia, so there the
+list needs the type of its first value when the program runs. Values of two types are an error then.
+"""
+function write_list!(c::Conversion, items)
+    is_open = :open_list in c.forms && all(item -> item isa Symbol && haskey(c.locals, item), items) && has_support(c, "narrow_list")
+    return string(is_open ? "narrow_list(Any[" : "[", join(write_values!(c, items), ", "), is_open ? "])" : "]")
+end
+
 "`T[a; b]`: each part that is a list gives its items."
 function write_joined_list!(c::Conversion, type, parts)
     texts = write_values!(c, parts)
@@ -487,7 +496,8 @@ function write_constructor!(c::Conversion, value, arguments)
     plain = Base.unwrap_unionall(value)
     thing = plain isa DataType ? (plain.name.module, plain.name.name) : nothing
     thing === nothing || !is_own_thing(c.names, thing) || add_need!(c, thing, count_values(arguments))
-    return write_called_type!(c, value)
+    # A channel of `Nothing` takes only `nothing`, so an open one gives the same values.
+    return write_called_type!(c, value === Channel{Nothing} ? Channel : value)
 end
 
 "A `new` with fewer values than the struct has fields leaves the last fields without a value."
