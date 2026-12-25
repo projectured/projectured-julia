@@ -1,24 +1,42 @@
 # The compiles after an edit: a new process, an open session with Revise, and the executable.
 
-"An edit of the program. Each pair has a text of the source and its new text. `NUMBER` in the new text is another number in each edit, so no compile is kept."
+"""
+An edit of the program. Each change has a text of the source, its new text, and how many times the old text stands in the file. `NUMBER` in the new text
+is another number in each edit, so no compile is kept.
+"""
 struct SourceEdit
     name::String
-    changes::Vector{@NamedTuple{file::String, old::String, new::String}}
+    changes::Vector{@NamedTuple{file::String, old::String, new::String, times::Int}}
 end
 
-"The three edits of the plan for the control. The files stand in the copy of the packages, and in the package of the program."
-function make_control_edits(program::JuliaProgram)
+make_change(file, old, new; times = 1) = (; file, old, new, times)
+
+"The change that puts a line behind the head of a function."
+make_line_change(file, head, line) = make_change(file, head * "\n", "$head\n    $line\n")
+
+const SMALL_EDIT_LINE = "str == \"edit NUMBER\" && error(\"edit NUMBER\")"
+const REACHED_EDIT_LINE = "c.is_provisional && c.computation === nothing && error(\"edit NUMBER\")"
+const HOST_CALL = "KeyPressHost(document, print_document(projection, document))"
+const EDITED_HOST_CALL = "KeyPressHost(document, print_document(projection, document), NUMBER)"
+make_field_change(file) = make_change(file, "    document::Any\n    iomap::Any\n", "    document::Any\n    iomap::Any\n    edit_NUMBER::Int\n")
+
+const EDIT_NAMES = (small = "after an edit of one small function", reached = "after an edit of a function that most others reach", field = "after a new field in a struct")
+
+"The three edits of the plan. For the control, the files stand in the copy of the packages and in the package of the program."
+function make_edits(program::JuliaProgram)
     source, package = joinpath(program.folder, "checkout", "source"), joinpath(get_package_folder(program), "src")
-    insert_line(file, head, line) = [(file = file, old = head * "\n", new = "$head\n    $line\n")]
-    return [
-        SourceEdit("after an edit of one small function", insert_line(joinpath(source, "platform", "text", "TextDocument.jl"),
-            "function _text_insert(text::TextBlock, str::AbstractString, selection = text.selection)", "str == \"edit NUMBER\" && error(\"edit NUMBER\")")),
-        SourceEdit("after an edit of a function that most others reach", insert_line(joinpath(source, "kernel", "cell", "ReactiveCell.jl"),
-            "function Base.getindex(c::ReactiveCell)", "c.is_provisional && c.computation === nothing && error(\"edit NUMBER\")")),
-        SourceEdit("after a new field in a struct", [
-            (file = joinpath(package, "EditorKeyPress.jl"), old = "    document::Any\n    iomap::Any\n", new = "    document::Any\n    iomap::Any\n    edit_NUMBER::Int\n"),
-            (file = joinpath(package, "EditorKeyPress.jl"), old = "KeyPressHost(document, print_document(projection, document))", new = "KeyPressHost(document, print_document(projection, document), NUMBER)"),
-            (file = joinpath(package, "EditorMeasure.jl"), old = "KeyPressHost(document, print_document(projection, document))", new = "KeyPressHost(document, print_document(projection, document), NUMBER)")])]
+    small_head = "function _text_insert(text::TextBlock, str::AbstractString, selection = text.selection)"
+    if program.text === nothing
+        key_press = joinpath(package, "EditorKeyPress.jl")
+        return [SourceEdit(EDIT_NAMES.small, [make_line_change(joinpath(source, "platform", "text", "TextDocument.jl"), small_head, SMALL_EDIT_LINE)]),
+            SourceEdit(EDIT_NAMES.reached, [make_line_change(joinpath(source, "kernel", "cell", "ReactiveCell.jl"), "function Base.getindex(c::ReactiveCell)", REACHED_EDIT_LINE)]),
+            SourceEdit(EDIT_NAMES.field, [make_field_change(key_press), make_change(key_press, HOST_CALL, EDITED_HOST_CALL),
+                make_change(joinpath(package, "EditorMeasure.jl"), HOST_CALL, EDITED_HOST_CALL)])]
+    end
+    text = joinpath(package, "program.jl")
+    return [SourceEdit(EDIT_NAMES.small, [make_line_change(text, small_head, SMALL_EDIT_LINE)]),
+        SourceEdit(EDIT_NAMES.reached, [make_line_change(text, "function Base.getindex(c::ReactiveCell{T})::T where {T}", REACHED_EDIT_LINE)]),
+        SourceEdit(EDIT_NAMES.field, [make_field_change(text), make_change(text, HOST_CALL, EDITED_HOST_CALL; times = 2)])]
 end
 
 "Put the edit with the number `number` into the source, run `action`, and put the source back."
@@ -27,7 +45,8 @@ function with_edit(action, edit::SourceEdit, number::Integer)
     kept = Dict(file => read(file, String) for file in files)
     texts = copy(kept)
     for change in edit.changes
-        count(change.old, texts[change.file]) == 1 || error("the text of the edit `$(edit.name)` is not one time in $(change.file)")
+        found = count(change.old, texts[change.file])
+        found == change.times || error("the text of the edit `$(edit.name)` is $found times in $(change.file), and not $(change.times) times")
         texts[change.file] = replace(texts[change.file], change.old => replace(change.new, "NUMBER" => string(number)))
     end
     foreach(file -> write(file, texts[file]), files)
@@ -38,13 +57,14 @@ function with_edit(action, edit::SourceEdit, number::Integer)
     end
 end
 
-"The code of an open session. It takes a line for each edit, and answers with the seconds of the revision and of the first key press behind it."
+"The code of an open session. It takes a line for each edit, and answers with the time of the revision, and with the time of the first key press or of all tests behind it."
 const SESSION_CODE = """
     using Revise, $PROGRAM_NAME
-    request_path, input = ARGS
+    request_path, input, work = ARGS
     requests = tempname(); write(requests, "times 1\\nstop\\n")
-    run_key() = redirect_stdout(() -> Base.invokelatest($PROGRAM_NAME.run_program, [input, requests]), devnull)
-    run_key(); run_key()
+    $RUN_TESTS_CODE
+    run_work() = work == "tests" ? run_tests() : redirect_stdout(() -> Base.invokelatest($PROGRAM_NAME.run_program, [input, requests]), devnull)
+    run_work(); run_work()
     println("ready")
     lines = open(request_path)
     while readline(lines) == "revise"
@@ -54,48 +74,57 @@ const SESSION_CODE = """
         end
         Revise.revise(; throw = true)
         revised = time_ns()
-        run_key()
+        run_work()
         println("revised ", Int(revised - start), " ", Int(time_ns() - revised))
     end
     """
 
-"The rows of an open session with Revise. The session stays open for all edits, as a person works. The time starts when the file is saved."
-function measure_session(program::JuliaProgram, tools::JuliaTools, edits, label, counts)
+"""
+Give `action` an open session with Revise, as a function that waits for the edit that the command saved, and as the process id. `work` is `key` for the
+first draw and one key, or `tests` for all tests. The time starts when the file is saved.
+"""
+function with_session(action, program::JuliaProgram, tools::JuliaTools, first_edit, work)
     revise = joinpath(tools.folder, "revise")
     command = make_julia_command(program, `-e $SESSION_CODE --`)
     command = addenv(command, "JULIA_LOAD_PATH" => "@:$revise:@stdlib", "JULIA_DEPOT_PATH" => "$(joinpath(program.folder, "depot")):$(get_tool_depot(tools)):$KEPT_DEPOT:")
     request_path = tempname()
     run(`mkfifo $request_path`)
     requests = open(request_path, "r+")
-    process = open(pipeline(wrap_command(command, `$(command.exec) $request_path $(get_input_file(program))`); stderr = get_log_file(program), append = true))
+    process = open(pipeline(wrap_command(command, `$(command.exec) $request_path $(get_input_file(program)) $work`); stderr = get_log_file(program), append = true))
     readline(process) == "ready" || error("the session with Revise did not start, see $(get_log_file(program))")
-    rows = TableRow[]
-    number = 1000
+    process_id = getpid(process)
     function revise_once()
-        before, start = read_processor_seconds(getpid(process)), time_ns()
+        before, start = read_processor_seconds(process_id), time_ns()
         println(requests, "revise"); flush(requests)
         words = split(readline(process))
         length(words) == 3 || error("the session with Revise did not take the edit, see $(get_log_file(program))")
-        return (seconds = parse(Float64, words[2]) / 1e9, total = (time_ns() - start) / 1e9, processor = read_processor_seconds(getpid(process)) - before)
+        return (seconds = parse(Float64, words[2]) / 1e9, total = (time_ns() - start) / 1e9, processor = read_processor_seconds(process_id) - before)
     end
     # The first edit also compiles functions of Revise, so it does not count.
-    isempty(edits) || (with_edit(revise_once, first(edits), number); revise_once())
-    for edit in edits
-        found = map(1:counts.compiles) do _
-            number += 1
-            answer = with_edit(revise_once, edit, number)
-            revise_once()
-            return answer
-        end
+    with_edit(revise_once, first_edit, 1000); revise_once()
+    answer = action(revise_once, process_id)
+    println(requests, "stop"); flush(requests)
+    wait(process); close(requests); rm(request_path)
+    return answer
+end
+
+"Do an edit `counts.compiles` times in an open session, and give what each one used."
+measure_revisions(revise_once, edit::SourceEdit, counts, first_number) = map(1:counts.compiles) do number
+    answer = with_edit(revise_once, edit, first_number + number)
+    revise_once()
+    return answer
+end
+
+"The rows of an open session with Revise. The session stays open for all edits, as a person works."
+measure_session(program::JuliaProgram, tools::JuliaTools, edits, label, counts) = with_session(program, tools, first(edits), "key") do revise_once, process_id
+    rows = TableRow[]
+    for (index, edit) in enumerate(edits)
+        found = measure_revisions(revise_once, edit, counts, 1000 + 100 * index)
         append!(rows, [MeasuredRow("Compile", "$(edit.name), open session, until the edit is in", "s", label, [answer.seconds for answer in found]),
             MeasuredRow("Compile", "$(edit.name), open session, with the first draw and key behind it", "s", label, [answer.total for answer in found]),
             MeasuredRow("Compile", "$(edit.name), open session, processor time", "s", label, [answer.processor for answer in found])])
     end
-    push!(rows, MeasuredRow("Compile", "the open session after all edits, largest memory", "bytes", label,
-        [1024 * parse(Float64, match(r"VmHWM:\s+(\d+)", read("/proc/$(getpid(process))/status", String))[1])]))
-    println(requests, "stop"); flush(requests)
-    wait(process); close(requests); rm(request_path)
-    return rows
+    return push!(rows, MeasuredRow("Compile", "the open session after all edits, largest memory", "bytes", label, [read_largest_memory(process_id)]))
 end
 
 "The rows of the compile in new processes, with `cores` processors."

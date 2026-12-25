@@ -42,6 +42,9 @@ function read_process_memory(process_id::Integer)
     return (own = fields["Private_Clean"] + fields["Private_Dirty"], all = fields["Rss"])
 end
 
+"The largest memory that a process had so far, in bytes."
+read_largest_memory(process_id::Integer) = 1024 * parse(Float64, match(r"VmHWM:\s+(\d+)", read("/proc/$process_id/status", String))[1])
+
 "The memory of the process and its children together. Memory that two of them share counts one time."
 compute_family_memory(process_id) = sum(get(read_memory_fields(child), "Pss", 0.0) for child in find_children(process_id); init = 0.0)
 

@@ -8,7 +8,7 @@
 # --text=<file>       the converted text of the editor. The command then measures it, and the original packages as the control.
 # --head=<file>       the file that Julia needs in front of the converted text
 # --quick             one run for most numbers, to test the command. Its numbers are no result.
-# --groups=<names>    some of the groups Size, Compile, Start, Speed, Small, as `Size,Speed`. `Small` is a program that prints one line.
+# --groups=<names>    some of the groups Size, Compile, Start, Speed, Tests, Small, as `Size,Speed`. `Small` is a program that prints one line.
 # --ways=<names>      some of the ways to an executable: builder, stripped, juliac, trim
 # --cores=<numbers>   the processors of the compiles. Without it, `1,8`.
 # --no-session        no open session with Revise
@@ -18,7 +18,7 @@
 # document or another picture. It needs `perf`, `size`, `taskset`, `strip` and `xz`.
 
 foreach(name -> include(joinpath(@__DIR__, "measure", name)),
-    ["ProcessMeasure.jl", "JuliaPackage.jl", "JuliaExecutable.jl", "MeasureTable.jl", "MeasureRows.jl", "JuliaEdits.jl"])
+    ["ProcessMeasure.jl", "JuliaPackage.jl", "JuliaExecutable.jl", "MeasureTable.jl", "MeasureRows.jl", "JuliaTests.jl", "JuliaEdits.jl"])
 using SHA: sha256
 
 const SOURCE = normpath(joinpath(@__DIR__, "..", ".."))
@@ -59,12 +59,13 @@ function build_executables(program, tools, ways, label, work, edits, counts, cor
     return rows, working
 end
 
-function measure_program(program, tools, label, edits, options)
+function measure_program(program, tools, label, options)
     (; counts, groups, ways, cores) = options
     package_label = "$label, package"
     rows = TableRow[]
     empty_depot!(program)
     write_package!(program)
+    edits = make_edits(program)
     compile_package(program; cores = maximum(cores))
     package = make_package_command(program)
     work = read_work(package, program)
@@ -77,6 +78,11 @@ function measure_program(program, tools, label, edits, options)
         push!(rows, MeasuredRow("Size", "the disk of the development: the depot of the program", "bytes", package_label, [Float64(compute_folder_size(joinpath(program.folder, "depot")))]))
         options.has_session && append!(rows, measure_session(program, tools, edits, package_label, counts))
         println(label, ": the compiles are measured"); flush(stdout)
+    end
+    if "Tests" in groups
+        append!(rows, program.text === nothing ? TableRow[MissingRow("Tests", "the tests that pass", package_label, "the packages do not have these tests")] :
+            measure_tests(program, tools, edits, package_label, counts, maximum(cores); options.has_session))
+        println(label, ": the tests are measured"); flush(stdout)
     end
     built, working = "Compile" in groups ? build_executables(program, tools, ways, label, work, edits, counts, cores) :
         build_executables(program, tools, ways, label, work, SourceEdit[], merge(counts, (builds = 1,)), maximum(cores))
@@ -105,7 +111,7 @@ function main()
     folder = abspath(first(filter(!startswith("--"), ARGS)))
     mkpath(folder)
     isempty(read(`git -C $SOURCE status --porcelain package source tool/converter asset/font`, String)) || error("the checkout has changes without a commit")
-    options = (counts = "--quick" in ARGS ? QUICK_COUNTS : FULL_COUNTS, groups = split(read_option("groups", "Size,Compile,Start,Speed,Small"), ","),
+    options = (counts = "--quick" in ARGS ? QUICK_COUNTS : FULL_COUNTS, groups = split(read_option("groups", "Size,Compile,Start,Speed,Tests,Small"), ","),
         ways = filter(pair -> string(pair[1]) in split(read_option("ways", "builder,stripped,juliac,trim"), ","), EXECUTABLE_WAYS),
         cores = parse.(Int, split(read_option("cores", "1,8"), ",")), has_session = !("--no-session" in ARGS))
     tools = JuliaTools(joinpath(folder, "tools"), SOURCE)
@@ -118,7 +124,7 @@ function main()
         program = JuliaProgram(joinpath(folder, name), SOURCE, text)
         mkpath(program.folder)
         write(get_log_file(program), "")
-        found, work = measure_program(program, tools, name, text === nothing ? make_control_edits(program) : SourceEdit[], options)
+        found, work = measure_program(program, tools, name, options)
         append!(rows, found)
         return work
     end

@@ -1,0 +1,64 @@
+# The tests of the converted text in Julia. A test is a function of the text whose name starts with `test_`, and it gives `true`.
+
+"The code of the function `run_tests`, which gives the number of the tests that pass, and the first line of each fault."
+const RUN_TESTS_CODE = """
+    function run_tests()
+        program, passed, faults = $PROGRAM_NAME, 0, String[]
+        for name in sort!([name for name in names(program; all = true) if startswith(string(name), "test_")])
+            fault = try Base.invokelatest(getglobal(program, name)) === true ? nothing : "another result" catch failed; first(split(sprint(showerror, failed), '\\n')) end
+            fault === nothing ? (passed += 1) : push!(faults, string(name, ": ", fault))
+        end
+        return passed, faults
+    end
+    """
+
+"The code of a process that runs all tests `ARGS[2]` times, and writes the times, the number of the tests that pass and the faults into the file `ARGS[1]`."
+const TESTS_CODE = """
+    using $PROGRAM_NAME
+    $RUN_TESTS_CODE
+    times, found = Int[], nothing
+    for _ in 1:parse(Int, ARGS[2])
+        start = time_ns()
+        global found = run_tests()
+        push!(times, Int(time_ns() - start))
+    end
+    write(ARGS[1], join([join(times, ' '); string(found[1]); found[2]], '\\n'))
+    """
+
+"Run all tests in a new process, `rounds` times. Give what the process used, the seconds of each round, the number of the tests that pass, and the faults."
+function run_tests(program::JuliaProgram; cores::Integer, rounds::Integer = 1)
+    path = tempname()
+    used = run_counted(make_julia_command(program, `-e $TESTS_CODE -- $path $rounds`; compile_cores = cores); cores, log = get_log_file(program))
+    lines = readlines(path)
+    rm(path)
+    return (; used, times = parse.(Float64, split(lines[1])) ./ 1e9, passed = parse(Int, lines[2]), faults = lines[3:end])
+end
+
+"""
+The rows of the tests. Julia does not know which tests an edit can change, so it runs all of them. The tests compile when they run, as in each package of
+Julia: no compile ahead has them.
+"""
+function measure_tests(program::JuliaProgram, tools::JuliaTools, edits, label, counts, cores; has_session)
+    where_text = "$cores core$(cores == 1 ? "" : "s")"
+    from_nothing = map(1:counts.compiles) do _
+        empty_depot!(program)
+        run_tests(program; cores)
+    end
+    repeated = run_tests(program; cores, rounds = 1 + 4 * counts.compiles)
+    foreach(fault -> println("a test fails in $label: ", fault), repeated.faults)
+    rows = [make_count_rows("Tests", "all tests, first run, with the compile of the program, $where_text", label, [found.used for found in from_nothing]);
+        make_count_rows("Tests", "all tests, first run, the program is compiled, $where_text", label, [run_tests(program; cores).used for _ in 1:counts.compiles]);
+        TableRow[MeasuredRow("Tests", "all tests again in the same process", "s", label, repeated.times[2:end]),
+            MeasuredRow("Tests", "the tests that pass", "", label, [Float64(repeated.passed)]), MeasuredRow("Tests", "the tests that fail", "", label, [Float64(length(repeated.faults))])]]
+    for (index, edit) in enumerate(edits[1:2])
+        found = map(number -> with_edit(() -> run_tests(program; cores).used, edit, 2000 + 100 * index + number), 1:counts.compiles)
+        append!(rows, make_count_rows("Tests", "$(edit.name), new process, $where_text", label, found))
+    end
+    compile_package(program; cores)
+    has_session || return rows
+    return append!(rows, with_session(program, tools, first(edits), "tests") do revise_once, process_id
+        found = [edit.name => measure_revisions(revise_once, edit, counts, 3000 + 100 * index) for (index, edit) in enumerate(edits[1:2])]
+        return TableRow[[MeasuredRow("Tests", "$name, open session", "s", label, [answer.total for answer in answers]) for (name, answers) in found];
+            MeasuredRow("Tests", "the open session after all edits, largest memory", "bytes", label, [read_largest_memory(process_id)])]
+    end)
+end

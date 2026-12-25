@@ -162,7 +162,7 @@ function measure_run(command::Cmd, input, label, counts; log)
             append!(draws, ask_times(program, "draw 100"))
             ask(program, "press $(counts.long_keys)")
             note("long")
-            push!(memory["largest"], 1024 * parse(Float64, match(r"VmHWM:\s+(\d+)", read("/proc/$process_id/status", String))[1]))
+            push!(memory["largest"], read_largest_memory(process_id))
         end
     end
     requests = tempname()
