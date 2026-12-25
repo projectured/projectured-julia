@@ -114,7 +114,7 @@ end
 
 function write_name!(c::Conversion, name::Symbol)
     haskey(c.locals, name) && return c.locals[name]
-    haskey(c.typed_arguments, name) && return string("typeof(", c.typed_arguments[name], ")")
+    haskey(c.typed_arguments, name) && return c.typed_arguments[name]
     haskey(c.type_variables, name) && return make_plain_name(name)
     return write_global!(c, find_global(c, name))
 end

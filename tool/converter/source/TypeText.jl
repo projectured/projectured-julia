@@ -185,7 +185,7 @@ mutable struct Conversion
     owner::Module
     locals::Dict{Symbol, String}
     type_variables::Dict{Symbol, TypeVar}       # the type parameters of the definition
-    typed_arguments::Dict{Symbol, String}       # the argument whose type a type parameter always is
+    typed_arguments::Dict{Symbol, String}       # the text that gives a type parameter as a value
     reasons::Dict{Reason, Int}
     needs::Set{Need}
     lines::Vector{String}

@@ -817,6 +817,19 @@ add_mark(text::String) = get_mark() * text
 show_short(items) = repr(items; context = :limit => true)
 join_backwards(items) = foldr((item, text) -> string(text, item), items, init = "")
 
+# ── a type as an argument ──
+
+holds_type(value, type::Type) = value isa type
+check_shelf(shelf::Shelf{T}, ::Type{D}) where {T, D} = T <: D ? "each" : holds_type(shelf.last_item, D) ? "last" : "none"
+describe_type(::Type{T}) where {T} = (T, fieldcount(T), nameof(T))
+make_type_list(::Type{T}, item) where {T} = push!(T[], item)
+name_type(::Type{T}, type::Int) where {T} = (type, T)
+
+function check_shelves(types)
+    shelves = Any[Drawer(1, "a"), put_item!(OpenDrawer(2), nothing)]
+    return Any[check_shelf(shelf, type) for shelf in shelves for type in types]
+end
+
 # ── lists as arguments ──
 
 count_others(first, others...) = (first, length(others))
