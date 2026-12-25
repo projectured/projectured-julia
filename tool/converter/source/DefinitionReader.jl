@@ -101,11 +101,12 @@ mutable struct DefinitionReader
     rules::ProgramRules
     definitions::Vector{Definition}
     failures::Vector{String}            # each form that the reader can not read, with its place
+    hidden_counts::Dict{Tuple{Module, String}, Int}     # how many constants with a hidden name the reader found in a module
 end
 
 "The definitions of all packages of the program, and what the reader could not read."
 function read_program_definitions(rules::ProgramRules)
-    reader = DefinitionReader(rules, Definition[], String[])
+    reader = DefinitionReader(rules, Definition[], String[], Dict())
     for (package, entry) in zip(rules.packages, rules.entries)
         read_file!(reader, parentmodule(package), entry)
     end
@@ -217,9 +218,38 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
         push!(reader.definitions, Definition(:other, owner, path, line, form, Expr(:call, UnexpandedMacro(name)), something(macro_name, name)))
         return nothing
     end
-    read_form!(reader, owner, path, remove_hints(expanded), something(macro_name, name), line)
+    read_form!(reader, owner, path, use_loaded_names!(reader, owner, remove_hints(expanded)), something(macro_name, name), line)
     return nothing
 end
+
+"The name before the number in a name that `gensym` made, such as `table` of `##table#12`."
+const HIDDEN_NAME = r"^##(.+)#(\d+)$"
+
+"""
+The expanded form of a macro with the names that the loaded module has for its hidden constants, such
+as `const ##table#12 = 1`. Each expansion gives such a constant a new number. A module expands its
+macros in the order of the source, so the constants of both have the same order.
+"""
+function use_loaded_names!(reader::DefinitionReader, owner::Module, form)
+    for name in find_hidden_constants(form)
+        stem = match(HIDDEN_NAME, string(name))[1]
+        place = reader.hidden_counts[(owner, stem)] = get(reader.hidden_counts, (owner, stem), 0) + 1
+        found = filter(!isnothing, [match(HIDDEN_NAME, string(other)) for other in names(owner; all = true)])
+        numbers = sort!([parse(Int, other[2]) for other in found if other[1] == stem])
+        place <= length(numbers) && (form = replace_hidden_name(form, name, Symbol("##", stem, "#", numbers[place])))
+    end
+    return form
+end
+
+"The hidden names of the constants that the code `form` at the top level defines, in their order."
+function find_hidden_constants(form)
+    get_head(form) in (:block, :toplevel) && return mapreduce(find_hidden_constants, vcat, form.args; init = Symbol[])
+    name = get_head(form) === :const && get_head(form.args[1]) === :(=) ? form.args[1].args[1] : nothing
+    return name isa Symbol && occursin(HIDDEN_NAME, string(name)) ? [name] : Symbol[]
+end
+
+"The code `x` with the name `new` in each place of `old`."
+replace_hidden_name(x, old::Symbol, new::Symbol) = x === old ? new : x isa Expr ? Expr(x.head, Any[replace_hidden_name(part, old, new) for part in x.args]...) : x
 
 """
 Read an enumeration as the definitions that it has in Giulia: a struct with the number of the

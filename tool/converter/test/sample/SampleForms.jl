@@ -488,6 +488,15 @@ function use_lamp()
     return (is_on, second_state === lamp_off, press_switch!(lamp) === lamp_broken)
 end
 
+"Defines a function that reads a hidden constant."
+macro define_limit(name, limit)
+    hidden = gensym(:limit)
+    return esc(:(const $hidden = $limit; $name() = $hidden))
+end
+
+@define_limit get_lower_limit 3
+@define_limit get_upper_limit 8
+
 "Defines a function with a docstring, and a method of `apply_power` by the type of this function."
 macro define_power(name, power)
     text = "The number with itself, $power times."

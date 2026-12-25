@@ -275,6 +275,7 @@ function test_forms()
     @testset "definitions of a macro" begin
         @test SampleProgram.use_lamp() == (true, true, true)
         @test SampleProgram.double_square(3) == 18
+        @test (SampleProgram.get_lower_limit(), SampleProgram.get_upper_limit()) == (3, 8)
         @test SampleProgram.count_versions(3) == 4
     end
 end

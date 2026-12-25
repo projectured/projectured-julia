@@ -261,6 +261,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test collect(keys(get_sample(:make_label).reasons)) == [Reason(:library_function, "convert")]
         # A docstring in the code of a macro leaves the function, and a method of the type of a function is one of the function.
         @test get_sample(:double_square).definition.macro_name === Symbol("@define_power")
+        # A constant with a hidden name has the number of the loaded module, and a name of its own in Giulia.
+        limits = [only(need.thing[2] for need in get_sample(name).needs if occursin("limit", string(need.thing[2]))) for name in (:get_lower_limit, :get_upper_limit)]
+        @test [getglobal(SampleProgram, name) for name in limits] == [3, 8] && allunique(get_name(SAMPLE.names, (SampleProgram, name)) for name in limits)
+        @test isempty(get_sample(:get_lower_limit).reasons)
         @test count(converted -> converted.definition.kind === :method, SAMPLE.definitions[find_indices(:apply_power)]) == 1
         @test length(find_indices(:count_versions)) == 1 && get_sample(:count_versions).definition.macro_name === nothing
         power = get_sample(:get_power)
@@ -885,7 +889,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "list-two-boxes.md", "report-boxes.md", "report-forms.md", "report.md"]
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
-                @test counts.tests == counts.same == 15 && counts.checks == counts.same_checks == 142        # each form gives the result of Julia
+                @test counts.tests == counts.same == 15 && counts.checks == counts.same_checks == 143        # each form gives the result of Julia
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)

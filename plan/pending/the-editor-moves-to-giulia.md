@@ -1546,6 +1546,7 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **`foldl`, `foldr`, `reduce`, `sum`, `maximum` and `minimum` with a start value** are loops. With a start value, Julia goes through each list from left to right, so the loop gives the same number also for `Float64`.
 - [x] **A product of two texts**, such as `get_mark() * text`, is `multiply_or_join(a, b)` when Giulia says that the values are texts. This is a new support function.
 - [x] **`context = :limit => true` of a `repr`** is an `IOContext` with this pair.
+- [x] **A constant that a macro makes with a hidden name**, such as the table of `@gestures`, has the name of the loaded module. Before, its use was an unknown name.
 - [x] **The check in the constructor of a document** has a replacement without the conversion of Julia: a value of another type throws a `DeclaredTypeMismatchException`. The owner approved this on 2026-12-25. In one key press and in the 127 tests, no value needs this conversion.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.
