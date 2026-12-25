@@ -311,6 +311,7 @@ function test_forms()
     @testset "a loop from the last value on, a part of a list, and a list of the same type" begin
         @test SampleProgram.join_backwards_in_loop([1, 2, 3]) == "321" && SampleProgram.join_backwards_in_loop(["a"]) == "a"
         @test SampleProgram.find_in_part([5, 1, 2, 3, 4], 1, 5) === 3 && SampleProgram.find_in_part([5, 1], 1, 2) === nothing
+        @test SampleProgram.list_from_last([1, 2, 3]) == Any[3, 2, 1]
         @test SampleProgram.fill_similar([1], Any[2, 3]) isa Vector{Int} && SampleProgram.fill_similar([1], Any[2, 3]) == [2, 3]
         @test SampleProgram.collect_shapes(Box(1), Box(2)) isa Vector{Box} && length(SampleProgram.collect_shapes(Box(1), Square(2))) === 2
     end
@@ -320,6 +321,8 @@ function test_forms()
     end
     @testset "a method that gives its arguments to a function of the language" begin
         @test SampleProgram.change_crowd("a") == "a33a"
+        @test SampleProgram.get_last_member(SampleProgram.Crowd(Any["a", 4])) === 4
+        @test SampleProgram.has_only_numbers(Any[1, 2]) && !SampleProgram.has_only_numbers(Any[1, "a"])
     end
     @testset "a value that selects a method" begin
         @test SampleProgram.get_color(Val(:dark)) == "gray" && SampleProgram.find_color(:dark) == "gray"

@@ -524,7 +524,7 @@ function write_method_name!(c::Conversion, callee, thing)
         meaning = find_meaning(c.names, thing...)
         is_library_function(c.names, meaning) && return get_name(c.names, thing)
         value = meaning.value
-        value in OWN_METHOD_FUNCTIONS && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
+        takes_own_methods(c.names, value, thing[2]) && return string("Base.", Base.isoperator(thing[2]) ? string(":(", thing[2], ")") : thing[2])
         kind = value in LANGUAGE_FUNCTIONS ? :method_of_language : get(FUNCTION_REASONS, thing[2], :nothing) === :field_by_name ? :field_by_name : :method_of_library
         add_reason!(c, kind, get_label(thing))
         return string("Base.", make_plain_name(thing[2]))

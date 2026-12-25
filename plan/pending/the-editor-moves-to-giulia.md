@@ -1575,6 +1575,8 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **A variable that gets values of two types**, such as `path = EmptyReference()` and later `path = make_step(path)`, starts with `open_value(…)`. The converter writes it only after Giulia refused the method, and only for the variable that the message names.
 - [x] **A conditional whose branches have two types**, as in `slots = is_open ? Any[…] : Int[…]`, gets `open_value(…)` in each branch, for a variable and for an argument.
 - [x] **`isempty(items)` of a tuple and of a tuple with names** is a support function.
+- [x] **`eachindex` and `lastindex`** can have methods of the program, and the converter reads from the library which functions of the language take them.
+- [x] **A range inside a macro**, `length(items):-1:1`, is a range too. There, `:` has the name of a module.
 - [x] **Small forms:** `Vector{T}(items)`, `minimum(f(item) for item in items)`, `f((g(item) for item in items)...)`, `T()` for a type parameter, and `return a || b` where `b` gives no `Bool`.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.
 - [x] **A constructor whose exact type has no text** gets the name of its struct as its result type.

@@ -66,6 +66,14 @@ function is_library_function(names::ProgramNames, meaning::Meaning)
     return meaning.kind === :function && haskey(names.library.functions, string(name)) && Base.isexported(Base, name) && getglobal(Base, name) === meaning.value
 end
 
+"""
+Whether the function `value` of Julia, with this name, takes methods of a program in Giulia. The
+library of Giulia writes its own methods of such a function as `function Base.eachindex(…)`.
+"""
+takes_own_methods(names::ProgramNames, value, name::Symbol) = value in OWN_METHOD_FUNCTIONS ||
+    value isa Function && Base.isidentifier(name) && Base.isexported(Base, name) && getglobal(Base, name) === value &&
+    any(startswith(string(name, "(")), names.library.operations)
+
 "The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
 function find_library_type(names::ProgramNames, value)
     plain = Base.unwrap_unionall(value)

@@ -135,7 +135,7 @@ function write_global!(c::Conversion, meaning::Meaning)
             add_need!(c, thing)
             return get_name(c.names, thing)
         end
-        meaning.value in OWN_METHOD_FUNCTIONS && !(meaning.value in (getindex, setindex!)) && return string(thing[2])
+        takes_own_methods(c.names, meaning.value, thing[2]) && !(meaning.value in (getindex, setindex!)) && return string(thing[2])
         meaning.value in LANGUAGE_FUNCTIONS ? add_reason!(c, :function_as_value) : add_library_reason!(c, thing)
         return get_name(c.names, thing)
     end
@@ -450,7 +450,7 @@ end
 
 "The text of the values of a loop: a range, the places of an array, or a list."
 function write_iterated!(c::Conversion, x)
-    is_range = get_head(x) === :call && x.args[1] === :(:) && length(x.args) in (3, 4)
+    is_range = get_head(x) === :call && is_colon(c, x.args[1]) && length(x.args) in (3, 4)
     is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
     is_places && return string("eachindex(", write_value!(c, x.args[2]), ")")
     # The loop reads a copy, so a loop that changes its list would see the old values. Giulia has no other form.
@@ -458,6 +458,9 @@ function write_iterated!(c::Conversion, x)
     is_backwards && return write_value!(c, Expr(:call, GlobalRef(Base, :reverse), x.args[2]))
     return is_range ? write_range!(c, x.args[2:end]) : write_value!(c, x)
 end
+
+"Whether `x` is the `:` of a range. Inside a macro, it has the name of a module, as each other global name."
+is_colon(c::Conversion, x) = x === :(:) || x isa Union{Expr, GlobalRef} && has_meaning(c, x, Colon())
 
 "The text `a:b` or `a:step:b`."
 function write_range!(c::Conversion, parts)
@@ -488,7 +491,7 @@ function write_call!(c::Conversion, x::Expr)::String
         kind in (:regular_expression, :c_call) || callee.name in (Symbol("@b_str"), Symbol("@v_str"), Symbol("@big_str")) || foreach(argument -> write_hidden!(c, argument), arguments)
         return "@macro_call()"
     end
-    if callee === :(:)
+    if is_colon(c, callee)
         has_ranges = find_library_type(c.names, UnitRange) !== nothing && length(arguments) in (2, 3)
         return has_ranges ? string("(", write_range!(c, arguments), ")") : add_form!(c, :range, "(1:2)", arguments...)
     end
@@ -764,7 +767,7 @@ takes_values(c::Conversion, thing, count::Int) =
 "The code `list[1:3]` for `view(list, 1:3)`, or the same code. A function that only reads the values sees no difference."
 function copy_view(c::Conversion, x)
     is_view = get_head(x) === :call && length(x.args) == 3 && has_meaning(c, x.args[1], view)
-    return is_view && get_head(x.args[3]) === :call && x.args[3].args[1] === :(:) ? Expr(:ref, x.args[2:3]...) : x
+    return is_view && get_head(x.args[3]) === :call && is_colon(c, x.args[3].args[1]) ? Expr(:ref, x.args[2:3]...) : x
 end
 
 function write_library_call!(c::Conversion, meaning::Meaning, arguments)
@@ -844,9 +847,9 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         list = is_simple(arguments[1]) ? texts[1] : keep_value!(c, texts[1])
         write_push!(c, list, texts[2:end])
         return list
-    elseif haskey(GIULIA_FUNCTIONS, value)
+    elseif haskey(GIULIA_FUNCTIONS, value) || takes_own_methods(c.names, value, thing[2])
         value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
-        return string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")")
+        return string(get(GIULIA_FUNCTIONS, value, thing[2]), "(", write_arguments!(c, arguments), ")")
     end
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
     return string(make_plain_name(thing[2]), "(", write_arguments!(c, arguments), ")")
@@ -862,7 +865,7 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
         return has_meaning(c, x, getindex) ? Expr(:->, name, Expr(:ref, name)) : x
     end
     head = get_head(x)
-    head === :call && x.args[1] === :(:) && length(x.args) == 3 && has_support(c, "make_number_list") && return Expr(:support, "make_number_list", x.args[2:end]...)
+    head === :call && is_colon(c, x.args[1]) && length(x.args) == 3 && has_support(c, "make_number_list") && return Expr(:support, "make_number_list", x.args[2:end]...)
     head === :tuple && !isempty(x.args) && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args) && return Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
     return x

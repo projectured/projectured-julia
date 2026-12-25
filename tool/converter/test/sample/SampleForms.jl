@@ -498,6 +498,21 @@ end
 @define_limit get_lower_limit 3
 @define_limit get_upper_limit 8
 
+"Defines a function that goes through a list from its last place on. The names of Julia in it have a module."
+macro define_reversal(name)
+    return quote
+        function $(esc(name))(items)
+            kept = Any[]
+            for place in length(items):-1:1
+                push!(kept, items[place])
+            end
+            return kept
+        end
+    end
+end
+
+@define_reversal list_from_last
+
 "Defines a function with a docstring, and a method of `apply_power` by the type of this function."
 macro define_power(name, power)
     text = "The number with itself, $power times."
@@ -961,6 +976,9 @@ Base.setindex!(crowd::Crowd, items...; options...) = (setindex!(getfield(crowd, 
 Base.push!(crowd::Crowd, items...; options...) = (push!(getfield(crowd, :members), items...; options...); crowd)
 Base.pop!(crowd::Crowd, items...; options...) = pop!(getfield(crowd, :members), items...; options...)
 Base.iterate(crowd::Crowd, items...; options...) = iterate(getfield(crowd, :members), items...; options...)
+Base.lastindex(crowd::Crowd) = length(crowd)
+get_last_member(crowd::Crowd) = crowd[lastindex(crowd)]
+has_only_numbers(items::Vector{Any}) = all(place -> items[place] isa Int, eachindex(items))
 function change_crowd(first)
     crowd = Crowd(Any[first, "b"])
     push!(crowd, 3)
