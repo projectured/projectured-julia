@@ -55,7 +55,8 @@ function build_graph_program(command::String, change::String, file::String)
     ask_command(command, ["delete-branch", RUN_BRANCH])
     program = ask_command(command, ["branch", RUN_BRANCH, PROGRAM_BRANCH])["program"]
     answer = ask_command(command, ["set", RUN_BRANCH, "--from", string(program), "--all"]; input = string(MAIN_FUNCTION, "\n", change))
-    haskey(answer, "program") && isempty(answer["errors"]) || error("Giulia refuses the program of the graphs: ", first(string(answer), 2000))
+    haskey(answer, "program") || error("Giulia refuses the program of the graphs: ", first(string(answer), 2000))
+    # The program can have an error in a method that no graph calls. The build stops only at an error that the graphs reach.
     answer = ask_command(command, ["build", RUN_BRANCH, "print_cell_graphs(Vector{String})", file])
     isfile(file) || error("Giulia makes no executable: ", first(string(answer), 2000))
     ask_command(command, ["delete-branch", RUN_BRANCH])

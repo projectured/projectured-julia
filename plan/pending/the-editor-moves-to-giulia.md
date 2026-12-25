@@ -1421,7 +1421,7 @@ The two other tests wait for a part of the language, and they need no decision i
 
 ## 22. The random graphs of cells
 
-> **Status (2026-12-25):** built and measured on the branch `cell-random-graphs`, with Giulia a18ba6662. Not on `main` yet.
+> **Status (2026-12-25):** built and measured on the branch `cell-random-graphs`, with Giulia a18ba6662 and 5d3e31b6d. Not on `main` yet.
 
 **The goal.** For 10,000 random graphs of cells with random steps, each value and the count of the computations of each cell are equal in Julia and in Giulia. This is the last part of step 3.
 
@@ -1434,7 +1434,7 @@ The two other tests wait for a part of the language, and they need no decision i
 
 **What is left before a land:**
 
-- [x] A full conversion of the part `cells` with the rules of this branch into a new store, and the comparison on it: 10,000 graphs, 0 with a difference, and the control finds all four broken rules. 88 of the 90 tests of the part are accepted, with the two new ones.
+- [x] A full conversion of the part `cells` with the rules of this branch into a new store, and the comparison on it: 10,000 graphs, 0 with a difference, and the control finds all four broken rules. It ran two times: with Giulia a18ba6662, and after the merge of `main` with Giulia 5d3e31b6d, the fixed commit of the converter. With the second one, 89 of the 90 tests of the part are accepted and pass, with the two new ones.
 - [x] The kernel suite: 94 parts done, 5,744 pass, 0 fail, 0 error, 5 broken. `test_cell_graph` is its only new part.
 - [ ] The word of the owner for the land.
 
