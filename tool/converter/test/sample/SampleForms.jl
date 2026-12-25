@@ -930,6 +930,7 @@ function join_backwards_in_loop(items)
 end
 find_in_part(sizes::Vector{Int}, first::Int, last::Int) = findfirst(size -> size > 2, view(sizes, (first + 1):last))
 list_numbers(count::Int) = (1:count, count:-1:1)
+collect_shapes(shapes::Shape...) = collect(shapes)
 function fill_similar(items::AbstractVector, copies::Vector{Any})
     list = similar(items, length(copies))
     for place in eachindex(copies)

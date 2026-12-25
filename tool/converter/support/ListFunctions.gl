@@ -65,6 +65,51 @@ function collect(::Type{T}, items::I)::Vector{T} where {T, I}
     return list
 end
 
+# A tuple. The list has the nearest type above the types of all values, as in Julia. When the values
+# have one family and some types in their braces are equal, Julia keeps these types, and this list does not.
+function collect(items::Tuple)::Any
+    types = Any[]
+    for item in items
+        if item !== nothing
+            push!(types, typeof(item))
+        end
+    end
+    if length(types) == 0
+        return collect(Nothing, items)
+    end
+    shared = types[1]
+    for type in types
+        shared = find_shared_type(shared, type)
+    end
+    if length(types) < length(items)
+        return make_optional_list(shared, items)
+    end
+    return collect(shared, items)
+end
+
+# The nearest type above two types. For two types of one family, it is the family without its braces.
+function find_shared_type(first::Type, second::Type)::Type
+    shared = first
+    while !(second <: shared)
+        family = get_type_without_braces(shared)
+        if second <: family
+            shared = family
+        else
+            shared = supertype(shared)
+        end
+    end
+    return shared
+end
+
+# A list whose values have the type `T` or are `nothing`.
+function make_optional_list(::Type{T}, items)::Any where {T}
+    list = Union{Nothing,T}[]
+    for item in items
+        push!(list, item)
+    end
+    return list
+end
+
 # A list with `count` places for values of the same type, and no values in them.
 function similar(items::AbstractVector{T}, count::Int)::Vector{T} where {T}
     return Vector{T}(undef, count)

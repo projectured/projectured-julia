@@ -308,6 +308,7 @@ function test_forms()
         @test SampleProgram.join_backwards_in_loop([1, 2, 3]) == "321" && SampleProgram.join_backwards_in_loop(["a"]) == "a"
         @test SampleProgram.find_in_part([5, 1, 2, 3, 4], 1, 5) === 3 && SampleProgram.find_in_part([5, 1], 1, 2) === nothing
         @test SampleProgram.fill_similar([1], Any[2, 3]) isa Vector{Int} && SampleProgram.fill_similar([1], Any[2, 3]) == [2, 3]
+        @test SampleProgram.collect_shapes(Box(1), Box(2)) isa Vector{Box} && length(SampleProgram.collect_shapes(Box(1), Square(2))) === 2
     end
     @testset "tuples with names from a macro, and a function that gives one value" begin
         @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && isempty(SampleProgram.make_no_corner())

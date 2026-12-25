@@ -428,6 +428,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
 
     @testset "the support functions give the results of Julia" begin
         support = Module(:Support)
+        Core.eval(support, :(get_type_without_braces(type) = type <: Vector ? Vector : Base.typename(type).wrapper))      # Giulia has this question, and Julia does not
         # A method of `in` gets a name of its own here, so that this test changes no function of Julia.
         Core.eval(support, Meta.parseall(replace(get_support_text(SMALL_LIBRARY), "function Base.in(" => "function is_in_tuple(")))
         call(name, arguments...) = Base.invokelatest(getglobal(support, name), arguments...)
@@ -447,6 +448,12 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test isequal(list, expected) && typeof(list) == typeof(expected) && list !== items
         end
         @test fails(:collect, Int, Any["a"])
+        # Julia keeps the `Int` of `Pair{Int}` for the last tuple.
+        for items in ((1, 2), (1, "a"), (1, 2.0), (1, nothing), (nothing, "a", 1), (nothing,), ([1], ["a"]), (Ref(1), nothing, Ref("a")), (:a,), (1 => 2, 1 => "a"))
+            list, expected = call(:collect, items), collect(items)
+            @test list == expected && (typeof(list) === typeof(expected) || items isa Tuple{Pair, Pair} && list isa Vector{Pair})
+        end
+        @test isempty(call(:collect, ()))
         @test all(test -> call(:findlast, test, [1, 3, 2, 3, 1]) === findlast(test, [1, 3, 2, 3, 1]), (==(3), ==(1), >(4), <(4))) && call(:findlast, ==(1), Int[]) === nothing
         @test all(pair -> same(:minmax, pair...), ((1, 2), (2, 1), (3, 3)))
         @test call(:first, 1 => "a") === 1 && call(:last, 1 => "a") == "a"
@@ -496,7 +503,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             # A method for other types stays.
             write(joinpath(folder, "list.gl"), "function collect₁(items::Vector{T})::Vector{T} where {T}\n    return items\nend\n")
             library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
-            @test !occursin("function collect(items", get_support_text(library)) && occursin("function collect(::Type{T}, items::I)", get_support_text(library))
+            @test !occursin("function collect(items::Vector", get_support_text(library)) && occursin("function collect(::Type{T}, items::I)", get_support_text(library))
             @test library.functions["collect"].counts == Set([1, 2])
             # For a function of the language, the types of the method also count.
             has_support(head) = (write(joinpath(folder, "list.gl"), head, "\n    return false\nend\n"); occursin("function Base.in(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER))))
@@ -807,7 +814,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 299 | 271 | 90.6 % |", report)
+        @test occursin("| methods that a person wrote | 300 | 272 | 90.7 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -907,13 +914,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 299 && count_day(first_day, "").accepted == 271
+        @test count_day(first_day, "").methods == 300 && count_day(first_day, "").accepted == 272
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 299 | 299 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 300 | 300 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -931,7 +938,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 269 (90.0 %) | 271 (90.6 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 270 (90.0 %) | 272 (90.7 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
