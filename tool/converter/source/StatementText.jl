@@ -172,7 +172,7 @@ is_push(c::Conversion, x) = (meaning = find_global(c, x.args[1]); meaning !== no
 is_effect(c::Conversion, x) = get_head(x) in (:&&, :||) ? is_effect(c, x.args[2]) : get_head(x) === :call && (name = x.args[1]; name isa Symbol && endswith(string(name), "!") && name !== :! || is_throw(c, x))
 
 function write_items!(c::Conversion, items, goal::Goal)
-    parts = filter(part -> !(part isa LineNumberNode), items)
+    parts = join_local_methods(c, filter(part -> !(part isa LineNumberNode), items))
     isempty(parts) && return write_goal!(c, "nothing", goal)
     for (index, part) in enumerate(parts)
         foreach(name -> write_line!(c, string(c.locals[name], " = nothing")), get(c.late_names, part, ()))

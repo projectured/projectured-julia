@@ -34,7 +34,7 @@ import SimpleDirectMediaLayer
 include(joinpath(@__DIR__, "EditorThinChainTest.jl"))
 
 # The functions that the converter adds to the editor. Julia has them without a method.
-for name in (:make_from_values, :make_typed_cell, :has_own_show)
+for name in (:make_from_values, :make_typed_cell, :make_schema_type, :has_own_show)
     Core.eval(ProjecturedKernel.DocumentModule, Expr(:function, name))
 end
 for name in (:has_length, :has_index)
@@ -47,12 +47,19 @@ const EDITOR_METHOD_QUESTIONS = [
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
     MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing])]
 
-"The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the editor does."
+"""
+The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the
+editor does. `make_schema_type` has a method for each document with such a parameter, so another one is an error here.
+"""
 function count_schema_parameters(type)
     documents = ProjecturedKernel.DocumentModule
     documents.get_document_family(type) === type && return 0        # a document without a schema
     count = length(Base.unwrap_unionall(type).parameters)
-    return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
+    type === documents.get_document_native_type(type) || (count -= fieldcount(type))
+    lists, files = ProjecturedPlatform.CollectionModule, ProjecturedPlatform.SerializationModule
+    count == 0 || type in (lists.CellVector, lists.MCellVector, files.File, files.MFile) ||
+        error(type, " has a type parameter of its own, so `make_schema_type` in EditorReplacements.gl needs a method for it")
+    return count
 end
 
 get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
@@ -88,4 +95,6 @@ ProgramRules(
     type_functions = Function[ProjecturedKernel.DocumentModule._get_cell_layout_value_type],
     list_constructor = ListConstructor(ProjecturedKernel.DocumentModule, :make_from_values, ProjecturedKernel.DocumentModule.Document, count_schema_parameters),
     method_questions = EDITOR_METHOD_QUESTIONS,
-    fixed_types = Type[ProjecturedKernel.ImmutableModule.ImmutableTable, ProjecturedKernel.ImmutableModule.ImmutableList, ProjecturedPlatform.StyleModule.TablePalette])
+    fixed_types = Type[ProjecturedKernel.ImmutableModule.ImmutableTable, ProjecturedKernel.ImmutableModule.ImmutableList, ProjecturedPlatform.StyleModule.TablePalette,
+        Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}],
+    macro_questions = Function[ProjecturedKernel.DocumentModule.get_cell_layout_field_type, ProjecturedKernel.DocumentModule.is_collection_field_type])

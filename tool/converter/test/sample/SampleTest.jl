@@ -391,6 +391,23 @@ function test_forms()
         @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
         @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
     end
+    @testset "local functions and closures" begin
+        @test SampleProgram.label_twice("x") == ("xax1", "xabc2", "xab7")
+        @test SampleProgram.get_shares(5) === (2, 5, 50)
+        @test SampleProgram.measure_kinds(Any[4, "ab", "xyz", 2.5], Dict("ab" => 7)) == ([4, 7, 3, -1, 0], 3, 100)
+        @test SampleProgram.get_outer_kind(1) == ("a number first", true, "only a")
+    end
+    @testset "sets, joined lists, pairs and digits" begin
+        @test SampleProgram.collect_even_sides([SampleProgram.Box(2), SampleProgram.Box(3), SampleProgram.Box(2)]) == Set([2])
+        @test SampleProgram.collect_numbers(Any[1, "a", 2]) == Set([1, 2]) && SampleProgram.collect_kinds(Any[1, "a", 2]) == Set(["number", "text"])
+        @test typeof(SampleProgram.collect_even_sides(SampleProgram.Box[])) === Set{Int}
+        @test SampleProgram.join_sides(1, [5, 6]) == [1, 5, 6, 2, 5] && SampleProgram.join_others([5], 6) == [5, 6]
+        @test typeof(SampleProgram.join_sides(1, [5])) === Vector{Int}
+        @test SampleProgram.list_option_pairs((width = 3, name = "a")) == ["width=3", "name=a"] && SampleProgram.list_option_pairs((;)) == String[]
+        @test SampleProgram.sum_counts(Dict{String, Int}("ab" => 3, "c" => 5)) == 11
+        @test SampleProgram.write_digits(255) == ("00ff", "11111111", "255") && SampleProgram.write_digits(-10) == ("-000a", "-1010", "-010")
+        @test SampleProgram.write_digits(0x0a) == ("000a", "1010", "010") && SampleProgram.write_digits(typemin(Int))[1] == "-8000000000000000"
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

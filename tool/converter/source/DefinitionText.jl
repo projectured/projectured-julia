@@ -668,10 +668,12 @@ is_plain_constant(value) = value isa Union{Bool, Int64, Float64, String} || valu
 function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
     if thing in c.names.computed_constants
-        # The code of a number can call a function whose result has an open type in Giulia.
+        value = STORED_VALUE in c.forms ? make_value_code(find_meaning(c.names, thing...).value) : value
+        value === nothing && add_reason!(c, :computed_constant)
+        # The code can call a function whose result has an open type in Giulia. The value has an exact type, so the result gets it.
         type = typeof(find_meaning(c.names, thing...).value)
         call = Expr(:call, thing[2])
-        write_method!(c, Expr(:function, type <: Number && is_foreign_number(type) ? Expr(:(::), call, type) : call, value), thing)
+        write_method!(c, Expr(:function, can_name_types(c.names, Tuple{type}) ? Expr(:(::), call, type) : call, value), thing)
     elseif thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
     elseif thing !== nothing && is_changing_constant(c.names, thing)

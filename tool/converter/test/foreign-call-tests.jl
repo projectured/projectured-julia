@@ -7,7 +7,8 @@
 using Test
 isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, fill_value_names, has_same_content, SUPPORT_FOLDER
+using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, fill_value_names, has_same_content, SUPPORT_FOLDER,
+    make_value_code, write_stored_values, find_missing_parts, GiuliaAnswer, GiuliaVerdict
 
 const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
 const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
@@ -20,7 +21,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     @testset "the text" begin
         # The small library of the tests has no `AbstractDict`, no `haskey` and no `size`.
         refused = unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted))
-        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size)), refused) == [:print_number, :read_own_memory, :LAST_BYTES]
+        @test filter(!in((:FixedTable, :CORNER_COUNTS, :haskey, :size)), refused) == [:print_number, :read_own_memory, :LAST_BYTES, :read_levels]
         @test find_foreign(:compute_power).text == """
             function compute_power(base::T, exponent::T2) where {T, T2}
                 return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))
@@ -49,7 +50,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         # The converter takes only the declarations that the program names. An enumeration is a number.
         declared = [converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && endswith(converted.definition.file, "ForeignDeclarations.jl")]
         @test sort!(unique(declared)) == [:AddressEnd, :C_LIBRARY, :CardAddress, :ComputerAddress, :FAMILY_VERSION_4, :FAMILY_VERSION_6, :ether_aton_r, :getproperty, :inet_pton, :memcmp]
-        @test find_foreign(:FAMILY_VERSION_6).text == "function FAMILY_VERSION_6()\n    return UInt32(10)\nend"
+        @test find_foreign(:FAMILY_VERSION_6).text == "function FAMILY_VERSION_6()::UInt32\n    return UInt32(10)\nend"
         texts(name) = [converted.text for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && converted.thing[2] === name]
         # An array of C becomes a field for each value, and a union becomes numbers of 64 bits.
         @test texts(:CardAddress)[1] == string("struct CardAddress\n", ["    octets_$place::UInt8\n" for place in 1:6]..., "end")
@@ -81,10 +82,35 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     end
 
     @testset "constants with a table that never changes" begin
-        @test startswith(find_foreign(:CORNER_COUNTS).text, "function CORNER_COUNTS()\n") && occursin("get(CORNER_COUNTS(), name, 0)", find_foreign(:get_corner_count).text)
+        @test startswith(find_foreign(:CORNER_COUNTS).text, "function CORNER_COUNTS()::") && occursin("get(CORNER_COUNTS(), name, 0)", find_foreign(:get_corner_count).text)
         @test occursin("for (index, side) in enumerate(SIDE_LENGTHS())\n", find_foreign(:add_side_places).text)
         same(value, other) = has_same_content(value, other)
         @test same(Dict(:a => [1, "b"]), Dict(:a => [1, "b"])) && !same(Dict(:a => [1]), Dict(:a => [2])) && !same([1], [1.0]) && same((1, [2]), (1, [2])) && !same(Ref(1), Ref(1))
+        # Two closures are the same when they have the same code and the same captured values.
+        make_test(limit) = size -> size < limit
+        make_copy(limit) = size -> size < limit
+        make_other(limit) = size -> size > limit
+        @test same(make_test(3), make_copy(3)) && !same(make_test(3), make_copy(4)) && !same(make_test(3), make_other(3)) && !same(length, size)
+        @test startswith(find_foreign(:SIZE_RULES).text, "function SIZE_RULES()::") && occursin("for rule in SIZE_RULES()\n", find_foreign(:describe_size).text)
+    end
+
+    @testset "constants with the value of Julia" begin
+        @test make_value_code(Any[1, nothing, :a]) == Expr(:ref, Any, 1, GlobalRef(Core, :nothing), QuoteNode(:a))
+        @test make_value_code(length) === length && make_value_code(ForeignProgram.SIZE_RULES) === nothing
+        @test make_value_code(Ref(1)) === nothing && make_value_code((; a = 1, b = "b")) == :((; a = 1, b = "b"))
+        @test make_value_code(ForeignProgram.CORNER_COUNTS).args[1] === ForeignProgram.FixedTable && has_same_content(eval(make_value_code(ForeignProgram.CORNER_COUNTS)), ForeignProgram.CORNER_COUNTS)
+        # Only a constant of a fixed type gets this text, and only when each part of its value has a code. The small library has no dictionary.
+        texts = write_stored_values(FOREIGN_CALLS)
+        @test Set(FOREIGN_CALLS.definitions[place].thing[2] for place in keys(texts)) == Set(isempty(ARGS) ? [:SIDE_LENGTHS, :LEVEL_MARKS] : [:CORNER_COUNTS, :SIDE_LENGTHS, :LEVEL_MARKS])
+        text = only(stored.text for stored in values(texts) if stored.thing[2] === :LEVEL_MARKS)
+        @test occursin("LevelMark(0.14285714285714285, \"low\", (1, :level), nothing)", text) && !occursin("read_levels", text) && startswith(text, "function LEVEL_MARKS()::")
+        # The report names the constant with the definitions that Giulia does not take.
+        answer = GiuliaAnswer("0000000", Dict{Int, GiuliaVerdict}(), String[])
+        place = findfirst(converted -> converted.thing !== nothing && converted.thing[2] === :LEVEL_MARKS, FOREIGN_CALLS.definitions)
+        kept = [index for (index, converted) in enumerate(FOREIGN_CALLS.definitions) if is_accepted(converted)]
+        answer.stored_values[place] = find_missing_parts(FOREIGN_CALLS, answer, kept, place)
+        report = sprint(write_stored_values, FOREIGN_CALLS, answer)
+        @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", report) && occursin("  - `read_levels`: a function of the library of Julia: `eachmatch`; a regular expression", report)
     end
 
     @testset "numbers and texts" begin
@@ -134,7 +160,8 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             # A check that fails in both languages gives the same outcome too, so each test must pass.
             @test all(test -> test.julia == "passed", record.tests)
             @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
-            @test counts.tests == counts.same == 15 && counts.checks == counts.same_checks == 43
+            @test occursin("- `LEVEL_MARKS` (ForeignProgram.jl:", read(joinpath(folder, "report-calls.md"), String))
+            @test counts.tests == counts.same == 16 && counts.checks == counts.same_checks == 46
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

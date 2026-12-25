@@ -513,6 +513,18 @@ end
 
 @define_reversal list_from_last
 
+"The text for a sign, which a macro asks. A program can add a sign at each place of its load."
+get_sign_text(::Val) = "none"
+
+"The text that `get_sign_text` gives for the sign `name` when the program loads this line."
+macro sign_text(name)
+    return get_sign_text(Val(name))
+end
+
+get_early_sign() = @sign_text star
+get_sign_text(::Val{:star}) = "star"
+get_late_sign() = @sign_text star
+
 "Defines a function with a docstring, and a method of `apply_power` by the type of this function."
 macro define_power(name, power)
     text = "The number with itself, $power times."
@@ -970,6 +982,14 @@ end
 
 make_corner(x) = NamedTuple{(:x, :y)}((x, 1))
 make_no_corner() = NamedTuple{()}(())
+
+"A tuple with one name. The macro puts the type of the tuple itself into the code."
+macro make_named(name, value)
+    return :($(NamedTuple{(name,)})(($(esc(value)),)))
+end
+
+make_left_corner(x) = @make_named left x
+
 list_answers(items) = apply_to_all(Returns(false), items)
 
 # A macro writes such methods for each function of a list.
@@ -1091,6 +1111,7 @@ find_name(names, name::Symbol) = findfirst(==(name), names)
 drop_value(items::Vector{Int}, value::Int) = filter!(!=(value), copy(items))
 count_missing(items) = count(isnothing, items)
 is_blank(text::String) = all(isspace, text)
+has_control_sign(text::String) = any(iscntrl, text)
 get_high_byte(number::UInt16) = number >> 8
 drop_first(values::Tuple) = Base.tail(values)
 change_part(values::NTuple{3, Int}, place::Int) = Base.setindex(values, 0, place)
@@ -1119,6 +1140,53 @@ draw_known(text::String; options...) = haskey(options, :size) ? draw_text(text; 
 draw_later(text::String; options...) = () -> draw_text(text; options...)
 name_options(; options...) = (; kind = "title", options...)
 list_options(; options...) = [name for (name, value) in options]
+
+# ── local functions and closures ──
+
+"A closure and a local function whose last values have a default value."
+make_label_maker(start) = (name, ending = start, count::Int = length(ending)) -> string(start, name, ending, count)
+label_twice(start) = (make = make_label_maker(start); (make("a"), make("a", "bc"), make("a", "b", 7)))
+function get_shares(total::Int)
+    get_share(part, whole = total, scale::Int = 10) = scale * part ÷ whole
+    return get_share(1), get_share(1, 2), get_share(1, 2, 100)
+end
+
+"A local function with a method for each kind of value. One method calls the other one, and the order of the methods has no effect."
+function measure_kinds(values, lengths::Dict{String, Int})
+    measure(value) = -1
+    function measure(place::Int)
+        place > length(values) && return 0
+        value = values[place]
+        value isa Int && return value
+        measure(value)
+    end
+    measure(text::AbstractString) = get(lengths, text, length(text))
+    measure(value::Integer) = 100
+    return [measure(place) for place in 1:(length(values) + 1)], measure("abc"), measure(0x01)
+end
+function get_outer_kind(value)
+    kind(::Int, ::Any) = "a number first"
+    kind(::Nothing, text::String) = string("only ", text)
+    return kind(value, 1.5), try kind(nothing, 2.5) catch exception; exception isa MethodError end, kind(nothing, "a")
+end
+
+"No method of `kind` is the most exact one for a number and a text, so no function can stand for both."
+function get_unclear_kind(value)
+    kind(::Int, other) = "a number first"
+    kind(other, ::String) = "a text last"
+    return kind(value, 1.5)
+end
+
+# ── sets, joined lists, pairs and digits ──
+
+collect_even_sides(boxes::Vector{Box}) = Set(box.width for box in boxes if iseven(box.width))
+collect_numbers(items) = Set{Int}(item for item in items if item isa Int)
+collect_kinds(items) = Set(item isa Int ? "number" : "text" for item in items)
+join_sides(first::Int, others::Vector{Int}) = [first; others; first + 1; others[1:1]]
+join_others(others::Vector{Int}, last::Int) = [others; last]
+list_option_pairs(options::NamedTuple) = [string(name, "=", value) for (name, value) in pairs(options)]
+sum_counts(counts::Dict{String, Int}) = sum(length(name) * count for (name, count) in pairs(counts))
+write_digits(number) = (string(number; base = 16, pad = 4), string(number, base = 2), string(number; pad = 3))
 
 # ── sessions ──
 
