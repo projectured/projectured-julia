@@ -115,6 +115,9 @@ The reasons that Giulia finds and the table does not. Most of them need the type
 values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
+    r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
+    r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
+    r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
     r" is not in the language yet: part 3 of step 4 " => :open_type_parameter,
     r"^the type (Type|Val)\b.* is not in the language yet: " => :type_as_argument,
     r"^the type .* as a value is not in the language yet: |^a union is no value in the language|^\S+ is a variable here$" => :type_as_value,

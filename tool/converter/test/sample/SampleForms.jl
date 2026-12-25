@@ -817,6 +817,19 @@ add_mark(text::String) = get_mark() * text
 show_short(items) = repr(items; context = :limit => true)
 join_backwards(items) = foldr((item, text) -> string(text, item), items, init = "")
 
+# ── lists as arguments ──
+
+count_others(first, others...) = (first, length(others))
+count_all(items) = count_others(items...)
+count_twice(items, value) = count_others(value, items..., items...)
+put_between(items, value) = Any[items..., value, items...]
+draw_text(text::String; size::Int = 12, color::String = "black") = string(text, " ", size, " ", color)
+draw_title(text::String; size::Int = 20, options...) = draw_text(text; size, options...)
+draw_known(text::String; options...) = haskey(options, :size) ? draw_text(text; options...) : draw_text(text; size = 1, options...)
+draw_later(text::String; options...) = () -> draw_text(text; options...)
+name_options(; options...) = (; kind = "title", options...)
+list_options(; options...) = [name for (name, value) in options]
+
 # ── sessions ──
 
 "Runs each text of a session, and prints it with its value. A text that starts with `#` has none."

@@ -176,8 +176,11 @@ function compute_method_slot(head::AbstractString)
     types = String[]
     for argument in split_arguments(head[length(name.match)+1:end])
         argument = first(split(argument, " = "))
+        is_list = endswith(argument, "...")
+        is_list && (argument = chop(argument; tail = 3))
         position = findfirst("::", argument)
-        push!(types, position === nothing ? "Any" : argument[last(position)+1:end])
+        type = position === nothing ? "Any" : argument[last(position)+1:end]
+        push!(types, is_list ? string("Vararg{", type, "}") : type)
     end
     # A method of a value has the slot `(::Box)(Int)`. The type of such a value and the type in the name `Box{T}` have the type parameters too.
     made = name[2] !== nothing ? name[2][3:end] : name[3] !== nothing && occursin('{', name[3]) ? name[3] : nothing

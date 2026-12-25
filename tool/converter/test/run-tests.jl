@@ -25,9 +25,10 @@ const SAMPLE_RULES = include(joinpath(@__DIR__, "sample", "SampleRules.jl"))
 const SAMPLE = convert_program(SAMPLE_RULES, LIBRARY)
 const BOXES = convert_program(SAMPLE_RULES, LIBRARY, "boxes")
 const FORMS = convert_program(SAMPLE_RULES, LIBRARY, "forms")
-# The texts of the reports have counts. With the small library, a new function of Giulia changes none of them.
+# The texts of the reports have counts, and a few tests list what stays refused. With the small library, a new function of Giulia changes none of them.
 const COUNTED_SAMPLE = LIBRARY === SMALL_LIBRARY ? SAMPLE : convert_program(SAMPLE_RULES, SMALL_LIBRARY)
 const COUNTED_BOXES = LIBRARY === SMALL_LIBRARY ? BOXES : convert_program(SAMPLE_RULES, SMALL_LIBRARY, "boxes")
+const COUNTED_FORMS = LIBRARY === SMALL_LIBRARY ? FORMS : convert_program(SAMPLE_RULES, SMALL_LIBRARY, "forms")
 
 find_indices(name::Symbol, program = SAMPLE) = findall(converted -> converted.thing !== nothing && converted.thing[2] === name, program.definitions)
 get_sample(name::Symbol, program = SAMPLE) = program.definitions[only(find_indices(name, program))]
@@ -84,7 +85,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # A type has no text for the types in braces that have only the limits of its declaration.
         @test [first(split(SAMPLE.definitions[index].text, '\n')) for index in find_indices(:ShapePair)][2] == "function ShapePair{K}(shape::K) where {K<:Shape}"
         @test startswith(get_sample(:get_first_width).text, "function get_first_width(pair::ShapePair{Box})\n")
-        @test get_kinds(get_sample(:TABLE)) == [:computed_constant, :dictionary]
+        @test get_kinds(get_sample(:TABLE, COUNTED_SAMPLE)) == [:computed_constant, :dictionary]
         @test get_sample(:LETTER).text == "const LETTER = 'q'"
         # A constant whose computation always gives the same value is a function without arguments.
         @test get_sample(:SMALL_BOX).text == "function SMALL_BOX()\n    return Box(3)\nend" && startswith(get_sample(:BELL).text, "function BELL()\n")
@@ -96,10 +97,15 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test startswith(get_sample(:count_parts).text, "function count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple)\n")
         @test get_kinds(get_sample(:take_reader)) == [:function_as_value]       # Giulia has an index, and no function `getindex` as a value
         @test keys(get_sample(:pack_parts).reasons) == Set([Reason(:library_type, "Tuple(items)")])
-        # Each place of `...` has its own reason, and a list in a tuple has none.
-        @test [get_kinds(get_sample(name)) for name in (:get_largest_part, :add_last, :get_rest)] == [[:splat], [:splat_in_list], [:splat_in_target]]
+        # Giulia decides about each `...` but the one on the left side.
+        @test [get_kinds(get_sample(name)) for name in (:get_largest_part, :add_last, :get_rest)] == [Symbol[], Symbol[], [:splat_in_target]]
         @test occursin("return [items..., last]\n", get_sample(:add_last).text) && occursin("first, rest... = items\n", get_sample(:get_rest).text)
-        @test sort(get_kinds(get_sample(:repeat_text))) == [:keyword_splat, :variable_arguments]
+        @test get_sample(:repeat_text).text == "function repeat_text(text::String; options...)\n    return repeat_letter(text; options...)\nend"
+        # A keyword list in a closure or in a question stands in a tuple with names, and a loop over it has no form.
+        @test occursin("options...)\n    temporary_1 = (; options...)\n", get_sample(:draw_known).text) && occursin("haskey(temporary_1, :size)", get_sample(:draw_known).text)
+        @test occursin("    temporary_1 = (; options...)\n    return (() -> draw_text(text; temporary_1...))\n", get_sample(:draw_later).text)
+        @test occursin("return (; kind = \"title\", options...)\n", get_sample(:name_options).text) && get_kinds(get_sample(:list_options)) == [:keyword_splat]
+        @test compute_method_slot("function count_others(first, others::Int...)") == "count_others(Any,Vararg{Int})" && compute_method_slot("function list(items...)") == "list(Vararg{Any})"
         @test is_accepted(get_sample(:measure_scaled))
         @test get_sample(:measure_scaled).definition.line == 27         # the line of the method, and not of its docstring
         # A type as a value has another form in Julia 1.14, and it has the same reason there.
@@ -163,8 +169,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
 
     @testset "the forms that Giulia has in another way" begin
         # The tests of the part run in both languages, so they compare the results. Here are the texts of a few forms.
-        refused = [converted.thing[2] for converted in FORMS.definitions if !is_accepted(converted)]
-        @test refused == [:Shape, :convert, :list_sizes, :count_letters, :print_shape_session]      # the small library has no dictionary
+        refused = [converted.thing[2] for converted in COUNTED_FORMS.definitions if !is_accepted(converted)]
+        @test refused == [:Shape, :convert, :list_sizes, :count_letters, :draw_known, :print_shape_session]      # the small library has no dictionary and no `haskey`
         # A value before the lines of another one gets a variable, so the order stays.
         @test get_sample(:keep_variable).text == """
             function keep_variable(x::Int)
@@ -702,7 +708,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 228 | 205 | 89.9 % |", report)
+        @test occursin("| methods that a person wrote | 238 | 216 | 90.8 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -798,13 +804,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 228 && count_day(first_day, "").accepted == 205
+        @test count_day(first_day, "").methods == 238 && count_day(first_day, "").accepted == 216
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 228 | 228 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 238 | 238 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -822,7 +828,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 203 (89.0 %) | 205 (89.9 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 214 (89.9 %) | 216 (90.8 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 

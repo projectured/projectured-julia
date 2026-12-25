@@ -272,6 +272,17 @@ function test_forms()
         @test SampleProgram.add_mark("a") == "<a" && SampleProgram.show_short(Any[1, "a"]) == "Any[1, \"a\"]"
     end
 
+    @testset "lists as arguments" begin
+        @test SampleProgram.count_others(1) === (1, 0) && SampleProgram.count_others("a", 2, "b") == ("a", 2)
+        @test SampleProgram.count_all([4, 5, 6]) === (4, 2) && SampleProgram.count_twice([4, 5], "x") == ("x", 4)
+        @test SampleProgram.put_between([1, 2], "a") == Any[1, 2, "a", 1, 2]
+    end
+    @testset "keywords from a value" begin
+        @test SampleProgram.draw_title("a") == "a 20 black" && SampleProgram.draw_title("a"; color = "red", size = 3) == "a 3 red"
+        @test SampleProgram.draw_known("a"; color = "red") == "a 1 red" && SampleProgram.draw_known("a"; size = 7) == "a 7 black"
+        @test SampleProgram.draw_later("a"; size = 5)() == "a 5 black"
+        @test SampleProgram.name_options(; width = 3) === (kind = "title", width = 3)
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end

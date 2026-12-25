@@ -298,7 +298,7 @@ function write_index!(c::Conversion, x::Expr)
     is_parameter = target isa Symbol && haskey(c.typed_arguments, target)
     if is_parameter || meaning !== nothing && meaning.kind in (:type, :type_value) || get_head(target) === :curly
         text = write_type!(c, target)
-        return string(text, "[", join(write_values!(c, indices), ", "), "]")
+        return string(text, "[", join(write_elements!(c, indices), ", "), "]")
     end
     isempty(indices) && return string(write_value!(c, target), "[]")
     texts, lines = capture_lines!(c) do
@@ -347,7 +347,14 @@ list needs the type of its first value when the program runs. Values of two type
 """
 function write_list!(c::Conversion, items)
     is_open = :open_list in c.forms && all(item -> item isa Symbol && haskey(c.locals, item), items) && has_support(c, "narrow_list")
-    return string(is_open ? "narrow_list(Any[" : "[", join(write_values!(c, items), ", "), is_open ? "])" : "]")
+    return string(is_open ? "narrow_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
+end
+
+"The texts of the elements of a list, where `items...` gives each element of another list."
+function write_elements!(c::Conversion, items)
+    is_list(item) = get_head(item) === :...
+    texts = write_values!(c, [is_list(item) ? item.args[1] : item for item in items])
+    return [string(text, is_list(item) ? "..." : "") for (item, text) in zip(items, texts)]
 end
 
 "`T[a; b]`: each part that is a list gives its items."
@@ -549,6 +556,7 @@ end
 
 "A `new` with fewer values than the struct has fields leaves the last fields without a value."
 function write_new!(c::Conversion, name::String, arguments)
+    any(argument -> get_head(argument) === :..., arguments) && add_reason!(c, :splat)
     count_values(arguments) in (-1, c.field_count) || c.can_leave_fields || add_reason!(c, :field_without_value)
     return string(name, "(", write_arguments!(c, arguments), ")")
 end
@@ -809,7 +817,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
     endings = Dict{Int, String}(); names = Dict{Int, String}()          # by the places of the items
     function add_keyword!(keyword)
         name, value = split_keyword(keyword)
-        name === nothing && add_reason!(c, get_head(keyword) === :... ? :keyword_splat : :named_tuple)
+        name === nothing && (get_head(keyword) !== :... || callee !== nothing) && add_reason!(c, get_head(keyword) === :... ? :keyword_splat : :named_tuple)
         push!(items, value)
         names[length(items)] = name === nothing ? "" : string(make_keyword_name(name), " = ")
         name === nothing && (endings[length(items)] = "...")
@@ -818,7 +826,6 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
         head = get_head(argument)
         (head === :parameters || argument isa LineNumberNode) && continue
         head === :kw && (add_keyword!(argument); continue)
-        head === :... && add_reason!(c, :splat)
         push!(items, head === :... ? argument.args[1] : argument)
         head === :... && (endings[length(items)] = "...")
     end

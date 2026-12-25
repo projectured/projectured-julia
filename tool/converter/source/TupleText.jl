@@ -3,19 +3,20 @@
 function write_tuple!(c::Conversion, items)
     is_named = any(item -> get_head(item) in (:(=), :parameters, :kw), items)
     if !is_named
-        is_list(item) = get_head(item) === :...
-        values = write_values!(c, [is_list(item) ? item.args[1] : item for item in items])
-        texts = [string(text, is_list(item) ? "..." : "") for (item, text) in zip(items, values)]
+        texts = write_elements!(c, items)
         return length(texts) == 1 ? string("(", texts[1], ",)") : string("(", join(texts, ", "), ")")
     end
     parts = [part for item in items for part in (get_head(item) === :parameters ? item.args : (item,))]
     split = map(split_keyword, parts)
     for (part, (name, _)) in zip(parts, split)
-        name === nothing && add_reason!(c, get_head(part) === :... ? :keyword_splat : :named_tuple)
+        name === nothing && get_head(part) !== :... && add_reason!(c, :named_tuple)
     end
     texts = write_values!(c, last.(split))
     names = [name === nothing ? "a" : make_plain_name(name) for (name, _) in split]
     isempty(parts) && return "(;)"
+    if any(part -> get_head(part) === :..., parts)
+        return string("(; ", join((get_head(part) === :... ? string(text, "...") : string(name, " = ", text) for (part, name, text) in zip(parts, names, texts)), ", "), ")")
+    end
     return string("(", join((string(name, " = ", text) for (name, text) in zip(names, texts)), ", "), length(parts) == 1 ? ",)" : ")")
 end
 
