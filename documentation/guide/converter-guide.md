@@ -346,4 +346,5 @@ The tests use the small program in `tool/converter/test/sample`. With the last a
 they need about five minutes on two cores, and they also put the program into stores and run its
 tests in Giulia.
 Without it, they start no server of Giulia, and the sample gets the small library in
-`tool/converter/test/library`. The daily run also runs them.
+`tool/converter/test/library`. The checks that compare the counts in the text of a report use the small
+library in both cases, so a new function of Giulia does not change them. The daily run also runs the tests.

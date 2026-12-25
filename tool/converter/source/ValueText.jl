@@ -130,8 +130,8 @@ function write_global!(c::Conversion, meaning::Meaning)
             add_need!(c, thing)
             return get_name(c.names, thing)
         end
-        meaning.value in OWN_METHOD_FUNCTIONS && return string(thing[2])
-        haskey(GIULIA_FUNCTIONS, meaning.value) || haskey(GIULIA_OPERATORS, meaning.value) ? add_reason!(c, :function_as_value) : add_library_reason!(c, thing)
+        meaning.value in OWN_METHOD_FUNCTIONS && !(meaning.value in (getindex, setindex!)) && return string(thing[2])
+        meaning.value in LANGUAGE_FUNCTIONS ? add_reason!(c, :function_as_value) : add_library_reason!(c, thing)
         return get_name(c.names, thing)
     end
     is_own || return write_library_value!(c, meaning)
@@ -496,6 +496,7 @@ function write_constructor!(c::Conversion, value, arguments)
     plain = Base.unwrap_unionall(value)
     thing = plain isa DataType ? (plain.name.module, plain.name.name) : nothing
     thing === nothing || !is_own_thing(c.names, thing) || add_need!(c, thing, count_values(arguments))
+    value isa Type && value <: Tuple && add_reason!(c, :library_type, "Tuple(items)")      # Giulia writes each tuple with its parts
     # A channel of `Nothing` takes only `nothing`, so an open one gives the same values.
     return write_called_type!(c, value === Channel{Nothing} ? Channel : value)
 end

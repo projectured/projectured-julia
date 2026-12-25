@@ -43,7 +43,6 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :field_without_value => ReasonRow("a `new` that leaves a field without a value in a struct that can not change", "a rule of Giulia"),
     :type_as_value => ReasonRow("a union, a computed type, or a type without the types in its braces, as a value", "B, step 4"),
     :type_as_argument => ReasonRow("an argument or a field with the type `Type{T}`", "B, step 4"),
-    :open_tuple => ReasonRow("the type of a tuple with any number of parts", "A, step 3"),
     :open_tuple_call => ReasonRow("a call that selects its method by a tuple in a value with an open type", "A, step 3"),
     :named_tuple_call => ReasonRow("a call of the type of a named tuple", "no plan"),
     :named_tuple => ReasonRow("a named tuple or a keyword whose name is a value", "no plan"),
@@ -127,7 +126,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
     r"^an array takes the type of its values, " => :open_list,
     r"calls itself (and|through) " => :result_type,
-    r" takes no values yet: " => :library_type,
+    r" takes no values? yet[:;] " => :library_type,
     r" gives no value(;|$)" => :no_value,
     r"^(`string`|a text) takes " => :text_value,
     r", which has no part \d+$" => :type_of_variable,
@@ -138,7 +137,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,
     r"^`[*^]` needs .*, it gets String" => :text_operation,
-    r" needs | compares no struct " => :value_operation,
+    r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."

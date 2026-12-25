@@ -76,6 +76,12 @@ get_corner(corner::@NamedTuple{x::Int, y::Int}) = corner.x - corner.y
 take_open(value) = ((a, b) = value; string(b::String, a::Int))
 sum_pairs(values::Vector{Any}) = (total = 0; for (a, b) in values; total += (a::Int) * (b::Int); end; total)
 only_part(a::Int) = (a,)
+
+"Tuples with any number of parts."
+count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple) = length(numbers) * 10 + length(parts)
+take_reader() = getindex
+pack_parts(numbers::Vector{Int}) = Tuple(numbers)
+
 rotate!(items::Vector{Int}) = ((items[1], items[2], _) = (items[2], items[1], 0); items)
 
 # ── values with lines of their own ──
@@ -316,6 +322,45 @@ mutable struct LateValue{T}
     LateValue{T}() where {T} = new{T}()
 end
 
+# ── questions about types and fields, and prints ──
+
+"An entry that its maker fills later. Giulia has a field without a value in a struct that can change."
+mutable struct Entry
+    name::String
+    next::Union{Nothing, Entry}
+    value::Any
+    Entry(name) = new(name)
+end
+
+has_value(entry::Entry) = isdefined(entry, :value)
+is_part_of(part::DataType, whole::DataType) = part <: whole
+get_parent_name(type::DataType) = isabstracttype(supertype(type)) ? nameof(supertype(type)) : :none
+has_item(items::Vector{Int}, item) = item in items
+join_names(first_name::String, last_name::String) = first_name * " " * last_name * "!"
+
+struct Slot
+    letters::Vector{String}
+end
+
+Base.show(io::IO, slot::Slot) = (print(io, "Slot("); show(io, length(slot.letters)); print(io, ")"))
+
+"The value of the closure is that of a call for its effect behind two conditions."
+function add_new!(items::Vector{Int}, item::Int)
+    apply(item) do value::Int
+        length(items) < 3 && !(value in items) && push!(items, value)
+    end
+    return length(items)
+end
+
+"The places of a list, and a `Ref` that has their sum."
+function add_places(items::Vector{String})
+    total = Ref(0)
+    for place in eachindex(items)
+        total[] = total[] + place
+    end
+    return total[]
+end
+
 # ── definitions that a macro makes ──
 
 "The state of a lamp. Julia counts the numbers."
@@ -405,19 +450,7 @@ end
 
 join_lists(first_items::Vector{Int}, item::Int) = Int[first_items; item; [8, 9]]
 
-"The value of the closure is that of a call for its effect behind two conditions."
-function add_new!(items::Vector{Int}, item::Int)
-    apply(item) do value
-        length(items) < 3 && !(value in items) && push!(items, value)
-    end
-    return length(items)
-end
-
 "`getindex` as a function reads each place, and as a call it is an index."
-struct Slot
-    letters::Vector{String}
-end
-
 Base.getindex(slot::Slot) = (push!(slot.letters, "r"); length(slot.letters))
 read_slots(slots::Vector{Slot}) = (foreach(getindex, slots); getindex(slots[1]))
 
@@ -470,21 +503,7 @@ const RATIO = 2.5
 const LETTER = 'q'
 get_constants() = (RATIO * 2, LETTER)
 
-# ── questions about types and fields, and prints ──
-
-"An entry that its maker fills later. Giulia has a field without a value in a struct that can change."
-mutable struct Entry
-    name::String
-    next::Union{Nothing, Entry}
-    value::Any
-    Entry(name) = new(name)
-end
-
-has_value(entry::Entry) = isdefined(entry, :value)
-is_part_of(part::DataType, whole::DataType) = part <: whole
-join_names(first_name::String, last_name::String) = first_name * " " * last_name * "!"
-
-Base.show(io::IO, slot::Slot) = (print(io, "Slot("); show(io, length(slot.letters)); print(io, ")"))
+# ── sets ──
 
 "A set that finds its things by their identity."
 function count_things(first_entry::Entry, last_entry::Entry)

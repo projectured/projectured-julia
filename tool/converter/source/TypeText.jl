@@ -275,7 +275,6 @@ function write_type_value!(c::Conversion, value)
     inside = find_type_inside(plain)
     if inside !== nothing
         add_reason!(c, :type_as_argument)
-        inside isa TypeVar && inside.ub === Any && value === Type && return "Type"
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)

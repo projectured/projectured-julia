@@ -750,6 +750,48 @@ cells had two outcomes, `test_cell_make_similar_cell_keeps_the_kind_and_the_valu
 Giulia no longer accepts 163 methods with the same Julia code. 139 of them have two reasons that the types with parameters brought: 77 need a selection for a value with an open type in the braces, and
 62 use a type as a value. The plans of Giulia bring both. In the same run, Giulia accepts 2,001 definitions more.
 
+### What a check before the third night run found
+
+On 2026-12-25 the tests of the converter and `write-day.jl` ran on this machine with Giulia ce60d3e05, which is `main` of Giulia since that night. Both were red:
+
+- **Three checks of the text of a report.** The library of Giulia has the function `get` now. The complete tests convert the sample program with the library of
+  the checkout, so one more method of the sample had no missing function, and the report counted 121 methods and not 120. These checks say nothing about Giulia. They
+  use the small library of the tests now, so a new function of Giulia changes no number in them.
+- **Old rows of the table.** The report of the whole editor had 87 differences. In 86 of them Giulia accepts a definition for which the table has a reason:
+  `main` of Giulia has prints and `IO`, `hash`, `iterate`, `isbits`, `in`, questions about fields, `Ref`, a `new` that leaves a field without a value, the type `Type`, and
+  tuples with any number of parts. The converter writes these forms now, and the table has them no more.
+- **Four calls that Giulia refuses, and that had no row:** `getindex` as a value, `Tuple(items)`, `Bool(number)` and `IOBuffer(text)`.
+
+A gain makes the run red, because the design above asks for a red run when the table and Giulia differ: a row that is old makes the converter leave out definitions that Giulia can take.
+That rule did not change. Here the old rows hid 690 methods: with the same Giulia, the table before accepted 7,322.
+
+| With Giulia ce60d3e05 | The last night run (Giulia bd4d3e0) | With the repairs |
+|---|---:|---:|
+| methods of the editor that Giulia accepts, of 15,813 | 6,882 (43.5 %) | 8,012 (50.7 %) |
+| methods that can run | 1,097 to 1,594 | 1,243 to 1,994 |
+| methods of the cells that Giulia accepts, of 225 | 111 | 148 |
+
+A tuple with any number of parts has the text `Tuple` in the slot of a method, and `Tuple{}` is the tuple without parts. `SlotName.jl` knows this difference, because the
+store of Giulia refuses a program whose file `numbers` has the wrong one.
+
+**The questions about types.** Giulia b9542ddc8 also has `<:` between two types as values, `nameof`, `supertype`, `isabstracttype`, `isconcretetype`, `isstructtype`,
+`ismutabletype`, and `in` for a value of an open type. The converter writes them now. `main` of Giulia did not have them on 2026-12-25 at 03:00, so the commit with these
+forms lands after they are on `main` of Giulia. Before that, the daily run is red, because Giulia refuses these forms.
+
+### A proposal: the daily run knows its commit of Giulia
+
+The run takes the newest `main` of Giulia. So a land in Giulia can make the run red before the table of the converter follows, and the red run then
+shows no fault of this repository. This is a proposal of the assistant. It is not built, and the owner decides it:
+
+1. A file beside the table, `tool/converter/giulia-commit`, has the commit of Giulia that the table was compared with.
+2. The run makes the reports and the tests with this commit. A red result there is a fault of this repository.
+3. The run then makes the same reports with the newest `main` of Giulia. The day report lists the differences as the work for the next change of the table, and they
+   make no run red.
+4. The commit that corrects the table also changes the file.
+5. The run is red when the commit in the file is older than seven days, because nobody reads a list that makes no run red.
+
+The cost is one more build of Giulia and one more set of reports in each run, about 10 minutes on GitHub.
+
 ## 16. The library of Giulia
 
 **The result (2026-12-22):** the converted program calls the functions of the library, and Giulia accepts 111 more methods of the editor. The gain
@@ -1287,5 +1329,6 @@ The two other tests wait for a part of the language, and they need no decision i
 
 - **The faults 76 and 77 of Giulia** came from these tests. The commit 520b027bd of Giulia repairs both: the tests give the same counts there, also without the rule of the converter that avoided fault 77.
 - **Fault 82 of Giulia stays.** A method with a type parameter that gets a closure of its caller, or a struct with such a closure, needs a written result type. The converter writes the type when the inference gives the type parameter itself. Another method can still stop there.
-- **The land order.** The converter now writes `IdSet` and other forms of c92e9c597. The daily run takes `main` of Giulia. So the branch lands after `identity-set-library` is on `main` of Giulia, or the daily run is red.
+- **The land order.** The branch `converter-for-new-library` lands first. [Section 15](#15-the-daily-run-of-part-3) has its two commits: the forms that `main` of Giulia has, and the questions about types. This branch contains both. It also needs `IdSet`, so it lands after `identity-set-library` is on `main` of Giulia, or the daily run is red.
+- **The end of step 3 of Giulia,** b9542ddc8 with `IdSet` merged in, gives the same counts: 84 tests with the rule for one thread, and 74 without it.
 - **The load of the library** into an empty store of c92e9c597 needs 75 s, and a round of the cells needs 50 s on a copy of a store that has the library.

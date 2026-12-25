@@ -81,6 +81,7 @@ function test_forms()
         @test SampleProgram.take_open((1, "a")) == "a1"
         @test SampleProgram.sum_pairs(Any[(1, 2), (3, 4)]) == 14
         @test SampleProgram.only_part(3) == (3,)
+        @test SampleProgram.count_parts((1, 2, 3), ("a", 2)) == 32
         @test SampleProgram.rotate!([1, 2, 3]) == [2, 1, 3]
     end
 
@@ -163,6 +164,9 @@ function test_forms()
         entry.value = 3
         @test SampleProgram.has_value(entry)
         @test SampleProgram.is_part_of(Box, SampleProgram.Shape) && !SampleProgram.is_part_of(Int, String)
+        @test SampleProgram.get_parent_name(Box) === :Shape
+        @test SampleProgram.has_item([1, 2], 2) && !SampleProgram.has_item([1, 2], "a")
+        @test SampleProgram.add_places(["a", "b"]) == 3
         @test SampleProgram.join_names("a", "b") == "a b!"
         @test repr(SampleProgram.Slot(["a"])) == "Slot(1)"
         @test SampleProgram.count_things(entry, SampleProgram.Entry("a")) == (2, true)
