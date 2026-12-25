@@ -33,6 +33,10 @@ const EXECUTABLE_WAYS = [:builder => "the package builder", :juliac => "juliac",
 get_bundle_folder(program::JuliaProgram, way::Symbol) = joinpath(program.folder, "executable-$way")
 get_executable(program::JuliaProgram, way::Symbol) = joinpath(get_bundle_folder(program, way), "bin", "key-press")
 
+"The files with the code of the program. The builder keeps the image of the program in a file beside the small one that starts it."
+get_program_files(program::JuliaProgram, way::Symbol) =
+    filter(isfile, [get_executable(program, way), joinpath(get_bundle_folder(program, way), "lib", "julia", "sys.so")])
+
 """
 Build the executable in one of the three ways, and give what the build used. The code is for the processor of this computer. The builder makes a new
 image with only the standard libraries that the program needs.
@@ -42,11 +46,15 @@ function build_executable(program::JuliaProgram, tools::JuliaTools, way::Symbol;
     rm(bundle; recursive = true, force = true)
     if way === :builder
         project = joinpath(tools.source, "environment", "build")
+        # The builder runs the program one time and compiles each function that it used. The compile ahead of the package is not enough for an image.
+        used = joinpath(program.folder, "used-functions.jl")
+        write(used, "using $PROGRAM_NAME\n$PROGRAM_NAME.run_program([$(repr(get_input_file(program))), $(repr(joinpath(package, "requests.txt")))])\n")
         code = """
             using ProjecturedBuilder, PackageCompiler
             builder = ProjecturedBuilder.BuilderModule
             PackageCompiler.create_app($(repr(package)), $(repr(bundle)); executables = ["key-press" => "julia_main"], force = true,
-                incremental = false, filter_stdlibs = true, cpu_target = "native", sysimage_build_args = `-O3 -g1`)
+                incremental = false, filter_stdlibs = true, cpu_target = "native", sysimage_build_args = `-O3 -g1`,
+                precompile_execution_file = $(repr(used)))
             builder.remove_unread_files!($(repr(bundle)), $(repr(joinpath(package, "Manifest.toml"))))
             """
     else

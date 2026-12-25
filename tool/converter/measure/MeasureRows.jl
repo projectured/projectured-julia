@@ -38,7 +38,7 @@ function measure_size(program::JuliaProgram, way::Symbol, label)
     run(pipeline(`tar -c -C $(dirname(bundle)) $(basename(bundle))`, `zstd -q -19 -T2 -o $archive`))
     parts = read_code_parts(bundle)
     rows = TableRow[MeasuredRow("Size", name, "bytes", label, [Float64(value)]) for (name, value) in [
-        "the executable" => filesize(get_executable(program, way)), "the folder that a person gets" => compute_folder_size(bundle),
+        "the executable, with its image" => sum(filesize, get_program_files(program, way)), "the folder that a person gets" => compute_folder_size(bundle),
         "the archive" => filesize(archive), "machine code in the folder" => parts.code, "data in the folder" => parts.data,
         "names in the folder" => parts.names]]
     rm(archive)
