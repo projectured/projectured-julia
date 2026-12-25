@@ -77,6 +77,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
+    :tuple_order => ReasonRow("a comparison of two tuples with `<`", "operations"),
+    :tuple_in_list => ReasonRow("a tuple with parts of an open type in a list of tuples", "A, step 3"),
     :text_value => ReasonRow("a text from a value such as a type or a list", "A, step 4"),
     :value_operation => ReasonRow("an operation that Giulia does not have for these types", "no plan"),
     :converted_value => ReasonRow("a value that does not fit the type of its place", "no plan"),
@@ -110,6 +112,9 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
 
 get_reason_text(reason::Reason) =
     isempty(reason.detail) ? REASON_ROWS[reason.kind].text : string(REASON_ROWS[reason.kind].text, ": `", reason.detail, "`")
+
+"The message about a tuple that does not fit into its list, with the type of the list and the name of the tuple."
+const TUPLE_ITEM_MESSAGE = r"^this array needs (Tuple\{\S*\}), (\S+|the value) gives Tuple\{"
 
 """
 The reasons that Giulia finds and the table does not. Most of them need the types of all
@@ -149,16 +154,23 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,
     r"^`[*^]` needs .*, it gets String" => :text_operation,
+    r"^`<` needs two numbers, it gets Tuple" => :tuple_order,
+    TUPLE_ITEM_MESSAGE => :tuple_in_list,
     r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
-    :open_loop => :exact_range, :open_zip => :exact_lists, :type_of_variable => :open_start, :text_operation => :open_product)
+    :open_loop => :exact_range, :open_zip => :exact_lists, :type_of_variable => :open_start, :text_operation => :open_product,
+    :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples)
 
 "The form in which the first value of the variable `name` has an open type."
 make_open_form(name) = Symbol("open the variable ", name)
+
+"The form in which `item`, a variable or the code of a tuple, has the type `type` where a list takes it."
+make_item_form(type, item) = Symbol("a list of ", type, " takes ", item)
+const ITEM_FORM = r"^a list of (Tuple\{.*\}) takes (.+)$"
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
@@ -195,7 +207,7 @@ const GIULIA_TYPES = Dict{Any, String}(
 
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
 const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
-    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError")
+    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError", Threads.Atomic => "Atomic")
 
 "The operators of Julia that Giulia has. The number is the count of the values."
 const GIULIA_OPERATORS = Dict{Any, String}(

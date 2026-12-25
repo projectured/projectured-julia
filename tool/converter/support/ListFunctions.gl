@@ -356,6 +356,13 @@ function unique(items::A)::Vector{T} where {T, A<:AbstractVector{T}}
     return kept
 end
 
+function unique!(items::Vector{T})::Vector{T} where {T}
+    kept = unique(items)
+    empty!(items)
+    append!(items, kept)
+    return items
+end
+
 # The items of `part` before those of the list.
 function prepend!(items::Vector{T}, part)::Vector{T} where {T}
     place = 0
@@ -435,4 +442,16 @@ function join_point_results(results::Vector{Any}, values, others)::Any
         return (results...,)
     end
     return results[1]
+end
+
+# `list[places] .= values`: each place gets its part of the values, or the one plain value.
+function write_point_values!(list::Vector{T}, places, values)::Nothing where {T}
+    count = length(places)
+    if count_point_parts(values, count) != count
+        throw(DimensionMismatch("array could not be broadcast to match destination"))
+    end
+    for index in 1:count
+        list[places[index]] = get_point_part(values, index)
+    end
+    return nothing
 end

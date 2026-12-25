@@ -38,7 +38,7 @@ The names of the things of one program in Giulia, and what the converter asked J
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
 library of Giulia that the program starts with. `stopping` has the functions of the program that
 never give a value, and `property_names` the fields of its structs that have an own `getproperty`.
-`generator_methods` has the method of each list from a rule, and `element_types` the types of the
+`generator_methods` has the method or the constant of each list from a rule, and `element_types` the types of the
 values of those lists that the converter asked for. `foreign_tests` has the tests that can reach a
 call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
 those constants for each test that can reach one.
@@ -89,8 +89,8 @@ function find_library_type(names::ProgramNames, value)
     return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
 end
 
-"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value, as `Channel{Any}` of Julia."
-is_open_channel(names::ProgramNames, value) = value in (Channel, Channel{Any}) && get(names.library.types, "Channel", -1) == 0
+"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value. `Channel{Int}` of Julia throws for a value that is no `Int`."
+is_open_channel(names::ProgramNames, value) = value isa Type && value !== Union{} && value <: Channel && get(names.library.types, "Channel", -1) == 0
 
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
 has_own_method(names::ProgramNames, value::Function, types) =

@@ -110,6 +110,9 @@ function write_statement!(c::Conversion, x, goal::Goal)
         write_goal!(c, "nothing", goal)
     elseif head === :const
         write_statement!(c, items[1], goal)
+    elseif head === :.= && make_point_assignment(c, items...) !== nothing
+        write_line!(c, write_value!(c, make_point_assignment(c, items...)))
+        write_goal!(c, "nothing", goal)
     elseif startswith(string(head), ".") && endswith(string(head), "=")
         write_value!(c, x)
         write_line!(c, "f.(items)")
@@ -134,7 +137,7 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
         return nothing
     end
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
-        return write_line!(c, string("push!(", write_arguments!(c, x.args[2:end]), ")"))
+        return write_line!(c, string("push!(", write_arguments!(c, name_item_types(c, x.args[2:end])), ")"))
     end
     text = write_value!(c, x)
     goal === nothing || return write_goal!(c, text, goal)

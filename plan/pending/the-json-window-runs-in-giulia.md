@@ -74,7 +74,8 @@ of it goes into the editor.
 
 ## 4. The steps
 
-The plan has five steps. Steps 1 to 3 need no work of another session.
+The plan has six steps. Steps 1 to 3 need no work of another session. The user added step 6 on 2026-12-25: "I'm more interested in
+numbers, size, compilation speed, peak memory in compile, runtime, running speed, test time, etc. Compared to Julia".
 
 - [x] **Step 1: the forms of C in the converter** (2026-12-25, section 7). *Needs nothing.*
   The converter writes `ccall`, `Ptr`, `Ref`, `C_NULL` and the reads of the memory of C, with the rules of section 5.
@@ -96,6 +97,26 @@ The plan has five steps. Steps 1 to 3 need no work of another session.
   atomic values).
   *Done when* 1,000 random keys, clicks, turns of the wheel and new sizes give the same document and the same pixels as
   in Julia. After that, a real window opens on the desktop, but only with the word of the user.
+- [ ] **Step 6: the JSON editor as an executable, with its numbers against Julia.** *Needs step 5.* It starts only with the word of the user.
+  `giulia build` makes one file from the converted editor of step 5, with no new function: the file opens the JSON example of step 5.
+  The fonts come with the file, so it finds them on another computer too.
+  *Done when* the random keys and clicks of step 5 give the same document and the same pixels in the executable, and this
+  plan has the table of the numbers below. A file name as an argument and a save of the document are work for later.
+
+The table of step 6 has Giulia beside Julia, with the same input on the same computer. Each number names its commit and its count of
+cores. A number that is worse than that of Julia stays in the table with its cause.
+
+| Number | What it measures |
+|---|---|
+| size | the executable, and for Julia the images of the packages and the installation of Julia |
+| time and largest memory of the compiler | from an empty store, and after an edit of one function |
+| time to the first picture | from the start of the program |
+| memory of the program | after the first picture, and after 1,000 keys |
+| time of one key press, and of one full draw | the middle one and the slowest one of 1,000 |
+| time of the tests | the tests of step 5 |
+
+The program of step 4 gives the first five numbers earlier: the size, the time and the largest memory of the compiler, the time to the first
+picture, and the time of one draw.
 
 Each test runs with the driver `dummy`, so it needs no screen and no graphics card.
 

@@ -228,10 +228,29 @@ function test_forms()
         @test SampleProgram.add_in_tasks([1, 2]) == (3, 6)
         @test SampleProgram.read_with_lock(ReentrantLock(), number -> number + 1) == (2, false)
         @test SampleProgram.pass_values() == (nothing, 1, "a")
+        @test SampleProgram.run_work_line() == (3, [1, 2, 3], Int[], false, 3, -1, false, true)
         @test SampleProgram.start_later(Task(() -> 5))
         @test SampleProgram.use_sections() == ("a/b/", "", "")
         @test SampleProgram.has_waiting_calls()
         @test SampleProgram.give_turn!(SampleProgram.Turn("a", 0), "b") == "ab"
+    end
+
+    @testset "tuples with parts of open types" begin
+        @test SampleProgram.round_corners(Any[(1.2, 2.7), (3, 4)]) == [(1, 3), (3, 4)]
+        @test SampleProgram.split_points(Any[(1, 9), (4, 2), (3, 7)]) == ([(1, 2, 4, 9)], [(1, 9), (3, 7)])
+        @test SampleProgram.make_box_move(3, (1, 2), nothing).offset == (2, 1)
+        @test SampleProgram.find_best_rank([(2, 5), (1, 7), (1, 3), (3, 1)]) == 3 && SampleProgram.find_best_rank([]) == 0
+        @test SampleProgram.add_note!(SampleProgram.PlaceNotes(), 2, "a") == 2
+    end
+
+    @testset "the parts and the bits of numbers" begin
+        @test SampleProgram.add_square_sum(1) == 31
+        @test SampleProgram.set_part!(zeros(Int32, 4), 2, (Int32(7), Int32(8))) == [0, 7, 8, 0] && SampleProgram.set_part!(zeros(Int32, 2), 1, Int32(5)) == [5, 5]
+        @test_throws DimensionMismatch SampleProgram.set_part!(zeros(Int32, 4), 2, (Int32(7), Int32(8), Int32(9)))
+        @test SampleProgram.measure_line(3.0, 4.0) == (5.0, (0.052335956242943835, 0.9986295347545738), true) && SampleProgram.measure_line(90.0, 0.5) == (90.00138887817232, (1.0, 0.0), false)
+        @test SampleProgram.scale_bits(0x80, UInt64(0x00ff0000)) == 0x00800000 && SampleProgram.scale_bits(0xff, UInt64(0x7c00)) == 0x7c00
+        @test SampleProgram.get_wide_edge(Int32(3), Int32(9)) === 6 && SampleProgram.join_second_parts(Any[("a", [1, 2]), ("b", [3])]) == [1, 2, 3] && SampleProgram.get_outer_side(4, 1, 8, 5) == 7
+        @test SampleProgram.drop_repeats!(["a", "b", "a"]) == ["a", "b"]
     end
 
     @testset "conversions" begin
@@ -357,6 +376,7 @@ function test_forms()
         @test SampleProgram.take_box!(area, (1, 1, 2, 2)) == 2 && SampleProgram.take_box!(area, (8, 8, 12, 12)) == 2 && SampleProgram.take_box!(area, (20, 0, 21, 1)) == 3
         @test area.boxes == [(0, 0, 4, 4), (8, 8, 12, 12), (20, 0, 21, 1)]
         @test SampleProgram.name_box((1, 2, 3, 4), :small).corners === (1, 2, 3, 4)
+        @test SampleProgram.add_moved_boxes!([(0, 0, 1, 1)], Any[(1, 2, 3, 4), nothing], (1, 1)) == [(0, 0, 1, 1), (2, 3, 4, 5)]
         @test SampleProgram.count_both_sides((1, 2, 3, 4), 7) === 5
     end
     @testset "two lists together, and calls with a point" begin
@@ -371,6 +391,7 @@ function test_forms()
         @test SampleProgram.measure_texts(["a", "abc"]) == [1, 3]
     end
     @testset "functions for the parts of a list" begin
+        @test SampleProgram.has_part(Any[1, nothing], 2) && !SampleProgram.has_part(Any[1, nothing], 3)
         @test SampleProgram.find_name((:a, :b), :b) == 2 && SampleProgram.find_name([:a, :b], :c) === nothing
         @test SampleProgram.drop_value([1, 2, 1], 1) == [2] && SampleProgram.count_missing(Any[nothing, 1, nothing]) == 2
         @test SampleProgram.is_blank(" \t") && !SampleProgram.is_blank(" a") && SampleProgram.get_high_byte(0x1234) === 0x0012

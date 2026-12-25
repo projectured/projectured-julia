@@ -169,6 +169,7 @@ end
 function write_library_value!(c::Conversion, meaning::Meaning)
     meaning.value isa Union{Bool, Int64, Float64, Float32, Nothing} && return write_literal!(c, meaning.value)
     meaning.value === C_NULL && return "C_NULL"
+    meaning.value === missing && has_support(c, "Missing") && return "Missing()"
     add_reason!(c, :library_value, get_label(meaning.thing))
     return make_plain_name(meaning.thing[2])
 end
@@ -559,6 +560,10 @@ function write_call!(c::Conversion, x::Expr)::String
     elseif meaning.value === invoke && length(arguments) >= 2 && !is_options(arguments[1]) && get_head(arguments[2]) === :curly
         return write_invoke!(c, arguments[1], arguments[2].args[2:end], arguments[3:end])
     end
+    # `missing == 1` is `missing` in Julia. The support type has no such methods, so only the program itself and `===` can take the value.
+    if kind === :function && !is_own_thing(c.names, thing) && !(meaning.value in (===, !==, ismissing)) && any(argument -> has_meaning(c, argument, missing), arguments)
+        add_reason!(c, :other_form, "a function of Julia with `missing`")
+    end
     if meaning.value === getindex && !isempty(arguments) && all(argument -> !(get_head(argument) in (:parameters, :kw, :...)), arguments)
         return write_value!(c, Expr(:ref, arguments...))
     end
@@ -594,6 +599,7 @@ function write_call!(c::Conversion, x::Expr)::String
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)
         filled === nothing || return write_value!(c, filled)
+        arguments = name_empty_values(c, meaning.value, arguments)
         return string(write_constructor!(c, meaning.value, arguments), "(", write_arguments!(c, name_tuple_types(c, meaning.value, arguments)), ")")
     end
     if kind !== :function
@@ -763,7 +769,11 @@ function write_fold(c::Conversion, combine, items, start, is_from_right::Bool)
     mentions_name(items, names) && return nothing
     result, item = is_from_right ? reverse(names) : names
     set_result, change_result = Expr(:(=), result, start), Expr(:(=), result, value)
-    is_from_right || return Expr(:let, set_result, Expr(:block, Expr(:for, Expr(:(=), item, items), Expr(:block, change_result)), result))
+    if !is_from_right
+        change(part) = Expr(:let, Expr(:(=), item, part), Expr(:block, change_result))
+        loop = get_head(items) in (:generator, :flatten) ? write_generator_loop(change, items) : Expr(:for, Expr(:(=), item, items), Expr(:block, change_result))
+        return loop === nothing ? nothing : Expr(:let, set_result, Expr(:block, loop, result))
+    end
     list, place = gensym("list"), gensym("place")
     bindings = Expr(:block, Expr(:(=), list, simplify_iterated(c, items, false)), set_result, Expr(:(=), place, Expr(:call, length, list)))
     step = Expr(:block, Expr(:let, Expr(:(=), item, Expr(:ref, list, place)), Expr(:block, change_result)), Expr(:(=), place, Expr(:call, -, place, 1)))
@@ -871,6 +881,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
+    elseif value === (<) && :tuple_order in c.forms && length(arguments) == 2 && !has_splat
+        return write_value!(c, Expr(:support, "is_before", arguments...))
     elseif value === (*) && :open_product in c.forms && length(arguments) >= 2 && !has_splat && !any(argument -> gives_text(c, argument), arguments)
         return write_value!(c, foldl((left, right) -> Expr(:support, "multiply_or_join", left, right), arguments))
     elseif value === (*) && length(arguments) >= 2 && !has_splat && any(argument -> gives_text(c, argument), arguments)
@@ -901,7 +913,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return write_memory_store!(c, arguments)
     elseif value === push! && !has_splat
         # `push!` gives no value in Giulia, and its list in Julia.
-        texts = write_values!(c, arguments)
+        texts = write_values!(c, name_item_types(c, arguments))
         list = is_simple(arguments[1]) ? texts[1] : keep_value!(c, texts[1])
         write_push!(c, list, texts[2:end])
         return list

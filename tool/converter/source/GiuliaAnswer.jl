@@ -221,13 +221,14 @@ end
 Convert a definition again when the message asks for a form that it does not have yet, such as
 a written result type. The form of a struct is the form of its constructors. The result is `false`
 when there is no other form. A message about a variable with values of two types names the variable,
-so each such variable has a form of its own.
+so each such variable has a form of its own, and so has each tuple that does not fit into its list.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
     form = get(ANSWER_FORMS, find_message_kind(message), :none)
     variable = form === :open_start ? match(r"^(\S+) is .+, .+ gives ", message) : nothing
-    forms = variable === nothing ? (form,) : (form, make_open_form(variable[1]))
+    item = match(TUPLE_ITEM_MESSAGE, message)
+    forms = variable !== nothing ? (form, make_open_form(variable[1])) : item !== nothing ? (form, make_item_form(item[1], item[2])) : (form,)
     (form === :none || issubset(forms, old.forms) || :replacement in old.forms || !(old.definition.kind in (:method, :struct))) && return false
     new = convert_definition(program.names, old.definition, union(old.forms, forms))
     is_accepted(new) && new.text != old.text || return false

@@ -17,7 +17,7 @@ make_sample_rules(root::String; has_one_thread = false) = ProgramRules("the samp
     [joinpath(root, "SampleProgram.jl")], path -> first(splitext(basename(path)));
     parts = Dict("boxes" => ProgramPart([:test_boxes, :test_labels, :test_library], Module[SampleTest], [joinpath(root, "SampleTest.jl")]; julia_tests = [:test_other]),
         "forms" => ProgramPart([:test_forms], Module[SampleTest], [joinpath(root, "SampleTest.jl")])),
-    replacements = [joinpath(root, "SampleReplacements.gl")], has_one_thread, session_function = :print_session,
+    replacements = [joinpath(root, "SampleReplacements.gl")], has_one_thread, session_function = :print_session, fixed_types = Type[SampleProgram.BoxMove],
     method_lists = Dict("two boxes" => joinpath(root, "SampleList.txt")), type_functions = Function[SampleProgram.get_stored_type],
     list_constructor = ListConstructor(SampleProgram, :make_from_list, SampleProgram.Record, count_record_parameters),
     method_questions = [MethodQuestion(SampleProgram, :has_length, length, [nothing]), MethodQuestion(SampleProgram, :has_index, getindex, [nothing, nothing]),

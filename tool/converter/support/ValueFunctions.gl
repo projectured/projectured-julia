@@ -84,6 +84,20 @@ function multiply_or_join(left::String, right::String)::String
     return string(left, right)
 end
 
+# `one < other` for two tuples: the first two parts that differ decide, and else the shorter tuple is the smaller one.
+function is_before(one::Tuple, other::Tuple)::Bool
+    for place in 1:min(length(one), length(other))
+        if one[place] != other[place]
+            return is_before(one[place], other[place])
+        end
+    end
+    return length(one) < length(other)
+end
+
+function is_before(one, other)::Bool
+    return one < other
+end
+
 # `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
 function convert_to_bool(value)::Bool
     return value
@@ -135,6 +149,14 @@ end
 # `@assert` throws it.
 struct AssertionError <: Exception
     msg::String
+end
+
+# The type of `missing`, which a program can use as a mark. Giulia compares it only with `===`: `missing == 1` gives `false`, and `missing` in Julia.
+struct Missing
+end
+
+function ismissing(value)::Bool
+    return value isa Missing
 end
 
 # A call with a point throws it for two lists with different counts.
