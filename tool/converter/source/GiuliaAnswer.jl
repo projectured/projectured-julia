@@ -95,7 +95,7 @@ end
 "The branch of the new store with the program of the last request."
 const TRIAL_BRANCH = "trial"
 
-"The branch of the new store with the library of Giulia."
+"The branch of the new store with the library of Giulia and the support functions."
 const LIBRARY_BRANCH = "library"
 
 "Put the library of Giulia into the store. Giulia takes the files of its last commit, so other files in the folder are an error."
@@ -104,6 +104,9 @@ function load_library(command::String, library::GiuliaLibrary)
     isempty(readchomp(`git -C $(library.folder) status --porcelain .`)) || error("the library of Giulia in ", library.folder, " has changes without a commit")
     answer = ask_command(command, ["load", library.folder, LIBRARY_BRANCH])
     haskey(answer, "program") && isempty(answer["errors"]) || error("the store does not take the library of Giulia: ", first(string(answer), 1000))
+    isempty(library.support_names) && return nothing
+    answer = ask_command(command, ["set", LIBRARY_BRANCH, "--from", string(answer["program"]), "--all"]; input = get_support_text(library))
+    haskey(answer, "program") && isempty(answer["errors"]) || error("Giulia refuses the support functions of the converter: ", first(string(answer), 1000))
     return nothing
 end
 
@@ -173,7 +176,7 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         for (index, message) in errors
             index in judged && (verdicts[index] = GiuliaVerdict(is_missing(message) ? :unknown : :refused, message))
         end
-        refused = Set(index for (index, message) in errors if !haskey(answer, "program") || !is_missing(message))
+        refused = Set(index for (index, message) in errors if !haskey(answer, "program") || !is_missing(message) || !keeps_refused && takes_stand_in(program, index, stand_ins))
         if haskey(answer, "program") && (keeps_refused || isempty(refused))
             blocked = find_blocked(program, sent, keys(errors))
             foreach(index -> index in judged && !haskey(errors, index) && (verdicts[index] = GiuliaVerdict(index in blocked ? :blocked : :accepted, "")), sent)
@@ -327,12 +330,25 @@ end
 function find_type_names(program::ConvertedProgram, indices, stand_ins)
     names = Set{String}(["Vector", "Union", "Tuple", "NamedTuple", "Type", "Ptr", "Cvoid"])
     foreach(name -> push!(names, first(eachsplit(name, '{'))), values(GIULIA_TYPES))
+    union!(names, keys(program.names.library.types))
     foreach(thing -> push!(names, get_name(program.names, thing)), stand_ins)
     for index in indices
         converted = program.definitions[index]
         converted.definition.kind in (:struct, :abstract_type) && converted.thing !== nothing && push!(names, get_name(program.names, converted.thing))
     end
     return names
+end
+
+"""
+Whether a method has an argument whose type only an abstract type stands for. No value has this
+type, so no call can select the method. A method with an error would stop each call that selects
+its method when the program runs.
+"""
+function takes_stand_in(program::ConvertedProgram, index::Int, stand_ins)
+    definition = program.definitions[index].definition
+    definition.kind === :method && !isempty(stand_ins) || return false
+    defined = Set(converted.thing for converted in program.definitions if converted.thing !== nothing && !(converted.thing in stand_ins))
+    return !can_have_value(program.names, compute_signature_type(definition), defined)
 end
 
 """

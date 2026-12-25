@@ -25,6 +25,8 @@ What the converter must know about one program.
 - `branch`: the branch of a store that gets the program.
 - `parts`: the parts of the program that a run can take, by their names.
 - `replacements`: the files with the replacements.
+- `has_one_thread`: whether `Threads.@spawn` becomes `@async`. This gives the same results only
+  when the program does not need more than one thread.
 """
 struct ProgramRules
     name::String
@@ -35,14 +37,15 @@ struct ProgramRules
     branch::String
     parts::Dict{String, ProgramPart}
     replacements::Vector{String}
+    has_one_thread::Bool
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread)
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,

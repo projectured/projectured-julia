@@ -38,6 +38,8 @@ The names of the things of one program in Giulia, and what the converter asked J
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
 library of Giulia that the program starts with. `stopping` has the functions of the program that
 never give a value, and `property_names` the fields of its structs that have an own `getproperty`.
+`generator_methods` has the method of each list from a rule, and `element_types` the types of the
+values of those lists that the converter asked for.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -48,9 +50,11 @@ struct ProgramNames
     library::GiuliaLibrary
     stopping::Set{Thing}
     property_names::Set{Symbol}
+    generator_methods::IdDict{Expr, Definition}
+    element_types::IdDict{Expr, Any}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)

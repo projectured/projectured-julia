@@ -112,7 +112,8 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
     goal === nothing || return write_goal!(c, text, goal)
     # The value of a `push!` with a line of its own is its list, which nothing uses here.
     (occursin(r"^\w+$", text) || x.head === :call && is_push(c, x) && !startswith(text, "push!(")) && return nothing
-    write_line!(c, x.head in (:call, :do) ? text : string(make_temporary!(c), " = ", text))
+    is_call = x.head === :do || x.head === :call && !endswith(text, ']')
+    write_line!(c, is_call ? text : string(make_temporary!(c), " = ", text))
     return nothing
 end
 

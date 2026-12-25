@@ -48,6 +48,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
+    collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
@@ -444,18 +445,21 @@ function write_field!(c::Conversion, field, ending::String)
     return nothing
 end
 
+"The types of a written value that a constant of Giulia can have."
+const PlainConstant = Union{Bool, Int64, Float64, Char, String}
+
 function write_constant!(c::Conversion, form::Expr, thing)
     inner = form.args[1]
     value = get_head(inner) === :(=) ? inner.args[2] : nothing
     if thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
-    elseif thing !== nothing && value isa Union{Bool, Int64, String}
+    elseif thing !== nothing && value isa PlainConstant
         write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, value)))
     else
         add_reason!(c, :computed_constant)
         text, lines = capture_lines!(() -> write_in_scope!(() -> write_value!(c, value), c, :method, value), c)
         isempty(lines) || (text = "0 + 1")
-        write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", value isa Union{Bool, Int64, String} ? "0 + 1" : text))
+        write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", value isa PlainConstant ? "0 + 1" : text))
     end
     return nothing
 end

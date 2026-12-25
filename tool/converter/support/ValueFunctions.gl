@@ -1,0 +1,22 @@
+# The functions and the types for single values that a converted program needs.
+#
+# The converter puts them beside the library of Giulia, as those of `ListFunctions.gl`.
+
+# The value with an open type, so that a call selects its method when the program runs.
+function open_value(value)::Any
+    return value
+end
+
+# `parse(Int, value)` for a value with an open type.
+function parse_integer(text::String)::Int
+    return parse(Int, text)
+end
+
+# Giulia never throws it. A program can name it, and it can throw it.
+struct OutOfMemoryError <: Exception
+end
+
+# `@assert` throws it.
+struct AssertionError <: Exception
+    msg::String
+end

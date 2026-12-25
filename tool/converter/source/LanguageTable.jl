@@ -141,7 +141,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
-const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index)
+const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
+    :open_operation => :open_call, :value_operation => :open_call)
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
@@ -173,7 +174,8 @@ const GIULIA_TYPES = Dict{Any, String}(
     Ptr{UInt8} => "Ptr{UInt8}")
 
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
-const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref")
+const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
+    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError")
 
 "The operators of Julia that Giulia has. The number is the count of the values."
 const GIULIA_OPERATORS = Dict{Any, String}(
@@ -209,6 +211,9 @@ const OWN_METHOD_FUNCTIONS = Set{Any}([
     setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
     isequal, hash, iterate])
+
+"The functions of Julia that only go through the values of a list, so another list with the same values gives the same result."
+const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
 
 "The functions of Julia that belong to a feature with a plan of its own."
 const FUNCTION_REASONS = Dict{Symbol, Symbol}()

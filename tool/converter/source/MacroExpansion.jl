@@ -59,6 +59,9 @@ function mark_library_macros(rules::ProgramRules, owner::Module, x)
         # `@async value` is a task with a function without arguments, and `@lock` is a `try` with a `finally`.
         name === Symbol("@async") && length(arguments) == 1 && !has_interpolation(arguments[1]) &&
             return Expr(:call, GlobalRef(Base, :schedule), Expr(:call, GlobalRef(Core, :Task), Expr(:->, Expr(:tuple), Expr(:block, arguments[1]))))
+        # With one thread, `Threads.@spawn value` starts such a task too. The first of two arguments names a group of threads.
+        name === Symbol("@spawn") && rules.has_one_thread && !isempty(arguments) && !has_interpolation(arguments[end]) &&
+            return mark_library_macros(rules, owner, Expr(:macrocall, GlobalRef(Base, Symbol("@async")), x.args[2], x.args[end]))
         # The tasks of a program share one thread, so a plain field gives what an atomic field gives.
         name === Symbol("@atomic") && length(arguments) == 1 && is_plain_atomic(arguments[1]) && return arguments[1]
         name in (Symbol("@NamedTuple"), Symbol("@lock")) && return Base.invokelatest(macroexpand, owner, Expr(:macrocall, x.args[1], x.args[2], arguments...))
