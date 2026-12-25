@@ -200,7 +200,7 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     yield => "yield", current_task => "current_task", schedule => "schedule", wait => "wait", fetch => "fetch",
     notify => "notify", errormonitor => "errormonitor", catch_backtrace => "catch_backtrace",
     print => "print", println => "println", show => "show", showerror => "showerror", repr => "repr", write => "write",
-    ismutable => "ismutable", isbits => "isbits", isequal => "isequal", hash => "hash", iterate => "iterate",
+    ismutable => "ismutable", isbits => "isbits", isbitstype => "isbitstype", isequal => "isequal", hash => "hash", iterate => "iterate",
     getfield => "getfield", setfield! => "setfield!", isdefined => "isdefined", hasfield => "hasfield",
     fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount",
     nameof => "nameof", supertype => "supertype", isabstracttype => "isabstracttype", isconcretetype => "isconcretetype",
