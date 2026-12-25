@@ -4,7 +4,8 @@
 # The packages of the program are those that hold its code. The packages of the tests,
 # the examples and the builds are not in the list. A part names those that its tests need.
 
-const EDITOR_ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
+include(joinpath(@__DIR__, "EditorSettings.jl"))
+
 const EDITOR_PREFIX = "Projectured"
 const LEAF_SUFFIXES = ("Test", "Example", "Repl", "Build")
 
@@ -27,36 +28,8 @@ for name in KERNEL_TEST_PACKAGES
     @eval import $(Symbol(name))
 end
 
-# The declarations of the library SDL, which the backend of the window calls.
-import SimpleDirectMediaLayer
-
 # The tests of the methods that a key press runs. They are only for the converter, so they are in no package.
 include(joinpath(@__DIR__, "EditorThinChainTest.jl"))
-
-# The functions that the converter adds to the editor. Julia has them without a method.
-for name in (:make_from_values, :make_typed_cell, :has_own_show)
-    Core.eval(ProjecturedKernel.DocumentModule, Expr(:function, name))
-end
-for name in (:has_length, :has_index)
-    Core.eval(ProjecturedKernel.SelectionModule, Expr(:function, name))
-end
-
-"The questions of the editor whether a function of Julia has a method for some values."
-const EDITOR_METHOD_QUESTIONS = [
-    MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
-    MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
-    MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing])]
-
-"The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the editor does."
-function count_schema_parameters(type)
-    documents = ProjecturedKernel.DocumentModule
-    documents.get_document_family(type) === type && return 0        # a document without a schema
-    count = length(Base.unwrap_unionall(type).parameters)
-    return type === documents.get_document_native_type(type) ? count : count - fieldcount(type)
-end
-
-get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
-get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
 
 "The parts of the editor that a run can take, by the tests that choose them."
 const EDITOR_PARTS = Dict(
@@ -78,14 +51,8 @@ function find_editor_area(path::String)
     return length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[2]
 end
 
-ProgramRules(
-    "the projectured editor", EDITOR_ROOT, get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
-    branch = "editor", parts = EDITOR_PARTS, replacements = [joinpath(@__DIR__, "EditorReplacements.gl")],
-    has_one_thread = true, # all tasks of a program run on one thread in Giulia
+make_editor_rules(
+    "the projectured editor", get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
+    branch = "editor", parts = EDITOR_PARTS, replacements = ["EditorReplacements.gl", "FileReplacements.gl"],
     session_function = :_print_walkthrough,
-    method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")),
-    foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
-    type_functions = Function[ProjecturedKernel.DocumentModule._get_cell_layout_value_type],
-    list_constructor = ListConstructor(ProjecturedKernel.DocumentModule, :make_from_values, ProjecturedKernel.DocumentModule.Document, count_schema_parameters),
-    method_questions = EDITOR_METHOD_QUESTIONS,
-    fixed_types = Type[ProjecturedKernel.ImmutableModule.ImmutableTable, ProjecturedKernel.ImmutableModule.ImmutableList, ProjecturedPlatform.StyleModule.TablePalette])
+    method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")))

@@ -218,6 +218,37 @@ const SIDE_LENGTHS = FixedList{Int}([3, 4, 5])
 add_side_places() = (total = 0; for (index, side) in pairs(SIDE_LENGTHS); total += index * side; end; total)
 count_all_corners() = (total = 0; for (_, count) in CORNER_COUNTS; total += count; end; total)
 
+"A rule with two functions. No code changes a list of them."
+struct SizeRule
+    name::Symbol
+    fits::Function
+    describe::Union{Function, Nothing}
+end
+
+const SIZE_RULES = let limit = 3
+    SizeRule[SizeRule(:small, size -> size < limit, nothing), SizeRule(:large, size -> size >= limit, size -> string("more than ", size - limit))]
+end
+
+function describe_size(size::Int)
+    for rule in SIZE_RULES
+        rule.fits(size) && return rule.describe === nothing ? string(rule.name) : rule.describe(size)
+    end
+    return "none"
+end
+
+"The share of a level, with values of other types beside it."
+struct LevelMark{T}
+    share::T
+    name::String
+    place::Tuple{Int, Symbol}
+    before::Union{Nothing, Int}
+end
+
+"Giulia does not read the text with this form yet, so the converter writes the table that Julia computed."
+read_levels(text) = [LevelMark(parse(Int, found[2]) / 7, String(found[1]), (parse(Int, found[2]), :level), nothing) for found in eachmatch(r"(\w+)=(\d+)", text)]
+const LEVEL_MARKS = FixedList{LevelMark{Float64}}(read_levels("low=1 top=6"))
+get_level_mark(place::Int) = LEVEL_MARKS[place]
+
 function add_rounded(count::Int)
     total = 0.0
     for number in 1:count

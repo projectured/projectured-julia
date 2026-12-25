@@ -21,6 +21,7 @@ make_sample_rules(root::String; has_one_thread = false) = ProgramRules("the samp
     method_lists = Dict("two boxes" => joinpath(root, "SampleList.txt")), type_functions = Function[SampleProgram.get_stored_type],
     list_constructor = ListConstructor(SampleProgram, :make_from_list, SampleProgram.Record, count_record_parameters),
     method_questions = [MethodQuestion(SampleProgram, :has_length, length, [nothing]), MethodQuestion(SampleProgram, :has_index, getindex, [nothing, nothing]),
-        MethodQuestion(SampleProgram, :has_own_show, show, [IO, nothing], Tuple{IO, Any})])
+        MethodQuestion(SampleProgram, :has_own_show, show, [IO, nothing], Tuple{IO, Any})],
+    macro_questions = Function[SampleProgram.get_sign_text])
 
 make_sample_rules(@__DIR__)

@@ -34,6 +34,8 @@ The work has these steps, one fragment or more for each:
 - [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
 - [`ComputedConstant.jl`](ComputedConstant.jl) — finds the constants that become a function without
   arguments.
+- [`StoredValue.jl`](StoredValue.jl) — writes the value that Julia computed into such a function, when
+  Giulia can not run the computation.
 - [`TestPart.jl`](TestPart.jl) — takes the part of the program that some tests reach.
 - [`SlotName.jl`](SlotName.jl) — finds the name that Giulia gives a method.
 - [`GiuliaAnswer.jl`](GiuliaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
@@ -91,6 +93,7 @@ include("TestPart.jl")
 include("ElementType.jl")
 include("SlotName.jl")
 include("GiuliaAnswer.jl")
+include("StoredValue.jl")
 include("RunnableCount.jl")
 include("ReportWriter.jl")
 include("ThingNumber.jl")

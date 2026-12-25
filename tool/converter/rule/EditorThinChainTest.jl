@@ -50,6 +50,7 @@ using ProjecturedPlatform.TextModule: SegmentCoordinate, TextDocument, TextRange
 function has_same_parts(a, b)::Bool
     a isa Tuple && return b isa Tuple && has_same_items(a, b)
     a isa Vector && return b isa Vector && has_same_items(a, b)
+    a isa NamedTuple && return b isa NamedTuple && keys(a) == keys(b) && all(name -> has_same_parts(getfield(a, name), getfield(b, name)), keys(a))
     a isa ReactiveCell && return b isa ReactiveCell && has_same_parts(peek(a), peek(b))
     a isa Union{Number, String, Symbol, Char, Type, Function, Nothing} && return a === b
     typeof(a) === typeof(b) || return false

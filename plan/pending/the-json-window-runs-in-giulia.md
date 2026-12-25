@@ -263,5 +263,53 @@ reports a replacement whose Julia code changed. The user sees this list before t
 | `_read_x11_monitors` | The first window starts no process, so it does not ask `xrandr`. | SDL says which displays there are. |
 | `_detect_display_density!` | The first window reads no `ENV` and does not ask `xrdb`. | The first window measures the density itself. |
 | `_read_system_colors` | The first window starts no process. | The editor keeps its own appearance, light or dark. |
+| `_wrap_list_value`, `_wrap_list_value_of`, `_wrap_list_value_of_kind` | TEMPORARY. Giulia has no call of a type that only the run knows. They call the added function `make_typed_list`, which has a method for `CellVector`, for `CellVector{T}` and for `ListDocument`. | nothing; a fourth kind of list gives an error |
+| `_copy_unlinked_list_node` | Giulia has no `invoke` of a method with `Type{<:AbstractCell}`. It calls the added function `copy_fields_by_kind`, which has the body of `copy_document` for a document. | nothing |
+
+One more definition stays outside of the converter until Giulia has the repair of fault 161: the key of the table of textures, `_TextTextureKey`, has an own
+`isequal` and `hash`. Only the local trial of step 4 uses it.
 
 The replacements that the cells and the documents need belong to the plan of the key press.
+
+## 11. The report of step 4
+
+**The proof.** The converted SDL backend draws the canvas of the JSON example with the same 1,920,000 bytes as Julia, also in a second draw. 1,000 random events of
+SDL give the same 790 inputs of the editor. [WindowPicture.jl](../../tool/converter/rule/WindowPicture.jl) is the program, and
+[window-picture-tests.jl](../../tool/converter/rule/window-picture-tests.jl) runs it in both languages. The program has 1,496 definitions, and the two tests reach
+1,180 of them. No text was changed by hand.
+
+**The state of Giulia for this proof** is on no `main` yet:
+
+| Part | Where | State |
+|---|---|---|
+| entry 5 with 8 types inside each other | 5602603b6, local branch `type-depth-limit` | waits for its land |
+| faults 159 and 160: a tuple as a key with an open value, and the exact type of `get(dictionary, key, default)` | 533e7e7b4, local branch `dictionary-headers` | the user approved the land |
+| fault 161: `===` of a struct with a field of an open type | local branch `open-field-identity` | in work; the trial changed one line of `find_equal_key` in its own copy of the library |
+
+**New rules of the converter:**
+
+- A variable that gets another type in each branch of an `if` has a variable of its own in each branch, when only the branches name it.
+- A declaration of C has the type of its result, and a second method for a text whose type only the run knows.
+- The address of an own object has its type behind the call.
+- `zip` of two texts takes the letters of the second one with their exact type.
+
+**The first times.** One full draw of the 113 texts, with the driver `dummy` and the renderer in memory, on 2 cores. The program was compiled before.
+
+| | Giulia, converted text | Julia, original packages |
+|---|---:|---:|
+| the first picture in a new process | 43 ms | 724 ms, with its compile |
+| the first picture in a second window | 43 ms | 22 ms |
+| a later full draw, median | 19 ms | 5.9 ms |
+
+The original packages are only a control. The comparison of one text in both languages belongs to
+[the plan of the measures](the-same-json-editor-is-measured-in-giulia-and-in-julia.md).
+
+**The cost of the tables that are functions.** `_FONT_FACES` and `_FONT_FACE_PATHS` need 3.6 ms of the 19.1 ms of a later draw, because each search for a font makes both
+lists again. The other 23 constants of this kind are single values, and the profile shows none of them. The user approved the present form on 2026-12-25, so
+another form needs a new word. The assistant proposes (a):
+
+| | Form | Measured, or its price |
+|---|---|---|
+| a | A scoped value that the program sets one time at its start, as for the constants that change. | 15.5 ms for a later draw, and 34 ms in place of 43 ms for the first picture. It needs no change of Giulia. Each start of the program computes each table, also one that it does not use. |
+| b | A constant with a computed value in Giulia. | Not measured. It changes the rule "A constant has a literal value" in the invariants of Giulia. |
+| c | The present form. | 19.1 ms |

@@ -90,6 +90,13 @@ function test_number_types()
         @test ForeignProgram.get_known_count(:triangle) == 3 && length(ForeignProgram.CORNER_COUNTS) == 2 && ForeignProgram.CORNER_COUNTS isa AbstractDict
         @test_throws KeyError ForeignProgram.get_known_count(:line)
         @test ForeignProgram.add_side_places() == 26
+        @test [ForeignProgram.describe_size(size) for size in (1, 5)] == ["small", "more than 2"]
+    end
+
+    @testset "a table that only Julia computes" begin
+        mark = ForeignProgram.get_level_mark(1)
+        @test mark.share === 1 / 7 && mark.name == "low" && mark.place === (1, :level) && mark.before === nothing
+        @test size(ForeignProgram.LEVEL_MARKS) == (2,) && ForeignProgram.get_level_mark(2).share === 6 / 7
     end
 
     @testset "small whole numbers" begin

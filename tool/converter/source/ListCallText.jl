@@ -17,7 +17,8 @@ function write_joined_lists!(c::Conversion, x)
     end
     if is_plain_call(>(1), c, x, zip)
         # Giulia must know that each list behind the first one is an array or a tuple.
-        close_list(list) = :exact_lists in c.forms ? Expr(:call, GlobalRef(Base, :collect), GlobalRef(Core, :Any), list) : list
+        collect_list(arguments...) = Expr(:call, GlobalRef(Base, :collect), arguments...)
+        close_list(list) = :exact_lists in c.forms ? collect_list(GlobalRef(Core, :Any), list) : :exact_texts in c.forms ? collect_list(list) : list
         return string("zip(", join(write_values!(c, Any[x.args[2]; map(close_list, x.args[3:end])]), ", "), ")")
     end
     return nothing

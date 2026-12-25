@@ -34,6 +34,8 @@ What Giulia says about a program.
 - `kept`: the definitions that the program in a store has, by their indices.
 - `stand_ins`: the types that an abstract type stands for in this program.
 - `missing_functions`: the functions of Julia that the table refuses and that Giulia does not have.
+- `stored_values`: the constants with the value that Julia computed, by their indices, each with the
+  definitions that Giulia does not take and that the computation needs.
 """
 struct GiuliaAnswer
     version::String
@@ -42,9 +44,11 @@ struct GiuliaAnswer
     kept::Vector{Int}
     stand_ins::Vector{Thing}
     missing_functions::Set{String}
+    stored_values::Dict{Int, Vector{String}}
 end
 
-GiuliaAnswer(version, verdicts, lost) = GiuliaAnswer(version, verdicts, lost, Int[], Thing[], Set())
+GiuliaAnswer(version, verdicts, lost, kept = Int[], stand_ins = Thing[], missing_functions = Set()) =
+    GiuliaAnswer(version, verdicts, lost, kept, stand_ins, missing_functions, Dict())
 
 """
 Give the program to a new store of Giulia. `giulia_file` is the file `giulia` that a
@@ -117,6 +121,10 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
         !any(reason -> reason.kind === :method_of_abstract_type, keys(converted.reasons))
     accepted = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && is_accepted(converted)]
     kept, stand_ins = judge_definitions!(answer, program, accepted, accepted, command; keeps_refused = false)
+    stored = store_missing_values!(answer, program, kept, command)
+    if !isempty(stored)
+        kept, stand_ins = judge_definitions!(answer, program, union(accepted, stored), sort!(union(kept, stored)), command; keeps_refused = false)
+    end
     append!(answer.kept, kept)
     append!(answer.stand_ins, sort!(collect(stand_ins); by = thing -> get_thing_key(program.names, thing)))
     folder === nothing || ask_command(command, ["save", TRIAL_BRANCH, folder])
@@ -444,6 +452,7 @@ leaves entries out is an error here, because a definition without a message coun
 """
 function ask_command(command::String, arguments; input = "")
     answer = read_json(read(pipeline(ignorestatus(`$command $arguments`); stdin = IOBuffer(input)), String))
+    answer isa Dict || error("`giulia ", join(arguments, ' '), "` gives no answer, which means that it does not know this form of the command")
     haskey(answer, "left_out") && error("the answer of `giulia ", join(arguments, ' '), "` is not complete: ", answer["left_out"])
     return answer
 end
@@ -502,9 +511,10 @@ end
 keep_last_slots(program::ConvertedProgram, indices) = sort!(collect(values(make_slot_table(program, sort(indices)))))
 
 function compute_slot(converted::ConvertedDefinition)
-    converted.definition.kind === :method && return compute_method_slot(find_method_head(converted.text))
+    # A constant with a computed value is a function too.
+    (converted.definition.kind === :method || startswith(converted.text, "function ")) && return compute_method_slot(find_method_head(converted.text))
     head = first(eachsplit(converted.text, '\n'))
-    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const|function) " => ""), r"[ {]")))
+    return String(first(eachsplit(replace(head, r"^(mutable struct|struct|abstract type|const) " => ""), r"[ {]")))
 end
 
 "The positional arguments at the start of `text`, which begins behind the `(` of a signature."

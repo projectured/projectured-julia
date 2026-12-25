@@ -1,0 +1,60 @@
+# The settings that each converted program with the kernel and the platform of the editor has: the whole editor of `EditorRules.jl`
+# and the program with the window of `WindowPictureRules.jl`. Such a rules file loads its packages before it calls these functions.
+
+const EDITOR_ROOT = normpath(joinpath(@__DIR__, "..", "..", ".."))
+
+# The declarations of the library SDL, which the backend of the window calls.
+import SimpleDirectMediaLayer
+
+"Define the functions that the converter adds to the editor. Julia has them without a method."
+function add_editor_functions()
+    for name in (:make_from_values, :make_typed_cell, :make_schema_type, :make_typed_list, :copy_fields_by_kind, :has_own_show)
+        Core.eval(ProjecturedKernel.DocumentModule, Expr(:function, name))
+    end
+    for name in (:has_length, :has_index)
+        Core.eval(ProjecturedKernel.SelectionModule, Expr(:function, name))
+    end
+    return nothing
+end
+
+"The questions of the editor whether a function of Julia has a method for some values."
+make_method_questions() = [
+    MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
+    MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
+    MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing])]
+
+"""
+The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the
+editor does. `make_schema_type` has a method for each document with such a parameter, so another one is an error here.
+"""
+function count_schema_parameters(type)
+    documents = ProjecturedKernel.DocumentModule
+    documents.get_document_family(type) === type && return 0        # a document without a schema
+    count = length(Base.unwrap_unionall(type).parameters)
+    type === documents.get_document_native_type(type) || (count -= fieldcount(type))
+    lists, files = ProjecturedPlatform.CollectionModule, ProjecturedPlatform.SerializationModule
+    count == 0 || type in (lists.CellVector, lists.MCellVector, files.File, files.MFile) ||
+        error(type, " has a type parameter of its own, so `make_schema_type` needs a method for it")
+    return count
+end
+
+get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
+get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
+
+"""
+The rules of a program with the modules `modules`, whose first files are `entries`. `replacements` names its files with replacements in
+this folder, and the other arguments are those of `ProgramRules` that only this program has.
+"""
+function make_editor_rules(name::String, modules, entries, find_area; replacements::Vector{String}, options...)
+    add_editor_functions()
+    documents, lists = ProjecturedKernel.DocumentModule, ProjecturedKernel.ImmutableModule
+    return ProgramRules(name, EDITOR_ROOT, modules, entries, find_area;
+        replacements = [joinpath(@__DIR__, file) for file in replacements],
+        has_one_thread = true, # all tasks of a program run on one thread in Giulia
+        foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
+        type_functions = Function[documents._get_cell_layout_value_type],
+        list_constructor = ListConstructor(documents, :make_from_values, documents.Document, count_schema_parameters),
+        method_questions = make_method_questions(),
+        fixed_types = Type[lists.ImmutableTable, lists.ImmutableList, ProjecturedPlatform.StyleModule.TablePalette, Vector{ProjecturedKernel.GestureBindingModule.GestureBinding}],
+        macro_questions = Function[documents.get_cell_layout_field_type, documents.is_collection_field_type], options...)
+end

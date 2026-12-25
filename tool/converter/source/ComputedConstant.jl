@@ -27,7 +27,7 @@ function has_same_value_again(definition::Definition, value, fixed_types::Vector
     (code === nothing || is_plain_constant(code) || value isa Union{ScopedValue, Type, Function, Module}) && return false
     return try
         compute = Core.eval(definition.owner, Expr(:function, Expr(:tuple), Expr(:block, code)))
-        any(type -> value isa type, fixed_types) && return has_same_content(Base.invokelatest(compute), value)
+        has_fixed_type(fixed_types, value) && return has_same_content(Base.invokelatest(compute), value)
         effects = Base.invokelatest(Base.infer_effects, compute, ())
         effects.effect_free === 0x00 && effects.consistent === 0x00 && Base.invokelatest(compute) === value
     catch
@@ -35,14 +35,24 @@ function has_same_value_again(definition::Definition, value, fixed_types::Vector
     end
 end
 
-"Whether two values have the same types and the same parts, also inside of their tables, lists and structs."
+has_fixed_type(fixed_types::Vector{Type}, value) = any(type -> value isa type, fixed_types)
+
+"""
+Whether two values have the same types and the same parts, also inside of their tables, lists and structs. A
+function that captures values has the same content when it has the same code and captures the same values.
+"""
 function has_same_content(value, other)
     value === other && return true
-    typeof(value) === typeof(other) || return false
+    is_same_function = value isa Function && other isa Function && fieldcount(typeof(value)) == fieldcount(typeof(other)) && get_method_code(value) == get_method_code(other)
+    typeof(value) === typeof(other) || is_same_function || return false
     value isa Dict && return length(value) == length(other) && all(((key, part),) -> haskey(other, key) && has_same_content(part, other[key]), value)
     value isa Vector && return length(value) == length(other) && all(((part, second),) -> has_same_content(part, second), zip(value, other))
     return isstructtype(typeof(value)) && !ismutabletype(typeof(value)) && all(index -> has_same_content(getfield(value, index), getfield(other, index)), 1:fieldcount(typeof(value)))
 end
+
+"The lines of the code of a function, without the numbers that Julia puts into the names of closures and variables."
+get_method_code(action::Function) =
+    [replace(string(line), r"#+\d*" => "#") for method in Base.invokelatest(methods, action) for line in Base.uncompressed_ast(method).code]
 
 "The code of the value in `const NAME = value`, or `nothing` for another form."
 function find_constant_value(form)
