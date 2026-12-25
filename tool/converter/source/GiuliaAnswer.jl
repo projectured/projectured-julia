@@ -130,7 +130,7 @@ end
 
 """
 Whether `reason` names a function of Julia that the table refuses: one without a row of its
-own, or one that belongs to a feature, such as `getproperty`.
+own, or one that belongs to a feature, such as `nfields`.
 """
 is_function_reason(reason::Reason) = occursin(r"^\w+!?$", reason.detail) && reason.kind in (:library_function, get(FUNCTION_REASONS, Symbol(reason.detail), :library_function))
 
@@ -219,12 +219,13 @@ end
 
 """
 Convert a definition again when the message asks for a form that it does not have yet, such as
-a written result type. The result is `false` when there is no other form.
+a written result type. The form of a struct is the form of its constructors. The result is `false`
+when there is no other form.
 """
 function write_other_form!(program::ConvertedProgram, index::Int, message::String)
     old = program.definitions[index]
     form = get(ANSWER_FORMS, find_message_kind(message), :none)
-    (form === :none || form in old.forms || :replacement in old.forms || old.definition.kind !== :method) && return false
+    (form === :none || form in old.forms || :replacement in old.forms || !(old.definition.kind in (:method, :struct))) && return false
     new = convert_definition(program.names, old.definition, union(old.forms, (form,)))
     is_accepted(new) && new.text != old.text || return false
     program.definitions[index] = new

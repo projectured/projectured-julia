@@ -10,6 +10,6 @@ make_sample_rules(root::String; has_one_thread = false) = ProgramRules("the samp
     parts = Dict("boxes" => ProgramPart([:test_boxes, :test_labels, :test_library], Module[SampleTest], [joinpath(root, "SampleTest.jl")]; julia_tests = [:test_other]),
         "forms" => ProgramPart([:test_forms], Module[SampleTest], [joinpath(root, "SampleTest.jl")])),
     replacements = [joinpath(root, "SampleReplacements.gl")], has_one_thread, session_function = :print_session,
-    method_lists = Dict("two boxes" => joinpath(root, "SampleList.txt")))
+    method_lists = Dict("two boxes" => joinpath(root, "SampleList.txt")), type_functions = Function[SampleProgram.get_stored_type])
 
 make_sample_rules(@__DIR__)

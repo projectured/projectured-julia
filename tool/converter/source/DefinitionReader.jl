@@ -36,6 +36,8 @@ What the converter must know about one program.
   or `nothing` when the program has none. [`SessionCode.jl`](SessionCode.jl) says what it becomes.
 - `method_lists`: the files with the lists of methods, by the names of the lists. A list has the
   methods that one use of the program runs. [`MethodList.jl`](MethodList.jl) reads and writes it.
+- `type_functions`: the functions that compute a type from types and read nothing else. A call with
+  types that the code names becomes its value, because a run of Giulia makes no new type.
 """
 struct ProgramRules
     name::String
@@ -49,14 +51,15 @@ struct ProgramRules
     has_one_thread::Bool
     session_function::Union{Symbol, Nothing}
     method_lists::Dict{String, String}
+    type_functions::Vector{Function}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}()) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions)
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,

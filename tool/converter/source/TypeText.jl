@@ -52,9 +52,10 @@ struct ProgramNames
     property_names::Set{Symbol}
     generator_methods::IdDict{Expr, Definition}
     element_types::IdDict{Expr, Any}
+    computed_constants::Set{Thing}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict(), Set())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -84,12 +85,9 @@ has_own_method(names::ProgramNames, value::Function, types) =
 
 """
 Whether the program has a method of `getproperty` for the struct `type`. Then `object.name` calls
-this method in Julia, and Giulia reads the field. So the field gets another name in Giulia, and
-such a read finds no field, until Giulia takes the method.
+this method, and `name` can be another word than the name of a field.
 """
 has_own_getproperty(names::ProgramNames, type::Type) = isstructtype(Base.unwrap_unionall(type)) && has_own_method(names, getproperty, (type, Symbol))
-
-const FIELD_ENDING = "_field"
 
 "Write down the names of the fields that an own `getproperty` of the program can read."
 function collect_property_names!(names::ProgramNames)
@@ -187,6 +185,7 @@ mutable struct Conversion
     owner::Module
     locals::Dict{Symbol, String}
     type_variables::Dict{Symbol, TypeVar}       # the type parameters of the definition
+    typed_arguments::Dict{Symbol, String}       # the argument whose type a type parameter always is
     reasons::Dict{Reason, Int}
     needs::Set{Need}
     lines::Vector{String}
@@ -202,7 +201,7 @@ mutable struct Conversion
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
-    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), forms, 0, false)
+    Conversion(names, owner, Dict(), Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), forms, 0, false)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
@@ -274,7 +273,6 @@ function write_type_value!(c::Conversion, value)
     plain = Base.unwrap_unionall(value)
     inside = find_type_inside(plain)
     if inside !== nothing
-        add_reason!(c, :type_as_argument)
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)

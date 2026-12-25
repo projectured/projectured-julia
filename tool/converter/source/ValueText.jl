@@ -114,6 +114,7 @@ end
 
 function write_name!(c::Conversion, name::Symbol)
     haskey(c.locals, name) && return c.locals[name]
+    haskey(c.typed_arguments, name) && return string("typeof(", c.typed_arguments[name], ")")
     haskey(c.type_variables, name) && return make_plain_name(name)
     return write_global!(c, find_global(c, name))
 end
@@ -122,7 +123,7 @@ end
 function write_global!(c::Conversion, meaning::Meaning)
     kind, thing = meaning.kind, meaning.thing
     if kind === :type || kind === :type_value
-        return write_type_as_value!(c, meaning.value)
+        return write_type_value!(c, meaning.value)
     end
     kind === :module && (add_reason!(c, :module_as_value); return make_plain_name(thing[2]))
     kind === :unknown && (add_reason!(c, :other_form, string("the unknown name ", thing[2])); return make_plain_name(thing[2]))
@@ -138,18 +139,13 @@ function write_global!(c::Conversion, meaning::Meaning)
     end
     is_own || return write_library_value!(c, meaning)
     kind === :global && add_reason!(c, :global_state)
-    if meaning.value isa Enum && Symbol(meaning.value) === thing[2]        # a value of an enumeration is a function in Giulia
+    # A value of an enumeration is a function in Giulia, and so is a constant with a computed value.
+    if thing in c.names.computed_constants || meaning.value isa Enum && Symbol(meaning.value) === thing[2]
         add_need!(c, thing, 0)
         return string(get_name(c.names, thing), "()")
     end
     add_need!(c, thing)
     return get_name(c.names, thing)
-end
-
-"Giulia takes each type as a value, but no union."
-function write_type_as_value!(c::Conversion, value)
-    value isa Union && add_reason!(c, :type_as_value)
-    return write_type_value!(c, value)
 end
 
 function write_library_value!(c::Conversion, meaning::Meaning)
@@ -182,7 +178,7 @@ function write_expression!(c::Conversion, x::Expr)::String
     head === :tuple && return write_tuple!(c, items)
     head === :parameters && return write_tuple!(c, Any[x])
     head === :(::) && return length(items) == 2 ? string("(", write_value!(c, items[1]), "::", write_type!(c, items[2]), ")") : add_form!(c, :other_form, "0", detail = "`::Type` as a value")
-    head === :curly && return get_head(x.args[1]) === nothing && x.args[1] === :Union ? (add_reason!(c, :type_as_value); write_type!(c, x)) : write_type!(c, x)
+    head === :curly && return write_type!(c, x)
     if head === :do
         # The closure is the first value of the call.
         call = items[1]
@@ -298,7 +294,8 @@ end
 function write_index!(c::Conversion, x::Expr)
     target, indices = x.args[1], x.args[2:end]
     meaning = find_global(c, target)
-    if meaning !== nothing && meaning.kind in (:type, :type_value) || get_head(target) === :curly
+    is_parameter = target isa Symbol && haskey(c.typed_arguments, target)
+    if is_parameter || meaning !== nothing && meaning.kind in (:type, :type_value) || get_head(target) === :curly
         text = write_type!(c, target)
         return string(text, "[", join(write_values!(c, indices), ", "), "]")
     end
@@ -418,7 +415,9 @@ function write_iterated!(c::Conversion, x)
     is_range = get_head(x) === :call && x.args[1] === :(:) && length(x.args) in (3, 4)
     is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
     is_places && return string("eachindex(", write_value!(c, x.args[2]), ")")
-    return is_range ? join(write_values!(c, x.args[2:end]), ":") : write_value!(c, x)
+    is_range || return write_value!(c, x)
+    write_end(value, text) = value isa Int || !(:exact_range in c.forms) ? text : string("Int[", text, "][1]")
+    return join(map(write_end, x.args[2:end], write_values!(c, x.args[2:end])), ":")
 end
 
 function write_call!(c::Conversion, x::Expr)::String
@@ -448,7 +447,7 @@ function write_call!(c::Conversion, x::Expr)::String
     callee isa Symbol && startswith(string(callee), ".") && callee !== :.. && callee !== :(...) && Base.isoperator(callee) && return add_form!(c, :broadcast, "(a .+ b)", arguments...)
     callee === :ccall && return add_form!(c, :c_call, "@ccall f()::Cint", detail = "ccall")
     callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
-    get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
+    get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_new_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
     if get_head(callee) === :curly
         type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
         startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_value!(c, arguments[2]), ")")
@@ -461,6 +460,8 @@ function write_call!(c::Conversion, x::Expr)::String
         return write_value_call!(c, callee, arguments)
     end
     kind, thing = meaning.kind, meaning.thing
+    computed = compute_named_type(c, meaning, x)
+    computed === nothing || return write_type_value!(c, computed)
     is_options(argument) = get_head(argument) === :parameters
     if meaning.value === Base.invokelatest
         values = filter(!is_options, arguments)
@@ -503,10 +504,28 @@ function write_constructor!(c::Conversion, value, arguments)
     return write_called_type!(c, value === Channel{Nothing} ? Channel : value)
 end
 
+"""
+The type that the call `x` of a type function of the program gives, or `nothing` for each other call.
+A call that names a variable or a type parameter has its value only in a run.
+"""
+function compute_named_type(c::Conversion, meaning::Meaning, x::Expr)
+    any(value -> value === meaning.value, c.names.rules.type_functions) || return nothing
+    any(argument -> mentions_name(argument, keys(c.locals)) || mentions_name(argument, keys(c.type_variables)), x.args[2:end]) && return nothing
+    value = compute_type(c, x)
+    return value isa Type ? value : nothing
+end
+
 "A `new` with fewer values than the struct has fields leaves the last fields without a value."
 function write_new!(c::Conversion, name::String, arguments)
     count_values(arguments) in (-1, c.field_count) || c.can_leave_fields || add_reason!(c, :field_without_value)
     return string(name, "(", write_arguments!(c, arguments), ")")
+end
+
+"The text of a type in the braces of `new{...}`. Giulia also takes the type of a variable there, as `typeof(value)`."
+function write_new_type!(c::Conversion, x)
+    is_call = get_head(x) === :call && length(x.args) == 2 && haskey(c.locals, x.args[2])
+    meaning = is_call ? find_global(c, x.args[1]) : nothing
+    return meaning !== nothing && meaning.value === typeof ? write_value!(c, x) : write_type!(c, x)
 end
 
 "The call of a value that is no function with a name, such as `action(x)` or `cell.compute(x)`."
@@ -546,13 +565,17 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
             return write_value!(c, Expr(:comprehension, arguments[1]))
         end
         arguments = Any[simplify_iterated(c, argument, place == 1 && length(arguments) > 1) for (place, argument) in enumerate(arguments)]
+        length(arguments) == 2 && get_head(arguments[2]) === :support && (arguments[1] = add_number_type(arguments[1]))
     end
     if value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value === getfield && length(arguments) == 2 && arguments[2] isa Int && has_support(c, "get_field_at")
         return write_value!(c, Expr(:support, "get_field_at", arguments...))
+    elseif value === Base.fieldindex && length(arguments) == 3 && arguments[3] === false && has_support(c, "find_field_index")
+        return write_value!(c, Expr(:support, "find_field_index", arguments[1:2]...))
     elseif value === (isa) && length(arguments) == 2
-        return string("(", write_value!(c, arguments[1]), " isa ", write_type!(c, arguments[2]), ")")
+        value_text = write_value!(c, arguments[1])
+        return string("(", value_text, " isa ", names_type(c, arguments[2]) ? write_type!(c, arguments[2]) : write_value!(c, arguments[2]), ")")
     elseif value === (!) && length(arguments) == 1
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
@@ -607,6 +630,13 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
     head === :tuple && !isempty(x.args) && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args) && return Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
     return x
+end
+
+"The closure `test` for the numbers of a range, which are all an `Int`. Giulia gives an argument without a type the type `Any`."
+function add_number_type(test)
+    get_head(test) === :-> || return test
+    arguments = get_signature_arguments(test.args[1])
+    return length(arguments) == 1 && arguments[1] isa Symbol ? Expr(:->, Expr(:(::), arguments[1], GlobalRef(Core, :Int)), test.args[2]) : test
 end
 
 "`push!` takes one value in Giulia, so each value gets a call."

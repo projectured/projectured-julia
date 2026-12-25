@@ -19,6 +19,23 @@ function get_field_at(value, place::Int)::Any
     return getfield(value, name)
 end
 
+# `Base.fieldindex(type, name, false)`: the place of the field with this name, or 0 when there is none.
+function find_field_index(type::Type, name::Symbol)::Int
+    index = 0
+    for field in fieldnames(type)
+        index = index + 1
+        if field === name
+            return index
+        end
+    end
+    return 0
+end
+
+# The value of a `return` inside a `try` that gives a variable its value.
+struct ReturnedValue
+    value::Any
+end
+
 # Giulia never throws it. A program can name it, and it can throw it.
 struct OutOfMemoryError <: Exception
 end

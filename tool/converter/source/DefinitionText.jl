@@ -52,6 +52,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     collect_property_names!(names)
     collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
+    find_computed_constants!(names, definitions, replaced)
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
     for (index, definition) in enumerate(definitions)
@@ -331,6 +332,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         result = result_type === nothing ? write_missing_result!(c, thing, signature) : string("::", write_type!(c, result_type))
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         append!(c.lines, indent_lines(start))
+        merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         write_block!(c, body, is_test ? nothing : :return)
         is_test && write_line!(c, "    return true")
@@ -340,13 +342,36 @@ function write_method!(c::Conversion, form::Expr, thing)
 end
 
 """
+The type parameters that are the type of an argument in each call, with the names of these
+arguments. In `f(a::T, b::T) where {T}`, `T` is always `typeof(a)`. In `f(a::T, items::Vector{T})`
+it can be a type above it. Giulia does not take `T` as a value where only the run knows it, and it
+takes `typeof(a)`.
+"""
+function find_typed_arguments(c::Conversion, signature, body)
+    arguments = signature.args[2:end]
+    is_plain(argument, name) = get_head(argument) === :(::) && length(argument.args) == 2 && argument.args[1] isa Symbol && argument.args[2] === name
+    changed = find_scope_names(body; is_deep = true).assigned
+    found = Dict{Symbol, String}()
+    for name in keys(c.type_variables)
+        users = filter(argument -> mentions_name(argument, (name,)), arguments)
+        !isempty(users) && all(user -> is_plain(user, name), users) && !mentions_name(signature.args[1], (name,)) || continue
+        user = findfirst(user -> !(user.args[1] in changed) && haskey(c.locals, user.args[1]), users)
+        user === nothing || (found[name] = c.locals[users[user].args[1]])
+    end
+    return found
+end
+
+"""
 The result type of a method that needs a written one in Giulia, because it calls itself. It is
 the type that Julia finds for all values of the arguments, or `Any` when Giulia does not have it.
+A constructor of a struct with types in braces gets the struct without them.
 A method of a print has it at once, because the print of a part can reach the method itself.
+An own `==` gives a `Bool`, which Julia does not find when a part has an open type.
 """
 function write_missing_result!(c::Conversion, thing, signature)
     is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
     :result_type in c.forms || is_print || return ""
+    thing !== nothing && find_meaning(c.names, thing...).value in (==, isequal) && return "::Bool"
     arguments = signature.args[2:end]
     has_keywords = any(argument -> get_head(argument) === :parameters, arguments)
     (thing === nothing || has_keywords) && return "::Any"
@@ -355,10 +380,13 @@ function write_missing_result!(c::Conversion, thing, signature)
         get_head(argument) === :... ? Vararg{Any} : get_head(argument) === :(::) ? something(compute_type(c, argument.args[end]), Any) : Any
     end
     all_values = foldr(UnionAll, collect(values(c.type_variables)); init = Tuple{types...})
-    type = Base.invokelatest(Base.infer_return_type, find_meaning(c.names, thing...).value, all_values)
+    value = find_meaning(c.names, thing...).value
+    type = Base.invokelatest(Base.infer_return_type, value, all_values)
     trial = Conversion(c.names, c.owner)
     text = type === Union{} ? "Any" : write_type_value!(trial, type)
-    isempty(trial.reasons) || return "::Any"
+    if !isempty(trial.reasons)
+        return value isa Type && type <: value ? string("::", write_type_value!(c, value)) : "::Any"
+    end
     union!(c.needs, trial.needs)
     return string("::", text)
 end
@@ -478,10 +506,9 @@ function write_struct!(c::Conversion, form::Expr, thing)
     write_line!(c, string(form.args[1] ? "mutable struct " : "struct ", write_type_head!(c, form.args[2], thing)))
     c.depth += 1
     inner = Any[]
-    ending = thing !== nothing && has_own_getproperty(c.names, find_meaning(c.names, thing...).value) ? FIELD_ENDING : ""
     collect_field(field) = get_head(field) === :block ? foreach(collect_field, field.args) :
         field isa LineNumberNode || field isa String ? nothing :
-        get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field, ending)
+        get_head(field) === :function || is_short_method(field) ? (push!(inner, field); nothing) : write_field!(c, field)
     foreach(collect_field, form.args[3].args)
     for method in inner
         write_method!(c, method, thing)
@@ -490,13 +517,13 @@ function write_struct!(c::Conversion, form::Expr, thing)
     write_line!(c, "end")
 end
 
-function write_field!(c::Conversion, field, ending::String)
+function write_field!(c::Conversion, field)
     while get_head(field) in (:const, :atomic); field = field.args[1]; end
-    field isa Symbol && return write_line!(c, string(make_plain_name(field), ending, "::Any"))
-    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), ending, "::", write_type!(c, field.args[2])))
+    field isa Symbol && return write_line!(c, string(make_plain_name(field), "::Any"))
+    get_head(field) === :(::) && return write_line!(c, string(make_plain_name(field.args[1]), "::", write_type!(c, field.args[2])))
     if get_head(field) === :call && field.args[1] isa LibraryMacro
         add_reason!(c, get(MACRO_REASONS, field.args[1].name, :library_macro), field.args[1].name)
-        return write_field!(c, field.args[end], ending)
+        return write_field!(c, field.args[end])
     end
     add_reason!(c, :other_form, "a field")
     return nothing
@@ -506,9 +533,10 @@ end
 is_plain_constant(value) = value isa Union{Bool, Int64, Float64, String} || value isa Char && has_sign(value)
 
 function write_constant!(c::Conversion, form::Expr, thing)
-    inner = form.args[1]
-    value = get_head(inner) === :(=) ? inner.args[2] : nothing
-    if thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
+    value = find_constant_value(form)
+    if thing in c.names.computed_constants
+        write_method!(c, Expr(:function, Expr(:call, thing[2]), value), thing)
+    elseif thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
     elseif thing !== nothing && is_plain_constant(value)
         write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, value)))
