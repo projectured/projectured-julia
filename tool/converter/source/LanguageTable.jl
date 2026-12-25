@@ -165,6 +165,9 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_loop => :exact_range, :open_zip => :exact_lists, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples)
 
+"The form in which each branch of a conditional has a variable of its own for the variable `name`."
+make_branch_form(name) = Symbol("a variable in each branch for ", name)
+
 "The form in which the first value of the variable `name` has an open type."
 make_open_form(name) = Symbol("open the variable ", name)
 

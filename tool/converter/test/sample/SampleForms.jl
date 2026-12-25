@@ -999,6 +999,20 @@ function count_chosen(items, is_open::Bool)
     return length(chosen) + length(is_open ? Any["a", 1] : Int[1])
 end
 
+"Each branch has a variable of another type with one name, and no code outside of the branches names it."
+function count_by_branch(text::String, is_short::Bool)
+    if is_short
+        part = length(text)
+        return part + 1
+    elseif text == "abc"
+        part = length(text) / 2
+        return part + 0.5
+    else
+        part = string(text, "!")
+        return length(part) + 10
+    end
+end
+
 has_no_arguments(items...; options...) = isempty(items) && isempty((; options...))
 collect_shapes(shapes::Shape...) = collect(shapes)
 function fill_similar(items::AbstractVector, copies::Vector{Any})

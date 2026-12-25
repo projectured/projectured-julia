@@ -196,6 +196,7 @@ end
 mutable struct Conversion
     names::ProgramNames
     owner::Module
+    code::Any                                   # the code of the whole definition
     locals::Dict{Symbol, String}
     type_variables::Dict{Symbol, TypeVar}       # the type parameters of the definition
     typed_arguments::Dict{Symbol, String}       # the text that gives a type parameter as a value
@@ -216,8 +217,8 @@ mutable struct Conversion
     can_leave_fields::Bool                      # whether a `new` can leave the last fields without a value
 end
 
-Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
-    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), Set(), forms, 0, false)
+Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}(); code = nothing) =
+    Conversion(names, owner, code, Dict(), Dict(), Dict(), Set(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), Set(), Set(), forms, 0, false)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
@@ -251,6 +252,9 @@ function find_global(c::Conversion, x)
 end
 
 mentions_name(x, names) = x isa Symbol ? x in names : x isa Expr && any(part -> mentions_name(part, names), x.args)
+
+"The count of the places of the name `name` in the code `x`."
+count_name(x, name::Symbol) = x === name ? 1 : x isa Expr ? sum(part -> count_name(part, name), x.args; init = 0) : 0
 
 "The text of a type that the code names."
 function write_type!(c::Conversion, x)

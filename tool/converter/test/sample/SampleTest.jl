@@ -328,6 +328,7 @@ function test_forms()
     end
     @testset "branches that give values of two types, and a tuple without items" begin
         @test SampleProgram.count_chosen([4, 5], true) === 4 && SampleProgram.count_chosen([4, 5], false) === 3
+        @test SampleProgram.count_by_branch("bc", true) === 3 && SampleProgram.count_by_branch("bc", false) === 13 && SampleProgram.count_by_branch("abc", false) === 2.0
         @test SampleProgram.has_no_arguments() && !SampleProgram.has_no_arguments(1) && !SampleProgram.has_no_arguments(; size = 1)
     end
     @testset "a loop from the last value on, a part of a list, and a list of the same type" begin

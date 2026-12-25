@@ -184,7 +184,10 @@ function write_foreign_argument!(c::Conversion, type, x)
     end
     # Giulia keeps an array in its place while C has it, so the array itself stands for the address of its values.
     text = write_value!(c, use_whole_array(c, x))
-    return has_own_address(c, type) ? string("unsafe_convert(", write_address_type!(c, type), ", ", text, ")") : text
+    has_own_address(c, type) || return text
+    # Only the run knows the method for a value with an open type, and C needs an address with an exact type.
+    address = write_address_type!(c, type)
+    return string("unsafe_convert(", address, ", ", text, ")::", address)
 end
 
 "The array itself for the code `pointer(array)`, and each other code as it is."

@@ -109,8 +109,9 @@ end
 
 is_number_tuple(type) = type isa DataType && type <: Tuple && isconcretetype(type) && fieldcount(type) > 0 && all(is_foreign_number, fieldtypes(type))
 
-"The definitions of a declaration of C in a form that Giulia has. Only a struct with a tuple gets another form."
+"The definitions of a declaration of C in a form that Giulia has. Only a struct with a tuple gets another form, and a function gets the type of its result."
 function make_foreign_forms(definition::Definition, read_names::Set{Symbol}, part_names::Set{Symbol})
+    definition.kind === :method && return make_function_forms(definition)
     definition.kind === :struct || return [definition]
     type = Base.invokelatest(getglobal, definition.owner, definition.form.args[2])
     isbitstype(type) && any(is_number_tuple, fieldtypes(type)) || return [definition]
@@ -131,6 +132,53 @@ function make_foreign_forms(definition::Definition, read_names::Set{Symbol}, par
     values = [name => Expr(:tuple, [make_field_read(field.args[1]) for field in make_field_forms(type, name)]...) for name in read_tuples]
     return [make(:struct, make_struct_form(type, fields)); make(:method, make_constructor_form(type, tuples));
         isempty(values) ? Definition[] : make(:method, make_reader_form(type, values))]
+end
+
+"""
+The method of a declaration of a function of C, with the type of its result: `open_file(name, mode) = ccall(…)` becomes
+`open_file(name, mode)::Ptr{File} = ccall(…)`. Giulia then knows this type also for a call with arguments of an open type.
+
+A function that takes the address of letters gets a second method, `open_file(name::String, mode)`. C needs a value with an
+exact type. When only the run knows that a value is a text, the call selects this method.
+"""
+function make_function_forms(definition::Definition)
+    call = definition.form.args[1]
+    get_head(call) === :call && length(definition.form.args) == 2 || return [definition]
+    result = find_result_type(definition.owner, definition.form.args[2])
+    names = Set{Symbol}()
+    collect_text_names!(names, definition.owner, definition.form)
+    lists = [call.args[2:end]]
+    isempty(names) || push!(lists, [argument in names ? Expr(:(::), argument, String) : argument for argument in call.args[2:end]])
+    return map(lists) do arguments
+        signature = Expr(:call, call.args[1], arguments...)
+        form = Expr(definition.form.head, result === nothing ? signature : Expr(:(::), signature, result), definition.form.args[2:end]...)
+        Definition(:method, definition.owner, definition.file, definition.line, definition.written, form, definition.macro_name)
+    end
+end
+
+"The type of the result of a function whose last line is a call of C, or `nothing` for another function and for a call without a result."
+function find_result_type(owner::Module, body)
+    while get_head(body) in (:block, :return)
+        lines = filter(line -> !(line isa LineNumberNode), body.args)
+        isempty(lines) && return nothing
+        body = last(lines)
+    end
+    parts = get_head(body) === :call ? split_foreign_call(body.args[1], body.args[2:end]) : nothing
+    type = parts === nothing ? Cvoid : Core.eval(owner, parts[2])
+    return type === Cvoid ? nothing : type
+end
+
+"Put the names that a call of C in the code `x` takes as the address of letters into `found`."
+function collect_text_names!(found::Set{Symbol}, owner::Module, x)
+    x isa Expr || return nothing
+    parts = x.head === :call ? split_foreign_call(x.args[1], x.args[2:end]) : nothing
+    if parts !== nothing
+        for (type, value) in zip(parts[3], parts[4])
+            value isa Symbol && Core.eval(owner, type) in (Cstring, Ptr{Cchar}, Ptr{UInt8}) && push!(found, value)
+        end
+    end
+    foreach(part -> collect_text_names!(found, owner, part), x.args)
+    return nothing
 end
 
 make_struct_form(type::DataType, fields) = Expr(:struct, false, nameof(type), Expr(:block, fields...))

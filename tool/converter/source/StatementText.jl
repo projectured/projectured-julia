@@ -188,33 +188,70 @@ end
 
 """
 The branches of an `if`, without its `end`. The lines that the condition of an `elseif` needs
-stand in an `else`, because they run only when no branch before it does.
+stand in an `else`, because they run only when no branch before it does. `own_names` has the
+variables that each branch has for itself, as [`find_branch_names`](@ref) gives them.
 """
-function write_branches!(c::Conversion, x::Expr, goal::Goal, word::String)
+function write_branches!(c::Conversion, x::Expr, goal::Goal, word::String, own_names = find_branch_names(c, x))
     condition, lines = capture_lines!(() -> write_value!(c, x.args[1]), c)
     if word == "elseif" && !isempty(lines)
         write_line!(c, "else")
         append!(c.lines, indent_lines(lines))
         c.depth += 1
         write_line!(c, string("if ", condition))
-        write_other_branches!(c, x, goal)
+        write_other_branches!(c, x, goal, own_names)
         write_line!(c, "end")
         c.depth -= 1
         return nothing
     end
     append!(c.lines, lines)
     write_line!(c, string(word, " ", condition))
-    return write_other_branches!(c, x, goal)
+    return write_other_branches!(c, x, goal, own_names)
 end
 
-function write_other_branches!(c::Conversion, x::Expr, goal::Goal)
-    write_block!(c, x.args[2], goal)
-    length(x.args) == 3 && get_head(x.args[3]) === :elseif && return write_branches!(c, x.args[3], goal, "elseif")
+function write_other_branches!(c::Conversion, x::Expr, goal::Goal, own_names::Dict{Symbol, Bool})
+    write_branch!(c, x.args[2], goal, own_names)
+    length(x.args) == 3 && get_head(x.args[3]) === :elseif && return write_branches!(c, x.args[3], goal, "elseif", own_names)
     length(x.args) == 3 || goal !== nothing || return nothing
     write_line!(c, "else")
-    write_block!(c, length(x.args) == 3 ? x.args[3] : nothing, goal)
+    write_branch!(c, length(x.args) == 3 ? x.args[3] : nothing, goal, own_names)
     return nothing
 end
+
+"Write one branch. A variable of `own_names` keeps its name in the first branch that has it, and gets another one in each later branch."
+function write_branch!(c::Conversion, x, goal::Goal, own_names::Dict{Symbol, Bool})
+    before = c.locals
+    c.locals = copy(before)
+    for name in sort!(filter(name -> mentions_name(x, (name,)), collect(keys(own_names))))
+        own_names[name] && add_variable!(c, name, :let)
+        own_names[name] = true
+    end
+    write_block!(c, x, goal)
+    c.locals = before
+    return nothing
+end
+
+"""
+The variables that can have another name in each branch of the `if` statement `x`: only the branches name them, and
+each such branch gives them a value without a closure. The converter makes use of it for a variable with
+the form of [`make_branch_form`](@ref), so `dest` is `dest_2` in the second branch, and each of the two has
+an exact type. The value of an entry says whether a branch has the name already.
+"""
+function find_branch_names(c::Conversion, x::Expr)
+    isempty(c.forms) && return Dict{Symbol, Bool}()
+    branches = get_branches(x)
+    names = unique!(reduce(vcat, (find_scope_names(branch).assigned for branch in branches)))
+    return Dict{Symbol, Bool}(name => false for name in names if haskey(c.locals, name) && make_branch_form(c.locals[name]) in c.forms &&
+        has_own_branches(c, branches, name))
+end
+
+function has_own_branches(c::Conversion, branches::Vector{Any}, name::Symbol)
+    users = filter(branch -> mentions_name(branch, (name,)), branches)
+    return length(users) > 1 && all(branch -> name in find_scope_names(branch).assigned && !has_closure_write(branch, name), users) &&
+        sum(branch -> count_name(branch, name), users) == count_name(c.code, name)
+end
+
+"The code of each branch of an `if`, also of those behind an `elseif`."
+get_branches(x::Expr) = length(x.args) < 3 ? Any[x.args[2]] : Any[x.args[2]; get_head(x.args[3]) === :elseif ? get_branches(x.args[3]) : Any[x.args[3]]]
 
 "A condition that needs lines runs them before each pass, so the loop leaves with a `break`."
 function write_while!(c::Conversion, condition, body)
