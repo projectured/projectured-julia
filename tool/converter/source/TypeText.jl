@@ -286,13 +286,13 @@ function write_type_value!(c::Conversion, value)
         return string("typeof(", make_plain_name(named === nothing ? thing[2] : named[2]), ")")
     end
     is_plain = plain.name.wrapper === value
-    is_vector = plain.name.wrapper === Array && plain.parameters[2] === 1
-    if is_vector || library_name !== nothing || is_own_thing(c.names, thing)
-        is_vector || library_name !== nothing || add_need!(c, thing)
-        name = is_vector ? "Vector" : something(library_name, get_name(c.names, thing))
+    list_name = find_list_name(plain)
+    if list_name !== nothing || library_name !== nothing || is_own_thing(c.names, thing)
+        list_name === nothing && library_name === nothing && add_need!(c, thing)
+        name = list_name !== nothing ? list_name : something(library_name, get_name(c.names, thing))
         is_plain && return name
         own = find_own_variables(value)
-        parts = [write_type_part!(c, part, own) for part in plain.parameters[1:(is_vector ? 1 : count_needed_parameters(value))]]
+        parts = [write_type_part!(c, part, own) for part in plain.parameters[1:(list_name !== nothing ? 1 : count_needed_parameters(value))]]
         return isempty(parts) || parts == ["<:Any"] ? name : string(name, "{", join(parts, ","), "}")
     end
     add_reason!(c, get(TYPE_REASONS, thing[2], :library_type), get_label(thing))
@@ -301,6 +301,10 @@ function write_type_value!(c::Conversion, value)
     end
     return string(make_plain_name(thing[2]), is_plain ? "" : "{Any}")
 end
+
+"The name in Giulia of a type of lists with one dimension, or `nothing` for another type."
+find_list_name(plain::DataType) = plain.name.wrapper === Array && plain.parameters[2] === 1 ? "Vector" :
+    plain.name.wrapper === AbstractArray && plain.parameters[2] === 1 ? "AbstractVector" : nothing
 
 "Whether a type is the type of one function, such as `typeof(sum)`. Julia gives it a name with a `#`."
 is_function_type(type::DataType) = type <: Function && Base.issingletontype(type) && type.name.name === Symbol("#", nameof(type.instance))

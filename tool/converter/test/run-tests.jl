@@ -15,7 +15,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     TestOrigin, TestRow, DayRecord, ReplacementUse, run_julia_test, find_julia_outcome, compare_test_outcomes, is_same_outcome, count_day, make_definition_rows,
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
-    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need,
+    convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!,
     send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, read_operation_slot,
     find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
 
@@ -233,6 +233,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test startswith(get_sample(:repeat_letter).text, "function repeat_letter(letter::String; length_2::Int = 2)\n")
         @test occursin("repeat_letter(\"b\"; length_2 = 3)", get_sample(:repeat_twice).text)
         # The empty union is below each type, and it is none of them.
+        for (type, text) in ((AbstractVector, "AbstractVector"), (AbstractVector{Int}, "AbstractVector{Int}"), (AbstractVector{<:Integer}, "AbstractVector{<:Integer}"), (Vector{Any}, "Vector{Any}"))
+            conversion = Conversion(SAMPLE.names, SampleProgram)
+            @test write_type_value!(conversion, type) == text && write_supertype!(conversion, type) == text && isempty(conversion.reasons)
+        end
+        @test (conversion = Conversion(SAMPLE.names, SampleProgram); write_type_value!(conversion, AbstractMatrix{Int}); keys(conversion.reasons) == Set([Reason(:library_type, "AbstractArray")]))
         @test Reason(:library_type, "Union{}") in keys(get_sample(:get_empty_type).reasons) && !occursin("Tuple", get_sample(:get_empty_type).text)
         # An atomic field is a plain one, because the tasks share one thread. A change of a field has no plain form.
         @test get_sample(:Turn).text == "mutable struct Turn\n    name::String\n    count::Int\nend"
