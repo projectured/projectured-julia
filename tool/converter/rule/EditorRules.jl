@@ -35,8 +35,9 @@ get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src",
 
 "The parts of the editor that a run can take, by the tests that choose them."
 const EDITOR_PARTS = Dict(
+    # No test calls `make_smaller_graph`, but `compare-cell-graphs.jl` does.
     "cells" => ProgramPart(
-        [:test_cell, :test_cell_example, :test_cell_fault_scope, :test_cell_writer_check, :test_untracked_cell],
+        [:test_cell, :test_cell_example, :test_cell_fault_scope, :test_cell_writer_check, :test_untracked_cell, :test_cell_graph, :make_smaller_graph],
         get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age]),
     "thin chain" => ProgramPart([:test_recorded_calls, :test_small_calls], [EditorThinChainTest], [joinpath(@__DIR__, "EditorThinChainTest.jl")]))
 

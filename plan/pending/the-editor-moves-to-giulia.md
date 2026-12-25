@@ -264,11 +264,16 @@ while the test runs, a docstring, or a measure of time.
   [section 13](#13-the-features-that-no-plan-had), and the plan of the macros. Each one has its own steps and its own
   approval by the owner.
   *Done when* all seven are done. Steps 3 and 4 below start earlier, as soon as the plans that they need are done.
-- [ ] **Step 3: the cells.** `source/kernel/cell` has 1,820 lines, and its tests have 1,658.
+- [x] **Step 3: the cells** (done 2026-12-25). `source/kernel/cell` has 1,820 lines, and its tests have 1,658.
   *Done when* 420 of the 459 checks of the cells give the result of Julia: the 350, the 47 with the print and the 23 with the
   search. The 26 with tasks follow when plan E has its tasks. Each of the other 13 has a reason that the owner accepted, or
   another form in both languages. For 10,000 random graphs of cells with random writes, the values and the number of
   computations must also be equal.
+  *Reached:* 444 of the 453 checks that both languages have give the result of Julia ([section 21](#21-the-tests-of-the-cells-run-in-giulia)).
+  The 10,000 random graphs are equal, and the cost of `_get_computing_stack` is measured ([section 22](#22-the-random-graphs-of-cells)).
+  *Still waits:* the last 9 checks, all in the test "a struct of untracked cells", need an own `getproperty` and a struct type
+  without its parameters as a value (step 4 of plan B). The checks with tasks pass with all tasks on one thread, and the run
+  with more threads waits for step 5 of plan E.
   *Needs* the steps of A, B and C that section 16 of the plan of the calls names, step 2 of the plan of the operations for
   `c[]`, and an answer for the three needs that [section 14](#what-the-cells-wait-for) found.
 - [ ] **Step 4: the thin chain.** A JSON document in a window, from a key press to the new picture. In Julia, 572 methods
@@ -1281,7 +1286,7 @@ Julia source, because each computation would then open a scope in Julia too.
 
 Giulia now knows the type of the list. So it refuses two methods that it accepted before, `_record_read!` and `is_computation_running`: they call `isempty` for an array, which comes with part 5.2 of plan A.
 
-**A cost.** `_get_computing_stack` makes a new empty list for each read outside of a computation. In Julia, a task makes it one time. Step 3 must measure this.
+**A cost.** `_get_computing_stack` makes a new empty list for each read outside of a computation. In Julia, a task makes it one time. [Section 22](#the-cost-of-a-read) has the measure: 3.5 ns for each such read, and the read is as fast as in Julia.
 
 ### The tasks
 
@@ -1419,7 +1424,65 @@ The two other tests wait for a part of the language, and they need no decision i
 - **An idea that is not built:** the report sends only what changed after its first request, as an agent does with `set`. A report makes about ten requests with the whole text now.
 - **The load of the library** into an empty store of c92e9c597 needs 75 s, and a round of the cells needs 50 s on a copy of a store that has the library.
 
-## 22. The methods of a key press run in Giulia
+## 22. The random graphs of cells
+
+> **Status (2026-12-25):** on `main` since 2026-12-25 (69196b514), measured with Giulia a18ba6662 and 5d3e31b6d.
+
+**The goal.** For 10,000 random graphs of cells with random steps, each value and the count of the computations of each cell are equal in Julia and in Giulia. This is the last part of step 3.
+
+**The result.** All 10,000 graphs give the same text in both languages. No fault of Giulia came out of them. A new run needs 15 seconds, with a store that has the part `cells`.
+
+- [x] **The graphs.** [CellGraphTest.jl](../../test/kernel/cell/CellGraphTest.jl) makes a graph from a seed and runs it. The converter takes the file to Giulia as each other test.
+- [x] **The comparison.** [compare-cell-graphs.jl](../../tool/converter/compare-cell-graphs.jl) runs the seeds in both languages, and makes the smallest graph for a difference. [The guide](../../documentation/guide/converter-guide.md#compare-the-cells-on-random-graphs) says how to run it.
+- [x] **The control.** The tool breaks one rule of the cells in Giulia and compares again. It must find each broken rule.
+- [x] **The cost of `_get_computing_stack`.**
+
+**The checks before the land:**
+
+- [x] A full conversion of the part `cells` with the rules of this branch into a new store, and the comparison on it: 10,000 graphs, 0 with a difference, and the control finds all four broken rules. It ran two times: with Giulia a18ba6662, and after the merge of `main` with Giulia 5d3e31b6d, the fixed commit of the converter. With the second one, 89 of the 90 tests of the part are accepted and pass, with the two new ones.
+- [x] The kernel suite: 94 parts done, 5,744 pass, 0 fail, 0 error, 5 broken. `test_cell_graph` is its only new part.
+- [x] The word of the owner for the land, on 2026-12-25.
+
+### The design
+
+- **A graph** has 3 to 12 cells, and 1 of 25 graphs has 36 to 43, because a cell with more than 32 dependencies finds its repeated reads in another way. A cell has one of seven kinds: `ReactiveCell` with `Any`, `Int`, `Float64` or `String`, `UntrackedCell`,
+  `MutableCell` and `ImmutableCell`. It holds a value or one of twelve computations: a choice between two cells, a repeated read, an exception, a catch, `peek`, a read without a record, a provisional value, a cell that the computation makes, and others.
+- **The 8 to 32 steps** are writes, writes of the value that the cell has, reads, invalidations, new computations, new cells, and a run that computes the provisional values again. 1 of 40 graphs collects the old cells.
+- **The text of a run** has a line for each step: its answer, which cells are valid, and the count of the computations of each cell since the start. So the first line with a difference names the step.
+- **The random numbers** come from a function of the test file, because the generators of the two languages differ.
+- **One language alone** also has a question: a graph in which no computation asks about the past must give the values that a new graph with the same definitions gives. `test_cell_graph()` asks this for 300 graphs in each run of the kernel suite. All 10,000 graphs of this kind passed in Julia one time.
+
+### The control
+
+The tool compares 300 graphs for each broken rule:
+
+| The broken rule | Graphs that differ |
+|---|---:|
+| a new value of a computation does not reach the readers that wait for a check | 36 |
+| a write of the same plain value reaches the readers | 49 |
+| a write marks only the direct readers | 72 |
+| only an integer is a plain value | 40 |
+
+### The cost of a read
+
+The time and the instructions for one read of a `ReactiveCell{Int}`, as the difference between a run with 41 million reads and one with 1 million:
+
+| The read | Giulia | Giulia without the new list | Julia |
+|---|---:|---:|---:|
+| `peek(cell)` | 1.7 ns, 41 instructions | 1.7 ns, 41 | 1.0 ns, 27 |
+| `cell[]` outside of a computation | 7.8 ns, 126 | 4.3 ns, 88 | 7.2 ns, 207 |
+| `cell[]` in a computation with 10 reads, with its part of the computation | 97 ns, 2,359 | 95 ns, 2,344 | 64 ns, 1,774 |
+
+The new list costs 3.5 ns for each read outside of a computation. Such a read is about as fast as in Julia, so the replacement stays as it is. The faster form is a replacement of `_record_read!` that asks the scoped value itself.
+
+### What the graphs found
+
+- **A fault of the cells in Julia.** After a cycle of cells, a write of a cell that the cycle read gives a `StackOverflowError`. Each cell of the cycle is failed and is a reader of the next one, and `_mark_readers_maybe_invalid!` walks through a failed reader and changes no state.
+  So the walk has no end. [cell.md](../../documentation/package/kernel/cell.md#a-cycle) says that the editor goes on after a cycle. This branch does not repair it: a graph with a cycle does only reads after it. When the repair is on `main`, the field `has_cycle` of the test file goes away.
+- **Three forms that the test file avoids.** The converted program can not take `length` of a `String`, `item in (a, b, c)` with a tuple, and `>>`. The file uses `ncodeunits`, written comparisons and `>>>`.
+- **The memory of a conversion.** Julia with all packages of the editor and the two servers need 4 to 5 GB for the part `cells`. With `--heap-size-hint=1500M`, 4 GB and one core were enough. The conversion then took 11 minutes, and more than 2 of them compiled the packages.
+
+## 23. The methods of a key press run in Giulia
 
 > **Status (2026-12-25):** the owner approved this first part of step 4 on 2026-12-25. It is on the branch `thin-chain-tests`, and not on `main`.
 
