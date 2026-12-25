@@ -62,13 +62,13 @@ function measure_folder_parts(program::JuliaProgram, way::Symbol)
     return sort!(collect(parts))
 end
 
-"The rows of the size for one way to an executable. The archive is `tar` with `zstd -19`."
+"The rows of the size for one way to an executable. The archive is the one of a release: `tar` with `xz -6`."
 function measure_size(program::JuliaProgram, way::Symbol, label)
     bundle, files = get_bundle_folder(program, way), get_program_files(program, way)
     # A run keeps machine code in this folder. A person does not get it.
     rm(joinpath(bundle, "share", "julia", "cache"); recursive = true, force = true)
-    archive = tempname() * ".tar.zst"
-    run(pipeline(`tar -c -C $(dirname(bundle)) $(basename(bundle))`, `zstd -q -19 -T2 -o $archive`))
+    archive = tempname() * ".tar.xz"
+    run(pipeline(`tar -c -C $(dirname(bundle)) $(basename(bundle))`, `xz -6 -T4 -c`, archive))
     parts = read_code_parts(bundle)
     rows = TableRow[MeasuredRow("Size", name, "bytes", label, [Float64(value)]) for (name, value) in [
         "the executable, with its image" => sum(filesize, files),

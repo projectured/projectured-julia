@@ -15,7 +15,7 @@
 # --compare=<file>    the `rows.tsv` of another run. The command then names each number that does not agree with it.
 #
 # The command runs from a commit, because it copies the packages from git. It writes no number when two forms of the program give another
-# document or another picture. It needs `perf`, `size`, `taskset` and `zstd`.
+# document or another picture. It needs `perf`, `size`, `taskset`, `strip` and `xz`.
 
 foreach(name -> include(joinpath(@__DIR__, "measure", name)),
     ["ProcessMeasure.jl", "JuliaPackage.jl", "JuliaExecutable.jl", "MeasureTable.jl", "MeasureRows.jl", "JuliaEdits.jl"])
