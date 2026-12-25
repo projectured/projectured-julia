@@ -224,6 +224,10 @@ function test_forms()
         @test SampleProgram.measure_text(SampleProgram.Scale(3), "ab") == 6
     end
 
+    @testset "a value in a tuple" begin
+        @test SampleProgram.is_vowel('e') && !SampleProgram.is_vowel('x')
+    end
+
     @testset "names" begin
         @test SampleProgram.repeat_twice() == "aabbb"
     end

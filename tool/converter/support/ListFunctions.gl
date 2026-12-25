@@ -113,3 +113,11 @@ function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
     end
     return narrow
 end
+
+# `item in items` for a tuple, such as `mode in (:light, :dark)`.
+function Base.in(item, items::Tuple)::Bool
+    for place in 1:length(items)
+        items[place] == item && return true
+    end
+    return false
+end

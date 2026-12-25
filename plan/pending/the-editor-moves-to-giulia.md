@@ -1416,3 +1416,47 @@ The two other tests wait for a part of the language, and they need no decision i
   the work on the first load in Giulia: a measure there in the same night found that the list of the faults takes 64 % of the time of a first load, and a trial made it 15 % shorter.
 - **An idea that is not built:** the report sends only what changed after its first request, as an agent does with `set`. A report makes about ten requests with the whole text now.
 - **The load of the library** into an empty store of c92e9c597 needs 75 s, and a round of the cells needs 50 s on a copy of a store that has the library.
+
+## 22. The methods of a key press run in Giulia
+
+> **Status (2026-12-25):** the owner approved this first part of step 4 on 2026-12-25. It is on the branch `thin-chain-tests`, and not on `main`.
+
+**The goal.** Each method of the thin chain that Giulia can run gives the same result as in Julia for the values of a real key press, or this section says what it waits for.
+
+### The tests
+
+- [x] **A record of the key press.** A script puts a recorder around each method of the list that can run, and Julia runs the key press of [EditorThinChain.jl](../../tool/converter/rule/EditorThinChain.jl). The record has the arguments and the result of each call. Up to three different calls of a method become checks.
+- [x] **The checks are plain source.** [EditorThinChainTest.jl](../../tool/converter/rule/EditorThinChainTest.jl) has a test set for each method, with the text of the values. `test_recorded_calls` has the recorded calls. `test_small_calls` has the methods whose recorded values hold a closure, a table or a large document, with small values that a person chose.
+- [x] **The part `thin chain` of the rules** gives these tests to both languages. So the daily run has them too.
+
+These points are proposals of the assistant:
+
+- The script that records the calls stays out of the repository. The checks are source, and a person changes them as each other test.
+- The tests are in the folder of the rules and in no test package. Only the converter needs them, because the suites of the editor test the same methods in Julia with more values.
+
+### The result
+
+The 127 test sets have 254 checks. All of them pass in Julia.
+
+| Giulia | Same result | Wait | Stop | Another result |
+|---|---:|---:|---:|---:|
+| `main`, 316024ac5 (2026-12-25) | 23 (40 checks) | 104 | 0 | 0 |
+
+A test waits when Giulia does not have a method that the test calls. **No test gives another result than Julia.**
+
+### What the tests wait for
+
+- **The own `getproperty` and `setproperty!`.** Each document type has them. The method `get_reference_tail(path) = path.tail` alone holds 36 tests.
+- **The constructors of the documents.** They need `new{typeof(a), typeof(b)}(a, b)`, and a union of types as a value.
+- **`get_stored_value`.** Each constructor calls it. It needs `eachindex`, `eltype`, `isassigned`, `isbitstype` and `map` of the library.
+- **`==` with a written result type.** Giulia needs `::Bool` for an own `==` that compares open values, and the converter does not write it yet.
+
+### The function `in` of a tuple
+
+`main` of Giulia has no `in` for a tuple. The converter did not read this message, so the report counted such methods as accepted. Two changes correct it:
+
+- [x] The converter reads "there is no method in(…)" as a gap of the library.
+- [x] The support functions have `in(item, items::Tuple)`. The converter leaves it out when the library of Giulia has it.
+
+With both, Giulia 316024ac5 accepts 8,921 of 15,802 methods, and 353 of the 556 methods of the key press. This count has no package `ProjecturedBench`, which has 11 methods. Six methods counted as accepted before and are refused now, such as `in` for a character in a text.
+

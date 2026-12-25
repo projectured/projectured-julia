@@ -27,6 +27,7 @@ The library of a checkout of Giulia.
 - `names`: the names of all its things. A thing of the program with such a name gets another one.
 - `functions`: its functions by their names.
 - `types`: the names of its structs, each with the count of its type parameters.
+- `operations`: its methods of the functions of the language, such as `in(Any,Vector{Any})`.
 - `long_numbers`: the long numbers of its things and of its methods, which stay as they are.
 - `support`: the text of the support functions that the library does not have.
 - `support_names`: their names. `names`, `functions` and `types` have them too.
@@ -36,12 +37,13 @@ struct GiuliaLibrary
     names::Set{String}
     functions::Dict{String, LibraryFunction}
     types::Dict{String, Int}
+    operations::Set{String}
     long_numbers::Set{String}
     support::Vector{String}
     support_names::Set{String}
 end
 
-GiuliaLibrary(folder = "") = GiuliaLibrary(folder, Set(), Dict(), Dict(), Set(), String[], Set())
+GiuliaLibrary(folder = "") = GiuliaLibrary(folder, Set(), Dict(), Dict(), Set(), Set(), String[], Set())
 
 "The start of a definition in the files of a program: its kind, its name and its short number."
 const DEFINITION_HEAD = r"^(mutable struct|struct|abstract type|const|function) ([A-Za-z0-9_!]+)([₀-₉]+)"
@@ -51,12 +53,32 @@ read_giulia_library(giulia_file::String) = add_support_files!(read_library_files
 
 const SUPPORT_FOLDER = joinpath(@__DIR__, "..", "support")
 
-"Add the definitions of the support files in `folder` whose names the library does not have."
+"The start of a method of a function of the language."
+const OPERATION_HEAD = r"^function Base\.([^\s(]+)\("
+
+"The slot of the method of a function of the language that starts with `line`, such as `in(Any,Vector{Any})`. A type parameter counts as `Any`."
+function read_operation_slot(line::AbstractString)
+    head = match(OPERATION_HEAD, line)
+    arguments, _ = split_signature(line[ncodeunits(head.match)+1:end])
+    types = join([occursin("::", argument) ? last(split(argument, "::")) : "Any" for argument in arguments], ",")
+    parameters = match(r" where \{(.*)\}$", line)
+    for parameter in (parameters === nothing ? [] : split_types(parameters[1]))
+        types = replace(types, Regex(string("\\b", match(r"^\w+", parameter).match, "\\b")) => "Any")
+    end
+    return string(head[1], "(", types, ")")
+end
+
+"Add the definitions of the support files in `folder` that the library does not have. A name of the library is enough, and for a function of the language the types also count."
 function add_support_files!(library::GiuliaLibrary, folder::String)
     old_names = copy(library.names)
     for file in filter(endswith(".gl"), readdir(folder; join = true))
         push!(library.support, string("# group converter/", basename(file)))
         for text in split(read(file, String), "\n\n"; keepempty = false)
+            operation = match(r"^function Base\..*$"m, text)
+            if operation !== nothing
+                read_operation_slot(operation.match) in library.operations || push!(library.support, strip(text))
+                continue
+            end
             head = match(r"^(struct|function) ([A-Za-z0-9_!]+)(.*)$"m, text)
             (head === nothing || head[2] in old_names) && continue
             push!(library.support, strip(text))
@@ -77,6 +99,7 @@ function read_library_files(folder::String)
     for (root, _, files) in walkdir(folder), file in files
         endswith(file, ".gl") || continue
         for line in eachline(joinpath(root, file))
+            occursin(OPERATION_HEAD, line) && push!(library.operations, read_operation_slot(line))
             head = match(DEFINITION_HEAD, line)
             head === nothing && continue
             push!(library.names, head[2])

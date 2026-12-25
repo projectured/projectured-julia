@@ -27,6 +27,9 @@ for name in KERNEL_TEST_PACKAGES
     @eval import $(Symbol(name))
 end
 
+# The tests of the methods that a key press runs. They are only for the converter, so they are in no package.
+include(joinpath(@__DIR__, "EditorThinChainTest.jl"))
+
 get_editor_modules(names) = Module[getglobal(Main, Symbol(name)) for name in names]
 get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src", string(name, ".jl")) for name in names]
 
@@ -34,7 +37,8 @@ get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src",
 const EDITOR_PARTS = Dict(
     "cells" => ProgramPart(
         [:test_cell, :test_cell_example, :test_cell_fault_scope, :test_cell_writer_check, :test_untracked_cell],
-        get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age]))
+        get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age]),
+    "thin chain" => ProgramPart([:test_recorded_calls, :test_small_calls], [EditorThinChainTest], [joinpath(@__DIR__, "EditorThinChainTest.jl")]))
 
 "The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, and `test/kernel/cell` for its tests."
 function find_editor_area(path::String)

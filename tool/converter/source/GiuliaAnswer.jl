@@ -250,15 +250,25 @@ end
 """
 The call that no method of the library of Giulia takes, such as `isempty(Vector{Int})`, or
 `nothing` when the message says something else. In Julia the program can have a method for this
-call. Giulia did not get this method then, so the message says nothing about the library.
+call. Giulia did not get this method then, so the message says nothing about the library. For a
+function of the language, such as `in`, the message has the word `method`.
 """
 function find_library_gap(program::ConvertedProgram, message::String)
+    operation = match(r"^there is no method ([^\s(]+)\(", message)
+    if operation !== nothing
+        name, types = operation[1], split_arguments(message[ncodeunits(operation.match)+1:end])
+        isdefined(Base, Symbol(name)) && getglobal(Base, Symbol(name)) isa Function || return nothing
+        return find_missing_method(program, name, types)
+    end
     found = match(r"^there is no ((\w+!?)\((.*)\)); ", message)
     found !== nothing && haskey(program.names.library.types, found[2]) && return String(found[1])
     found !== nothing && haskey(program.names.library.functions, found[2]) || return nothing
-    types = [find_julia_type(program.names, part) for part in split_types(found[3])]
-    return has_own_method(program.names, getglobal(Base, Symbol(found[2])), types) ? nothing : String(found[1])
+    return find_missing_method(program, found[2], split_types(found[3]))
 end
+
+"The call `name(types...)` of a function of Julia, or `nothing` when the program has a method for it. The types have the names of Giulia."
+find_missing_method(program::ConvertedProgram, name::AbstractString, types) =
+    has_own_method(program.names, getglobal(Base, Symbol(name)), [find_julia_type(program.names, type) for type in types]) ? nothing : string(name, "(", join(types, ", "), ")")
 
 "The type of Julia for a type in a message of Giulia, such as `Vector{Box}`, or `Any` when the converter does not know it."
 function find_julia_type(names::ProgramNames, text::AbstractString)

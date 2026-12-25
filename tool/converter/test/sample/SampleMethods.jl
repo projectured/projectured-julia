@@ -50,6 +50,8 @@ Base.isempty(texts::Texts) = length(texts.items) == 0
 get_width(text::String) = isempty(text) ? 0 : max(ncodeunits(text), LIMIT)
 get_largest(a::Int, b::Int, c::Int, d::Int) = max(a, b, c, d)
 get_mixed(a::Int, b::Float64) = max(a, b)
+is_vowel(letter::Char) = letter in ('a', 'e', 'i', 'o', 'u')
+has_letter(text::String, letter::Char) = letter in text
 is_continuation(label::Label) = isempty(label.text) || isempty(Texts(["a"]))
 
 call_newest(box::Box) = Base.invokelatest(get_area, box) + @invokelatest(get_area(box))

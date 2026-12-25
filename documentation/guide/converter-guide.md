@@ -40,7 +40,9 @@ has no other reason. So the numbers of the calls with types are lower limits.
 [support](../../tool/converter/support/) of the converter. They have two kinds: functions of Julia that the
 library does not have yet, such as `sum`, and helpers that the text of the converter calls, such as
 `append_part!`. When the library gets a function with the same name, the converter leaves its own one out. The
-tests of the converter run these files in Julia, and compare each function with that of Julia.
+tests of the converter run these files in Julia, and compare each function with that of Julia. A support file can also give
+a function of the language a method, such as `Base.in(item, items::Tuple)`. The converter leaves it out when
+the library has a method for the same types.
 
 Giulia takes the library from the last commit of the checkout. When the folder `library` has a
 change without a commit, the tool stops.
@@ -151,8 +153,13 @@ program, and nothing can call it.
 ### Take a part of the program
 
 A part has the tests that choose it. The rules name the parts, and
-[EditorRules.jl](../../tool/converter/rule/EditorRules.jl) has the part `cells`. The
-converter takes the tests and each definition that they reach by the names in the code. A method of
+[EditorRules.jl](../../tool/converter/rule/EditorRules.jl) has two parts:
+
+- `cells` has the tests of the cells from the test package of the kernel.
+- `thin chain` has the tests of [EditorThinChainTest.jl](../../tool/converter/rule/EditorThinChainTest.jl). They
+  call the methods of [the list with this name](#count-the-methods-of-one-use) one by one.
+
+The converter takes the tests and each definition that they reach by the names in the code. A method of
 a reached function stays out when one of its arguments has a type whose values no code of
 the part can make.
 
@@ -308,6 +315,11 @@ without a window. [editor-thin-chain.md](../../tool/converter/editor-thin-chain.
 - [EditorThinChain.jl](../../tool/converter/rule/EditorThinChain.jl) is the use. Julia runs it and records the lines that ran.
 - [EditorThinChain.txt](../../tool/converter/rule/EditorThinChain.txt) has the names of the methods. The tool
   `write-method-list.jl` writes it.
+
+A list only counts. [EditorThinChainTest.jl](../../tool/converter/rule/EditorThinChainTest.jl) shows that the methods give
+the same results in both languages. Each test set there has the name of its method. The function
+`test_recorded_calls` has the values and the results of a key press in Julia, and `test_small_calls` has values that a
+person chose. When Giulia accepts more methods of the list, give them a test set in this file.
 
 The code that a macro makes keeps the lines of the code that the macro quotes. So a line of quoted code does not
 show that its method ran, and the tool counts a method only by its other lines.
