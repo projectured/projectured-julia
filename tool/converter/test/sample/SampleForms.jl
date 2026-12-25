@@ -830,6 +830,31 @@ function check_shelves(types)
     return Any[check_shelf(shelf, type) for shelf in shelves for type in types]
 end
 
+# ── a type that only the run knows, as a function ──
+
+abstract type Record end
+
+struct Note <: Record
+    text::String
+    size::Int
+end
+
+struct Bundle{K, V} <: Record
+    name::V
+    Bundle{K}(name) where {K} = new{K, typeof(name)}(name)
+end
+
+"A copy of a record. Its type is called with the values of its fields."
+function copy_record(record::Record)
+    type = typeof(record)
+    values = Any[getfield(record, name) for name in fieldnames(type)]
+    base = Base.typename(type).wrapper
+    return (record isa Bundle ? base{type.parameters[1]} : base)(values...)
+end
+
+make_filled(kind::Type, type::Type, value) = kind{type}(value)
+fill_holder(kind::Type, value) = make_filled(kind, value isa Int ? Any : typeof(value), value)
+
 # ── lists as arguments ──
 
 count_others(first, others...) = (first, length(others))

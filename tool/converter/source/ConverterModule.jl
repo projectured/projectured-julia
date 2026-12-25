@@ -35,6 +35,8 @@ The work has these steps, one fragment or more for each:
 - [`GiuliaAnswer.jl`](GiuliaAnswer.jl), [`RunnableCount.jl`](RunnableCount.jl) and
   [`ReportWriter.jl`](ReportWriter.jl) — give the text to a new store of Giulia, count
   the methods that can run, compare the answer with the table, and write the report.
+- [`ListConstructor.jl`](ListConstructor.jl) — the methods that make a value of a struct from a
+  list, which the Julia program does not have.
 - [`ThingNumber.jl`](ThingNumber.jl) and [`StoreProgram.jl`](StoreProgram.jl) — give each
   definition the same number in each run, and put the program into a branch of a store.
 - [`TestOutcome.jl`](TestOutcome.jl), [`DayRecord.jl`](DayRecord.jl) and
@@ -53,7 +55,7 @@ using Base.ScopedValues: ScopedValues, ScopedValue
 using Dates: today
 using SHA: sha256
 
-export ProgramRules, ProgramPart, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
+export ProgramRules, ProgramPart, ListConstructor, read_giulia_library, convert_program, ask_giulia, write_report, put_program_into_store, write_day_reports,
     find_run_methods, write_method_list
 
 include("LanguageTable.jl")
@@ -70,6 +72,7 @@ include("SessionCode.jl")
 include("TestCheck.jl")
 include("Replacement.jl")
 include("ComputedConstant.jl")
+include("ListConstructor.jl")
 include("DefinitionText.jl")
 include("TestPart.jl")
 include("ElementType.jl")

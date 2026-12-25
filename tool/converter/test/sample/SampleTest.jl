@@ -277,6 +277,12 @@ function test_forms()
         @test [SampleProgram.describe_type(type) for type in Any[SampleProgram.Box, Int]] == [(SampleProgram.Box, 1, :Box), (Int, 0, :Int64)]
         @test SampleProgram.make_type_list(Any, 1) == Any[1] && SampleProgram.name_type(Int, 2) == (2, Int)
     end
+    @testset "a type that only the run knows, as a function" begin
+        records = Any[SampleProgram.Note("a", 2), SampleProgram.Bundle{SampleProgram.Box}("b"), SampleProgram.Bundle{Int}(3)]
+        copies = [SampleProgram.copy_record(record) for record in records]
+        @test copies == records && copies[2] isa SampleProgram.Bundle{SampleProgram.Box, String} && copies[3] isa SampleProgram.Bundle{Int, Int}
+        @test SampleProgram.fill_holder(SampleProgram.Holder, 1) isa SampleProgram.Holder{Any} && SampleProgram.fill_holder(SampleProgram.Holder, "a") isa SampleProgram.Holder{String}
+    end
     @testset "lists as arguments" begin
         @test SampleProgram.count_others(1) === (1, 0) && SampleProgram.count_others("a", 2, "b") == ("a", 2)
         @test SampleProgram.count_all([4, 5, 6]) === (4, 2) && SampleProgram.count_twice([4, 5], "x") == ("x", 4)

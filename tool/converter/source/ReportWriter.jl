@@ -104,9 +104,10 @@ end
 
 function write_kinds(io::IO, definitions, good, lower, upper)
     println(io, "## The definitions\n")
-    is_made(converted) = converted.definition.macro_name !== nothing
+    is_made(converted) = !(converted.definition.macro_name in (nothing, ADDED))
     groups = ["methods that a person wrote" => is_written_method,
         "methods that a macro of the program made" => converted -> converted.definition.kind === :method && is_made(converted),
+        "methods that the converter added, and Julia does not have" => converted -> converted.definition.macro_name === ADDED,
         "structs" => converted -> converted.definition.kind === :struct,
         "abstract types" => converted -> converted.definition.kind === :abstract_type,
         "constants" => converted -> converted.definition.kind === :constant,

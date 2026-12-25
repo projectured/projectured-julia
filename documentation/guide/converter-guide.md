@@ -254,6 +254,17 @@ const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(no
 The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
 value only with `return`, also in the text of a replacement.
 
+An added method has its arguments behind its name. First define the function without a method in the rules of the
+program, as [EditorRules.jl](../../tool/converter/rule/EditorRules.jl) does. Then other definitions can name it:
+
+```
+# adds SampleProgram.make_typed_holder(::Type{Holder}, ::Type{V}, value)
+# Giulia has no type whose name only the run knows.
+function make_typed_holder(::Type{Holder}, ::Type{V}, value) where {V}
+    return Holder{V}(value)
+end
+```
+
 A replacement can do less than its definition. Then it must stop the run where the difference starts, and
 its reason must say what is missing. In the editor, these are four definitions:
 
@@ -263,6 +274,41 @@ its reason must say what is missing. In the editor, these are four definitions:
 | `get_stored_value`, which prepares each value before a field stores it | A new list for a list or a tuple with names that holds a referenced document. The run stops there with an error that names the function. In a print, a key press and the tests of the key press, no value needs a new list. |
 | `_convert_losslessly`, which converts a value that does not have the type of its field | Each conversion but one: a number for an `Int` or a `Float64`, also in a union with `Nothing`. The run stops there with an error that names the function. A text for a field of the type `SubString` gets the error of a wrong type, and Julia converts it. No document of the editor has such a field. |
 | `_record_declared_type_mismatch!`, which writes down a wrong type for `collect_declared_type_mismatches` | The whole function, because Giulia does not give the calls that wait outside of a `catch`. The run stops with an error that names the function. Nothing in the editor calls `collect_declared_type_mismatches`. |
+
+### Call a type that only the run knows
+
+The editor copies a document with a call of its type, `base(arguments...)`, and only the run knows this type. Giulia
+does not have such a call. So the converter writes one method for each struct below a type that the rules name:
+
+```
+function make_from_values(::Type{<:JsonString}, values::Vector{Any})
+    if !(length(values) == 3)
+        error("make_from_values: a JsonString takes 3 values")
+    end
+    return JsonString(values[1], values[2], values[3])
+end
+```
+
+The rules name the function, the type and the count of the type parameters that a copy keeps:
+`list_constructor = ListConstructor(module, :make_from_values, Document, count_schema_parameters)`. A replacement
+calls the function in the place of `base(arguments...)`. The report counts these methods in a row of their own,
+because the Julia program does not have them.
+
+A cell with another type has the same problem, as in `K{V}(value)`. The function `make_typed_cell(K, V, value)` has
+one method for each of the three types of a cell. These are added methods in the file with the replacements.
+
+Three points are different from Julia:
+
+- **A new document needs a method.** The converter writes it for each document of the editor. When a person adds a
+  document in Giulia by hand, this person must also write its `make_from_values`. Without it, a copy of the document
+  stops, because no method fits.
+- **Another error.** When no constructor takes the values, Julia throws a `MethodError`. With a wrong count of values,
+  `make_from_values` stops with an error that names the document.
+- **The same constructor.** The method calls the constructor with the values, and the run selects it by the values, as in Julia.
+
+These methods and their replacements become unnecessary when Giulia finds the constructor of a type in the run. That is
+step 4.5 of its plan for types, together with a call with a list of values, `f(items...)`. Then remove
+`list_constructor` from the rules, the methods of `make_typed_cell` and the five replacements that call them.
 
 ### Write a session as code
 

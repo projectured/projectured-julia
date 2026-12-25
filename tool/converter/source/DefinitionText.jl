@@ -46,6 +46,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     reader = write_sessions!(read_program_definitions(rules))
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
+    append!(reader.definitions, make_list_constructors(rules, reader.definitions))
     definitions, tests = split_tests(rules, reader.definitions)
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)

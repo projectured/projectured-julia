@@ -595,11 +595,38 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             definitions = [converted.definition for converted in SAMPLE.definitions]
             @test_throws "the program has SampleProgram.LEVEL already" make_added_definitions(definitions, [known])
             @test isempty(make_added_definitions(definitions, [other]))
+            # An added method needs a function without a method.
+            write(path, "# adds SampleProgram.get_side(shape::Shape)\n# a reason\nfunction get_side(shape::Shape)\n    return 1\nend\n")
+            @test_throws "the rules must define the function SampleProgram.get_side without a method" make_added_definitions(definitions, read_replacements([path]))
         end
         added = get_use(FORMS, "SampleProgram._OPEN_SECTIONS")
         @test added.state === :used && added.hash == ""
         @test startswith(get_sample(:_OPEN_SECTIONS, FORMS).text, "const _OPEN_SECTIONS = ScopedValue{") && is_accepted(get_sample(:_OPEN_SECTIONS, FORMS))
         @test occursin("| `SampleProgram._OPEN_SECTIONS` | added | - |", sprint(write_replacements, FORMS, GiuliaAnswer("0000000", make_verdicts(FORMS), String[])))
+    end
+
+    @testset "a struct from the list of its values" begin
+        made = [converted for converted in FORMS.definitions if converted.thing == (SampleProgram, :make_from_list)]
+        @test [converted.text for converted in made] == ["""
+            function make_from_list(::Type{<:Note}, values::Vector{Any})
+                if !(length(values) == 2)
+                    error("make_from_list: a Note takes 2 values")
+                end
+                return Note(values[1], values[2])
+            end""", """
+            function make_from_list(::Type{<:Bundle{K}}, values::Vector{Any}) where {K}
+                if !(length(values) == 1)
+                    error("make_from_list: a Bundle takes 1 value")
+                end
+                return Bundle{K}(values[1])
+            end"""]
+        @test all(converted -> is_accepted(converted) && converted.definition.macro_name === ConverterModule.ADDED, made)
+        added = get_sample(:make_typed_holder, FORMS)
+        @test startswith(added.text, "function make_typed_holder(::Type{Holder}, ::Type{V}, value) where {V}\n") && added.definition.macro_name === ConverterModule.ADDED
+        @test Need((SampleProgram, :make_from_list), -1) in get_sample(:copy_record, FORMS).needs
+        # Only a struct below the type of the rules gets a method, and a part has only those of its structs.
+        @test isempty(find_indices(:make_from_list, BOXES)) && length(find_indices(:make_from_list)) == 2
+        @test occursin(r"methods that the converter added, and Julia does not have \| 3 \| 3 \|", sprint(write_report, FORMS, GiuliaAnswer("0000000", make_verdicts(FORMS), String[])))
     end
 
     @testset "a session" begin
@@ -712,7 +739,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 244 | 222 | 91.0 % |", report)
+        @test occursin("| methods that a person wrote | 247 | 225 | 91.1 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -808,13 +835,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 244 && count_day(first_day, "").accepted == 222
+        @test count_day(first_day, "").methods == 247 && count_day(first_day, "").accepted == 225
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 244 | 244 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 247 | 247 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -832,7 +859,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 220 (90.2 %) | 222 (91.0 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 223 (90.3 %) | 225 (91.1 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
