@@ -121,8 +121,8 @@ is_throw(c::Conversion, x) = get_head(x) === :call &&
 
 is_push(c::Conversion, x) = (meaning = find_global(c, x.args[1]); meaning !== nothing && meaning.value === push!)
 
-"Whether `x` is a call for its effect, whose value is no `Bool`."
-is_effect(c::Conversion, x) = get_head(x) === :call && (name = x.args[1]; name isa Symbol && endswith(string(name), "!") && name !== :! || is_throw(c, x))
+"Whether `x` is a call for its effect, whose value is no `Bool`, also behind conditions."
+is_effect(c::Conversion, x) = get_head(x) in (:&&, :||) ? is_effect(c, x.args[2]) : get_head(x) === :call && (name = x.args[1]; name isa Symbol && endswith(string(name), "!") && name !== :! || is_throw(c, x))
 
 function write_items!(c::Conversion, items, goal::Goal)
     parts = filter(part -> !(part isa LineNumberNode), items)
