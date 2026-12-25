@@ -1176,6 +1176,7 @@ add_note!(notes::PlaceNotes, place::Int, note) = (notes.places[place] = note; pu
 const SQUARE_MOVE = BoxMove((2, sum([number * number for number in 1:4])), nothing)
 add_square_sum(number::Int) = number + SQUARE_MOVE.offset[2]
 
+make_typed_table(::Type{K}, pairs::Pair...) where {K} = Dict{K,Int}(pairs...)
 set_part!(numbers::Vector{Int32}, start::Int, values) = (numbers[start:start+1] .= values; numbers)
 measure_line(x::Float64, y::Float64) = (hypot(x, y), sincosd(x), isinteger(y))
 scale_bits(value::UInt8, mask::UInt64) = (UInt64(value) * ((UInt64(1) << count_ones(mask)) - 1) ÷ 0xff) << trailing_zeros(mask)

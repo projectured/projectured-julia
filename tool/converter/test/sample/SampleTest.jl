@@ -358,6 +358,7 @@ function test_forms()
         @test SampleProgram.get_stem(SampleProgram.Holder{Int}) === SampleProgram.Holder && SampleProgram.get_stem(SampleProgram.Holder) === SampleProgram.Holder
     end
     @testset "functions for lists and pairs" begin
+        @test SampleProgram.make_typed_table(Symbol, :a => 1, :b => 2)[:b] == 2
         boxes = Dict(3 => (1, 2, 3, 4))
         @test SampleProgram.find_moved_box(boxes, 3, (10, 20)) === (11, 22, 13, 24) && SampleProgram.find_moved_box(boxes, 4, (10, 20)) === nothing
         @test SampleProgram.find_last_large([1, 5, 7, 2], 4) === 3 && SampleProgram.find_last_large([1], 4) === nothing

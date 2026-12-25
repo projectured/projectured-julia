@@ -613,13 +613,15 @@ function write_call!(c::Conversion, x::Expr)::String
 end
 
 """
-The code that fills a dictionary from pairs, such as `Dict{K,V}(key => value)`, or from a rule, such as
+The code that fills a dictionary from pairs, such as `Dict{K,V}(key => value)` and `Dict{K,V}(pairs...)`, or from a rule, such as
 `Dict{K,V}(key => value for item in items)`. The result is `nothing` for another call. Without the
 types in braces, the inference of Julia must know them, and only a rule has this form then.
 """
 function write_dictionary(c::Conversion, type, callee, arguments)
     type isa Type && type <: Union{Dict, IdDict} && !isempty(arguments) || return nothing
     type isa DataType && all(is_pair, arguments) && return write_filled_dictionary(callee, arguments)
+    # Giulia does not find a type parameter of the method in `Dict{K,V}(pairs...)`. A part that is no pair is an error in both forms.
+    type isa DataType && type <: Dict && length(arguments) == 1 && get_head(arguments[1]) === :... && return Expr(:call, callee, arguments[1].args[1])
     length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
     pair = get_inner_generator(arguments[1]).args[1]
     is_pair(pair) || return nothing

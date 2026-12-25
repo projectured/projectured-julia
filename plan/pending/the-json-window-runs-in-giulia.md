@@ -97,26 +97,16 @@ numbers, size, compilation speed, peak memory in compile, runtime, running speed
   atomic values).
   *Done when* 1,000 random keys, clicks, turns of the wheel and new sizes give the same document and the same pixels as
   in Julia. After that, a real window opens on the desktop, but only with the word of the user.
-- [ ] **Step 6: the JSON editor as an executable, with its numbers against Julia.** *Needs step 5.* It starts only with the word of the user.
+- [ ] **Step 6: the JSON editor as an executable.** *Needs step 5.* It starts only with the word of the user.
   `giulia build` makes one file from the converted editor of step 5, with no new function: the file opens the JSON example of step 5.
   The fonts come with the file, so it finds them on another computer too.
-  *Done when* the random keys and clicks of step 5 give the same document and the same pixels in the executable, and this
-  plan has the table of the numbers below. A file name as an argument and a save of the document are work for later.
+  *Done when* the random keys, clicks and new sizes of step 5 give the same document and the same pixels in the executable as in Julia. A
+  file name as an argument and a save of the document are work for later.
 
-The table of step 6 has Giulia beside Julia, with the same input on the same computer. Each number names its commit and its count of
-cores. A number that is worse than that of Julia stays in the table with its cause.
-
-| Number | What it measures |
-|---|---|
-| size | the executable, and for Julia the images of the packages and the installation of Julia |
-| time and largest memory of the compiler | from an empty store, and after an edit of one function |
-| time to the first picture | from the start of the program |
-| memory of the program | after the first picture, and after 1,000 keys |
-| time of one key press, and of one full draw | the middle one and the slowest one of 1,000 |
-| time of the tests | the tests of step 5 |
-
-The program of step 4 gives the first five numbers earlier: the size, the time and the largest memory of the compiler, the time to the first
-picture, and the time of one draw.
+The numbers against Julia, such as the size, the compile time and the memory, are in a plan of their own:
+[the same JSON editor is measured in Giulia and in Julia](the-same-json-editor-is-measured-in-giulia-and-in-julia.md). Its step 3 measures the program of
+step 6 in both languages. Two points of this plan help it: the random keys, clicks and new sizes of step 5 stand in one file that both programs read, and
+the converted text of the window program stays in a form that Julia can run too.
 
 Each test runs with the driver `dummy`, so it needs no screen and no graphics card.
 
@@ -253,3 +243,25 @@ COUNT_HERE
 | The counters of time and memory are 0 in each program. | A replacement for each function of the editor that reads them: more text by hand, with the same result. |
 | A constant whose computation can give another value later, such as a path or a preference, has the value of the load in Julia. | A refusal: the folder of the fonts is such a constant. |
 | A constant of a type in `fixed_types` is a function that computes its value at each use. The types are `ImmutableTable`, `ImmutableList` and `TablePalette`. The user approved this on 2026-12-25 at 22:00 for the local branches, with this rule: the converter writes the computation when Giulia can run it, and the computed data only when it can not, and the report names each table that is data. "Giulia converter 2" writes the form with the data. The cost: one read of a palette takes 54 to 250 microseconds and 72 to 205 KB in Julia, and the color of a role reads the Radix palette up to two times (numbers of the coordinator, 2026-12-25). The first picture of the JSON example reads the Radix palette 56 times, and later draws read it 0 times. It also asks 1,266 times for the path of a font, which reads two lists. Together this is about 7 ms with the times of Julia. Nobody measured it in Giulia yet. Before a land, one full draw is measured with these functions. | A refusal: the constant and each method that names it then have no text. |
+
+## 10. The replacements for the window
+
+A replacement is a function of the editor that a person wrote again in Giulia. The key of its Julia code stands beside it, so the converter
+reports a replacement whose Julia code changed. The user sees this list before the question about the land.
+
+| Function | Why Giulia can not take the Julia code | What the window loses |
+|---|---|---|
+| `_collect_wrapper_keywords` | Giulia has no `methods`. | nothing; the converter writes the names |
+| `SdlRenderer` (the constructor) | Giulia has no type `Ptr` without its target. | nothing |
+| `_render_image!` | the same | nothing |
+| `_is_hashed_faithfully` | the same, and Giulia finds a field only by its name | nothing; an array has one dimension |
+| `_refuse_key_focus!` | It gives macOS a function of Julia, and Giulia has no `@cfunction`. | nothing on Linux, where it does nothing in Julia too |
+| `wake_backend!` | An event of SDL is a struct of 7 numbers in Giulia. | nothing |
+| `record_paint_fault!` | Giulia gives the waiting calls only inside of a `catch`. | The record of a fault has no calls between the paint and the place that threw. |
+| `font_search_path` | Giulia has neither `ENV` nor the folder of Julia. | It finds a font only at its path in the checkout. |
+| `make_glyph_cursor_pixels` | Giulia has no matrix. | The pointer shows an arrow where the editor asks for an open or a closed hand. |
+| `_read_x11_monitors` | The first window starts no process, so it does not ask `xrandr`. | SDL says which displays there are. |
+| `_detect_display_density!` | The first window reads no `ENV` and does not ask `xrdb`. | The first window measures the density itself. |
+| `_read_system_colors` | The first window starts no process. | The editor keeps its own appearance, light or dark. |
+
+The replacements that the cells and the documents need belong to the plan of the key press.

@@ -55,3 +55,9 @@ end
 function make_glyph_cursor_pixels(glyph::Char, glyph_size::Integer, ratio::Real)::Any
     return nothing
 end
+
+# replaces ProjecturedSDL.SdlModule._refuse_key_focus!(win::Ptr{SDL_Window}) hash 85d9c3092844f2f7
+# This function marks a window of macOS, and Giulia has no `@cfunction` for its answer to macOS. On Linux it does nothing in Julia too.
+function _refuse_key_focus!(win::Ptr{Nothing})::Nothing
+    return nothing
+end
