@@ -1345,6 +1345,10 @@ The two other tests wait for a part of the language, and they need no decision i
 
 - **The faults 76 and 77 of Giulia** came from these tests. The commit 520b027bd of Giulia repairs both: the tests give the same counts there, also without the rule of the converter that avoided fault 77.
 - **Fault 82 of Giulia stays.** A method with a type parameter that gets a closure of its caller, or a struct with such a closure, needs a written result type. The converter writes the type when the inference gives the type parameter itself. Another method can still stop there.
-- **The land order.** The branch `converter-for-new-library` lands first. [Section 15](#15-the-daily-run-of-part-3) has its two commits: the forms that `main` of Giulia has, and the questions about types. This branch contains both. It also needs `IdSet`, so it lands after `identity-set-library` is on `main` of Giulia, or the daily run is red.
-- **The end of step 3 of Giulia,** b9542ddc8 with `IdSet` merged in, gives the same counts: 84 tests with the rule for one thread, and 74 without it.
+- **The land order.** The branch `converter-for-new-library` lands first. [Section 15](#15-the-daily-run-of-part-3) has its three commits: the forms that `main` of Giulia has, the questions about types, and the call that can never run. This branch contains them. It also needs `IdSet`, so it lands after `identity-set-library` is on `main` of Giulia, or the daily run is red.
+- **The end of step 3 of Giulia,** b9542ddc8 with `IdSet` merged in, gives the same counts: 84 tests with the rule for one thread, and 74 without it. The commit 6cbf4710d, which
+  has the repairs of the faults 76 and 77, gives the same 84 tests with this rule.
+- **A variable with two exact types.** Giulia refuses a variable that is first an `EmptyReference` and then a `ConcreteReference`. With b9542ddc8, 15 methods of the editor wait for
+  this alone. An idea that is not built: the converter writes the type of the variable, as in `tail::Reference = …`, when the inference of Julia gives types with a common abstract
+  type.
 - **The load of the library** into an empty store of c92e9c597 needs 75 s, and a round of the cells needs 50 s on a copy of a store that has the library.
