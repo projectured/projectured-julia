@@ -31,9 +31,18 @@ end
 include(joinpath(@__DIR__, "EditorThinChainTest.jl"))
 
 # The functions that the converter adds to the editor. Julia has them without a method.
-for name in (:make_from_values, :make_typed_cell)
+for name in (:make_from_values, :make_typed_cell, :has_own_show)
     Core.eval(ProjecturedKernel.DocumentModule, Expr(:function, name))
 end
+for name in (:has_length, :has_index)
+    Core.eval(ProjecturedKernel.SelectionModule, Expr(:function, name))
+end
+
+"The questions of the editor whether a function of Julia has a method for some values."
+const EDITOR_METHOD_QUESTIONS = [
+    MethodQuestion(ProjecturedKernel.DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any}),
+    MethodQuestion(ProjecturedKernel.SelectionModule, :has_length, length, [nothing]),
+    MethodQuestion(ProjecturedKernel.SelectionModule, :has_index, getindex, [nothing, nothing])]
 
 "The number of the type parameters of a document that its schema has. A copy keeps them, as `_apply_schema_parameters` of the editor does."
 function count_schema_parameters(type)
@@ -69,4 +78,5 @@ ProgramRules(
     session_function = :_print_walkthrough,
     method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")),
     type_functions = Function[ProjecturedKernel.DocumentModule._get_cell_layout_value_type],
-    list_constructor = ListConstructor(ProjecturedKernel.DocumentModule, :make_from_values, ProjecturedKernel.DocumentModule.Document, count_schema_parameters))
+    list_constructor = ListConstructor(ProjecturedKernel.DocumentModule, :make_from_values, ProjecturedKernel.DocumentModule.Document, count_schema_parameters),
+    method_questions = EDITOR_METHOD_QUESTIONS)

@@ -911,13 +911,16 @@ end
 the values, as in `hasmethod(f, Tuple{typeof(a), typeof(b)})`, and it takes only `typeof` of a variable.
 """
 function write_value_question!(c::Conversion, callee, arguments)
+    meaning = find_global(c, callee)
+    question = meaning === nothing ? nothing : find_method_question(c.names, meaning.value, length(arguments))
+    question === nothing || return write_value!(c, Expr(:call, GlobalRef(question.owner, question.name), arguments...))
     name = write_asked_function!(c, callee)
     texts = write_values!(c, arguments)
     names = [argument isa Symbol && haskey(c.locals, argument) ? text : keep_value!(c, text) for (argument, text) in zip(arguments, texts)]
     return string("hasmethod(", name, ", Tuple{", join((string("typeof(", name, ")") for name in names), ", "), "})")
 end
 
-"The name of the function that a question for a method asks. Giulia has no such question for a function of the language."
+"The name of the function that a question for a method asks. Giulia has no such question for a function of the language, so the rules of the program can name a function for it."
 function write_asked_function!(c::Conversion, callee)
     meaning = find_global(c, callee)
     is_known = meaning !== nothing && meaning.kind === :function && (is_own_thing(c.names, meaning.thing) || is_library_function(c.names, meaning))

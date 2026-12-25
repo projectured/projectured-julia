@@ -122,7 +122,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `setindex!(list, value, place)`, when nothing uses its result | `list[place] = value` |
 | `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |
 | `@assert check` | An `if` that throws an `AssertionError`. |
-| `applicable(f, a, b)` | `hasmethod(f, Tuple{typeof(a), typeof(b)})`, for a function of the program or of the library. Giulia has no such question for a function of the language, such as `length` or `getindex`. A function of the library must take the same types as in Julia, because a missing method changes the answer and gives no message. |
+| `applicable(f, a, b)` | `hasmethod(f, Tuple{typeof(a), typeof(b)})`, for a function of the program or of the library. For a function of the language, such as `length` or `getindex`, the rules name a function that has the answer: see [Questions for a method](#questions-for-a-method). A function of the library must take the same types as in Julia, because a missing method changes the answer and gives no message. |
 | `string`, `repr`, `typeof` and other functions of the language as a value, and `getindex` | A closure that calls the function, such as `value -> string(value)` and `(object, index) -> object[index]`. |
 | `minimum(f(item) for item in items)` | `minimum(item -> f(item), items)`, when the library has this method. |
 | `f((g(item) for item in items)...)` | A loop that fills a list, and `f(list...)`. |
@@ -169,6 +169,42 @@ no use can see a difference:
 
 The converter refuses each other constant with the reason "a constant with a computed value". Such a
 constant holds a value that can change, such as a dictionary, or its computation has an effect.
+
+### Questions for a method
+
+The program can ask `applicable(length, value)`. Giulia has no such question for a function of the
+language. So the rules of a program can name a function for each question, in `method_questions`:
+
+```julia
+MethodQuestion(SelectionModule, :has_length, length, [nothing])
+MethodQuestion(SelectionModule, :has_index, getindex, [nothing, nothing])
+MethodQuestion(DocumentModule, :has_own_show, show, [IO, nothing], Tuple{IO, Any})
+```
+
+The list has the types of the arguments, and `nothing` stands for a value that the question gets.
+The last type names a method that does not count: Julia prints each value with it when there is no
+better one.
+
+The converter reads the answers from the methods that Julia has. It writes one method that gives
+`false`, and one method that gives `true` for each kind of values with a method:
+
+```
+function has_length(argument_1)::Bool
+    return false
+end
+
+function has_length(argument_1::CellVector)::Bool
+    return true
+end
+```
+
+- `applicable(length, value)` becomes `has_length(value)`. The question for `show` has another form in Julia, so it
+  needs a replacement that calls `has_own_show`.
+- A part of the program gets only the methods for the types that it reaches.
+- **The limit:** a person who adds an own `length`, `getindex` or `show` in Giulia by hand must add the answer
+  too. Without it, the answer stays `false`, and Giulia gives no message.
+
+A test compares the answers with Julia for each type of the sample program and of Giulia.
 
 ## Put the program into a store
 

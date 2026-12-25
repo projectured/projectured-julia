@@ -887,6 +887,12 @@ make_new_value(::Type{T}) where {T} = T()
 
 get_record_part(note::Note, place::Int, default) = place == 1 ? note.text : default
 find_record_part(record, place) = applicable(get_record_part, record, place, "none") ? get_record_part(record, place, "none") : "no parts"
+"The item at a place of a list, or `nothing` for a value that is no list."
+function find_indexed_item(items, place::Int)
+    applicable(length, items) && return 1 <= place <= length(items) ? items[place] : nothing
+    return applicable(getindex, items, place) ? items[place] : nothing
+end
+has_written_form(value) = which(show, Tuple{IO, typeof(value)}).sig !== Tuple{typeof(show), IO, Any}
 apply_to_all(action, items) = [action(item) for item in items]
 list_texts(items::Vector{Int}) = apply_to_all(string, items)
 find_item(find, items, place) = find(items, place)

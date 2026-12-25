@@ -37,6 +37,25 @@ struct ListConstructor
 end
 
 """
+A question of a program whether a function of Julia has a method for some values, for
+[`MethodQuestion.jl`](MethodQuestion.jl).
+
+- `owner`, `name`: the function that has the answer in Giulia. The rules define it without a method, because the program does not have it.
+- `asked`: the function of Julia that the question is about.
+- `types`: the types of its arguments. The question gets a value for each `nothing` among them.
+- `default`: the types of a method that does not count, as `Tuple{IO, Any}` for `show`, or `nothing`.
+"""
+struct MethodQuestion
+    owner::Module
+    name::Symbol
+    asked::Function
+    types::Vector{Union{Type, Nothing}}
+    default::Union{Type, Nothing}
+end
+
+MethodQuestion(owner, name, asked, types) = MethodQuestion(owner, name, asked, types, nothing)
+
+"""
 What the converter must know about one program.
 
 - `packages`: the root modules of the program. They are loaded.
@@ -55,6 +74,7 @@ What the converter must know about one program.
 - `type_functions`: the functions that compute a type from types and read nothing else. A call with
   types that the code names becomes its value, because a run of Giulia makes no new type.
 - `list_constructor`: the function that makes a value of a struct from a list, or `nothing`.
+- `method_questions`: the questions whether a function of Julia has a method for some values.
 """
 struct ProgramRules
     name::String
@@ -70,14 +90,15 @@ struct ProgramRules
     method_lists::Dict{String, String}
     type_functions::Vector{Function}
     list_constructor::Union{ListConstructor, Nothing}
+    method_questions::Vector{MethodQuestion}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_constructor = nothing) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_constructor)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], list_constructor = nothing, method_questions = MethodQuestion[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, list_constructor, method_questions)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_constructor)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.list_constructor, rules.method_questions)
 
 "The origin of a method that the converter adds: that of an added replacement, or one of the constructor function."
 const ADDED = Symbol("the converter")

@@ -76,3 +76,9 @@ end
 function make_filled(kind::Type, type::Type, value)
     return make_typed_holder(kind, type, value)
 end
+
+# replaces SampleProgram.has_written_form(value) hash c78a973b23971470
+# Giulia has no question for the method that a call selects. The converter writes the answer of Julia as methods of `has_own_show`.
+function has_written_form(value)
+    return has_own_show(value)
+end
