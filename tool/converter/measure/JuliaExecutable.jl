@@ -28,7 +28,7 @@ function prepare_tools!(tools::JuliaTools)
 end
 
 "The ways to an executable, with the name that the table gives each one."
-const EXECUTABLE_WAYS = [:builder => "the package builder", :juliac => "juliac", :trim => "juliac --trim"]
+const EXECUTABLE_WAYS = [:builder => "the package builder", :stripped => "the package builder without metadata", :juliac => "juliac", :trim => "juliac --trim"]
 
 get_bundle_folder(program::JuliaProgram, way::Symbol) = joinpath(program.folder, "executable-$way")
 get_executable(program::JuliaProgram, way::Symbol) = joinpath(get_bundle_folder(program, way), "bin", "key-press")
@@ -39,12 +39,12 @@ get_program_files(program::JuliaProgram, way::Symbol) =
 
 """
 Build the executable in one of the three ways, and give what the build used. The code is for the processor of this computer. The builder makes a new
-image with only the standard libraries that the program needs.
+image with only the standard libraries that the program needs. Without metadata, the image has no names of source files, lines and variables.
 """
 function build_executable(program::JuliaProgram, tools::JuliaTools, way::Symbol; cores::Integer)
     bundle, package = get_bundle_folder(program, way), get_package_folder(program)
     rm(bundle; recursive = true, force = true)
-    if way === :builder
+    if way in (:builder, :stripped)
         project = joinpath(tools.source, "environment", "build")
         # The builder runs the program one time and compiles each function that it used. The compile ahead of the package is not enough for an image.
         used = joinpath(program.folder, "used-functions.jl")
@@ -53,7 +53,7 @@ function build_executable(program::JuliaProgram, tools::JuliaTools, way::Symbol;
             using ProjecturedBuilder, PackageCompiler
             builder = ProjecturedBuilder.BuilderModule
             PackageCompiler.create_app($(repr(package)), $(repr(bundle)); executables = ["key-press" => "julia_main"], force = true,
-                incremental = false, filter_stdlibs = true, cpu_target = "native", sysimage_build_args = `-O3 -g1`,
+                incremental = false, filter_stdlibs = true, cpu_target = "native", sysimage_build_args = $(way === :stripped ? "`-O3 -g0 --strip-metadata`" : "`-O3 -g1`"),
                 precompile_execution_file = $(repr(used)))
             builder.remove_unread_files!($(repr(bundle)), $(repr(joinpath(package, "Manifest.toml"))))
             """
@@ -76,4 +76,23 @@ function describe_failure(failed::FailedCommand)
     names = unique(String(last(split(call[1], '.'))) for call in calls if call !== nothing)
     editor_names = filter(name -> !isdefined(Base, Symbol(name)), names)
     return "Julia refuses it: $(length(calls)) calls whose method it does not know before the run, such as of `$(join(first(editor_names, 3), "`, `"))`; $memory"
+end
+
+"Write a package whose program prints one line and ends. Its executables show what each program of Julia has without the editor."
+function write_small_package!(program::JuliaProgram)
+    package = get_package_folder(program)
+    rm(package; recursive = true, force = true)
+    mkpath(joinpath(package, "src"))
+    write(joinpath(package, "src", "$PROGRAM_NAME.jl"), """
+        module $PROGRAM_NAME
+        run_program(arguments) = println(Core.stdout, "started")
+        julia_main()::Cint = (run_program(ARGS); 0)
+        (@main)(arguments::Vector{String})::Cint = (run_program(arguments); 0)
+        end
+        """)
+    open(io -> TOML.print(io, Dict("name" => PROGRAM_NAME, "uuid" => PROGRAM_UUID, "version" => "0.1.0")), joinpath(package, "Project.toml"), "w")
+    write(get_input_file(program), "")
+    write(joinpath(package, "requests.txt"), "")
+    run_julia(program, `-e 'using Pkg; Pkg.resolve()'`)
+    return nothing
 end

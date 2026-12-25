@@ -42,6 +42,23 @@ function compute_stripped_size(files)
     end
 end
 
+"The part of a folder that a file belongs to. The compiler of Julia is LLVM and the library that calls it."
+function name_folder_part(program::JuliaProgram, way::Symbol, file)
+    file in get_program_files(program, way) && return "the program and its image"
+    name = basename(file)
+    contains(name, "LLVM") || contains(name, "julia-codegen") ? "LLVM and the compiler of Julia" : contains(name, "julia") ? "the runtime of Julia" : "other libraries and files"
+end
+
+"The bytes of each part of the folder that a person gets."
+function measure_folder_parts(program::JuliaProgram, way::Symbol)
+    parts = Dict(name => 0.0 for name in ("the program and its image", "LLVM and the compiler of Julia", "the runtime of Julia", "other libraries and files"))
+    for (path, _, names) in walkdir(get_bundle_folder(program, way)), name in names
+        file = joinpath(path, name)
+        islink(file) || (parts[name_folder_part(program, way, file)] += filesize(file))
+    end
+    return sort!(collect(parts))
+end
+
 "The rows of the size for one way to an executable. The archive is `tar` with `zstd -19`."
 function measure_size(program::JuliaProgram, way::Symbol, label)
     bundle, files = get_bundle_folder(program, way), get_program_files(program, way)
@@ -52,7 +69,7 @@ function measure_size(program::JuliaProgram, way::Symbol, label)
         "the executable, with its image" => sum(filesize, files),
         "the executable without the names for a debugger" => compute_stripped_size(files), "the folder that a person gets" => compute_folder_size(bundle),
         "the archive" => filesize(archive), "machine code in the folder" => parts.code, "data in the folder" => parts.data,
-        "names in the folder" => parts.names]]
+        "names in the folder" => parts.names, ("the folder: $name" => size for (name, size) in measure_folder_parts(program, way))...]]
     rm(archive)
     return rows
 end
@@ -134,4 +151,32 @@ function measure_run(command::Cmd, input, label, counts; log)
         row("Memory of the run", "after 1,000 keys, alone", "bytes", memory["own 1000"]), row("Memory of the run", "after 1,000 keys, all", "bytes", memory["all 1000"]),
         row("Memory of the run", "$long_name, alone", "bytes", memory["own long"]), row("Memory of the run", "$long_name, all", "bytes", memory["all long"]),
         row("Memory of the run", "the largest memory", "bytes", memory["largest"]), row("Memory of the run", "new values of one key press", "bytes", memory["made"])]
+end
+
+"The size and the start of the smallest program, in each way to an executable. A way that Julia refuses has no row."
+function measure_small_program(program::JuliaProgram, tools::JuliaTools, ways, counts, cores)
+    empty_depot!(program)
+    write_small_package!(program)
+    rows = TableRow[]
+    for (way, name) in ways
+        label = "the smallest program, $name"
+        rm(joinpath(program.folder, "build-$way.txt"); force = true)
+        used = try build_executable(program, tools, way; cores) catch failed
+            failed isa FailedCommand || rethrow()
+            push!(rows, MissingRow("The smallest program", "the executable, with its image", label, describe_failure(failed)))
+            continue
+        end
+        executable, log = `$(get_executable(program, way))`, get_log_file(program)
+        starts = map(1:counts.starts) do _
+            start = time_ns()
+            readchomp(executable) == "started" || error("the smallest program printed another line")
+            (time_ns() - start) / 1e9
+        end
+        row(name, unit, values) = MeasuredRow("The smallest program", name, unit, label, values)
+        append!(rows, [row("the executable, with its image", "bytes", [Float64(sum(filesize, get_program_files(program, way)))]),
+            row("the folder that a person gets", "bytes", [Float64(compute_folder_size(get_bundle_folder(program, way)))]),
+            row("from its start to its end", "s", starts), row("its instructions", "instructions", [run_counted(executable; cores = 1, log).instructions]),
+            row("the build, time", "s", [used.seconds]), row("the build, largest memory", "bytes", [used.memory])])
+    end
+    return rows
 end

@@ -70,6 +70,8 @@ Each row has Giulia, Julia, and Giulia divided by Julia. A row that is worse tha
 | the folder that a person gets | all files that the program needs on another computer, without SDL and the fonts, and with them |
 | the archive | the same folder, compressed |
 | the parts of the file | machine code, data, names |
+| the parts of the folder | the program with its image, the runtime of the language, its compiler, the other libraries, SDL and the fonts |
+| the smallest program | the executable, the folder and the start of a program that prints one line. It shows which part of a size belongs to the language and which part to the editor. A proposal of the coordinator, 2026-12-25; the user did not see it yet |
 | the disk of the development | the store of Giulia; the depot of Julia for this program |
 
 The three ways in Julia: a system image with the package builder of the editor, `juliac` with the whole library, and `juliac --trim`. The last one gives the

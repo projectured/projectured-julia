@@ -8,8 +8,8 @@
 # --text=<file>       the converted text of the editor. The command then measures it, and the original packages as the control.
 # --head=<file>       the file that Julia needs in front of the converted text
 # --quick             one run for most numbers, to test the command. Its numbers are no result.
-# --groups=<names>    some of the groups Size, Compile, Start, Speed, as `Size,Speed`
-# --ways=<names>      some of the ways to an executable: builder, juliac, trim
+# --groups=<names>    some of the groups Size, Compile, Start, Speed, Small, as `Size,Speed`. `Small` is a program that prints one line.
+# --ways=<names>      some of the ways to an executable: builder, stripped, juliac, trim
 # --cores=<numbers>   the processors of the compiles. Without it, `1,8`.
 # --no-session        no open session with Revise
 # --compare=<file>    the `rows.tsv` of another run. The command then names each number that does not agree with it.
@@ -22,6 +22,7 @@ foreach(name -> include(joinpath(@__DIR__, "measure", name)),
 using SHA: sha256
 
 const SOURCE = normpath(joinpath(@__DIR__, "..", ".."))
+const COMMIT = readchomp(`git -C $SOURCE rev-parse --short HEAD`)
 
 function read_option(name, default)
     found = findlast(startswith("--$name="), ARGS)
@@ -113,8 +114,8 @@ function main()
     folder = abspath(first(filter(!startswith("--"), ARGS)))
     mkpath(folder)
     isempty(read(`git -C $SOURCE status --porcelain package source tool/converter asset/font`, String)) || error("the checkout has changes without a commit")
-    options = (counts = "--quick" in ARGS ? QUICK_COUNTS : FULL_COUNTS, groups = split(read_option("groups", "Size,Compile,Start,Speed"), ","),
-        ways = filter(pair -> string(pair[1]) in split(read_option("ways", "builder,juliac,trim"), ","), EXECUTABLE_WAYS),
+    options = (counts = "--quick" in ARGS ? QUICK_COUNTS : FULL_COUNTS, groups = split(read_option("groups", "Size,Compile,Start,Speed,Small"), ","),
+        ways = filter(pair -> string(pair[1]) in split(read_option("ways", "builder,stripped,juliac,trim"), ","), EXECUTABLE_WAYS),
         cores = parse.(Int, split(read_option("cores", "1,8"), ",")), has_session = !("--no-session" in ARGS))
     tools = JuliaTools(joinpath(folder, "tools"), SOURCE)
     prepare_tools!(tools)
@@ -130,13 +131,20 @@ function main()
         append!(rows, found)
         return work
     end
+    if "Small" in options.groups
+        small = JuliaProgram(joinpath(folder, "small"), SOURCE, nothing)
+        mkpath(small.folder)
+        write(get_log_file(small), "")
+        append!(rows, measure_small_program(small, tools, options.ways, options.counts, maximum(options.cores)))
+        println("the smallest program is measured"); flush(stdout)
+    end
     allequal(works) || error("the converted text and the original packages give another document or another picture")
     write_rows(joinpath(folder, "rows.tsv"), rows)
     labels = unique(row.program for row in rows)
     open(joinpath(folder, "table.md"), "w") do stream
         println(stream, "# The program \"key press\" in Julia\n")
         println(stream, "- Julia: ", VERSION, ", commit ", Base.GIT_VERSION_INFO.commit_short, ", LLVM ", Base.libllvm_version, ". It is not the official build.")
-        println(stream, "- The program: ", readchomp(`git -C $SOURCE rev-parse --short HEAD`), text === nothing ? "" : ", the text has the hash " * bytes2hex(sha256(read(text)))[1:16])
+        println(stream, "- The program: ", COMMIT, text === nothing ? "" : ", the text has the hash " * bytes2hex(sha256(read(text)))[1:16])
         println(stream, "- The processor: ", Sys.cpu_info()[1].model, ", with the code for this processor.")
         println(stream, "- The load at the end: ", join(round.(Sys.loadavg(); digits = 1), ", "), " of ", Sys.CPU_THREADS, " hardware threads.")
         "--quick" in ARGS && println(stream, "- This is a quick run. Its numbers are no result.")
