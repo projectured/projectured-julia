@@ -1484,7 +1484,7 @@ The new list costs 3.5 ns for each read outside of a computation. Such a read is
 
 ## 23. The methods of a key press run in Giulia
 
-> **Status (2026-12-25):** the owner approved this first part of step 4 on 2026-12-25. It is on the branch `thin-chain-tests`, and not on `main`.
+> **Status (2026-12-25):** the owner approved this first part of step 4 and its land on 2026-12-25. The other parts of step 4 are open.
 
 **The goal.** Each method of the thin chain that Giulia can run gives the same result as in Julia for the values of a real key press, or this section says what it waits for.
 
@@ -1530,5 +1530,10 @@ A test waits when Giulia does not have a method that the test calls. **No test g
 - [x] The converter reads "there is no method in(…)" as a gap of the library.
 - [x] The support functions have `in(item, items::Tuple)`. The converter leaves it out when the library of Giulia has it.
 
-With both, Giulia 316024ac5 accepts 8,921 of 15,802 methods, and 353 of the 556 methods of the key press. This count has no package `ProjecturedBench`, which has 11 methods. Six methods counted as accepted before and are refused now, such as `in` for a character in a text.
+### The daily report with these tests
 
+The whole report with Giulia 5d3e31b6d has no point that needs a person:
+
+- 8,925 of 15,813 methods are accepted (56.4 %), and 1,440 to 2,790 can run. Of the 556 methods of the key press, 353 are accepted, and 60 to 173 can run.
+- Six methods are refused now that counted as accepted before. Each of them calls a function of the language with types that Giulia does not have, such as `in` for a character in a text.
+- The report took 25 minutes and 7.8 GB on the computer of the owner, and 23 minutes and 7.5 GB without the new part.
