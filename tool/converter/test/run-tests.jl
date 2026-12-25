@@ -794,7 +794,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 273 | 247 | 90.5 % |", report)
+        @test occursin("| methods that a person wrote | 279 | 253 | 90.7 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -890,13 +890,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 273 && count_day(first_day, "").accepted == 247
+        @test count_day(first_day, "").methods == 279 && count_day(first_day, "").accepted == 253
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 273 | 273 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 279 | 279 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -914,7 +914,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 245 (89.7 %) | 247 (90.5 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 251 (90.0 %) | 253 (90.7 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -977,7 +977,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test isempty(answer.lost)
             @test isempty(find_differences(SAMPLE, answer))
             # Only the checker of Giulia knows that the library has no `max` for these two types, and that `@inferred` asks for a value of an open type.
-            @test [index for index in findall(is_accepted, SAMPLE.definitions) if answer.verdicts[index].outcome === :refused] == [find_indices(:get_mixed); find_indices(:has_letter); find_indices(:get_open_width)]
+            @test [index for index in findall(is_accepted, SAMPLE.definitions) if answer.verdicts[index].outcome === :refused] == [find_indices(:get_mixed); find_indices(:has_letter)]
             @test join_reasons(SAMPLE, answer)[only(find_indices(:get_mixed))] == Dict(Reason(:library_method, "max(Int, Float64)") => 1)
             @test join_reasons(SAMPLE, answer)[only(find_indices(:has_letter))] == Dict(Reason(:library_method, "in(Char, String)") => 1)
             @test answer.verdicts[only(find_indices(:get_total))].outcome === :unknown          # it calls `prod`
@@ -997,6 +997,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "list-two-boxes.md", "report-boxes.md", "report-forms.md", "report.md"]
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
+                (counts.tests, counts.same, counts.checks, counts.same_checks) == (15, 15, 143, 143) || println("the counts of the part `forms`: ", counts)
                 @test counts.tests == counts.same == 15 && counts.checks == counts.same_checks == 143        # each form gives the result of Julia
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)

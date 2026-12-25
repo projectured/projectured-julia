@@ -99,6 +99,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `nfields(value)` | `fieldcount(typeof(value))` |
 | `Base.issingletontype(typeof(value))` | `is_single_value(value)` of the support functions. For a closure with a number or another value without references, the run stops with an error, because Giulia does not give the parts of a closure. |
 | `value isa Union{Module, Number}` | `value isa Number`. Giulia has no value that is a module. |
+| `f(::Val{:dark})`, `f(::Val)`, `f(::Val{K}) where {K}`, and `f(Val(name))` | The same text. The checker of Giulia decides about each other place of a `Val`, such as a field. |
 | `Base.typename(T).wrapper`, and `T.name.wrapper` | `get_type_without_braces(T)`, which gives `Box` for `Box{Int}`. The comparison `Base.typename(S) === Base.typename(T)` compares these types. Giulia takes no union there. |
 | `(::Type{Box{Int}})(size) = …` | `function Box{Int}(size)`. It is the same method in Julia. |
 | `all(f, items)`, `any(f, items)` and `count(f, items)` for a dictionary, a set or a pair | The same text. The support functions take each value that a `for` takes. |

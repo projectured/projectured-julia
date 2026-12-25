@@ -281,7 +281,7 @@ function test_forms()
     end
     @testset "a type that only the run knows, as a function" begin
         records = Any[SampleProgram.Note("a", 2), SampleProgram.Bundle{SampleProgram.Box}("b"), SampleProgram.Bundle{Int}(3)]
-        copies = [SampleProgram.copy_record(record) for record in records]
+        copies = Any[SampleProgram.copy_record(record) for record in records]
         @test copies == records && copies[2] isa SampleProgram.Bundle{SampleProgram.Box, String} && copies[3] isa SampleProgram.Bundle{Int, Int}
         @test SampleProgram.fill_holder(SampleProgram.Holder, 1) isa SampleProgram.Holder{Any} && SampleProgram.fill_holder(SampleProgram.Holder, "a") isa SampleProgram.Holder{String}
     end
@@ -291,6 +291,11 @@ function test_forms()
         @test SampleProgram.list_texts([1, 20]) == ["1", "20"] && SampleProgram.get_second(["a", "b"]) == "b"
         @test SampleProgram.make_new_value(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
         @test SampleProgram.double_length(3) == SampleProgram.Length{Int}(6, "mm")
+    end
+    @testset "a value that selects a method" begin
+        @test SampleProgram.get_color(Val(:dark)) == "gray" && SampleProgram.find_color(:dark) == "gray"
+        @test SampleProgram.find_color(3) == "blue" && SampleProgram.find_color(:light) == "black" && SampleProgram.print_choice(Val(:dark), 2) == "dark2"
+        @test SampleProgram.has_choice(1) && !SampleProgram.has_choice("a")
     end
     @testset "a type without its braces" begin
         @test SampleProgram.is_same_family(SampleProgram.Holder{Int}(1), SampleProgram.Holder{String}("a")) && !SampleProgram.is_same_family(1, "a")

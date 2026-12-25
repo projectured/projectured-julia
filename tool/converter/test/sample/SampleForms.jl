@@ -891,6 +891,13 @@ get_stem(type) = type isa DataType ? type.name.wrapper : type
 
 make_table(size, name) = Dict{Any, Any}((name, 1) => (; size, name), "b" => size)
 
+get_color(::Val) = "black"
+get_color(::Val{:dark}) = "gray"
+get_color(::Val{3}) = "blue"
+print_choice(::Val{K}, size::Int) where {K} = string(K, size)
+find_color(name) = get_color(Val(name))
+has_choice(size) = hasmethod(print_choice, Tuple{Val{:dark}, typeof(size)})
+
 struct Length{T}
     size::T
     unit::String

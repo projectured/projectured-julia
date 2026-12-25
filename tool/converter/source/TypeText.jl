@@ -277,6 +277,7 @@ function write_type_value!(c::Conversion, value)
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
+    plain isa DataType && plain.name.wrapper === Val && return write_selector_type!(c, only(plain.parameters), find_own_variables(value))
     # `Union{Nothing, Box{T}} where T` has the same values as `Union{Nothing, Box}`.
     plain isa Union && return write_type_value!(c, Union{(Base.rewrap_unionall(part, value) for part in Base.uniontypes(plain))...})
     thing = (plain.name.module, plain.name.name)
@@ -344,6 +345,14 @@ function write_type_part!(c::Conversion, part, own::Vector{TypeVar})
     # A variable of the type itself stands deeper, as in `Vector{Box{T}} where T`.
     part isa Type && any(variable -> Base.has_typevar(part, variable), own) && add_reason!(c, :type_parameter)
     return write_type_value!(c, part)
+end
+
+"The type `Val{part}` of an argument, where `part` is a symbol, a number, a `Bool` or a type parameter of the method."
+function write_selector_type!(c::Conversion, part, own::Vector{TypeVar})
+    part in own && return "Val"
+    part isa TypeVar && return string("Val{", write_type_variable!(c, part), "}")
+    part isa Union{Symbol, Int, Bool} || (add_reason!(c, :value_parameter); return "Val")
+    return string("Val{", write_value!(c, part isa Symbol ? QuoteNode(part) : part), "}")
 end
 
 "The name of a type parameter of the definition."

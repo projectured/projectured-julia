@@ -178,7 +178,7 @@ const GIULIA_TYPES = Dict{Any, String}(
     Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",
     UInt64 => "UInt64", UInt32 => "UInt32", UInt16 => "UInt16", UInt8 => "UInt8",
     Float64 => "Float64", Float32 => "Float32", Char => "Char", Symbol => "Symbol",
-    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type",
+    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type", UnionAll => "UnionAll", Val => "Val",
     Number => "Number", Real => "Real", Integer => "Integer", Signed => "Signed", Unsigned => "Unsigned",
     AbstractFloat => "AbstractFloat", AbstractString => "AbstractString", AbstractChar => "AbstractChar",
     Function => "Function", WeakRef => "WeakRef", IO => "IO", IOBuffer => "IOBuffer", IOContext => "IOContext",
@@ -275,7 +275,7 @@ const TYPE_REASONS = Dict{Symbol, Symbol}(
     :Process => :file_or_process, :Cmd => :file_or_process, :TCPSocket => :file_or_process,
     :IOStream => :file_or_process, :Module => :module_as_value, :Expr => :code_as_value,
     :LineNumberNode => :code_as_value, :QuoteNode => :code_as_value, :GlobalRef => :code_as_value,
-    :Method => :program_question, :TypeVar => :type_parameter, :UnionAll => :type_parameter, :UnitRange => :range,
+    :Method => :program_question, :TypeVar => :type_parameter, :UnitRange => :range,
     :StepRange => :range, :AbstractRange => :range, :AbstractUnitRange => :range)
 
 "The macros of Julia whose call only gives a hint to the compiler. The converter takes the code inside."
