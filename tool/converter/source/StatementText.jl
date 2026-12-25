@@ -112,7 +112,8 @@ function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
     goal === nothing || return write_goal!(c, text, goal)
     # The value of a `push!` with a line of its own is its list, which nothing uses here.
     (occursin(r"^\w+$", text) || x.head === :call && is_push(c, x) && !startswith(text, "push!(")) && return nothing
-    write_line!(c, x.head in (:call, :do) ? text : string(make_temporary!(c), " = ", text))
+    is_call = x.head === :do || x.head === :call && !endswith(text, ']')
+    write_line!(c, is_call ? text : string(make_temporary!(c), " = ", text))
     return nothing
 end
 
@@ -128,6 +129,7 @@ function write_items!(c::Conversion, items, goal::Goal)
     parts = filter(part -> !(part isa LineNumberNode), items)
     isempty(parts) && return write_goal!(c, "nothing", goal)
     for (index, part) in enumerate(parts)
+        foreach(name -> write_line!(c, string(c.locals[name], " = nothing")), get(c.late_names, part, ()))
         write_statement!(c, part, index == length(parts) ? goal : nothing)
         get_head(part) in (:return, :break, :continue) || is_throw(c, part) || continue
         break                                               # the parts after a jump never run

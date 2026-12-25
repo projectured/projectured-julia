@@ -11,3 +11,7 @@ function is_continuation₉(text::String, index::Int)
     byte = Int(codeunit(text, index))
     return byte >= 128 && byte <= 191
 end
+
+function get₅₅(io::IO, key::Symbol, default)
+    return default
+end

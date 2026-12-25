@@ -150,13 +150,26 @@ function rename_slot_types(name_of, texts)
     return [write_type_tree(number_parameters!(marks, type, limits)) for type in types]
 end
 
-"The type parameters in the first line of a method, such as `T<:Item`."
+"The texts, the characters, the braces and the ends of the lines in a text."
+const HEAD_SIGNS = r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)+'|[(\[{)\]}\n]"
+
+"The head of the method `text`: its first line, or more lines when the default value of an argument has lines of its own."
+function find_method_head(text::String)
+    depth = 0
+    for sign in eachmatch(HEAD_SIGNS, text)
+        sign.match == "\n" && depth == 0 && return text[1:prevind(text, sign.offset)]
+        depth += sign.match in ("(", "[", "{") ? 1 : sign.match in (")", "]", "}") ? -1 : 0
+    end
+    return text
+end
+
+"The type parameters in the head of a method, such as `T<:Item`."
 function find_type_parameters(head::AbstractString)
     found = match(r" where \{(.*)\}$", head)
     return found === nothing ? SubString{String}[] : split_types(found[1])
 end
 
-"The slot of the method whose text starts with the line `head`."
+"The slot of the method with the head `head`."
 function compute_method_slot(head::AbstractString)
     name = match(r"^function (?:Base\.)?(?::\(([^()\w]+)\)|\(\w*(::[^)]+)\)|([^(]+))\(", head)
     name === nothing && return String(head)

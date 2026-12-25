@@ -2,6 +2,7 @@
 module SampleProgram
 
 using Base.ScopedValues: ScopedValue, with
+using Test: Test
 
 "Defines a function that reads one field of a `Label`."
 macro define_reader(name)

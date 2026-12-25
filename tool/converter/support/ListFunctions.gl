@@ -1,0 +1,115 @@
+# The functions for lists that Julia has and that the library of Giulia does not have yet.
+#
+# The converter puts them beside the library of Giulia, and leaves out each one that this library
+# has. A test runs this file in Julia, and compares each function with that of Julia.
+
+# The sum of numbers. The method for open values takes the order of Julia for a generator, from the first value on.
+function sum(items::Vector{Int})::Int
+    total = 0
+    for item in items
+        total = total + item
+    end
+    return total
+end
+
+function sum(items::Vector{Any})
+    if length(items) == 0
+        error("the sum of an empty list of open values has no type")
+    end
+    total = items[1]
+    for index in 2:length(items)
+        total = total + items[index]
+    end
+    return total
+end
+
+function count(test::F, items::Vector{T})::Int where {F, T}
+    found = 0
+    for item in items
+        if test(item)
+            found = found + 1
+        end
+    end
+    return found
+end
+
+function all(test::F, items::Vector{T})::Bool where {F, T}
+    for item in items
+        if !test(item)
+            return false
+        end
+    end
+    return true
+end
+
+function collect(items::Vector{T})::Vector{T} where {T}
+    return copy(items)
+end
+
+function only(items::Vector{T})::T where {T}
+    if length(items) != 1
+        throw(ArgumentError("a list must have exactly one element"))
+    end
+    return items[1]
+end
+
+# The values of the range `first:last`, for a function that only goes through them.
+function make_number_list(first::Int, last::Int)::Vector{Int}
+    items = Int[]
+    for number in first:last
+        push!(items, number)
+    end
+    return items
+end
+
+# One part of `T[a; b]`: a list gives its items, and each other value is one item.
+function append_part!(items::Vector{T}, part::Vector{S})::Nothing where {T, S}
+    for item in part
+        push!(items, item)
+    end
+    return nothing
+end
+
+function append_part!(items::Vector{T}, part::S)::Nothing where {T, S}
+    push!(items, part)
+    return nothing
+end
+
+# A new list with the items of the first one and those of the other part. Julia finds a common type for the
+# items. Here the type is that of the first list, and a part of another type is an error.
+function vcat(first::Vector{T}, rest::Vector{S})::Vector{T} where {T, S}
+    if !(rest isa Vector{T}) && !(first isa Vector{Any})
+        error("`vcat` has two lists of different types")
+    end
+    items = copy(first)
+    append_part!(items, rest)
+    return items
+end
+
+function vcat(first::Vector{T}, rest::S)::Vector{T} where {T, S}
+    if !(rest isa T)
+        error("`vcat` has a value of another type than its list")
+    end
+    items = copy(first)
+    push!(items, rest)
+    return items
+end
+
+# A list from a rule has the type of its values, and only the run knows it here. An empty list keeps the type that the inference of Julia found.
+function narrow_list(items::Vector{T})::Any where {T}
+    if length(items) == 0
+        return items
+    end
+    return narrow_to_first(items, items[1])
+end
+
+function narrow_to_first(items::Vector{T}, first::S)::Vector{S} where {T, S}
+    narrow = S[]
+    for item in items
+        if !(item isa S)
+            error("a list from a rule has values of two types")
+        end
+        push!(narrow, item)
+    end
+    return narrow
+end

@@ -36,6 +36,12 @@ The converter finds a wrong count of values itself, and it finds a keyword that 
 does not have. Only the checker of Giulia has the types of the values, and it checks only a method that
 has no other reason. So the numbers of the calls with types are lower limits.
 
+**The support functions** stand beside the library, in the folder
+[support](../../tool/converter/support/) of the converter. They have two kinds: functions of Julia that the
+library does not have yet, such as `sum`, and helpers that the text of the converter calls, such as
+`append_part!`. When the library gets a function with the same name, the converter leaves its own one out. The
+tests of the converter run these files in Julia, and compare each function with that of Julia.
+
 Giulia takes the library from the last commit of the checkout. When the folder `library` has a
 change without a commit, the tool stops.
 
@@ -73,8 +79,20 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, the converter refuses the call. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
+| `[f(item) for item in items if is_good(item)]` | A loop that fills a list. The inference of Julia gives the type of its values. When only the run knows this type, `narrow_list` gives the list the type of its first value. The converter refuses a list over two sources at once, which is a matrix. |
+| `sum(f(item) for item in items)` | The same loop, and then the function. For `any` and `all`, the rule becomes a function, because they stop early. |
+| `foreach(f, 1:count)`, and a tuple in the same place | A list with the same values, for the functions of `ITERATING_FUNCTIONS`, which only go through them. |
+| `T[items; item]` | An empty list, and a call of `append_part!` for each part. |
 | `a * b` with a text | `string(a, b)` |
+| `getindex(cell)` and `foreach(getindex, cells)` | `cell[]` and `foreach(item -> item[], cells)` |
+| `@assert check` | An `if` that throws an `AssertionError`. |
+| `@inferred f(x)` | `[f(x)][1]`. Giulia refuses a list with one value of an open type, so its checker answers the same question before the run. |
 | `Base.show(io, value) = …` and the other prints | A method with a written result type, because the print of a part can reach the method again. |
+| `read(box::Box) = box.value`, where `Box{T}` has an open type parameter and the type of the result depends on it | `function read(box::Box{T})::T where {T}`. Both are the same method in Julia, which compiles it for each `T`. Giulia compiles the first one for all boxes together, so its result has an open type. The result type stands there only when the inference gives the type parameter itself. |
+| `first, last = f(() -> first = 1)`, where a closure gives a variable of the method its first value | The line `first = nothing` before it. A read before the first value gives `nothing`, and an error in Julia. |
+| `Channel{Any}(1)` and `Channel{Nothing}(1)` | `Channel(1)`. The channel of Giulia has no type parameter and takes each value. The converter refuses each other type, because `put!` of Julia converts the value to it. |
+| `String(['a', 'b'])` | `string('a', 'b')` |
+| `Threads.@spawn value` | `@async value`, only when the rules say `has_one_thread`. Without it, the converter refuses the macro. |
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 
 Some forms depend on the types, which only the checker of Giulia knows. The converter first writes the plain form. When
@@ -84,6 +102,9 @@ Giulia refuses it with one of these messages, the converter writes the other for
 |---|---|
 | `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. |
 | `only a tuple or an array gives its parts, value gives Any` | `a = value[1]` and `b = value[2]` in place of `a, b = value`. |
+| `parse needs a value of an exact type` | `parse_integer(value)`, which selects its method when the program runs. |
+| `this array needs a value of an exact type`, for a list of variables such as `[a, b]` | `narrow_list(Any[a, b])`, which gives the list the type of its first value. |
+| `an index needs an array or a text`, in a `@test_throws MethodError` | `open_value(cell)[] = 1`, because the test asks for an exception of the run. |
 
 `ANSWER_FORMS` in [LanguageTable.jl](../../tool/converter/source/LanguageTable.jl) has the list of these forms.
 

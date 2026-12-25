@@ -262,6 +262,17 @@ stop_first(text::String) = throw(ErrorException(text))
 count_even(n::Int) = n == 0 ? "even" : count_odd(n - 1)
 count_odd(n::Int) = n == 0 ? "odd" : count_even(n - 1)
 
+struct Envelope
+    content::Any
+end
+
+"Two methods call the function with an open value, so both are in one circle."
+find_number(value::Int) = value
+find_number(values::Vector{Any}) = find_number(values[1])
+find_number(envelope::Envelope) = find_number(envelope.content)
+get_number(values::Vector{Any}) = find_number(values)
+double_number(values::Vector{Any}) = get_number(values)::Int * 2
+
 # ── type parameters ──
 
 abstract type Shelf{T} end
@@ -408,6 +419,116 @@ end
 "A method for the type of one function. Giulia has no name for such a type."
 get_power(::typeof(double_square)) = 2
 
+# ── lists ──
+
+"Each list from a rule makes its values in the order of its source, and it has the type of its values."
+function list_boxes(count::Int)
+    letters = String[]
+    boxes = [note!(letters, string(size), Box(size))::Box for size in 1:count]
+    large = [box.width for box in boxes if box.width > 1]
+    names = String[string("n", place) for place in eachindex(large)]
+    return string(join_letters(letters), boxes isa Vector{Box}, large == [2, 3], join_letters(names))
+end
+
+"Each closure keeps the value that the variable of its list had."
+make_steps(count::Int) = (steps = Function[() -> number * 10 for number in 1:count]; steps[1]()::Int + steps[count]()::Int)
+
+"The head of this method has lines of its own, because the default value is a list from a rule."
+count_steps(sizes::Vector{Int}, steps::Vector = Any[nothing for _ in sizes]) = length(steps)
+
+"The inference does not know the type of these values, so the list gets the type of the first one."
+function list_open(values::Vector{Any})
+    kept = [identity(value) for value in values]
+    return (kept isa Vector{Int}, length(kept))
+end
+
+list_pairs(count::Int) = length([a * b for a in 1:count for b in a:count if a != b])
+add_rule(boxes::Vector{Box}) = sum(box.width * 2 for box in boxes)
+add_list(values) = sum(values)
+
+"`any` stops at the first box that fits, so its rule runs two times."
+function stop_early(boxes::Vector{Box})
+    letters = String[]
+    found = any(note!(letters, "x", box.width == 2)::Bool for box in boxes)
+    return string(found, join_letters(letters), all(box.width > 0 for box in boxes))
+end
+
+"Functions that only go through a range, a tuple or a list."
+function visit_all(boxes::Vector{Box})
+    total = 0
+    foreach(number -> total += number, 1:4)
+    foreach(number -> total += number, (10, 20))
+    is_small = all(number -> number < 5, 1:4)
+    return (total, is_small, count(box -> box.width > 1, boxes), collect(2:4) == [2, 3, 4], only([7]))
+end
+
+join_lists(first_items::Vector{Int}, item::Int) = Int[first_items; item; [8, 9]]
+
+"`getindex` as a function reads each place, and as a call it is an index."
+Base.getindex(slot::Slot) = (push!(slot.letters, "r"); length(slot.letters))
+read_slots(slots::Vector{Slot}) = (foreach(getindex, slots); getindex(slots[1]))
+
+function find_missing_write(slot::Slot)
+    return try
+        write_slot!(slot)
+    catch exception
+        exception isa MethodError
+    end
+end
+write_slot!(slot) = (slot[] = 1; false)
+
+read_number(text) = parse(Int, text)::Int
+
+"The code of a test asks `@inferred` whether Julia knows the type before the run."
+get_known_width(box::Box) = Test.@inferred(get_area(box)) + 1
+get_open_width(value) = Test.@inferred(identity(value))
+
+"""
+A closure gives a variable of the function its first value. An argument of a closure and a
+variable of a loop with the name of a variable are others.
+"""
+function make_first_value()
+    first_value, get_next = run_action() do
+        first_value = 3
+        return (first_value, () -> first_value + 1)
+    end
+    before = get_next()
+    first_value = 7
+    numbers = any(numbers -> numbers == 2, [1, 2])
+    letters = String(['t', 'e'])
+    return string(before, get_next(), numbers, letters)
+end
+run_action(action) = action()
+
+"The value of a holder has the type of the holder. The count of the letters `T` has the same type for each holder."
+get_held(holder::Holder) = holder.value
+count_holders(first_holder::Holder, T::Int) = T + 1
+get_known_value() = (holder = Holder("a"); Test.@inferred(get_held(holder)) == "a" && count_holders(holder, 1) == 2)
+
+function hold_local_function()
+    get_answer() = 42
+    return get_held(Holder(get_answer)) === get_answer
+end
+
+"The list of numbers has one element, or `@assert` throws."
+check_count(count::Int) = (@assert count == 1; "one")
+
+const RATIO = 2.5
+const LETTER = 'q'
+const BELL = '\a'
+get_constants() = (RATIO * 2, LETTER)
+
+# ── sets ──
+
+"A set that finds its things by their identity."
+function count_things(first_entry::Entry, last_entry::Entry)
+    things = IdSet{Entry}()
+    push!(things, first_entry)
+    push!(things, last_entry)
+    push!(things, first_entry)
+    return (length(things), first_entry in things)
+end
+
 # ── tasks ──
 
 "The sum of the numbers and the sum of their doubles, with a task for each number."
@@ -430,6 +551,13 @@ function add_in_tasks(numbers::Vector{Int})
     return (total, doubled)
 end
 
+"A channel with the type `Any`, one without a type, and one that takes only `nothing`."
+function pass_values()
+    go = Channel{Nothing}(1); numbers = Channel(2); others = Channel{Any}(1)
+    put!(go, nothing); put!(numbers, 1); put!(others, "a")
+    return (take!(go), take!(numbers), take!(others))
+end
+
 function read_with_lock(owned::ReentrantLock, action::Function)
     value = @lock owned action(1)
     return (value::Int, islocked(owned))
@@ -440,6 +568,9 @@ function start_later(task::Task)
     wait(task)
     return istaskdone(task)
 end
+
+"With one thread, this is the task that `@async` makes."
+start_on_thread(value::Int) = fetch(Threads.@spawn value + 1)::Int
 
 "A field that each task reads and writes at once."
 mutable struct Turn

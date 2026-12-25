@@ -1,6 +1,6 @@
 # A part of the library of Giulia, for the tests that run without a checkout of Giulia.
 
-mutable struct Ref₄₅{T}
+mutable struct Ref₅₆{T}
     value::T
 end
 

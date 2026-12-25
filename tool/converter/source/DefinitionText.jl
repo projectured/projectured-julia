@@ -48,6 +48,7 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
+    collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
     converted = ConvertedDefinition[]
     declared = Set{Thing}()                         # a second line `function name end` declares nothing new
@@ -243,9 +244,56 @@ function split_bound(bound)
     return bound, nothing, nothing
 end
 
+"A type that stands for each value of the type parameter with the number `N` in a question to the inference. No code of a program knows it."
+struct AnyParameter{N} end
+
+"""
+The signature of a method with a name for each type parameter that an argument of an own type leaves open, when
+the type of the result depends on it: `read(box::Box)` becomes `read(box::Box{T}) where {T}`. Both
+are the same method in Julia, which compiles it for each type of the box. Giulia compiles the first
+one for all boxes together, so its result has an open type there. When the result has the type of
+the parameter itself, the signature has it as the result type: `read(box::Box{T})::T where {T}`.
+Giulia needs a written type when `T` is the type of a closure of the method that calls this one.
+"""
+function name_open_parameters(c::Conversion, form::Expr, thing)
+    signature = form.args[1]
+    (thing === nothing || get_head(signature) !== :call || find_meaning(c.names, thing...).kind !== :function) && return signature
+    types = Any[]; exact_types = Any[]; names = Symbol[]
+    arguments = map(signature.args[2:end]) do argument
+        type = get_head(argument) === :(::) ? compute_type(c, argument.args[end]) : get_head(argument) in (:parameters, :kw, :...) ? nothing : Any
+        push!(types, type); push!(exact_types, type)
+        is_open_own_type(c, type) || return argument
+        own_names = [find_free_name(variable.name, form, names) for variable in find_own_variables(type)]
+        exact_types[end] = type{(AnyParameter{length(names) + index} for index in eachindex(own_names))...}
+        append!(names, own_names)
+        return Expr(:(::), argument.args[1:end-1]..., Expr(:curly, argument.args[end], own_names...))
+    end
+    (isempty(names) || !all(type -> type isa Type, types)) && return signature
+    infer(types) = Base.invokelatest(Base.infer_return_type, find_meaning(c.names, thing...).value, Tuple{types...})
+    exact = infer(exact_types)
+    (isconcretetype(exact) && exact !== infer(types)) || return signature
+    call = Expr(:call, signature.args[1], arguments...)
+    return Expr(:where, exact <: AnyParameter ? Expr(:(::), call, names[exact.parameters[1]]) : call, names...)
+end
+
+"Whether `type` is a type of the program with each type parameter open and without a limit."
+function is_open_own_type(c::Conversion, type)
+    type isa UnionAll || return false
+    plain = Base.unwrap_unionall(type)
+    return plain isa DataType && plain.name.wrapper === type && isstructtype(plain) && is_own_thing(c.names, (plain.name.module, plain.name.name)) &&
+        all(variable -> variable.ub === Any, find_own_variables(type))
+end
+
+"The name `name`, or this name with a number when the code `x` or the list `names` has it."
+function find_free_name(name::Symbol, x, names)
+    is_free(name) = !(name in names) && !mentions_name(x, (name,))
+    is_free(name) && return name
+    return first(Iterators.filter(is_free, (Symbol(name, number) for number in Iterators.countfrom(2))))
+end
+
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
-    signature = form.args[1]
+    signature = name_open_parameters(c, form, thing)
     result_type = nothing; parameters = String[]
     set_field_count!(c, thing)
     while get_head(signature) in (:where, :(::))
@@ -444,18 +492,21 @@ function write_field!(c::Conversion, field, ending::String)
     return nothing
 end
 
+"Whether a constant of Giulia can have the written value `value`. A character without a sign needs a call, and a constant takes no call."
+is_plain_constant(value) = value isa Union{Bool, Int64, Float64, String} || value isa Char && has_sign(value)
+
 function write_constant!(c::Conversion, form::Expr, thing)
     inner = form.args[1]
     value = get_head(inner) === :(=) ? inner.args[2] : nothing
     if thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
-    elseif thing !== nothing && value isa Union{Bool, Int64, String}
+    elseif thing !== nothing && is_plain_constant(value)
         write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, value)))
     else
         add_reason!(c, :computed_constant)
         text, lines = capture_lines!(() -> write_in_scope!(() -> write_value!(c, value), c, :method, value), c)
         isempty(lines) || (text = "0 + 1")
-        write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", value isa Union{Bool, Int64, String} ? "0 + 1" : text))
+        write_line!(c, string("const ", thing === nothing ? "UNKNOWN" : get_name(c.names, thing), " = ", is_plain_constant(value) ? "0 + 1" : text))
     end
     return nothing
 end

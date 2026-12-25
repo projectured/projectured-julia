@@ -120,6 +120,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"^`for` needs a value of an exact type" => :open_loop,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
     r"^only a tuple or an array gives its parts, " => :open_parts,
+    r"^this array needs a value of an exact type" => :open_list,
     r"needs a value of an exact type" => :open_operation,
     r"^the result of " => :open_result,
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
@@ -140,15 +141,17 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
-const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index)
+const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
+    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list)
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a
 missing struct, and it has no fields. So Giulia says about a field of such a value that no struct
 has it. A call can also give a keyword that only a missing method has, and `hasmethod` can ask
-for a missing function.
+for a missing function. A function whose other methods are missing can give only `()`, so Giulia
+says that a loop over its result never runs.
 """
-const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$"
+const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$|^`\(\)` has no part, so this loop never runs$"
 
 "The message that a function is not there, with its name."
 const MISSING_FUNCTION = r"^there is no function or struct (\S+)$"
@@ -172,7 +175,8 @@ const GIULIA_TYPES = Dict{Any, String}(
     Ptr{UInt8} => "Ptr{UInt8}")
 
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
-const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref")
+const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref",
+    OutOfMemoryError => "OutOfMemoryError", AssertionError => "AssertionError")
 
 "The operators of Julia that Giulia has. The number is the count of the values."
 const GIULIA_OPERATORS = Dict{Any, String}(
@@ -209,6 +213,9 @@ const OWN_METHOD_FUNCTIONS = Set{Any}([
     isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
     isequal, hash, iterate])
 
+"The functions of Julia that only go through the values of a list, so another list with the same values gives the same result."
+const ITERATING_FUNCTIONS = Set{Any}([foreach, collect, sum, all, any, count])
+
 "The functions of Julia that belong to a feature with a plan of its own."
 const FUNCTION_REASONS = Dict{Symbol, Symbol}()
 
@@ -240,7 +247,7 @@ const LANGUAGE_FUNCTIONS = Set{Any}([keys(GIULIA_OPERATORS)..., keys(GIULIA_FUNC
 
 "The types of Julia that belong to a feature with a plan of its own."
 const TYPE_REASONS = Dict{Symbol, Symbol}(
-    :Dict => :dictionary, :Set => :dictionary, :IdDict => :dictionary, :IdSet => :dictionary,
+    :Dict => :dictionary, :Set => :dictionary, :IdDict => :dictionary,
     :WeakKeyDict => :weak_reference, :BitSet => :dictionary,
     :AbstractDict => :dictionary, :AbstractSet => :dictionary, :ImmutableDict => :dictionary,
     :Regex => :regular_expression,

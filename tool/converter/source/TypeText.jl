@@ -38,6 +38,8 @@ The names of the things of one program in Giulia, and what the converter asked J
 `tests` has the place in the program in Julia that each test comes from, and `library` is the
 library of Giulia that the program starts with. `stopping` has the functions of the program that
 never give a value, and `property_names` the fields of its structs that have an own `getproperty`.
+`generator_methods` has the method of each list from a rule, and `element_types` the types of the
+values of those lists that the converter asked for.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -48,9 +50,11 @@ struct ProgramNames
     library::GiuliaLibrary
     stopping::Set{Thing}
     property_names::Set{Symbol}
+    generator_methods::IdDict{Expr, Definition}
+    element_types::IdDict{Expr, Any}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)
@@ -70,6 +74,9 @@ function find_library_type(names::ProgramNames, value)
     end
     return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
 end
+
+"Whether `value` is the type `Channel` of Giulia. It has no type parameter, and takes each value, as `Channel{Any}` of Julia."
+is_open_channel(names::ProgramNames, value) = value in (Channel, Channel{Any}) && get(names.library.types, "Channel", -1) == 0
 
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
 has_own_method(names::ProgramNames, value::Function, types) =
@@ -187,6 +194,7 @@ mutable struct Conversion
     temporary_count::Int
     variable_kinds::Dict{String, Symbol}        # where the variable with each name lives
     shared_names::Set{Symbol}                   # the variables that a closure assigns
+    late_names::IdDict{Expr, Vector{Symbol}}    # for a statement, the variables that a closure in it gives their first value
     local_functions::Set{String}
     forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
     field_count::Int                            # the count of the fields that a `new` gives values
@@ -194,7 +202,7 @@ mutable struct Conversion
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
-    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), Set(), forms, 0, false)
+    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), IdDict(), Set(), forms, 0, false)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
@@ -253,6 +261,7 @@ end
 
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
+    is_open_channel(c.names, value) && return "Channel"
     library_name = find_library_type(c.names, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
     value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")      # it lies below each type, so it stands before the other tests

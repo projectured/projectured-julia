@@ -128,9 +128,12 @@ function write_check!(c::Conversion, x::Expr)
     return nothing
 end
 
+"The code `x` as a text in one line."
+get_code_text(x) = replace(sprint(print, remove_lines(x)), r"##?(\w+)#\d+" => s"\1", r"\s+" => " ")
+
 "The error of a check that fails, and the end of its `if`."
 function write_check_error!(c::Conversion, x)
-    text = replace(sprint(print, remove_lines(x)), r"##?(\w+)#\d+" => s"\1", r"\s+" => " ")
+    text = get_code_text(x)
     text = length(text) > 100 ? string(first(text, 100), "...") : text
     c.depth += 1
     write_line!(c, string("error(", write_text!(c, string("this check failed: ", text)), ")"))
@@ -147,9 +150,12 @@ function write_throw_check!(c::Conversion, x::Expr)
         return nothing
     end
     is_right, exception = make_temporary!(c), make_temporary!(c)
+    # Giulia refuses a call without a method before the run, so the value gets an open type.
+    is_open = :open_call in c.forms && has_support(c, "open_value") && has_meaning(c, x.args[2], MethodError)
+    code = is_open ? open_index_targets(x.args[3]) : x.args[3]
     write_line!(c, string(is_right, " = false"))
     write_line!(c, "try")
-    write_in_scope!(() -> write_block!(c, x.args[3], nothing), c, :block, x.args[3])
+    write_in_scope!(() -> write_block!(c, code, nothing), c, :block, code)
     write_line!(c, string("catch ", exception))
     write_line!(c, string("    ", is_right, " = (", exception, " isa ", write_type!(c, x.args[2]), ")"))
     write_line!(c, "end")
@@ -157,6 +163,10 @@ function write_throw_check!(c::Conversion, x::Expr)
     write_check_error!(c, x.args[3])
     return nothing
 end
+
+"The code with an open type for each value that an index reads or writes."
+open_index_targets(x) = !(x isa Expr) ? x : x.head === :ref ? Expr(:ref, Expr(:support, "open_value", open_index_targets(x.args[1])), map(open_index_targets, x.args[2:end])...) :
+    Expr(x.head, map(open_index_targets, x.args)...)
 
 "A test set that stays in its function. Its variables are its own in Julia, as those of a `let`."
 function write_test_set!(c::Conversion, x::Expr)

@@ -156,11 +156,52 @@ function write_in_scope!(write, c::Conversion, kind::Symbol, parts...; arguments
             (name in arguments || is_unused_name(name)) && continue
             name in names.declared || !haskey(c.locals, name) || continue
             add_variable!(c, name, kind)
+            name in c.shared_names && note_late_name!(c, part, name)
         end
     end
     result = write()
     c.locals = before
     return result
+end
+
+"""
+Keep the statement of the scope `x` in which a closure gives the variable `name` its first value.
+In `first, last = f(() -> first = 1)`, the variable is that of the scope. Giulia needs a value
+before the closure, so the text gets the line `first = nothing` there. A read before the first value
+gives `nothing` then, and an error in Julia.
+"""
+function note_late_name!(c::Conversion, x, name::Symbol)
+    is_statement(part) = !(part isa LineNumberNode) && !(get_head(part) === :local && all(item -> item isa Symbol, part.args))
+    statements = get_head(x) === :block ? filter(is_statement, x.args) : Any[]
+    index = findfirst(part -> mentions_name(part, (name,)), statements)
+    index === nothing || has_closure_write(statements[index], name) && push!(get!(Vector{Symbol}, c.late_names, statements[index]), name)
+    return nothing
+end
+
+"Whether a closure in `x` gives a value to the variable `name` of the code around it, and not to one of its own with this name."
+function has_closure_write(x, name::Symbol; is_inside::Bool = false)
+    x isa Expr || return false
+    head, items = x.head, x.args
+    visit(part; is_inside = is_inside) = has_closure_write(part, name; is_inside)
+    if head in (:quote, :inert, :copyast)
+        return false
+    elseif is_closure(x) || is_local_function(x)
+        is_own = name in find_argument_names(items[1]) || name in find_scope_names(items[end]).declared
+        return !is_own && visit(items[end]; is_inside = true)
+    elseif head === :for
+        parts = get_loop_parts(items[1])
+        return any(part -> visit(part.args[2]), parts) || !any(part -> name in find_target_names(part.args[1]), parts) && visit(items[2])
+    elseif head === :generator
+        parts = filter(part -> get_head(part) === :(=), items[2:end])
+        return any(part -> visit(part.args[2]), parts) || !any(part -> name in find_target_names(part.args[1]), parts) && visit(items[1])
+    elseif head === :tuple || head === :parameters
+        return any(item -> visit(get_head(item) === :(=) ? item.args[2] : item), items)
+    elseif head === :let
+        is_own = any(part -> part === name || get_head(part) === :(=) && name in find_target_names(part.args[1]), get_let_parts(items[1]))
+        return visit(items[1]; is_inside = false) || !is_own && visit(items[2])
+    end
+    is_write = head === :(=) || haskey(COMPOUND_OPERATORS, head)
+    return is_inside && is_write && name in find_target_names(items[1]) || any(visit, items)
 end
 
 "The variables that some closure in `x` assigns. A call of the closure can change them."

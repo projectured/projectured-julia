@@ -38,7 +38,7 @@ read_short_number(digits::AbstractString) = foldl((sum, digit) -> 10 * sum + (di
 """
 The key of each short number in the texts of the groups. A definition starts at the first
 column, and each field of a struct has a line of its own. The things of the library of Giulia
-have no key here.
+have no key here, and those of the support files have the converter in place of a module.
 """
 function collect_number_keys(names::ProgramNames, folder::String)
     things = Dict(name => thing for (thing, name) in names.names)
@@ -49,7 +49,12 @@ function collect_number_keys(names::ProgramNames, folder::String)
         ending = ""                                         # what the names of these fields have more than in Julia
         for line in eachline(joinpath(root, file))
             definition = match(DEFINITION_HEAD, line)
-            if definition !== nothing && definition[2] in names.library.names
+            if definition !== nothing && definition[2] in names.library.support_names
+                key = string("the converter.", definition[2])
+                keys[read_short_number(definition[3])] = key
+                owner = endswith(definition[1], "struct") ? key : nothing
+                ending = ""
+            elseif definition !== nothing && definition[2] in names.library.names
                 owner = nothing
             elseif definition !== nothing
                 haskey(things, definition[2]) || error("no Julia definition has the name ", definition[2])
