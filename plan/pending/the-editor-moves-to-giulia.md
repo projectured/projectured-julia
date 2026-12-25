@@ -273,10 +273,12 @@ while the test runs, a docstring, or a measure of time.
   `c[]`, and an answer for the three needs that [section 14](#what-the-cells-wait-for) found.
 - [ ] **Step 4: the thin chain.** A JSON document in a window, from a key press to the new picture. In Julia, 572 methods
   with 4,124 lines run for this, without the window, the loop and the code that macros make (measured by the lines that
-  ran, 2026-12-17). The same measure with the definitions of the converter gives 564 methods on 2026-12-25, and Giulia
-  316024ac5 accepts 352 of them (62.4 %). The first count took the methods from the plain syntax, so the difference of 8 is
-  no list of 8 methods. **Use 564 from now on.** [editor-thin-chain.md](../../tool/converter/editor-thin-chain.md) has these
-  methods with the reasons against each one, and the daily report has their counts. The owner ordered this list on 2026-12-25.
+  ran, 2026-12-17). The same measure with the definitions of the converter gives 556 methods on 2026-12-25, and Giulia
+  316024ac5 accepts 353 of them (63.5 %). The first count took the methods from the plain syntax, so the difference of 16
+  is no list of 16 methods. **Use 556 from now on.** A first list of the same day had 564 methods. For 8 of them only the
+  lines of quoted code in a macro ran, so no key press calls them.
+  [editor-thin-chain.md](../../tool/converter/editor-thin-chain.md) has these methods with the reasons against each one, and
+  the daily report has their counts. The owner ordered this list on 2026-12-25.
   *Done when* 1,000 random key presses give the same document and the same printed result as in Julia, and the measures 1
   to 4 of section 8 are done. **If a limit does not hold, the plan stops for a decision of the owner.**
   *Needs* step 3, steps 2 to 4 of D, step 3 of A for the methods with any number of arguments
@@ -330,7 +332,22 @@ declarations are ordinary code of the editor.
 
 A search of the text counted them, without comments and docstrings. The tests of the backend are not in the count.
 
-Nobody tested this way. It needs work at these points:
+**The 7 functions that the first report refused need no new form of Giulia.** They are `SDL_GetRendererInfo`, `SDL_MapRGBA`,
+`SDL_PeepEvents`, `SDL_PollEvent`, `SDL_PushEvent`, `SDL_SaveBMP_RW` and `SDL_WaitEventTimeout`. Each of them takes the address of
+a struct that has a tuple of numbers, and Giulia does not take such a struct behind an address. On 2026-12-25, small programs
+in Giulia 316024ac5 called all 7 in the library of SDL 2, without a window, and each result was right. The declarations had these forms:
+
+| In the package | In Giulia |
+|---|---|
+| `SDL_Event` with a tuple of 56 bytes | seven fields of the type `UInt64`. For one kind of event, the code reads the memory of C with `unsafe_load(Ptr{SDL_KeyboardEvent}(memory))`. |
+| `SDL_PixelFormat` with a tuple for the bytes that nobody uses, and an address of its own type | two fields `padding1` and `padding2`, and `next::Ptr{Cvoid}` |
+| `SDL_RendererInfo` with a tuple of numbers for the formats | one field for each number |
+| `Ptr{SDL_RWops}` | `Ptr{Cvoid}`, because the backend only gives the address to the next function |
+
+**Proposal:** the converter writes a tuple of numbers in a struct of C as one field for each number. The replacements of the
+editor have the other forms.
+
+The converter does not have this part yet. It needs work at these points:
 
 - **The converter reads only the packages of the editor.** The rules of the editor must also name a package of which the
   converter takes only the definitions that the program uses.
@@ -339,7 +356,7 @@ Nobody tested this way. It needs work at these points:
 - **An enumeration.** The package makes its enumerations with the macro `@cenum`, and it uses them as types in a `ccall`.
   Giulia accepts only numbers, `Bool` and addresses there. A replacement can make each enumeration a number.
 - **The event.** `SDL_Event` holds 56 bytes, and a method of `getproperty` reads each kind of event from them. The backend
-  must read the event from the memory of C with `unsafe_load`, or the method needs a replacement.
+  must read the event from the memory of C with `unsafe_load`, as in the table above, or the method needs a replacement.
 - **The language.** Giulia needs `Ref`, which is step 4 of
   [a program opens a window](https://github.com/projectured/giulia/blob/main/plan/pending/a-program-opens-a-window.md).
 - **The library files.** In Julia, packages bring the files of SDL2, SDL2_ttf and SDL2_image. A program of Giulia takes the files
@@ -1278,7 +1295,7 @@ The table of the converter was old here. `main` of Giulia has `Task`, `@async` a
 
 ## 21. The tests of the cells run in Giulia
 
-> **Status (2026-12-25):** on `main` since 2026-12-25. The first land (0608ff196) had 84 of the 90 tests. The second one has [the four tests about Julia itself](#the-four-tests-about-julia-itself): 86 of 88 tests pass, 2 wait, and none fails. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Both are on `main` of Giulia since 2026-12-25.
+> **Status (2026-12-25):** on `main` since 2026-12-25. The first land (0608ff196) had 84 of the 90 tests. The second one has [the four tests about Julia itself](#the-four-tests-about-julia-itself): 86 of 88 tests pass, 2 wait, and none fails. With `isbitstype` of Giulia, 87 of 88 tests pass (444 of 453 checks), one waits, and none fails. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Both are on `main` of Giulia since 2026-12-25.
 
 **The goal.** Each of the 90 tests of the cells runs in Giulia and gives the result of Julia, or this section says which part of the language it waits for.
 
@@ -1354,6 +1371,8 @@ The owner approved these four changes on 2026-12-25. After them, 88 tests run in
 | checks in the tests that give the result of Julia | 434 | 438 |
 
 The 6 checks that left are the one of the docstring and the 5 that `test_cell_world_age()` has now.
+
+- [x] **`isbitstype`.** Giulia 5d3e31b6d has this function, and the table of the converter names it. The test of `ImmutableCell` then gives the result of Julia: 87 of 88 tests and 444 of 453 checks. The test "a struct of untracked cells" waits for the own `getproperty` of Giulia.
 
 - [x] **`test_cell_example()` runs in Giulia.** It prints a session: a constant list of lines that a function runs with `eval`. The converter knows the lines, so it writes them as the code of the method ([SessionCode.jl](../../tool/converter/source/SessionCode.jl)). The rules name the function that runs a session, and a replacement of this function prints one line with its value. The struct of a line and the method that a line gives a function of the kernel are definitions of the program. The guide has the form in "Write a session as code". Four more examples of the kernel are such sessions, and no part of the rules has them yet: `CellStructExample`, `ClockExample`, `FaultExample` and `PerformanceExample`.
 - [x] **"the reactive cell has its docstring" is gone.** A comment between the docstring and the type once left the type without its documentation, and the test came with the repair of 2026-10-12. The guard of PAR-TOP-LEVEL-DECLARES finds the same fault since 2026-12-10, for each definition of all packages, and it runs in the suite of the kernel. For the file before the repair it says "a docstring that documents nothing". It does not find a docstring that somebody deletes on purpose.

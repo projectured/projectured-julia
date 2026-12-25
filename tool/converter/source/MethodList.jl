@@ -39,19 +39,23 @@ function read_run_lines(coverage_file::String)
     return lines
 end
 
-"The first and the last line of the source that a definition names."
-function find_line_range(definition::Definition)
-    first_line = last_line = definition.line
-    function visit(x)
+"""
+The lines of the source that show that a definition ran. The code that a macro makes keeps the
+lines of the code that the macro quotes, so a line of quoted code runs at each use of the macro.
+Such a line counts only when the definition has no other one.
+"""
+function find_code_lines(definition::Definition)
+    lines, quoted_lines = Set{Int}(definition.line), Set{Int}()
+    function visit(x, is_quoted::Bool)
         if x isa LineNumberNode && x.file !== nothing && normpath(string(x.file)) == definition.file
-            first_line, last_line = min(first_line, x.line), max(last_line, x.line)
+            push!(is_quoted ? quoted_lines : lines, x.line)
         elseif x isa Expr
-            foreach(visit, x.args)
+            foreach(part -> visit(part, x.head === :quote || is_quoted && x.head !== :$), x.args)
         end
         return nothing
     end
-    visit(definition.written)
-    return first_line:last_line
+    visit(definition.written, false)
+    return issubset(lines, quoted_lines) ? lines : setdiff(lines, quoted_lines)
 end
 
 """
@@ -63,7 +67,7 @@ function find_run_methods(program::ConvertedProgram, coverage_file::String)
     root = program.names.rules.root
     find_lines(file) = reduce(union, [lines for (path, lines) in run_lines if endswith(path, string("/", relpath(file, root)))]; init = Set{Int}())
     lines_of = Dict{String, Set{Int}}()
-    has_run(definition) = definition.kind === :method && any(in(get!(() -> find_lines(definition.file), lines_of, definition.file)), find_line_range(definition))
+    has_run(definition) = definition.kind === :method && any(in(get!(() -> find_lines(definition.file), lines_of, definition.file)), find_code_lines(definition))
     return String[name for (index, name) in collect_definition_names(program) if has_run(program.definitions[index].definition)]
 end
 

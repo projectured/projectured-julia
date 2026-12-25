@@ -3,14 +3,15 @@
 function write_tuple!(c::Conversion, items)
     is_named = any(item -> get_head(item) in (:(=), :parameters, :kw), items)
     if !is_named
-        any(item -> get_head(item) === :..., items) && return add_form!(c, :splat, "(items...,)", (get_head(item) === :... ? item.args[1] : item for item in items)...)
-        texts = write_values!(c, items)
+        is_list(item) = get_head(item) === :...
+        values = write_values!(c, [is_list(item) ? item.args[1] : item for item in items])
+        texts = [string(text, is_list(item) ? "..." : "") for (item, text) in zip(items, values)]
         return length(texts) == 1 ? string("(", texts[1], ",)") : string("(", join(texts, ", "), ")")
     end
     parts = [part for item in items for part in (get_head(item) === :parameters ? item.args : (item,))]
     split = map(split_keyword, parts)
     for (part, (name, _)) in zip(parts, split)
-        name === nothing && add_reason!(c, get_head(part) === :... ? :splat : :named_tuple)
+        name === nothing && add_reason!(c, get_head(part) === :... ? :keyword_splat : :named_tuple)
     end
     texts = write_values!(c, last.(split))
     names = [name === nothing ? "a" : make_plain_name(name) for (name, _) in split]
@@ -51,8 +52,8 @@ function write_part_target!(c::Conversion, inner, part)
         push!(inner, make_temporary!(c) => part)
         return first(last(inner))
     elseif get_head(part) === :...
-        add_reason!(c, :splat)
-        return write_part_target!(c, inner, part.args[1])
+        add_reason!(c, :splat_in_target)
+        return string(write_part_target!(c, inner, part.args[1]), "...")
     elseif get_head(part) === :(::)
         add_reason!(c, :type_assertion)
         write_type!(c, part.args[2])
@@ -66,7 +67,7 @@ function write_named_parts!(c::Conversion, parts, text::String)
     list = occursin(r"^\w+$", text) ? text : keep_value!(c, text)
     for part in parts
         name = part isa Symbol ? part : get_head(part) === :(::) && part.args[1] isa Symbol ? (add_reason!(c, :type_assertion); part.args[1]) : nothing
-        name === nothing ? add_reason!(c, :splat) : write_line!(c, string(write_target_name!(c, name), " = ", list, ".", make_plain_name(name)))
+        name === nothing ? add_reason!(c, :splat_in_target) : write_line!(c, string(write_target_name!(c, name), " = ", list, ".", make_plain_name(name)))
     end
     return nothing
 end

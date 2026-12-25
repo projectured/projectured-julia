@@ -17,7 +17,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need,
     send_text, TRIAL_BRANCH, get_giulia_outcome, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text,
-    find_element_type, find_run_methods, read_method_list, write_method_list, write_list_report, collect_definition_names
+    find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
 
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
@@ -90,6 +90,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test startswith(get_sample(:count_parts).text, "function count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple)\n")
         @test get_kinds(get_sample(:take_reader)) == [:function_as_value]       # Giulia has an index, and no function `getindex` as a value
         @test keys(get_sample(:pack_parts).reasons) == Set([Reason(:library_type, "Tuple(items)")])
+        # Each place of `...` has its own reason, and a list in a tuple has none.
+        @test [get_kinds(get_sample(name)) for name in (:get_largest_part, :add_last, :get_rest)] == [[:splat], [:splat_in_list], [:splat_in_target]]
+        @test occursin("return [items..., last]\n", get_sample(:add_last).text) && occursin("first, rest... = items\n", get_sample(:get_rest).text)
+        @test sort(get_kinds(get_sample(:repeat_text))) == [:keyword_splat, :variable_arguments]
         @test is_accepted(get_sample(:measure_scaled))
         @test get_sample(:measure_scaled).definition.line == 27         # the line of the method, and not of its docstring
         # A type as a value has another form in Julia 1.14, and it has the same reason there.
@@ -190,6 +194,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 a, b = temporary_1
                 return ((a + (10 * b)) + (100 * c))
             end"""
+        @test occursin("return (0, pair..., items..., value...)\n", get_sample(:join_items).text) && occursin("return (items...,)\n", get_sample(:copy_items).text)
+        # Giulia finds a field by its name, so a support function finds the name of a place.
+        @test occursin("return get_field_at(value, 1)\n", get_sample(:get_first_field).text)
         @test occursin("(((a, b)::Tuple{Int,Int}, c) -> ((a * b) + c))", get_sample(:take_apart).text)
         @test occursin("corner::@NamedTuple{x::Int,y::Int}", get_sample(:get_corner).text)
         # Giulia does not know that `stop_first` always throws.
@@ -338,6 +345,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test isequal(narrow, expected) && (isempty(values) ? narrow === values : typeof(narrow) == typeof(expected))
         end
         @test fails(:narrow_list, Any[1, "a"])
+        @test call(:get_field_at, 1:3, 2) === 3 && fails(:get_field_at, 1:3, 3) && fails(:get_field_at, (1, 2), 1)
         @test call(:open_value, 3) === 3 && call(:parse_integer, "12") === 12 && fails(:parse_integer, 12)
         # A function of the library takes the place of a support function with its name.
         mktempdir() do folder
@@ -611,7 +619,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 187 | 168 | 89.8 % |", report)
+        @test occursin("| methods that a person wrote | 195 | 171 | 87.7 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -696,13 +704,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 187 && count_day(first_day, "").accepted == 168
+        @test count_day(first_day, "").methods == 195 && count_day(first_day, "").accepted == 171
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 187 | 187 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 195 | 195 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -720,7 +728,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 166 (88.8 %) | 168 (89.8 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 169 (86.7 %) | 171 (87.7 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -737,6 +745,16 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             list = joinpath(folder, "list.txt")
             open(io -> write_method_list(io, "two boxes", names), list, "w")
             @test read_method_list(list) == names
+            # The code that a macro makes runs with the lines of the quoted code, so only another line shows that the method ran.
+            adder = get_sample(:make_adder, COUNTED_SAMPLE).definition
+            @test sort!(collect(find_code_lines(adder))) == adder.line .+ [0, 1, 2, 6]
+            for (place, count) in (0 => 1, 1 => 1, 3 => 0, 4 => 0, 6 => 1)
+                write(coverage, string("SF:/another/folder/", relpath(adder.file, SAMPLE_RULES.root), "\nDA:", adder.line + place, ",1\nend_of_record\n"))
+                @test length(find_run_methods(COUNTED_SAMPLE, coverage)) == count
+            end
+            # A method with only quoted lines counts when one of them ran.
+            code = Definition(:method, Main, "/a.jl", 1, Expr(:quote, LineNumberNode(1, Symbol("/a.jl"))), nothing, nothing)
+            @test find_code_lines(code) == Set(1)
         end
         rows = make_definition_rows(COUNTED_SAMPLE, GiuliaAnswer("0000000", make_verdicts(COUNTED_SAMPLE), String[]))
         record = DayRecord("2026-01-02", "1111111", "0000000", "1.13.0", rows, TestRow[])
@@ -792,7 +810,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 @test sort!(readdir(folder)) == ["day-record.tsv", "day-report.md", "list-two-boxes.md", "report-boxes.md", "report-forms.md", "report.md"]
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
-                @test counts.tests == counts.same == 13 && counts.checks == counts.same_checks == 112        # each form gives the result of Julia
+                @test counts.tests == counts.same == 13 && counts.checks == counts.same_checks == 115        # each form gives the result of Julia
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)

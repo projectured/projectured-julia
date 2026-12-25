@@ -82,6 +82,10 @@ count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple) = length(numbers) * 10 + 
 take_reader() = getindex
 pack_parts(numbers::Vector{Int}) = Tuple(numbers)
 
+"A list in a tuple gives its items, in the order of the tuple."
+join_items(pair::Tuple{Int, String}, items::Vector{Int}, value) = (0, pair..., items..., value...)
+copy_items(items) = (items...,)
+
 rotate!(items::Vector{Int}) = ((items[1], items[2], _) = (items[2], items[1], 0); items)
 
 # ── values with lines of their own ──
@@ -695,6 +699,8 @@ function print_session(io::IO, layer::Module, texts::Vector{String})
     end
     return nothing
 end
+
+get_first_field(value) = getfield(value, 1)
 
 get_side(box::Box) = box.width
 get_side(::Slot) = stop_first("a slot has no side")

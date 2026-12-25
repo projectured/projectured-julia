@@ -213,7 +213,7 @@ function write_expression!(c::Conversion, x::Expr)::String
         return is_name ? write_value!(c, items[1]) : temporary
     end
     head === :kw && return write_value!(c, items[2])
-    head === :... && return add_form!(c, :splat, "f(items...)", items[1])
+    head === :... && (add_reason!(c, :splat_in_list); return string(write_value!(c, items[1]), "..."))
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
     head === :typed_vcat && has_support(c, "append_part!") && !any(item -> get_head(item) in (:row, :...), items) && return write_joined_list!(c, items[1], items[2:end])
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)
@@ -549,6 +549,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     end
     if value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
+    elseif value === getfield && length(arguments) == 2 && arguments[2] isa Int && has_support(c, "get_field_at")
+        return write_value!(c, Expr(:support, "get_field_at", arguments...))
     elseif value === (isa) && length(arguments) == 2
         return string("(", write_value!(c, arguments[1]), " isa ", write_type!(c, arguments[2]), ")")
     elseif value === (!) && length(arguments) == 1
@@ -677,7 +679,7 @@ function write_arguments!(c::Conversion, arguments; callee = nothing)
     endings = Dict{Int, String}(); names = Dict{Int, String}()          # by the places of the items
     function add_keyword!(keyword)
         name, value = split_keyword(keyword)
-        name === nothing && add_reason!(c, get_head(keyword) === :... ? :splat : :named_tuple)
+        name === nothing && add_reason!(c, get_head(keyword) === :... ? :keyword_splat : :named_tuple)
         push!(items, value)
         names[length(items)] = name === nothing ? "" : string(make_keyword_name(name), " = ")
         name === nothing && (endings[length(items)] = "...")
