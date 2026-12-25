@@ -46,7 +46,7 @@ function format_value(value::Real, unit::AbstractString)
         unit == "instructions" ? [1e9 => "G", 1e6 => "M", 1.0 => ""] : [1.0 => unit]
     scale, name = something(iterate(Iterators.filter(pair -> abs(value) >= pair[1], scales)), (last(scales), nothing))[1]
     number = value / scale
-    digits = abs(number) >= 100 || number == 0 ? 0 : abs(number) >= 10 ? 1 : 2
+    digits = abs(number) >= 100 || scale == 1.0 && unit != "s" && isinteger(number) || number == 0 ? 0 : abs(number) >= 10 ? 1 : 2
     text = digits == 0 ? string(round(Int, number)) : string(round(number; digits))
     return rstrip("$text $name")
 end
