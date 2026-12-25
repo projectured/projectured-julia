@@ -1559,6 +1559,7 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **Functions of the language as values**, such as `string` and `getindex`, are closures that call them.
 - [x] **More support functions:** `collect(T, items)`, `findlast`, `get` of a list, a tuple and a text, `insert!`, `deleteat!`, `sort`, `sortperm`, `minmax`, and `first` and `last` of a pair. A test compares each one with Julia. The converter now leaves a support function out only when the library has a method for the same types. Before, the name was enough, so a missing method of `collect` stayed missing.
 - [x] **A field by its place**, `getfield(value, place)` and `isdefined(value, place)`, is a support function also for the numbers of a range. `nfields(value)` is `fieldcount(typeof(value))`.
+- [x] **`a isa S || a isa T`** is `a isa Union{S,T}`. The checker of Giulia then knows the type of `a` behind the test.
 - [x] **`Module` in a type test** goes away, because Giulia has no value that is a module.
 - [x] **A method `(::Type{Box{Int}})(size)`** is the constructor `Box{Int}(size)`. `@document` writes three of them in the part of the key press.
 - [x] **`all`, `any` and `count` of a function** take each value that a `for` takes, such as a dictionary, a set and a pair.

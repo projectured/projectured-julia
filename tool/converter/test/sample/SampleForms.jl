@@ -896,6 +896,7 @@ get_color(::Val{:dark}) = "gray"
 get_color(::Val{3}) = "blue"
 print_choice(::Val{K}, size::Int) where {K} = string(K, size)
 find_color(name) = get_color(Val(name))
+is_named_type(type) = (type isa DataType || type isa UnionAll) && nameof(type) === :Holder
 has_choice(size) = hasmethod(print_choice, Tuple{Val{:dark}, typeof(size)})
 
 struct Length{T}

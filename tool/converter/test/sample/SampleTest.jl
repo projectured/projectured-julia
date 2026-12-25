@@ -295,6 +295,7 @@ function test_forms()
     @testset "a value that selects a method" begin
         @test SampleProgram.get_color(Val(:dark)) == "gray" && SampleProgram.find_color(:dark) == "gray"
         @test SampleProgram.find_color(3) == "blue" && SampleProgram.find_color(:light) == "black" && SampleProgram.print_choice(Val(:dark), 2) == "dark2"
+        @test SampleProgram.is_named_type(SampleProgram.Holder) && SampleProgram.is_named_type(SampleProgram.Holder{Int}) && !SampleProgram.is_named_type(3)
         @test SampleProgram.has_choice(1) && !SampleProgram.has_choice("a")
     end
     @testset "a type without its braces" begin

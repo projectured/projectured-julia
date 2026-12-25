@@ -183,6 +183,7 @@ function add_form!(c::Conversion, kind::Symbol, text::String, parts...; detail =
 end
 
 function write_expression!(c::Conversion, x::Expr)::String
+    x = join_type_tests(c, x)
     head, items = x.head, x.args
     head === :call && return write_call!(c, x)
     head === :. && return write_dot!(c, x)
@@ -708,6 +709,18 @@ end
 
 "The count of the values that select a method, or -1 when a call gives a list with `...`."
 count_values(arguments) = any(argument -> get_head(argument) === :..., arguments) ? -1 : count(argument -> !(get_head(argument) in (:parameters, :kw)), arguments)
+
+"""
+One type test in the place of `a isa S || a isa T`, or the same code. Behind it, Giulia knows that
+the variable `a` has one of the types, but it does not follow two tests with a `||`.
+"""
+function join_type_tests(c::Conversion, x::Expr)
+    x.head === :|| || return x
+    left, right = map(part -> part isa Expr ? join_type_tests(c, part) : part, x.args)
+    is_test(part) = get_head(part) === :call && length(part.args) == 3 && has_meaning(c, part.args[1], isa) && part.args[2] isa Symbol && names_type(c, part.args[3])
+    is_test(left) && is_test(right) && left.args[2] === right.args[2] || return x
+    return Expr(:call, left.args[1:2]..., Expr(:curly, GlobalRef(Core, :Union), left.args[3], right.args[3]))
+end
 
 "The type of a type test without `Module`. Giulia has no modules, so no value there is one."
 function drop_module_type(c::Conversion, x)

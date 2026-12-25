@@ -34,6 +34,7 @@ function write_statement!(c::Conversion, x, goal::Goal)
     x isa LineNumberNode && return nothing
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
+    x = join_type_tests(c, x)
     head, items = x.head, x.args
     if is_local_function(x)
         write_local_function!(c, x)
