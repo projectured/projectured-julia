@@ -1273,7 +1273,7 @@ The table of the converter was old here. `main` of Giulia has `Task`, `@async` a
 
 ## 21. The tests of the cells run in Giulia
 
-> **Status (2026-12-25):** built on the branch `cells-in-giulia`, and not on `main` yet. 84 of the 90 tests pass, 6 wait, and none fails. The end of this section has the open points for the owner. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Neither is on `main` of Giulia yet.
+> **Status (2026-12-25):** built on the branch `cells-in-giulia`, and not on `main` yet. 84 of the 90 tests pass, 6 wait, and none fails. The owner decided the open points on 2026-12-25 and approved the land. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Neither is on `main` of Giulia yet.
 
 **The goal.** Each of the 90 tests of the cells runs in Giulia and gives the result of Julia, or this section says which part of the language it waits for.
 
@@ -1313,9 +1313,9 @@ Two controls say that the counts are true. A wrong expected value in one check o
 - [x] **A circle gets its result types in one round.** When several methods of one function call this function, Giulia names one of them in each answer. The converter writes the result type into all of them after the first answer. The first form of the loop waited with every definition and wrote one type in each round. The cells did not show it, but the report of the whole editor did not end. A run of the kernel and the platform needs 8 minutes with the new loop, and needed 17 with the first one. The number of accepted definitions there is almost the same: 5,706 with the new loop, and 5,704 with the first one.
 - [x] **A method of a type that Giulia does not accept** stays out of the store when it has an error. No value can have this type, but a call that selects its method when the program runs would stop at the error.
 
-### Open points for the owner
+### Decisions of the owner of 2026-12-25
 
-1. **`Threads.@spawn` as `@async`.** Giulia has tasks, and all tasks of a program run on one thread. The owner decided on 2026-12-17 that background tasks run as in Julia, with threads, and step 5 of plan E gives Giulia the threads. Until then, one switch of the converter (`has_one_thread` in the rules of the program) writes `@async` in place of `Threads.@spawn`. It is off. With it, 10 more tests of the cells pass:
+1. **`Threads.@spawn` as `@async`: the rule stays.** Giulia has tasks, and all tasks of a program run on one thread. The owner decided on 2026-12-17 that background tasks run as in Julia, with threads, and step 5 of plan E gives Giulia the threads. Until then, one switch of the converter (`has_one_thread` in the rules of the program) writes `@async` in place of `Threads.@spawn`. It is on for the editor. With it, 10 more tests of the cells pass:
    - `test_cell()`
    - "a read on another task records no reader"
    - "with no owner nothing is checked"
@@ -1327,8 +1327,8 @@ Two controls say that the counts are true. A wrong expected value in one check o
    - "each editor records the writes of its own cells"
    - "a removed owner is checked no more"
 
-   In stock Julia with one thread, the tests of the cells give the same results with both macros. Proposal of the assistant: turn the switch on for the editor until Giulia has threads, and keep both counts in the daily report.
-2. **The four tests about Julia itself.** Proposal of the assistant: they stay tests of Julia, and get no form in Giulia.
+   In stock Julia with one thread, the tests of the cells give the same results with both macros. When Giulia has threads, the switch goes off. The daily report has only the counts with the rule. The table in the facts below has both.
+2. **The four tests about Julia itself stay tests of Julia only.** They get no form in Giulia. So 86 of the 90 tests are the goal in Giulia, and 84 pass.
 
    | Test | What it needs |
    |---|---|
