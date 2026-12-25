@@ -153,7 +153,7 @@ function write_global!(c::Conversion, meaning::Meaning)
 end
 
 "The functions of the language that a program gives to a function such as `map`, which calls them with one value."
-const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames])
+const ONE_VALUE_FUNCTIONS = Set{Any}([string, repr, typeof, nameof, objectid, supertype, fieldnames, isnothing])
 
 "The closure that calls a function of the language, which is no value in Giulia, or `nothing` for another function."
 function write_function_closure!(c::Conversion, value)
@@ -306,7 +306,7 @@ end
 
 function write_dot!(c::Conversion, x::Expr)
     items = x.args
-    length(items) == 2 && get_head(items[2]) === :tuple && return add_form!(c, :broadcast, "f.(items)", items[2].args...)
+    length(items) == 2 && get_head(items[2]) === :tuple && return write_point_call!(c, items[1], items[2].args)
     length(items) == 1 && return add_form!(c, :broadcast, "f.(items)")
     meaning = find_global(c, x)
     meaning === nothing || return write_global!(c, meaning)
@@ -465,6 +465,8 @@ function write_iterated!(c::Conversion, x)
     # The loop reads a copy, so a loop that changes its list would see the old values. Giulia has no other form.
     is_backwards = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Iterators.reverse)
     is_backwards && return write_value!(c, Expr(:call, GlobalRef(Base, :reverse), x.args[2]))
+    joined = write_joined_lists!(c, x)
+    joined === nothing || return joined
     return is_range ? write_range!(c, x.args[2:end]) : write_value!(c, x)
 end
 
@@ -503,7 +505,7 @@ function write_call!(c::Conversion, x::Expr)::String
         has_ranges = find_library_type(c.names, UnitRange) !== nothing && length(arguments) in (2, 3)
         return has_ranges ? string("(", write_range!(c, arguments), ")") : add_form!(c, :range, "(1:2)", arguments...)
     end
-    callee isa Symbol && startswith(string(callee), ".") && callee !== :.. && callee !== :(...) && Base.isoperator(callee) && return add_form!(c, :broadcast, "(a .+ b)", arguments...)
+    callee isa Symbol && startswith(string(callee), ".") && callee !== :.. && callee !== :(...) && Base.isoperator(callee) && return write_point_call!(c, GlobalRef(Base, Symbol(string(callee)[2:end])), arguments)
     callee === :ccall && return add_form!(c, :c_call, "@ccall f()::Cint", detail = "ccall")
     callee === :new && !haskey(c.locals, :new) && return write_new!(c, "new", arguments)
     get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_new_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
@@ -546,6 +548,9 @@ function write_call!(c::Conversion, x::Expr)::String
     if meaning.value === sizeof && length(arguments) == 1 && !mentions_name(arguments[1], keys(c.locals))
         type = compute_type(c, arguments[1])
         type isa DataType && isbitstype(type) && return string(sizeof(type))
+    end
+    if meaning.value === Tuple && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw))
+        return write_value!(c, make_tuple_code(arguments[1]))
     end
     if meaning.value === Symbol && (length(arguments) != 1 || arguments[1] isa Char || get_head(arguments[1]) === :call && has_meaning(c, arguments[1].args[1], Char))
         return string("Symbol(string(", write_arguments!(c, arguments), "))")
@@ -800,7 +805,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         if value in (any, all) && length(arguments) == 1 && is_simple_generator(arguments[1])
             # `any` and `all` stop at the first answer, so the rule stays a function.
             test, part = arguments[1].args
-            arguments = Any[Expr(:->, part.args[1], test), part.args[2]]
+            arguments = Any[make_item_rule(part.args[1], test), part.args[2]]
         elseif value === collect && has_generator && length(arguments) == 1
             return write_value!(c, Expr(:comprehension, arguments[1]))
         end
@@ -809,10 +814,12 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     end
     if value in (minimum, maximum) && length(arguments) == 1 && is_simple_generator(arguments[1]) && takes_values(c, thing, 2)
         test, part = arguments[1].args
-        return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), Expr(:->, part.args[1], test), part.args[2]))
+        return write_value!(c, Expr(:call, GlobalRef(Base, thing[2]), make_item_rule(part.args[1], test), part.args[2]))
     end
     fold = haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
+    list_call = write_list_call!(c, value, arguments)
+    list_call === nothing || return list_call
     value === repr && (arguments = map(write_repr_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)

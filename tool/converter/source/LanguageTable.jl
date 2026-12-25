@@ -73,6 +73,7 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :closure_before_value => ReasonRow("a closure that reads a variable before it has a value", "another form"),
     :global_state => ReasonRow("a global variable", "a rule of Giulia"),
     :open_loop => ReasonRow("a loop over a value with an open type", "C, step 4"),
+    :open_zip => ReasonRow("a `zip` with a list of an open type behind its first list", "C"),
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
     :open_operation => ReasonRow("an operation that Giulia does not have for a value with an open type", "no plan"),
     :text_operation => ReasonRow("an operation of texts, such as `*`", "A, step 4"),
@@ -126,6 +127,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" without a type, and this place uses it|^the value of a keyword gives |^`new` needs a type for each type parameter " => :type_parameter,
     r" takes only a type below | accept the same calls, and Julia | the default constructor| in braces, because | gives types to a type that has a limit " => :type_parameter,
     r"^`for` needs a value of an exact type" => :open_loop,
+    r"^`zip` needs a value of an exact type" => :open_zip,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
     r"^only a tuple or an array gives its parts, " => :open_parts,
     r"^this array needs a value of an exact type" => :open_list,
@@ -153,7 +155,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
-    :open_loop => :exact_range, :type_of_variable => :open_start, :text_operation => :open_product)
+    :open_loop => :exact_range, :open_zip => :exact_lists, :type_of_variable => :open_start, :text_operation => :open_product)
 
 "The form in which the first value of the variable `name` has an open type."
 make_open_form(name) = Symbol("open the variable ", name)
@@ -199,7 +201,7 @@ const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedConditi
 const GIULIA_OPERATORS = Dict{Any, String}(
     (+) => "+", (-) => "-", (*) => "*", (/) => "/", (^) => "^", (<) => "<", (>) => ">",
     (<=) => "<=", (>=) => ">=", (==) => "==", (!=) => "!=", (===) => "===", (!==) => "!==",
-    (&) => "&", (|) => "|", (<<) => "<<", (>>>) => ">>>", in => "in")
+    (&) => "&", (|) => "|", (<<) => "<<", (>>) => ">>", (>>>) => ">>>", in => "in")
 
 "The functions of Julia that Giulia has."
 const GIULIA_FUNCTIONS = Dict{Any, String}(

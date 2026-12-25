@@ -205,6 +205,17 @@ Base.get(table::FixedTable, key, default) = get(table.entries, key, default)
 const CORNER_COUNTS = FixedTable{Symbol,Int}(Dict{Symbol,Int}(:triangle => 3, :square => 4))
 get_corner_count(name::Symbol) = get(CORNER_COUNTS, name, 0)
 get_known_count(name::Symbol) = CORNER_COUNTS[name]
+
+"A list that no code changes."
+struct FixedList{T} <: AbstractVector{T}
+    items::Vector{T}
+end
+
+Base.size(list::FixedList) = size(list.items)
+Base.getindex(list::FixedList, place::Int) = list.items[place]
+
+const SIDE_LENGTHS = FixedList{Int}([3, 4, 5])
+add_side_places() = (total = 0; for (index, side) in pairs(SIDE_LENGTHS); total += index * side; end; total)
 count_all_corners() = (total = 0; for (_, count) in CORNER_COUNTS; total += count; end; total)
 
 function add_rounded(count::Int)

@@ -930,6 +930,7 @@ function join_backwards_in_loop(items)
 end
 find_in_part(sizes::Vector{Int}, first::Int, last::Int) = findfirst(size -> size > 2, view(sizes, (first + 1):last))
 list_numbers(count::Int) = (1:count, count:-1:1)
+collect_shapes(shapes::Shape...) = collect(shapes)
 function fill_similar(items::AbstractVector, copies::Vector{Any})
     list = similar(items, length(copies))
     for place in eachindex(copies)
@@ -982,6 +983,54 @@ copy_open(items) = (Vector{Any}(items), collect(Any, items))
 get_least(records) = minimum(record.size for record in records)
 print_size(io::IO, size::Int) = print(io, "size ", size)
 show_size(io::IO, size) = size === nothing || print_size(io, size)
+
+# ── two lists together, and calls with a point ──
+
+"The products of two lists, and the numbers with their places."
+function add_products(items, others)
+    total = 0
+    for (item, other) in zip(items, others)
+        total += item * other
+    end
+    for (index, (left, right)) in enumerate([(1, 2), (3, 4)])
+        total += index * left * right
+    end
+    for (index, place) in enumerate(eachindex(items))
+        index == place || return -1
+    end
+    return total
+end
+
+"The places of the texts that are longer than `size`."
+find_long_texts(texts::Vector{String}, size::Int) = [index for (index, text) in enumerate(texts) if length(text) > size]
+
+"The least left side and the greatest right side of boxes with four numbers."
+compute_outer_sides(boxes::Vector{NTuple{4, Int}}) = (minimum(left for (left, _, _, _) in boxes), maximum(box[3] for box in boxes))
+find_most_letters(texts) = maximum(length(text) for text in texts if !isempty(text))
+list_kinds(items) = unique(item isa Int for item in items)
+
+subtract_sides(left::NTuple{2, Int}, right::NTuple{2, Int}) = max.(0, left .- right)
+has_sides(sides) = sides .> 0
+measure_texts(texts::Vector{String}) = length.(texts)
+
+find_name(names, name::Symbol) = findfirst(==(name), names)
+drop_value(items::Vector{Int}, value::Int) = filter!(!=(value), copy(items))
+count_missing(items) = count(isnothing, items)
+is_blank(text::String) = all(isspace, text)
+get_high_byte(number::UInt16) = number >> 8
+drop_first(values::Tuple) = Base.tail(values)
+change_part(values::NTuple{3, Int}, place::Int) = Base.setindex(values, 0, place)
+keep_small(values, limit::Int) = Tuple(value for value in values if value < limit)
+make_tuple(items) = Tuple(items)
+put_first!(items::Vector{Int}, others) = prepend!(items, others)
+find_largest(items::Vector{Int}) = argmax(items)
+
+"Each part of the target gets a box of its own."
+function make_two_slots()
+    left, right = (Ref{Int}(1) for _ in 1:2)
+    left[] = 5
+    return (left[], right[])
+end
 
 # ── lists as arguments ──
 

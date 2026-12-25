@@ -1,0 +1,98 @@
+# The calls that go through one list or through two lists together: the loops over `enumerate` and `zip`,
+# the calls with a point, a tuple from a list, and a comparison with one fixed value.
+
+"Whether `x` is a call of `value` with plain arguments, and `count` says yes to their number."
+is_plain_call(count::Function, c::Conversion, x, value) = get_head(x) === :call && has_meaning(c, x.args[1], value) &&
+    count(length(x.args) - 1) && !any(argument -> get_head(argument) in (:..., :parameters, :kw), x.args[2:end])
+
+"""
+The text of `enumerate(items)` or `zip(items, others)` behind the `in` of a loop, or `nothing` for another list.
+Giulia has both only there. `pairs(items)` of a constant list gives the same values as its `enumerate`.
+"""
+function write_joined_lists!(c::Conversion, x)
+    if is_plain_call(==(1), c, x, enumerate) || is_plain_call(==(1), c, x, pairs) && is_constant_list(c, x.args[2])
+        items = x.args[2]
+        is_joined = get_head(items) === :call && any(value -> has_meaning(c, items.args[1], value), (enumerate, zip))
+        return string("enumerate(", is_joined ? write_value!(c, items) : write_iterated!(c, items), ")")
+    end
+    if is_plain_call(>(1), c, x, zip)
+        # Giulia must know that each list behind the first one is an array or a tuple.
+        close_list(list) = :exact_lists in c.forms ? Expr(:call, GlobalRef(Base, :collect), GlobalRef(Core, :Any), list) : list
+        return string("zip(", join(write_values!(c, Any[x.args[2]; map(close_list, x.args[3:end])]), ", "), ")")
+    end
+    return nothing
+end
+
+"Whether `x` names a constant whose value is a list with the places 1, 2 and so on."
+function is_constant_list(c::Conversion, x)
+    meaning = find_global(c, x)
+    return meaning !== nothing && meaning.kind === :constant && meaning.value isa AbstractVector && eachindex(meaning.value) == 1:length(meaning.value)
+end
+
+"The rule `value for item in items` as a function. A tuple of names takes the parts of one item."
+function make_item_rule(target, value)
+    argument = get_head(target) === :tuple ? Expr(:tuple, target) : target
+    return Expr(:->, argument, value)
+end
+
+"The functions of Julia for which `f(value)` is the function that compares its argument with `value`."
+const COMPARING_FUNCTIONS = Set{Any}([==, !=, <, <=, >, >=, isequal, in])
+
+"The closure for `==(value)`. The value is computed once, as in Julia."
+function write_comparison!(c::Conversion, compare, value)
+    item = gensym("item")
+    make_rule(fixed) = Expr(:->, item, Expr(:call, GlobalRef(Base, nameof(compare)), item, fixed))
+    value isa Union{Number, String, Char, QuoteNode} && return write_value!(c, make_rule(value))
+    fixed = gensym("fixed")
+    return write_value!(c, Expr(:let, Expr(:(=), fixed, value), Expr(:block, make_rule(fixed))))
+end
+
+"The functions of `Base` that no package exports, each with the support function that does the same."
+const INNER_FUNCTIONS = Dict{Any, String}(Base.tail => "get_rest_values", Base.setindex => "replace_value")
+
+"""
+The code for a call that goes through a list with a support function, or `nothing` for another call: a comparison with
+one fixed value, a tuple from a list, and `unique`, `minimum` or `maximum` of the values of a rule.
+"""
+function write_list_call!(c::Conversion, value, arguments)
+    any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments) && return nothing
+    value in COMPARING_FUNCTIONS && length(arguments) == 1 && return write_comparison!(c, value, arguments[1])
+    haskey(INNER_FUNCTIONS, value) && has_support(c, INNER_FUNCTIONS[value]) && return write_value!(c, Expr(:support, INNER_FUNCTIONS[value], arguments...))
+    length(arguments) == 1 && get_head(arguments[1]) === :generator || return nothing
+    value in (unique, minimum, maximum) && !is_simple_generator(arguments[1]) || value === unique || return nothing
+    return write_value!(c, Expr(:call, GlobalRef(Base, nameof(value)), Expr(:hidden_list, Expr(:comprehension, arguments[1]))))
+end
+
+"The code `(items...,)` for `Tuple(items)`. The rule of a generator fills a list first."
+function make_tuple_code(items)
+    list = get_head(items) === :generator ? Expr(:hidden_list, Expr(:comprehension, items)) : items
+    return Expr(:tuple, Expr(:..., list))
+end
+
+"""
+The text of a call with a point, such as `f.(items)` or `a .- b`. A support function calls `f` for each part when the program
+runs, because only then Giulia knows which values are lists. `f` is an operator such as `-`, or code.
+"""
+function write_point_call!(c::Conversion, callee, arguments)
+    is_plain = length(arguments) in 1:2 && !any(argument -> get_head(argument) in (:..., :parameters, :kw), arguments)
+    if !(is_plain && has_support(c, "broadcast_values"))
+        return add_form!(c, :broadcast, "f.(items)", arguments...)
+    end
+    names = [gensym("part") for _ in arguments]
+    is_operator = callee isa GlobalRef && Base.isoperator(callee.name) || is_type_name(c, callee)
+    rule = is_operator ? Expr(:->, Expr(:tuple, names...), Expr(:call, callee, names...)) : callee
+    return write_value!(c, Expr(:support, "broadcast_values", rule, arguments...))
+end
+
+"""
+The values of `a, b = (compute() for _ in 1:2)`, each with its own computation, or the same code. The rule must not
+use its variable, and the range must have as many numbers as the target has parts.
+"""
+function write_out_rule(target, value)
+    is_simple_generator(value) && get_head(target) === :tuple && !any(part -> get_head(part) === :..., target.args) || return value
+    rule, part = value.args
+    name, range = part.args
+    has_count = get_head(range) === :call && length(range.args) == 3 && range.args[1] === :(:) && all(limit -> limit isa Int, range.args[2:3])
+    has_count && name isa Symbol && !mentions_name(rule, (name,)) && length(range.args[2]:range.args[3]) == length(target.args) || return value
+    return Expr(:tuple, (rule for _ in target.args)...)
+end

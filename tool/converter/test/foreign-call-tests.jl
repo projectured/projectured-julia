@@ -82,6 +82,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
     @testset "constants with a table that never changes" begin
         @test startswith(find_foreign(:CORNER_COUNTS).text, "function CORNER_COUNTS()\n") && occursin("get(CORNER_COUNTS(), name, 0)", find_foreign(:get_corner_count).text)
+        @test occursin("for (index, side) in enumerate(SIDE_LENGTHS())\n", find_foreign(:add_side_places).text)
         same(value, other) = has_same_content(value, other)
         @test same(Dict(:a => [1, "b"]), Dict(:a => [1, "b"])) && !same(Dict(:a => [1]), Dict(:a => [2])) && !same([1], [1.0]) && same((1, [2]), (1, [2])) && !same(Ref(1), Ref(1))
     end
@@ -133,7 +134,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             # A check that fails in both languages gives the same outcome too, so each test must pass.
             @test all(test -> test.julia == "passed", record.tests)
             @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
-            @test counts.tests == counts.same == 15 && counts.checks == counts.same_checks == 42
+            @test counts.tests == counts.same == 15 && counts.checks == counts.same_checks == 43
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

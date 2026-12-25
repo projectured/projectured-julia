@@ -245,7 +245,7 @@ function write_assignment!(c::Conversion, target, value, goal::Goal)
         add_reason!(c, :other_form, "a type with parameters as a local name")
         return write_goal!(c, "nothing", goal)
     elseif head === :tuple || head === :parameters
-        text = write_value!(c, value)
+        text = write_value!(c, write_out_rule(target, value))
         goal === nothing || is_simple(value) || (text = keep_value!(c, text))
         write_parts!(c, target, text)
         return write_goal!(c, text, goal)

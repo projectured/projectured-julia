@@ -308,6 +308,7 @@ function test_forms()
         @test SampleProgram.join_backwards_in_loop([1, 2, 3]) == "321" && SampleProgram.join_backwards_in_loop(["a"]) == "a"
         @test SampleProgram.find_in_part([5, 1, 2, 3, 4], 1, 5) === 3 && SampleProgram.find_in_part([5, 1], 1, 2) === nothing
         @test SampleProgram.fill_similar([1], Any[2, 3]) isa Vector{Int} && SampleProgram.fill_similar([1], Any[2, 3]) == [2, 3]
+        @test SampleProgram.collect_shapes(Box(1), Box(2)) isa Vector{Box} && length(SampleProgram.collect_shapes(Box(1), Square(2))) === 2
     end
     @testset "tuples with names from a macro, and a function that gives one value" begin
         @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && isempty(SampleProgram.make_no_corner())
@@ -338,6 +339,24 @@ function test_forms()
         @test SampleProgram.has_plain_fields(SampleProgram.make_new_value) && !SampleProgram.has_plain_fields(SampleProgram.draw_later("a"))
         @test haskey(SampleProgram.make_table(2, :a), (:a, 1)) && length(SampleProgram.make_table([1], "a")) === 2
         @test sprint(SampleProgram.show_size, 3) == "size 3" && SampleProgram.show_size(IOBuffer(), nothing) === true
+    end
+    @testset "two lists together, and calls with a point" begin
+        @test SampleProgram.add_products([1, 2, 3], (4, 5)) == 14 + 26 && SampleProgram.add_products(Any[1.5], [2]) == 29.0
+        @test SampleProgram.find_long_texts(["a", "abc", "ab", "abcd"], 2) == [2, 4]
+        @test SampleProgram.compute_outer_sides([(3, 0, 5, 0), (1, 0, 4, 0)]) === (1, 5) && SampleProgram.find_most_letters(["a", "", "abc"]) == 3
+        @test_throws ArgumentError SampleProgram.compute_outer_sides(NTuple{4, Int}[])
+        @test SampleProgram.list_kinds(Any[1, "a", 2]) == [true, false]
+        @test SampleProgram.subtract_sides((5, 1), (2, 3)) === (3, 0) && SampleProgram.has_sides((0, 2)) === (false, true)
+        @test SampleProgram.measure_texts(["a", "abc"]) == [1, 3]
+    end
+    @testset "functions for the parts of a list" begin
+        @test SampleProgram.find_name((:a, :b), :b) == 2 && SampleProgram.find_name([:a, :b], :c) === nothing
+        @test SampleProgram.drop_value([1, 2, 1], 1) == [2] && SampleProgram.count_missing(Any[nothing, 1, nothing]) == 2
+        @test SampleProgram.is_blank(" \t") && !SampleProgram.is_blank(" a") && SampleProgram.get_high_byte(0x1234) === 0x0012
+        @test SampleProgram.drop_first((1, 2.5, "a")) === (2.5, "a") && SampleProgram.change_part((1, 2, 3), 2) === (1, 0, 3)
+        @test SampleProgram.keep_small([1, 5, 2], 3) === (1, 2) && SampleProgram.make_tuple((1, "a")) === (1, "a") && SampleProgram.make_tuple(Int[]) === ()
+        @test SampleProgram.put_first!([3], (1, 2)) == [1, 2, 3] && SampleProgram.find_largest([1, 3, 3]) == 2
+        @test SampleProgram.make_two_slots() === (5, 1)
     end
     @testset "lists as arguments" begin
         @test SampleProgram.count_others(1) === (1, 0) && SampleProgram.count_others("a", 2, "b") == ("a", 2)

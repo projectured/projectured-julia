@@ -137,6 +137,11 @@ struct AssertionError <: Exception
     msg::String
 end
 
+# A call with a point throws it for two lists with different counts.
+struct DimensionMismatch <: Exception
+    msg::AbstractString
+end
+
 # The difference is 0, and it is no number for an infinite one.
 function isfinite(number::Float64)::Bool
     return number - number == 0.0
@@ -148,4 +153,15 @@ function Base.getindex(table::D, key) where {D<:AbstractDict}
         throw(KeyError(key))
     end
     return get(table, key, nothing)
+end
+
+# Whether the character is a space: one of the control characters for a space, or one of the separators of Unicode.
+function isspace(character::Char)::Bool
+    if character == ' ' || '\t' <= character && character <= '\r' || character == '\u85' || character == '\ua0'
+        return true
+    end
+    if character < '\u1680'
+        return false
+    end
+    return character == '\u1680' || '\u2000' <= character && character <= '\u200a' || character == '\u2028' || character == '\u2029' || character == '\u202f' || character == '\u205f' || character == '\u3000'
 end
