@@ -211,6 +211,10 @@ run and its run process gives a program no count of the memory:
 | `Sys.isapple() && action()` | nothing, because the converted program runs on the system that converted it |
 | `Base.generating_output()` | `false` |
 
+**Tables that never change.** `RADIX_PALETTE` and five other constants of the window hold a table or a list whose type is one of `ImmutableTable`,
+`ImmutableList` and `TablePalette`. Julia can not prove that a second computation gives the same value. So the rules of the editor name these three
+types in `fixed_types`. The converter computes the value two times, compares the content, and writes a function in place of the constant.
+
 **Six replacements** in [EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl): `_collect_wrapper_keywords` asks `methods`, and
 its replacement gets the names from the converter. `_is_hashed_faithfully` and the constructor `SdlRenderer` name `Ptr` without its target.
 `_read_x11_monitors`, `_detect_display_density!` and `_read_system_colors` ask `ENV` or start a process, and the first window does neither (section 5).
@@ -227,3 +231,4 @@ COUNT_HERE
 | Each test starts with the first values of the constants that change. | The value of the test before: Giulia keeps results of tests, so the order of the tests is not fixed. |
 | The counters of time and memory are 0 in each program. | A replacement for each function of the editor that reads them: more text by hand, with the same result. |
 | A constant whose computation can give another value later, such as a path or a preference, has the value of the load in Julia. | A refusal: the folder of the fonts is such a constant. |
+| A constant of a type in `fixed_types` is a function that computes its value at each use. The types are `ImmutableTable`, `ImmutableList` and `TablePalette`. **The user did not decide this yet.** It stays on this branch until the answer, and no other type comes to the list. The cost: one read of a palette takes 54 to 250 microseconds and 72 to 205 KB in Julia, and the color of a role reads the Radix palette up to two times (numbers of the coordinator, 2026-12-25). Proposal: measure one full draw with these functions before a land. | A refusal: the constant and each method that names it then have no text. |

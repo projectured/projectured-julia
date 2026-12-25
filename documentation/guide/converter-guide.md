@@ -84,7 +84,7 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, the converter refuses the call. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
-| `[f(item) for item in items if is_good(item)]` | A loop that fills a list. The inference of Julia gives the type of its values. When only the run knows this type, `narrow_list` gives the list the type of its first value. The converter refuses a list over two sources at once, which is a matrix. |
+| `[f(item) for item in items if is_good(item)]` | A loop that fills a list. The inference of Julia gives the type of its values. When only the run knows this type, `narrow_list` gives the list the type of its first value. The loop fills a list with a wider type when the type of Julia has a limit that names another variable: `Page{S} where {T,S<:Tag{T}}` gives `Page{<:Tag}[]`. The converter refuses a list over two sources at once, which is a matrix. |
 | `sum(f(item) for item in items)` | The same loop, and then the function. For `any` and `all`, the rule becomes a function, because they stop early. |
 | `foreach(f, 1:count)`, and a tuple in the same place | A list with the same values, for the functions of `ITERATING_FUNCTIONS`, which only go through them. |
 | `f(::Type{T}) where {T} = g(T)`, where `T` is a value | `f(type::Type{T})`, and `type` in the place of `T`. Both are always the same type. Giulia takes the argument also where only the run knows the type. |
@@ -127,6 +127,10 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `first, last = f(() -> first = 1)`, where a closure gives a variable of the method its first value | The line `first = nothing` before it. A read before the first value gives `nothing`, and an error in Julia. |
 | `Channel{Any}(1)` and `Channel{Nothing}(1)` | `Channel(1)`. The channel of Giulia has no type parameter and takes each value. The converter refuses each other type, because `put!` of Julia converts the value to it. |
 | `String(['a', 'b'])` | `string('a', 'b')` |
+| `Symbol('a')` | `Symbol(string('a'))` |
+| `String(bytes)` for a new list of bytes | `String(copy(bytes))` |
+| `0x8000000000010200`, a `UInt64` above the largest `Int` | `reinterpret(UInt64, …)` of the `Int` with the same bits |
+| `struct Table{K,V} <: AbstractDict{K,V}` | The same line. `table[key]` calls the own `haskey` and the own `get`, and throws a `KeyError` for another key. |
 | `Threads.@spawn value` | `@async value`, only when the rules say `has_one_thread`. Without it, the converter refuses the macro. |
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 
@@ -162,6 +166,11 @@ no use can see a difference:
 When another run can give another value, but the value itself is a plain one, the constant has the value of this load
 of the packages. Examples are a preference, a variable of the environment and a path that starts at `@__DIR__`. So the text
 of such a program belongs to the machine that converted it.
+
+A table that never changes is also a value that Julia can not prove to be the same. So the rules of a program name such
+types in the field `fixed_types`: no code of the program changes a value of these types after its constructor. For a
+constant of such a type, the converter computes the value a second time, and both must have the same content. The
+function then makes a new table at each use, which costs time.
 
 The converter refuses each other constant with the reason "a constant with a computed value". Such a
 constant holds a value that can change, such as a dictionary, or its computation has an effect.
@@ -254,6 +263,7 @@ Some code asks Julia about itself, or tells it something. Giulia compiles a prog
 | `Base.cumulative_compile_time_ns()` and `Base.gc_time_ns()` | 0, because no compiler runs, and Giulia gives a program no time of its search for free memory |
 | `Base.gc_bytes()` | 0, because Giulia gives a program no count of its memory. So a measure of the memory of a program is always 0. |
 | `Base.Experimental.task_running_time_ns(task)` | `nothing`, as in Julia without the option `--task-metrics=yes` |
+| `Sys.isapple()`, `Sys.iswindows()`, `Sys.islinux()`, `Sys.isunix()`, `Sys.isbsd()` | The answer of the machine of the converter. The part of an `&&` or an `||` that this system does not run stays out. So the text belongs to one kind of system. |
 | `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
 | `@assert condition text` | An `if` that throws an `AssertionError` with the text |
 
@@ -652,7 +662,7 @@ ProgramRules("my program", ROOT, Module[MyPackage], [joinpath(ROOT, "src", "MyPa
 
 The fifth value gives the row of the report for a file, in the table with the parts of the
 program. The branch, the parts, the replacements, the rule for one thread, the function of the sessions, the lists
-of methods and the functions that compute a type are optional.
+of methods, the functions that compute a type, the packages with declarations of C and the types whose values never change are optional.
 [SampleRules.jl](../../tool/converter/test/sample/SampleRules.jl) is a small example.
 
 Run the tool with a project that has the packages of the program, because it asks Julia

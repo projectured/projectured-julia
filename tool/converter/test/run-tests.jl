@@ -108,6 +108,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("function check_shelf(shelf::Shelf{T}, type::Type{D}) where {T, D}\n    if (T <: D)\n", get_sample(:check_shelf).text) && occursin("holds_type(shelf.last_item, type)", get_sample(:check_shelf).text)
         @test startswith(get_sample(:describe_type).text, "function describe_type(type::Type{T}) where {T}\n    return (type, fieldcount(type), nameof(type))\n")
         @test startswith(get_sample(:make_type_list).text, "function make_type_list(::Type{T}, item) where {T}\n") && occursin("(type, type2)", get_sample(:name_type).text)
+        # A limit in Giulia names no other variable of its type, so a list gets a wider type first, and then the type of its values.
+        @test occursin("temporary_1 = Page{<:Tag}[]\n", get_sample(:list_pages).text) && occursin("return narrow_list(temporary_1)", get_sample(:list_pages).text)
         # A keyword list in a closure or in a question stands in a tuple with names, and a loop over it has no form.
         @test occursin("options...)\n    temporary_1 = (; options...)\n", get_sample(:draw_known).text) && occursin("haskey(temporary_1, :size)", get_sample(:draw_known).text)
         @test occursin("    temporary_1 = (; options...)\n    return (() -> draw_text(text; temporary_1...))\n", get_sample(:draw_later).text)
@@ -816,7 +818,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(COUNTED_SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, COUNTED_SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 291 | 266 | 91.4 % |", report)
+        @test occursin("| methods that a person wrote | 292 | 267 | 91.4 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("Differences without a cause: 0.", report)
@@ -911,13 +913,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(COUNTED_SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 291 && count_day(first_day, "").accepted == 266
+        @test count_day(first_day, "").methods == 292 && count_day(first_day, "").accepted == 267
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 291 | 291 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 292 | 292 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -935,7 +937,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 264 (90.7 %) | 266 (91.4 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 265 (90.8 %) | 267 (91.4 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 

@@ -296,6 +296,10 @@ function test_forms()
         @test SampleProgram.make_wide_shape(2).width === 4
         @test SampleProgram.pack_twice("a").second === 2 && SampleProgram.pack_twice([1, 2, 3]).second === 3
     end
+    @testset "a limit with a type variable of its own" begin
+        pages = SampleProgram.list_pages([SampleProgram.TagHolder{Int}(SampleProgram.PlainTag(3))])
+        @test pages isa Vector{SampleProgram.Page{SampleProgram.PlainTag{Int}}} && pages[1].tag.value === 3
+    end
     @testset "a method that gives its arguments to a function of the language" begin
         @test SampleProgram.change_crowd("a") == "a33a"
     end

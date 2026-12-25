@@ -138,3 +138,18 @@ function is_closure_type(type)
     plain = Base.unwrap_unionall(type)
     return plain isa DataType && plain <: Function && plain !== Union{} && occursin(r"^#.*#", string(plain.name.name))
 end
+
+"""
+The type of a list for values of the type `value`, which holds each of them. A limit in Giulia
+names no other variable of its type, so `Box{S} where {T,S<:Cell{T}}` gives `Box{<:Cell}`. This is
+a little wider, so it is only for a list that then gets the type of the values that it has.
+"""
+function widen_limits(value)
+    value isa UnionAll || return value
+    own = find_own_variables(value); plain = Base.unwrap_unionall(value)
+    any(variable -> any(other -> Base.has_typevar(other.ub, variable), own), own) || return value
+    bind(type, variables) = foldr((variable, inner) -> Base.has_typevar(inner, variable) ? UnionAll(variable, inner) : inner, variables; init = type)
+    wide = Dict(variable => TypeVar(variable.name, bind(variable.ub, own)) for variable in own)
+    result = bind(plain.name.wrapper{Any[part isa TypeVar ? get(wide, part, part) : part for part in plain.parameters]...}, TypeVar[wide[variable] for variable in own])
+    return !any(variable -> Base.has_typevar(result, variable), own) && value <: result ? result : value
+end
