@@ -71,7 +71,8 @@ Each row has Giulia, Julia, and Giulia divided by Julia. A row that is worse tha
 | the archive | the same folder, compressed |
 | the parts of the file | machine code, data, names |
 | the parts of the folder | the program with its image, the runtime of the language, its compiler, the other libraries, SDL and the fonts |
-| the smallest program | the executable, the folder and the start of a program that prints one line. It shows which part of a size belongs to the language and which part to the editor. A proposal of the coordinator, 2026-12-25; the user did not see it yet |
+| the folder without the compiler of Julia | the folder with no file of LLVM and of the compiler, if the program does the same work without them |
+| the smallest program | the executable, the folder and the start of a program that prints one line. It shows which part of a size belongs to the language and which part to the editor. Approved by the user on 2026-12-26 |
 | the disk of the development | the store of Giulia; the depot of Julia for this program |
 
 The three ways in Julia: a system image with the package builder of the editor, `juliac` with the whole library, and `juliac --trim`. The last one gives the
@@ -88,6 +89,7 @@ the plan changes no source to make it pass.
 | after an edit of a function that most others reach | the same three |
 | after a new field in a struct | the same three |
 | the executable after an edit of one function | the same three |
+| the source | the packages, files, lines and methods that the compile from nothing takes. The control and the converted text differ here |
 | the compile that is left for the run | the number of functions that compile while the program runs, and their time |
 
 **Start**
@@ -128,7 +130,7 @@ the plan changes no source to make it pass.
 | from an edit to its test results | the time until the results of the tests that the edit can change are there |
 | the largest memory | of the tests |
 
-**How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. A build of an executable runs 2 times with 8 cores and one time with 1 core (a proposal of 2026-12-26; the user did not see it yet), because five of each would need many hours. The table has the middle value, the smallest and
+**How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. A build of an executable runs 2 times with 8 cores and one time with 1 core (approved by the user on 2026-12-26), because five of each would need many hours. The table has the middle value, the smallest and
 the largest. Two runs of the whole command must agree within 5 % for a time and within 1 % for a size, or the row names the range.
 
 ## 5. The steps
@@ -202,3 +204,11 @@ computer that was not quiet. The work is the character `x` in a text of the JSON
 | largest memory, in the first and in the second process | 607 MB and 555 MB |
 
 The compile does not have the 14 packages below these four.
+
+Two facts from the test of the command on 2026-12-26, for the control:
+
+- **The program runs without LLVM and the compiler of Julia.** I took these files out of a copy of the folder of the package builder. The copy had 351 MB in place
+  of 491 MB. It gave the same document and the same picture after 1,000 keys, in the same time (564 ms and 558 ms). So the table has both sizes, and the command
+  checks this in each run.
+- **The control compiles much source that the key press does not use.** It has 7 packages outside of the standard library, 593 files, 169,618 lines and 31,043
+  methods. The converted text has only the definitions that the key press reaches. So a compile of the control is no measure for the converted text.

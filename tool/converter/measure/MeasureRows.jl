@@ -62,8 +62,42 @@ function measure_folder_parts(program::JuliaProgram, way::Symbol)
     return sort!(collect(parts))
 end
 
+"The document and the picture of a form of the program, after 500 keys and after 1,000."
+function read_work(command::Cmd, program::JuliaProgram)
+    paths = [tempname(), tempname()]
+    with_program(command, get_input_file(program); log = get_log_file(program)) do live
+        foreach(path -> (ask(live, "press 500"); println(live.requests, "write $path"); flush(live.requests); readline(live.process) == "written" || error("no result")), paths)
+    end
+    works = read.(paths, String)
+    foreach(rm, paths)
+    return works
+end
+
+"""
+The size of the folder without the compiler of Julia. A copy of the folder has no file of that compiler, and it must give the same document and the same
+picture. Julia interprets a function that it can not compile, so the copy must also take a key in less than 1.5 times the time.
+"""
+function measure_folder_without_compiler(program::JuliaProgram, way::Symbol, label, work)
+    name = "the folder without the compiler of Julia"
+    bundle = get_bundle_folder(program, way)
+    copied = "$bundle-without-compiler"
+    rm(copied; recursive = true, force = true)
+    run(`cp -al $bundle $copied`)
+    for (path, _, files) in walkdir(copied), file in files
+        name_folder_part(program, way, joinpath(path, file)) == "LLVM and the compiler of Julia" && rm(joinpath(path, file))
+    end
+    size = Float64(compute_folder_size(copied))
+    executables = [joinpath(folder, relpath(get_executable(program, way), bundle)) for folder in (bundle, copied)]
+    same = try read_work(`$(executables[2])`, program) == work catch; false end
+    times = same ? [median(with_program(live -> ask_times(live, "times 1000"), `$executable`, get_input_file(program); log = get_log_file(program))) for executable in executables] : Float64[]
+    rm(copied; recursive = true)
+    same || return TableRow[MissingRow("Size", name, label, "the run needs the compiler")]
+    times[2] < 1.5 * times[1] || return TableRow[MissingRow("Size", name, label, "a key press is $(round(times[2] / times[1]; digits = 1)) times slower without it")]
+    return TableRow[MeasuredRow("Size", name, "bytes", label, [size])]
+end
+
 "The rows of the size for one way to an executable. The archive is the one of a release: `tar` with `xz -6`."
-function measure_size(program::JuliaProgram, way::Symbol, label)
+function measure_size(program::JuliaProgram, way::Symbol, label, work)
     bundle, files = get_bundle_folder(program, way), get_program_files(program, way)
     # A run keeps machine code in this folder. A person does not get it.
     rm(joinpath(bundle, "share", "julia", "cache"); recursive = true, force = true)
@@ -77,7 +111,7 @@ function measure_size(program::JuliaProgram, way::Symbol, label)
         "names in the folder" => parts.names, ("the folder: $name" => size for (name, size) in measure_folder_parts(program, way))...,
         "the fonts that the program reads, beside the folder" => sum(name -> filesize(joinpath(program.source, "asset", "font", name)), FONT_FILES)]]
     rm(archive)
-    return rows
+    return append!(rows, measure_folder_without_compiler(program, way, label, work))
 end
 
 "The rows of the start of a program. `folder` has the files that a start from the disk reads again."
@@ -157,6 +191,23 @@ function measure_run(command::Cmd, input, label, counts; log)
         row("Memory of the run", "after 1,000 keys, alone", "bytes", memory["own 1000"]), row("Memory of the run", "after 1,000 keys, all", "bytes", memory["all 1000"]),
         row("Memory of the run", "$long_name, alone", "bytes", memory["own long"]), row("Memory of the run", "$long_name, all", "bytes", memory["all long"]),
         row("Memory of the run", "the largest memory", "bytes", memory["largest"]), row("Memory of the run", "new values of one key press", "bytes", memory["made"])]
+end
+
+"The code that counts the source of the program: its packages outside of the standard library, its files, their lines, and its methods."
+const SOURCE_COUNT_CODE = """
+    using $PROGRAM_NAME
+    outside = filter(package -> !startswith(something(pathof(package), Sys.STDLIB), Sys.STDLIB), collect(values(Base.loaded_modules)))
+    counted = filter(package -> !(nameof(package) in (:PrecompileTools, :Preferences)), outside)
+    methods = Set{Method}()
+    Base.visit(method -> (Base.moduleroot(method.module) in counted && push!(methods, method); nothing), Core.methodtable)
+    files = filter(isfile, unique(string(method.file) for method in methods))
+    println(length(outside), " ", length(files), " ", sum(countlines, files), " ", length(methods))
+    """
+
+"The rows that say how much source the compile from nothing takes. The two packages of Julia for the compile ahead count only as packages."
+function measure_source(program::JuliaProgram, label)
+    counts = parse.(Float64, split(readchomp(make_julia_command(program, `-e $SOURCE_COUNT_CODE`))))
+    return TableRow[MeasuredRow("Compile", "the source: $name", "", label, [count]) for (name, count) in zip(["packages", "files", "lines", "methods"], counts)]
 end
 
 "The size and the start of the smallest program, in each way to an executable. A way that Julia refuses has no row."

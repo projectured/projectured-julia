@@ -29,17 +29,6 @@ function read_option(name, default)
     return found === nothing ? default : String(ARGS[found][length(name)+4:end])
 end
 
-"The document and the picture of a form of the program, after 500 keys and after 1,000."
-function read_work(command::Cmd, program::JuliaProgram)
-    paths = [tempname(), tempname()]
-    with_program(command, get_input_file(program); log = get_log_file(program)) do live
-        foreach(path -> (ask(live, "press 500"); println(live.requests, "write $path"); flush(live.requests); readline(live.process) == "written" || error("no result")), paths)
-    end
-    works = read.(paths, String)
-    foreach(rm, paths)
-    return works
-end
-
 "Build each way to an executable, and give those that work, with what their builds used. A way that Julia refuses gets a row with its first error."
 function build_executables(program, tools, ways, label, work, edits, counts, cores)
     rows, working = TableRow[], Symbol[]
@@ -84,6 +73,7 @@ function measure_program(program, tools, label, edits, options)
         append!(rows, measure_compile(program, edits, package_label, counts, first(cores)))
         length(cores) == 1 || append!(rows, measure_compile(program, edits, package_label, counts, last(cores)))
         append!(rows, measure_left_compile(program, package_label))
+        append!(rows, measure_source(program, package_label))
         push!(rows, MeasuredRow("Size", "the disk of the development: the depot of the program", "bytes", package_label, [Float64(compute_folder_size(joinpath(program.folder, "depot")))]))
         options.has_session && append!(rows, measure_session(program, tools, edits, package_label, counts))
         println(label, ": the compiles are measured"); flush(stdout)
@@ -94,7 +84,7 @@ function measure_program(program, tools, label, edits, options)
     forms = [(way, "$label, $name") for (way, name) in ways if way in working]
     println(label, ": the executables are built: ", join(last.(forms), "; ")); flush(stdout)
     if "Size" in groups
-        foreach(((way, name),) -> append!(rows, measure_size(program, way, name)), forms)
+        foreach(((way, name),) -> append!(rows, measure_size(program, way, name, work)), forms)
     end
     commands = Any[(package_label, package, nothing)]
     foreach(((way, name),) -> push!(commands, (name, `$(get_executable(program, way))`, get_bundle_folder(program, way))), forms)
