@@ -270,6 +270,8 @@ end
 find_number(value::Int) = value
 find_number(values::Vector{Any}) = find_number(values[1])
 find_number(envelope::Envelope) = find_number(envelope.content)
+get_number(values::Vector{Any}) = find_number(values)
+double_number(values::Vector{Any}) = get_number(values)::Int * 2
 
 # ── type parameters ──
 

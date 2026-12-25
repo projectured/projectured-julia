@@ -125,6 +125,7 @@ function test_forms()
         @test_throws ErrorException SampleProgram.stop_or_give(1)
         @test SampleProgram.count_even(3) == "odd"
         @test SampleProgram.find_number(SampleProgram.Envelope(Any[SampleProgram.Envelope(3)])) == 3
+        @test SampleProgram.double_number(Any[Any[3]]) == 6
         @test SampleProgram.find_shape(2) == Box(2) && (SampleProgram.find_shape(1)::Label).size == 1
     end
 

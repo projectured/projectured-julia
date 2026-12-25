@@ -1309,7 +1309,8 @@ Two controls say that the counts are true. A wrong expected value in one check o
 - [x] **A variable that a closure sets first** gets the line `x = nothing` before the closure. A read before the first value is an error in Julia and gives `nothing` in Giulia.
 - [x] **A list of variables that a closure can change**, as `[a, b]`, gets the type of its first value when the program runs, as a list from a rule. The converter writes this form only when Giulia asks for it.
 - [x] **`Channel{Any}(1)` and `Channel{Nothing}(1)` are `Channel(1)`.** The channel of Giulia takes each value. The converter refuses each other type, because `put!` of Julia converts the value to it.
-- [x] **The converter asks again before a definition goes away.** An error of a method can give its callers a false error. So the converter takes no definition away while the same answer asks for another form of a method.
+- [x] **The converter asks again before a definition goes away.** An error of a method can give its callers a false error. So a refused definition that needs a changed one, also through definitions without an error, waits for the next answer. All others go away at once. With a wait only through refused definitions, `test_cell()` was lost.
+- [x] **A circle gets its result types in one round.** When several methods of one function call this function, Giulia names one of them in each answer. The converter writes the result type into all of them after the first answer. The first form of the loop waited with every definition and wrote one type in each round. The cells did not show it, but the report of the whole editor did not end. A run of the kernel and the platform needs 8 minutes with the new loop, and needed 17 with the first one. The number of accepted definitions there is almost the same: 5,706 with the new loop, and 5,704 with the first one.
 - [x] **A method of a type that Giulia does not accept** stays out of the store when it has an error. No value can have this type, but a call that selects its method when the program runs would stop at the error.
 
 ### Open points for the owner
@@ -1351,4 +1352,8 @@ The two other tests wait for a part of the language, and they need no decision i
 - **A variable with two exact types.** Giulia refuses a variable that is first an `EmptyReference` and then a `ConcreteReference`. With b9542ddc8, 15 methods of the editor wait for
   this alone. An idea that is not built: the converter writes the type of the variable, as in `tail::Reference = …`, when the inference of Julia gives types with a common abstract
   type.
+- **The size of the whole editor.** One request with the whole editor has 131,754 lines. On this machine it needs about 180 s, and the two processes of the server need 3.5 to
+  4.5 GB for it. The Julia process with all packages needs 3 GB. So one daily report with this branch needs a job with 12 GB here. The machine of GitHub has 16 GB. This goes together with
+  the work on the first load in Giulia: a measure there in the same night found that the list of the faults takes 64 % of the time of a first load, and a trial made it 15 % shorter.
+- **An idea that is not built:** the report sends only what changed after its first request, as an agent does with `set`. A report makes about ten requests with the whole text now.
 - **The load of the library** into an empty store of c92e9c597 needs 75 s, and a round of the cells needs 50 s on a copy of a store that has the library.

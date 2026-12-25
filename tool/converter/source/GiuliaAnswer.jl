@@ -165,7 +165,7 @@ type stands for in it.
 The reader of Giulia stores nothing when it refuses a definition, so the converter sends the
 text again without it. Without `keeps_refused`, it also does so for a definition that the
 checker refuses. When the message asks for another form, the text has this form the next time. A
-refused definition that needs such a changed one waits for the next answer.
+refused definition that needs such a changed one, also through others, waits for the next answer.
 """
 function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, judged::Vector{Int}, indices::Vector{Int}, command::String; keeps_refused::Bool)
     judged = Set(judged); verdicts = result.verdicts
@@ -191,8 +191,8 @@ function judge_definitions!(result::GiuliaAnswer, program::ConvertedProgram, jud
         end
         isempty(refused) && error("Giulia refuses a text that is no definition: ", first(string(answer["errors"]), 1000))
         changed = keeps_refused ? Set{Int}() : write_other_forms!(program, sent, refused, errors)
-        # A call of a method with an error has no complete type, so an error of its caller can go away with the other form of the method.
-        waiting = haskey(answer, "program") ? find_blocked(program, union(refused, changed), changed; with_library = true) : Set{Int}()
+        # A call of a method with an error has no complete type, also through methods without an error. So an error of a caller can go away with the other form of the method.
+        waiting = haskey(answer, "program") ? find_blocked(program, sent, changed; with_library = true) : Set{Int}()
         setdiff!(refused, changed, waiting)
         indices = filter(index -> !(index in refused), indices)
     end
