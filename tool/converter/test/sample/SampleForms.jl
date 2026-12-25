@@ -909,6 +909,18 @@ NumberPack(first) = NumberPack(Any[first, first])
 pack_twice(value) = NumberPack(value)
 make_wide_shape(width::Int) = Shape(2 * width)
 
+abstract type Tag{T} end
+struct PlainTag{T} <: Tag{T}
+    value::T
+end
+struct Page{S}
+    tag::S
+end
+struct TagHolder{T}
+    tag::Tag{T}
+end
+list_pages(holders::Vector{TagHolder}) = [Page(holder.tag) for holder in holders]
+
 # A macro writes such methods for each function of a list.
 struct Crowd
     members::Vector{Any}

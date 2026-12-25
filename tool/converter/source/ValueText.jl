@@ -409,7 +409,7 @@ function write_comprehension!(c::Conversion, x::Expr; is_hidden::Bool = false)
     elseif x.head === :comprehension
         type = find_element_type(c.names, get_inner_generator(generator))
         type === Union{} && (type = nothing)
-        type === nothing || (element = write_type_value!(c, type))
+        type === nothing || (element = write_type_value!(c, widen_limits(type)))
     end
     is_known = x.head === :typed_comprehension || type !== nothing
     is_exact = is_hidden || x.head === :typed_comprehension || isconcretetype(type)
