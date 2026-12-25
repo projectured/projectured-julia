@@ -170,6 +170,31 @@ end
 The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
 none of the two, and `pointer(values)` outside of a call of C. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
 
+### The declarations of a library of C
+
+A Julia package such as `SimpleDirectMediaLayer` has the declarations of a library of C: thousands of short functions with a
+`ccall`, structs, and enumerations. The field `foreign_packages` of the rules names such a package with its first file. The
+converter takes only the declarations that the program names, and those that these name. The report shows them in the area
+`declaration`.
+
+| In the package | In the converted text |
+|---|---|
+| an enumeration that `@cenum` makes | Numbers. The type becomes the type of its numbers, and each value becomes a function such as `SDL_QUIT()`. So the text of a value has the number and not the name. |
+| a struct with an array of C, such as `text::NTuple{32, Cchar}` | A struct with a field for each value, `text_1` to `text_32`, because Giulia gives C no struct with a tuple. A constructor still takes the tuple, and `event.text` still gives it. |
+| a union of C, which has only bytes and a `getproperty` for its parts | A struct with numbers of 64 bits. Its `getproperty` computes each part that the program reads from their bits, at the places that Julia gives. |
+| `sizeof(T)` of a type that the code names | The number |
+| `pointer(values)` as an argument of a declaration | `values` |
+
+Giulia makes no address from a number, so an address in a union gives an error in the run.
+
+[ForeignDeclaration.jl](../../tool/converter/source/ForeignDeclaration.jl) has these rules. The small program
+[SdlSample.jl](../../tool/converter/rule/SdlSample.jl) opens a window of SDL, draws a picture and reads one event of each kind. Its tests
+show that the converted declarations give the same bytes and the same events. They need no screen:
+
+```bash
+julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../giulia/giulia
+```
+
 ## Put the program into a store
 
 ```bash

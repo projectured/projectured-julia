@@ -38,6 +38,8 @@ What the converter must know about one program.
   methods that one use of the program runs. [`MethodList.jl`](MethodList.jl) reads and writes it.
 - `type_functions`: the functions that compute a type from types and read nothing else. A call with
   types that the code names becomes its value, because a run of Giulia makes no new type.
+- `foreign_packages`: the packages with the declarations of a library of C, each with its first file. The
+  converter takes only the declarations that the program names.
 """
 struct ProgramRules
     name::String
@@ -52,14 +54,18 @@ struct ProgramRules
     session_function::Union{Symbol, Nothing}
     method_lists::Dict{String, String}
     type_functions::Vector{Function}
+    foreign_packages::Vector{Pair{Module, String}}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[]) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing, method_lists = Dict{String, String}(), type_functions = Function[], foreign_packages = Pair{Module, String}[]) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function, method_lists, type_functions, foreign_packages)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function, rules.method_lists, rules.type_functions, rules.foreign_packages)
+
+"The path of a file relative to the folder of the program. The file of a package with declarations of C is in a folder `declaration`."
+get_source_path(rules::ProgramRules, file::String) = startswith(file, rules.root) ? relpath(file, rules.root) : joinpath("declaration", basename(file))
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,
@@ -204,6 +210,9 @@ function read_macro_call!(reader::DefinitionReader, owner::Module, path::String,
     if name === Symbol("@enum") && !is_own_macro(reader.rules, owner, form.args[1])
         read_enumeration!(reader, owner, path, form, line)
         return nothing
+    elseif name === Symbol("@cenum") && !is_own_macro(reader.rules, owner, form.args[1])
+        read_foreign_enumeration!(reader, owner, path, form, line)
+        return nothing
     elseif name === Symbol("@static") && !is_own_macro(reader.rules, owner, form.args[1])
         read_form!(reader, owner, path, Base.invokelatest(macroexpand, owner, form; recursive = false), macro_name, line)
         return nothing
@@ -264,6 +273,21 @@ function read_enumeration!(reader::DefinitionReader, owner::Module, path::String
     make!(:struct, Expr(:struct, false, name, Expr(:block, Expr(:(::), :number, GlobalRef(Core, nameof(Base.Enums.basetype(type)))))))
     for value in Base.invokelatest(instances, type)
         make!(:method, Expr(:(=), Expr(:call, Symbol(value)), Expr(:block, Expr(:call, name, Integer(value)))))
+    end
+    return nothing
+end
+
+"""
+Read an enumeration of C, which the macro `@cenum` of the package CEnum makes, as a constant for each
+value. The type has no definition, because the text has the type of its numbers in its place.
+"""
+function read_foreign_enumeration!(reader::DefinitionReader, owner::Module, path::String, form::Expr, line::Int)
+    values = mapreduce(get_statements, vcat, filter(part -> !(part isa LineNumberNode), form.args[4:end]); init = Any[])
+    for name in [value isa Symbol ? value : value.args[1] for value in values]
+        value = Base.invokelatest(getglobal, owner, name)
+        type = get_number_type(typeof(value))
+        make(maker) = Expr(:const, Expr(:(=), name, Expr(:call, maker, Int(reinterpret(type, value)))))
+        push!(reader.definitions, Definition(:constant, owner, path, line, make(typeof(value)), make(type), Symbol("@cenum")))
     end
     return nothing
 end

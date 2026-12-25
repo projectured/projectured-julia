@@ -263,6 +263,7 @@ end
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
     is_address_type(value) && return write_address_type!(c, value)
+    is_foreign_enumeration(value) && return GIULIA_TYPES[get_number_type(value)]
     is_open_channel(c.names, value) && return "Channel"
     library_name = find_library_type(c.names, value)
     library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
@@ -372,7 +373,7 @@ function add_parameter_needs!(c::Conversion, value)
     inside = find_type_inside(plain)
     inside === nothing || return add_parameter_needs!(c, inside)
     plain isa Union && return foreach(part -> add_parameter_needs!(c, part), Base.uniontypes(plain))
-    plain isa DataType || return nothing
+    plain isa DataType && !is_foreign_enumeration(plain) || return nothing
     thing = (plain.name.module, plain.name.name)
     is_own_thing(c.names, thing) && add_need!(c, thing)
     return nothing

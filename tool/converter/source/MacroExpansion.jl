@@ -19,7 +19,7 @@ function find_root_module(owner::Module)
     return owner
 end
 
-is_own_module(rules::ProgramRules, owner::Module) = find_root_module(owner) in rules.packages
+is_own_module(rules::ProgramRules, owner::Module) = find_root_module(owner) in rules.packages || is_foreign_module(rules, owner)
 
 function is_own_macro(rules::ProgramRules, owner::Module, callee)
     value = try

@@ -1,6 +1,8 @@
 "A small program that calls C, for the tests of the converter. Each Linux has the two libraries."
 module ForeignProgram
 
+using ..ForeignDeclarations: ForeignDeclarations, CardAddress, ComputerAddress, FAMILY_VERSION_6, FAMILY_VERSION_4, ether_aton_r, inet_pton
+
 const MATH_LIBRARY = "libm.so.6"
 
 "The struct `div_t` of C."
@@ -38,6 +40,12 @@ end
 find_absolute(number) = Int(@ccall abs(number::Cint)::Cint)
 
 count_bytes(text) = Int(@ccall gc_safe = true "libc.so.6".strlen(text::Cstring)::Csize_t)
+
+is_letter(text::String) = Bool(ccall(:isalpha, Cint, (Cint,), codeunit(text, 1)) == 0 ? 0 : 1)
+is_one(number) = Bool(number)
+
+get_half(count) = count ÷ 0x02
+const HALF_COUNT = get_half(0x20)
 
 describe_error(number::Int) = unsafe_string(ccall(:strerror, Cstring, (Cint,), number))
 
@@ -100,5 +108,28 @@ read_own_memory(values::Vector{Int}) = GC.@preserve values unsafe_load(pointer(v
 
 "No library has this function, because it belongs to Julia itself."
 is_compiling() = ccall(:jl_generating_output, Cint, ()) != 0
+
+# ── the declarations of a package ──
+
+function read_computer_address(text::String)
+    address = Ref{ComputerAddress}()
+    inet_pton(FAMILY_VERSION_6, text, address) == 1 || error("no address: ", text)
+    return address[]
+end
+
+"The parts of a union: arrays, numbers with a sign, a struct and a value of an enumeration."
+get_address_parts(address::ComputerAddress) = (address.halves[2], address.numbers[4], address.first_letter, address.whole, address.last_part.number, address.last_part.share, address.family == FAMILY_VERSION_4)
+
+"Giulia makes no address from the bytes of a union."
+get_address_target(address::ComputerAddress) = address.target
+
+function read_card_address(text::String)
+    address = Ref{CardAddress}()
+    ether_aton_r(text, address) == C_NULL && error("no address: ", text)
+    return address[]
+end
+
+make_card_address(first::Int) = CardAddress((first, 2, 3, 4, 5, 6))
+compare_cards(cards::Vector{CardAddress}, others::Vector{CardAddress}) = Int(ForeignDeclarations.memcmp(pointer(cards), pointer(others), length(cards) * sizeof(CardAddress)))
 
 end # module

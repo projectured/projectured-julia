@@ -64,7 +64,7 @@ function find_program_faults(program::ConvertedProgram, answer::GiuliaAnswer)
     label = get_part_label(program.part)
     differences = map(find_differences(program, answer)) do (index, text)
         definition = program.definitions[index].definition
-        string("The table and Giulia differ in ", label, ": `", relpath(definition.file, program.names.rules.root), ":", definition.line, "`: ", text)
+        string("The table and Giulia differ in ", label, ": `", get_source_path(program.names.rules, definition.file), ":", definition.line, "`: ", text)
     end
     return [differences; [string("The converter can not read a form of ", label, ": ", text) for text in program.failures];
         [string("Giulia gives an error without a definition for ", label, ": ", text) for text in answer.lost];

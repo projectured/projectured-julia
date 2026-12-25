@@ -13,6 +13,12 @@ function test_foreign_calls()
         @test ForeignProgram.draw_number(5) == ForeignProgram.draw_number(5)
     end
 
+    @testset "a number as a Bool" begin
+        @test ForeignProgram.is_letter("a") && !ForeignProgram.is_letter("1")
+        @test_throws InexactError ForeignProgram.is_one(2)
+        @test ForeignProgram.is_one(true) && ForeignProgram.HALF_COUNT == 16
+    end
+
     @testset "texts" begin
         @test ForeignProgram.count_bytes("aé") == 3 && ForeignProgram.count_signs("abc", 2) == ForeignProgram.count_signs("abc", Int8(2)) == 2
         @test ForeignProgram.describe_error(2) == "No such file or directory"
@@ -25,6 +31,17 @@ function test_foreign_calls()
         @test ForeignProgram.fill_bytes(4, 200) == [200, 200, 200, 1]
         @test ForeignProgram.use_memory() == (9, 3, 9, 0)
         @test ForeignProgram.copy_divisions([ForeignProgram.Division(1, 2), ForeignProgram.Division(3, 4)]) == 34
+    end
+
+    @testset "declarations" begin
+        address = ForeignProgram.read_computer_address("fff8:102:0:1::ffff:ffff:3fc0")
+        @test address.halves == (0xf8ff, 0x0201, 0x0000, 0x0100, 0x0000, 0xffff, 0xffff, 0xc03f)
+        @test ForeignProgram.get_address_parts(address) == (513, 3225419775, -8, 72057594071517439, -65536, Float32(reinterpret(Float32, 0xc03fffff)), false)
+        @test ForeignProgram.get_address_parts(ForeignProgram.read_computer_address("0200::"))[7]
+        card = ForeignProgram.read_card_address("1:2:3:4:5:ff")
+        @test card.octets == (1, 2, 3, 4, 5, 255) && ForeignProgram.make_card_address(9).octets[1] == 9
+        cards = [ForeignProgram.make_card_address(1), card]
+        @test ForeignProgram.compare_cards(cards, cards) == 0 && ForeignProgram.compare_cards(cards, [card, card]) < 0
     end
 end
 

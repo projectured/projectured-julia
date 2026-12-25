@@ -30,6 +30,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             function find_absolute(number::T) where {T}
                 return Int(ccall((:abs, LIBRARY_libc_so_6), Int32, (Int32,), Int32(number)))
             end"""
+        @test startswith(find_foreign(:HALF_COUNT).text, "function HALF_COUNT()::UInt8\n")
         # A result without a value is a statement, and an array stands for its own address.
         @test occursin("\n    ccall((:srand, LIBRARY_libc_so_6), Cvoid, (UInt32,), UInt32(seed))\n", find_foreign(:draw_number).text)
         @test occursin("(Ptr{UInt8}, Int32, UInt64), bytes, Int32(value), UInt64((count - 1)))", find_foreign(:fill_bytes).text)
@@ -40,6 +41,23 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         # A struct of four bytes goes to C as one number.
         @test occursin("(UInt32(temporary_1.first_part) | (UInt32(temporary_1.second_part) << 8) | (UInt32(temporary_1.third_part) << 16) | (UInt32(temporary_1.fourth_part) << 24))",
             find_foreign(:write_address).text)
+    end
+
+    @testset "the declarations of a package" begin
+        # The converter takes only the declarations that the program names. An enumeration is a number.
+        declared = [converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && endswith(converted.definition.file, "ForeignDeclarations.jl")]
+        @test sort!(unique(declared)) == [:AddressEnd, :C_LIBRARY, :CardAddress, :ComputerAddress, :FAMILY_VERSION_4, :FAMILY_VERSION_6, :ether_aton_r, :getproperty, :inet_pton, :memcmp]
+        @test find_foreign(:FAMILY_VERSION_6).text == "function FAMILY_VERSION_6()\n    return UInt32(10)\nend"
+        texts(name) = [converted.text for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && converted.thing[2] === name]
+        # An array of C becomes a field for each value, and a union becomes numbers of 64 bits.
+        @test texts(:CardAddress)[1] == string("struct CardAddress\n", ["    octets_$place::UInt8\n" for place in 1:6]..., "end")
+        @test startswith(texts(:CardAddress)[2], "function CardAddress(octets::Tuple)\n    return CardAddress(octets[1], octets[2]")
+        @test texts(:ComputerAddress) == ["struct ComputerAddress\n    data_1::UInt64\n    data_2::UInt64\nend"]
+        reader = only(text for text in texts(:getproperty) if occursin("value::ComputerAddress", text))
+        @test startswith(reader, "function Base.getproperty(value::ComputerAddress, name::Symbol)::Any\n") && occursin("error(\"Giulia makes no address", reader)
+        @test occursin("    if (name === :last_part)\n        return AddressEnd(Int32((((Int((getfield(value, :data_2) & 4294967295)) + 2147483648) & 4294967295) - 2147483648)), reinterpret(Float32", reader)
+        # An array stands for its own address, and Giulia gets the size of a struct as a number.
+        @test occursin("memcmp(cards, others, (length(cards) * 6))", find_foreign(:compare_cards).text)
     end
 
     @testset "a test says that it reaches C" begin
@@ -61,7 +79,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         mktempdir() do folder
             @test write_day_reports(FOREIGN_RULES, abspath(ARGS[1]), folder) == String[]
             counts = count_day(open(read_day_record, joinpath(folder, "day-record.tsv")), "calls")
-            @test counts.tests == counts.same == 4 && counts.checks == counts.same_checks == 14
+            @test counts.tests == counts.same == 6 && counts.checks == counts.same_checks == 22
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

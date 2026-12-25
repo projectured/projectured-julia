@@ -45,7 +45,7 @@ function make_definition_rows(program::ConvertedProgram, answer::GiuliaAnswer)
         is_accepted(converted) && verdict !== nothing && verdict.outcome === :refused && push!(reasons, verdict.message)
         can_run = index in states.lower ? "yes" : index in states.upper ? "perhaps" : "no"
         push!(rows, DefinitionRow(something(program.part, ""), string(definition.kind), name,
-            rules.area_of(relpath(definition.file, rules.root)), compute_definition_hash(definition), index in states.good, can_run, join(reasons, "; ")))
+            rules.area_of(get_source_path(rules, definition.file)), compute_definition_hash(definition), index in states.good, can_run, join(reasons, "; ")))
     end
     return rows
 end

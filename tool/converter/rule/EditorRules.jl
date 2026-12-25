@@ -27,6 +27,9 @@ for name in KERNEL_TEST_PACKAGES
     @eval import $(Symbol(name))
 end
 
+# The declarations of the library SDL, which the backend of the window calls.
+import SimpleDirectMediaLayer
+
 # The tests of the methods that a key press runs. They are only for the converter, so they are in no package.
 include(joinpath(@__DIR__, "EditorThinChainTest.jl"))
 
@@ -41,9 +44,13 @@ const EDITOR_PARTS = Dict(
         get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age]),
     "thin chain" => ProgramPart([:test_recorded_calls, :test_small_calls], [EditorThinChainTest], [joinpath(@__DIR__, "EditorThinChainTest.jl")]))
 
-"The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, and `test/kernel/cell` for its tests."
+"""
+The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, `test/kernel/cell` for its
+tests, and `declaration` for the package with the declarations of SDL.
+"""
 function find_editor_area(path::String)
     parts = splitpath(path)
+    parts[1] == "declaration" && return "declaration"
     parts[1] in ("test", "example") && return joinpath(parts[1:end-1]...)
     parts[1] == "source" || return "package"
     return length(parts) > 3 ? joinpath(parts[2], parts[3]) : parts[2]
@@ -55,4 +62,5 @@ ProgramRules(
     has_one_thread = true, # all tasks of a program run on one thread in Giulia
     session_function = :_print_walkthrough,
     method_lists = Dict("thin chain" => joinpath(@__DIR__, "EditorThinChain.txt")),
+    foreign_packages = [SimpleDirectMediaLayer => pathof(SimpleDirectMediaLayer)],
     type_functions = Function[ProjecturedKernel.DocumentModule._get_cell_layout_value_type])

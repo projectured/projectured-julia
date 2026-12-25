@@ -473,6 +473,8 @@ function write_call!(c::Conversion, x::Expr)::String
         return write_value_call!(c, callee, arguments)
     end
     kind, thing = meaning.kind, meaning.thing
+    # A declaration of C gives its arguments to C as they are, so it takes an array for the address of its values.
+    kind === :function && is_foreign_module(c.names.rules, thing[1]) && (arguments = Any[use_whole_array(c, argument) for argument in arguments])
     computed = compute_named_type(c, meaning, x)
     computed === nothing || return write_type_value!(c, computed)
     is_options(argument) = get_head(argument) === :parameters
@@ -484,6 +486,10 @@ function write_call!(c::Conversion, x::Expr)::String
     end
     if meaning.value === getindex && !isempty(arguments) && all(argument -> !(get_head(argument) in (:parameters, :kw, :...)), arguments)
         return write_value!(c, Expr(:ref, arguments...))
+    end
+    if meaning.value === sizeof && length(arguments) == 1 && !mentions_name(arguments[1], keys(c.locals))
+        type = compute_type(c, arguments[1])
+        type isa DataType && isbitstype(type) && return string(sizeof(type))
     end
     if meaning.value === Symbol && length(arguments) != 1
         return string("Symbol(string(", write_arguments!(c, arguments), "))")
@@ -499,6 +505,9 @@ function write_call!(c::Conversion, x::Expr)::String
         arguments = Any[is_pair(argument) ? Expr(:written_pair, argument.args[2:3]...) : argument for argument in arguments]
     elseif is_pair(x) && find_library_type(c.names, Pair) !== nothing
         return write_value!(c, Expr(:written_pair, arguments...))
+    end
+    if meaning.value === Bool && length(arguments) == 1 && !(get_head(arguments[1]) in (:parameters, :kw, :...)) && has_support(c, "convert_to_bool")
+        return write_value!(c, Expr(:support, "convert_to_bool", arguments[1]))
     end
     if kind === :type || kind === :type_value
         filled = write_dictionary(c, meaning.value, callee, arguments)

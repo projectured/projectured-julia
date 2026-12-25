@@ -40,6 +40,11 @@ function multiply_or_join(left::String, right::String)::String
     return string(left, right)
 end
 
+# `Bool(value)`. The result type converts a number, and only 0 and 1 have a value of `Bool`.
+function convert_to_bool(value)::Bool
+    return value
+end
+
 # The value of a `return` inside a `try` that gives a variable its value.
 struct ReturnedValue
     value::Any

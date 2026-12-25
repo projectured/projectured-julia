@@ -119,7 +119,10 @@ end
 
 # ── the types ───────────────────────────────────────────────────────────────
 
-is_foreign_number(type) = type isa DataType && isprimitivetype(type) && type <: Number && haskey(GIULIA_TYPES, type)
+is_foreign_number(type) = type isa DataType && isprimitivetype(type) && (type <: Number && haskey(GIULIA_TYPES, type) || is_foreign_enumeration(type))
+
+"Whether `type` is an enumeration of C, which the package CEnum makes. Its values are numbers in Giulia."
+is_foreign_enumeration(type) = type isa DataType && isprimitivetype(type) && nameof(supertype(type)) === :Cenum
 
 "Whether `type` is the type of an address of C."
 is_address_type(type) = type isa DataType && type <: Union{Ptr, Cstring}
@@ -131,10 +134,14 @@ is_foreign_reference(type) = type isa DataType && type <: Ref && !(type <: Ptr)
 is_number_struct(type) = type isa DataType && isstructtype(type) && isbitstype(type) && sizeof(type) in (4, 8) &&
     all(field -> field <: Unsigned && is_foreign_number(field), fieldtypes(type))
 
-"Whether C and Giulia have the struct `type` in the same form: it can not change, and it has only numbers, addresses and such structs."
+"""
+Whether C and Giulia have the struct `type` in the same form: it can not change, and it has only numbers, addresses and such
+structs. A struct of a package with declarations of C can also have a tuple of numbers ([`ForeignDeclaration.jl`](ForeignDeclaration.jl)).
+"""
 is_foreign_struct(names::ProgramNames, type) = type isa DataType && isstructtype(type) && isbitstype(type) && fieldcount(type) > 0 &&
     is_own_thing(names, (type.name.module, type.name.name)) &&
-    all(field -> is_foreign_number(field) || is_address_type(field) || is_foreign_struct(names, field), fieldtypes(type))
+    all(field -> is_foreign_number(field) || is_address_type(field) || is_foreign_struct(names, field) ||
+        is_number_tuple(field) && is_foreign_module(names.rules, type.name.module), fieldtypes(type))
 
 """
 The text of the type of an address. Giulia has addresses of numbers, of addresses and of the structs of
@@ -157,7 +164,7 @@ function write_foreign_call!(c::Conversion, call::ForeignCall)
     end
     library = get_library_thing(c.names.rules, call.library)
     add_need!(c, library)
-    result = call.result === Cvoid ? "Cvoid" : is_address_type(call.result) ? write_address_type!(c, call.result) : GIULIA_TYPES[call.result]
+    result = call.result === Cvoid ? "Cvoid" : is_address_type(call.result) ? write_address_type!(c, call.result) : GIULIA_TYPES[get_number_type(call.result)]
     parts = [string("(:", call.name, ", ", get_name(c.names, library), ")"), result, string("(", join(types, ", "), length(types) == 1 ? ",)" : ")"), values...]
     text = string("ccall(", join(parts, ", "), ")")
     call.result === Cvoid || return text
@@ -165,21 +172,23 @@ function write_foreign_call!(c::Conversion, call::ForeignCall)
     return "nothing"
 end
 
-"The type of the number with which a number or a struct goes to C."
-get_number_type(type) = isprimitivetype(type) ? type : sizeof(type) == 4 ? UInt32 : UInt64
+"The type of the number with which a number, a value of an enumeration or a struct goes to C."
+get_number_type(type) = is_foreign_enumeration(type) ? supertype(type).parameters[1] : isprimitivetype(type) ? type : sizeof(type) == 4 ? UInt32 : UInt64
 
 function write_foreign_argument!(c::Conversion, type, x)
     if is_foreign_number(type)
         has_type = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], type)
-        return has_type || type === Bool ? write_value!(c, x) : string(GIULIA_TYPES[type], "(", write_value!(c, x), ")")
+        return has_type || type === Bool ? write_value!(c, x) : string(GIULIA_TYPES[get_number_type(type)], "(", write_value!(c, x), ")")
     elseif is_number_struct(type)
         return write_struct_number!(c, type, x)
     end
     # Giulia keeps an array in its place while C has it, so the array itself stands for the address of its values.
-    get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], pointer) && return write_value!(c, x.args[2])
-    text = write_value!(c, x)
+    text = write_value!(c, use_whole_array(c, x))
     return has_own_address(c, type) ? string("unsafe_convert(", write_address_type!(c, type), ", ", text, ")") : text
 end
+
+"The array itself for the code `pointer(array)`, and each other code as it is."
+use_whole_array(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], pointer) ? x.args[2] : x
 
 "Whether the program gives a type of its own an address of the type `type`, with a method of `Base.unsafe_convert`."
 has_own_address(c::Conversion, type) = type <: Ptr && has_support(c, "unsafe_convert") &&

@@ -80,7 +80,9 @@ jobs:
           retention-days: 90
       - name: The tests of the converter
         if: ${{ !cancelled() && steps.reports.outcome != 'skipped' }}
-        run: julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
+        run: |
+          julia --startup-file=no tool/converter/test/run-tests.jl ../giulia/giulia
+          julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../giulia/giulia
       # The differences with the newest Giulia are the work for the next change of the table, so
       # this step makes no run red. Its report compares with the commit of the table.
       - name: The reports with the newest Giulia

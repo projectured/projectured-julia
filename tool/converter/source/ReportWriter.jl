@@ -212,8 +212,7 @@ function write_rest(io::IO, program::ConvertedProgram, reasons, written)
     println(io, "## What stays when all plans are done\n")
     println(io, "The numbers count only the reasons of this table, as if Giulia had all its plans and the converter wrote each form. Each row names up to three methods, and first those with the fewest reasons.\n")
     rest = [filter(row -> get_plan(first(row).kind) in REST_ORDER, found) for found in reasons]
-    root = program.names.rules.root
-    show_place(index) = (definition = program.definitions[index].definition; string("`", relpath(definition.file, root), ":", definition.line, "`"))
+    show_place(index) = (definition = program.definitions[index].definition; string("`", get_source_path(program.names.rules, definition.file), ":", definition.line, "`"))
     rows = map(count_reasons(reason -> reason.kind, rest, written)) do (kind, (need, only, _))
         users = sort!([index for index in written if any(reason -> reason.kind === kind, keys(rest[index]))]; by = index -> (length(reasons[index]), index))
         (REASON_ROWS[kind].text, REASON_ROWS[kind].plan, need, only, join(map(show_place, first(users, 3)), ", "))
@@ -225,7 +224,7 @@ function write_areas(io::IO, program::ConvertedProgram, reasons, written, good, 
     println(io, "## The parts of the program\n")
     rules = program.names.rules
     by_area = Dict{String, Vector{Int}}()
-    foreach(index -> push!(get!(by_area, rules.area_of(relpath(program.definitions[index].definition.file, rules.root)), Int[]), index), written)
+    foreach(index -> push!(get!(by_area, rules.area_of(get_source_path(rules, program.definitions[index].definition.file)), Int[]), index), written)
     rows = map(sort!(collect(by_area); by = first)) do (area, indices)
         counts = count_reasons(reason -> reason.kind, reasons, indices)
         accepted = count(in(good), indices)
@@ -274,7 +273,7 @@ function write_comparison(io::IO, program::ConvertedProgram, answer::GiuliaAnswe
     println(io, "Differences without a cause: ", length(differences), ".\n")
     for (index, text) in first(differences, 40)
         definition = program.definitions[index].definition
-        println(io, "- `", relpath(definition.file, program.names.rules.root), ":", definition.line, "`: ", text)
+        println(io, "- `", get_source_path(program.names.rules, definition.file), ":", definition.line, "`: ", text)
     end
     isempty(differences) || println(io)
 end

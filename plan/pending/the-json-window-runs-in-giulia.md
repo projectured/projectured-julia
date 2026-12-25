@@ -1,7 +1,7 @@
 # The JSON window runs in Giulia
 
-Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Step 1 is done on the local branch
-`json-window`. A land and a push need their own word of the user.
+Status: APPROVED by the user on 2026-12-25, with the seven proposals of section 5. Steps 1 and 2 are done on the local
+branch `json-window`. A land and a push need their own word of the user.
 
 ## 1. The goal
 
@@ -79,7 +79,7 @@ The plan has five steps. Steps 1 to 3 need no work of another session.
 - [x] **Step 1: the forms of C in the converter** (2026-12-25, section 7). *Needs nothing.*
   The converter writes `ccall`, `Ptr`, `Ref`, `C_NULL` and the reads of the memory of C, with the rules of section 5.
   *Done when* small Julia programs with each form of section 3 go through the converter and give the result of Julia.
-- [ ] **Step 2: the declarations of SDL.** *Needs step 1.*
+- [x] **Step 2: the declarations of SDL** (2026-12-25, section 8). *Needs step 1.*
   The converter takes the used definitions of the package `SimpleDirectMediaLayer`: the 61 functions, the structs, and the
   enumerations as numbers.
   *Done when* a small Julia program opens a window, draws, sends one event of each kind through the queue of SDL and reads
@@ -150,6 +150,44 @@ This says only that the calls have a text. Most of these methods still wait for 
 - In Julia, the names of the SDL libraries are absolute paths in the artifacts. The text has `libSDL2-2.0.so.0` and
   `libSDL2_ttf-2.0.so.0`. A run of the converted program needs `LD_LIBRARY_PATH` to use the same files as Julia.
 - `pointer(values)` for an own array works only as an argument of C itself. The backend also gives it to a declaration of SDL, for
-  example in `SDL_RenderGeometry`. Step 2 must write the array there.
+  example in `SDL_RenderGeometry`. Step 2 writes the array there.
 - One test of the sample of the converter waits with Giulia on `main`: `test_forms_folds` needs `Dict`. It came with the
   branch below this one, and it is no fault of this step.
+
+## 8. The report of step 2
+
+[ForeignDeclaration.jl](../../tool/converter/source/ForeignDeclaration.jl) takes the declarations of C that a program names from a package,
+and gives a struct with an array or a union the form that Giulia has. The part "The declarations of a library of C" of the
+[converter guide](../../documentation/guide/converter-guide.md) describes the rules.
+
+**The proof.** [SdlSample.jl](../../tool/converter/rule/SdlSample.jl) is a small Julia program with the forms of the backend. It opens a window with the
+driver `dummy`, draws rectangles, a triangle and a text, asks the window its size and its display, and sends 11 events of different
+kinds through the queue of SDL. The converted program in Giulia 26a20f31f gives the same check number over all 38,400 bytes of
+the picture, the same answers of the window, and the same 11 events.
+
+**The real backend.** The whole editor converts with 192 definitions of the SDL package, and none of them is refused by the table of the converter.
+
+| Methods of the smallest window | Before | After step 2 |
+|---|---:|---:|
+| have a reason about C or SDL | 50 | 5 |
+| have only such a reason | 25 | 1 |
+
+The first column has the answers of Giulia, and the second has only the table of the converter. Step 3 asks Giulia. The 5 methods are
+`_start_system_colors_query!`, `_find_native_window_handle` and `_set_x11_window_background!`, which read the bytes of an own array through an
+address, and the constructor `SdlRenderer` and `_is_hashed_faithfully`, which name the type `Ptr` without its target.
+
+**Decisions of the assistant in this step:**
+
+| Decision | Rejected |
+|---|---|
+| `SDL_Event` is 7 numbers of 64 bits, and its `getproperty` computes each part from their bits. A read then has no effect, so Giulia can keep the result of a test. | A copy in the memory of C for each read. It works too, but each test that reads a field such as `key` would count as a test with an outside effect. |
+| The rules are general: they know the forms of the packages Clang and CEnum, and not SDL. | A replacement by hand for each struct of SDL. |
+| A value of an enumeration is its number. | A struct for each enumeration, as for `@enum`. C and the backend use the values as numbers. |
+
+**Facts for the next steps:**
+
+- **A declaration with one open argument.** Giulia then uses one compiled form for all types, and an address among the other arguments
+  stops the run with `C needs Ptr{Int8}, title gives Any`. The converter now writes the type of each constant number, which was the cause in the
+  sample. Step 4 must look for other open arguments, such as the parts of an event.
+- `Bool(x)` of a number has a support function now. The range as an index, `events[1:4]`, waits for the work of another session.
+- The whole editor converts in 2.5 minutes with 2.8 GB when nobody asks Giulia. This is enough to count the reasons of the table.

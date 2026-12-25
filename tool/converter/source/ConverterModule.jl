@@ -25,6 +25,8 @@ The work has these steps, one fragment or more for each:
   collect the reasons on the way.
 - [`ForeignCallText.jl`](ForeignCallText.jl) — writes the calls of C, with their types and the libraries
   that they name.
+- [`ForeignDeclaration.jl`](ForeignDeclaration.jl) — takes the declarations of C that the program uses from
+  a package, and gives a struct with an array or a union the form that Giulia has.
 - [`SessionCode.jl`](SessionCode.jl) — writes the texts of a session, which the program runs with
   `eval`, as the code of a method.
 - [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
@@ -75,6 +77,7 @@ include("Replacement.jl")
 include("ComputedConstant.jl")
 include("DefinitionText.jl")
 include("ForeignCallText.jl")
+include("ForeignDeclaration.jl")
 include("TestPart.jl")
 include("ElementType.jl")
 include("SlotName.jl")

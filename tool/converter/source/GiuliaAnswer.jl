@@ -106,7 +106,7 @@ function load_library(command::String, library::GiuliaLibrary)
     haskey(answer, "program") && isempty(answer["errors"]) || error("the store does not take the library of Giulia: ", first(string(answer), 1000))
     isempty(library.support_names) && return nothing
     answer = ask_command(command, ["set", LIBRARY_BRANCH, "--from", string(answer["program"]), "--all"]; input = get_support_text(library))
-    haskey(answer, "program") && isempty(answer["errors"]) || error("Giulia refuses the support functions of the converter: ", first(string(answer), 1000))
+    haskey(answer, "program") && isempty(answer["errors"]) || error("Giulia refuses the support functions of the converter: ", first(string(get(answer, "errors", answer)), 1000))
     return nothing
 end
 
@@ -423,7 +423,7 @@ function join_texts(program::ConvertedProgram, indices::Vector{Int}, stand_ins =
     return String(take!(io)), places
 end
 
-get_group_name(program::ConvertedProgram, file::String) = replace(relpath(file, program.names.rules.root), r"^source/" => "", r"\.jl$" => ".gl")
+get_group_name(program::ConvertedProgram, file::String) = replace(get_source_path(program.names.rules, file), r"^source/" => "", r"\.jl$" => ".gl")
 
 """
 Send a command to a server of Giulia, and return its answer. The exit code says no more than

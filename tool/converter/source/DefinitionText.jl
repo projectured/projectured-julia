@@ -47,10 +47,13 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
     definitions, tests = split_tests(rules, reader.definitions)
+    declarations, part_names = take_used_declarations(rules, definitions)
+    append!(definitions, declarations)
     append!(definitions, make_library_definitions(rules, definitions))
     names = make_program_names(rules, library, definitions, tests)
     find_stopping_functions!(names, definitions)
     collect_property_names!(names)
+    union!(names.property_names, part_names)
     collect_generator_methods!(names, reader.definitions)
     replaced, uses = match_replacements(names, definitions, replacements)
     find_computed_constants!(names, definitions, replaced)
@@ -85,7 +88,7 @@ function find_lost_names(names::ProgramNames, converted::Vector{ConvertedDefinit
     places = Dict{Thing, String}()
     for definition in chosen, need in definition.needs
         need.thing in defined || !is_own_thing(names, need.thing) || get!(places, need.thing) do
-            string(relpath(definition.definition.file, names.rules.root), ":", definition.definition.line)
+            string(get_source_path(names.rules, definition.definition.file), ":", definition.definition.line)
         end
     end
     return sort!([string("no definition gives the name ", get_label(thing), ", which ", place, " needs") for (thing, place) in places])
@@ -582,7 +585,10 @@ is_plain_constant(value) = value isa Union{Bool, Int64, Float64, String} || valu
 function write_constant!(c::Conversion, form::Expr, thing)
     value = find_constant_value(form)
     if thing in c.names.computed_constants
-        write_method!(c, Expr(:function, Expr(:call, thing[2]), value), thing)
+        # The code of a number can call a function whose result has an open type in Giulia.
+        type = typeof(find_meaning(c.names, thing...).value)
+        call = Expr(:call, thing[2])
+        write_method!(c, Expr(:function, type <: Number && is_foreign_number(type) ? Expr(:(::), call, type) : call, value), thing)
     elseif thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
     elseif thing !== nothing && is_plain_constant(value)
