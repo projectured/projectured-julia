@@ -1,8 +1,8 @@
 # The rows of the plan for one program of Julia. Each function gives the rows of one group.
 
-"How often the command measures: `compiles`, `starts`, `keys` for the time of one key, `long_keys` for the growth of the memory, and `idle_seconds`."
-const FULL_COUNTS = (compiles = 5, starts = 30, runs = 5, long_keys = 100_000, idle_seconds = 60)
-const QUICK_COUNTS = (compiles = 1, starts = 3, runs = 1, long_keys = 10_000, idle_seconds = 5)
+"How often the command measures: `compiles`, `builds` of an executable, `starts`, `keys` for the time of one key, `long_keys` for the growth of the memory, and `idle_seconds`."
+const FULL_COUNTS = (compiles = 5, builds = 2, starts = 30, runs = 5, long_keys = 100_000, idle_seconds = 60)
+const QUICK_COUNTS = (compiles = 1, builds = 1, starts = 3, runs = 1, long_keys = 10_000, idle_seconds = 5)
 
 compute_folder_size(folder) = sum(lstat(joinpath(path, name)).size for (path, _, names) in walkdir(folder) for name in names; init = 0)
 

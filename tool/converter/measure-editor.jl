@@ -41,28 +41,28 @@ function read_work(command::Cmd, program::JuliaProgram)
 end
 
 "Build each way to an executable, and give those that work, with what their builds used. A way that Julia refuses gets a row with its first error."
-function build_executables(program, tools, ways, label, work, counts, cores)
+function build_executables(program, tools, ways, label, work, edits, counts, cores)
     rows, working = TableRow[], Symbol[]
     for (way, name) in ways, core_count in cores
-        where_text = "$core_count core$(core_count == 1 ? "" : "s")"
+        where_text, way_label = "$core_count core$(core_count == 1 ? "" : "s")", "$label, $name"
         rm(joinpath(program.folder, "build-$way.txt"); force = true)
-        found = ProcessCounts[]
-        fault = nothing
-        for _ in 1:counts.compiles
-            empty_depot!(program)
-            try
-                push!(found, build_executable(program, tools, way; cores = core_count))
-            catch failed
-                failed isa FailedCommand || rethrow()
-                fault = failed
-                break
+        try
+            # A build on one processor needs long, so it runs one time.
+            found = map(1:(core_count == 1 ? 1 : counts.builds)) do _
+                empty_depot!(program)
+                build_executable(program, tools, way; cores = core_count)
             end
+            append!(rows, make_count_rows("Compile", "the executable from nothing, $where_text", way_label, found))
+            if core_count == maximum(cores) && !isempty(edits)
+                found = map(number -> with_edit(() -> build_executable(program, tools, way; cores = core_count), first(edits), 5000 + number), 1:counts.builds)
+                append!(rows, make_count_rows("Compile", "the executable after an edit of one small function, $where_text", way_label, found))
+                build_executable(program, tools, way; cores = core_count)
+            end
+        catch failed
+            failed isa FailedCommand || rethrow()
+            push!(rows, MissingRow("Compile", "the executable from nothing, $where_text", way_label, describe_failure(failed)))
+            break
         end
-        if fault !== nothing
-            push!(rows, MissingRow("Compile", "the executable from nothing, $where_text", "$label, $name", describe_failure(fault)))
-            continue
-        end
-        append!(rows, make_count_rows("Compile", "the executable from nothing, $where_text", "$label, $name", found))
         way in working && continue
         read_work(`$(get_executable(program, way))`, program) == work || error("the executable of $name gives another document or another picture")
         push!(working, way)
@@ -88,7 +88,8 @@ function measure_program(program, tools, label, edits, options)
         options.has_session && append!(rows, measure_session(program, tools, edits, package_label, counts))
         println(label, ": the compiles are measured"); flush(stdout)
     end
-    built, working = build_executables(program, tools, ways, label, work, "Compile" in groups ? counts : merge(counts, (compiles = 1,)), "Compile" in groups ? cores : last(cores))
+    built, working = "Compile" in groups ? build_executables(program, tools, ways, label, work, edits, counts, cores) :
+        build_executables(program, tools, ways, label, work, SourceEdit[], merge(counts, (builds = 1,)), maximum(cores))
     "Compile" in groups && append!(rows, built)
     forms = [(way, "$label, $name") for (way, name) in ways if way in working]
     println(label, ": the executables are built: ", join(last.(forms), "; ")); flush(stdout)

@@ -128,7 +128,7 @@ the plan changes no source to make it pass.
 | from an edit to its test results | the time until the results of the tests that the edit can change are there |
 | the largest memory | of the tests |
 
-**How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. The table has the middle value, the smallest and
+**How a number is made.** A compile runs 5 times, a start 30 times, and a key press 1,000 times. A build of an executable runs 2 times with 8 cores and one time with 1 core (a proposal of 2026-12-26; the user did not see it yet), because five of each would need many hours. The table has the middle value, the smallest and
 the largest. Two runs of the whole command must agree within 5 % for a time and within 1 % for a size, or the row names the range.
 
 ## 5. The steps
