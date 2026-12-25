@@ -536,7 +536,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         verdicts = make_verdicts(SAMPLE)
         answer = GiuliaAnswer("0000000", verdicts, String[])
         report = sprint(write_report, SAMPLE, answer)
-        @test occursin("| methods that a person wrote | 167 | 153 | 91.6 % |", report)
+        @test occursin("| methods that a person wrote | 168 | 153 | 91.1 % |", report)
         @test occursin("| `begin` in an index, or `end` in an index that needs lines or a closure | the converter | 1 | 1 | 1 |", report)
         @test occursin("| `prod` | 1 | 1 | 1 |", report)
         @test occursin("| a method with the name of an abstract type | no plan | 1 | 1 | `SampleMethods.jl:34` |", report)
@@ -614,13 +614,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # The file of a record has one space between two words, and so has the name of a definition.
         form = :(function measure(box::Box; prefix = " a  text") end)
         @test get_definition_name(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), (SampleProgram, :measure)) == "SampleProgram.measure(box::Box; prefix = a text)"
-        @test count_day(first_day, "").methods == 167 && count_day(first_day, "").accepted == 153
+        @test count_day(first_day, "").methods == 168 && count_day(first_day, "").accepted == 153
         @test count_day(first_day, "boxes").running == 0 && count_day(first_day, "boxes").checks == 4
 
         # Nothing changed: the report has the counts and no name.
         report(record, before) = sprint(write_day_report, "the sample program", record, before, String[])
         same = report(make_record("2026-01-02", rows, "waits"), first_day)
-        @test occursin("| the whole program | methods | 167 | 167 | 0 |", same) && occursin("Nothing.", same)
+        @test occursin("| the whole program | methods | 168 | 168 | 0 |", same) && occursin("Nothing.", same)
         @test !occursin("## The parts of the program that changed", same) && !occursin("## The tests that changed", same)
         @test !occursin("The run before: none", same) && occursin("The run before: none", report(first_day, nothing))
 
@@ -638,7 +638,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("No longer accepted, with other Julia code:\n\n- `$(rows[accepted[2]].name)`: a reason\n", second)
         @test occursin("Accepted now, and refused or not there before:\n\n- `SampleProgram.a_new_name()`\n", second)
         @test occursin("Gone:\n\n- `$(rows[accepted[3]].name)`\n", second)
-        @test occursin("| | **accepted by Giulia** | 151 (90.4 %) | 153 (91.6 %) | -2 |", replace(second, "|  |" => "| |"))
+        @test occursin("| | **accepted by Giulia** | 151 (89.9 %) | 153 (91.1 %) | -2 |", replace(second, "|  |" => "| |"))
         @test occursin("Tests that give the result of Julia since this run:\n\n- `test_labels()` of the part `boxes`\n", second)
     end
 
@@ -744,7 +744,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 (first_files, results), (second_files, _) = asyncmap(store_program, programs, [parent, parent], [joinpath(parent, "first"), joinpath(parent, "second")])
                 @test first_files == second_files
                 @test occursin("stand-ins.gl", join(keys(first_files), " "))
-                # The tests of the program run in Giulia. One waits for a `new` that leaves a field without a value.
+                # The tests of the program run in Giulia. One waits, because Giulia has no modules.
                 @test results["passed"] == 4 && isempty(results["problems"])
                 @test [entry["test"] for entry in results["blocked"]] == ["test_boxes_a_set_with_a_form_that_Giulia_does_not_have()"]
                 # The next program takes the place of the one before, and a definition that stays keeps its number.

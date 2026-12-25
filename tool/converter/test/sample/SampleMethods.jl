@@ -43,6 +43,7 @@ end
 make_shape(::Type{Box}, width::Int) = Box(width)
 make_any(type::Type{<:Shape}, width::Int) = make_shape(type, width)
 is_type(value::Union{Type, Int}) = !(value isa Int)
+get_module_name() = nameof(@__MODULE__)      # Giulia has no modules, so it never gets this form
 
 # These call functions that the library of Giulia has, and `is_continuation` has the name of a helper there.
 Base.isempty(texts::Texts) = length(texts.items) == 0
