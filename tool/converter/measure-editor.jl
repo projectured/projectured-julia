@@ -5,9 +5,9 @@
 #
 # <folder> gets the packages, the depots, the executables, the numbers in `rows.tsv` and the table in `table.md`. It can be a new one.
 #
-# --text=<file>       the converted text of the editor. The command then measures it, and the original packages as the control. The control has only the
-#                     rows that show if the converted text is slower: the compile from nothing, the package, and the first way to an executable.
-# --head=<file>       the file that Julia needs in front of the converted text
+# --text=<folder>     the converted text of the editor: `program.gl` for both languages, `head.jl` and `tail.jl` only for Julia, and `only-giulia.gl` only
+#                     for Giulia. The command then measures it, and the original packages as the control. The control has only the rows that show if
+#                     the converted text is slower: the compile from nothing, the package, and the first way to an executable.
 # --program=<name>    only `converted` or only `original`, with all rows. Nothing then compares the work of the two programs.
 # --part=<name>       `counts` for the sizes, the memory, the source and the processor time without input. Other work on the computer does not change them.
 #                     `times` for all other rows. They need a quiet computer, and the executables that `--part=counts` left in the folder. Its table has
@@ -32,6 +32,20 @@ const COMMIT = readchomp(`git -C $SOURCE rev-parse --short HEAD`)
 function read_option(name, default)
     found = findlast(startswith("--$name="), ARGS)
     return found === nothing ? default : String(ARGS[found][length(name)+4:end])
+end
+
+compute_hash(file) = bytes2hex(sha256(read(file)))
+
+"Write which files both languages compile, and what only one of them has."
+function describe_text(stream::IO, folder)
+    describe(file) = string("`", basename(file), "`, ", countlines(file), " lines, ", filesize(file), " bytes, hash ", first(compute_hash(file), 16))
+    println(stream, "- Both languages compile the converted text: ", describe(get_text_file(folder)), ".")
+    println(stream, "- Only Julia has ", join([describe(file) for file in [joinpath(folder, "head.jl"), joinpath(folder, "tail.jl"), joinpath(@__DIR__, "measure", "JuliaSupport.jl")]], "; "),
+        ". The first two have: ", join(["`$line`" for name in ["head.jl", "tail.jl"] for line in eachline(joinpath(folder, name)) if !isempty(line)], ", "), ".")
+    support = joinpath(folder, "only-giulia.gl")
+    names = sort!(unique(String(found[1]) for found in eachmatch(r"^function ([^\s({]+)"m, read(support, String))))
+    println(stream, "- Only Giulia has ", describe(support), ". Julia has these functions itself: ", join(["`$name`" for name in names], ", "), ".")
+    return nothing
 end
 
 "Build each way to an executable one time. Give a row for each way that Julia refuses, with its first error."
@@ -141,7 +155,7 @@ function measure_program(program, tools, label, expected_work, options)
     expected_work === nothing || work == expected_work || error("the converted text and the original packages give another document or another picture")
     println(label, ": the package runs"); flush(stdout)
     # The executables belong to one state of the source.
-    state_file, state = joinpath(program.folder, "state.txt"), string(COMMIT, " ", program.text === nothing ? "" : bytes2hex(sha256(read(program.text.program))))
+    state_file, state = joinpath(program.folder, "state.txt"), string(COMMIT, " ", program.text === nothing ? "" : compute_hash(get_text_file(program.text)))
     rows = TableRow[]
     if options.part != "times"
         foreach(way -> rm(get_bundle_folder(program, way); recursive = true, force = true), first.(EXECUTABLE_WAYS))
@@ -171,7 +185,7 @@ function main()
     rows = TableRow[]
     text, only = read_option("text", nothing), read_option("program", nothing)
     texts = Any["original" => nothing]
-    text === nothing || push!(texts, "converted" => (head = abspath(read_option("head", "")), program = abspath(text)))
+    text === nothing || push!(texts, "converted" => abspath(text))
     only === nothing || filter!(((name, _),) -> name == only, texts)
     expected_work = nothing
     # The control runs first, so a converted text that does other work ends the command before its long measures.
@@ -198,7 +212,8 @@ function main()
     open(joinpath(folder, "table.md"), "w") do stream
         println(stream, "# The program \"key press\" in Julia\n")
         println(stream, "- Julia: ", VERSION, ", commit ", Base.GIT_VERSION_INFO.commit_short, ", LLVM ", Base.libllvm_version, ". It is not the official build.")
-        println(stream, "- The program: ", COMMIT, text === nothing ? "" : ", the text has the hash " * bytes2hex(sha256(read(text)))[1:16])
+        println(stream, "- The program: ", COMMIT)
+        text === nothing || describe_text(stream, text)
         println(stream, "- The processor: ", Sys.cpu_info()[1].model, ", with the code for this processor.")
         println(stream, "- The load at the end: ", join(round.(Sys.loadavg(); digits = 1), ", "), " of ", Sys.CPU_THREADS, " hardware threads.")
         "--quick" in ARGS && println(stream, "- This is a quick run. Its numbers are no result.")

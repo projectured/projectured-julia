@@ -48,7 +48,7 @@ function build_executable(program::JuliaProgram, tools::JuliaTools, way::Symbol;
         project = joinpath(tools.source, "environment", "build")
         # The builder runs the program one time and compiles each function that it used. The compile ahead of the package is not enough for an image.
         used = joinpath(program.folder, "used-functions.jl")
-        write(used, "using $PROGRAM_NAME\n$PROGRAM_NAME.run_program([$(repr(get_input_file(program))), $(repr(joinpath(package, "requests.txt")))])\n")
+        write(used, "using $PROGRAM_NAME\n$PROGRAM_NAME.run_program([$(repr(get_input_file(program))), $(repr(joinpath(package, "requests.txt"))), \"/dev/null\"])\n")
         code = """
             using ProjecturedBuilder, PackageCompiler
             builder = ProjecturedBuilder.BuilderModule

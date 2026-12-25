@@ -7,14 +7,17 @@ const PROGRAM_UUID = "5b0c8f0e-6d0a-4c55-9c0e-0f6f3f1d2a11"
 const KEPT_DEPOT = joinpath(homedir(), ".julia")
 
 """
-A program of Julia that the command measures. `text` is the converted text, with the file that Julia needs in front of it. Without it, the program is the
-control: the original packages of `source`, a checkout of this repository.
+A program of Julia that the command measures. `text` is the folder of the converted text. Without it, the program is the control: the original packages of
+`source`, a checkout of this repository.
 """
 struct JuliaProgram
     folder::String
     source::String
-    text::Union{Nothing, @NamedTuple{head::String, program::String}}
+    text::Union{Nothing, String}
 end
+
+"The file of the converted text that both languages compile."
+get_text_file(folder::AbstractString) = joinpath(folder, "program.gl")
 
 get_package_folder(program::JuliaProgram) = joinpath(program.folder, "package")
 get_input_file(program::JuliaProgram) = joinpath(get_package_folder(program), "input.txt")
@@ -52,9 +55,10 @@ function write_package!(program::JuliaProgram)
         foreach(name -> cp(joinpath(rule, name), joinpath(package, "src", name)), ["EditorKeyPress.jl", "EditorMeasure.jl"])
         body = "using ProjecturedKernel, ProjecturedPlatform, ProjecturedJSON\ninclude(\"EditorKeyPress.jl\")\ninclude(\"EditorMeasure.jl\")\nusing .EditorMeasure: run_editor_measure\n"
     else
-        cp(program.text.head, joinpath(package, "src", "head.jl"))
-        cp(program.text.program, joinpath(package, "src", "program.jl"))
-        body = "include(\"head.jl\")\ninclude(\"program.jl\")\n"
+        # Only Julia needs the files `head.jl` and `tail.jl`. Only Giulia needs `only-giulia.gl`: the functions that Julia has itself.
+        cp(get_text_file(program.text), joinpath(package, "src", "program.jl"))
+        foreach(name -> cp(joinpath(program.text, name), joinpath(package, "src", name)), ["head.jl", "tail.jl"])
+        body = "include(\"head.jl\")\ninclude(\"program.jl\")\ninclude(\"tail.jl\")\n"
     end
     write(joinpath(package, "src", "$PROGRAM_NAME.jl"), "module $PROGRAM_NAME\n$(body)include(\"JuliaSupport.jl\")\nend\n")
     open(io -> TOML.print(io, project), joinpath(package, "Project.toml"), "w")

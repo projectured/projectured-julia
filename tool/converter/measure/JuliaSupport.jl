@@ -10,14 +10,14 @@ function describe_memory()
 end
 
 """
-The arguments are the file of the input and the file of the requests. The file that `KEY_PRESS_COMPILED` names gets the nanoseconds of the compiles, and
+The arguments are the file of the input, the file of the requests, and the file for the answers, which is `/dev/stdout` without it. The file that `KEY_PRESS_COMPILED` names gets the nanoseconds of the compiles, and
 with `KEY_PRESS_STOPS`, the error output gets a line for each stop of the garbage collector.
 """
 function run_program(arguments::Vector{String})
     path = get(ENV, "KEY_PRESS_COMPILED", "")
     isempty(path) || Base.cumulative_compile_timing(true)
     haskey(ENV, "KEY_PRESS_STOPS") && Base.GC.enable_logging(true)
-    run_editor_measure(arguments[1], arguments[2], describe_memory)
+    run_editor_measure(arguments[1], arguments[2], get(arguments, 3, "/dev/stdout"), describe_memory)
     isempty(path) || write(path, string(first(Base.cumulative_compile_time_ns())))
     return nothing
 end
@@ -35,11 +35,6 @@ end
 @setup_workload begin
     folder = joinpath(@__DIR__, "..")
     @compile_workload begin
-        redirect_stdout(devnull) do
-            run_program([joinpath(folder, "input.txt"), joinpath(folder, "requests.txt")])
-        end
-        # The command reads the answers through a pipe.
-        precompile(print, (Base.PipeEndpoint, String, Int, String, Int, String))
-        precompile(print, (Base.PipeEndpoint, Int))
+        run_program([joinpath(folder, "input.txt"), joinpath(folder, "requests.txt"), "/dev/null"])
     end
 end

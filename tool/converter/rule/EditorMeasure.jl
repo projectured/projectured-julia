@@ -1,7 +1,7 @@
 # The program "key press" of the comparison of the JSON editor in Giulia and in Julia. It has no window.
 #
-# It reads a document and a list of keys from a file, opens the document and draws it. Then it reads requests from a second file, which can be
-# `/dev/stdin`, one on each line, and answers each one with one line:
+# It reads a document and a list of keys from a file, opens the document and draws it. Then it reads requests from a second file, one on each line, and
+# writes one line for each into a third file. The files can be `/dev/stdin` and `/dev/stdout`:
 #
 #     press <count>    gives the document the next keys of the list, which starts again at its end: `pressed <count> <nanoseconds>`
 #     times <count>    does the same, and answers with the nanoseconds of each key: `times <nanoseconds>...`
@@ -14,6 +14,7 @@
 
 module EditorMeasure
 
+using Test
 using ProjecturedJSON.JsonModule: JsonArray, JsonBool, JsonInsertion, JsonNull, JsonNumber, JsonObject, JsonObjectEntry, JsonString
 using ProjecturedKernel.CellModule: ReactiveCell
 using ProjecturedKernel.DocumentModule: Document
@@ -147,20 +148,25 @@ end
 
 """
 Do the program with the document and the keys of the file `path` and the requests of the file `request_path`. The function `describe_memory` gives
-the text for the request `facts`: each language counts its memory itself. With an empty `path`, the program ends behind its first line.
+the text for the request `facts`: each language counts its memory itself. The answers go into the file `answer_path`. With an empty `path`, the program ends
+behind its first line.
 """
-function run_editor_measure(path::String, request_path::String, describe_memory)
-    println("started")
-    flush(stdout)
-    path == "" && return nothing
+function run_editor_measure(path::String, request_path::String, answer_path::String, describe_memory)
+    answers = open(answer_path, "w")
+    println(answers, "started")
+    flush(answers)
+    if path == ""
+        close(answers)
+        return nothing
+    end
     lines = readlines(path)
     document, next = read_document(lines, 1)
     lines[next] == KEYS_LINE || error("the line behind the document is not ", KEYS_LINE)
     keys = [read_key(line) for line in lines[next+1:end]]
     projection = make_example_projection()
     host = open_document(document, projection)
-    println("ready")
-    flush(stdout)
+    println(answers, "ready")
+    flush(answers)
     place = 0
     requests = open(request_path, "r")
     while true
@@ -173,7 +179,7 @@ function run_editor_measure(path::String, request_path::String, describe_memory)
             for index in 1:count
                 take_key!(host, projection, keys[mod1(place + index, length(keys))])
             end
-            println("pressed ", count, " ", Int(time_ns() - start))
+            println(answers, "pressed ", count, " ", Int(time_ns() - start))
             place += count
         elseif request == "times" || request == "draw"
             times = zeros(Int, parse(Int, words[2]))
@@ -187,19 +193,34 @@ function run_editor_measure(path::String, request_path::String, describe_memory)
                 times[index] = Int(time_ns() - start)
             end
             request == "times" && (place += length(times))
-            println("times ", join(times, " "))
+            println(answers, "times ", join(times, " "))
         elseif request == "write"
             write_result(host, String(words[2]))
-            println("written")
+            println(answers, "written")
         elseif request == "facts"
-            println(describe_memory())
+            println(answers, describe_memory())
         else
             error("no request has the name ", request)
         end
-        flush(stdout)
+        flush(answers)
     end
     close(requests)
+    close(answers)
     return nothing
+end
+
+function test_editor_measure()
+    @testset "a document and a key of the input" begin
+        document, next = read_document(["{", ":name", "\"Alice", ":ages", "[", "#30", "]", "}", KEYS_LINE], 1)
+        @test next == 9
+        @test document.entries[1].value.value == "Alice"
+        @test document.entries[2].value.elements[1].value == 30
+        @test read_key("press x").char == 'x'
+        @test read_key("down left").key === :left
+    end
+    @testset "the start without a document" begin
+        @test run_editor_measure("", "", "/dev/null", () -> "facts") === nothing
+    end
 end
 
 end

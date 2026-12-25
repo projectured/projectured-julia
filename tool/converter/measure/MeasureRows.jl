@@ -130,7 +130,7 @@ function measure_start(command::Cmd, input, label, counts; folder = nothing, log
             push!(first_key, ask_times(program, "times 1")[1])
         end
     end
-    short = run_counted(wrap_command(command, `$(command.exec) "" ""`); cores = 1, log)
+    short = run_counted(wrap_command(command, `$(command.exec) "" "" /dev/null`); cores = 1, log)
     rows = TableRow[MeasuredRow("Start", "to the first line of the program", "s", label, to_line),
         MeasuredRow("Start", "to the first line of the program and its end, instructions", "instructions", label, [short.instructions]),
         MeasuredRow("Start", "to the first picture, files in the memory", "s", label, to_picture)]
@@ -200,7 +200,7 @@ function measure_speed(command::Cmd, input, label, counts; log)
         end
     end
     requests = tempname()
-    count_keys(repeats) = (write(requests, "press $(repeats * 1000)\nstop\n"); run_counted(wrap_command(command, `$(command.exec) $input $requests`); cores = 1, log))
+    count_keys(repeats) = (write(requests, "press $(repeats * 1000)\nstop\n"); run_counted(wrap_command(command, `$(command.exec) $input $requests /dev/null`); cores = 1, log))
     few, many = count_keys(1), count_keys(11)
     rm(requests)
     row(name, unit, values) = MeasuredRow("Speed", name, unit, label, values)
