@@ -825,6 +825,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test is_different(Reason(:field_by_name, "getfield(value, name)"), ["nfields"])
     end
 
+    # The run of a day compares these tests with Giulia, and that says nothing about a test that fails in both languages.
+    @testset "the tests of the sample program in Julia" begin
+        foreach(test -> test(), (SampleTest.test_boxes, SampleTest.test_labels, SampleTest.test_library, SampleTest.test_forms))
+    end
+
     @testset "the outcomes of the tests in Julia" begin
         record = run_julia_test((FailingTest, :test_outcomes))
         paths = Set([["outer"], ["outer", "good"], ["outer", "bad"]])

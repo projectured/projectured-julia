@@ -297,7 +297,7 @@ function test_forms()
         @test SampleProgram.pack_twice("a").second === 2 && SampleProgram.pack_twice([1, 2, 3]).second === 3
     end
     @testset "a limit with a type variable of its own" begin
-        pages = SampleProgram.list_pages([SampleProgram.TagHolder{Int}(SampleProgram.PlainTag(3))])
+        pages = SampleProgram.list_pages(SampleProgram.TagHolder[SampleProgram.TagHolder{Int}(SampleProgram.PlainTag(3))])
         @test pages isa Vector{SampleProgram.Page{SampleProgram.PlainTag{Int}}} && pages[1].tag.value === 3
     end
     @testset "a method that gives its arguments to a function of the language" begin
@@ -320,8 +320,8 @@ function test_forms()
         @test SampleProgram.sort_down([1, 3, 2]) == ([3, 2, 1], [2, 3, 1], (1, 3)) && SampleProgram.get_sides(1 => "a") == ("a", 1)
         @test SampleProgram.copy_open([1, 2]) == (Any[1, 2], Any[1, 2])
         @test SampleProgram.get_least([SampleProgram.Note("a", 4), SampleProgram.Note("b", 2)]) === 2
-        @test SampleProgram.has_plain_fields(SampleProgram.Note("a", 2)) && !SampleProgram.has_plain_fields(SampleProgram.Holder{Any}(:a_symbol))
-        @test SampleProgram.has_plain_fields(Any[1, "a" => 2.5]) && !SampleProgram.has_plain_fields(Dict{String, Any}("b" => :c))
+        @test SampleProgram.has_plain_fields(SampleProgram.Note("a", 2)) && !SampleProgram.has_plain_fields(SampleProgram.Holder{Any}(SampleProgram.draw_later("a")))
+        @test SampleProgram.has_plain_fields(Any[1, "a" => 2.5]) && !SampleProgram.has_plain_fields(Dict{String, Any}("b" => SampleProgram.draw_later("a")))
         @test SampleProgram.has_plain_fields(SampleProgram.make_new_value) && !SampleProgram.has_plain_fields(SampleProgram.draw_later("a"))
         @test haskey(SampleProgram.make_table(2, :a), (:a, 1)) && length(SampleProgram.make_table([1], "a")) === 2
         @test sprint(SampleProgram.show_size, 3) == "size 3" && SampleProgram.show_size(IOBuffer(), nothing) === true
