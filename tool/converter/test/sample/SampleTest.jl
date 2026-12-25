@@ -302,7 +302,7 @@ function test_forms()
         @test pages isa Vector{SampleProgram.Page{SampleProgram.PlainTag{Int}}} && pages[1].tag.value === 3
     end
     @testset "ranges" begin
-        @test sum(SampleProgram.list_numbers(3)[1]) === 6 && SampleProgram.list_numbers(3)[2][1] === 3
+        @test length(SampleProgram.list_numbers(3)[1]) === 3 && SampleProgram.list_numbers(3)[1][3] === 3 && SampleProgram.list_numbers(3)[2][1] === 3
     end
     @testset "a loop from the last value on, a part of a list, and a list of the same type" begin
         @test SampleProgram.join_backwards_in_loop([1, 2, 3]) == "321" && SampleProgram.join_backwards_in_loop(["a"]) == "a"
@@ -311,7 +311,7 @@ function test_forms()
         @test SampleProgram.collect_shapes(Box(1), Box(2)) isa Vector{Box} && length(SampleProgram.collect_shapes(Box(1), Square(2))) === 2
     end
     @testset "tuples with names from a macro, and a function that gives one value" begin
-        @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && isempty(SampleProgram.make_no_corner())
+        @test SampleProgram.make_corner(2.5) === (x = 2.5, y = 1) && length(SampleProgram.make_no_corner()) === 0
         @test SampleProgram.list_answers([1, 2]) == Any[false, false]
     end
     @testset "a method that gives its arguments to a function of the language" begin
