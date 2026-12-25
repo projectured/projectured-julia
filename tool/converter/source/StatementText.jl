@@ -32,6 +32,7 @@ needs_lines(x) = get_head(x) in (:if, :elseif, :let, :try, :for, :while, :return
 
 function write_statement!(c::Conversion, x, goal::Goal)
     x isa LineNumberNode && return nothing
+    x = choose_system_part(c, x)
     x isa Expr || return goal === nothing ? (write_value!(c, x); nothing) : write_goal!(c, write_value!(c, x), goal)
     is_test_mark(x) && return write_test_mark!(c, x, goal)
     head, items = x.head, x.args

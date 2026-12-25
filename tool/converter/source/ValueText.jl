@@ -190,6 +190,8 @@ function add_form!(c::Conversion, kind::Symbol, text::String, parts...; detail =
 end
 
 function write_expression!(c::Conversion, x::Expr)::String
+    part = choose_system_part(c, x)
+    part === x || return write_value!(c, part)
     head, items = x.head, x.args
     head === :call && return write_call!(c, x)
     head === :. && return write_dot!(c, x)

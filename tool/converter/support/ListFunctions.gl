@@ -225,3 +225,14 @@ function zeros(type::Type{T}, count::Int)::Vector{T} where {T}
     end
     return items
 end
+
+function fill(value::T, count::Int)::Vector{T} where {T}
+    if count < 0
+        throw(ArgumentError("a list can not have $(count) items"))
+    end
+    items = T[]
+    for place in 1:count
+        push!(items, value)
+    end
+    return items
+end

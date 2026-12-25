@@ -472,6 +472,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test call(:is_in_tuple, item, items) === (item in items)
         end
         @test call(:open_value, 3) === 3 && call(:parse_integer, "12") === 12 && fails(:parse_integer, 12)
+        for (value, count) in ((1.5, 3), ("a", 2), (nothing, 0), (0x01, 1))
+            @test isequal(call(:fill, value, count), fill(value, count)) && typeof(call(:fill, value, count)) == Vector{typeof(value)}
+        end
+        @test fails(:fill, 1, -1) && all(number -> call(:isfinite, number) === isfinite(number), (0.0, -1.5, floatmax(), -floatmax(), Inf, -Inf, NaN))
         for number in (2.0, 2.5, -2.5, -0.0, 2147483646.5, -2147483648.0)
             @test call(:own_floor, Int32, number) === floor(Int32, number) && call(:own_ceil, Int32, number) === ceil(Int32, number)
         end

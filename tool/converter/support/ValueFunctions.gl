@@ -127,3 +127,8 @@ end
 struct AssertionError <: Exception
     msg::String
 end
+
+# The difference is 0, and it is no number for an infinite one.
+function isfinite(number::Float64)::Bool
+    return number - number == 0.0
+end

@@ -169,6 +169,13 @@ function measure_work(work)
     return value, Base.gc_time_ns() >= collected && Base.gc_bytes() >= bytes && newly_compiled >= compiled, Base.Experimental.task_running_time_ns(current_task())
 end
 
+"The name of the system. No library has the function for another system."
+function name_system()
+    Sys.iswindows() && ccall((:GetVersion, "kernel32"), Cint, ())
+    is_apple = Sys.isapple() && ccall((:objc_getClass, "libobjc"), Cint, ()) == 0
+    return is_apple || Sys.iswindows() ? "another" : Sys.islinux() || error("no system") ? "Linux" : "none"
+end
+
 function check_size(size::Int)
     @assert size > 0 "the size is $size"
     @assert size < 100 string("too large: ", size)

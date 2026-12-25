@@ -1,5 +1,5 @@
 # The calls that talk to Julia itself: the lines of its log, the questions about its compiler and about its
-# search for free memory, and the question whether a package is there.
+# search for free memory, and the questions about the system and about a package that is there or not.
 #
 # Giulia compiles a program before its run, so the compiler takes no time in a run and no package compiles.
 # The run process gives a program no count of the memory. So the answers to these questions are plain values.
@@ -7,13 +7,29 @@
 "The macros that write a line into the log of Julia. Giulia has no error output for a program yet, so the line stays out, and the report counts it."
 const LOG_MACROS = Set{Symbol}(Symbol.(("@debug", "@info", "@warn", "@error", "@logmsg")))
 
+"The questions about the operating system. The converted program runs on the system that converted it."
+const SYSTEM_QUESTIONS = (Sys.isapple, Sys.iswindows, Sys.islinux, Sys.isunix, Sys.isbsd)
+
 "The functions of Julia about its own process, with the answer that a program of Giulia gets."
 const PROCESS_ANSWERS = Dict{Any, String}(
     Base.generating_output => "false",                              # whether Julia compiles a package
     Base.cumulative_compile_timing => "nothing",                    # starts or stops the clock of the compiler
     Base.cumulative_compile_time_ns => "(UInt64(0), UInt64(0))",    # the times of the compiler
     Base.gc_time_ns => "UInt64(0)", Base.gc_bytes => "0",           # the time of the search for free memory, and the bytes of all values
-    Base.Experimental.task_running_time_ns => "nothing")            # the time of a task, which Julia gives only when its user asks for it
+    Base.Experimental.task_running_time_ns => "nothing",            # the time of a task, which Julia gives only when its user asks for it
+    (question => string(question()) for question in SYSTEM_QUESTIONS)...)
+
+"""
+The part of `Sys.isapple() && draw_dock()` that this system runs, which is `draw_dock()` or `false`. The other part can
+call a library that is not there. Each other code stays as it is.
+"""
+function choose_system_part(c::Conversion, x)
+    get_head(x) in (:&&, :||) && get_head(x.args[1]) === :call && length(x.args[1].args) == 1 || return x
+    meaning = find_global(c, x.args[1].args[1])
+    meaning !== nothing && any(question -> question === meaning.value, SYSTEM_QUESTIONS) || return x
+    answer = meaning.value()
+    return answer == (x.head === :&&) ? x.args[2] : answer
+end
 
 "The answer for a function of the library of Julia that is written in C, by its name in a `ccall`."
 const RUNTIME_ANSWERS = Dict{Symbol, String}(:jl_generating_output => "Int32(0)")

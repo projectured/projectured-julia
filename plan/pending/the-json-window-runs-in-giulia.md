@@ -189,5 +189,41 @@ address, and the constructor `SdlRenderer` and `_is_hashed_faithfully`, which na
 - **A declaration with one open argument.** Giulia then uses one compiled form for all types, and an address among the other arguments
   stops the run with `C needs Ptr{Int8}, title gives Any`. The converter now writes the type of each constant number, which was the cause in the
   sample. Step 4 must look for other open arguments, such as the parts of an event.
+- **One check of this step was wrong, and step 3 corrected it.** A check in the sample program of step 1 had a wrong expected number, so it failed in Julia
+  and in Giulia, and the comparison counted two equal results. Both sample tests now also ask that each test passes in Julia.
 - `Bool(x)` of a number has a support function now. The range as an index, `events[1:4]`, waits for the work of another session.
 - The whole editor converts in 2.5 minutes with 2.8 GB when nobody asks Giulia. This is enough to count the reasons of the table.
+
+## 9. The report of step 3
+
+**Constants that change.** A constant such as `const LIMIT = Ref(3)` becomes a scoped value, and each test starts in a `with` that gives it the
+first value. A lock has the same form. So the six constants of the backend and `_FONT_LIBRARY_LOCK` have a text.
+[ChangingConstant.jl](../../tool/converter/source/ChangingConstant.jl) has the rules.
+
+**Calls that talk to Julia.** [JuliaProcess.jl](../../tool/converter/source/JuliaProcess.jl) gives them plain answers, because Giulia compiles before the
+run and its run process gives a program no count of the memory:
+
+| In Julia | In the converted text |
+|---|---|
+| the times of the compiler, the time and the bytes of the search for free memory | 0 |
+| `@debug`, `@info`, `@warn`, `@error` | nothing, and the report counts the lines (proposal 2) |
+| `@assert condition message` | `throw(AssertionError(message))` |
+| `Sys.isapple() && action()` | nothing, because the converted program runs on the system that converted it |
+| `Base.generating_output()` | `false` |
+
+**Six replacements** in [EditorReplacements.gl](../../tool/converter/rule/EditorReplacements.gl): `_collect_wrapper_keywords` asks `methods`, and
+its replacement gets the names from the converter. `_is_hashed_faithfully` and the constructor `SdlRenderer` name `Ptr` without its target.
+`_read_x11_monitors`, `_detect_display_density!` and `_read_system_colors` ask `ENV` or start a process, and the first window does neither (section 5).
+
+**Functions of Julia** that the library does not have yet: `round(x; digits)`, `~`, `zeros`, `fill`, `isfinite`, `filter` of a list, `floor(Int32, x)`,
+`ceil(Int32, x)` and `typemax(UInt32)`. A test compares each one with Julia. The rounding is equal for 3,000,000 random numbers.
+
+COUNT_HERE
+
+**Decisions of the assistant in this step:**
+
+| Decision | Rejected |
+|---|---|
+| Each test starts with the first values of the constants that change. | The value of the test before: Giulia keeps results of tests, so the order of the tests is not fixed. |
+| The counters of time and memory are 0 in each program. | A replacement for each function of the editor that reads them: more text by hand, with the same result. |
+| A constant whose computation can give another value later, such as a path or a preference, has the value of the load in Julia. | A refusal: the folder of the fonts is such a constant. |

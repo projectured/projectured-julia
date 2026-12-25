@@ -88,6 +88,20 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test !occursin("the call", find_foreign(:count_call).text) && count_log_lines(find_foreign(:count_call).definition.form) == 1
         @test find_foreign(:is_compiling).text == "function is_compiling()\n    return ((Int32(0) != 0) || false)\nend"
         @test occursin("\n    if !(size > 0)\n        throw(AssertionError(\"the size is \$(size)\"))\n    end\n", find_foreign(:check_size).text)
+        # The part for another system stays out.
+        @test find_foreign(:name_system).text == """
+            function name_system()
+                is_apple = false
+                if (is_apple || false)
+                    return "another"
+                else
+                    if true
+                        return "Linux"
+                    else
+                        return "none"
+                    end
+                end
+            end"""
         # In a replacement, a word stands for the names of the methods with a `Val`.
         @test fill_value_names(ForeignProgram, "for name in VALUE_NAMES(count_corners)") == "for name in Symbol[:line, :square]"
         @test occursin("load_from_array(Int32, bytes, 2, 4)", find_foreign(:read_byte_parts).text)
@@ -111,7 +125,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
             # A check that fails in both languages gives the same outcome too, so each test must pass.
             @test all(test -> test.julia == "passed", record.tests)
             @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
-            @test counts.tests == counts.same == 14 && counts.checks == counts.same_checks == 38
+            @test counts.tests == counts.same == 14 && counts.checks == counts.same_checks == 39
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end
