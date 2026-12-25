@@ -1,0 +1,89 @@
+# The package of Julia around the program "key press", its depot, and the three ways to an executable.
+
+using TOML
+
+const PROGRAM_NAME = "KeyPressProgram"
+const PROGRAM_UUID = "5b0c8f0e-6d0a-4c55-9c0e-0f6f3f1d2a11"
+const KEPT_DEPOT = joinpath(homedir(), ".julia")
+
+"""
+A program of Julia that the command measures. `text` is the converted text, with the file that Julia needs in front of it. Without it, the program is the
+control: the original packages of `source`, a checkout of this repository.
+"""
+struct JuliaProgram
+    folder::String
+    source::String
+    text::Union{Nothing, @NamedTuple{head::String, program::String}}
+end
+
+get_package_folder(program::JuliaProgram) = joinpath(program.folder, "package")
+get_input_file(program::JuliaProgram) = joinpath(get_package_folder(program), "input.txt")
+get_log_file(program::JuliaProgram) = joinpath(program.folder, "log.txt")
+
+"The packages of the editor below JSON, with their folders."
+const EDITOR_PACKAGES = ["ProjecturedKernel", "ProjecturedPlatform", "ProjecturedJSON", "ProjecturedPrecompile"]
+
+"Write the package of the program. An edit of the command changes only this copy, and never the checkout."
+function write_package!(program::JuliaProgram)
+    package = get_package_folder(program)
+    rm(package; recursive = true, force = true)
+    mkpath(joinpath(package, "src"))
+    rule, measure = joinpath(program.source, "tool", "converter", "rule"), joinpath(program.source, "tool", "converter", "measure")
+    cp(joinpath(measure, "key-press-input.txt"), get_input_file(program))
+    write(joinpath(package, "requests.txt"), "times 1000\npress 10\ndraw 2\nwrite /dev/null\nfacts\nstop\n")
+    cp(joinpath(measure, "JuliaSupport.jl"), joinpath(package, "src", "JuliaSupport.jl"))
+    dependencies = Dict{String,Any}("PrecompileTools" => "aea7be01-6a6a-4083-8856-8a6e6704d82a")
+    project = Dict{String,Any}("name" => PROGRAM_NAME, "uuid" => PROGRAM_UUID, "version" => "0.1.0", "deps" => dependencies)
+    if program.text === nothing
+        copied = joinpath(program.folder, "checkout")
+        rm(copied; recursive = true, force = true)
+        mkpath(copied)
+        run(pipeline(`git -C $(program.source) archive HEAD package source asset/font`, `tar -x -C $copied`))
+        project["sources"] = Dict{String,Any}()
+        project["preferences"] = Dict{String,Any}()
+        for name in EDITOR_PACKAGES
+            folder = joinpath(copied, "package", name)
+            dependencies[name] = TOML.parsefile(joinpath(folder, "Project.toml"))["uuid"]
+            project["sources"][name] = Dict("path" => folder)
+            # The workload of the program compiles what the program uses, so the packages compile no list of calls of their own.
+            name == "ProjecturedPrecompile" || (project["preferences"][name] = Dict("precompile_calls" => "none"))
+        end
+        dependencies["Test"] = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+        foreach(name -> cp(joinpath(rule, name), joinpath(package, "src", name)), ["EditorKeyPress.jl", "EditorMeasure.jl"])
+        body = "using ProjecturedKernel, ProjecturedPlatform, ProjecturedJSON\ninclude(\"EditorKeyPress.jl\")\ninclude(\"EditorMeasure.jl\")\nusing .EditorMeasure: run_editor_measure\n"
+    else
+        cp(program.text.head, joinpath(package, "src", "head.jl"))
+        cp(program.text.program, joinpath(package, "src", "program.jl"))
+        body = "include(\"head.jl\")\ninclude(\"program.jl\")\n"
+    end
+    write(joinpath(package, "src", "$PROGRAM_NAME.jl"), "module $PROGRAM_NAME\n$(body)include(\"JuliaSupport.jl\")\nend\n")
+    open(io -> TOML.print(io, project), joinpath(package, "Project.toml"), "w")
+    run_julia(program, `-e 'using Pkg; Pkg.resolve()'`)
+    return nothing
+end
+
+"The depot of the program. It has the sources of the registered packages, and no compiled file but those of the program and of the packages below it."
+function empty_depot!(program::JuliaProgram)
+    depot = joinpath(program.folder, "depot")
+    rm(depot; recursive = true, force = true)
+    mkpath(depot)
+    foreach(name -> symlink(joinpath(KEPT_DEPOT, name), joinpath(depot, name)), ["packages", "registries", "artifacts"])
+    return depot
+end
+
+"Julia with the package of the program, on one thread, and with a garbage collector of one thread."
+function make_julia_command(program::JuliaProgram, arguments::Cmd; compile_cores::Integer = 2)
+    command = `$(Base.julia_cmd()[1]) --startup-file=no --threads=1,0 --gcthreads=1 --project=$(get_package_folder(program)) $arguments`
+    return addenv(command, "JULIA_DEPOT_PATH" => joinpath(program.folder, "depot") * ":", "JULIA_LOAD_PATH" => nothing, "JULIA_PKG_OFFLINE" => "true",
+        "JULIA_PKG_PRECOMPILE_AUTO" => "0", "JULIA_NUM_PRECOMPILE_TASKS" => string(compile_cores), "JULIA_IMAGE_THREADS" => string(compile_cores))
+end
+
+run_julia(program::JuliaProgram, arguments::Cmd) =
+    run(pipeline(make_julia_command(program, arguments); stdout = get_log_file(program), stderr = get_log_file(program), append = true))
+
+"The program as a package in a process of Julia."
+make_package_command(program::JuliaProgram) = make_julia_command(program, `-e "using $PROGRAM_NAME; $PROGRAM_NAME.run_program(ARGS)" --`)
+
+"Compile the package and all packages below it, and load it."
+compile_package(program::JuliaProgram; cores::Integer) =
+    run_counted(make_julia_command(program, `-e "using $PROGRAM_NAME"`; compile_cores = cores); cores, log = get_log_file(program))

@@ -1,0 +1,125 @@
+# The rows of the plan for one program of Julia. Each function gives the rows of one group.
+
+"How often the command measures: `compiles`, `starts`, `keys` for the time of one key, `long_keys` for the growth of the memory, and `idle_seconds`."
+const FULL_COUNTS = (compiles = 5, starts = 30, runs = 5, long_keys = 100_000, idle_seconds = 60)
+const QUICK_COUNTS = (compiles = 1, starts = 3, runs = 1, long_keys = 10_000, idle_seconds = 5)
+
+compute_folder_size(folder) = sum(lstat(joinpath(path, name)).size for (path, _, names) in walkdir(folder) for name in names; init = 0)
+
+"Three rows for a compile: the time, the processor time, and the largest memory of all processes together."
+make_count_rows(group, name, label, counts::Vector{ProcessCounts}) = TableRow[
+    MeasuredRow(group, "$name, time", "s", label, [count.seconds for count in counts]),
+    MeasuredRow(group, "$name, processor time", "s", label, [count.processor_seconds for count in counts]),
+    MeasuredRow(group, "$name, largest memory", "bytes", label, [count.memory for count in counts])]
+
+"The bytes of the machine code and of the data in the files of a folder that hold machine code."
+function read_code_parts(folder)
+    code = data = names = 0.0
+    for (path, _, files) in walkdir(folder), file in files
+        full = joinpath(path, file)
+        islink(full) || read(full, 4) != b"\x7fELF" && continue
+        islink(full) && continue
+        for line in eachline(`size -A -d $full`)
+            fields = split(line)
+            length(fields) == 3 && all(isdigit, fields[2]) || continue
+            size = parse(Float64, fields[2])
+            fields[1] in (".text", ".ltext", ".plt", ".init", ".fini") ? (code += size) :
+                fields[1] in (".symtab", ".strtab", ".dynstr", ".dynsym", ".gnu.hash", ".hash") || startswith(fields[1], ".debug") ? (names += size) :
+                fields[1] in (".bss", ".lbss", ".tbss") || (data += size)
+        end
+    end
+    return (; code, data, names)
+end
+
+"The rows of the size for one way to an executable. The archive is `tar` with `zstd -19`."
+function measure_size(program::JuliaProgram, way::Symbol, label)
+    bundle = get_bundle_folder(program, way)
+    archive = tempname() * ".tar.zst"
+    run(pipeline(`tar -c -C $(dirname(bundle)) $(basename(bundle))`, `zstd -q -19 -T2 -o $archive`))
+    parts = read_code_parts(bundle)
+    rows = TableRow[MeasuredRow("Size", name, "bytes", label, [Float64(value)]) for (name, value) in [
+        "the executable" => filesize(get_executable(program, way)), "the folder that a person gets" => compute_folder_size(bundle),
+        "the archive" => filesize(archive), "machine code in the folder" => parts.code, "data in the folder" => parts.data,
+        "names in the folder" => parts.names]]
+    rm(archive)
+    return rows
+end
+
+"The rows of the start of a program. `folder` has the files that a start from the disk reads again."
+function measure_start(command::Cmd, input, label, counts; folder = nothing, log)
+    to_line, to_picture, first_key = Float64[], Float64[], Float64[]
+    for _ in 1:counts.starts
+        with_program(command, input; log) do program
+            push!(to_line, program.seconds_to_line)
+            push!(to_picture, program.seconds_to_picture)
+            push!(first_key, ask_times(program, "times 1")[1])
+        end
+    end
+    short = run_counted(wrap_command(command, `$(command.exec) "" ""`); cores = 1, log)
+    rows = TableRow[MeasuredRow("Start", "to the first line of the program", "s", label, to_line),
+        MeasuredRow("Start", "to the first line of the program and its end, instructions", "instructions", label, [short.instructions]),
+        MeasuredRow("Start", "to the first picture, files in the memory", "s", label, to_picture)]
+    if folder !== nothing
+        cold = map(1:min(counts.starts, 10)) do _
+            forget_files(folder)
+            with_program(program -> program.seconds_to_picture, command, input; log)
+        end
+        push!(rows, MeasuredRow("Start", "to the first picture, files on the disk", "s", label, cold))
+    end
+    return push!(rows, MeasuredRow("Start", "the first key press after the start", "s", label, first_key))
+end
+
+"The slowest value of each block of `count` values."
+compute_slowest(times, count) = [maximum(block) for block in Iterators.partition(times, count)]
+
+"The rows of the speed and of the memory of the run."
+function measure_run(command::Cmd, input, label, counts; log)
+    keys = filter(line -> startswith(line, "press ") || startswith(line, "down "), readlines(input)[findfirst(==("keys"), readlines(input))+1:end])
+    typed, moved, all_keys, draws = Float64[], Float64[], Float64[], Float64[]
+    memory = Dict(name => Float64[] for name in ["own first", "all first", "own 1000", "all 1000", "own long", "all long", "largest", "made"])
+    for _ in 1:counts.runs
+        with_program(command, input; log) do program
+            process_id = getpid(program.process)
+            note(name) = (found = read_process_memory(process_id); push!(memory["own $name"], found.own); push!(memory["all $name"], found.all))
+            note("first")
+            ask(program, "press $(length(keys))")
+            note("1000")
+            before = parse(Float64, ask(program, "facts")[1])
+            times = ask_times(program, "times $(length(keys))")
+            push!(memory["made"], (parse(Float64, ask(program, "facts")[1]) - before) / length(keys))
+            append!(all_keys, times)
+            append!(typed, times[startswith.(keys, "press ")])
+            append!(moved, times[in.(keys, Ref(("down left", "down right")))])
+            append!(draws, ask_times(program, "draw 100"))
+            ask(program, "press $(counts.long_keys)")
+            note("long")
+            push!(memory["largest"], 1024 * parse(Float64, match(r"VmHWM:\s+(\d+)", read("/proc/$process_id/status", String))[1]))
+        end
+    end
+    requests = tempname()
+    count_keys(repeats) = (write(requests, "press $(repeats * 1000)\nstop\n"); run_counted(wrap_command(command, `$(command.exec) $input $requests`); cores = 1, log))
+    few, many = count_keys(1), count_keys(11)
+    rm(requests)
+    idle = with_program(command, input; log) do program
+        process_id = getpid(program.process)
+        ask(program, "press 1000")
+        before = read_processor_seconds(process_id)
+        sleep(counts.idle_seconds)
+        read_processor_seconds(process_id) - before
+    end
+    row(group, name, unit, values) = MeasuredRow(group, name, unit, label, values)
+    long_name = "after $(counts.long_keys) keys"
+    return TableRow[row("Speed", "one key press, the middle one", "s", all_keys),
+        row("Speed", "one key press, the slowest one of 100", "s", compute_slowest(all_keys, 100)),
+        row("Speed", "one key press, the slowest one of 1,000", "s", compute_slowest(all_keys, 1000)),
+        row("Speed", "one typed character", "s", typed), row("Speed", "one move of the caret", "s", moved),
+        MissingRow("Speed", "one click", label, "only program W"), MissingRow("Speed", "one turn of the wheel", label, "only program W"),
+        row("Speed", "one full draw", "s", draws),
+        row("Speed", "1,000 keys, processor time", "s", [(many.processor_seconds - few.processor_seconds) / 10]),
+        row("Speed", "1,000 keys, instructions", "instructions", [(many.instructions - few.instructions) / 10]),
+        row("Speed", "no input for $(counts.idle_seconds) s, processor time", "s", [idle]),
+        row("Memory of the run", "after the first picture, alone", "bytes", memory["own first"]), row("Memory of the run", "after the first picture, all", "bytes", memory["all first"]),
+        row("Memory of the run", "after 1,000 keys, alone", "bytes", memory["own 1000"]), row("Memory of the run", "after 1,000 keys, all", "bytes", memory["all 1000"]),
+        row("Memory of the run", "$long_name, alone", "bytes", memory["own long"]), row("Memory of the run", "$long_name, all", "bytes", memory["all long"]),
+        row("Memory of the run", "the largest memory", "bytes", memory["largest"]), row("Memory of the run", "new values of one key press", "bytes", memory["made"])]
+end

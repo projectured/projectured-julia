@@ -26,6 +26,7 @@ compiles the same bytes. The command compares the hash of the two before it meas
 |---|---|
 | the program | The text is the same. If a rule of the converter leaves work out, both programs leave it out. |
 | the forms that only one language has | A small support file for each language defines them. The table names the size of both files, and each function in them that does work. |
+| the library | The text of the editor is the same, and each language uses its own library. 41 support functions have the name of a function of Julia, such as `sort` and `findfirst`. Julia runs its own, and Giulia runs the text of its support file. This is the same case as `push!` or a dictionary. |
 | the input | One file holds the document, the keys, the clicks and the new sizes. Both programs read it. |
 | the work | After the run, the document and each printed result or picture must be equal. **If one byte differs, the command writes no number.** |
 | the checks of the language | An index outside of an array is an error in both. No check is off in one of them. |
@@ -100,7 +101,8 @@ the plan changes no source to make it pass.
 | Number | What it measures |
 |---|---|
 | one key press | the time: the middle one, the slowest one of 100, and the slowest one of 1,000 |
-| one click, one move of the caret, one turn of the wheel | the same |
+| one move of the caret | the same |
+| one click, one turn of the wheel | the same; **only program W**, because program K has no window |
 | one full draw | the same |
 | 1,000 keys | the processor time and the instructions |
 | the longest stop | the longest time that the garbage collector stops the program |
@@ -144,6 +146,13 @@ The plan has five steps. The number of steps is fixed.
 - [ ] **Step 5: the record and the causes.** *Needs* step 3. The table goes into this repository, and the job of each day runs the command and
   names each row that got more than 5 % worse. For each row where Giulia is worse than Julia, the plan names the cause and proposes a repair.
   *Done when* the job ran on three days, and the user has the list of the causes with one proposal for each.
+
+**Four conditions for the 41 support functions** (the coordinator of the Giulia sessions, 2026-12-25):
+
+1. Giulia compiles the same ordered file as Julia, with the same hash. An order that only Julia gets does not count.
+2. The 41 functions count for Giulia in the size of the executable, in the time of the compile and in the time of the run.
+3. Each of them gives the result of the function of Julia for the input of the comparison. When a result differs, the command names the function.
+4. When one of them needs more than 5 % of the time of a key press in Giulia, the table names it as a cause. Then the library needs a repair, and not the compiler.
 
 After step 1 and after each later step, the user gets the table. A repair of a cause is not in this plan. It needs its own word.
 

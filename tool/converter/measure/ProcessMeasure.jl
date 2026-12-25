@@ -1,0 +1,131 @@
+# Processes and what they use: the time, the processor time, the instructions and the memory of a command with all its children, and a program that
+# waits for requests.
+
+"What a command used, with each process that it started. The memory is the largest sum of all its processes at one moment, in bytes."
+struct ProcessCounts
+    seconds::Float64
+    processor_seconds::Float64
+    instructions::Float64
+    memory::Float64
+end
+
+function find_children(process_id::Integer)
+    found = Int[process_id]
+    index = 1
+    while index <= length(found)
+        for task in try readdir("/proc/$(found[index])/task") catch; String[] end
+            append!(found, parse.(Int, split(try read("/proc/$(found[index])/task/$task/children", String) catch; "" end)))
+        end
+        index += 1
+    end
+    return found
+end
+
+"The fields of the memory of a process, in bytes. A process that ended has none."
+function read_memory_fields(process_id::Integer)
+    text = try read("/proc/$process_id/smaps_rollup", String) catch; return Dict{String,Float64}() end
+    return Dict(String(found[1]) => 1024 * parse(Float64, found[2]) for found in eachmatch(r"^(\w+): +(\d+) kB$"m, text))
+end
+
+"The memory that the process has alone, and all of its memory."
+function read_process_memory(process_id::Integer)
+    fields = read_memory_fields(process_id)
+    return (own = fields["Private_Clean"] + fields["Private_Dirty"], all = fields["Rss"])
+end
+
+"The memory of the process and its children together. Memory that two of them share counts one time."
+compute_family_memory(process_id) = sum(get(read_memory_fields(child), "Pss", 0.0) for child in find_children(process_id); init = 0.0)
+
+"The first `count` processors that this process can use."
+function find_processors(count::Integer)
+    text = match(r"Cpus_allowed_list:\s+(\S+)", read("/proc/self/status", String))[1]
+    processors = reduce(vcat, [length(ends) == 1 ? [ends[1]] : collect(ends[1]:ends[2]) for ends in (parse.(Int, split(part, "-")) for part in split(text, ","))])
+    length(processors) >= count || error("this job has $(length(processors)) processors, and the measure needs $count")
+    return first(processors, count)
+end
+
+"The words `words`, with the variables and the folder of `command`."
+wrap_command(command::Cmd, words::Cmd) = Cmd(words; env = command.env === nothing ? copy(ENV) : command.env, dir = command.dir)
+
+"Run `command` on `cores` processors to its end, and give what it used. It writes its output to the file `log`."
+function run_counted(command::Cmd; cores::Integer, log::AbstractString)
+    counts = tempname()
+    wrapped = wrap_command(command, `perf stat -x, -o $counts -e instructions:u,task-clock -- taskset -c $(join(find_processors(cores), ",")) $(command.exec)`)
+    memory, start = 0.0, time_ns()
+    process = run(pipeline(wrapped; stdin = devnull, stdout = log, stderr = log, append = true); wait = false)
+    while process_running(process)
+        memory = max(memory, compute_family_memory(getpid(process)))
+        sleep(0.02)
+    end
+    seconds = (time_ns() - start) / 1e9
+    success(process) || error("the command failed, see $log: $command")
+    values = Dict(split(line, ',')[3] => parse(Float64, split(line, ',')[1]) for line in eachline(counts) if count(==(','), line) > 3)
+    rm(counts)
+    return ProcessCounts(seconds, values["task-clock"] / 1e3, values["instructions:u"], memory)
+end
+
+"A program that waits for requests. The two times are the seconds from its start to its first line and to its first picture."
+mutable struct LiveProgram
+    process::Base.Process
+    requests::IOStream
+    request_path::String
+    seconds_to_line::Float64
+    seconds_to_picture::Float64
+end
+
+"Start the program with the words `command` in front of its two files, and wait for its first picture."
+function start_program(command::Cmd, input::AbstractString; log::AbstractString = "/dev/null")
+    request_path = tempname()
+    run(`mkfifo $request_path`)
+    requests = open(request_path, "r+")
+    start = time_ns()
+    process = open(pipeline(wrap_command(command, `$(command.exec) $input $request_path`); stderr = log, append = true))
+    readline(process) == "started" || error("the program did not start: $command")
+    to_line = (time_ns() - start) / 1e9
+    readline(process) == "ready" || error("the program made no picture: $command")
+    return LiveProgram(process, requests, request_path, to_line, (time_ns() - start) / 1e9)
+end
+
+"Send one request, and give the words of the answer behind its first one."
+function ask(program::LiveProgram, request::AbstractString)
+    println(program.requests, request)
+    flush(program.requests)
+    answer = readline(program.process)
+    isempty(answer) && error("the program gave no answer to `$request`")
+    return split(answer)[2:end]
+end
+
+ask_times(program, request) = parse.(Float64, ask(program, request)) ./ 1e9
+
+function stop_program!(program::LiveProgram)
+    println(program.requests, "stop")
+    flush(program.requests)
+    wait(program.process)
+    close(program.requests)
+    rm(program.request_path)
+    success(program.process) || error("the program ended with a fault")
+    return nothing
+end
+
+function with_program(action, command::Cmd, input::AbstractString; log::AbstractString = "/dev/null")
+    program = start_program(command, input; log)
+    answer = action(program)
+    stop_program!(program)
+    return answer
+end
+
+"The processor time of a process so far, in seconds."
+read_processor_seconds(process_id::Integer) = sum(parse(Float64, first(split(read("/proc/$process_id/task/$task/schedstat", String)))) for task in readdir("/proc/$process_id/task")) / 1e9
+
+"Take the files of a folder out of the memory of the system, so that the next start reads them from the disk. A file that another process has open stays."
+function forget_files(folder::AbstractString)
+    for (path, _, names) in walkdir(folder), name in names
+        file = joinpath(path, name)
+        isfile(file) && open(file) do stream
+            descriptor = fd(stream)
+            ccall(:fsync, Cint, (Cint,), descriptor)
+            ccall(:posix_fadvise, Cint, (Cint, Int64, Int64, Cint), descriptor, 0, 0, 4) == 0 || error("posix_fadvise failed for $file")
+        end
+    end
+    return nothing
+end
