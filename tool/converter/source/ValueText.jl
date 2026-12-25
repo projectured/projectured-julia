@@ -301,12 +301,25 @@ function write_dot!(c::Conversion, x::Expr)
     meaning = find_global(c, x)
     meaning === nothing || return write_global!(c, meaning)
     field = items[2]
+    named = field == QuoteNode(:wrapper) ? find_named_type(c, items[1]) : nothing
+    named === nothing || return write_plain_type!(c, named)
     if field isa QuoteNode && field.value isa Symbol
         field.value in c.names.property_names && add_need!(c, (Base, :getproperty), 2)
         return string(write_value!(c, items[1]), ".", make_plain_name(field.value))
     end
     return add_form!(c, :field_by_name, "getfield(value, name)", items[1])
 end
+
+"The type `T` of `Base.typename(T)` or of `T.name`, or `nothing` for other code."
+function find_named_type(c::Conversion, x)
+    is_typename_call(c, x) && return x.args[2]
+    return get_head(x) === :. && length(x.args) == 2 && x.args[2] == QuoteNode(:name) ? x.args[1] : nothing
+end
+
+is_typename_call(c::Conversion, x) = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], Base.typename)
+
+"The type without its braces, as `Box` for `Box{Int}`. Giulia has a question for it."
+write_plain_type!(c::Conversion, type) = string("get_type_without_braces(", write_value!(c, type), ")")
 
 function write_index!(c::Conversion, x::Expr)
     target, indices = x.args[1], x.args[2:end]
@@ -535,11 +548,14 @@ function write_call!(c::Conversion, x::Expr)::String
 end
 
 """
-The loop that fills a dictionary from a rule, such as `Dict{K,V}(key => value for item in items)`, or
-`nothing` for another call. Without the types in braces, the inference of Julia must know them.
+The code that fills a dictionary from pairs, such as `Dict{K,V}(key => value)`, or from a rule, such as
+`Dict{K,V}(key => value for item in items)`. The result is `nothing` for another call. Without the
+types in braces, the inference of Julia must know them, and only a rule has this form then.
 """
 function write_dictionary(c::Conversion, type, callee, arguments)
-    type isa Type && type <: Union{Dict, IdDict} && length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
+    type isa Type && type <: Union{Dict, IdDict} && !isempty(arguments) || return nothing
+    type isa DataType && all(is_pair, arguments) && return write_filled_dictionary(callee, arguments)
+    length(arguments) == 1 && get_head(arguments[1]) in (:generator, :flatten) || return nothing
     pair = get_inner_generator(arguments[1]).args[1]
     is_pair(pair) || return nothing
     if !(type isa DataType)
@@ -553,6 +569,22 @@ function write_dictionary(c::Conversion, type, callee, arguments)
         Expr(:block, Expr(:(=), key, pair.args[2]), Expr(:(=), value, pair.args[3]), Expr(:(=), Expr(:ref, dictionary, key), value))
     end
     return loop === nothing ? nothing : Expr(:let, Expr(:(=), dictionary, Expr(:call, callee)), Expr(:block, loop, dictionary))
+end
+
+"""
+The code that computes the key and the value of each pair, and then fills a new dictionary, in the
+order of Julia. It makes no pair, whose type can have parts that only the run knows.
+"""
+function write_filled_dictionary(callee, pairs)
+    dictionary = gensym("dictionary"); lines = Any[]
+    function compute_part!(part, label)
+        part isa Union{Number, String, Char, QuoteNode} && return part
+        name = gensym(label); push!(lines, Expr(:(=), name, part))
+        return name
+    end
+    entries = [(compute_part!(pair.args[2], "key"), compute_part!(pair.args[3], "value")) for pair in pairs]
+    writes = [Expr(:(=), Expr(:ref, dictionary, key), value) for (key, value) in entries]
+    return Expr(:let, Expr(:block), Expr(:block, lines..., Expr(:(=), dictionary, Expr(:call, callee)), writes..., dictionary))
 end
 
 "The type that a call makes a value of. The call needs a method of this type."
@@ -714,6 +746,10 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     fold = haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
     value === repr && (arguments = map(write_repr_context, arguments))
+    if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
+        left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)
+        return string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")")
+    end
     if value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value in keys(FIELD_FUNCTIONS) && length(arguments) == 2 && arguments[2] isa Int && has_support(c, FIELD_FUNCTIONS[value])

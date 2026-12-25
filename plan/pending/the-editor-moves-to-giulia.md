@@ -1562,6 +1562,8 @@ Giulia has own properties, types as arguments and `new{typeof(a)}(a)` from the f
 - [x] **`Module` in a type test** goes away, because Giulia has no value that is a module.
 - [x] **A method `(::Type{Box{Int}})(size)`** is the constructor `Box{Int}(size)`. `@document` writes three of them in the part of the key press.
 - [x] **`all`, `any` and `count` of a function** take each value that a `for` takes, such as a dictionary, a set and a pair.
+- [x] **`Base.typename(T).wrapper`** is `get_type_without_braces(T)`, a question that only Giulia has. A Giulia without it refuses the method.
+- [x] **`Dict{K,V}(key => value)`** fills an empty dictionary with an assignment for each pair, in the order of Julia. The text makes no pair. The 556 methods of the key press have 31 pairs in 10 methods, and none of them has a tuple with names. Only the text of one test had such a pair, in a dictionary.
 - [x] **A variable that gets values of two types**, such as `path = EmptyReference()` and later `path = make_step(path)`, starts with `open_value(…)`. The converter writes it only after Giulia refused the method, and only for the variable that the message names.
 - [x] **Small forms:** `Vector{T}(items)`, `minimum(f(item) for item in items)`, `f((g(item) for item in items)...)`, `T()` for a type parameter, and `return a || b` where `b` gives no `Bool`.
 - [x] **A `return` inside a `try` with a value** leaves the closure as a `ReturnedValue`, and the line behind the call returns it.

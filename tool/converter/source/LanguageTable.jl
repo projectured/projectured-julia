@@ -115,6 +115,7 @@ The reasons that Giulia finds and the table does not. Most of them need the type
 values. Each row has the form of the message and the kind of the reason.
 """
 const MESSAGE_ROWS = Pair{Regex, Symbol}[
+    r"^there is no function or struct get_type_without_braces$" => :type_parameter,
     r" with a list whose count only the run knows is not in the language yet|^a list fits |\.\.\.`: this is not in the language$" => :splat,
     r"^a method can only give its other keywords to a call, |^the call of `\w+` with keywords from a value " => :keyword_splat,
     r"\.\.\.`: write each argument as |^a function without a name .* have no argument with `\.\.\.` yet" => :variable_arguments,
@@ -165,6 +166,9 @@ for a missing function. A function whose other methods are missing can give only
 says that a loop over its result never runs.
 """
 const NEED_MESSAGES = r"^there is no |has no method$|exists as | has \d+ fields, it gets | can be no struct with a field | has no keyword |^\S+ is no function$|^`\(\)` has no part, so this loop never runs$"
+
+"The functions of the language that the converter writes and a definition of the program can not give."
+const LANGUAGE_NAMES = r"^there is no function or struct get_type_without_braces$"
 
 "The message that a function is not there, with its name."
 const MISSING_FUNCTION = r"^there is no function or struct (\S+)$"

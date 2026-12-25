@@ -885,6 +885,12 @@ function has_plain_fields(value)
     return all(place -> !isdefined(value, place) || has_plain_fields(getfield(value, place)), 1:nfields(value))
 end
 
+is_same_family(first, second) = Base.typename(typeof(first)) === Base.typename(typeof(second))
+get_family(value) = Base.typename(typeof(value)).wrapper
+get_stem(type) = type isa DataType ? type.name.wrapper : type
+
+make_table(size, name) = Dict{Any, Any}((name, 1) => (; size, name), "b" => size)
+
 struct Length{T}
     size::T
     unit::String

@@ -292,6 +292,11 @@ function test_forms()
         @test SampleProgram.make_new_value(SampleProgram.ChainEnd) isa SampleProgram.ChainEnd
         @test SampleProgram.double_length(3) == SampleProgram.Length{Int}(6, "mm")
     end
+    @testset "a type without its braces" begin
+        @test SampleProgram.is_same_family(SampleProgram.Holder{Int}(1), SampleProgram.Holder{String}("a")) && !SampleProgram.is_same_family(1, "a")
+        @test SampleProgram.get_family(SampleProgram.Holder{Int}(1)) === SampleProgram.Holder && SampleProgram.get_family(SampleProgram.Note("a", 1)) === SampleProgram.Note
+        @test SampleProgram.get_stem(SampleProgram.Holder{Int}) === SampleProgram.Holder && SampleProgram.get_stem(SampleProgram.Holder) === SampleProgram.Holder
+    end
     @testset "functions for lists and pairs" begin
         @test SampleProgram.find_last_large([1, 5, 7, 2], 4) === 3 && SampleProgram.find_last_large([1], 4) === nothing
         @test SampleProgram.put_at([1, 3], 2, 2) == [1, 2, 3] && SampleProgram.drop_at([1, 2, 3], 2) == [1, 3]
@@ -301,6 +306,7 @@ function test_forms()
         @test SampleProgram.has_plain_fields(SampleProgram.Note("a", 2)) && !SampleProgram.has_plain_fields(SampleProgram.Holder{Any}(:a_symbol))
         @test SampleProgram.has_plain_fields(Any[1, "a" => 2.5]) && !SampleProgram.has_plain_fields(Dict{String, Any}("b" => :c))
         @test SampleProgram.has_plain_fields(SampleProgram.make_new_value) && !SampleProgram.has_plain_fields(SampleProgram.draw_later("a"))
+        @test haskey(SampleProgram.make_table(2, :a), (:a, 1)) && length(SampleProgram.make_table([1], "a")) === 2
         @test sprint(SampleProgram.show_size, 3) == "size 3" && SampleProgram.show_size(IOBuffer(), nothing) === true
     end
     @testset "lists as arguments" begin
