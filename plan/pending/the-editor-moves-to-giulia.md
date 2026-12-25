@@ -1295,7 +1295,7 @@ The table of the converter was old here. `main` of Giulia has `Task`, `@async` a
 
 ## 21. The tests of the cells run in Giulia
 
-> **Status (2026-12-25):** on `main` since 2026-12-25. The first land (0608ff196) had 84 of the 90 tests. The second one has [the four tests about Julia itself](#the-four-tests-about-julia-itself): 86 of 88 tests pass, 2 wait, and none fails. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Both are on `main` of Giulia since 2026-12-25.
+> **Status (2026-12-25):** on `main` since 2026-12-25. The first land (0608ff196) had 84 of the 90 tests. The second one has [the four tests about Julia itself](#the-four-tests-about-julia-itself): 86 of 88 tests pass, 2 wait, and none fails. With `isbitstype` of Giulia, 87 of 88 tests pass (444 of 453 checks), one waits, and none fails. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Both are on `main` of Giulia since 2026-12-25.
 
 **The goal.** Each of the 90 tests of the cells runs in Giulia and gives the result of Julia, or this section says which part of the language it waits for.
 
@@ -1371,6 +1371,8 @@ The owner approved these four changes on 2026-12-25. After them, 88 tests run in
 | checks in the tests that give the result of Julia | 434 | 438 |
 
 The 6 checks that left are the one of the docstring and the 5 that `test_cell_world_age()` has now.
+
+- [x] **`isbitstype`.** Giulia 5d3e31b6d has this function, and the table of the converter names it. The test of `ImmutableCell` then gives the result of Julia: 87 of 88 tests and 444 of 453 checks. The test "a struct of untracked cells" waits for the own `getproperty` of Giulia.
 
 - [x] **`test_cell_example()` runs in Giulia.** It prints a session: a constant list of lines that a function runs with `eval`. The converter knows the lines, so it writes them as the code of the method ([SessionCode.jl](../../tool/converter/source/SessionCode.jl)). The rules name the function that runs a session, and a replacement of this function prints one line with its value. The struct of a line and the method that a line gives a function of the kernel are definitions of the program. The guide has the form in "Write a session as code". Four more examples of the kernel are such sessions, and no part of the rules has them yet: `CellStructExample`, `ClockExample`, `FaultExample` and `PerformanceExample`.
 - [x] **"the reactive cell has its docstring" is gone.** A comment between the docstring and the type once left the type without its documentation, and the test came with the repair of 2026-10-12. The guard of PAR-TOP-LEVEL-DECLARES finds the same fault since 2026-12-10, for each definition of all packages, and it runs in the suite of the kernel. For the file before the repair it says "a docstring that documents nothing". It does not find a docstring that somebody deletes on purpose.
