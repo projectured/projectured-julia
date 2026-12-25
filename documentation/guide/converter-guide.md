@@ -182,12 +182,20 @@ value only with `return`, also in the text of a replacement.
 ## The daily run
 
 [converter.yml](../../.github/workflows/converter.yml) runs `write-day.jl` each night at 02:47 UTC
-with the newest `main` of this repository and of Giulia. The page of a run shows the day report:
+with the newest `main` of this repository. It uses two versions of Giulia:
+
+1. **The fixed commit.** The file [giulia-commit](../../tool/converter/giulia-commit) names the commit of Giulia that the
+   table of the converter fits. The reports and the tests of the converter run with it, so a red result is a fault of this repository.
+2. **The newest `main` of Giulia.** The run makes the same reports again. Their differences are the work for the
+   next change of the table, and they make no run red.
+
+The page of a run shows both day reports:
 
 ```bash
 gh run list --workflow converter.yml --limit 7      # the last seven runs
 gh run view --web <run>                             # the day report of one run
 gh run download <run> --name converter-day --dir day   # all its files
+gh run download <run> --name converter-newest --dir newest   # the files for the newest Giulia
 gh workflow run converter.yml                       # start a run now
 ```
 
@@ -217,7 +225,8 @@ value of an open type only when the program runs.
 | A replacement is older than its definition, has no definition, or Giulia refuses it. | Compare both forms, as [Replace a definition](#replace-a-definition) says. |
 | The table and Giulia differ. | Correct the table, as [Follow the language](#follow-the-language) says. |
 | The converter can not read a form, or Giulia gives an error without a definition. | Correct the converter. |
-| A step before or after the reports fails. | Read its log. A new version of Giulia can break a test of the converter. |
+| The step "The age of the commit of Giulia" fails: the fixed commit is not the newest one, and it is seven days old or more. | [Move the fixed commit](#move-the-fixed-commit). |
+| Another step before or after the reports fails. | Read its log. |
 
 A change of the counts makes no run red. Look at the list "no longer accepted, with the same Julia
 code": it shows a change of Giulia or of the converter. That is not always a fault, because Giulia finds
@@ -230,6 +239,21 @@ needs about 5 minutes and 6 GB of memory:
 julia --project=environment/all tool/converter/write-day.jl \
   tool/converter/rule/EditorRules.jl ../giulia/giulia day [before]
 ```
+
+### Move the fixed commit
+
+The table follows Giulia in one commit of this repository, which also changes the file `giulia-commit`:
+
+1. Read the day report about the newest Giulia. The list "What needs a person" has the differences.
+2. Correct the table, as [Follow the language](#follow-the-language) says.
+3. Run `write-day.jl` and the tests of the converter with a build of the newest `main` of Giulia. Both must have the exit code 0.
+4. Write the commit of this build into the file:
+
+   ```bash
+   git -C ../giulia rev-parse HEAD > tool/converter/giulia-commit
+   ```
+
+The commit must be on `main` of Giulia, because GitHub gives the run no other one.
 
 ### Follow the language
 

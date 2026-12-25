@@ -664,7 +664,7 @@ The first one needs no change of the language and of the order of the plans. Sec
 ## 15. The daily run of part 3
 
 **The result (2026-12-22):** the command `write-day.jl` makes the reports of a day, and the workflow
-[converter.yml](../../.github/workflows/converter.yml) runs it each night on GitHub with the newest `main` of both repositories.
+[converter.yml](../../.github/workflows/converter.yml) runs it each night on GitHub with the newest `main` of this repository, with a fixed commit of Giulia, and with the newest `main` of Giulia.
 [converter-guide.md](../../documentation/guide/converter-guide.md#the-daily-run) says how to read a report and what to do when a run is red.
 The part is done when the workflow ran on seven days in a row.
 
@@ -794,19 +794,21 @@ accepted before. With b9542ddc8 these are two methods, `_fs_build` and `_tree_bu
 texts of the two methods with small types around them get the same refusal from ce60d3e05. In the editor, ce60d3e05 had an error in the call `ReactiveCell{Any}(x)`, so
 it did not check the rest.
 
-### A proposal: the daily run knows its commit of Giulia
+### The daily run knows its commit of Giulia
 
-The run takes the newest `main` of Giulia. So a land in Giulia can make the run red before the table of the converter follows, and the red run then
-shows no fault of this repository. This is a proposal of the assistant. It is not built, and the owner decides it:
+The run took the newest `main` of Giulia for everything. So a land in Giulia could make the run red before the table of the converter followed, and the red run then
+showed no fault of this repository. The assistant proposed a fixed commit, and the owner agreed on 2026-12-25:
 
-1. A file beside the table, `tool/converter/giulia-commit`, has the commit of Giulia that the table was compared with.
-2. The run makes the reports and the tests with this commit. A red result there is a fault of this repository.
-3. The run then makes the same reports with the newest `main` of Giulia. The day report lists the differences as the work for the next change of the table, and they
-   make no run red.
-4. The commit that corrects the table also changes the file.
-5. The run is red when the commit in the file is older than seven days, because nobody reads a list that makes no run red.
+- [x] A file beside the table, [giulia-commit](../../tool/converter/giulia-commit), has the commit of Giulia that the table fits.
+- [x] The run makes the reports and the tests with this commit. A red result there is a fault of this repository.
+- [x] The run then makes the same reports with the newest `main` of Giulia, when it is another commit. The page of the run shows this day report below the first one. It
+  compares with the fixed commit, so its lists have only what Giulia changed. The step makes no run red, also when it stops with an error.
+- [x] The run is red when the fixed commit is not the newest one and is seven days old or more, because nobody reads a list that makes no run red. GitHub then sends the mail of a red run.
+- [ ] The first run on GitHub with both versions is green.
 
-The cost is one more build of Giulia and one more set of reports in each run, about 10 minutes on GitHub.
+The commit that corrects the table also moves the fixed commit. The guide has the steps in "Move the fixed commit".
+Only the workflow changed: it calls `write-day.jl` a second time, with the folder of the first run as the run before.
+The cost is one more build of Giulia and one more set of reports in each run. A set needed 13 minutes on this machine with 8 GB, and up to 18 minutes with the tests of the cells of section 21.
 
 ## 16. The library of Giulia
 
