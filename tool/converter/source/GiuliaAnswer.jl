@@ -120,11 +120,16 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     good = filter(index -> verdicts[index].outcome in (:accepted, :blocked), kept)
     refused = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && !is_accepted(converted) && converted.definition.kind === :method]
     judge_definitions!(answer, program, refused, [good; refused], command; keeps_refused = true)
-    is_function(reason) = reason.kind === :library_function && occursin(r"^\w+!?$", reason.detail)
-    names = unique(reason.detail for converted in program.definitions for reason in keys(converted.reasons) if is_function(reason))
+    names = unique(reason.detail for converted in program.definitions for reason in keys(converted.reasons) if is_function_reason(reason))
     union!(answer.missing_functions, find_missing_functions(program, sort!(names), command))
     return nothing
 end
+
+"""
+Whether `reason` names a function of Julia that the table refuses: one without a row of its
+own, or one that belongs to a feature, such as `getproperty`.
+"""
+is_function_reason(reason::Reason) = occursin(r"^\w+!?$", reason.detail) && reason.kind in (:library_function, get(FUNCTION_REASONS, Symbol(reason.detail), :library_function))
 
 """
 The functions of `names` that Giulia does not have. A method without an error proves nothing

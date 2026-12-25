@@ -500,10 +500,17 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # Giulia does not check each call of a method that it accepts, so the converter asks for the functions that are not there.
         size_index = only(index for index in find_indices(:get_label_size, COUNTED_SAMPLE) if COUNTED_SAMPLE.definitions[index].definition.kind === :method)
         original = COUNTED_SAMPLE.definitions[size_index]
-        refused = typeof(original)(original.definition, original.thing, original.counts, original.text, Dict(Reason(:library_function, "sizeof") => 1), original.needs, original.forms)
-        program = typeof(COUNTED_SAMPLE)(COUNTED_SAMPLE.names, [refused], String[], nothing, [])
-        is_different(missing_functions) = !isempty(find_differences(program, GiuliaAnswer("0000000", Dict(1 => GiuliaVerdict(:accepted, "")), String[], [], [], Set(missing_functions))))
-        @test is_different(String[]) && !is_different(["sizeof"])
+        function is_different(reason, missing_functions; thing = original.thing)
+            refused = typeof(original)(original.definition, thing, original.counts, original.text, Dict(reason => 1), original.needs, original.forms)
+            program = typeof(COUNTED_SAMPLE)(COUNTED_SAMPLE.names, [refused], String[], nothing, [])
+            return !isempty(find_differences(program, GiuliaAnswer("0000000", Dict(1 => GiuliaVerdict(:accepted, "")), String[], [], [], Set{String}(missing_functions))))
+        end
+        @test is_different(Reason(:library_function, "sizeof"), []) && !is_different(Reason(:library_function, "sizeof"), ["sizeof"])
+        # The same holds for a function that belongs to a feature, but not for a method that the program adds to it, and not for another form of the feature.
+        read_by_name = Reason(:field_by_name, "getproperty")
+        @test is_different(read_by_name, []) && !is_different(read_by_name, ["getproperty"])
+        @test is_different(read_by_name, ["getproperty"]; thing = (Base, :getproperty))
+        @test is_different(Reason(:field_by_name, "getfield(value, name)"), ["getproperty"])
     end
 
     @testset "the outcomes of the tests in Julia" begin

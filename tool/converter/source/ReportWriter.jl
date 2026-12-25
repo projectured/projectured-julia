@@ -240,17 +240,19 @@ converter says nothing about Giulia, so it gives no difference.
 
 Giulia does not check each call of a method that it accepts, such as one in code that can
 never run. So a call of a missing function gives no difference, and neither does a call that no
-method of the library takes: the converter reads the library from its files.
+method of the library takes: the converter reads the library from its files. A method that the
+program adds to a missing function is no call, so it gives a difference.
 """
 function find_differences(program::ConvertedProgram, answer::GiuliaAnswer)
     differences = Tuple{Int, String}[]
-    is_missing(reason) = reason.kind === :library_method || reason.kind === :library_function && reason.detail in answer.missing_functions
+    is_missing(converted, reason) = reason.kind === :library_method ||
+        is_function_reason(reason) && reason.detail in answer.missing_functions && (converted.thing === nothing || string(converted.thing[2]) != reason.detail)
     for (index, verdict) in sort!(collect(answer.verdicts); by = first)
         converted = program.definitions[index]
         if is_accepted(converted)
             verdict.outcome === :refused && find_message_reason(program, verdict.message) === nothing && push!(differences, (index, verdict.message))
         elseif verdict.outcome === :accepted && !any(reason -> get_plan(reason.kind) == "the converter", keys(converted.reasons))
-            texts = sort!([get_reason_text(reason) for reason in keys(converted.reasons) if !is_missing(reason)])
+            texts = sort!([get_reason_text(reason) for reason in keys(converted.reasons) if !is_missing(converted, reason)])
             isempty(texts) || push!(differences, (index, string("Giulia accepts it, and the table has: ", join(texts, ", "))))
         end
     end
