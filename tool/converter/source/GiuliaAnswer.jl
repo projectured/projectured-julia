@@ -223,7 +223,7 @@ call. Giulia did not get this method then, so the message says nothing about the
 """
 function find_library_gap(program::ConvertedProgram, message::String)
     found = match(r"^there is no ((\w+!?)\((.*)\)); ", message)
-    found !== nothing && found[2] in program.names.library.types && return String(found[1])
+    found !== nothing && haskey(program.names.library.types, found[2]) && return String(found[1])
     found !== nothing && haskey(program.names.library.functions, found[2]) || return nothing
     types = [find_julia_type(program.names, part) for part in split_types(found[3])]
     return has_own_method(program.names, getglobal(Base, Symbol(found[2])), types) ? nothing : String(found[1])
@@ -233,10 +233,11 @@ end
 function find_julia_type(names::ProgramNames, text::AbstractString)
     type = findfirst(==(text), GIULIA_TYPES)
     type === nothing || return type
-    parts = match(r"^(Vector|Union|Tuple)\{(.*)\}$", text)
+    text == "Tuple" && return Tuple
+    parts = match(r"^(Vector|Union|Tuple|Vararg)\{(.*)\}$", text)
     if parts !== nothing
         types = [find_julia_type(names, part) for part in split_types(parts[2])]
-        return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : Vector{only(types)}
+        return parts[1] == "Union" ? Union{types...} : parts[1] == "Tuple" ? Tuple{types...} : parts[1] == "Vararg" ? Vararg{only(types)} : Vector{only(types)}
     end
     head, types... = split(text, r"[{}]"; limit = 2)
     thing = findfirst(==(head), names.names)
@@ -325,7 +326,7 @@ end
 
 "The names of all types that a text with the definitions `indices` has."
 function find_type_names(program::ConvertedProgram, indices, stand_ins)
-    names = Set{String}(["Vector", "Union", "Tuple", "NamedTuple", "Type", "Ptr", "Cvoid"])
+    names = Set{String}(["Vector", "Union", "Tuple", "Vararg", "NamedTuple", "Type", "Ptr", "Cvoid"])
     foreach(name -> push!(names, first(eachsplit(name, '{'))), values(GIULIA_TYPES))
     foreach(thing -> push!(names, get_name(program.names, thing)), stand_ins)
     for index in indices

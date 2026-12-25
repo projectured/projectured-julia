@@ -76,6 +76,12 @@ get_corner(corner::@NamedTuple{x::Int, y::Int}) = corner.x - corner.y
 take_open(value) = ((a, b) = value; string(b::String, a::Int))
 sum_pairs(values::Vector{Any}) = (total = 0; for (a, b) in values; total += (a::Int) * (b::Int); end; total)
 only_part(a::Int) = (a,)
+
+"Tuples with any number of parts."
+count_parts(numbers::Tuple{Vararg{Int}}, parts::Tuple) = length(numbers) * 10 + length(parts)
+take_reader() = getindex
+pack_parts(numbers::Vector{Int}) = Tuple(numbers)
+
 rotate!(items::Vector{Int}) = ((items[1], items[2], _) = (items[2], items[1], 0); items)
 
 # ── values with lines of their own ──
@@ -310,10 +316,46 @@ ShapePair{K}(shape::K) where {K <: Shape} = ShapePair{K, K}(shape, shape)
 double_shape(box::Box) = ShapePair{Box}(box)
 get_first_width(pair::ShapePair{Box, <:Shape}) = pair.first_shape.width
 
-"A value that comes after its owner. Giulia has no field without a value."
+"A value that comes after its owner."
 mutable struct LateValue{T}
     value::T
     LateValue{T}() where {T} = new{T}()
+end
+
+# ── questions about fields, and prints ──
+
+"An entry that its maker fills later. Giulia has a field without a value in a struct that can change."
+mutable struct Entry
+    name::String
+    next::Union{Nothing, Entry}
+    value::Any
+    Entry(name) = new(name)
+end
+
+has_value(entry::Entry) = isdefined(entry, :value)
+join_names(first_name::String, last_name::String) = first_name * " " * last_name * "!"
+
+struct Slot
+    letters::Vector{String}
+end
+
+Base.show(io::IO, slot::Slot) = (print(io, "Slot("); show(io, length(slot.letters)); print(io, ")"))
+
+"The value of the closure is that of a call for its effect behind two conditions."
+function add_new!(items::Vector{Int}, item::Int)
+    apply(item) do value::Int
+        length(items) < 3 && !(value in items) && push!(items, value)
+    end
+    return length(items)
+end
+
+"The places of a list, and a `Ref` that has their sum."
+function add_places(items::Vector{String})
+    total = Ref(0)
+    for place in eachindex(items)
+        total[] = total[] + place
+    end
+    return total[]
 end
 
 # ── definitions that a macro makes ──

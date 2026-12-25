@@ -1,0 +1,13 @@
+# A part of the library of Giulia, for the tests that run without a checkout of Giulia.
+
+mutable struct Ref₄₅{T}
+    value::T
+end
+
+function Base.getindex(reference::Ref{T})::T where {T}
+    return reference.value
+end
+
+function Base.setindex!(reference::Ref{T}, value::T) where {T}
+    reference.value = value
+end

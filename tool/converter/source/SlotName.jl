@@ -18,6 +18,7 @@ TypeTree(name::AbstractString) = TypeTree(String(name), TypeTree[])
 Base.:(==)(a::TypeTree, b::TypeTree) = a.name == b.name && a.parts == b.parts
 
 const ANY_TYPE = TypeTree("Any")
+const ANY_TUPLE = TypeTree("Tuple", [TypeTree("Vararg", [ANY_TYPE])])      # its text is `Tuple`, because `Tuple{}` is the tuple without parts
 
 is_limit(type::TypeTree) = type.name == "<:"
 is_limited_parameter(type::TypeTree) = startswith(type.name, '#') && !isempty(type.parts)
@@ -27,7 +28,7 @@ function parse_type(text::AbstractString)
     limited = match(r"^(#\d+)?<:(.*)$"s, text)
     limited === nothing || return TypeTree(something(limited[1], "<:"), [parse_type(limited[2])])
     head = findfirst('{', text)
-    head === nothing && return TypeTree(text)
+    head === nothing && return text == "Tuple" ? ANY_TUPLE : TypeTree(text)
     name = text[1:head-1]
     parts = split_types(chop(text, head = head, tail = 1))
     name == "@NamedTuple" || return simplify_type(TypeTree(name, map(parse_type, parts)))
@@ -59,6 +60,7 @@ function write_type_tree(type::TypeTree)
     is_limit(type) && return string("<:", write_type_tree(only(type.parts)))
     is_limited_parameter(type) && return string(type.name, "<:", write_type_tree(only(type.parts)))
     endswith(type.name, "::") && return string(type.name, write_type_tree(only(type.parts)))
+    type == ANY_TUPLE && return "Tuple"
     return isempty(type.parts) && type.name != "Tuple" ? type.name : string(type.name, "{", join(map(write_type_tree, type.parts), ","), "}")
 end
 
@@ -66,13 +68,14 @@ change_parts(change, type::TypeTree) = isempty(type.parts) ? type : simplify_typ
 replace_type(type::TypeTree, name::String, new::TypeTree) = type.name == name && isempty(type.parts) ? new : change_parts(part -> replace_type(part, name, new), type)
 
 "Whether a type accepts more values when a part in its braces does: `Tuple{Any}` does, and `Vector{Any}` is no wider type than `Vector{Int}`."
-grows_with_parts(type::TypeTree) = type.name in ("Union", "Tuple")
+grows_with_parts(type::TypeTree) = type.name in ("Union", "Tuple", "Vararg")
 
 "How often `type` names the type parameter `name`: at each place, only as a `:limit` from above, or only `:alone`, as the type itself or a member of it."
 function count_uses(type::TypeTree, name::String, place::Symbol)
     isempty(type.parts) && return type.name == name ? 1 : 0
     is_limit(type) && return count_uses(only(type.parts), name, place)
-    return sum(part -> grows_with_parts(type) || place === :each || place === :limit && is_limit(part) ? count_uses(part, name, place) : 0, type.parts)
+    count = sum(part -> grows_with_parts(type) || place === :each || place === :limit && is_limit(part) ? count_uses(part, name, place) : 0, type.parts)
+    return type.name == "Vararg" ? 2 * count : count        # it stands for two parts or more
 end
 
 "The type of an argument with `<:` and the limit in the place of a type parameter that stands directly in its braces."

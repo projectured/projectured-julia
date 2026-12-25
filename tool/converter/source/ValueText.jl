@@ -130,8 +130,8 @@ function write_global!(c::Conversion, meaning::Meaning)
             add_need!(c, thing)
             return get_name(c.names, thing)
         end
-        meaning.value in OWN_METHOD_FUNCTIONS && return string(thing[2])
-        haskey(GIULIA_FUNCTIONS, meaning.value) || haskey(GIULIA_OPERATORS, meaning.value) ? add_reason!(c, :function_as_value) : add_library_reason!(c, thing)
+        meaning.value in OWN_METHOD_FUNCTIONS && !(meaning.value in (getindex, setindex!)) && return string(thing[2])
+        meaning.value in LANGUAGE_FUNCTIONS ? add_reason!(c, :function_as_value) : add_library_reason!(c, thing)
         return get_name(c.names, thing)
     end
     is_own || return write_library_value!(c, meaning)
@@ -345,9 +345,11 @@ function write_comprehension!(c::Conversion, x::Expr)
     return "[value for value in values]"
 end
 
-"The text of the values of a loop: a range or a list."
+"The text of the values of a loop: a range, the places of an array, or a list."
 function write_iterated!(c::Conversion, x)
     is_range = get_head(x) === :call && x.args[1] === :(:) && length(x.args) in (3, 4)
+    is_places = get_head(x) === :call && length(x.args) == 2 && has_meaning(c, x.args[1], eachindex)
+    is_places && return string("eachindex(", write_value!(c, x.args[2]), ")")
     return is_range ? join(write_values!(c, x.args[2:end]), ":") : write_value!(c, x)
 end
 
@@ -414,12 +416,13 @@ function write_constructor!(c::Conversion, value, arguments)
     plain = Base.unwrap_unionall(value)
     thing = plain isa DataType ? (plain.name.module, plain.name.name) : nothing
     thing === nothing || !is_own_thing(c.names, thing) || add_need!(c, thing, count_values(arguments))
+    value isa Type && value <: Tuple && add_reason!(c, :library_type, "Tuple(items)")      # Giulia writes each tuple with its parts
     return write_called_type!(c, value)
 end
 
 "A `new` with fewer values than the struct has fields leaves the last fields without a value."
 function write_new!(c::Conversion, name::String, arguments)
-    count_values(arguments) in (-1, c.field_count) || add_reason!(c, :field_without_value)
+    count_values(arguments) in (-1, c.field_count) || c.can_leave_fields || add_reason!(c, :field_without_value)
     return string(name, "(", write_arguments!(c, arguments), ")")
 end
 
@@ -458,6 +461,8 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         return string("!", write_operand!(c, arguments[1]))
     elseif value === (-) && length(arguments) == 1
         return string("(-", write_operand!(c, arguments[1]), ")")
+    elseif value === (*) && length(arguments) >= 2 && !has_splat && any(argument -> gives_text(c, argument), arguments)
+        return string("string(", write_arguments!(c, arguments), ")")
     elseif haskey(GIULIA_OPERATORS, value) && length(arguments) >= 2 && !has_splat
         length(arguments) == 2 || value in (+, *) || add_reason!(c, :library_function, thing[2])
         return foldl((left, right) -> string("(", left, " ", GIULIA_OPERATORS[value], " ", right, ")"), write_values!(c, arguments))
@@ -483,7 +488,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
         write_push!(c, list, texts[2:end])
         return list
     elseif haskey(GIULIA_FUNCTIONS, value)
-        any(argument -> get_head(argument) in (:parameters, :kw), arguments) && add_reason!(c, :library_function, string(thing[2], " with keywords"))
+        value === repr || !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || add_reason!(c, :library_function, string(thing[2], " with keywords"))
         return string(GIULIA_FUNCTIONS[value], "(", write_arguments!(c, arguments), ")")
     end
     is_library_function(c.names, meaning) ? add_library_need!(c, meaning, arguments) : add_library_reason!(c, thing)
@@ -518,6 +523,13 @@ function add_library_need!(c::Conversion, meaning::Meaning, arguments)
     all(keyword -> string(first(split_keyword(keyword))) in found.keywords, keywords) || has_own_method(c.names, meaning.value, (Vararg{Any},)) || add_reason!(c, :library_method, string(thing[2], " with keywords"))
     return nothing
 end
+
+"Whether the code `x` names the thing `value` of Julia."
+has_meaning(c::Conversion, x, value) = (meaning = find_global(c, x); meaning !== nothing && meaning.value === value)
+
+"Whether the code `x` shows that its value is a text: a text, a text with values in it, or a `*` with one of them."
+gives_text(c::Conversion, x) = x isa String || get_head(x) === :string ||
+    get_head(x) === :call && has_meaning(c, x.args[1], *) && any(argument -> gives_text(c, argument), x.args[2:end])
 
 is_type_name(c::Conversion, x) = (meaning = find_global(c, x); meaning !== nothing && meaning.kind in (:type, :type_value))
 

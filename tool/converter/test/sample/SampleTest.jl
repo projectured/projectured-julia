@@ -3,7 +3,7 @@ module SampleTest
 
 using Test
 using ..SampleProgram
-using ..SampleProgram: Box, Label, LateValue, Texts, describe, get_area, get_label_size, get_width, is_continuation, measure_box
+using ..SampleProgram: Box, Label, Texts, describe, get_area, get_label_size, get_width, is_continuation, measure_box
 
 "A type that only the tests have, below a type of the program."
 struct Square <: SampleProgram.Shape
@@ -35,9 +35,7 @@ function test_boxes()
         end
 
         @testset "a set with a form that Giulia does not have" begin
-            late = LateValue{Int}()
-            late.value = 3
-            @test late.value == 3
+            @test SampleProgram.get_module_name() === :SampleProgram
         end
     end
 end
@@ -83,6 +81,7 @@ function test_forms()
         @test SampleProgram.take_open((1, "a")) == "a1"
         @test SampleProgram.sum_pairs(Any[(1, 2), (3, 4)]) == 14
         @test SampleProgram.only_part(3) == (3,)
+        @test SampleProgram.count_parts((1, 2, 3), ("a", 2)) == 32
         @test SampleProgram.rotate!([1, 2, 3]) == [2, 1, 3]
     end
 
@@ -134,6 +133,17 @@ function test_forms()
         @test SampleProgram.count_pair(Box(1), Box(2)) == 2
         @test length(SampleProgram.OpenDrawer(1, "a", nothing).items) == 2
         @test SampleProgram.get_first_width(SampleProgram.double_shape(Box(4))) == 4
+    end
+
+    @testset "questions and prints" begin
+        entry = SampleProgram.Entry("a")
+        @test !SampleProgram.has_value(entry)
+        entry.value = 3
+        @test SampleProgram.has_value(entry)
+        @test SampleProgram.join_names("a", "b") == "a b!"
+        @test repr(SampleProgram.Slot(["a"])) == "Slot(1)"
+        @test SampleProgram.add_new!([1, 2], 2) == 2 && SampleProgram.add_new!([1, 2], 3) == 3
+        @test SampleProgram.add_places(["a", "b"]) == 3
     end
 
     @testset "tasks" begin

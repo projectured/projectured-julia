@@ -61,12 +61,14 @@ function is_library_function(names::ProgramNames, meaning::Meaning)
     return meaning.kind === :function && haskey(names.library.functions, string(name)) && Base.isexported(Base, name) && getglobal(Base, name) === meaning.value
 end
 
-"The name of a type of Julia that the library of Giulia has too, or `nothing`."
+"The name of a type of Julia that the library of Giulia has too, with as many type parameters, or `nothing`."
 function find_library_type(names::ProgramNames, value)
-    name = get(LIBRARY_TYPE_NAMES, value) do
-        value isa DataType && isempty(value.parameters) && find_root_module(parentmodule(value)) === Base ? string(nameof(value)) : ""
+    plain = Base.unwrap_unionall(value)
+    plain isa DataType || return nothing
+    name = get(LIBRARY_TYPE_NAMES, plain.name.wrapper) do
+        find_root_module(parentmodule(plain)) === Base ? string(nameof(plain)) : ""
     end
-    return name in names.library.types ? name : nothing
+    return get(names.library.types, name, -1) == length(plain.parameters) ? name : nothing
 end
 
 "Whether the program gives a function of Julia a method that can take values of the types `types`."
@@ -188,10 +190,11 @@ mutable struct Conversion
     local_functions::Set{String}
     forms::Set{Symbol}                          # the forms that an answer of Giulia asks for
     field_count::Int                            # the count of the fields that a `new` gives values
+    can_leave_fields::Bool                      # whether a `new` can leave the last fields without a value
 end
 
 Conversion(names::ProgramNames, owner::Module, forms = Set{Symbol}()) =
-    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), Set(), forms, 0)
+    Conversion(names, owner, Dict(), Dict(), Dict(), Set(), String[], 0, 0, Dict(), Set(), Set(), forms, 0, false)
 
 add_reason!(c::Conversion, kind::Symbol, detail = "") =
     (reason = Reason(kind, string(detail)); c.reasons[reason] = get(c.reasons, reason, 0) + 1; nothing)
@@ -251,7 +254,7 @@ end
 function write_type_value!(c::Conversion, value)
     haskey(GIULIA_TYPES, value) && return GIULIA_TYPES[value]
     library_name = find_library_type(c.names, value)
-    library_name === nothing || return library_name
+    library_name === nothing || !isempty(Base.unwrap_unionall(value).parameters) || return library_name
     value === Union{} && (add_reason!(c, :library_type, "Union{}"); return "Never")      # it lies below each type, so it stands before the other tests
     if value isa Union
         return string("Union{", join([write_type_value!(c, part) for part in Base.uniontypes(value)], ","), "}")
@@ -263,7 +266,6 @@ function write_type_value!(c::Conversion, value)
     inside = find_type_inside(plain)
     if inside !== nothing
         add_reason!(c, :type_as_argument)
-        inside isa TypeVar && inside.ub === Any && value === Type && return "Type"
         return string("Type{", write_type_part!(c, inside, find_own_variables(value)), "}")
     end
     (value <: Tuple || value <: NamedTuple) && return write_tuple_type!(c, value)
@@ -278,9 +280,9 @@ function write_type_value!(c::Conversion, value)
     end
     is_plain = plain.name.wrapper === value
     is_vector = plain.name.wrapper === Array && plain.parameters[2] === 1
-    if is_vector || is_own_thing(c.names, thing)
-        is_vector || add_need!(c, thing)
-        name = is_vector ? "Vector" : get_name(c.names, thing)
+    if is_vector || library_name !== nothing || is_own_thing(c.names, thing)
+        is_vector || library_name !== nothing || add_need!(c, thing)
+        name = is_vector ? "Vector" : something(library_name, get_name(c.names, thing))
         is_plain && return name
         own = find_own_variables(value)
         parts = [write_type_part!(c, part, own) for part in plain.parameters[1:(is_vector ? 1 : count_needed_parameters(value))]]

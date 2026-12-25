@@ -73,6 +73,8 @@ Most forms of Julia stay as they are. These have another form in Giulia:
 | `(::typeof(f))(value) = …` | A method of `f`. |
 | `convert(T, value)` | `T[value][1]`, because an element of a list gets the type of the list. When the program has its own `convert` for the type, the converter refuses the call. |
 | `@atomic x` for a field, a read or a write | `x`, because all tasks of a program run on one thread. The converter refuses a change such as `@atomic x.count += 1`. |
+| `a * b` with a text | `string(a, b)` |
+| `Base.show(io, value) = …` and the other prints | A method with a written result type, because the print of a part can reach the method again. |
 | a call of a function that always throws | The same call, and an `error` behind it, because Giulia does not know that the path ends there. |
 
 Some forms depend on the types, which only the checker of Giulia knows. The converter first writes the plain form. When
@@ -323,4 +325,5 @@ The tests use the small program in `tool/converter/test/sample`. With the last a
 they need about five minutes on two cores, and they also put the program into stores and run its
 tests in Giulia.
 Without it, they start no server of Giulia, and the sample gets the small library in
-`tool/converter/test/library`. The daily run also runs them.
+`tool/converter/test/library`. The checks that compare the counts in the text of a report use the small
+library in both cases, so a new function of Giulia does not change them. The daily run also runs the tests.

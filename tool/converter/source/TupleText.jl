@@ -71,7 +71,7 @@ function write_named_parts!(c::Conversion, parts, text::String)
     return nothing
 end
 
-"The type of a tuple. Giulia has a tuple type only with a known count of parts."
+"The type of a tuple. `Tuple` is a tuple with any number of parts of any type."
 function write_tuple_type!(c::Conversion, value)
     if value === NamedTuple
         return "NamedTuple"
@@ -84,9 +84,9 @@ function write_tuple_type!(c::Conversion, value)
         names isa Tuple && types isa DataType || (add_reason!(c, :type_parameter); return "NamedTuple")
         parts = [string(make_plain_name(name), "::", write_type_value!(c, type)) for (name, type) in zip(names, types.parameters)]
         return string("@NamedTuple{", join(parts, ","), "}")
-    elseif any(part -> part isa Core.TypeofVararg, value.parameters)
-        add_reason!(c, :open_tuple)
+    elseif value === Tuple
         return "Tuple"
     end
-    return string("Tuple{", join([write_type_value!(c, part) for part in value.parameters], ","), "}")
+    parts = [part isa Core.TypeofVararg ? string("Vararg{", write_type_value!(c, part.T), "}") : write_type_value!(c, part) for part in value.parameters]
+    return string("Tuple{", join(parts, ","), "}")
 end

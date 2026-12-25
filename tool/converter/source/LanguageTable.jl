@@ -40,10 +40,9 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :type_parameter => ReasonRow("a type parameter in a form that Giulia does not have", "B, step 4"),
     :value_parameter => ReasonRow("a type with a value in its braces", "B, step 4"),
     :open_type_parameter => ReasonRow("a value with an open type in a call or a test that needs a type with parameters", "B, step 4"),
-    :field_without_value => ReasonRow("a `new` that leaves a field without a value", "D"),
+    :field_without_value => ReasonRow("a `new` that leaves a field without a value in a struct that can not change", "a rule of Giulia"),
     :type_as_value => ReasonRow("a union, a computed type, or a type without the types in its braces, as a value", "B, step 4"),
     :type_as_argument => ReasonRow("an argument or a field with the type `Type{T}`", "B, step 4"),
-    :open_tuple => ReasonRow("the type of a tuple with any number of parts", "A, step 3"),
     :open_tuple_call => ReasonRow("a call that selects its method by a tuple in a value with an open type", "A, step 3"),
     :named_tuple_call => ReasonRow("a call of the type of a named tuple", "no plan"),
     :named_tuple => ReasonRow("a named tuple or a keyword whose name is a value", "no plan"),
@@ -126,7 +125,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" has no field |^\S+ is .+, .+ gives " => :type_of_variable,
     r"^an array takes the type of its values, " => :open_list,
     r"calls itself (and|through) " => :result_type,
-    r" takes no values yet: " => :library_type,
+    r" takes no values? yet[:;] " => :library_type,
     r" gives no value(;|$)" => :no_value,
     r"^(`string`|a text) takes " => :text_value,
     r", which has no part \d+$" => :type_of_variable,
@@ -134,9 +133,10 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r"only a variable, a field or an element can get a value" => :global_state,
     r"^a path reads \S+ before it has a value$" => :closure_before_value,
     r"`(rethrow|catch_backtrace)\(\)` is only in a `catch` block$" => :outside_catch,
+    r"^`getfield` finds a field by its name" => :field_by_name,
     r"^field \S+ needs " => :converted_value,
     r"^`[*^]` needs .*, it gets String" => :text_operation,
-    r" needs | compares no struct " => :value_operation,
+    r" needs | compares no struct |^`Bool\(x\)` of a number " => :value_operation,
 ]
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
@@ -158,10 +158,10 @@ const GIULIA_TYPES = Dict{Any, String}(
     Int64 => "Int", Int32 => "Int32", Int16 => "Int16", Int8 => "Int8",
     UInt64 => "UInt64", UInt32 => "UInt32", UInt16 => "UInt16", UInt8 => "UInt8",
     Float64 => "Float64", Float32 => "Float32", Char => "Char", Symbol => "Symbol",
-    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType",
+    Bool => "Bool", String => "String", Nothing => "Nothing", DataType => "DataType", Type => "Type",
     Number => "Number", Real => "Real", Integer => "Integer", Signed => "Signed", Unsigned => "Unsigned",
     AbstractFloat => "AbstractFloat", AbstractString => "AbstractString", AbstractChar => "AbstractChar",
-    Function => "Function", WeakRef => "WeakRef",
+    Function => "Function", WeakRef => "WeakRef", IO => "IO", IOBuffer => "IOBuffer", IOContext => "IOContext",
     Any => "Any", Exception => "Exception", ErrorException => "ErrorException",
     BoundsError => "BoundsError", StringIndexError => "StringIndexError", DivideError => "DivideError",
     InexactError => "InexactError", DomainError => "DomainError", ArgumentError => "ArgumentError",
@@ -172,13 +172,13 @@ const GIULIA_TYPES = Dict{Any, String}(
     Ptr{UInt8} => "Ptr{UInt8}")
 
 "The types of Julia that the library of Giulia has with another name, because a definition there has no module."
-const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition")
+const LIBRARY_TYPE_NAMES = Dict{Any, String}(Threads.Condition => "LockedCondition", Base.RefValue => "Ref", Ref => "Ref")
 
 "The operators of Julia that Giulia has. The number is the count of the values."
 const GIULIA_OPERATORS = Dict{Any, String}(
     (+) => "+", (-) => "-", (*) => "*", (/) => "/", (^) => "^", (<) => "<", (>) => ">",
     (<=) => "<=", (>=) => ">=", (==) => "==", (!=) => "!=", (===) => "===", (!==) => "!==",
-    (&) => "&", (|) => "|", (<<) => "<<", (>>>) => ">>>")
+    (&) => "&", (|) => "|", (<<) => "<<", (>>>) => ">>>", in => "in")
 
 "The functions of Julia that Giulia has."
 const GIULIA_FUNCTIONS = Dict{Any, String}(
@@ -189,29 +189,35 @@ const GIULIA_FUNCTIONS = Dict{Any, String}(
     rethrow => "rethrow", GC.gc => "GC.gc", popfirst! => "popfirst!", isless => "isless", string => "string",
     parse => "parse", tryparse => "tryparse", time => "time", time_ns => "time_ns", sleep => "sleep",
     yield => "yield", current_task => "current_task", schedule => "schedule", wait => "wait", fetch => "fetch",
-    notify => "notify", errormonitor => "errormonitor", catch_backtrace => "catch_backtrace")
+    notify => "notify", errormonitor => "errormonitor", catch_backtrace => "catch_backtrace",
+    print => "print", println => "println", show => "show", showerror => "showerror", repr => "repr", write => "write",
+    ismutable => "ismutable", isbits => "isbits", isequal => "isequal", hash => "hash", iterate => "iterate",
+    getfield => "getfield", setfield! => "setfield!", isdefined => "isdefined", hasfield => "hasfield",
+    fieldtype => "fieldtype", fieldnames => "fieldnames", fieldcount => "fieldcount")
 
 "The functions of Julia that give no value in Giulia, and `nothing` in Julia."
-const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc])
+const SILENT_FUNCTIONS = Set{Any}([sleep, yield, GC.gc, print, println, show, showerror])
+
+"The functions of Julia that print a value, and that take methods of a program for the print of its own types."
+const PRINT_FUNCTIONS = Set{Any}([print, show, showerror])
 
 "The functions of Julia that Giulia has, and that take methods of a program for its own types."
 const OWN_METHOD_FUNCTIONS = Set{Any}([
     setdiff(keys(GIULIA_OPERATORS), (===, !==))..., !, getindex, setindex!, length, push!, pop!, popfirst!, copy,
-    isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify])
+    isless, div, rem, xor, sqrt, round, codeunit, ncodeunits, wait, fetch, notify, print, show, showerror, write,
+    isequal, hash, iterate])
 
 "The functions of Julia that belong to a feature with a plan of its own."
 const FUNCTION_REASONS = Dict{Symbol, Symbol}()
 
 for (kind, names) in (
-        :reflection => (:supertype, :subtypes, :nameof, :isabstracttype, :isconcretetype, :ismutable, :ismutabletype,
-                        :isstructtype),
+        :reflection => (:supertype, :subtypes, :nameof, :isabstracttype, :isconcretetype, :ismutabletype, :isstructtype),
         :question_for_method => (:hasmethod,),
         :type_parameter => (:typename, :unwrap_unionall, :rewrap_unionall),
         :program_question => (:methods, :which, :parentmodule, :names, :return_types, :code_typed, :methodswith,
                               :invoke_in_world, :get_world_counter, :getglobal, :moduleroot, :typeintersect, :typejoin,
                               :pkgdir, :pathof),
-        :field_by_name => (:getfield, :setfield!, :getproperty, :setproperty!, :fieldnames, :fieldtype, :fieldtypes,
-                           :fieldcount, :fieldname, :nfields, :hasfield, :hasproperty, :propertynames, :isdefined),
+        :field_by_name => (:getproperty, :setproperty!, :fieldtypes, :fieldname, :nfields, :hasproperty, :propertynames),
         :evaluation => (:eval, :include_string, :parseall, :evalfile, :include),
         :task => (:schedule, :wait, :notify, :yield, :lock, :unlock, :trylock, :islocked, :current_task,
                   :task_local_storage, :istaskdone, :istaskfailed, :istaskstarted, :fetch, :put!, :take!, :bind,

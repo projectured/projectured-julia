@@ -284,17 +284,20 @@ end
 """
 The result type of a method that needs a written one in Giulia, because it calls itself. It is
 the type that Julia finds for all values of the arguments, or `Any` when Giulia does not have it.
+A method of a print has it at once, because the print of a part can reach the method itself.
 """
 function write_missing_result!(c::Conversion, thing, signature)
-    :result_type in c.forms || return ""
+    is_print = thing !== nothing && find_meaning(c.names, thing...).value in PRINT_FUNCTIONS
+    :result_type in c.forms || is_print || return ""
     arguments = signature.args[2:end]
     has_keywords = any(argument -> get_head(argument) === :parameters, arguments)
-    (thing === nothing || has_keywords || !isempty(c.type_variables)) && return "::Any"
+    (thing === nothing || has_keywords) && return "::Any"
     types = map(arguments) do argument
         argument = get_head(argument) === :kw ? argument.args[1] : argument
-        get_head(argument) === :... ? Vararg{Any} : get_head(argument) === :(::) ? Base.invokelatest(Core.eval, c.owner, argument.args[end]) : Any
+        get_head(argument) === :... ? Vararg{Any} : get_head(argument) === :(::) ? something(compute_type(c, argument.args[end]), Any) : Any
     end
-    type = Base.invokelatest(Base.infer_return_type, find_meaning(c.names, thing...).value, Tuple{types...})
+    all_values = foldr(UnionAll, collect(values(c.type_variables)); init = Tuple{types...})
+    type = Base.invokelatest(Base.infer_return_type, find_meaning(c.names, thing...).value, all_values)
     trial = Conversion(c.names, c.owner)
     text = type === Union{} ? "Any" : write_type_value!(trial, type)
     isempty(trial.reasons) || return "::Any"
@@ -302,11 +305,11 @@ function write_missing_result!(c::Conversion, thing, signature)
     return string("::", text)
 end
 
-"The count of the fields that a `new` in a method of the type `thing` gives values."
+"The count of the fields that a `new` in a method of the type `thing` gives values, and whether it can leave the last ones without a value."
 function set_field_count!(c::Conversion, thing)
     thing === nothing && return nothing
     value = find_meaning(c.names, thing...).value
-    value isa Type && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)))
+    value isa Type && isstructtype(Base.unwrap_unionall(value)) && !isabstracttype(value) && (c.field_count = fieldcount(Base.unwrap_unionall(value)); c.can_leave_fields = ismutabletype(Base.unwrap_unionall(value)))
     return nothing
 end
 
