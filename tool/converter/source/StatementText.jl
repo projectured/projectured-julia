@@ -330,7 +330,7 @@ function write_try!(c::Conversion, items, goal::Goal)
         write_in_scope!(() -> write_block!(c, part, part_goal), c, :block, part; arguments)
     write_line!(c, "try")
     # Giulia refuses an index without a method before the run, and the `catch` can wait for its `MethodError`.
-    write_part_block!(:open_call in c.forms && has_support(c, "open_value") ? open_index_targets(items[1]) : items[1], goal)
+    write_part_block!(:open_call in c.forms && has_support(c, "open_value") ? open_index_targets(c, items[1]) : items[1], goal)
     if items[3] !== false && items[2] isa Symbol && !is_unused_name(items[2])
         write_in_scope!(c, :block, items[3]; arguments = [items[2]]) do
             write_line!(c, string("catch ", write_value!(c, items[2])))

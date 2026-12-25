@@ -522,6 +522,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # Giulia refuses an index without a method before the run. The value with an open type moves it into the run.
         again = convert_definition(SAMPLE.names, started.definition, Set([:open_call]))
         @test occursin("            slot[] = 1\n", started.text) && occursin("            open_value(slot)[] = 1\n", again.text)
+        @test occursin("get_side(Slot(String[]))", again.text)      # a list with its type is no index
         # Only one of the methods of `get_side` always throws. Julia finds the method by the type of the argument.
         again = convert_definition(SAMPLE.names, started.definition, Set([:stopping_call]))
         @test occursin("            return get_side(Slot(String[]))\n", started.text)

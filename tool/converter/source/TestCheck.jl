@@ -152,7 +152,7 @@ function write_throw_check!(c::Conversion, x::Expr)
     is_right, exception = make_temporary!(c), make_temporary!(c)
     # Giulia refuses a call without a method before the run, so the value gets an open type.
     is_open = :open_call in c.forms && has_support(c, "open_value") && has_meaning(c, x.args[2], MethodError)
-    code = is_open ? open_index_targets(x.args[3]) : x.args[3]
+    code = is_open ? open_index_targets(c, x.args[3]) : x.args[3]
     write_line!(c, string(is_right, " = false"))
     write_line!(c, "try")
     write_in_scope!(() -> write_block!(c, code, nothing), c, :block, code)
@@ -164,9 +164,13 @@ function write_throw_check!(c::Conversion, x::Expr)
     return nothing
 end
 
-"The code with an open type for each value that an index reads or writes."
-open_index_targets(x) = !(x isa Expr) ? x : x.head === :ref ? Expr(:ref, Expr(:support, "open_value", open_index_targets(x.args[1])), map(open_index_targets, x.args[2:end])...) :
-    Expr(x.head, map(open_index_targets, x.args)...)
+"The code with an open type for each value that an index reads or writes. A list with its type, as `String[]`, is no index."
+function open_index_targets(c::Conversion, x)
+    x isa Expr || return x
+    parts = Any[open_index_targets(c, part) for part in x.args]
+    x.head === :ref && !names_type(c, x.args[1]) && (parts[1] = Expr(:support, "open_value", parts[1]))
+    return Expr(x.head, parts...)
+end
 
 "A test set that stays in its function. Its variables are its own in Julia, as those of a `let`."
 function write_test_set!(c::Conversion, x::Expr)
