@@ -129,6 +129,8 @@ function write_tests(io::IO, program::ConvertedProgram, good, lower, upper)
     isempty(by_origin) && return nothing
     println(io, "## The tests\n")
     println(io, "A test set that uses no variable of the function around it is a test of its own in Giulia. So one function of Julia gives several tests.\n")
+    julia_tests = program.names.rules.parts[program.part].julia_tests
+    isempty(julia_tests) || println(io, "These functions ask about Julia itself, so only Julia runs them, and no count here has them: ", join((string("`", name, "()`") for name in julia_tests), ", "), ".\n")
     sum_checks(indices) = sum(index -> count_checks(program.definitions[index].definition.form), indices; init = 0)
     make_row(name, indices) = (name, length(indices), count(in(good), indices), sum_checks(indices), sum_checks(filter(in(good), indices)),
         sum_checks(filter(in(lower), indices)), sum_checks(filter(in(upper), indices)))

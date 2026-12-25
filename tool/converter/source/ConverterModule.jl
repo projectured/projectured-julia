@@ -23,6 +23,8 @@ The work has these steps, one fragment or more for each:
   [`ClosureText.jl`](ClosureText.jl), [`StatementText.jl`](StatementText.jl) and
   [`DefinitionText.jl`](DefinitionText.jl) — write a definition in the language of Giulia, and
   collect the reasons on the way.
+- [`SessionCode.jl`](SessionCode.jl) — writes the texts of a session, which the program runs with
+  `eval`, as the code of a method.
 - [`TestCheck.jl`](TestCheck.jl) — writes the checks of a test, and gives a test set a
   function of its own.
 - [`Replacement.jl`](Replacement.jl) — the definitions that Giulia has in a form of its own.
@@ -59,6 +61,7 @@ include("ValueText.jl")
 include("TupleText.jl")
 include("ClosureText.jl")
 include("StatementText.jl")
+include("SessionCode.jl")
 include("TestCheck.jl")
 include("Replacement.jl")
 include("DefinitionText.jl")

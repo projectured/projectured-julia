@@ -680,3 +680,38 @@ end
 
 repeat_twice() = string(repeat_letter("a"), repeat_letter("b"; length = 3))
 get_empty_type() = Union{}
+
+# ── sessions ──
+
+"Runs each text of a session, and prints it with its value. A text that starts with `#` has none."
+function print_session(io::IO, layer::Module, texts::Vector{String})
+    session = Module(:Session)
+    Core.eval(session, :(const $(nameof(layer)) = $layer))
+    for text in texts
+        println(io, "> ", text)
+        startswith(text, "#") && continue
+        value = Core.eval(session, Meta.parse(text))
+        value === nothing || println(io, Base.invokelatest(repr, value))
+    end
+    return nothing
+end
+
+get_side(box::Box) = box.width
+get_side(::Slot) = stop_first("a slot has no side")
+
+const SHAPE_SESSION = [
+    "# The variables of a session stay until its end.",
+    "side = 2; box = SampleProgram.Box(side); SampleProgram.get_side(box)",
+    "side = side + 1",
+    "add_side(number::Int) = number + side; add_side(4)",
+    "side = 5; add_side(4)",
+    "struct Room <: SampleProgram.Shape; side::Int; end",
+    "SampleProgram.get_side(room::Room) = room.side; nothing",
+    "SampleProgram.get_side(Room(7))",
+    "slot = SampleProgram.Slot(String[]); try slot[] = 1 catch exception; typeof(exception) end",
+    "try SampleProgram.get_side(SampleProgram.Slot(String[])) catch exception; typeof(exception) end",
+]
+print_shape_session(io::IO = stdout) = print_session(io, SampleProgram, SHAPE_SESSION)
+
+"The session has a variable with the name of the argument, so it stays as it is."
+print_wrong_session(side::IO) = print_session(side, SampleProgram, SHAPE_SESSION)

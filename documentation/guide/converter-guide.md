@@ -163,6 +163,11 @@ A test function of Julia becomes one test of Giulia or more:
   function around it. So one missing feature stops one test set, and not the whole function.
 - Each other test set stays in its function.
 
+A few tests ask about Julia itself. For example, `test_cell_world_age()` calls a function in an older world
+of Julia, and Giulia has only the newest one. The rules name such a function in `julia_tests` of the part. The
+converter does not take it, and the report of the part names it. Put only the checks that need Julia into such
+a function, and keep the others in a function that both languages run.
+
 ### Replace a definition
 
 Some definitions need another form in Giulia, for example a definition that reads the
@@ -199,6 +204,35 @@ const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(no
 
 The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
 value only with `return`, also in the text of a replacement.
+
+### Write a session as code
+
+A session is a constant list of lines. A function of the program runs each line with `eval`, as a person types it
+in Julia, and prints it with its value. The walkthroughs of the kernel, such as `print_cell_example()`, are
+sessions. Giulia has no `eval`, but the converter knows the lines, so it writes them as code:
+
+```julia
+print_shape_session(io::IO = stdout) = print_session(io, SampleProgram, SHAPE_SESSION)
+```
+
+```
+function print_shape_session(io::IO)
+    print_session(io, "SampleProgram", 1, "# The variables of a session stay until its end.", nothing)
+    side = 2
+    box = Box(side)
+    print_session(io, "SampleProgram", 2, "side = 2; box = SampleProgram.Box(side); SampleProgram.get_side(box)", get_side(box))
+    ...
+```
+
+1. Name the function that runs a session in the rules: `session_function = :print_session`. It takes the output,
+   a module and the lines.
+2. Write a replacement for this function. In Giulia it takes the output, the name of the module, the number of the
+   line, the line and its value, and it prints this one line.
+
+A type in a session, and a method that a line gives a function of a module, become definitions of the program. A
+function with a plain name becomes a local function, because it can use the variables of the session.
+
+The converter leaves a session as it is when one of its variables has the name of an argument of the method.
 
 ## The daily run
 
@@ -330,7 +364,7 @@ ProgramRules("my program", ROOT, Module[MyPackage], [joinpath(ROOT, "src", "MyPa
 ```
 
 The fifth value gives the row of the report for a file, in the table with the parts of the
-program. The branch, the parts and the replacements are optional.
+program. The branch, the parts, the replacements, the rule for one thread and the function of the sessions are optional.
 [SampleRules.jl](../../tool/converter/test/sample/SampleRules.jl) is a small example.
 
 Run the tool with a project that has the packages of the program, because it asks Julia

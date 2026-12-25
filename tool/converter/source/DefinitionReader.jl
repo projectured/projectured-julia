@@ -8,12 +8,17 @@ definition that they reach.
 - `tests`: the names of the test functions.
 - `packages`, `entries`: the packages with the tests, as in `ProgramRules`. The program
   does not have them in its own list.
+- `julia_tests`: the names of the test functions that ask about Julia itself. The converter does not
+  take them, and the report names them.
 """
 struct ProgramPart
     tests::Vector{Symbol}
     packages::Vector{Module}
     entries::Vector{String}
+    julia_tests::Vector{Symbol}
 end
+
+ProgramPart(tests, packages, entries; julia_tests = Symbol[]) = ProgramPart(tests, packages, entries, julia_tests)
 
 """
 What the converter must know about one program.
@@ -27,6 +32,8 @@ What the converter must know about one program.
 - `replacements`: the files with the replacements.
 - `has_one_thread`: whether `Threads.@spawn` becomes `@async`. This gives the same results only
   when the program does not need more than one thread.
+- `session_function`: the function `f(io, module, texts)` that runs and prints the texts of a session,
+  or `nothing` when the program has none. [`SessionCode.jl`](SessionCode.jl) says what it becomes.
 """
 struct ProgramRules
     name::String
@@ -38,14 +45,15 @@ struct ProgramRules
     parts::Dict{String, ProgramPart}
     replacements::Vector{String}
     has_one_thread::Bool
+    session_function::Union{Symbol, Nothing}
 end
 
-ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false) =
-    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread)
+ProgramRules(name, root, packages, entries, area_of; branch = "program", parts = Dict{String, ProgramPart}(), replacements = String[], has_one_thread = false, session_function = nothing) =
+    ProgramRules(name, root, packages, entries, area_of, branch, parts, replacements, has_one_thread, session_function)
 
 "The rules for the program together with the packages of the tests of one part."
 add_test_packages(rules::ProgramRules, part::ProgramPart) =
-    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread)
+    ProgramRules(rules.name, rules.root, [rules.packages; part.packages], [rules.entries; part.entries], rules.area_of, rules.branch, rules.parts, rules.replacements, rules.has_one_thread, rules.session_function)
 
 """
 One definition of the program. `kind` is `:method`, `:function_name`, `:struct`,

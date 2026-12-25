@@ -34,7 +34,7 @@ get_editor_entries(names) = String[joinpath(EDITOR_ROOT, "package", name, "src",
 const EDITOR_PARTS = Dict(
     "cells" => ProgramPart(
         [:test_cell, :test_cell_example, :test_cell_fault_scope, :test_cell_writer_check, :test_untracked_cell],
-        get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES)))
+        get_editor_modules(KERNEL_TEST_PACKAGES), get_editor_entries(KERNEL_TEST_PACKAGES); julia_tests = [:test_cell_world_age]))
 
 "The part of the report for a file: `kernel/cell` for `source/kernel/cell/ReactiveCell.jl`, and `test/kernel/cell` for its tests."
 function find_editor_area(path::String)
@@ -47,4 +47,5 @@ end
 ProgramRules(
     "the projectured editor", EDITOR_ROOT, get_editor_modules(find_editor_packages()), get_editor_entries(find_editor_packages()), find_editor_area;
     branch = "editor", parts = EDITOR_PARTS, replacements = [joinpath(@__DIR__, "EditorReplacements.gl")],
-    has_one_thread = true) # all tasks of a program run on one thread in Giulia
+    has_one_thread = true, # all tasks of a program run on one thread in Giulia
+    session_function = :_print_walkthrough)

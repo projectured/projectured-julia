@@ -142,7 +142,7 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
 
 "The kinds of messages that ask for another form of the definition, with the names of the forms."
 const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_result => :result_type, :open_parts => :by_index,
-    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list)
+    :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call)
 
 """
 The messages that say only that another definition is not there. An abstract type stands for a

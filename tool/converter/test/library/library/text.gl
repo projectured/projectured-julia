@@ -15,3 +15,9 @@ end
 function get₅₅(io::IO, key::Symbol, default)
     return default
 end
+
+function sprint₅₇(write_values::Function)::String
+    buffer = IOBuffer()
+    write_values(buffer)
+    return String(take!(buffer))
+end

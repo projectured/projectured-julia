@@ -44,3 +44,13 @@ end
 function (scale::Scale)(text::String)
     return scale.factor * ncodeunits(text)
 end
+
+# replaces SampleProgram.print_session(io::IO, layer::Module, texts::Vector{String}) hash d58845b81c47562a
+# Giulia has no `eval`. The converter writes each text of a session as code, and this function prints one text with its value.
+function print_session(io::IO, layer::String, number::Int, text::String, value)::Nothing
+    println(io, "> ", text)
+    if value !== nothing
+        println(io, repr(value))
+    end
+    return nothing
+end

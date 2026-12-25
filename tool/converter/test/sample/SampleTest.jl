@@ -59,6 +59,26 @@ function test_other()
     @test get_area(Triangle(2, 3)) == 3
 end
 
+const SHAPE_SESSION_TEXT = """
+> # The variables of a session stay until its end.
+> side = 2; box = SampleProgram.Box(side); SampleProgram.get_side(box)
+2
+> side = side + 1
+3
+> add_side(number::Int) = number + side; add_side(4)
+7
+> side = 5; add_side(4)
+9
+> struct Room <: SampleProgram.Shape; side::Int; end
+> SampleProgram.get_side(room::Room) = room.side; nothing
+> SampleProgram.get_side(Room(7))
+7
+> slot = SampleProgram.Slot(String[]); try slot[] = 1 catch exception; typeof(exception) end
+MethodError
+> try SampleProgram.get_side(SampleProgram.Slot(String[])) catch exception; typeof(exception) end
+ErrorException
+"""
+
 function test_forms()
     @testset "closures" begin
         @test SampleProgram.add_all([1, 2, 3], 10) == 36
@@ -203,6 +223,10 @@ function test_forms()
 
     @testset "names" begin
         @test SampleProgram.repeat_twice() == "aabbb"
+    end
+
+    @testset "a session" begin
+        @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end
 
     @testset "definitions of a macro" begin

@@ -105,10 +105,10 @@ end
 
 "Add the method whose head goes on with `text` behind its name. The line `function name end` has no method."
 function add_library_method!(found::LibraryFunction, text::AbstractString)
-    startswith(text, "(") || return nothing
+    startswith(text, "(") || return found
     positional, named = split_signature(text[2:end])
     most = length(positional)
     union!(found.counts, most - count(contains(" = "), positional):most)
     foreach(keyword -> push!(found.keywords, match(r"^\w+!?", keyword).match), named)
-    return nothing
+    return found
 end

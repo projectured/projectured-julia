@@ -39,9 +39,11 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
     if part_name !== nothing
         haskey(rules.parts, part_name) || error("the rules have no part ", part_name, "; they have ", join(sort!(collect(keys(rules.parts))), ", "))
         part = rules.parts[part_name]
+        is_test(name) = any(package -> isdefined(package, name), part.packages)
+        all(is_test, part.julia_tests) || error("the program has no test with the name ", join(filter(!is_test, part.julia_tests), ", "))
         rules = add_test_packages(rules, part)
     end
-    reader = read_program_definitions(rules)
+    reader = write_sessions!(read_program_definitions(rules))
     replacements = read_replacements(rules.replacements)
     append!(reader.definitions, make_added_definitions(reader.definitions, replacements))
     definitions, tests = split_tests(rules, reader.definitions)
@@ -90,7 +92,7 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs, Set([:replacement]))
     end
     text = use.replacement.text
-    replaced = ConvertedDefinition(converted.definition, converted.thing, converted.counts, text, Dict{Reason, Int}(), find_named_things(names, text), Set([:replacement]))
+    replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), find_named_things(names, text), Set([:replacement]))
     if converted.thing === nothing                 # the call of a value has its type and its arguments in the slot, and no name
         slot = compute_slot(converted)
         compute_slot(replaced) == slot || error(get_place(use.replacement), ": the text must define ", slot)
@@ -100,6 +102,14 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
     first(eachsplit(compute_slot(replaced), '(')) == name || error(get_place(use.replacement), ": the text must define ", name)
     delete!(replaced.needs, Need(converted.thing, -1))
     return replaced
+end
+
+"The counts of values that the function in a text of Giulia takes, or `nothing` for another text."
+function find_text_counts(text::String)
+    head = match(r"^function \w+!?(\(.*)$"m, text)
+    head === nothing && return nothing
+    found = add_library_method!(LibraryFunction(), head[1])
+    return minimum(found.counts):maximum(found.counts)
 end
 
 function get_signature_call(signature)

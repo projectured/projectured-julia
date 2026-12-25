@@ -1273,7 +1273,7 @@ The table of the converter was old here. `main` of Giulia has `Task`, `@async` a
 
 ## 21. The tests of the cells run in Giulia
 
-> **Status (2026-12-25):** built on the branch `cells-in-giulia`, and not on `main` yet. 84 of the 90 tests pass, 6 wait, and none fails. The owner decided the open points on 2026-12-25 and approved the land. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Neither is on `main` of Giulia yet.
+> **Status (2026-12-25):** on `main` and pushed on 2026-12-25 (0608ff196): 84 of the 90 tests passed. The branch `cell-tests-for-both` has [the four tests about Julia itself](#the-four-tests-about-julia-itself): with it, 86 of 88 tests pass, 2 wait, and none fails. It is not on `main` yet. The first counts use Giulia c92e9c597 of the branch `identity-set-library`, and the last ones 6cbf4710d, the end of step 3 of the type parameters, with this branch merged in. Both are on `main` of Giulia since 2026-12-25.
 
 **The goal.** Each of the 90 tests of the cells runs in Giulia and gives the result of Julia, or this section says which part of the language it waits for.
 
@@ -1328,7 +1328,7 @@ Two controls say that the counts are true. A wrong expected value in one check o
    - "a removed owner is checked no more"
 
    In stock Julia with one thread, the tests of the cells give the same results with both macros. When Giulia has threads, the switch goes off. The daily report has only the counts with the rule. The table in the facts below has both.
-2. **The four tests about Julia itself stay tests of Julia only.** They get no form in Giulia. So 86 of the 90 tests are the goal in Giulia, and 84 pass.
+2. **The four tests about Julia itself stay tests of Julia only.** They get no form in Giulia. So 86 of the 90 tests are the goal in Giulia, and 84 pass. On the same day the owner asked whether a test must rather change or go, and approved another answer for three of the four: [the next part](#the-four-tests-about-julia-itself) has it.
 
    | Test | What it needs |
    |---|---|
@@ -1336,6 +1336,31 @@ Two controls say that the counts are true. A wrong expected value in one check o
    | "a MethodError of an older world goes to no scope and the retry runs" | the same |
    | "the reactive cell has its docstring" | `Base.Docs.hasdoc`, a question about the documentation |
    | `test_cell_example()` | `Core.eval` for the lines of a text. `giulia evaluate` on an instance can take its place later. |
+
+### The four tests about Julia itself
+
+The owner approved these four changes on 2026-12-25. After them, 88 tests run in both languages, and one function has the checks that only Julia can run. A run with Giulia 5b1215c34, which has the code of its `main` 316024ac5:
+
+| | Before | After |
+|---|---:|---:|
+| tests for both languages | 90 | 88 |
+| tests that give the result of Julia | 84 | **86** |
+| checks in the tests for both languages | 459 | 453 |
+| checks in the tests that give the result of Julia | 434 | 438 |
+
+The 6 checks that left are the one of the docstring and the 5 that `test_cell_world_age()` has now.
+
+- [x] **`test_cell_example()` runs in Giulia.** It prints a session: a constant list of lines that a function runs with `eval`. The converter knows the lines, so it writes them as the code of the method ([SessionCode.jl](../../tool/converter/source/SessionCode.jl)). The rules name the function that runs a session, and a replacement of this function prints one line with its value. The struct of a line and the method that a line gives a function of the kernel are definitions of the program. The guide has the form in "Write a session as code". Four more examples of the kernel are such sessions, and no part of the rules has them yet: `CellStructExample`, `ClockExample`, `FaultExample` and `PerformanceExample`.
+- [x] **"the reactive cell has its docstring" is gone.** A comment between the docstring and the type once left the type without its documentation, and the test came with the repair of 2026-10-12. The guard of PAR-TOP-LEVEL-DECLARES finds the same fault since 2026-12-10, for each definition of all packages, and it runs in the suite of the kernel. For the file before the repair it says "a docstring that documents nothing". It does not find a docstring that somebody deletes on purpose.
+- [x] **"a MethodError in a chain of ten computed cells" has two halves.** The first one says that no computation runs two times when all methods are there. It runs in both languages, with a real call without a method in place of a `MethodError` that the test makes by hand. The second one needs a read in an older world of Julia.
+- [x] **`test_cell_world_age()` is a test of Julia only.** It has this second half, and "a MethodError of an older world goes to no scope, and the retry runs". Giulia calls the newest method each time, so it has no older world. The rules name the function in `julia_tests`, and the report of the part names it. The test and the code that it checks can go when Giulia becomes the source.
+
+Facts from this work:
+
+- **A call that never gives a value.** Giulia refuses `return MutableCell(Computation(...))`, because the method for a computation always throws. The converter asks the inference of Julia, and only when an answer of Giulia has this message. Then it writes the call as a statement.
+- **An index in a `try`.** Giulia refuses `title[] = "other"` for an `ImmutableCell` before the run. In a `try`, the converter writes `open_value(title)[] = "other"` when Giulia refuses the first form, as it does for `@test_throws`. So the run throws the `MethodError`.
+- **`MethodError(identity, ())`** has no form in Giulia, because a program can not make this exception with values. In the sources, the tests and the examples it occurs one time, in `test_cell_world_age()`.
+- **`stdout`** is a value that Giulia does not have. A session with the default value `io = stdout` becomes two methods, as in Julia, and Giulia refuses only the one without the argument.
 
 The two other tests wait for a part of the language, and they need no decision in this plan:
 

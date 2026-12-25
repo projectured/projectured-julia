@@ -100,9 +100,9 @@ A call as a statement, or a value that the method gives back. A call that throws
 Giulia does not know that a function of the program always throws, so an `error` ends the path.
 """
 function write_plain_statement!(c::Conversion, x::Expr, goal::Goal)
-    if is_throw(c, x)
+    if is_throw(c, x) || :stopping_call in c.forms && never_returns(c, x)
         write_line!(c, write_value!(c, x))
-        find_global(c, x.args[1]).thing in c.names.stopping && write_line!(c, "error(\"a call that never gives a value gave one\")")
+        find_global(c, x.args[1]).value in (throw, error, rethrow) || write_line!(c, "error(\"a call that never gives a value gave one\")")
         return nothing
     end
     if goal === nothing && x.head === :call && length(x.args) == 3 && is_push(c, x)
@@ -119,6 +119,24 @@ end
 
 is_throw(c::Conversion, x) = get_head(x) === :call &&
     (meaning = find_global(c, x.args[1]); meaning !== nothing && (meaning.value in (throw, error, rethrow) || meaning.thing in c.names.stopping))
+
+"""
+Whether the inference of Julia knows that a call never gives a value. Another method of the function can
+give one. The type of an argument is known when it is a literal or a call of a type, and it is `Any` else.
+"""
+function never_returns(c::Conversion, x)
+    get_head(x) === :call && !any(argument -> get_head(argument) in (:parameters, :kw, :...), x.args) || return false
+    meaning = find_global(c, x.args[1])
+    meaning !== nothing && meaning.value isa Union{Function, Type} || return false
+    types = map(x.args[2:end]) do argument
+        argument isa Union{Number, String, Char, Nothing} && return typeof(argument)
+        called = get_head(argument) === :call ? find_global(c, argument.args[1]) : nothing
+        return called !== nothing && called.value isa Type ? called.value : Any
+    end
+    # A function with a replacement can have other arguments in Giulia, and then the call has no method in Julia.
+    return !isempty(Base.invokelatest(methods, meaning.value, Tuple{types...})) &&
+        Base.invokelatest(Base.infer_return_type, meaning.value, Tuple{types...}) === Union{}
+end
 
 is_push(c::Conversion, x) = (meaning = find_global(c, x.args[1]); meaning !== nothing && meaning.value === push!)
 
@@ -311,7 +329,8 @@ function write_try!(c::Conversion, items, goal::Goal)
     write_part_block!(part, part_goal; arguments = Symbol[]) =
         write_in_scope!(() -> write_block!(c, part, part_goal), c, :block, part; arguments)
     write_line!(c, "try")
-    write_part_block!(items[1], goal)
+    # Giulia refuses an index without a method before the run, and the `catch` can wait for its `MethodError`.
+    write_part_block!(:open_call in c.forms && has_support(c, "open_value") ? open_index_targets(items[1]) : items[1], goal)
     if items[3] !== false && items[2] isa Symbol && !is_unused_name(items[2])
         write_in_scope!(c, :block, items[3]; arguments = [items[2]]) do
             write_line!(c, string("catch ", write_value!(c, items[2])))

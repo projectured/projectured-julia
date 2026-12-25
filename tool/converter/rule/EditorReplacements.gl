@@ -85,3 +85,27 @@ function (scoped::_FaultScopedComputation)()
         throw(RecordedCellFaultException(exception, scope))
     end
 end
+
+# replaces ProjecturedKernelExample._print_walkthrough(io::IO, layer::Module, lines::AbstractVector{<:AbstractString}) hash b0571514b36bc1d0
+# Giulia has no `eval`. The converter writes each line of a walkthrough as code, and this function prints the line with the number `number` and its value. A list has the form that Julia gives it in a REPL.
+function _print_walkthrough(io::IO, layer::String, number::Int, line::String, value)::Nothing
+    if number == 1
+        println(io, "# Type each line in a REPL after `using ", layer, "`.")
+        println(io)
+    end
+    if startswith(line, "#")
+        println(io, line)
+        return nothing
+    end
+    println(io, "julia> ", line)
+    if value isa Vector{Any}
+        println(io, length(value), "-element Vector{Any}:")
+        for item in value
+            println(io, " ", repr(item))
+        end
+    elseif value !== nothing
+        println(io, repr(value))
+    end
+    println(io)
+    return nothing
+end
