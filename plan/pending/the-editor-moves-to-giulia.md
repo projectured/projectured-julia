@@ -1415,8 +1415,8 @@ The two other tests wait for a part of the language, and they need no decision i
 
 **What is left before a land:**
 
-- [ ] A full conversion of the part `cells` with the rules of this branch, and the comparison on its store. The 10,000 graphs ran on a store with the graphs alone, where two methods had their last form by hand. The conversion needs more than 4 GB, or a heap limit such as `--heap-size-hint=1500M`.
-- [ ] The kernel suite, `ProjecturedKernelTest test_kernel`. `test_cell_graph` is new in its list, and it ran only alone until now.
+- [x] A full conversion of the part `cells` with the rules of this branch into a new store, and the comparison on it: 10,000 graphs, 0 with a difference, and the control finds all four broken rules. 88 of the 90 tests of the part are accepted, with the two new ones.
+- [x] The kernel suite: 94 parts done, 5,744 pass, 0 fail, 0 error, 5 broken. `test_cell_graph` is its only new part.
 - [ ] The word of the owner for the land.
 
 ### The design
@@ -1456,4 +1456,4 @@ The new list costs 3.5 ns for each read outside of a computation. Such a read is
 - **A fault of the cells in Julia.** After a cycle of cells, a write of a cell that the cycle read gives a `StackOverflowError`. Each cell of the cycle is failed and is a reader of the next one, and `_mark_readers_maybe_invalid!` walks through a failed reader and changes no state.
   So the walk has no end. [cell.md](../../documentation/package/kernel/cell.md#a-cycle) says that the editor goes on after a cycle. This branch does not repair it: a graph with a cycle does only reads after it. When the repair is on `main`, the field `has_cycle` of the test file goes away.
 - **Three forms that the test file avoids.** The converted program can not take `length` of a `String`, `item in (a, b, c)` with a tuple, and `>>`. The file uses `ncodeunits`, written comparisons and `>>>`.
-- **The memory of a conversion.** Julia with all packages of the editor and the two servers need 4 to 5 GB for the part `cells`.
+- **The memory of a conversion.** Julia with all packages of the editor and the two servers need 4 to 5 GB for the part `cells`. With `--heap-size-hint=1500M`, 4 GB and one core were enough. The conversion then took 11 minutes, and more than 2 of them compiled the packages.
