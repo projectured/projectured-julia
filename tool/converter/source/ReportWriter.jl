@@ -89,6 +89,7 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_tests(io, program, good, lower, upper)
     write_stored_program(io, program, answer)
     write_replacements(io, program, answer)
+    write_log_count(io, definitions)
     write_plans(io, reasons, written)
     write_reasons(io, reasons, written)
     write_rest(io, program, reasons, written)
@@ -99,6 +100,15 @@ function write_report(io::IO, program::ConvertedProgram, answer::GiuliaAnswer)
     write_areas(io, program, reasons, written, good, lower, upper)
     write_comparison(io, program, answer)
     write_failures(io, program, answer)
+    return nothing
+end
+
+"The count of the lines of the log that the texts leave out. Without such a line, nothing."
+function write_log_count(io::IO, definitions)
+    counts = [count_log_lines(converted.definition.form) for converted in definitions if is_accepted(converted) && !(:replacement in converted.forms)]
+    sum(counts; init = 0) == 0 && return nothing
+    println(io, "## The lines of the log\n")
+    println(io, "Giulia has no error output for a program yet. So ", sum(counts), " lines such as `@warn` in ", count(>(0), counts), " accepted definitions write nothing.\n")
     return nothing
 end
 

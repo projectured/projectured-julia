@@ -206,6 +206,24 @@ function write_struct_number!(c::Conversion, type, x)
     return length(parts) == 1 ? parts[1] : string("(", join(parts, " | "), ")")
 end
 
+"""
+The arguments of `load_from_array` for a read of the memory of an array: the type, the array, the place of its first
+value and the size of the type in bytes. The code is `unsafe_load(Ptr{T}(pointer(values, place)))`, or the same without
+the type or the place. `nothing` for another address, and for a type whose size only the run knows. Giulia gives no
+address of an array to a program, because an array can move.
+"""
+function find_array_part(c::Conversion, arguments)
+    length(arguments) == 1 && get_head(arguments[1]) === :call || return nothing
+    address = arguments[1]
+    get_head(address.args[1]) === :curly && length(address.args) == 2 || return nothing
+    type = compute_type(c, address.args[1])
+    type isa DataType && type <: Ptr && isbitstype(type.parameters[1]) || return nothing
+    is_address = get_head(address.args[2]) === :call && length(address.args[2].args) in 2:3 && has_meaning(c, address.args[2].args[1], pointer)
+    is_address || return nothing
+    target = type.parameters[1]
+    return target, address.args[2].args[2], get(address.args[2].args, 3, 1), sizeof(target)
+end
+
 "`unsafe_store!` gives no value in Giulia, and its address in Julia."
 function write_memory_store!(c::Conversion, arguments)
     texts = write_values!(c, arguments)
@@ -258,13 +276,19 @@ The tests of the program that can reach a call of C, or a write to its memory. A
 an effect. A call counts for each method with the count of its values, because the converter does not know the types.
 """
 function find_foreign_tests(names::ProgramNames, converted::Vector{ConvertedDefinition})
+    counts = find_callers(converted, definition -> occursin(r"\b(ccall|unsafe_store!|load_from_array)\(", definition.text))
+    return [thing for thing in keys(names.tests) if haskey(counts, thing)]
+end
+
+"The things of the accepted definitions that `is_start` chooses, and of those that can call one of them, with the counts of the values that these methods take."
+function find_callers(converted::Vector{ConvertedDefinition}, is_start)
     accepted = filter(definition -> definition.thing !== nothing && is_accepted(definition), converted)
-    reached = filter(definition -> occursin(r"\b(ccall|unsafe_store!)\(", definition.text), accepted)
+    reached = filter(is_start, accepted)
     counts = Dict{Thing, Set{Int}}(); waiting = setdiff(accepted, reached)
     while !isempty(reached)
         foreach(definition -> union!(get!(Set{Int}, counts, definition.thing), definition.counts), reached)
         reached = filter(definition -> any(need -> haskey(counts, need.thing) && (need.count == -1 || need.count in counts[need.thing]), definition.needs), waiting)
         waiting = setdiff(waiting, reached)
     end
-    return [thing for thing in keys(names.tests) if haskey(counts, thing)]
+    return counts
 end

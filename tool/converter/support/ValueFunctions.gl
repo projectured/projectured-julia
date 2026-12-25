@@ -45,6 +45,31 @@ function convert_to_bool(value)::Bool
     return value
 end
 
+# `round(value; digits = digits)`, which rounds the product with a power of 10. A value that is too large for the product stays as it is.
+function round_to_digits(number::Float64, digits::Int)::Float64
+    if digits < 0
+        step = 10.0 ^ (-digits)
+        if step == Inf
+            return 0.0
+        end
+        return round(number / step) * step
+    end
+    factor = 10.0 ^ digits
+    if factor == Inf
+        return number
+    end
+    rounded = round(number * factor) / factor
+    if rounded - rounded == 0.0
+        return rounded
+    end
+    return number
+end
+
+# `~bits`: each bit of the number has the other value.
+function flip_bits(bits::T)::T where {T}
+    return T(0) - bits - T(1)
+end
+
 # The value of a `return` inside a `try` that gives a variable its value.
 struct ReturnedValue
     value::Any

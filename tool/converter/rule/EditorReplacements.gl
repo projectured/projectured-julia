@@ -182,3 +182,66 @@ function _print_walkthrough(io::IO, layer::String, number::Int, line::String, va
     println(io)
     return nothing
 end
+
+# replaces ProjecturedKernel.EditorModule._collect_wrapper_keywords(seam) hash 4e5552697a98d008
+# Giulia has no `methods`. The converter writes the names into the text. The editor calls this function with these two functions only.
+function _collect_wrapper_keywords(seam)::Vector{Symbol}
+    if seam === is_wrapper_default
+        return VALUE_NAMES(is_wrapper_default)
+    end
+    return VALUE_NAMES(get_wrapper_layers)
+end
+
+# replaces ProjecturedSDL.SdlModule.SdlRenderer(handle::Ptr, fonts::SdlFonts) hash 0c7d65fdb2988b04
+# Giulia has no type `Ptr` without the type of its target. The editor gives it only the address of a renderer, which has no target type in Giulia.
+function SdlRenderer(handle::Ptr{Nothing}, fonts::SdlFonts)::SdlRenderer
+    return SdlRenderer(handle, fonts, Dict{_TextTextureKey,_TextTexture}())
+end
+
+# replaces ProjecturedSDL.SdlModule._is_hashed_faithfully(value) hash 2a5d2338ef31b677
+# Giulia has no type `Ptr` without the type of its target, and it finds the type of a field only by its name. Each array of Giulia has one dimension.
+function _is_hashed_faithfully(value)::Bool
+    if value isa Ptr{Nothing}
+        return false
+    end
+    if value isa String
+        return true
+    end
+    if value isa Tuple
+        return all(_is_hashed_faithfully, value)
+    end
+    if value isa Vector
+        return length(value) < 32768 && isbitstype(eltype(value))
+    end
+    if !ismutable(value)
+        return true
+    end
+    for name in fieldnames(typeof(value))
+        if !(fieldtype(typeof(value), name) <: ImmutableCell)
+            return false
+        end
+    end
+    return fieldcount(typeof(value)) > 0
+end
+
+# replaces ProjecturedSDL.SdlModule._read_x11_monitors() hash ac35ca34ab07cffa
+# The first window in Giulia starts no process, so it does not ask `xrandr`. SDL then says which displays the screen has.
+function _read_x11_monitors()::Nothing
+    return nothing
+end
+
+# replaces ProjecturedSDL.SdlModule._detect_display_density!() hash 6bf24250d2f13e7a
+# The first window in Giulia reads no `ENV` and starts no process, so it asks neither the variable of the user nor `xrdb`. The first window then measures the density.
+function _detect_display_density!()::Bool
+    if (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[]
+        return (_DISPLAY_DENSITY_DETECTED[]::Ref{Bool})[]
+    end
+    (_DISPLAY_DENSITY_PROBED[]::Ref{Bool})[] = true
+    return false
+end
+
+# replaces ProjecturedSDL.SdlModule._read_system_colors(limit::Real) hash e4fc9c9892e09ee3
+# The first window in Giulia starts no process, so it does not ask the system for its colors. The editor then keeps its own appearance.
+function _read_system_colors(limit::Real)::Nothing
+    return nothing
+end

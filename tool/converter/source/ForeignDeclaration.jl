@@ -154,7 +154,7 @@ end
 "A method of `getproperty` that computes the values of `values`, and reads each other field."
 function make_reader_form(type::DataType, values)
     signature = Expr(:(::), Expr(:call, GlobalRef(Base, :getproperty), Expr(:(::), :value, nameof(type)), Expr(:(::), :name, Symbol)), Any)
-    lines = [Expr(:if, Expr(:call, :(===), :name, QuoteNode(name)), Expr(:block, Expr(:return, code))) for (name, code) in values]
+    lines = [Expr(:if, Expr(:call, :(===), :name, QuoteNode(name)), Expr(:block, has_no_address(code) ? NO_ADDRESS : Expr(:return, code))) for (name, code) in values]
     return Expr(:function, signature, Expr(:block, lines..., Expr(:return, Expr(:call, GlobalRef(Core, :getfield), :value, :name))))
 end
 
@@ -177,9 +177,14 @@ function find_union_part(type::DataType, name::Symbol)
     return address isa Ptr ? (eltype(address), Int(UInt(address))) : nothing
 end
 
+"The code for a part of a union with an address. It stops the run, so nothing makes a value with it."
+const NO_ADDRESS = Expr(:call, GlobalRef(Base, :error), "Giulia makes no address from a number")
+
+has_no_address(code) = code === NO_ADDRESS || code isa Expr && any(has_no_address, code.args)
+
 "The code that makes a value of the type `type` from the numbers of a union, from the byte `place` on. Their fields have the names `<stem>_1` and so on."
 function make_part_code(stem::Symbol, type::DataType, place::Int)
-    is_address_type(type) && return Expr(:call, GlobalRef(Base, :error), "Giulia makes no address from a number")
+    is_address_type(type) && return NO_ADDRESS
     is_foreign_number(type) && return make_number_code(stem, get_number_type(type), place)
     parts = [make_part_code(stem, fieldtype(type, index), place + Int(fieldoffset(type, index))) for index in 1:fieldcount(type)]
     return type <: Tuple ? Expr(:tuple, parts...) : Expr(:call, GlobalRef(parentmodule(type), nameof(type)), parts...)

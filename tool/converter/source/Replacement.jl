@@ -21,6 +21,10 @@
 #     # Giulia has no store of a task.
 #     const _OPEN_SECTIONS = ScopedValue{Union{Nothing, Vector{String}}}(nothing)
 
+# Giulia has no `methods`. So `VALUE_NAMES(find_shape)` in a text stands for the list of the symbols
+# `name` for which the function `find_shape` of the same module has a method with the argument
+# `::Val{name}`. The converter asks Julia for them, so the list is never old.
+
 """
 A replacement. `definition` names the Julia definition that it replaces, as
 `get_definition_name` gives it, or the constant that it adds. `hash` is empty for an added
@@ -93,6 +97,23 @@ end
 print_plain(x) = get_head(x) === :kw ? string(print_plain(x.args[1]), " = ", print_plain(x.args[2])) : sprint(print, remove_lines(x))
 
 remove_lines(x) = x isa Expr ? Expr(x.head, Any[remove_lines(part) for part in x.args if !(part isa LineNumberNode)]...) : x
+
+"The text of a replacement for a definition of the module `owner`, with a list in the place of each `VALUE_NAMES(function)`."
+fill_value_names(owner::Module, text::String) = replace(text, r"\bVALUE_NAMES\((\w+!?)\)" => part -> begin
+    listed = find_value_names(Base.invokelatest(getglobal, owner, Symbol(chop(part, head = 12, tail = 1))))
+    string("Symbol[", join((string(":", name) for name in listed), ", "), "]")
+end)
+
+"The symbols `name` for which the function `value` has a method whose first argument has the type `Val{name}`, in the order of their letters."
+function find_value_names(value)
+    names = Symbol[]
+    for method in Base.invokelatest(methods, value)
+        types = Base.unwrap_unionall(method.sig).parameters
+        type = length(types) > 1 ? types[2] : nothing
+        type isa DataType && type <: Val && type.parameters[1] isa Symbol && push!(names, type.parameters[1])
+    end
+    return sort!(unique!(names))
+end
 
 "The hash of a definition without its comments, its docstrings and the places of its lines."
 compute_definition_hash(definition::Definition) = bytes2hex(sha256(sprint(print_code, definition.form)))[1:16]

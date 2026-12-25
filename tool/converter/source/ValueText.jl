@@ -70,7 +70,8 @@ function write_literal!(c::Conversion, x)
     x isa Bool && return string(x)
     x isa Int64 && return x == typemin(Int64) ? "(-9223372036854775807 - 1)" : x < 0 ? "($x)" : string(x)
     x isa Union{Int8, Int16, Int32, UInt8, UInt16, UInt32} && return string(typeof(x), "(", x, ")")
-    x isa UInt64 && x <= typemax(Int64) && return string("UInt64(", x, ")")
+    # Giulia writes a number as an `Int`, so a larger one is the bits of a negative number.
+    x isa UInt64 && return x <= typemax(Int64) ? string("UInt64(", x, ")") : string("reinterpret(UInt64, ", write_literal!(c, reinterpret(Int64, x)), ")")
     x isa Float64 && return isnan(x) ? "NaN" : isinf(x) ? (x > 0 ? "Inf" : "(-Inf)") : write_float(x)
     x isa Float32 && return isfinite(x) ? string("Float32(", write_float(Float64(x)), ")") : isnan(x) ? "NaN32" : x > 0 ? "Inf32" : "(-Inf32)"
     x isa String && return write_text!(c, x)
@@ -145,6 +146,7 @@ function write_global!(c::Conversion, meaning::Meaning)
         return string(get_name(c.names, thing), "()")
     end
     add_need!(c, thing)
+    is_changing_value(meaning.value) && kind === :constant && return write_changing_constant!(c, meaning)
     return get_name(c.names, thing)
 end
 
@@ -157,6 +159,10 @@ end
 
 add_library_reason!(c::Conversion, thing::Thing) =
     (kind = get(FUNCTION_REASONS, thing[2], :library_function); add_reason!(c, kind, get_label(thing)))
+
+"Whether the arguments of `round` are a keyword `digits`, which the parser puts first, and one value."
+is_digits_option(arguments) = get_head(arguments[1]) === :parameters && length(arguments[1].args) == 1 &&
+    get_head(arguments[1].args[1]) === :kw && arguments[1].args[1].args[1] === :digits && !(get_head(arguments[2]) in (:kw, :...))
 
 "Whether `x` has the same value and no effect when it runs two times."
 is_simple(x) = x isa Union{Symbol, QuoteNode, Number, String, Char, Nothing, GlobalRef} || get_head(x) === :. && length(x.args) == 2 && is_simple(x.args[1])
@@ -432,6 +438,8 @@ end
 function write_call!(c::Conversion, x::Expr)::String
     callee = x.args[1]
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
+    runtime_answer = find_runtime_answer(callee, arguments)
+    runtime_answer === nothing || return runtime_answer
     foreign_call = read_foreign_call(c, callee, arguments)
     foreign_call === nothing || return write_foreign_call!(c, foreign_call)
     callee isa UnexpandedMacro && return add_form!(c, :unexpanded_macro, "@macro_call()", detail = callee.name)
@@ -443,12 +451,10 @@ function write_call!(c::Conversion, x::Expr)::String
         end
         # Giulia refuses a list with one value of an open type, so its checker asks before the run what `@inferred` asks in the run.
         callee.name === Symbol("@inferred") && length(arguments) == 1 && return string("[", write_value!(c, arguments[1]), "][1]")
-        if callee.name === Symbol("@assert") && length(arguments) == 1 && has_support(c, "AssertionError")
-            write_line!(c, string("if !", write_value!(c, arguments[1])))
-            write_line!(c, string("    throw(AssertionError(", write_text!(c, get_code_text(arguments[1])), "))"))
-            write_line!(c, "end")
-            return "nothing"
+        if callee.name === Symbol("@assert") && length(arguments) in 1:2 && has_support(c, "AssertionError")
+            return write_assertion!(c, arguments[1], length(arguments) == 2 ? arguments[2] : nothing)
         end
+        callee.name in LOG_MACROS && return "nothing"
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)
         kind in (:regular_expression, :c_call) || callee.name in (Symbol("@b_str"), Symbol("@v_str"), Symbol("@big_str")) || foreach(argument -> write_hidden!(c, argument), arguments)
@@ -491,8 +497,12 @@ function write_call!(c::Conversion, x::Expr)::String
         type = compute_type(c, arguments[1])
         type isa DataType && isbitstype(type) && return string(sizeof(type))
     end
-    if meaning.value === Symbol && length(arguments) != 1
+    if meaning.value === Symbol && (length(arguments) != 1 || arguments[1] isa Char || get_head(arguments[1]) === :call && has_meaning(c, arguments[1].args[1], Char))
         return string("Symbol(string(", write_arguments!(c, arguments), "))")
+    end
+    # Julia takes the bytes out of the list. Giulia asks for a copy, which is the same for a list that has no name.
+    if meaning.value === String && length(arguments) == 1 && (get_head(arguments[1]) in (:comprehension, :typed_comprehension) || get_head(arguments[1]) === :ref && is_type_name(c, arguments[1].args[1]))
+        return string("String(copy(", write_value!(c, arguments[1]), "))")
     end
     if meaning.value === String && length(arguments) == 1 && get_head(arguments[1]) === :vect && all(item -> item isa Char, arguments[1].args)
         return string("string(", write_arguments!(c, arguments[1].args), ")")
@@ -685,7 +695,18 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     fold = haskey(FOLD_FUNCTIONS, value) ? find_fold(c, value, arguments) : nothing
     fold === nothing || return write_value!(c, fold)
     value === repr && (arguments = map(write_repr_context, arguments))
-    if value === isnothing && length(arguments) == 1 && !has_splat
+    answer = find_process_answer(c, value, arguments)
+    if answer !== nothing
+        return answer
+    elseif is_library_question(value, thing) && isempty(arguments)
+        return string(Base.invokelatest(value))
+    elseif value === round && length(arguments) == 2 && has_support(c, "round_to_digits") && is_digits_option(arguments)
+        return write_value!(c, Expr(:support, "round_to_digits", arguments[2], arguments[1].args[1].args[2]))
+    elseif value === (~) && length(arguments) == 1 && !has_splat && has_support(c, "flip_bits")
+        return write_value!(c, Expr(:support, "flip_bits", arguments...))
+    elseif value === unsafe_load && has_support(c, "load_from_array") && (part = find_array_part(c, arguments)) !== nothing
+        return write_value!(c, Expr(:support, "load_from_array", part...))
+    elseif value === isnothing && length(arguments) == 1 && !has_splat
         return string("(", write_value!(c, arguments[1]), " === nothing)")
     elseif value === getfield && length(arguments) == 2 && arguments[2] isa Int && has_support(c, "get_field_at")
         return write_value!(c, Expr(:support, "get_field_at", arguments...))

@@ -106,8 +106,91 @@ print_number(number::Int) = @ccall printf("%d\n"::Cstring; number::Cint)::Cint
 "An address of a value of the program outside of a call of C, which Giulia does not have."
 read_own_memory(values::Vector{Int}) = GC.@preserve values unsafe_load(pointer(values))
 
+"The numbers in the memory of a list of bytes, from two places on, and the address behind them."
+read_byte_parts(bytes::Vector{UInt8}) = GC.@preserve bytes begin
+    (unsafe_load(Ptr{Int32}(pointer(bytes, 2))), unsafe_load(Ptr{UInt64}(pointer(bytes))), unsafe_load(Ptr{Ptr{Cvoid}}(pointer(bytes, 9))) == C_NULL)
+end
+
+function fill_places(count::Int)
+    bytes = zeros(UInt8, count)
+    bytes[2], bytes[3], bytes[8] = 0x02, 0x01, 0x80
+    return bytes
+end
+
+# ── the state of the process, and questions to Julia itself ──
+
 "No library has this function, because it belongs to Julia itself."
-is_compiling() = ccall(:jl_generating_output, Cint, ()) != 0
+is_compiling() = ccall(:jl_generating_output, Cint, ()) != 0 || Base.generating_output()
+
+const CALL_COUNT = Ref(0)
+const LAST_NAME = Ref{Union{Nothing, String}}(nothing)
+const LAST_BYTES = Ref(UInt8[])
+
+function count_call(name::String)
+    CALL_COUNT[] += 1
+    LAST_NAME[] = name
+    @debug "the call $(CALL_COUNT[])" name
+    return CALL_COUNT[]
+end
+
+function forget_calls()
+    CALL_COUNT[] = 0
+    LAST_NAME[] = nothing
+    return nothing
+end
+
+get_last_name() = LAST_NAME[]
+keep_bytes(bytes::Vector{UInt8}) = (LAST_BYTES[] = bytes; nothing)
+
+const CALL_LOCK = ReentrantLock()
+
+"The value of `work`, which runs while this task has the lock."
+run_guarded(work) = @lock CALL_LOCK work()
+is_call_running() = islocked(CALL_LOCK)
+
+# The folder and the preference have the value of the load of the program.
+const PROGRAM_FOLDER = basename(@__DIR__)
+const IS_CHECKED = get(ENV, "FOREIGN_PROGRAM_CHECK", "no") == "yes"
+
+name_key(code::Int32) = Int32(97) <= code <= Int32(122) ? Symbol(Char(code)) : :other
+make_text(count::Int) = String(UInt8[UInt8(96 + place) for place in 1:count])
+
+"The whole device pixels that the numbers touch, and the largest number that stands in one."
+touch_pixels(first::Float64, last::Float64) = (floor(Int32, first), ceil(Int32, last), typemax(UInt32))
+
+"The value of `work`, and whether no count of Julia about it fell."
+function measure_work(work)
+    Base.cumulative_compile_timing(true)
+    collected, bytes = Base.gc_time_ns(), Base.gc_bytes()
+    compiled, _ = Base.cumulative_compile_time_ns()
+    value = work()
+    Base.cumulative_compile_timing(false)
+    newly_compiled, _ = Base.cumulative_compile_time_ns()
+    return value, Base.gc_time_ns() >= collected && Base.gc_bytes() >= bytes && newly_compiled >= compiled, Base.Experimental.task_running_time_ns(current_task())
+end
+
+function check_size(size::Int)
+    @assert size > 0 "the size is $size"
+    @assert size < 100 string("too large: ", size)
+    size > 50 && @warn "a large size" size
+    return size
+end
+
+"The message of the exception, or an empty text."
+get_size_fault(size::Int) = try check_size(size); "" catch exception; exception isa AssertionError ? exception.msg : "another" end
+
+count_corners(::Val) = 0
+count_corners(::Val{:square}) = 4
+count_corners(::Union{Val{:circle}, Nothing}) = 0
+count_corners(::Val{:line}, scale::Int = 1) = 2 * scale
+
+function add_rounded(count::Int)
+    total = 0.0
+    for number in 1:count
+        total += round(number / 7; digits = 3) + round(-number * 1.005; digits = 2) + round(number * 77.7; digits = -2)
+    end
+    return total
+end
 
 # ── the declarations of a package ──
 

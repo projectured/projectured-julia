@@ -28,6 +28,7 @@ The library of a checkout of Giulia.
 - `functions`: its functions by their names.
 - `types`: the names of its structs and abstract types, each with the count of its type parameters.
 - `operations`: its methods of the functions of the language, such as `in(Any,Vector{Any})`.
+- `slots`: the slots of the methods of its functions, such as `floor(Type{Int},Float64)`.
 - `long_numbers`: the long numbers of its things and of its methods, which stay as they are.
 - `support`: the text of the support functions that the library does not have.
 - `support_names`: their names. `names`, `functions` and `types` have them too.
@@ -38,12 +39,13 @@ struct GiuliaLibrary
     functions::Dict{String, LibraryFunction}
     types::Dict{String, Int}
     operations::Set{String}
+    slots::Set{String}
     long_numbers::Set{String}
     support::Vector{String}
     support_names::Set{String}
 end
 
-GiuliaLibrary(folder = "") = GiuliaLibrary(folder, Set(), Dict(), Dict(), Set(), Set(), String[], Set())
+GiuliaLibrary(folder = "") = GiuliaLibrary(folder, Set(), Dict(), Dict(), Set(), Set(), Set(), String[], Set())
 
 "The start of a definition in the files of a program: its kind, its name and its short number."
 const DEFINITION_HEAD = r"^(mutable struct|struct|abstract type|const|function) ([A-Za-z0-9_!]+)([₀-₉]+)"
@@ -52,6 +54,9 @@ const DEFINITION_HEAD = r"^(mutable struct|struct|abstract type|const|function) 
 read_giulia_library(giulia_file::String) = add_support_files!(read_library_files(joinpath(dirname(abspath(giulia_file)), "library")), SUPPORT_FOLDER)
 
 const SUPPORT_FOLDER = joinpath(@__DIR__, "..", "support")
+
+"The support file with methods for functions that the library has for other types."
+const LIBRARY_METHODS_FILE = "LibraryMethods.gl"
 
 "The start of a method of a function of the language."
 const OPERATION_HEAD = r"^function Base\.([^\s(]+)\("
@@ -68,7 +73,10 @@ function read_operation_slot(line::AbstractString)
     return string(head[1], "(", types, ")")
 end
 
-"Add the definitions of the support files in `folder` that the library does not have. A name of the library is enough, and for a function of the language the types also count."
+"""
+Add the definitions of the support files in `folder` that the library does not have. A name of the library is
+enough. For a function of the language and for a method in `LIBRARY_METHODS_FILE`, the types also count.
+"""
 function add_support_files!(library::GiuliaLibrary, folder::String)
     old_names = copy(library.names)
     for file in filter(endswith(".gl"), readdir(folder; join = true))
@@ -79,10 +87,12 @@ function add_support_files!(library::GiuliaLibrary, folder::String)
                 read_operation_slot(operation.match) in library.operations || push!(library.support, strip(text))
                 continue
             end
-            head = match(r"^(struct|function) ([A-Za-z0-9_!]+)(.*)$"m, text)
-            (head === nothing || head[2] in old_names) && continue
+            head = match(r"^(struct|function|const) ([A-Za-z0-9_!]+)(.*)$"m, text)
+            head === nothing && continue
+            (basename(file) == LIBRARY_METHODS_FILE ? compute_method_slot(head.match) in library.slots : head[2] in old_names) && continue
             push!(library.support, strip(text))
-            push!(library.names, head[2]); push!(library.support_names, head[2])
+            head[2] in old_names || (push!(library.names, head[2]); push!(library.support_names, head[2]))
+            head[1] == "const" && continue
             head[1] == "struct" ? (library.types[head[2]] = count_type_parameters(head[3])) :
                 add_library_method!(get!(LibraryFunction, library.functions, head[2]), head[3])
         end
@@ -105,7 +115,9 @@ function read_library_files(folder::String)
             push!(library.names, head[2])
             rest = line[ncodeunits(head.match)+1:end]
             head[1] in ("struct", "mutable struct", "abstract type") && (library.types[head[2]] = count_type_parameters(rest))
-            head[1] == "function" && add_library_method!(get!(LibraryFunction, library.functions, head[2]), rest)
+            head[1] == "function" || continue
+            add_library_method!(get!(LibraryFunction, library.functions, head[2]), rest)
+            startswith(rest, "(") && push!(library.slots, compute_method_slot(string("function ", head[2], rest)))
         end
     end
     for line in eachline(joinpath(folder, "numbers"))

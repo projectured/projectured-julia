@@ -70,8 +70,10 @@ function convert_program(rules::ProgramRules, library::GiuliaLibrary, part_name:
         push!(converted, haskey(replaced, index) ? use_replacement(names, result, replaced[index]) : result)
     end
     union!(names.foreign_tests, find_foreign_tests(names, converted))
+    merge!(names.reached_constants, find_reached_constants(names, converted))
     for (index, test) in enumerate(converted)
-        test.thing in names.foreign_tests && !(:replacement in test.forms) && (converted[index] = convert_definition(names, test.definition))
+        (test.thing in names.foreign_tests || haskey(names.reached_constants, test.thing)) && !(:replacement in test.forms) || continue
+        converted[index] = convert_definition(names, test.definition)
     end
     program = ConvertedProgram(names, converted, reader.failures, part_name, uses)
     chosen = part_name === nothing ? converted : converted[find_test_part(program, part.tests)]
@@ -100,7 +102,7 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
         reasons = merge(converted.reasons, Dict(Reason(:old_replacement) => 1))
         return ConvertedDefinition(converted.definition, converted.thing, converted.counts, converted.text, reasons, converted.needs, Set([:replacement]))
     end
-    text = use.replacement.text
+    text = fill_value_names(converted.definition.owner, use.replacement.text)
     replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), find_named_things(names, text), Set([:replacement]))
     if converted.thing === nothing                 # the call of a value has its type and its arguments in the slot, and no name
         slot = compute_slot(converted)
@@ -368,8 +370,11 @@ function write_method!(c::Conversion, form::Expr, thing)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
-        write_block!(c, body, is_test ? nothing : :return)
-        is_test && write_line!(c, "    return true")
+        is_test || write_block!(c, body, :return)
+        is_test && write_test_scope!(c, thing) do
+            write_block!(c, body, nothing)
+            write_line!(c, "    return true")
+        end
         write_line!(c, "end")
         # A name that the method does not use stays out of its text.
         for name in type_names
@@ -625,8 +630,13 @@ function write_constant!(c::Conversion, form::Expr, thing)
         write_method!(c, Expr(:function, type <: Number && is_foreign_number(type) ? Expr(:(::), call, type) : call, value), thing)
     elseif thing !== nothing && find_meaning(c.names, thing...).value isa ScopedValue
         write_scoped_value!(c, find_meaning(c.names, thing...).value, get_name(c.names, thing))
+    elseif thing !== nothing && is_changing_constant(c.names, thing)
+        define_changing_constant!(c, form, thing)
     elseif thing !== nothing && is_plain_constant(value)
         write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, value)))
+    elseif thing !== nothing && is_plain_constant(find_meaning(c.names, thing...).value)
+        # Another run of the computation can give another value, such as a preference or a folder. The program has the value of this load of the packages.
+        write_line!(c, string("const ", get_name(c.names, thing), " = ", write_literal!(c, find_meaning(c.names, thing...).value)))
     else
         add_reason!(c, :computed_constant)
         text, lines = capture_lines!(() -> write_in_scope!(() -> write_value!(c, value), c, :method, value), c)

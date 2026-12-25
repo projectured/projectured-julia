@@ -121,3 +121,12 @@ function Base.in(item, items::Tuple)::Bool
     end
     return false
 end
+
+# `zeros(type, count)`: a list with `count` zeros.
+function zeros(type::Type{T}, count::Int)::Vector{T} where {T}
+    items = T[]
+    for place in 1:count
+        push!(items, T(0))
+    end
+    return items
+end

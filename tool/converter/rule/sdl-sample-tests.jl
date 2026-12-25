@@ -39,7 +39,10 @@ const LIBRARY_FOLDERS = SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]
         mktempdir() do folder
             faults = withenv(() -> write_day_reports(SDL_RULES, abspath(ARGS[1]), folder), "LD_LIBRARY_PATH" => LIBRARY_FOLDERS)
             @test faults == String[]
-            counts = count_day(open(read_day_record, joinpath(folder, "day-record.tsv")), "window")
+            record = open(read_day_record, joinpath(folder, "day-record.tsv"))
+            counts = count_day(record, "window")
+            # A check that fails in both languages gives the same outcome too, so each test must pass.
+            @test all(test -> test.julia == "passed", record.tests)
             @test counts.tests == counts.same == 3 && counts.checks == counts.same_checks == 5
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end

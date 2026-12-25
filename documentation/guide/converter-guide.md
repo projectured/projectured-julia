@@ -138,8 +138,33 @@ no use can see a difference:
   value.
 - A second computation in Julia gives a value that `===` can not tell from the first one.
 
+When another run can give another value, but the value itself is a plain one, the constant has the value of this load
+of the packages. Examples are a preference, a variable of the environment and a path that starts at `@__DIR__`. So the text
+of such a program belongs to the machine that converted it.
+
 The converter refuses each other constant with the reason "a constant with a computed value". Such a
 constant holds a value that can change, such as a dictionary, or its computation has an effect.
+
+### Constants that change
+
+A constant such as `const LIMIT = Ref(3)` has a value that all code can change. Giulia has no such state. So the constant
+becomes a scoped value with a `Ref`, and each use reads the `Ref` out of it. A constant with a lock,
+`const LIMIT_LOCK = ReentrantLock()`, has the same form:
+
+| In Julia | In the converted text |
+|---|---|
+| `const LIMIT = Ref(3)` | `const LIMIT = ScopedValue{Union{Nothing,Ref{Int}}}(nothing)` |
+| `LIMIT[]` | `(LIMIT[]::Ref{Int})[]` |
+| `LIMIT[] = 4` | `(LIMIT[]::Ref{Int})[] = 4` |
+| a test that can reach `LIMIT` | its body stands in `with(LIMIT => Ref{Int}(3)) do … end` |
+
+- **Each test starts with the first values.** In Julia, a test can see what a test before it changed. A test that needs
+  this has another result in Giulia.
+- **A program that is no test needs its own `with`** around its first call. A read outside of a `with` stops the run.
+- **The first value must be a plain one:** a number, a text, a character, `true`, `false` or `nothing`. The converter refuses a constant with
+  another one, such as `Ref(UInt8[])`.
+
+[ChangingConstant.jl](../../tool/converter/source/ChangingConstant.jl) has these rules.
 
 ### Calls of C
 
@@ -169,7 +194,8 @@ end
 | a test that can reach a call of C | `declares(outside_effect)` as its first line. Giulia then runs the test each time and keeps no result. |
 
 The converter refuses `@cfunction`, a variable number of arguments, a call without a library whose function is in
-none of the two, and `pointer(values)` outside of a call of C. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
+none of the two, and `pointer(values)` outside of a call of C. One such form has a text: `unsafe_load(Ptr{T}(pointer(bytes, place)))` for a
+list of bytes becomes `load_from_array`, which copies the bytes of one value. [ForeignCallText.jl](../../tool/converter/source/ForeignCallText.jl) has these rules.
 
 ### The declarations of a library of C
 
@@ -195,6 +221,22 @@ show that the converted declarations give the same bytes and the same events. Th
 ```bash
 julia --startup-file=no --project=environment/all tool/converter/rule/sdl-sample-tests.jl ../giulia/giulia
 ```
+
+### Calls that talk to Julia
+
+Some code asks Julia about itself, or tells it something. Giulia compiles a program before its run, so these calls have plain answers:
+
+| In Julia | In the converted text |
+|---|---|
+| `@debug`, `@info`, `@warn`, `@error`, `@logmsg` | Nothing. Giulia has no error output for a program yet, and the report counts these lines. The values in such a line are not computed. |
+| `Base.generating_output()`, `ccall(:jl_generating_output, Cint, ())` | `false`, and 0 as an `Int32` |
+| `Base.cumulative_compile_time_ns()` and `Base.gc_time_ns()` | 0, because no compiler runs, and Giulia gives a program no time of its search for free memory |
+| `Base.gc_bytes()` | 0, because Giulia gives a program no count of its memory. So a measure of the memory of a program is always 0. |
+| `Base.Experimental.task_running_time_ns(task)` | `nothing`, as in Julia without the option `--task-metrics=yes` |
+| `is_available()` of a package with a library of C, such as `Xorg_libX11_jll` | The answer that Julia gives on the machine of the converter |
+| `@assert condition text` | An `if` that throws an `AssertionError` with the text |
+
+[JuliaProcess.jl](../../tool/converter/source/JuliaProcess.jl) has these rules.
 
 ## Put the program into a store
 
@@ -306,11 +348,14 @@ has no store of a task, and a scoped value takes its place. Add the constant wit
 const _OPEN_SECTIONS = ScopedValue{Union{Nothing,Tuple{Task,Vector{String}}}}(nothing)
 ```
 
+Giulia has no `methods` too. So `VALUE_NAMES(find_shape)` in the text of a replacement stands for the list of the symbols `name` for which the
+function `find_shape` of the same module has a method with the argument `::Val{name}`. The converter asks Julia for them in each run.
+
 The run stops with an error when the Julia program has a constant with this name. In Giulia, a `do` block gives a
 value only with `return`, also in the text of a replacement.
 
 A replacement can do less than its definition. Then it must stop the run where the difference starts, and
-its reason must say what is missing. In the editor, these are four definitions:
+its reason must say what is missing. In the editor, these are four definitions of the kernel:
 
 | Replacement | What is missing |
 |---|---|
@@ -318,6 +363,10 @@ its reason must say what is missing. In the editor, these are four definitions:
 | `get_stored_value`, which prepares each value before a field stores it | A new list for a list or a tuple with names that holds a referenced document. The run stops there with an error that names the function. In a print, a key press and the tests of the key press, no value needs a new list. |
 | `_convert_losslessly`, which converts a value that does not have the type of its field | Each conversion but one: a number for an `Int` or a `Float64`, also in a union with `Nothing`. The run stops there with an error that names the function. A text for a field of the type `SubString` gets the error of a wrong type, and Julia converts it. No document of the editor has such a field. |
 | `_record_declared_type_mismatch!`, which writes down a wrong type for `collect_declared_type_mismatches` | The whole function, because Giulia does not give the calls that wait outside of a `catch`. The run stops with an error that names the function. Nothing in the editor calls `collect_declared_type_mismatches`. |
+
+Three more replacements belong to the window. The first window in Giulia reads no `ENV` and starts no process, so each of them gives the
+answer that Julia gives when the system says nothing: `_read_x11_monitors`, `_detect_display_density!` and `_read_system_colors`. So
+the window has no density from `xrdb` and no colors of the system.
 
 ### Write a session as code
 

@@ -40,7 +40,8 @@ library of Giulia that the program starts with. `stopping` has the functions of 
 never give a value, and `property_names` the fields of its structs that have an own `getproperty`.
 `generator_methods` has the method of each list from a rule, and `element_types` the types of the
 values of those lists that the converter asked for. `foreign_tests` has the tests that can reach a
-call of C.
+call of C. `first_values` has the arguments that make the first value of each constant that changes, and `reached_constants`
+those constants for each test that can reach one.
 """
 struct ProgramNames
     rules::ProgramRules
@@ -55,9 +56,11 @@ struct ProgramNames
     element_types::IdDict{Expr, Any}
     computed_constants::Set{Thing}
     foreign_tests::Set{Thing}
+    first_values::Dict{Thing, Tuple}
+    reached_constants::Dict{Thing, Vector{Thing}}
 end
 
-ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict(), Set(), Set())
+ProgramNames(rules::ProgramRules, library = GiuliaLibrary(), tests = Dict{Thing, TestOrigin}()) = ProgramNames(rules, Dict(), Dict(), Dict(), tests, library, Set(), Set(), IdDict(), IdDict(), Set(), Set(), Dict(), Dict())
 
 is_own_thing(names::ProgramNames, thing::Thing) = is_own_module(names, thing[1])
 is_own_module(names::ProgramNames, owner::Module) = get!(() -> is_own_module(names.rules, owner), names.own_modules, owner)

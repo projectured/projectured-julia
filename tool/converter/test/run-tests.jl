@@ -16,7 +16,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     write_day_record, read_day_record, write_day_report, find_test_faults, find_replacement_faults, make_added_definitions,
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names,
-    send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, read_operation_slot,
+    send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, LIBRARY_METHODS_FILE, get_support_text, read_operation_slot,
     find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names
 
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
@@ -389,8 +389,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
 
     @testset "the support functions give the results of Julia" begin
         support = Module(:Support)
-        # A method of `in` gets a name of its own here, so that this test changes no function of Julia.
-        Core.eval(support, Meta.parseall(replace(get_support_text(SMALL_LIBRARY), "function Base.in(" => "function is_in_tuple(")))
+        # A method of `in` or of a function of the library gets a name of its own here, so that this test changes no function of Julia.
+        others, methods = split(get_support_text(SMALL_LIBRARY), string("# group converter/", LIBRARY_METHODS_FILE)); methods, rest = split(methods, "# group"; limit = 2)
+        Core.eval(support, Meta.parseall(replace(string(others, "# group", rest), "function Base.in(" => "function is_in_tuple(")))
+        Core.eval(support, Meta.parseall(replace(methods, r"^function "m => "function own_")))
         call(name, arguments...) = Base.invokelatest(getglobal(support, name), arguments...)
         same(name, arguments...) = isequal(call(name, map(copy, arguments)...), getglobal(Base, name)(arguments...))
         fails(name, arguments...) = try call(name, arguments...); false catch; true end
@@ -424,13 +426,24 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test call(:is_in_tuple, item, items) === (item in items)
         end
         @test call(:open_value, 3) === 3 && call(:parse_integer, "12") === 12 && fails(:parse_integer, 12)
+        for number in (2.0, 2.5, -2.5, -0.0, 2147483646.5, -2147483648.0)
+            @test call(:own_floor, Int32, number) === floor(Int32, number) && call(:own_ceil, Int32, number) === ceil(Int32, number)
+        end
+        @test all(number -> fails(:own_floor, Int32, number) && fails(:own_ceil, Int32, number), (2147483648.0, -2147483649.0, NaN, Inf)) && call(:own_typemax, UInt32) === typemax(UInt32)
+        for items in ([1, 2, 3], Any[1, 2.5, 3], Int[], ["a"])
+            kept = call(:own_filter, item -> item isa Int && item > 1, items)
+            @test isequal(kept, filter(item -> item isa Int && item > 1, items)) && typeof(kept) == typeof(items) && kept !== items
+        end
         # A function of the library takes the place of a support function with its name.
         mktempdir() do folder
             write(joinpath(folder, "numbers"), "")
             write(joinpath(folder, "list.gl"), "function sum₁(items::Vector{Int})::Int\n    return 0\nend\n")
             library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER)
             @test !("sum" in library.support_names) && "count" in library.support_names && !occursin("function sum(", get_support_text(library))
-            # For a function of the language, the types of the method also count.
+            # For a method in the file of the methods and for a function of the language, the types also count.
+            write(joinpath(folder, "list.gl"), "function floor₁(::Type{Int}, number::Float64)::Int\n    return 0\nend\n\nfunction filter₂(test::P, items::Vector{E})::Vector{E} where {P, E}\n    return items\nend\n")
+            library = add_support_files!(read_library_files(folder), SUPPORT_FOLDER); text = get_support_text(library)
+            @test occursin("function floor(::Type{Int32}, ", text) && !occursin("function filter(", text) && !("floor" in library.support_names) && "typemax" in library.support_names
             has_support(head) = (write(joinpath(folder, "list.gl"), head, "\n    return false\nend\n"); occursin("function Base.in(", get_support_text(add_support_files!(read_library_files(folder), SUPPORT_FOLDER))))
             @test has_support("function Base.in(item::X, items::Vector{T})::Bool where {X, T}") && !has_support("function Base.in(item::X, items::Tuple)::Bool where {X}")
             @test read_operation_slot("function Base.in(item::X, items::Vector{T})::Bool where {X, T <: Real}") == "in(Any,Vector{Any})"

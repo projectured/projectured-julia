@@ -4,3 +4,16 @@
 function unsafe_convert(::Type{Ptr{T}}, value::A) where {T, A}
     return value
 end
+
+const LIBRARY_OF_SUPPORT = "libc.so.6"
+
+# `unsafe_load(Ptr{T}(pointer(bytes, place)))`: the value of the type `T` that starts at `place` in an array of bytes, and has `size` bytes.
+function load_from_array(type::Type{T}, bytes::Vector{UInt8}, place::Int, size::Int)::T where {T}
+    part = UInt8[]
+    for index in place:place+size-1
+        push!(part, bytes[index])
+    end
+    value = Ref{T}()
+    ccall((:memcpy, LIBRARY_OF_SUPPORT), Ptr{Nothing}, (Ptr{T}, Ptr{UInt8}, UInt64), value, part, UInt64(size))
+    return value[]
+end

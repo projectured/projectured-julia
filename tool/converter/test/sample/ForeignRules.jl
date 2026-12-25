@@ -7,4 +7,4 @@ include(joinpath(@__DIR__, "ForeignTest.jl"))
 
 ProgramRules("the sample program that calls C", @__DIR__, Module[ForeignProgram], [joinpath(@__DIR__, "ForeignProgram.jl")], path -> first(splitext(basename(path)));
     foreign_packages = [ForeignDeclarations => joinpath(@__DIR__, "ForeignDeclarations.jl")],
-    parts = Dict("calls" => ProgramPart([:test_foreign_calls, :test_without_foreign_calls], Module[ForeignTest], [joinpath(@__DIR__, "ForeignTest.jl")])))
+    parts = Dict("calls" => ProgramPart([:test_foreign_calls, :test_process_state, :test_number_types, :test_without_foreign_calls], Module[ForeignTest], [joinpath(@__DIR__, "ForeignTest.jl")])))

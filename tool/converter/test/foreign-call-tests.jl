@@ -7,7 +7,7 @@
 using Test
 isdefined(@__MODULE__, :ConverterModule) || include(joinpath(@__DIR__, "..", "source", "ConverterModule.jl"))
 using .ConverterModule
-using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, SUPPORT_FOLDER
+using .ConverterModule: add_support_files!, read_library_files, read_day_record, count_day, is_accepted, find_versioned_file, count_log_lines, fill_value_names, SUPPORT_FOLDER
 
 const FOREIGN_RULES = include(joinpath(@__DIR__, "sample", "ForeignRules.jl"))
 const FOREIGN_LIBRARY = isempty(ARGS) ? add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER) : read_giulia_library(ARGS[1])
@@ -18,7 +18,7 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
 
 @testset "calls of C" begin
     @testset "the text" begin
-        @test [converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted)] == [:print_number, :read_own_memory, :is_compiling]
+        @test unique(converted.thing[2] for converted in FOREIGN_CALLS.definitions if converted.thing !== nothing && !is_accepted(converted)) == [:print_number, :read_own_memory, :LAST_BYTES, :count_corners]
         @test find_foreign(:compute_power).text == """
             function compute_power(base::T, exponent::T2) where {T, T2}
                 return ccall((:pow, LIBRARY_libm_so_6), Float64, (Float64, Float64), Float64(base), Float64(exponent))
@@ -65,6 +65,34 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
         @test has_word(:test_foreign_calls_numbers) && has_word(:test_foreign_calls_addresses) && !has_word(:test_without_foreign_calls)
     end
 
+    @testset "constants that change" begin
+        @test find_foreign(:CALL_COUNT).text == "const CALL_COUNT = ScopedValue{Union{Nothing,Ref{Int}}}(nothing)"
+        @test find_foreign(:get_last_name).text == "function get_last_name()\n    return (LAST_NAME[]::Ref{Union{Nothing,String}})[]\nend"
+        @test occursin("\n    (CALL_COUNT[]::Ref{Int})[] = ((CALL_COUNT[]::Ref{Int})[] + 1)\n", find_foreign(:count_call).text)
+        # Each test that reaches the constants gives them their first values, and each other test stays as it is.
+        test = find_foreign(:test_process_state_constants_that_change, FOREIGN_PART).text
+        @test occursin("()\n    return with(CALL_COUNT => Ref{Int}(0), CALL_LOCK => ReentrantLock(), LAST_NAME => Ref{Union{Nothing,String}}(nothing)) do\n        if !", test) && endswith(test, "\n        return true\n    end\nend")
+        @test !occursin("with(", find_foreign(:test_process_state_assertions, FOREIGN_PART).text)
+        # A lock has the same form, and a computed value stays that of the load of the program.
+        @test find_foreign(:CALL_LOCK).text == "const CALL_LOCK = ScopedValue{Union{Nothing,ReentrantLock}}(nothing)"
+        @test find_foreign(:PROGRAM_FOLDER).text == "const PROGRAM_FOLDER = \"sample\"" && find_foreign(:IS_CHECKED).text == "const IS_CHECKED = false"
+    end
+
+    @testset "numbers and texts" begin
+        @test occursin("reinterpret(UInt64, (-1))", find_foreign(:test_number_types_large_numbers, FOREIGN_PART).text)
+        @test occursin("return Symbol(string(Char(code)))", find_foreign(:name_key).text) && occursin("return String(copy(", find_foreign(:make_text).text)
+    end
+
+    @testset "calls that talk to Julia" begin
+        # The line of the log stays out, and the report counts it.
+        @test !occursin("the call", find_foreign(:count_call).text) && count_log_lines(find_foreign(:count_call).definition.form) == 1
+        @test find_foreign(:is_compiling).text == "function is_compiling()\n    return ((Int32(0) != 0) || false)\nend"
+        @test occursin("\n    if !(size > 0)\n        throw(AssertionError(\"the size is \$(size)\"))\n    end\n", find_foreign(:check_size).text)
+        # In a replacement, a word stands for the names of the methods with a `Val`.
+        @test fill_value_names(ForeignProgram, "for name in VALUE_NAMES(count_corners)") == "for name in Symbol[:line, :square]"
+        @test occursin("load_from_array(Int32, bytes, 2, 4)", find_foreign(:read_byte_parts).text)
+    end
+
     @testset "the file of a library" begin
         mktempdir() do folder
             touch(joinpath(folder, "libshape-2.0.so.0.3.1"))
@@ -78,8 +106,12 @@ find_foreign(name::Symbol, program = FOREIGN_CALLS) = program.definitions[only(f
     isempty(ARGS) || @testset "the tests in both languages" begin
         mktempdir() do folder
             @test write_day_reports(FOREIGN_RULES, abspath(ARGS[1]), folder) == String[]
-            counts = count_day(open(read_day_record, joinpath(folder, "day-record.tsv")), "calls")
-            @test counts.tests == counts.same == 6 && counts.checks == counts.same_checks == 22
+            record = open(read_day_record, joinpath(folder, "day-record.tsv"))
+            counts = count_day(record, "calls")
+            # A check that fails in both languages gives the same outcome too, so each test must pass.
+            @test all(test -> test.julia == "passed", record.tests)
+            @test occursin("So 2 lines such as `@warn` in 2 accepted definitions write nothing.", read(joinpath(folder, "report.md"), String))
+            @test counts.tests == counts.same == 14 && counts.checks == counts.same_checks == 38
             counts.tests == counts.same || print(read(joinpath(folder, "day-record.tsv"), String))
         end
     end

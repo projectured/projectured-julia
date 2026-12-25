@@ -1,0 +1,26 @@
+# Methods for functions that the library of Giulia has, but not for these types.
+#
+# The converter leaves out each one whose slot the library has. A test compares each one with
+# that of Julia, as for `ListFunctions.gl`.
+
+function floor(::Type{Int32}, number::Float64)::Int32
+    return Int32(Int(floor(number)))
+end
+
+function ceil(::Type{Int32}, number::Float64)::Int32
+    return Int32(Int(ceil(number)))
+end
+
+function typemax(::Type{UInt32})::UInt32
+    return UInt32(4294967295)
+end
+
+function filter(test::F, items::Vector{T})::Vector{T} where {F, T}
+    kept = T[]
+    for item in items
+        if test(item)
+            push!(kept, item)
+        end
+    end
+    return kept
+end

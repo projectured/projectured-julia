@@ -36,12 +36,57 @@ function test_foreign_calls()
     @testset "declarations" begin
         address = ForeignProgram.read_computer_address("fff8:102:0:1::ffff:ffff:3fc0")
         @test address.halves == (0xf8ff, 0x0201, 0x0000, 0x0100, 0x0000, 0xffff, 0xffff, 0xc03f)
-        @test ForeignProgram.get_address_parts(address) == (513, 3225419775, -8, 72057594071517439, -65536, Float32(reinterpret(Float32, 0xc03fffff)), false)
+        @test ForeignProgram.get_address_parts(address) == (513, 3225419775, -8, 72057594071611647, -65536, Float32(reinterpret(Float32, 0xc03fffff)), false)
         @test ForeignProgram.get_address_parts(ForeignProgram.read_computer_address("0200::"))[7]
         card = ForeignProgram.read_card_address("1:2:3:4:5:ff")
         @test card.octets == (1, 2, 3, 4, 5, 255) && ForeignProgram.make_card_address(9).octets[1] == 9
         cards = [ForeignProgram.make_card_address(1), card]
         @test ForeignProgram.compare_cards(cards, cards) == 0 && ForeignProgram.compare_cards(cards, [card, card]) < 0
+    end
+    @testset "the memory of a list" begin
+        @test ForeignProgram.read_byte_parts(ForeignProgram.fill_places(16)) == (258, 0x8000000000010200, true)
+    end
+end
+
+function test_process_state()
+    @testset "constants that change" begin
+        @test ForeignProgram.get_last_name() === nothing && ForeignProgram.count_call("a") == 1
+        @test ForeignProgram.count_call("b") == 2 && ForeignProgram.get_last_name() == "b"
+        ForeignProgram.forget_calls()
+        @test ForeignProgram.count_call("c") == 1
+        ForeignProgram.forget_calls()
+        @test ForeignProgram.run_guarded(ForeignProgram.is_call_running) && !ForeignProgram.is_call_running()
+        @test ForeignProgram.PROGRAM_FOLDER == "sample" && !ForeignProgram.IS_CHECKED
+    end
+
+    @testset "questions to Julia" begin
+        @test ForeignProgram.measure_work(() -> 3) === (3, true, nothing) && !ForeignProgram.is_compiling()
+    end
+
+    @testset "assertions" begin
+        @test ForeignProgram.check_size(3) == 3 && ForeignProgram.get_size_fault(0) == "the size is 0" && ForeignProgram.get_size_fault(200) == "too large: 200"
+        @test_throws AssertionError ForeignProgram.check_size(-1)
+    end
+
+    @testset "round to digits" begin
+        @test ForeignProgram.add_rounded(1000) == 3.845729913000007e7 && ~0x05 == 0xfa && ~7 == -8
+        @test round(1.0e300; digits = 20) == 1.0e300 && round(2.5e-9; digits = 9) == 2.0e-9 && round(3.0; digits = 400) == 3.0
+    end
+end
+
+function test_number_types()
+    @testset "large numbers" begin
+        @test 0xffffffffffffffff == ~UInt64(0) && 0x8000000000000000 == UInt64(1) << 63 && 0x7fffffffffffffff + 0x0000000000000001 == 0x8000000000000000
+    end
+
+    @testset "texts of characters and bytes" begin
+        @test ForeignProgram.name_key(Int32(97)) === :a && ForeignProgram.name_key(Int32(13)) === :other && Symbol('b') === :b
+        @test ForeignProgram.make_text(3) == "abc" && ForeignProgram.make_text(0) == ""
+    end
+
+    @testset "small whole numbers" begin
+        @test ForeignProgram.touch_pixels(-2.5, 7.2) === (Int32(-3), Int32(8), 0xffffffff)
+        @test_throws InexactError ForeignProgram.touch_pixels(1.0e10, 7.2)
     end
 end
 
