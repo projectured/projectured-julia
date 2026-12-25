@@ -63,7 +63,8 @@ const SESSION_CODE = """
     request_path, input, work = ARGS
     requests = tempname(); write(requests, "times 1\\nstop\\n")
     $RUN_TESTS_CODE
-    run_work() = work == "tests" ? run_tests() : redirect_stdout(() -> Base.invokelatest($PROGRAM_NAME.run_program, [input, requests]), devnull)
+    # A test can print, and the command reads only the lines of this session.
+    run_work() = redirect_stdout(work == "tests" ? run_tests : () -> Base.invokelatest($PROGRAM_NAME.run_program, [input, requests]), devnull)
     run_work(); run_work()
     println("ready")
     lines = open(request_path)
