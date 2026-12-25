@@ -311,6 +311,27 @@ function find_free_name(name::Symbol, x, names)
     return first(Iterators.filter(is_free, (Symbol(name, number) for number in Iterators.countfrom(2))))
 end
 
+"""
+The head of a method with a name for each argument `::T` whose type `T` is `Type{D}` with a type
+parameter `D`, and these names. The body then can use the argument in the place of `D`.
+"""
+function name_type_arguments(c::Conversion, signature, form::Expr)
+    names = Symbol[]
+    arguments = map(signature.args) do argument
+        get_head(argument) === :(::) && is_unnamed(argument) && find_parameter_of_type(c, argument) !== nothing || return argument
+        push!(names, find_free_name(:type, form, names))
+        return Expr(:(::), last(names), argument.args[end])
+    end
+    return Expr(signature.head, arguments...), names
+end
+
+"The type parameter `D` of an argument with the type `Type{D}`, or `nothing`."
+function find_parameter_of_type(c::Conversion, argument)
+    type = argument.args[end]
+    get_head(type) === :curly && length(type.args) == 2 && haskey(c.type_variables, type.args[2]) && compute_type(c, type.args[1]) === Type || return nothing
+    return type.args[2]
+end
+
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
     signature = name_open_parameters(c, Expr(:function, name_foreign_arguments(c, form), form.args[2:end]...), thing)
@@ -331,6 +352,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     end
     body = length(form.args) == 2 ? form.args[2] : nothing
     callee = signature.args[1]
+    signature, type_names = name_type_arguments(c, signature, form)
     names = find_argument_names(signature)
     get_head(callee) === :(::) && append!(names, find_names_of_argument(callee))
     c.shared_names = find_shared_names(form)
@@ -340,6 +362,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
         result = result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type))
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
+        head_place = length(c.lines)
         append!(c.lines, indent_lines(start))
         foreach(name -> name_keyword_list!(c, body, name), find_keyword_lists(signature))
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
@@ -348,6 +371,11 @@ function write_method!(c::Conversion, form::Expr, thing)
         write_block!(c, body, is_test ? nothing : :return)
         is_test && write_line!(c, "    return true")
         write_line!(c, "end")
+        # A name that the method does not use stays out of its text.
+        for name in type_names
+            is_used = any(line -> occursin(Regex(string("\\b", name, "\\b")), line), c.lines[head_place+1:end])
+            is_used || (c.lines[head_place] = replace(c.lines[head_place], string(name, "::Type{") => "::Type{"))
+        end
         return counts
     end
 end
@@ -387,21 +415,27 @@ function name_keyword_list!(c::Conversion, body, name::Symbol)
 end
 
 """
-The type parameters that are the type of an argument in each call, with the names of these
-arguments. In `f(a::T, b::T) where {T}`, `T` is always `typeof(a)`. In `f(a::T, items::Vector{T})`
-it can be a type above it. Giulia does not take `T` as a value where only the run knows it, and it
-takes `typeof(a)`.
+The type parameters that the method can compute from an argument, with the text for it. In
+`f(a::T, b::T) where {T}`, `T` is always `typeof(a)`. In `f(a::T, items::Vector{T})` it can be a
+type above it. In `f(type::Type{T})`, `T` is always `type`. Giulia does not take `T` as a value
+where only the run knows it, and it takes these texts.
 """
 function find_typed_arguments(c::Conversion, signature, body)
     arguments = signature.args[2:end]
     is_plain(argument, name) = get_head(argument) === :(::) && length(argument.args) == 2 && argument.args[1] isa Symbol && argument.args[2] === name
     changed = find_scope_names(body; is_deep = true).assigned
     found = Dict{Symbol, String}()
+    is_free(argument) = !(argument.args[1] in changed) && haskey(c.locals, argument.args[1])
     for name in keys(c.type_variables)
+        types = filter(argument -> get_head(argument) === :(::) && !is_unnamed(argument) && argument.args[1] isa Symbol && find_parameter_of_type(c, argument) === name && is_free(argument), arguments)
+        if !isempty(types)
+            found[name] = c.locals[types[1].args[1]]
+            continue
+        end
         users = filter(argument -> mentions_name(argument, (name,)), arguments)
         !isempty(users) && all(user -> is_plain(user, name), users) && !mentions_name(signature.args[1], (name,)) || continue
-        user = findfirst(user -> !(user.args[1] in changed) && haskey(c.locals, user.args[1]), users)
-        user === nothing || (found[name] = c.locals[users[user].args[1]])
+        user = findfirst(is_free, users)
+        user === nothing || (found[name] = string("typeof(", c.locals[users[user].args[1]], ")"))
     end
     return found
 end

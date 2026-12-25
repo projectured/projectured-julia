@@ -272,6 +272,11 @@ function test_forms()
         @test SampleProgram.add_mark("a") == "<a" && SampleProgram.show_short(Any[1, "a"]) == "Any[1, \"a\"]"
     end
 
+    @testset "a type as an argument" begin
+        @test SampleProgram.check_shelves(Any[String, Union{Nothing, Int}, Any]) == Any["each", "none", "each", "none", "last", "each"]
+        @test [SampleProgram.describe_type(type) for type in Any[SampleProgram.Box, Int]] == [(SampleProgram.Box, 1, :Box), (Int, 0, :Int64)]
+        @test SampleProgram.make_type_list(Any, 1) == Any[1] && SampleProgram.name_type(Int, 2) == (2, Int)
+    end
     @testset "lists as arguments" begin
         @test SampleProgram.count_others(1) === (1, 0) && SampleProgram.count_others("a", 2, "b") == ("a", 2)
         @test SampleProgram.count_all([4, 5, 6]) === (4, 2) && SampleProgram.count_twice([4, 5], "x") == ("x", 4)
