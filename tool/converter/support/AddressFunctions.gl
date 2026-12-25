@@ -1,7 +1,8 @@
 # The function that gives C the address of a value.
 
 # The value itself: C takes a `Ref`, an array, a text and an address as they are. A type of the program with an address has a method of its own.
-function unsafe_convert(::Type{Ptr{T}}, value::A) where {T, A}
+# The type parameter stands for the whole type of the address: a call that selects its method in the run takes no `Type{Ptr{T}}`.
+function unsafe_convert(::Type{P}, value::A) where {P, A}
     return value
 end
 
