@@ -1444,6 +1444,7 @@ The 127 test sets have 254 checks. All of them pass in Julia.
 |---|---:|---:|---:|---:|
 | 5d3e31b6d, the second shared entry of repairs (2026-12-25) | 57 (120 checks) | 70 | 0 | 0 |
 | the branch `own-property`, 89293d82c, with a trial copy of the converter | 62 (129 checks) | 63 | 2 | 0 |
+| the branch `open-property`, a23272528, with the same trial copy | 64 (131 checks) | 63 | 0 | 0 |
 
 A test waits when Giulia does not have a method that the test calls. **No test gives another result than Julia.**
 
@@ -1455,7 +1456,7 @@ A test waits when Giulia does not have a method that the test calls. **No test g
 - **The own `getproperty` and `setproperty!`.** Each document type has them.
 - **The constructors of the documents.** They need `new{typeof(a), typeof(b)}(a, b)`, and a union of types as a value.
 - **`get_stored_value`.** Each constructor calls it. It needs `eachindex`, `eltype`, `isassigned`, `isbitstype` and `map` of the library. In one key press it gets 6,031 values, and none of them is a `Vector` or a named tuple (counted in Julia).
-- **An own `getproperty` where only the run knows the struct.** The two tests that stop need it: `get_iomap_projection` and `_project_output_cell`.
+- **An own `getproperty` where only the run knows the struct.** The two tests that stop need it: `get_iomap_projection` and `_project_output_cell`. The branch `open-property` has it, and both pass there.
 - **`==` with a written result type.** With own properties, Giulia needs `::Bool` for an own `==` that compares open values. The converter does not write it yet.
 - **`Val`.** Only `find_palette` and `get_palette(::Val{:radix})` need it.
 
