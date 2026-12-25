@@ -31,6 +31,9 @@ function read_code_parts(folder)
     return (; code, data, names)
 end
 
+"The two fonts that the program reads. They stand outside of the folder of the executable, at their place in the packages."
+const FONT_FILES = ["UbuntuMono-R.ttf", "UbuntuMono-B.ttf"]
+
 "The size of files without the names for a debugger. The files stay as they are."
 function compute_stripped_size(files)
     copied = tempname()
@@ -62,6 +65,8 @@ end
 "The rows of the size for one way to an executable. The archive is `tar` with `zstd -19`."
 function measure_size(program::JuliaProgram, way::Symbol, label)
     bundle, files = get_bundle_folder(program, way), get_program_files(program, way)
+    # A run keeps machine code in this folder. A person does not get it.
+    rm(joinpath(bundle, "share", "julia", "cache"); recursive = true, force = true)
     archive = tempname() * ".tar.zst"
     run(pipeline(`tar -c -C $(dirname(bundle)) $(basename(bundle))`, `zstd -q -19 -T2 -o $archive`))
     parts = read_code_parts(bundle)
@@ -69,7 +74,8 @@ function measure_size(program::JuliaProgram, way::Symbol, label)
         "the executable, with its image" => sum(filesize, files),
         "the executable without the names for a debugger" => compute_stripped_size(files), "the folder that a person gets" => compute_folder_size(bundle),
         "the archive" => filesize(archive), "machine code in the folder" => parts.code, "data in the folder" => parts.data,
-        "names in the folder" => parts.names, ("the folder: $name" => size for (name, size) in measure_folder_parts(program, way))...]]
+        "names in the folder" => parts.names, ("the folder: $name" => size for (name, size) in measure_folder_parts(program, way))...,
+        "the fonts that the program reads, beside the folder" => sum(name -> filesize(joinpath(program.source, "asset", "font", name)), FONT_FILES)]]
     rm(archive)
     return rows
 end
