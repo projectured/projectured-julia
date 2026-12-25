@@ -53,7 +53,7 @@ function write_part_target!(c::Conversion, inner, part)
         return first(last(inner))
     elseif get_head(part) === :...
         add_reason!(c, :splat_in_target)
-        return write_part_target!(c, inner, part.args[1])
+        return string(write_part_target!(c, inner, part.args[1]), "...")
     elseif get_head(part) === :(::)
         add_reason!(c, :type_assertion)
         write_type!(c, part.args[2])

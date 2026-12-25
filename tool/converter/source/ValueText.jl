@@ -213,7 +213,7 @@ function write_expression!(c::Conversion, x::Expr)::String
         return is_name ? write_value!(c, items[1]) : temporary
     end
     head === :kw && return write_value!(c, items[2])
-    head === :... && return add_form!(c, :splat_in_list, "items", items[1])
+    head === :... && (add_reason!(c, :splat_in_list); return string(write_value!(c, items[1]), "..."))
     head in (:quote, :inert, :copyast, :$) && return add_form!(c, :code_as_value, ":(a + b)")
     head === :typed_vcat && has_support(c, "append_part!") && !any(item -> get_head(item) in (:row, :...), items) && return write_joined_list!(c, items[1], items[2:end])
     head in (:vcat, :hcat, :row, :nrow, :typed_vcat, :typed_hcat, :ncat, :typed_ncat) && return add_form!(c, :matrix, "[1 2]", items...)

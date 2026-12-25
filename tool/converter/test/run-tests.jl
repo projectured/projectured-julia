@@ -92,6 +92,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test keys(get_sample(:pack_parts).reasons) == Set([Reason(:library_type, "Tuple(items)")])
         # Each place of `...` has its own reason, and a list in a tuple has none.
         @test [get_kinds(get_sample(name)) for name in (:get_largest_part, :add_last, :get_rest)] == [[:splat], [:splat_in_list], [:splat_in_target]]
+        @test occursin("return [items..., last]\n", get_sample(:add_last).text) && occursin("first, rest... = items\n", get_sample(:get_rest).text)
         @test sort(get_kinds(get_sample(:repeat_text))) == [:keyword_splat, :variable_arguments]
         @test is_accepted(get_sample(:measure_scaled))
         @test get_sample(:measure_scaled).definition.line == 27         # the line of the method, and not of its docstring
