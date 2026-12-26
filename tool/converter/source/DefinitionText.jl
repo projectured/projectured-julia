@@ -504,12 +504,15 @@ function find_typed_arguments(c::Conversion, signature, body)
     return found
 end
 
+"The operations of the language whose methods always give a value of one type, with this type in Giulia. Julia does not find it when a part has an open type."
+const FIXED_RESULTS = Dict{Any, String}((==) => "Bool", isequal => "Bool", hash => "UInt64")
+
 """
 The result type of a method that needs a written one in Giulia, because it calls itself. It is
 the type that Julia finds for all values of the arguments, or `Any` when Giulia does not have it.
 A constructor of a struct with types in braces gets the struct without them.
 A method of a print has it at once, because the print of a part can reach the method itself.
-An own `==` gives a `Bool`, which Julia does not find when a part has an open type.
+A method of an operation of `FIXED_RESULTS` has the type of this table.
 A method that always throws gives no value in Giulia, and no caller can then use the value of
 another method of the function. With `Any` it can.
 """
@@ -518,7 +521,7 @@ function write_missing_result!(c::Conversion, thing, signature, body)
     is_own_function = thing !== nothing && is_own_thing(c.names, thing) && find_meaning(c.names, thing...).kind === :function
     is_own_function && !(thing in c.names.stopping) && !(STOPPING_BODY in c.forms) && ends_with_throw(c, body) && !has_return(body) && return "::Any"
     :result_type in c.forms || is_print || return ""
-    thing !== nothing && find_meaning(c.names, thing...).value in (==, isequal) && return "::Bool"
+    thing !== nothing && haskey(FIXED_RESULTS, find_meaning(c.names, thing...).value) && return string("::", FIXED_RESULTS[find_meaning(c.names, thing...).value])
     arguments = signature.args[2:end]
     has_keywords = any(argument -> get_head(argument) === :parameters, arguments)
     (thing === nothing || has_keywords) && return "::Any"

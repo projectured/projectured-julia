@@ -439,6 +439,8 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test startswith(convert_again(:apply, :result_type), "function apply(action::Function, value)::Any\n")
         # A constructor that gives values of more than one type gets the struct as its result.
         @test occursin("function Tile(key, shape)::Tile\n", convert_again(:Tile, :result_type))
+        form = :(Base.hash(box::Box, start::UInt) = error("no text"))
+        @test startswith(convert_definition(SAMPLE.names, Definition(:method, SampleProgram, "", 1, form, form, nothing), Set([:result_type])).text, "function Base.hash(box::Box, start::UInt64)::UInt64\n")
         @test occursin("a = value[1]\n    b = value[2]\n", convert_again(:take_open, :by_index))
         @test occursin("for temporary_1 in values\n        a = temporary_1[1]\n        b = temporary_1[2]\n", convert_again(:sum_pairs, :by_index))
         program = convert_program(SAMPLE_RULES, LIBRARY, "forms")

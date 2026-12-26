@@ -139,6 +139,8 @@ function judge_program!(answer::GiuliaAnswer, program::ConvertedProgram, command
     merge!(verdicts, answer.stopping_methods)
     append!(answer.stand_ins, sort!(collect(stand_ins); by = thing -> get_thing_key(program.names, thing)))
     folder === nothing || ask_command(command, ["save", TRIAL_BRANCH, folder])
+    # The next questions are only for a count, and a program with `stops` is for a run.
+    stops && return nothing
     good = filter(index -> verdicts[index].outcome in (:accepted, :blocked), kept)
     refused = [index for (index, converted) in enumerate(program.definitions) if can_send(converted) && !is_accepted(converted) && converted.definition.kind === :method]
     judge_definitions!(answer, program, refused, [good; refused], command; keeps_refused = true)

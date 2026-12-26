@@ -189,7 +189,7 @@ Giulia refuses it with one of these messages, the converter writes the other for
 
 | What Giulia says | The other form |
 |---|---|
-| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. An own `==` and an own `isequal` get `Bool`. A constructor whose exact type has no text gets the name of its struct. |
+| `f(Int) calls itself and has no written result type` | The result type that Julia finds for the method, or `Any`. An own `==` and an own `isequal` get `Bool`, and an own `hash` gets `UInt64`. A constructor whose exact type has no text gets the name of its struct. |
 | `only a tuple or an array gives its parts, value gives Any` | `a = value[1]` and `b = value[2]` in place of `a, b = value`. |
 | `parse needs a value of an exact type`, and the same for `tryparse` | `parse_integer(value)`, `tryparse_integer(value)` or `tryparse_float(value)`, which select their method when the program runs. |
 | `this array needs a value of an exact type`, for a list of variables such as `[a, b]` | `make_value_list(Any[a, b])`, which gives the list the type of its values. Two kinds of numbers become one, as in Julia. One difference: beside a `nothing`, the numbers keep their types. |
