@@ -229,6 +229,32 @@ function make_schema_type(base, ::Type{MCellVector{T}})::Type where {T}
     return CellVector{T}
 end
 
+# replaces ProjecturedKernel.ProjectionModule._scan_atomic!(p, doc, out) hash 2364fccd06c189ea
+# TEMPORARY until Giulia gives the names of the fields of a type without its braces, such as `TextString`. The names come from the type of the value, and they are the same.
+function _scan_atomic!(p, doc, out)
+    intype = _dtype(doc)
+    outtype = _dtype(out)
+    bound_field = nothing
+    bound_type = nothing
+    value_field = nothing
+    value_checkpoint = nothing
+    retype = nothing
+    for fname in fieldnames(typeof(out))
+        val = peek(getfield(out, fname))
+        if val isa Bound
+            bound_field = val.input
+            bound_type = val.type
+            value_field = fname
+            value_checkpoint = typeof(val.render)
+            retype = val.retype
+            setproperty!(out, fname, val.render)
+        elseif val isa Union{Collection,Project}
+            error("ProjectionTemplate: node markers are not yet supported (leaf-only)")
+        end
+    end
+    return AtomicWiring(intype, outtype, bound_field, bound_type, value_field, value_checkpoint, retype)
+end
+
 # replaces ProjecturedKernel.ProjectionModule._with_path_cells(node, cells::NamedTuple) hash c8e30dcf2dfa67ec
 # TEMPORARY until Giulia has a call of a type that only the run knows. `make_from_values` makes the node.
 function _with_path_cells(node, cells::NamedTuple)

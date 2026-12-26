@@ -1360,6 +1360,16 @@ Tint(red, green, blue) = Tint(red, green, blue, 1.0)
 make_tint(bytes, cover) = Tint((byte / 100 for byte in bytes)..., cover)
 join_tint(parts) = Tint(0.5, parts...)
 
+"A dictionary whose values are tuples with names. The key has an open type."
+function count_by_name(items)
+    entries = Dict{Any, NamedTuple}()
+    for item in items
+        entry = get!(() -> (name = item, count = 0), entries, item)
+        entries[item] = (name = item, count = entry.count + 1)
+    end
+    return [entries[item].count for item in items]
+end
+
 "One text from two texts whose types are open."
 join_open(left::AbstractString, right::AbstractString) = left * right
 

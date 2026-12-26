@@ -453,7 +453,8 @@ function test_forms()
         pairs = SampleProgram.list_shape_pairs((SampleProgram.Box => 1, SampleProgram.Slot => "a"))
         @test typeof(pairs) === Vector{Pair{Type, Any}} && pairs[1].first === SampleProgram.Box && pairs[2].second == "a"
     end
-    @testset "a list with two structs" begin
+    @testset "a list with two structs, and a dictionary of tuples" begin
+        @test SampleProgram.count_by_name(Any["a", 1, "a"]) == [2, 1, 2]
         @test length(SampleProgram.list_two_records("a", 2)) == 2 && SampleProgram.list_two_records("a", 2)[2] === SampleProgram.Envelope(2) && SampleProgram.list_two_notes("a", 2)[2].size == 3
         @test SampleProgram.write_item_type(SampleProgram.list_mixed_values(Any[1, 2])) == "Box" && SampleProgram.write_item_type(SampleProgram.list_mixed_values(Any[1, "a"])) == "Any"
     end
