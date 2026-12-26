@@ -398,11 +398,33 @@ has_support(c::Conversion, name::String) = name in c.names.library.support_names
 
 """
 The list `[first, last]`. A variable that a closure can change has an open type in Giulia, so there the
-list needs the type of its first value when the program runs. Values of two types are an error then.
+list gets the type of its values when the program runs.
 """
 function write_list!(c::Conversion, items)
-    is_open = :open_list in c.forms && all(item -> item isa Symbol && haskey(c.locals, item), items) && has_support(c, "narrow_list")
-    return string(is_open ? "narrow_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
+    has_two_structs(c, items) && has_support(c, "collect_shared") && return write_value!(c, Expr(:support, "collect_shared", Expr(:tuple, items...)))
+    is_open = :open_list in c.forms && all(item -> item isa Symbol && haskey(c.locals, item), items) && has_support(c, "make_value_list")
+    return string(is_open ? "make_value_list(Any[" : "[", join(write_elements!(c, items), ", "), is_open ? "])" : "]")
+end
+
+"""
+Whether the items of a list are calls that make values of different structs. Such a list has the nearest
+type above these structs in Julia, and `collect_shared` finds it when the program runs.
+"""
+has_two_structs(c::Conversion, items) = length(items) > 1 && all(item -> get_head(item) === :call, items) &&
+    (structs = [find_made_struct(c, item) for item in items]; !(nothing in structs) && !allequal(structs))
+
+"The struct that a call makes, without its braces, or `nothing`. The inference of Julia knows it for a function that makes always the same struct."
+function find_made_struct(c::Conversion, x::Expr)
+    meaning = find_global(c, x.args[1])
+    meaning === nothing && return nothing
+    if meaning.kind === :function
+        count_places = count(argument -> !(get_head(argument) in (:parameters, :kw)), x.args[2:end])
+        made = Base.infer_return_type(meaning.value, NTuple{count_places, Any})
+    else
+        made = meaning.value
+    end
+    plain = made isa Type ? Base.unwrap_unionall(made) : nothing
+    return plain isa DataType && isstructtype(plain) && is_own_module(c.names.rules, plain.name.module) ? plain.name.wrapper : nothing
 end
 
 "The texts of the elements of a list or a tuple, where `items...` gives each element of another list."
@@ -893,7 +915,7 @@ function write_library_call!(c::Conversion, meaning::Meaning, arguments)
     # Each value gets a call of its own, and the result is the count of all bytes. A sum can not be a statement in Giulia, and a call can.
     value === write && !has_splat && length(arguments) > 2 && arguments[1] isa Symbol &&
         return write_value!(c, foldl((left, right) -> Expr(:support, "add_counts", left, right), [Expr(:call, GlobalRef(Base, :write), arguments[1], part) for part in arguments[2:end]]))
-    value === write && :open_output in c.forms && !has_splat && length(arguments) == 2 && return write_value!(c, Expr(:support, "write_part", arguments...))
+    value === write && :open_output in c.forms && !has_splat && length(arguments) == 2 && return write_value!(c, Expr(:support, "write_open_value", arguments...))
     value === repr && (arguments = map(write_repr_context, arguments))
     if value in (===, !==, ==, !=) && length(arguments) == 2 && all(part -> is_typename_call(c, part), arguments)
         left, right = map(part -> write_plain_type!(c, part.args[2]), arguments)

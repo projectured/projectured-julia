@@ -131,11 +131,11 @@ function add_counts(first::Int, second::Int)::Int
 end
 
 # `write(io, value)`, when only the types of the values say whether the value is a character.
-function write_part(io::A, value::B)::Int where {A, B}
+function write_open_value(io::A, value::B)::Int where {A, B}
     return write(io, value)
 end
 
-function write_part(io::A, letter::Char)::Int where {A}
+function write_open_value(io::A, letter::Char)::Int where {A}
     return write(io, string(letter))
 end
 

@@ -1393,6 +1393,13 @@ Crate() = Crate{Any}()
 "Each pair gets the types of the list."
 list_shape_pairs(pairs) = collect(Pair{Type, Any}, pairs)
 
+"A list with two structs, and a list from a rule whose values have two types."
+list_two_records(name, size) = [Note(name, size), Envelope(size)]
+list_two_notes(name, size) = [Note(name, size), Note(name, size + 1)]
+list_mixed_values(items) = [item isa Int ? Box(item) : Note(item, 1) for item in items]
+"The type that a list has for its items."
+write_item_type(items) = string(nameof(eltype(items)))
+
 "Only the run knows the type `kind`, and the code in front of the call handles each value that comes."
 function build_shape(kind::Type, side)
     kind === Box && return Box(side)
