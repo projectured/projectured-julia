@@ -991,11 +991,13 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             @test numbers["10(Any, Union{Nothing,7})"] == compute_long_number("SampleProgram.describe(Any,Union{Nothing,SampleProgram.Label})")
             @test strip(read(joinpath(folder, "hash"), String)) == compute_files_hash(folder)
             # The library keeps its numbers, and a method that the program gives to its function gets one of its own.
+            isempty_number = "srfblqphax"
+            kept = minimum(setdiff(SAMPLE.names.library.long_numbers, [isempty_number]))
             write(joinpath(folder, "SampleProgram.gl"), "struct Texts₇\n    items₈::Vector{String}\nend\n\nfunction isempty₆(texts::Texts)\n    return 1\nend\n")
             write(joinpath(folder, "library.gl"), "function isempty₆(text::String)\n    return 1\nend\n")
-            write(joinpath(folder, "numbers"), "6 srfblqphax\n6(7) ffffffffff\n6(String) ezqn1mohv2\n7 bbbbbbbbbb\n8 cccccccccc\n")
+            write(joinpath(folder, "numbers"), "6 $isempty_number\n6(7) ffffffffff\n6(String) $kept\n7 bbbbbbbbbb\n8 cccccccccc\n")
             give_long_numbers!(SAMPLE.names, folder)
-            @test readlines(joinpath(folder, "numbers")) == ["6 srfblqphax", "6(7) " * compute_long_number("srfblqphax(SampleProgram.Texts)"), "6(String) ezqn1mohv2",
+            @test readlines(joinpath(folder, "numbers")) == ["6 $isempty_number", "6(7) " * compute_long_number("$isempty_number(SampleProgram.Texts)"), "6(String) $kept",
                 "7 " * compute_long_number("SampleProgram.Texts"), "8 " * compute_long_number("SampleProgram.Texts.items")]
             # A method of a type in braces has the type before its arguments, and so has a method of a value.
             write(joinpath(folder, "library.gl"), "")
@@ -1006,10 +1008,10 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 "7{#1}(#1, Int) " * compute_long_number("SampleProgram.Holder{#1}(#1,Int)")]
             # A method of a function of the language has the name of the function in place of a number.
             write(joinpath(folder, "SampleProgram.gl"), "struct Texts₇\n    items₈::Vector{String}\nend\n\nfunction Base.length(texts::Texts)\n    return 1\nend\n")
-            write(joinpath(folder, "numbers"), "==(7, 7) eeeeeeeeee\nlength(7) ffffffffff\nnotify(8) ezqn1mohv2\n7 bbbbbbbbbb\n8 cccccccccc\n")
+            write(joinpath(folder, "numbers"), "==(7, 7) eeeeeeeeee\nlength(7) ffffffffff\nnotify(8) $kept\n7 bbbbbbbbbb\n8 cccccccccc\n")
             give_long_numbers!(SAMPLE.names, folder)
             @test readlines(joinpath(folder, "numbers"))[1:3] == ["==(7, 7) " * compute_long_number("Base.==(SampleProgram.Texts,SampleProgram.Texts)"),
-                "length(7) " * compute_long_number("Base.length(SampleProgram.Texts)"), "notify(8) ezqn1mohv2"]
+                "length(7) " * compute_long_number("Base.length(SampleProgram.Texts)"), "notify(8) $kept"]
         end
     end
 
@@ -1462,12 +1464,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
             answer = ask_giulia(SAMPLE, abspath(ARGS[1]))
             @test isempty(answer.lost)
             @test isempty(find_differences(SAMPLE, answer))
-            # Only the checker of Giulia knows that the library has no `max` for these two types, and that `@inferred` asks for a value of an open type.
-            @test [index for index in findall(is_accepted, SAMPLE.definitions) if answer.verdicts[index].outcome === :refused] == [find_indices(:get_mixed); find_indices(:has_letter)]
-            @test join_reasons(SAMPLE, answer)[only(find_indices(:get_mixed))] == Dict(Reason(:library_method, "max(Int, Float64)") => 1)
+            # Only the checker of Giulia knows that the library has no `in` for these two types.
+            @test [index for index in findall(is_accepted, SAMPLE.definitions) if answer.verdicts[index].outcome === :refused] == find_indices(:has_letter)
             @test join_reasons(SAMPLE, answer)[only(find_indices(:has_letter))] == Dict(Reason(:library_method, "in(Char, String)") => 1)
             @test answer.verdicts[only(find_indices(:get_total))].outcome === :unknown          # it calls `prod`
-            @test all(name -> answer.verdicts[only(find_indices(name))].outcome === :accepted, (:get_gauge_level, :get_any_level, :make_shape, :Couple, :Tile, :have_equal_fields, :count_twice!))
+            @test all(name -> answer.verdicts[only(find_indices(name))].outcome === :accepted, (:get_mixed, :get_gauge_level, :get_any_level, :make_shape, :Couple, :Tile, :have_equal_fields, :count_twice!))
         end
 
         @testset "the run of a day" begin
