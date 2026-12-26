@@ -11,6 +11,9 @@
 #
 # The type of an argument, the type of a field and a type in a list of types make no value. For
 # them alone the part takes the definition of the type, but no method that makes or takes a value of it.
+#
+# Giulia refuses a call of a function that has no method for the count of the values. So when each
+# method for a call stays out, the part takes them all, although none of them can run.
 
 """
 The definitions that the tests `tests` reach, by their places in the program. `tests` are the
@@ -36,7 +39,11 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
     # structs of the part that have none, so nothing calls the constructors inside them.
     part = Set(roots); reached = Set{Thing}(); named = Set{Thing}(); without_value = Set{Int}(); signatures = Dict{Int, Any}()
     get_signature(index) = get!(() -> compute_signature_type(definitions[index].definition), signatures, index)
-    can_run(index) = definitions[index].definition.kind !== :method || can_have_value(program.names, get_signature(index), reached; named)
+    # The list constructor makes a value of the type of another value, so its method for a type needs a value of the type and not only its name.
+    constructor = program.names.rules.list_constructor
+    constructor_thing = constructor === nothing ? nothing : (constructor.owner, constructor.name)
+    can_run(index) = definitions[index].definition.kind !== :method ||
+        can_have_value(program.names, get_signature(index), reached; named = constructor_thing !== nothing && definitions[index].thing == constructor_thing ? reached : named)
     waiting = copy(roots)
     while true
         while !isempty(waiting)
@@ -59,8 +66,21 @@ function find_test_part(program::ConvertedProgram, tests::Vector{Symbol})
         for index in without_name
             index in part || !names_own_type(program.names, get_signature(index)) || !can_run(index) || (push!(part, index); push!(waiting, index))
         end
+        isempty(waiting) || continue
+        append!(waiting, find_methods_of_calls(definitions, by_thing, part))
         isempty(waiting) && return sort!(collect(part))
+        union!(part, waiting)
     end
+end
+
+"The methods for each call in `part` that has no method there with the count of its values. `by_thing` has the places of the definitions of each thing."
+function find_methods_of_calls(definitions::Vector{ConvertedDefinition}, by_thing::Dict{Thing, Vector{Int}}, part::Set{Int})
+    found = Set{Int}()
+    for need in Set(need for index in part for need in definitions[index].needs if need.count >= 0)
+        fitting = [index for index in get(by_thing, need.thing, ()) if definitions[index].definition.kind === :method && need.count in definitions[index].counts]
+        any(in(part), fitting) || union!(found, fitting)
+    end
+    return found
 end
 
 "Add a thing to `reached`, and for a type also each type of the program above it, because a value of the type is a value of these types too."

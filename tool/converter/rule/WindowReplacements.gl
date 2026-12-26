@@ -155,3 +155,14 @@ end
 function OpenContextMenuOperation(layers, source, point, placement)
     return OpenContextMenuOperation(layers::Vector{Tuple{String,Document,Int}}, source::Reference, point::Union{Nothing,Tuple{Int,Int}}, placement, false)
 end
+
+# replaces ProjecturedPlatform.GraphicsModule.map_operation_position(operation::OpenContextMenuOperation, move) hash 6f1b18a4267504ca
+# Giulia does not call an open function with the parts of a tuple as its arguments.
+function map_operation_position(operation::OpenContextMenuOperation, move)
+    point = operation.point
+    if point === nothing
+        return operation
+    end
+    x, y = move(point[1], point[2])
+    return OpenContextMenuOperation(operation.layers, operation.source, (Int(x), Int(y)), operation.placement, operation.selected)
+end

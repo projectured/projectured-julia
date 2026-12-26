@@ -315,6 +315,9 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         # Julia computes the value of a type function, when the code names each type.
         @test occursin("return Texts\n", get_sample(:get_changed_type).text) && occursin("return Box\n", get_sample(:get_kept_type).text)
         @test occursin("return get_stored_type(typeof(value))\n", get_sample(:get_run_type).text)
+        # A method that gives a type for a type makes no value of it.
+        label_type = SAMPLE.definitions[only(index for index in find_indices(:get_stored_type) if occursin("Label", SAMPLE.definitions[index].text))]
+        @test any(need -> need.count == TYPE_ONLY && need.thing[2] === :Texts, label_type.needs) && !any(need -> need.count == -1 && need.thing[2] === :Texts, label_type.needs)
         @test occursin("for place in 1:fieldcount(typeof(value))\n        sum = hash(getfield(value, place), sum)\n", get_sample(:hash_fields).text)
         @test occursin("    right = ChainEnd()\n    place = length(list)\n    while (place > 0)\n        left = list[place]\n        right = ChainLink(left, right)\n        place = (place - 1)\n    end\n", get_sample(:make_chain).text)
         @test occursin("        text = string(text, item)\n", get_sample(:join_backwards).text)
@@ -779,16 +782,21 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test [compute_slot(BOXES.definitions[index]) for index in find_indices(:get_area, BOXES)] == ["get_area(Box)", "get_area(Square)"]
         @test_throws ErrorException convert_program(SAMPLE_RULES, LIBRARY, "no part")
         # A type of a list gives the part its definition, and no method that makes a value of it.
-        whole = [BOXES.definitions; filter(converted -> converted.thing == (SampleProgram, :Drawer), SAMPLE.definitions)]
+        added = [(SampleProgram, name) for name in (:Drawer, :put_item!, :Note, :make_from_list)]
+        whole = [BOXES.definitions; filter(converted -> converted.thing in added, SAMPLE.definitions)]
         start = only(find_indices(:test_boxes, BOXES))
-        list_drawer_kinds(count) = begin
+        list_kinds(name::Symbol, needs::Pair...) = begin
             old = whole[start]
-            needs = union(old.needs, [Need((SampleProgram, :Drawer), count)])
-            definitions = [whole[1:start-1]; ConvertedDefinition(old.definition, old.thing, old.counts, old.text, old.reasons, needs, old.forms); whole[start+1:end]]
+            all_needs = union(old.needs, [Need((SampleProgram, needed), count) for (needed, count) in needs])
+            definitions = [whole[1:start-1]; ConvertedDefinition(old.definition, old.thing, old.counts, old.text, old.reasons, all_needs, old.forms); whole[start+1:end]]
             part = find_test_part(ConvertedProgram(BOXES.names, definitions, String[], nothing, BOXES.replacements), [:test_boxes])
-            return [definitions[index].definition.kind for index in part if definitions[index].thing == (SampleProgram, :Drawer)]
+            return Set(definitions[index].definition.kind for index in part if definitions[index].thing == (SampleProgram, name))
         end
-        @test list_drawer_kinds(TYPE_ONLY) == [:struct] && Set(list_drawer_kinds(-1)) == Set([:struct, :method])
+        @test list_kinds(:Drawer, :Drawer => TYPE_ONLY) == Set([:struct]) && list_kinds(:Drawer, :Drawer => -1) == Set([:struct, :method])
+        # No value can go to `put_item!`, but Giulia refuses its call when the function has no method.
+        @test !(:method in list_kinds(:put_item!, :put_item! => -1)) && :method in list_kinds(:put_item!, :put_item! => 2)
+        # The list constructor makes a value of the type of another value.
+        @test !(:method in list_kinds(:make_from_list, :make_from_list => -1, :Note => TYPE_ONLY)) && :method in list_kinds(:make_from_list, :make_from_list => -1, :Note => -1)
         # The part names a test that only Julia runs. The converter does not take it, and the report names it.
         @test occursin("so only Julia runs them, and no count here has them: `test_other()`.", sprint(write_report, BOXES, GiuliaAnswer("0000000", make_verdicts(BOXES), String[])))
         wrong = ProgramRules("the sample program", SAMPLE_RULES.root, SAMPLE_RULES.packages, SAMPLE_RULES.entries, SAMPLE_RULES.area_of;
@@ -1334,7 +1342,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
                 record = open(read_day_record, joinpath(folder, "day-record.tsv"))
                 counts = count_day(record, "forms")
                 @test [test.name => test.fault for test in record.tests if test.part == "forms" && test.giulia != "passed"] == []        # each form gives the result of Julia
-                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (45, 45, 295, 295)
+                @test (counts.tests, counts.same, counts.checks, counts.same_checks) == (45, 45, 296, 296)
                 counts = count_day(record, "boxes")
                 @test (counts.tests, counts.running, counts.same, counts.checks, counts.same_checks) == (5, 4, 4, 14, 13)
                 report = read(joinpath(folder, "day-report.md"), String)

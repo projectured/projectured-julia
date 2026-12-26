@@ -351,6 +351,17 @@ function find_parameter_of_type(c::Conversion, argument)
     return type.args[2]
 end
 
+"Whether a method takes only types and gives a type, as `find_frame_type(::Type{Box}) = Frame` does. Such a method makes no value of the type that it gives."
+function gives_type_for_types(c::Conversion, signature, body)
+    arguments = signature.args[2:end]
+    is_type_argument(argument) = get_head(argument) === :(::) && get_head(argument.args[end]) === :curly && compute_type(c, argument.args[end].args[1]) === Type
+    !isempty(arguments) && all(is_type_argument, arguments) || return false
+    lines = get_head(body) === :block ? filter(line -> !(line isa LineNumberNode), body.args) : Any[body]
+    length(lines) == 1 || return false
+    given = get_head(lines[1]) === :return ? lines[1].args[1] : lines[1]
+    return given isa Union{Symbol, GlobalRef, Type} || get_head(given) in (:curly, :.)
+end
+
 "Write a method, and give the counts of values that it takes."
 function write_method!(c::Conversion, form::Expr, thing)
     signature = name_open_parameters(c, Expr(:function, name_foreign_arguments(c, form), form.args[2:end]...), thing)
@@ -389,7 +400,8 @@ function write_method!(c::Conversion, form::Expr, thing)
         merge!(empty!(c.typed_arguments), find_typed_arguments(c, signature, body))
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
-        is_test || write_test_scope!(() -> write_block!(c, body, :return), c, thing)
+        write_body() = write_test_scope!(() -> write_block!(c, body, :return), c, thing)
+        is_test || (gives_type_for_types(c, signature, body) ? name_types_only!(write_body, c) : write_body())
         is_test && write_test_scope!(c, thing) do
             write_block!(c, body, nothing)
             write_line!(c, "    return true")
