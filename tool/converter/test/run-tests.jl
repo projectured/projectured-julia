@@ -19,7 +19,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, restore_stopped_methods!, write_stopping_method, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names, has_result_type, TrialProgram,
     send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, read_operation_slot,
-    find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names, TYPE_ONLY, find_test_part, ConvertedDefinition, ConvertedProgram
+    find_element_type, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
 
 const SMALL_LIBRARY = add_support_files!(read_library_files(joinpath(@__DIR__, "library")), SUPPORT_FOLDER)
 const LIBRARY = isempty(ARGS) ? SMALL_LIBRARY : read_giulia_library(ARGS[1])
@@ -317,7 +317,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test occursin("return get_stored_type(typeof(value))\n", get_sample(:get_run_type).text)
         # A method that gives a type for a type makes no value of it.
         label_type = SAMPLE.definitions[only(index for index in find_indices(:get_stored_type) if occursin("Label", SAMPLE.definitions[index].text))]
-        @test any(need -> need.count == TYPE_ONLY && need.thing[2] === :Texts, label_type.needs) && !any(need -> need.count == -1 && need.thing[2] === :Texts, label_type.needs)
+        @test any(need -> need.count == LISTED_TYPE && need.thing[2] === :Texts, label_type.needs) && !any(need -> need.count == -1 && need.thing[2] === :Texts, label_type.needs)
         @test occursin("for place in 1:fieldcount(typeof(value))\n        sum = hash(getfield(value, place), sum)\n", get_sample(:hash_fields).text)
         @test occursin("    right = ChainEnd()\n    place = length(list)\n    while (place > 0)\n        left = list[place]\n        right = ChainLink(left, right)\n        place = (place - 1)\n    end\n", get_sample(:make_chain).text)
         @test occursin("        text = string(text, item)\n", get_sample(:join_backwards).text)
@@ -782,21 +782,28 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test [compute_slot(BOXES.definitions[index]) for index in find_indices(:get_area, BOXES)] == ["get_area(Box)", "get_area(Square)"]
         @test_throws ErrorException convert_program(SAMPLE_RULES, LIBRARY, "no part")
         # A type of a list gives the part its definition, and no method that makes a value of it.
-        added = [(SampleProgram, name) for name in (:Drawer, :put_item!, :Note, :make_from_list)]
+        added = [(SampleProgram, name) for name in (:Drawer, :put_item!, :Note, :make_from_list, :Label, :get_stored_type)]
         whole = [BOXES.definitions; filter(converted -> converted.thing in added, SAMPLE.definitions)]
         start = only(find_indices(:test_boxes, BOXES))
+        texts = Ref(String[])
         list_kinds(name::Symbol, needs::Pair...) = begin
             old = whole[start]
             all_needs = union(old.needs, [Need((SampleProgram, needed), count) for (needed, count) in needs])
             definitions = [whole[1:start-1]; ConvertedDefinition(old.definition, old.thing, old.counts, old.text, old.reasons, all_needs, old.forms); whole[start+1:end]]
             part = find_test_part(ConvertedProgram(BOXES.names, definitions, String[], nothing, BOXES.replacements), [:test_boxes])
+            texts[] = [definitions[index].text for index in part if definitions[index].thing == (SampleProgram, name)]
             return Set(definitions[index].definition.kind for index in part if definitions[index].thing == (SampleProgram, name))
         end
         @test list_kinds(:Drawer, :Drawer => TYPE_ONLY) == Set([:struct]) && list_kinds(:Drawer, :Drawer => -1) == Set([:struct, :method])
         # No value can go to `put_item!`, but Giulia refuses its call when the function has no method.
         @test !(:method in list_kinds(:put_item!, :put_item! => -1)) && :method in list_kinds(:put_item!, :put_item! => 2)
+        @test occursin("no code of the part makes a value for ", only(texts[]))
+        @test :method in list_kinds(:put_item!, :put_item! => 2, :Drawer => -1) && !occursin("no code of the part", only(texts[]))
+        # Only a type that is a value itself can go to a method for this type.
+        has_label_method(count) = (list_kinds(:get_stored_type, :get_stored_type => -1, :Label => count); any(contains("Type{Label}"), texts[]))
+        @test !has_label_method(TYPE_ONLY) && has_label_method(LISTED_TYPE)
         # The list constructor makes a value of the type of another value.
-        @test !(:method in list_kinds(:make_from_list, :make_from_list => -1, :Note => TYPE_ONLY)) && :method in list_kinds(:make_from_list, :make_from_list => -1, :Note => -1)
+        @test !(:method in list_kinds(:make_from_list, :make_from_list => -1, :Note => LISTED_TYPE)) && :method in list_kinds(:make_from_list, :make_from_list => -1, :Note => -1)
         # The part names a test that only Julia runs. The converter does not take it, and the report names it.
         @test occursin("so only Julia runs them, and no count here has them: `test_other()`.", sprint(write_report, BOXES, GiuliaAnswer("0000000", make_verdicts(BOXES), String[])))
         wrong = ProgramRules("the sample program", SAMPLE_RULES.root, SAMPLE_RULES.packages, SAMPLE_RULES.entries, SAMPLE_RULES.area_of;
@@ -908,7 +915,7 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test fill_type_names(SAMPLE.names, InteractiveUtils, "return TYPE_NAMES(subtypes, SampleProgram.Shape)") == "return Type[Box, Room, Square, Triangle]"
         # The list needs the types, and not the methods that make their values.
         listed = use_replacement(SAMPLE.names, equal, make_use("function Base.:(==)(a::Box, b::Box)\n    return length(TYPE_NAMES(tuple, SampleProgram.Label)) == 1\nend"))
-        @test occursin("length(Type[Label]) == 1", listed.text) && Need((SampleProgram, :Label), TYPE_ONLY) in listed.needs && !(Need((SampleProgram, :Label), -1) in listed.needs) && Need((SampleProgram, :Box), -1) in listed.needs
+        @test occursin("length(Type[Label]) == 1", listed.text) && Need((SampleProgram, :Label), LISTED_TYPE) in listed.needs && !(Need((SampleProgram, :Label), -1) in listed.needs) && Need((SampleProgram, :Box), -1) in listed.needs
         report = sprint(write_replacements, changed, GiuliaAnswer("0000000", make_verdicts(changed), String[]))
         @test occursin("| `SampleProgram.get_label_size(label::Label)` | **old** | `$(get_use(changed).hash)` |", report)
         # Giulia can refuse the text of a replacement too.

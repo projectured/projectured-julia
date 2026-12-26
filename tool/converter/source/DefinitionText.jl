@@ -111,7 +111,7 @@ function use_replacement(names::ProgramNames, converted::ConvertedDefinition, us
     text = fill_type_names(names, converted.definition.owner, plain)
     needs = find_named_things(names, replace(plain, TYPE_NAMES_MARK => ""))
     listed = setdiff(find_named_things(names, text), needs)                         # the types of a list
-    union!(needs, [Need(need.thing, TYPE_ONLY) for need in listed])
+    union!(needs, [Need(need.thing, LISTED_TYPE) for need in listed])
     replaced = ConvertedDefinition(converted.definition, converted.thing, something(find_text_counts(text), converted.counts), text, Dict{Reason, Int}(), needs, Set([:replacement]))
     if converted.thing === nothing                 # the call of a value has its type and its arguments in the slot, and no name
         slot = compute_slot(converted)
@@ -391,7 +391,7 @@ function write_method!(c::Conversion, form::Expr, thing)
     return write_in_scope!(c, :method, body; arguments = names) do
         name = write_method_name!(c, callee, thing)
         (arguments, counts), start = capture_lines!(() -> write_signature!(c, signature.args[2:end]), c)
-        result = result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type))
+        result = name_types_only!(() -> result_type === nothing ? write_missing_result!(c, thing, signature, body) : string("::", write_type!(c, result_type)), c)
         write_line!(c, string("function ", name, "(", arguments, ")", result, isempty(parameters) ? "" : string(" where {", join(parameters, ", "), "}")))
         head_place = length(c.lines)
         append!(c.lines, indent_lines(start))
@@ -401,7 +401,7 @@ function write_method!(c::Conversion, form::Expr, thing)
         is_test = thing !== nothing && haskey(c.names.tests, thing)
         is_test && thing in c.names.foreign_tests && write_line!(c, "    declares(outside_effect)")
         write_body() = write_test_scope!(() -> write_block!(c, body, :return), c, thing)
-        is_test || (gives_type_for_types(c, signature, body) ? name_types_only!(write_body, c) : write_body())
+        is_test || (gives_type_for_types(c, signature, body) ? name_types_only!(write_body, c, LISTED_TYPE) : write_body())
         is_test && write_test_scope!(c, thing) do
             write_block!(c, body, nothing)
             write_line!(c, "    return true")

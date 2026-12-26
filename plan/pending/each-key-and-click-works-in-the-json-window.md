@@ -46,8 +46,16 @@ the program: Page Up, Page Down, Ctrl+A, Ctrl+. and Ctrl+Space, and a letter wit
   button down, so the program writes the held buttons into the move that waits (`hold_buttons!`).
 - **An event that differs runs one more time alone.** The time between two clicks comes from the clock of the computer. With 0.35 s between them, a double click is two single ones. So a slow computer can change
   such an event, and only a difference that stays counts.
-- **A list of types needs no constructor.** Giulia can not ask which types a program has, so the converter writes the list of the kinds for the Insert menu (`TYPE_NAMES`). The first form of it brought the
-  constructors of all 130 document types into the program: 6,757 definitions in place of 4,571. Now the list needs only the types (`TYPE_ONLY`).
+- **A type that is only named brings no value into the program.** Giulia can not ask which types a program has, so the converter writes the list of the kinds for the Insert menu (`TYPE_NAMES`). The first form
+  of it brought the code that makes each of the 130 documents into the program: 6,732 definitions in place of 4,593. Now the converter knows two more kinds of a need. `TYPE_ONLY` needs the definition of a type: the
+  type of an argument, of a field and of a result, and the head of a struct. `LISTED_TYPE` also needs the methods for the type: a type in a list, and a type that a method gives for another type. The window has 5,317
+  definitions now. The ones above 4,593 are the methods that the real editor runs for these kinds. The key press program has 6,887, and `main` has 7,376.
+- **A call keeps a method.** With fewer values in a part, all methods for a call can stay out, and Giulia refuses such a call. One of the two tests of the picture waited for this reason. So the part takes
+  these methods with a body that only stops. The first form took them with their own bodies, and the key press program grew to 18,837 definitions. Then Giulia reached its limit of 4 GB.
+- **Four processes of each language share the events.** Most of the time of an event is a wait: for the colours of the system and for the frames. With one process for Julia, the comparison needs about 16 minutes, and with
+  four 226 s.
+- **The tests have a job of their own in the daily run.** The run of 2026-12-26 needed 60 minutes for the reports, 12 for the tests of the converter and 44 for the reports with the newest Giulia. The window beside them goes
+  over the limit of 120 minutes. This run was red before the window started, so GitHub did not test the window yet. The red test is another one, and the session "Giulia converter 2" repairs it on its branch.
 
 ## Faults of the editor that the events found
 
@@ -57,3 +65,6 @@ Giulia gives the same result for each of them. This plan changes no source of th
   type `Cchar`, which is `Int8` here, so a byte above 127 throws an `InexactError`. The `catch` of the function gives `nothing`, and the letter is lost.
 - **A selection with Shift in a number or in a Boolean value throws `SelectionMismatchException`** in `_matched_selection` of
   [SelectionDefaults.jl](../../source/kernel/selection/SelectionDefaults.jl). Click into the number `100` of the example and press Shift+Right. A drag inside the number does the same.
+  Shift+Right makes the path `value[2]`, which is one digit. The check of a path (`_drop_terminal_cursor`) accepts a caret in a number, and not a part of the number. 60 of the 4,052 events end in this fault.
+
+The owner approved the repair of both on 2026-12-26, on a branch of its own after this work landed.

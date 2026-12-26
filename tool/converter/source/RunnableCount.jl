@@ -24,7 +24,7 @@ function find_runnable(program::ConvertedProgram, good::Set{Int}; needs_all::Boo
         for table in (types, constants)
             haskey(table, need.thing) && !(table[need.thing] in runnable) && return false
         end
-        need.count in (-1, TYPE_ONLY) && haskey(types, need.thing) && return true        # a use of the type calls no method
+        need.count in (-1, TYPE_ONLY, LISTED_TYPE) && haskey(types, need.thing) && return true        # a use of the type calls no method
         fitting = [index for index in get(methods, need.thing, ()) if need.count == -1 || need.count in program.definitions[index].counts]
         is_without_method = haskey(types, need.thing) || !is_own_thing(program.names, need.thing)
         isempty(fitting) && return is_without_method || haskey(constants, need.thing)

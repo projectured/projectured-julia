@@ -461,12 +461,18 @@ The converter takes the tests and each definition that they reach by the names i
 a reached function stays out when one of its arguments has a type whose values no code of
 the part can make.
 
-Some code names a type and makes no value of it: the type of an argument, the type of a field, the head of a struct and a list of types. The
-part then has the struct, but not its constructors and not what they call. So a table with the types of all documents does not bring the code of
-each document into the part. A method that takes only types and gives a type, such as `find_frame_type(::Type{Box}) = Frame`, makes no value of it either.
-The function of [ListConstructor.jl](../../tool/converter/source/ListConstructor.jl) makes a value of the type of another value, so its method for a type needs a value of this type in the part.
+Some code names a type and makes no value of it. There are two cases:
 
-Giulia refuses a call of a function that has no method for the count of the values. So when each method for a call would stay out, the part takes them all.
+- The type of an argument, of a field and of a result, and the head of a struct. The part then has the struct, but not its constructors and not what
+  they call.
+- A type in a list of types, and the type that a method gives for another type, as in `find_frame_type(::Type{Box}) = Frame`. The part then also has the
+  methods for this type, such as `get_title(::Type{Frame})`.
+
+So a table with the types of all documents does not bring the code that makes each document into the part. The function of
+[ListConstructor.jl](../../tool/converter/source/ListConstructor.jl) makes a value of the type of another value, so its method for a type needs a value of this type in
+the part.
+
+Giulia refuses a call of a function that has no method for the count of the values. So when each method for a call would stay out, the part takes them with a body that only stops.
 
 A name can reach much more than a run calls. A window with a JSON document reaches 18,900 definitions, because each
 step of the editor can name many functions. So a part can also have a `run_list`, which names [a list of
@@ -728,9 +734,12 @@ The converter leaves a session as it is when one of its variables has the name o
 with the newest `main` of this repository. It uses two versions of Giulia:
 
 1. **The fixed commit.** The file [giulia-commit](../../tool/converter/giulia-commit) names the commit of Giulia that the
-   table of the converter fits. The reports and the tests of the converter run with it, so a red result is a fault of this repository.
+   table of the converter fits. The reports and the tests run with it, so a red result is a fault of this repository.
 2. **The newest `main` of Giulia.** The run makes the same reports again. Their differences are the work for the
    next change of the table, and they make no run red.
+
+A run has two jobs beside each other. `The report of the day` makes the reports. `The tests of the converter` runs the tests of the converter, the small
+program with a window of SDL and the JSON editor in its window.
 
 The page of a run shows both day reports:
 

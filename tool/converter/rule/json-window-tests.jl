@@ -20,6 +20,9 @@ using .ConverterModule: ask_command, ask_giulia, compare_test_outcomes, put_prog
 const WINDOW_RULES = include(joinpath(@__DIR__, "JsonWindowRules.jl"))
 const FONT_FOLDER = realpath(joinpath(@__DIR__, "..", "..", "..", "asset", "font"))
 const INPUT_COUNT = 1000
+const EVENT_PROCESS_COUNT = 4
+const EVENT_PROGRAM = string("import SimpleDirectMediaLayer, ProjecturedKernel, ProjecturedPlatform, ProjecturedSDL, ProjecturedJSON, Logging; Logging.disable_logging(Logging.Error); ",
+    "include(", repr(joinpath(@__DIR__, "JsonWindow.jl")), "); JsonWindow.run_json_events(println, parse(Int, ARGS[1]), parse(Int, ARGS[2]))")
 
 # Giulia looks for a library in the folders of the system. These are the folders of the files that Julia uses.
 const LIBRARY_FOLDERS = SimpleDirectMediaLayer.LibSDL2.SDL2_ttf_jll.LIBPATH[]
@@ -50,22 +53,38 @@ function run_window_tests(giulia_file::String, folder::String)
     end
 end
 
+"The command that runs a part of the events in the editor in Julia. The last two arguments are the first event and the step, as for the executable."
+make_event_command(first::Int, step::Int) = `$(Base.julia_cmd()) --startup-file=no --heap-size-hint=1G --project=$(Base.active_project()) -e $EVENT_PROGRAM $first $step`
+
 """
-Send each key and click of `JsonWindowEvents.jl` to the executable `file` and to the editor in Julia, beside each other. The result has the two lines
-of each event that gives another document, another caret, another picture or another fault.
+Send each key and click of `JsonWindowEvents.jl` to the executable `file` and to the editor in Julia. `EVENT_PROCESS_COUNT` processes of each language share the
+events, and all work beside each other, because most of the time of an event is a wait. The result has the two lines of each event that gives another document,
+another caret, another picture or another fault.
 """
 function find_event_differences(file::String)
-    output = tempname()
-    process = run(pipeline(`$file 1 1`; stdout = output); wait = false)
-    expected = String[]
-    JsonWindow.run_json_events(text -> push!(expected, text), 1, 1)
-    success(process) || error("the executable stops after ", countlines(output), " of ", length(expected), " events")
-    lines = readlines(output)
-    length(lines) == length(expected) || error("the executable gives ", length(lines), " lines for ", length(expected), " events")
+    step = EVENT_PROCESS_COUNT
+    start(command) = (output = tempname(); (output = output, process = run(pipeline(command; stdout = output); wait = false)))
+    giulia_runs = [start(`$file $first $step`) for first in 1:step]
+    julia_runs = [start(make_event_command(first, step)) for first in 1:step]
+    count = length(JsonWindow.list_events())
+    lines, expected = join_event_lines(giulia_runs, count), join_event_lines(julia_runs, count)
     places = findall(expected .!= lines)
     # The time between two clicks comes from the clock, so a slow computer can make two clicks of a double click. So each of these events runs one more time alone.
-    rows = [(julia = run_event(place), giulia = readchomp(`$file $place $(length(expected))`)) for place in places[1:min(end, 20)]]
+    rows = [(julia = run_event(place), giulia = readchomp(`$file $place $count`)) for place in places[1:min(end, 20)]]
     return length(places) > 20 ? rows : filter(row -> row.julia != row.giulia, rows)
+end
+
+"The lines of all `count` events in their order, from the outputs of processes that each ran every n-th event."
+function join_event_lines(runs, count::Int)
+    lines = Vector{String}(undef, count)
+    for (first, (output, process)) in enumerate(runs)
+        places = first:length(runs):count
+        success(process) || error("the process ", process.cmd, " stops after ", countlines(output), " of ", length(places), " events")
+        part = readlines(output)
+        length(part) == length(places) || error("the process ", process.cmd, " gives ", length(part), " lines for ", length(places), " events")
+        lines[places] = part
+    end
+    return lines
 end
 
 function run_event(place::Int)
