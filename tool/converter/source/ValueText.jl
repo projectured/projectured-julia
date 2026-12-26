@@ -555,6 +555,15 @@ function write_range!(c::Conversion, parts)
     return join(map(write_end, parts, write_values!(c, parts)), ":")
 end
 
+"The code of `@something a b`: the first value that is not `nothing`. It computes a value only when each one before it is `nothing`."
+function make_first_something(c::Conversion, arguments)
+    something_call(value) = Expr(:call, GlobalRef(Base, :something), value)
+    length(arguments) == 1 && return something_call(arguments[1])
+    variable = make_variable!(c)
+    return Expr(:block, Expr(:(=), variable, arguments[1]),
+        Expr(:if, Expr(:call, :(===), variable, nothing), make_first_something(c, arguments[2:end]), something_call(variable)))
+end
+
 function write_call!(c::Conversion, x::Expr)::String
     callee = x.args[1]
     arguments = Any[argument for argument in x.args[2:end] if !(argument isa LineNumberNode)]
@@ -574,6 +583,7 @@ function write_call!(c::Conversion, x::Expr)::String
         if callee.name === Symbol("@assert") && length(arguments) in 1:2 && has_support(c, "AssertionError")
             return write_assertion!(c, arguments[1], length(arguments) == 2 ? arguments[2] : nothing)
         end
+        callee.name === Symbol("@something") && !isempty(arguments) && return write_value!(c, make_first_something(c, arguments))
         callee.name in LOG_MACROS && return "nothing"
         kind = get(MACRO_REASONS, callee.name, :library_macro)
         add_reason!(c, kind, callee.name)
@@ -1057,7 +1067,8 @@ end
 
 """
 An argument of a function that only goes through a list. A range, a tuple and a generator give a
-list with the same values. A `getindex` that takes each value is a closure.
+list with the same values. A `getindex` that takes each value is a closure. Giulia stops at the list
+`[a, b]` when `a` and `b` have an open type and values of different types, so only literals stand in such a list.
 """
 function simplify_iterated(c::Conversion, x, is_function::Bool)
     if is_function
@@ -1066,7 +1077,8 @@ function simplify_iterated(c::Conversion, x, is_function::Bool)
     end
     head = get_head(x)
     head === :call && is_colon(c, x.args[1]) && length(x.args) == 3 && has_support(c, "make_number_list") && return Expr(:support, "make_number_list", x.args[2:end]...)
-    head === :tuple && !isempty(x.args) && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args) && return Expr(:vect, x.args...)
+    head === :tuple && !isempty(x.args) && !any(part -> get_head(part) in (:parameters, :(=), :...), x.args) &&
+        return any(part -> part isa Union{Symbol, GlobalRef, Expr}, x.args) ? Expr(:ref, GlobalRef(Core, :Any), x.args...) : Expr(:vect, x.args...)
     head === :generator && return Expr(:hidden_list, Expr(:comprehension, x))
     return something(make_joined_list(c, x), x)
 end
