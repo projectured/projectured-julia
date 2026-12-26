@@ -503,6 +503,9 @@ end
 "Whether `x` is the `:` of a range. Inside a macro, it has the name of a module, as each other global name."
 is_colon(c::Conversion, x) = x === :(:) || x isa Union{Expr, GlobalRef} && has_meaning(c, x, Colon())
 
+"The text of the count of a new array. A list of one number gives a value with an open type the type `Int`."
+write_count!(c::Conversion, x) = x isa Int || !(:exact_count in c.forms) ? write_value!(c, x) : string("Int[", write_value!(c, x), "][1]")
+
 "The text `a:b` or `a:step:b`."
 function write_range!(c::Conversion, parts)
     write_end(value, text) = value isa Int || !(:exact_range in c.forms) ? text : string("Int[", text, "][1]")
@@ -544,12 +547,14 @@ function write_call!(c::Conversion, x::Expr)::String
     get_head(callee) === :curly && callee.args[1] === :new && return write_new!(c, string("new{", join((write_new_type!(c, part) for part in callee.args[2:end]), ","), "}"), arguments)
     named = find_named_parts(c, callee, arguments)
     named === nothing || return write_value!(c, named)
+    counted = :counted_call in c.forms ? make_counted_call(c, callee, arguments) : nothing
+    counted === nothing || return write_value!(c, counted)
     if get_head(callee) === :curly
         filled = mentions_name(callee, keys(c.locals)) ? nothing : write_dictionary(c, compute_type(c, callee), callee, arguments)
         filled === nothing || return write_value!(c, filled)
         mentions_name(callee, keys(c.locals)) || (arguments = make_set_items(compute_type(c, callee), arguments))
         type = mentions_name(callee, keys(c.locals)) ? write_type!(c, callee) : write_constructor!(c, compute_type(c, callee), arguments)
-        startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_value!(c, arguments[2]), ")")
+        startswith(type, "Vector{") && length(arguments) == 2 && arguments[1] === :undef && return string(type, "(undef, ", write_count!(c, arguments[2]), ")")
         startswith(type, "Vector{") && isempty(arguments) && return string(chop(type, head = 7, tail = 1), "[]")
         startswith(type, "Vector{") && length(arguments) == 1 && !(get_head(arguments[1]) in (:..., :parameters, :kw)) &&
             return write_value!(c, Expr(:call, GlobalRef(Base, :collect), callee.args[2], arguments[1]))

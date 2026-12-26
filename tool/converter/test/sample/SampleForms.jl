@@ -1336,6 +1336,27 @@ repeat_mark(count::Int) = get_mark() ^ count
 read_field(value, name) = getproperty(value, name)
 write_field!(value, name, part) = setproperty!(value, name, part)
 
+"The count of the new array has an open type."
+function list_open_items(items)
+    result = Vector{Any}(undef, length(items))
+    for (place, item) in enumerate(items)
+        result[place] = item
+    end
+    return result
+end
+
+"A colour. Its cover has a value when the call gives none."
+struct Tint
+    red::Float64
+    green::Float64
+    blue::Float64
+    cover::Float64
+end
+Tint(red, green, blue) = Tint(red, green, blue, 1.0)
+"Only the run knows how many values the list has."
+make_tint(bytes, cover) = Tint((byte / 100 for byte in bytes)..., cover)
+join_tint(parts) = Tint(0.5, parts...)
+
 find_field_place(value, name::Symbol) = Base.fieldindex(typeof(value), name, false)
 
 get_side(box::Box) = box.width

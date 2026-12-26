@@ -73,6 +73,8 @@ const REASON_ROWS = Dict{Symbol, ReasonRow}(
     :closure_before_value => ReasonRow("a closure that reads a variable before it has a value", "another form"),
     :global_state => ReasonRow("a global variable", "a rule of Giulia"),
     :open_loop => ReasonRow("a loop over a value with an open type", "C, step 4"),
+    :open_count => ReasonRow("a new array whose count has an open type", "C, step 4"),
+    :open_splat => ReasonRow("a call of a constructor with a list whose count only the run knows", "C, step 4"),
     :open_zip => ReasonRow("a `zip` with a list of an open type behind its first list", "C"),
     :open_text_zip => ReasonRow("a `zip` with a text of an open type behind its first list", "C"),
     :open_text => ReasonRow("a text from a value with an open type", "A, step 4"),
@@ -134,6 +136,8 @@ const MESSAGE_ROWS = Pair{Regex, Symbol}[
     r" without a type, and this place uses it|^the value of a keyword gives |^`new` needs a type for each type parameter " => :type_parameter,
     r" takes only a type below | accept the same calls, and Julia | the default constructor| in braces, because | gives types to a type that has a limit " => :type_parameter,
     r"^`for` needs a value of an exact type" => :open_loop,
+    r"^the count of a new array needs a value of an exact type" => :open_count,
+    r"^\S+\(\) needs the keyword \w+$" => :open_splat,
     r"^`zip` needs a value of an exact type, .* gives AbstractString;" => :open_text_zip,
     r"^`zip` needs a value of an exact type" => :open_zip,
     r"^(`string`|a text) needs a value of an exact type" => :open_text,
@@ -168,7 +172,7 @@ const ANSWER_FORMS = Dict{Symbol, Symbol}(:result_type => :result_type, :open_re
     :open_operation => :open_call, :value_operation => :open_call, :open_list => :open_list, :no_value => :stopping_call,
     :open_loop => :exact_range, :open_zip => :exact_lists, :open_text_zip => :exact_texts, :type_of_variable => :open_start, :text_operation => :open_product,
     :tuple_order => :tuple_order, :open_tuple_call => :exact_tuples, :tuple_in_list => :exact_tuples,
-    :open_field_name => :exact_field_name)
+    :open_field_name => :exact_field_name, :open_count => :exact_count, :open_splat => :counted_call, :splat => :counted_call)
 
 "The form in which each branch of a conditional has a variable of its own for the variable `name`."
 make_branch_form(name) = Symbol("a variable in each branch for ", name)

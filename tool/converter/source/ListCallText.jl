@@ -92,6 +92,28 @@ function make_tuple_code(items)
 end
 
 """
+The code of the call of a constructor with one list, such as `Point(parts..., 1)`, or `nothing` for another call. It has a
+call for each count of values that a method of Julia takes, because Giulia selects the method before the run, and only the
+run knows the count of the list. Another count stops with an error, as in Julia.
+"""
+function make_counted_call(c::Conversion, callee, arguments)
+    places = findall(argument -> get_head(argument) === :..., arguments)
+    is_fixed(argument) = argument isa Union{Symbol, Number, String, Char, QuoteNode}
+    length(places) == 1 && all(is_fixed, arguments[1:places[1]-1]) && !any(argument -> get_head(argument) in (:parameters, :kw), arguments) || return nothing
+    is_type_name(c, callee) || get_head(callee) === :curly && !mentions_name(callee, keys(c.locals)) && !mentions_name(callee, keys(c.type_variables)) || return nothing
+    type = Base.unwrap_unionall(compute_type(c, callee))
+    type isa DataType || return nothing
+    place, others = places[1], length(arguments) - 1
+    counts = sort!(unique(method.nargs - 1 for owner in (type, type.name.wrapper) for method in methods(owner) if !method.isva && method.nargs > max(others, 1)))
+    items, list = arguments[place].args[1], gensym("list")
+    values = get_head(items) === :generator ? Expr(:hidden_list, Expr(:comprehension, items)) : Expr(:vect, arguments[place])
+    call_with(count) = Expr(:call, callee, arguments[1:place-1]..., (Expr(:ref, list, item) for item in 1:count-others)..., arguments[place+1:end]...)
+    has_count(count) = Expr(:call, GlobalRef(Base, :(==)), Expr(:call, GlobalRef(Base, :length), list), count - others)
+    last_call = Expr(:call, GlobalRef(Base, :error), string("no method of ", type.name.name, " takes this count of values"))
+    return Expr(:let, Expr(:(=), list, values), Expr(:block, foldr((count, rest) -> Expr(:if, has_count(count), call_with(count), rest), counts; init = last_call)))
+end
+
+"""
 The text of a call with a point, such as `f.(items)` or `a .- b`. A support function calls `f` for each part when the program
 runs, because only then Giulia knows which values are lists. `f` is an operator such as `-`, or code.
 """

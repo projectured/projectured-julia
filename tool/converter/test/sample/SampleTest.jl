@@ -439,6 +439,12 @@ function test_forms()
         counter = SampleProgram.Counter(1, Int[]); SampleProgram.write_field!(counter, :count, 5)
         @test SampleProgram.read_field(counter, :count) == 5
     end
+    @testset "the count of a new array, and a constructor with a list" begin
+        @test SampleProgram.list_open_items((1, "a")) == Any[1, "a"] && isempty(SampleProgram.list_open_items(Int[]))
+        @test SampleProgram.make_tint((25, 50, 75), 0.5) == SampleProgram.Tint(0.25, 0.5, 0.75, 0.5)
+        @test SampleProgram.make_tint([25, 50], 0.5) == SampleProgram.Tint(0.25, 0.5, 0.5, 1.0)
+        @test SampleProgram.join_tint((0.25, 0.75)) == SampleProgram.Tint(0.5, 0.25, 0.75, 1.0)
+    end
     @testset "a session" begin
         @test sprint(SampleProgram.print_shape_session) == SHAPE_SESSION_TEXT
     end
