@@ -18,7 +18,7 @@ using .ConverterModule: GiuliaAnswer, GiuliaVerdict, Reason, is_accepted, find_r
     Definition, get_definition_name, read_library_files, find_library_gap, find_julia_type, find_type_inside, names_own_type, can_have_value, join_reasons, split_signature, GiuliaLibrary,
     ADDED, find_giulia_types, make_method_answers, compute_signature_type, ask_julia, find_method_question, find_program_types, keep_widest_types, add_shared_types!,
     convert_definition, write_other_form!, write_other_forms!, find_blocked, judge_definitions!, stop_unconverted_methods!, restore_stopped_methods!, write_stopping_method, tests_missing_type, misses_definition, find_lost_names, find_library_type, Need, Conversion, write_type_value!, write_supertype!, make_program_names, TrialProgram, remove_hidden_methods, expand_macros, make_text_form, make_present_form, make_test_returns, has_name_inside, takes_types, describe_giulia_version, read_giulia_version, make_default_form,
-    send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, make_places_form, read_operation_slot,
+    send_text, TRIAL_BRANCH, get_giulia_outcome, find_used_gap, find_functions_with_gaps, get_name, Replacement, use_replacement, add_support_files!, SUPPORT_FOLDER, get_support_text, make_type_call_form, make_part_form, make_early_form, make_places_form, calls_own_function, read_operation_slot,
     find_element_type, visit_generators!, find_run_methods, find_code_lines, read_method_list, write_method_list, write_list_report, collect_definition_names, TYPE_ONLY, LISTED_TYPE, find_test_part, ConvertedDefinition, ConvertedProgram
 
 isempty(ARGS) || println(describe_giulia_version(read_giulia_version(abspath(ARGS[1]))))
@@ -559,6 +559,11 @@ make_verdicts(program) = Dict(index => GiuliaVerdict(:accepted, "") for (index, 
         @test write_other_forms!(program, collect(eachindex(program.definitions)), refused, errors) == Set(indices[2:3])
         @test [program.definitions[index].forms for index in indices] == [Set(), Set([:result_type]), Set([:result_type])]
         @test isempty(write_other_forms!(program, indices, refused, errors))
+        # The same is true for the methods that the program gives a function of the library.
+        indices = find_indices(:(==), program); calling = filter(index -> calls_own_function(program.definitions[index]), indices)
+        errors = Dict(calling[1] => ["==(Wrapped, Wrapped) calls itself and has no written result type"])
+        @test length(calling) > 1 && write_other_forms!(program, collect(eachindex(program.definitions)), Set(calling[1]), errors) == Set(calling)
+        @test all(index -> occursin(")::Bool\n", program.definitions[index].text), calling)
         # A definition with an error waits for the next answer when it needs the changed method through a method without an error. The others go away.
         mktempdir() do folder
             program = convert_program(SAMPLE_RULES, LIBRARY, "forms")
