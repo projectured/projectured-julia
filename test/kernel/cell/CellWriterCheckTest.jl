@@ -9,7 +9,9 @@ using Test
 using ProjecturedKernel.CellModule
 using ProjecturedKernel.CellModule: CellModule
 
-# A cell that a computation of a print read, where the print runs in the scope `scope`.
+# A cell that a computation of a print read, where the print runs in the scope `scope`, and
+# the cell of the computation. A cell does not keep its readers alive, and a write to a cell
+# without a reader is not checked. So a test reads the second cell after the write.
 function _make_read_cell(scope)
     source = Cell(0)
     reader = run_in_cell_fault_scope(() -> Cell(@computation source[] + 1), scope)
@@ -37,9 +39,10 @@ function test_cell_writer_check()
 
     @testset "with no owner, nothing is checked" begin
         check = CellWriterCheck()
-        source, _ = _make_read_cell(check)
+        source, reader = _make_read_cell(check)
         fetch(Threads.@spawn (source[] = 1))
         @test isempty(take_foreign_cell_writes!(check))
+        @test reader[] == 2
     end
 
     @testset "the owner writes, and another task is recorded once" begin
@@ -65,13 +68,14 @@ function test_cell_writer_check()
 
     @testset "a task that is older than the owner is recorded" begin
         check = CellWriterCheck()
-        source, _ = _make_read_cell(check)
+        source, reader = _make_read_cell(check)
         go = Channel{Nothing}(1)
         writer = Threads.@spawn (take!(go); source[] = 1; current_task())
         add_cell_writer!(check, current_task())
         put!(go, nothing)
         task = fetch(writer)
         @test only(take_foreign_cell_writes!(check)).task === task
+        @test reader[] == 2
     end
 
     @testset "a cell that no print reads is not checked" begin
@@ -109,20 +113,22 @@ function test_cell_writer_check()
         shown[]
         fetch(Threads.@spawn (source[] = 2))
         @test length(take_foreign_cell_writes!(check)) == 1
+        @test shown[] == 5
     end
 
     @testset "a scope inside the print leads to the check" begin
         check = _make_owned_check()
         barrier = _InnerScopeProbe(check)
-        source, _ = _make_read_cell(barrier)
+        source, reader = _make_read_cell(barrier)
         fetch(Threads.@spawn (source[] = 1))
         @test length(take_foreign_cell_writes!(check)) == 1
+        @test reader[] == 2
     end
 
     @testset "each editor records the writes of its own cells" begin
         first_check, second_check = CellWriterCheck(), _make_owned_check()
-        first_source, _ = _make_read_cell(first_check)
-        second_source, _ = _make_read_cell(second_check)
+        first_source, first_reader = _make_read_cell(first_check)
+        second_source, second_reader = _make_read_cell(second_check)
         # The owner of the first editor writes a cell of the second one.
         fetch(Threads.@spawn begin
             add_cell_writer!(first_check, current_task())
@@ -131,6 +137,7 @@ function test_cell_writer_check()
         end)
         @test isempty(take_foreign_cell_writes!(first_check))
         @test length(take_foreign_cell_writes!(second_check)) == 1
+        @test first_reader[] == second_reader[] == 2
         # A cell that both read can be written by the owner of each.
         shared = Cell(0)
         readers = [run_in_cell_fault_scope(() -> Cell(@computation shared[] + 1), check)
@@ -139,14 +146,16 @@ function test_cell_writer_check()
         shared[] = 1
         @test isempty(take_foreign_cell_writes!(first_check))
         @test isempty(take_foreign_cell_writes!(second_check))
+        @test all(reader -> reader[] == 2, readers)
     end
 
     @testset "a removed owner is checked no more" begin
         check = _make_owned_check()
         remove_cell_writer!(check, current_task())
-        source, _ = _make_read_cell(check)
+        source, reader = _make_read_cell(check)
         fetch(Threads.@spawn (source[] = 1))
         @test isempty(take_foreign_cell_writes!(check))
+        @test reader[] == 2
     end
 end
 end
