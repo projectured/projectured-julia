@@ -540,6 +540,13 @@ function test_forms()
         @test_throws "no marker for" SampleProgram.name_marker(:line)
         @test_throws "for line" SampleProgram.name_marker(:line)
     end
+    @testset "places in a list, places of a tuple and digits" begin
+        @test SampleProgram.take_names(["near", "far", "nearest"], [3, 1, 3]) == ["nearest", "near", "nearest"]
+        @test SampleProgram.take_names(["near"], Int[]) == String[]
+        @test_throws BoundsError SampleProgram.take_names(["near", "far"], [1, 3])
+        @test SampleProgram.list_part_places(("a", 2, :c)) == [1, 2, 3] && SampleProgram.list_part_places(()) == Int[]
+        @test SampleProgram.round_number(2.346; digits = 2) == 2.35 && SampleProgram.round_number(2.346) == 2.3
+    end
     @testset "the time of some code" begin
         seconds = @elapsed name = SampleProgram.find_long_name(["near", "far away"], 5)
         @test name == "far away" && 0.0 <= seconds < 60.0
